@@ -638,7 +638,7 @@ export function VotingView({
       {isAdmin && (
         <div
           role="note"
-          className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl p-3.5 sm:p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 text-xs text-slate-700 dark:text-slate-300 flex items-center gap-2.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]"
+          className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl p-3.5 sm:p-4 rounded-2xl border border-slate-200/85 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] text-xs text-slate-700 dark:text-slate-300 flex items-center gap-2.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)]"
         >
           <Lock className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
           <span>
@@ -688,7 +688,7 @@ export function VotingView({
               </button>
             )}
 
-            <div className="flex flex-nowrap overflow-x-auto no-scrollbar max-w-full w-full lg:w-fit items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/75 dark:border-slate-700/75 rounded-xl">
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar max-w-full w-full lg:w-fit items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 border border-slate-200/75 dark:border-[#123342]/90 rounded-xl">
               {(
                 [
                   { id: 'all', label: t('tabAll') },
@@ -713,7 +713,7 @@ export function VotingView({
                       <motion.span
                         layoutId="voting-category-pill"
                         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                        className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs ring-1 ring-emerald-500/20"
+                        className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
                       />
                     )}
                     <span className="relative z-10">{tab.label}</span>
@@ -748,7 +748,7 @@ export function VotingView({
                 value={pollTitle}
                 onChange={(e) => setPollTitle(e.target.value)}
                 placeholder={t('pollTitlePlaceholder')}
-                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               />
             </div>
 
@@ -764,7 +764,7 @@ export function VotingView({
                   id="poll-category"
                   value={pollCategory}
                   onChange={(e) => setPollCategory(e.target.value as DecisionPoll['category'])}
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
                 >
                   <option value="general">{t('catGeneral')}</option>
                   <option value="policy">{t('catPolicy')}</option>
@@ -784,7 +784,7 @@ export function VotingView({
                   type="datetime-local"
                   value={pollClosesAt}
                   onChange={(e) => setPollClosesAt(e.target.value)}
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
                 />
               </div>
             </div>
@@ -802,7 +802,7 @@ export function VotingView({
                 value={pollDescription}
                 onChange={(e) => setPollDescription(e.target.value)}
                 placeholder={t('pollContextPlaceholder')}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               />
             </div>
 
@@ -819,7 +819,7 @@ export function VotingView({
                 required
                 value={pollOptionsText}
                 onChange={(e) => setPollOptionsText(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               />
             </div>
 
@@ -949,7 +949,7 @@ export function VotingView({
           {[1, 2].map((i) => (
             <div
               key={i}
-              className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-5 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]"
+              className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/80 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]"
             >
               <div className="flex flex-col lg:flex-row justify-between gap-4">
                 <div className="space-y-2 flex-1">
@@ -979,7 +979,7 @@ export function VotingView({
               </div>
 
               {pendingOrApprovedLoans.length === 0 ? (
-                <div className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-dashed border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                <div className="bg-white/95 dark:bg-[#021923]/90 backdrop-blur-xl border border-dashed border-slate-200/80 dark:border-[#123342] rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
                   {t('emptyLoans')}
                 </div>
               ) : (
@@ -1012,7 +1012,7 @@ export function VotingView({
                   return (
                     <article
                       key={loan.id}
-                      className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/75 dark:ring-white/5 hover:border-amber-300 dark:hover:border-amber-700/70 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200"
+                      className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/80 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] hover:border-amber-300 dark:hover:border-amber-500/45 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)] transition-all duration-200"
                     >
                       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div className="space-y-1.5 min-w-0 flex-1">
@@ -1073,7 +1073,7 @@ export function VotingView({
 
                           {/* Full applicant summary for voters */}
                           {loan.status === 'pending_vote' && !isRevealed && (
-                            <div className="mt-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 divide-y divide-slate-200/70 dark:divide-slate-800 text-xs">
+                            <div className="mt-3 rounded-lg border border-slate-200 dark:border-[#123342] bg-slate-50/80 dark:bg-[#01141C]/75 divide-y divide-slate-200/70 dark:divide-[#123342] text-xs">
                               <div className="px-3 py-2 font-semibold text-slate-700 dark:text-slate-200">
                                 {t('applicantDetailsHeading')}
                               </div>
@@ -1115,7 +1115,7 @@ export function VotingView({
                           )}
                         </div>
 
-                        <div className="lg:w-80 shrink-0 space-y-2.5 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800/80">
+                        <div className="lg:w-80 shrink-0 space-y-2.5 p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/85 border border-slate-200/80 dark:border-[#123342]/90">
                           {loan.status === 'pending_vote' && !isRevealed && (
                             <div className="flex items-center justify-between gap-2 text-xs pb-2 border-b border-slate-200 dark:border-slate-800">
                               <span className="inline-flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
@@ -1328,7 +1328,7 @@ export function VotingView({
                                   setComments((prev) => ({ ...prev, [loan.id]: e.target.value }))
                                 }
                                 placeholder={t('optionalRationalePlaceholder')}
-                                className="flex-1 min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                                className="flex-1 min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
                               />
                               <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0 [&>button]:min-h-[44px] sm:[&>button]:min-h-0 [&>button]:justify-center">
                                 <button
@@ -1663,7 +1663,7 @@ export function VotingView({
               </div>
 
               {openProjects.length === 0 ? (
-                <div className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-dashed border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                <div className="bg-white/95 dark:bg-[#021923]/90 backdrop-blur-xl border border-dashed border-slate-200/80 dark:border-[#123342] rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
                   {t('emptyInvestments')}
                 </div>
               ) : (
@@ -1687,7 +1687,7 @@ export function VotingView({
                   return (
                     <article
                       key={proj.id}
-                      className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/75 dark:ring-white/5 hover:border-emerald-300 dark:hover:border-emerald-700/70 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200"
+                      className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/80 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] hover:border-emerald-300 dark:hover:border-emerald-500/45 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)] transition-all duration-200"
                     >
                       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div className="space-y-1.5">
@@ -1720,7 +1720,7 @@ export function VotingView({
                           </div>
                         </div>
 
-                        <div className="lg:w-72 shrink-0 space-y-2 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800/80">
+                        <div className="lg:w-72 shrink-0 space-y-2 p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/85 border border-slate-200/80 dark:border-[#123342]/90">
                           {canSeeTally ? (
                             <>
                               <div className="flex items-center justify-between text-xs">
@@ -1877,7 +1877,7 @@ export function VotingView({
 
           {/* Completed Voting Outcomes (Revealed Tallies Only) */}
           {(closedProjects.length > 0 || archivedLoans.length > 0 || closedPolls.length > 0) && (
-            <section className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-3 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <section className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/80 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-6 space-y-3 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)]">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 {t('completedOutcomesHeading')}
               </h3>

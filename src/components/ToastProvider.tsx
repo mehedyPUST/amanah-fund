@@ -224,7 +224,7 @@ function ToastCard({
       role={isAssertive ? 'alert' : 'status'}
       aria-live={isAssertive ? 'assertive' : 'polite'}
       aria-atomic="true"
-      className={`pointer-events-auto relative overflow-hidden rounded-2xl border ${toneStyle.borderClass} bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl ring-1 ring-inset ring-white/80 dark:ring-white/5 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.22)] dark:shadow-[0_18px_40px_-12px_rgba(0,0,0,0.65)] touch-pan-y select-none sm:select-text`}
+      className={`pointer-events-auto relative overflow-hidden rounded-2xl border ${toneStyle.borderClass} bg-white/95 dark:bg-[#021A24]/95 backdrop-blur-xl ring-1 ring-inset ring-white/85 dark:ring-white/6 shadow-[0_14px_36px_-12px_rgba(15,23,42,0.2)] dark:shadow-[0_18px_42px_-12px_rgba(0,0,0,0.72)] touch-pan-y select-none sm:select-text`}
     >
       <div className="p-3.5 pr-2.5 flex items-start gap-3">
         <span

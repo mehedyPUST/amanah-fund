@@ -271,7 +271,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
     <div
       className={`w-full text-slate-900 dark:text-slate-100 ${
         embedded
-          ? 'bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 rounded-2xl shadow-[0_4px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] p-6 sm:p-7'
+          ? 'pt-6 sm:pt-8 border-t border-slate-200/80 dark:border-slate-800/80'
           : ''
       }`}
     >

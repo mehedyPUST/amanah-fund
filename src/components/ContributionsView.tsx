@@ -608,7 +608,7 @@ export function ContributionsView({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, delay: 0.04 }}
-        className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+        className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)]"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 mb-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -638,11 +638,11 @@ export function ContributionsView({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t('searchPlaceholder')}
-                  className="w-full pl-8 pr-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-xs rounded-xl border border-slate-200/90 dark:border-slate-700/85 bg-white/95 dark:bg-slate-950/90 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                  className="w-full pl-8 pr-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-xs rounded-xl border border-slate-200/90 dark:border-[#163948] bg-white/95 dark:bg-[#01131B]/90 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                 />
               </div>
 
-              <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-xl border border-slate-200/75 dark:border-slate-700/75 w-full sm:w-fit">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90 w-full sm:w-fit">
                 {(
                   [
                     { id: 'all', label: t('tabAllCount', { count: contributions.length }) },
@@ -667,7 +667,7 @@ export function ContributionsView({
                         <motion.span
                           layoutId="contrib-filter-pill"
                           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs ring-1 ring-emerald-500/20"
+                          className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
                         />
                       )}
                       <span className="relative z-10">
@@ -720,7 +720,7 @@ export function ContributionsView({
                   return (
                     <div
                       key={item.id}
-                      className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-950/75 p-3.5 space-y-2.5 shadow-2xs"
+                      className="rounded-xl border border-slate-200/90 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021E2A]/75 p-3.5 space-y-2.5 shadow-2xs"
                     >
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="min-w-0">
@@ -841,7 +841,7 @@ export function ContributionsView({
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
                             transition={{ duration: 0.2 }}
-                            className="overflow-hidden p-3 rounded-lg bg-teal-50/40 dark:bg-slate-900 border border-teal-200/80 dark:border-teal-900/50 text-xs space-y-2"
+                            className="overflow-hidden p-3 rounded-lg bg-teal-50/40 dark:bg-[#01141C]/90 border border-teal-200/80 dark:border-[#163948] text-xs space-y-2"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-1 text-slate-600 dark:text-slate-400">
                               <span className="inline-flex items-center gap-1.5 font-medium text-teal-800 dark:text-teal-200">
@@ -889,10 +889,10 @@ export function ContributionsView({
                 })}
               </div>
 
-              <div className="hidden lg:block overflow-x-auto rounded-xl border border-slate-200/85 dark:border-slate-800/85 bg-white/55 dark:bg-slate-950/35">
+              <div className="hidden lg:block overflow-x-auto rounded-xl border border-slate-200/85 dark:border-[#123342]/90 bg-white/55 dark:bg-[#01141C]/65">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-slate-200 dark:border-[#123342] bg-slate-50/90 dark:bg-[#011822]/90 text-[11.5px] font-semibold tracking-tight text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 pl-4 pr-4">{t('colMember')}</th>
                       <th className="py-2.5 pr-4">{t('colMonth')}</th>
                       <th className="py-2.5 pr-4">{t('colBankTx')}</th>
@@ -901,13 +901,13 @@ export function ContributionsView({
                       <th className="py-2.5 pr-4 text-right">{t('colActions')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                  <tbody className="divide-y divide-slate-100 dark:divide-[#123342]/75 text-sm">
                     {filtered.map((item) => {
                       const isExpanded = expandedId === item.id;
                       const txNumber =
                         item.decryptedDetails?.referenceId || item.maskedReference;
                       return (
-                        <tr key={item.id} className="group hover:bg-slate-50/80 dark:hover:bg-slate-800/35 transition-colors">
+                        <tr key={item.id} className="group hover:bg-slate-50/80 dark:hover:bg-[#042331]/65 transition-colors">
                           <td colSpan={6} className="px-4 py-0">
                             <div className="grid grid-cols-12 items-center py-3 gap-2">
                               <div className="col-span-12 sm:col-span-3 pr-2">
@@ -1021,7 +1021,7 @@ export function ContributionsView({
                                   animate={{ opacity: 1, height: 'auto' }}
                                   exit={{ opacity: 0, height: 0 }}
                                   transition={{ duration: 0.2 }}
-                                  className="overflow-hidden mb-3 p-3.5 rounded-lg bg-teal-50/40 dark:bg-slate-950 border border-teal-200/80 dark:border-teal-900/50 text-xs space-y-2"
+                                  className="overflow-hidden mb-3 p-3.5 rounded-lg bg-teal-50/40 dark:bg-[#01141C]/90 border border-teal-200/80 dark:border-[#163948] text-xs space-y-2"
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-400">
                                     <span className="inline-flex items-center gap-1.5 font-medium text-teal-800 dark:text-teal-200">
@@ -1145,9 +1145,9 @@ export function ContributionsView({
                   exit={{ opacity: 0, scale: 0.97, y: 10 }}
                   transition={{ duration: 0.18 }}
                   onClick={(e) => e.stopPropagation()}
-                  className="relative z-10 w-full max-w-xl bg-white/96 dark:bg-slate-900/96 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/80 dark:ring-white/10 rounded-2xl shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)] overflow-hidden my-auto max-h-[90vh] flex flex-col"
+                  className="relative z-10 w-full max-w-xl bg-white/96 dark:bg-[#021923]/96 backdrop-blur-xl border border-slate-200/85 dark:border-[#123342] ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-2xl shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)] dark:shadow-[0_24px_60px_-16px_rgba(0,0,0,0.75)] overflow-hidden my-auto max-h-[90vh] flex flex-col"
                 >
-                  <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/60 flex items-start justify-between gap-4 shrink-0">
+                  <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-[#123342] bg-slate-50/70 dark:bg-[#01141C]/80 flex items-start justify-between gap-4 shrink-0">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                         <span className="inline-flex items-center gap-1">
@@ -1185,7 +1185,7 @@ export function ContributionsView({
                       </div>
                     )}
 
-                    <div className="p-3.5 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 space-y-2">
+                    <div className="p-3.5 rounded-xl border border-dashed border-slate-200 dark:border-[#163948] bg-slate-50/70 dark:bg-[#01141C]/75 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
                           <Sparkles className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
@@ -1206,7 +1206,7 @@ export function ContributionsView({
                         )}
                       </div>
 
-                      <label className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-400 text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                      <label className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#021E2A] hover:border-emerald-400 text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer transition-colors">
                         <FileImage className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                         <span>
                           {scanningReceipt
@@ -1269,7 +1269,7 @@ export function ContributionsView({
                               setAdvanceMonths([next]);
                             }
                           }}
-                          className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                          className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
                         />
                       </div>
 
@@ -1288,7 +1288,7 @@ export function ContributionsView({
                             amountEditedRef.current = true;
                             setAmount(e.target.value);
                           }}
-                          className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                          className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
                         />
                       </div>
                     </div>
@@ -1307,7 +1307,7 @@ export function ContributionsView({
                               setAdvanceMonths([billingMonth, shiftBillingMonth(billingMonth, 1)]);
                             }
                           }}
-                          className="h-3.5 w-3.5 rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600/30 cursor-pointer"
+                          className="h-3.5 w-3.5 rounded border-slate-300 dark:border-[#163948] dark:bg-[#01131B] text-emerald-600 focus:ring-emerald-600/30 cursor-pointer"
                         />
                         <span>{t('payMultipleAdvance')}</span>
                       </label>
@@ -1334,7 +1334,7 @@ export function ContributionsView({
                                     className={`px-2 py-1 rounded-lg text-[11px] font-mono transition-colors cursor-pointer disabled:cursor-default ${
                                       active
                                         ? 'bg-emerald-600 text-white font-medium shadow-2xs'
-                                        : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-400'
+                                        : 'bg-white dark:bg-[#021E2A] border border-slate-200 dark:border-[#163948] text-slate-600 dark:text-slate-300 hover:border-teal-400'
                                     }`}
                                   >
                                     {m}
@@ -1360,7 +1360,7 @@ export function ContributionsView({
                       <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                         {t('paymentChannel')}
                       </label>
-                      <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-xl border border-slate-200/75 dark:border-slate-700/75">
+                      <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90">
                         <button
                           type="button"
                           onClick={() => {
@@ -1377,7 +1377,7 @@ export function ContributionsView({
                             <motion.span
                               layoutId="contrib-channel-pill"
                               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                              className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs ring-1 ring-teal-500/20"
+                              className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
                             />
                           )}
                           <span className="relative z-10">{t('mfsWallet')}</span>
@@ -1398,7 +1398,7 @@ export function ContributionsView({
                             <motion.span
                               layoutId="contrib-channel-pill"
                               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                              className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs ring-1 ring-teal-500/20"
+                              className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
                             />
                           )}
                           <span className="relative z-10">{t('bdBankTransfer')}</span>
@@ -1433,7 +1433,7 @@ export function ContributionsView({
                         value={senderAccount}
                         onChange={(e) => setSenderAccount(e.target.value)}
                         placeholder={channel === 'mfs' ? '017XX-XXXXXX' : '2050-XXXX-XXXX'}
-                        className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                        className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
                       />
                     </div>
 
@@ -1447,7 +1447,7 @@ export function ContributionsView({
                         value={referenceId}
                         onChange={(e) => setReferenceId(e.target.value)}
                         placeholder={channel === 'mfs' ? 'e.g. BKX9984120A' : 'e.g. IBBL-BEFTN-8821'}
-                        className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                        className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
                       />
                     </div>
 
@@ -1460,11 +1460,11 @@ export function ContributionsView({
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder={t('optionalNotePlaceholder')}
-                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
                       />
                     </div>
 
-                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800/80">
+                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-slate-200/80 dark:border-[#123342]">
                       <button
                         type="button"
                         onClick={() => setDepositModalOpen(false)}

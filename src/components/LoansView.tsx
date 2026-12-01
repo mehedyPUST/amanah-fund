@@ -762,7 +762,7 @@ export function LoansView({
       )}
 
       {!isAdmin && (
-        <section className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+        <section className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)]">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -800,7 +800,7 @@ export function LoansView({
 
           {eligibility ? (
             <div className="mt-4 grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
-              <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/60 hover:border-emerald-300 dark:hover:border-emerald-700/70 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
+              <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-[#123342]/90 bg-slate-50/75 dark:bg-[#021E2A]/75 hover:border-emerald-300 dark:hover:border-emerald-500/40 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-500 dark:text-slate-400">{t('check1Title')}</span>
                   <span
@@ -820,7 +820,7 @@ export function LoansView({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/60 hover:border-amber-300 dark:hover:border-amber-700/70 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
+              <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-[#123342]/90 bg-slate-50/75 dark:bg-[#021E2A]/75 hover:border-amber-300 dark:hover:border-amber-500/40 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
                 <div className="flex items-center justify-between gap-1 text-xs">
                   <span className="text-slate-500 dark:text-slate-400">{t('check2Title')}</span>
                   <span
@@ -841,7 +841,7 @@ export function LoansView({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/60 hover:border-teal-300 dark:hover:border-teal-700/70 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
+              <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-[#123342]/90 bg-slate-50/75 dark:bg-[#021E2A]/75 hover:border-teal-300 dark:hover:border-teal-500/40 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
                 <div className="flex items-center justify-between gap-1 text-xs">
                   <span className="text-slate-500 dark:text-slate-400">{t('check3Title')}</span>
                   <span
@@ -859,7 +859,7 @@ export function LoansView({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/60 hover:border-emerald-300 dark:hover:border-emerald-700/70 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
+              <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-[#123342]/90 bg-slate-50/75 dark:bg-[#021E2A]/75 hover:border-emerald-300 dark:hover:border-emerald-500/40 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-500 dark:text-slate-400">{t('check4Title')}</span>
                   <span
@@ -887,7 +887,7 @@ export function LoansView({
         </section>
       )}
 
-      <section className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+      <section className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/80 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -897,7 +897,7 @@ export function LoansView({
 
           {!isAdmin && (
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-xl border border-slate-200/75 dark:border-slate-700/75">
+              <div className="flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90">
                 {(
                   [
                     { id: 'mine', label: t('myLoans') },
@@ -920,7 +920,7 @@ export function LoansView({
                         <motion.span
                           layoutId="loans-scope-pill"
                           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs ring-1 ring-teal-500/20"
+                          className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
                         />
                       )}
                       <span className="relative z-10">{tab.label}</span>
@@ -981,8 +981,8 @@ export function LoansView({
                       onClick={() => setSelectedLoanId(loan.id)}
                       className={`rounded-xl border p-3.5 space-y-2.5 cursor-pointer transition-all ${
                         isSelected
-                          ? 'border-emerald-400 dark:border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/30 shadow-xs'
-                          : 'border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-950/70'
+                          ? 'border-emerald-400 dark:border-emerald-500/60 bg-emerald-50/70 dark:bg-emerald-950/35 shadow-xs'
+                          : 'border-slate-200/90 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021E2A]/75'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -1038,10 +1038,10 @@ export function LoansView({
                 })}
               </div>
 
-              <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 rounded-xl bg-white/55 dark:bg-slate-950/35">
+              <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-[#123342]/90 rounded-xl bg-white/55 dark:bg-[#01141C]/65">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-slate-200 dark:border-[#123342] bg-slate-50/90 dark:bg-[#011822]/90 text-[11.5px] font-semibold tracking-tight text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-4">{t('colLoanBorrower')}</th>
                       <th className="py-2.5 px-4 text-right">{t('principal')}</th>
                       <th className="py-2.5 px-4 text-right">{t('repaid')}</th>
@@ -1049,7 +1049,7 @@ export function LoansView({
                       <th className="py-2.5 px-4">{t('colStatus')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-100 dark:divide-[#123342]/75">
                     {visibleLoans.map((loan) => {
                       const isSelected = activeSelectedLoan?.id === loan.id;
                       return (
@@ -1058,8 +1058,8 @@ export function LoansView({
                           onClick={() => setSelectedLoanId(loan.id)}
                           className={`cursor-pointer transition-colors ${
                             isSelected
-                              ? 'bg-emerald-50/60 dark:bg-emerald-950/20'
-                              : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/35'
+                              ? 'bg-emerald-50/60 dark:bg-[#062C2B]/70'
+                              : 'hover:bg-slate-50/80 dark:hover:bg-[#042331]/65'
                           }`}
                         >
                           <td className="py-3 px-4">
@@ -1152,7 +1152,7 @@ export function LoansView({
                       : Math.min(95, Math.round((cast / Math.max(1, activeSelectedLoan.totalEligibleVoters)) * 100));
 
                     return (
-                      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-[#123342] bg-slate-50/90 dark:bg-[#01141C]/85 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="space-y-1 flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2 text-xs">
                             <span className="font-semibold text-slate-900 dark:text-white">
@@ -1226,7 +1226,7 @@ export function LoansView({
                   })()}
 
                   {activeSelectedLoan.guarantors && activeSelectedLoan.guarantors.length > 0 && (
-                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-[#123342] bg-slate-50/70 dark:bg-[#01141C]/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
                         <UserCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                         <span>{t('coSigningGuarantors')}</span>
@@ -1253,7 +1253,7 @@ export function LoansView({
                   )}
 
                   {activeSelectedLoan.status === 'active' && (
-                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2.5">
+                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-[#123342] bg-slate-50/60 dark:bg-[#01141C]/80 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="inline-flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
                           <CalendarClock className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
@@ -1272,7 +1272,7 @@ export function LoansView({
                       </div>
 
                       {activeSelectedLoan.rescheduleRequest && (
-                        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <div className="p-3 rounded-xl border border-slate-200 dark:border-[#123342] bg-white dark:bg-[#021E2A] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                           <div className="space-y-0.5">
                             <div className="font-medium text-slate-900 dark:text-white">
                               {t('rescheduleToMonths', { months: activeSelectedLoan.rescheduleRequest.requestedMonths })} ·{' '}
@@ -1514,7 +1514,7 @@ export function LoansView({
                       return (
                         <div
                           key={inst.installmentNumber}
-                          className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-950/70 p-3 space-y-2"
+                          className="rounded-xl border border-slate-200/90 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021E2A]/75 p-3 space-y-2"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
@@ -1619,10 +1619,10 @@ export function LoansView({
                     })}
                   </div>
 
-                  <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 rounded-xl bg-white/55 dark:bg-slate-950/35">
+                  <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-[#123342]/90 rounded-xl bg-white/55 dark:bg-[#01141C]/65">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <tr className="border-b border-slate-200 dark:border-[#123342] bg-slate-50/90 dark:bg-[#011822]/90 text-[11.5px] font-semibold tracking-tight text-slate-600 dark:text-slate-300">
                           <th className="py-2.5 px-3">#</th>
                           <th className="py-2.5 px-3">{t('colDueDate')}</th>
                           <th className="py-2.5 px-3 text-right">{t('colAmount')}</th>
@@ -1631,7 +1631,7 @@ export function LoansView({
                           <th className="py-2.5 px-3 text-right">{t('colAction')}</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tbody className="divide-y divide-slate-100 dark:divide-[#123342]/75">
                         {activeSelectedLoan.installments.map((inst) => {
                           const canPay =
                             !isAdmin &&

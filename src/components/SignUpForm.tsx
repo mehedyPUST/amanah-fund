@@ -22,10 +22,8 @@ import {
   Languages,
   Loader2,
   PenTool,
-  Plus,
   ShieldCheck,
   Sparkles,
-  Trash2,
   UserPlus,
   Users,
   X,
@@ -318,15 +316,6 @@ export function SignUpForm() {
   const anyNomineeIdentityUploading = nominees.some(
     (n) => n.identityFrontUploading || n.identityBackUploading
   );
-  const totalNomineeShare =
-    nominees.length === 1
-      ? 100
-      : Math.round(
-          nominees.reduce((sum, n) => {
-            const val = Number(n.sharePercentage);
-            return Number.isFinite(val) && val > 0 ? sum + val : sum;
-          }, 0) * 100
-        ) / 100;
 
   function updateNomineeField<K extends keyof NomineeDraft>(
     index: number,
@@ -374,50 +363,6 @@ export function SignUpForm() {
         return allowed.includes(item.relation) ? item : { ...item, relation: '' };
       })
     );
-  }
-
-  function handleAddNominee() {
-    setError(null);
-    setNominees((prev) => {
-      if (prev.length >= 10) return prev;
-      if (prev.length === 1 && (Number(prev[0].sharePercentage) === 100 || !prev[0].sharePercentage)) {
-        return [{ ...prev[0], sharePercentage: '50' }, createEmptyNominee('50')];
-      }
-      const existingSum = prev.reduce((sum, n) => {
-        const val = Number(n.sharePercentage);
-        return Number.isFinite(val) && val > 0 ? sum + val : sum;
-      }, 0);
-      const remaining = Math.max(0, Math.round((100 - existingSum) * 100) / 100);
-      return [...prev, createEmptyNominee(remaining > 0 ? String(remaining) : '')];
-    });
-  }
-
-  function handleRemoveNominee(index: number) {
-    setNominees((prev) => {
-      if (prev.length <= 1) return prev;
-      const next = prev.filter((_, i) => i !== index);
-      if (next.length === 1) {
-        return [{ ...next[0], sharePercentage: '100' }];
-      }
-      return next;
-    });
-  }
-
-  function handleEqualSplitShares() {
-    setNominees((prev) => {
-      const count = prev.length;
-      if (count <= 1) return prev.map((n) => ({ ...n, sharePercentage: '100' }));
-      const base = Math.floor((10000 / count)) / 100;
-      let running = 0;
-      return prev.map((n, idx) => {
-        if (idx === count - 1) {
-          const lastShare = Math.round((100 - running) * 100) / 100;
-          return { ...n, sharePercentage: String(lastShare) };
-        }
-        running += base;
-        return { ...n, sharePercentage: String(base) };
-      });
-    });
   }
 
   async function handlePhotoUpload(e: ChangeEvent<HTMLInputElement>) {
@@ -765,15 +710,12 @@ export function SignUpForm() {
       return;
     }
 
+    const primaryNominee = nominees[0];
     const preparedNominees: NomineeInfo[] = [];
-    const multipleNominees = nominees.length > 1;
-    let shareSum = 0;
 
-    for (let i = 0; i < nominees.length; i += 1) {
-      const n = nominees[i];
-      const prefix = multipleNominees
-        ? t('nomineeNumber', { number: i + 1 })
-        : t('primaryNominee');
+    if (primaryNominee) {
+      const n = primaryNominee;
+      const prefix = t('primaryNominee');
       const resolvedRelation =
         n.relation === OTHER_RELATION_VALUE ? n.customRelation.trim() : n.relation.trim();
 
@@ -825,19 +767,6 @@ export function SignUpForm() {
         return;
       }
 
-      let sharePercentage = 100;
-      if (multipleNominees) {
-        const parsed = Number(n.sharePercentage);
-        if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 100) {
-          setError(t('errNomineeShareRange', { prefix }));
-          return;
-        }
-        sharePercentage = Math.round(parsed * 100) / 100;
-        shareSum += sharePercentage;
-      } else {
-        shareSum = 100;
-      }
-
       preparedNominees.push({
         name: n.name.trim(),
         nameBn: n.nameBn.trim() || undefined,
@@ -845,7 +774,7 @@ export function SignUpForm() {
         gender: n.gender,
         occupation: n.occupation.trim(),
         relation: resolvedRelation,
-        sharePercentage,
+        sharePercentage: 100,
         nidOrBirthReg: n.nidOrBirthReg.trim(),
         identityDocType: n.identityDocType,
         identityFrontUrl: n.identityFrontUrl,
@@ -854,11 +783,6 @@ export function SignUpForm() {
         address: n.address.trim(),
         photoUrl: n.gender === 'female' ? undefined : n.photoUrl || undefined,
       });
-    }
-
-    if (multipleNominees && Math.abs(shareSum - 100) > 0.05) {
-      setError(t('errTotalShare', { current: Math.round(shareSum * 100) / 100 }));
-      return;
     }
     if (!agreedDigitalAgreement) {
       setError(t('errDigitalAgreementRequired'));
@@ -1980,35 +1904,14 @@ export function SignUpForm() {
                     </h2>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {t('sec4Sub')}
+                    {t('sec4SingleSub')}
                   </p>
                 </div>
-
-                {nominees.length > 1 && (
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <span
-                      className={`text-xs font-mono font-semibold px-2.5 py-1 rounded-lg border tabular-nums ${
-                        Math.abs(totalNomineeShare - 100) <= 0.05
-                          ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400'
-                          : 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'
-                      }`}
-                    >
-                      {t('totalShare', { percent: totalNomineeShare })}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleEqualSplitShares}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      {t('equalSplit')}
-                    </button>
-                  </div>
-                )}
               </div>
 
               <div className="space-y-4">
                 <AnimatePresence initial={false}>
-                  {nominees.map((nominee, idx) => (
+                  {nominees.slice(0, 1).map((nominee, idx) => (
                     <motion.div
                       key={nominee.id}
                       layout
@@ -2021,28 +1924,13 @@ export function SignUpForm() {
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-3">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                            {nominees.length > 1
-                              ? t('nomineeNumber', { number: idx + 1 })
-                              : t('primaryNominee')}
+                            {t('primaryNominee')}
                           </span>
                           <span className="text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                            {t('sharePercentLabel', {
-                              percent: nominees.length === 1 ? 100 : nominee.sharePercentage || 0,
-                            })}
+                            {t('sharePercentLabel', { percent: 100 })}
                           </span>
                         </div>
-
-                      {nominees.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveNominee(idx)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{tCommon('remove')}</span>
-                        </button>
-                      )}
-                    </div>
+                      </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                       <div>
@@ -2253,27 +2141,6 @@ export function SignUpForm() {
                           </p>
                         )}
                       </div>
-
-                      {nominees.length > 1 && (
-                        <div>
-                          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                            {t('sharePercentage')} <span className="text-red-500">*</span>
-                          </label>
-                          <input
-                            type="number"
-                            required
-                            min="0.01"
-                            max="100"
-                            step="0.01"
-                            value={nominee.sharePercentage}
-                            onChange={(e) =>
-                              updateNomineeField(idx, 'sharePercentage', e.target.value)
-                            }
-                            placeholder="50"
-                            className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
-                          />
-                        </div>
-                      )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
@@ -2621,18 +2488,6 @@ export function SignUpForm() {
                     </motion.div>
                   ))}
                 </AnimatePresence>
-              </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleAddNominee}
-                  disabled={nominees.length >= 10}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 text-xs font-medium text-emerald-800 dark:text-emerald-300 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                >
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t('addNominee')}</span>
-                </button>
               </div>
             </div>
 

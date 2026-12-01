@@ -71,7 +71,7 @@ function TreasuryChartTooltip({ active, payload, label, currency }: CustomToolti
   if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="bg-white/94 dark:bg-slate-900/94 backdrop-blur-xl border border-slate-200/85 dark:border-slate-700/85 rounded-xl px-3.5 py-2.5 shadow-lg text-xs space-y-1.5">
+    <div className="bg-white/94 dark:bg-[#021923]/96 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-xl px-3.5 py-2.5 shadow-lg text-xs space-y-1.5">
       <div className="font-semibold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-1">
         {label}
       </div>
@@ -296,7 +296,7 @@ export function TreasuryGrowthChart({
           <div
             role="group"
             aria-label={t('datasetViewAria')}
-            className="flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-xl border border-slate-200/75 dark:border-slate-700/75 shrink-0"
+            className="flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90 shrink-0"
           >
             {(
               [
@@ -321,7 +321,7 @@ export function TreasuryGrowthChart({
                     <motion.span
                       layoutId="treasury-view-mode-pill"
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs ring-1 ring-emerald-500/20"
+                      className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
                     />
                   )}
                   <span className="relative z-10">{tab.label}</span>
@@ -333,7 +333,7 @@ export function TreasuryGrowthChart({
           <div
             role="group"
             aria-label={t('timeframeAria')}
-            className="flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-xl border border-slate-200/75 dark:border-slate-700/75 shrink-0"
+            className="flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90 shrink-0"
           >
             {(
               [
@@ -358,7 +358,7 @@ export function TreasuryGrowthChart({
                     <motion.span
                       layoutId="treasury-range-pill"
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs ring-1 ring-emerald-500/20"
+                      className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
                     />
                   )}
                   <span className="relative z-10">{r.label}</span>

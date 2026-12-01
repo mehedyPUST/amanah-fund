@@ -318,7 +318,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
       id="notice-board"
       className={
         embedded
-          ? 'scroll-mt-4 bg-white/88 dark:bg-slate-900/82 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-6 sm:p-8 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] text-slate-900 dark:text-slate-100 space-y-5'
+          ? 'scroll-mt-4 pt-6 sm:pt-8 border-t border-slate-200/80 dark:border-slate-800/80 text-slate-900 dark:text-slate-100 space-y-5'
           : 'scroll-mt-4 border-t border-slate-200/70 dark:border-slate-800/80 text-slate-900 dark:text-slate-100'
       }
     >

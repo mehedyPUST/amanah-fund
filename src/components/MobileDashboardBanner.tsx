@@ -504,7 +504,7 @@ export function MobileDashboardBanner({
         scheduleInteractionResume(1600);
       }}
       onTouchCancel={() => scheduleInteractionResume(1200)}
-      className={`relative w-full h-[116px] sm:h-[124px] overflow-hidden rounded-2xl border ring-1 ring-inset ring-white/70 dark:ring-white/[0.05] shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_12px_28px_-12px_rgba(0,0,0,0.52)] transition-colors duration-300 select-none ${CARD_SURFACE_CLASS[currentSlide.hue]}`}
+      className={`relative w-full h-[116px] sm:h-[124px] overflow-hidden rounded-2xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.56)] transition-colors duration-300 select-none ${CARD_SURFACE_CLASS[currentSlide.hue]}`}
     >
       {/* Subtle geometric accent shimmer */}
       <div

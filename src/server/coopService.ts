@@ -1759,13 +1759,23 @@ export function isSafeUploadedUrl(raw: unknown): boolean {
 
 export function validateAndNormalizeNominees(
   rawNominees: unknown,
-  options?: { requireIdentityDocs?: boolean }
+  options?: { requireIdentityDocs?: boolean; maxCount?: number }
 ): { ok: true; nominees: NomineeInfo[] } | { ok: false; error: string } {
+  const maxCount =
+    typeof options?.maxCount === 'number' && options.maxCount >= 1
+      ? Math.trunc(options.maxCount)
+      : 10;
   if (!Array.isArray(rawNominees) || rawNominees.length === 0) {
     return { ok: false, error: 'At least one nominee is required for membership registration.' };
   }
-  if (rawNominees.length > 10) {
-    return { ok: false, error: 'A maximum of 10 nominees may be registered per member.' };
+  if (rawNominees.length > maxCount) {
+    return {
+      ok: false,
+      error:
+        maxCount === 1
+          ? 'Only 1 nominee is permitted during membership registration.'
+          : `A maximum of ${maxCount} nominees may be registered per member.`,
+    };
   }
 
   const normalized: NomineeInfo[] = [];

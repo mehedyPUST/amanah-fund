@@ -88,7 +88,7 @@ export function MotionCard({
     },
     hover: {
       opacity: 1,
-      y: -1.5,
+      y: -1,
       transition: { duration: 0.16, ease: EASE_OUT_EXPO },
     },
   };
@@ -105,7 +105,7 @@ export function MotionCard({
       whileHover="hover"
       whileTap={interactive ? { scale: 0.994 } : undefined}
       variants={containerVariants}
-      className={`relative isolate ${className} ${HUE_SURFACE_CLASS[hue]}`}
+      className={`relative isolate transition-colors duration-150 ${className} ${HUE_SURFACE_CLASS[hue]}`}
     >
       <motion.span
         aria-hidden="true"

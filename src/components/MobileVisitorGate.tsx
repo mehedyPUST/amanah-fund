@@ -271,7 +271,7 @@ export function MobileVisitorGate() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-3xl bg-white/96 dark:bg-slate-900/96 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/80 dark:ring-white/10 shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)]"
+              className="w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-3xl bg-white/96 dark:bg-[#021923]/96 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/80 dark:ring-white/10 shadow-[0_24px_60px_-16px_rgba(15,23,42,0.32)]"
             >
               {/* Brand Header */}
               <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 text-white px-4 sm:px-5 py-3.5 sm:py-4">
@@ -306,7 +306,7 @@ export function MobileVisitorGate() {
                 {activationChallenge ? (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      <span className="text-xs font-semibold tracking-tight text-emerald-700 dark:text-emerald-400">
                         {tAuth('mobileGate.activateMembership')}
                       </span>
                       <button
@@ -416,7 +416,7 @@ export function MobileVisitorGate() {
                   /* Registered Member Email & Password Sign In Form */
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      <span className="text-xs font-semibold tracking-tight text-emerald-700 dark:text-emerald-400">
                         {tAuth('mobileGate.registeredMember')}
                       </span>
                       <Link
@@ -570,7 +570,7 @@ export function MobileVisitorGate() {
 
                 {/* New to Amanah Section */}
                 <div className="space-y-2.5">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  <div className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300">
                     {tAuth('mobileGate.newToAmanah')}
                   </div>
 

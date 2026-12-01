@@ -1162,6 +1162,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
 
     const nomineeValidation = validateAndNormalizeNominees(req.body?.nominees, {
       requireIdentityDocs: true,
+      maxCount: 1,
     });
     if ('error' in nomineeValidation) {
       res.status(400).json({ error: nomineeValidation.error });
