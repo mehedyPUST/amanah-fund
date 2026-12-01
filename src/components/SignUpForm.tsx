@@ -1922,14 +1922,9 @@ export function SignUpForm() {
                       className="p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/60 dark:ring-white/5 bg-slate-50/65 dark:bg-slate-950/55 space-y-4"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-3">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                            {t('primaryNominee')}
-                          </span>
-                          <span className="text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                            {t('sharePercentLabel', { percent: 100 })}
-                          </span>
-                        </div>
+                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                          {t('primaryNominee')}
+                        </span>
                       </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
