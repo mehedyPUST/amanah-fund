@@ -122,7 +122,7 @@ export function Footer() {
 
               {!user && (
                 <Link
-                  href="/signup"
+                  href="/signup-and-agreement"
                   className="min-h-[40px] w-full inline-flex items-center justify-between gap-2 px-4 py-2 rounded-xl border border-slate-300 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#02232D] hover:bg-slate-50 dark:hover:bg-[#082B39] text-[13px] font-semibold text-slate-800 dark:text-slate-100 transition-colors whitespace-nowrap"
                 >
                   <span>{tNav('joinAmanah')}</span>

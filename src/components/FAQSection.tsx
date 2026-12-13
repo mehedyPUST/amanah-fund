@@ -693,7 +693,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
             {tFaq('readFullCharter')}
           </Link>
           <Link
-            href={user ? '/dashboard' : '/signup'}
+            href={user ? '/dashboard' : '/signup-and-agreement'}
             className="group px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
           >
             <span>{user ? tNav('dashboard') : tNav('joinAmanah')}</span>

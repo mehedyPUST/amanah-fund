@@ -108,10 +108,12 @@ export function MobileVisitorGate() {
 
   const isAuthOrCharterPage =
     pathname === '/login' ||
+    pathname === '/signup-and-agreement' ||
     pathname === '/signup' ||
     pathname === '/rules' ||
     pathname === '/verify' ||
     pathname.startsWith('/login/') ||
+    pathname.startsWith('/signup-and-agreement/') ||
     pathname.startsWith('/signup/') ||
     pathname.startsWith('/rules/') ||
     pathname.startsWith('/verify/');
@@ -447,7 +449,7 @@ export function MobileVisitorGate() {
                           {tAuth('signInPage.emptyVaultDesc')}
                         </p>
                         <Link
-                          href="/signup"
+                          href="/signup-and-agreement"
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-xs"
                         >
                           <span>{tAuth('signInPage.createFirstAdmin')}</span>
@@ -468,7 +470,7 @@ export function MobileVisitorGate() {
                           <p>{error}</p>
                           {error.includes('Join Amanah') && (
                             <Link
-                              href="/signup"
+                              href="/signup-and-agreement"
                               className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
                             >
                               <span>{tAuth('signInPage.createFirstAdmin')}</span>
@@ -591,7 +593,7 @@ export function MobileVisitorGate() {
                     </Link>
 
                     <Link
-                      href="/signup"
+                      href="/signup-and-agreement"
                       onClick={() => triggerHaptic('nav')}
                       className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/35 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/55 text-emerald-800 dark:text-emerald-300 text-sm font-semibold flex items-center justify-between gap-3 active:scale-[0.99] transition-all"
                     >

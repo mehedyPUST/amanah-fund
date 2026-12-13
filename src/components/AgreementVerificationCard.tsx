@@ -375,7 +375,7 @@ export function AgreementVerificationCard({
 
           <div className="grid grid-cols-2 gap-2.5">
             <Link
-              href="/signup"
+              href="/signup-and-agreement"
               className="min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

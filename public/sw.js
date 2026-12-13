@@ -1,5 +1,5 @@
 const CACHE_NAME = 'amanah-pwa-v15';
-const PRIVATE_NAV_PREFIXES = ['/dashboard', '/community', '/login', '/signup'];
+const PRIVATE_NAV_PREFIXES = ['/dashboard', '/community', '/login', '/signup-and-agreement', '/signup'];
 const APP_SHELL_URLS = [
   '/manifest.webmanifest',
   '/brand-logo.png',

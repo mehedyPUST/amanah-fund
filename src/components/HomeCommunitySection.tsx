@@ -148,7 +148,7 @@ export function HomeCommunitySection({ embedded = false }: { embedded?: boolean 
                   />
                 </Link>
                 <Link
-                  href="/signup"
+                  href="/signup-and-agreement"
                   className="px-4 py-2.5 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/90 dark:bg-slate-950/75 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium shadow-2xs active:scale-[0.98] transition-all whitespace-nowrap"
                 >
                   {tNav('joinAmanah')}

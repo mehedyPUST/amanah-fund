@@ -513,7 +513,7 @@ export function SignInForm() {
                     </p>
                   </div>
                   <Link
-                    href="/signup"
+                    href="/signup-and-agreement"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-[13px] font-semibold shadow-xs transition-all whitespace-nowrap"
                   >
                     <span>{tAuth('signInPage.createFirstAdmin')}</span>
@@ -534,7 +534,7 @@ export function SignInForm() {
                     <p>{error}</p>
                     {error.includes('Join Amanah') && (
                       <Link
-                        href="/signup"
+                        href="/signup-and-agreement"
                         className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
                       >
                         <span>{tAuth('signInPage.createFirstAdmin')}</span>
@@ -647,7 +647,7 @@ export function SignInForm() {
           <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 text-[13px] text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
             <span>{tAuth('signInPage.applyPrompt')}</span>
             <Link
-              href="/signup"
+              href="/signup-and-agreement"
               className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
             >
               <span>{tAuth('signUp')}</span>

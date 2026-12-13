@@ -183,6 +183,7 @@ export function AppProviders({
                   url.pathname.startsWith('/dashboard') ||
                   url.pathname.startsWith('/community') ||
                   url.pathname.startsWith('/login') ||
+                  url.pathname.startsWith('/signup-and-agreement') ||
                   url.pathname.startsWith('/signup');
                 if (isHtmlRoute) {
                   await cache.delete(req);

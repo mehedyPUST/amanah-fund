@@ -40,6 +40,15 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/**': ['./firebase-applet-config.json'],
   },
+  async redirects() {
+    return [
+      {
+        source: '/signup',
+        destination: '/signup-and-agreement',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     const noStoreHeaders = [
       { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, private' },

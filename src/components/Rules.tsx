@@ -582,7 +582,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
               {tNav('signIn')}
             </Link>
             <Link
-              href="/signup"
+              href="/signup-and-agreement"
               className="group px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-emerald-600/20 active:scale-[0.98] transition-all whitespace-nowrap"
             >
               <span>{tNav('joinAmanah')}</span>
