@@ -7,6 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   AlertCircle,
+  AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Briefcase,
   Check,
@@ -24,6 +26,7 @@ import {
   Languages,
   Loader2,
   MapPin,
+  Pencil,
   PenTool,
   ShieldCheck,
   Sparkles,
@@ -42,6 +45,7 @@ import type {
   NomineeGender,
   NomineeInfo,
   StructuredBdAddress,
+  UserRegistrationDetails,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import {
@@ -73,6 +77,7 @@ import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { BdBankBranchFields } from './BdBankBranchFields.tsx';
 import { DateInput } from './DateInput.tsx';
+import { MemberAgreementPaperPreview } from './MemberAgreementPaperPreview.tsx';
 import { MembershipChecklistSection } from './MembershipChecklistSection.tsx';
 import { TeletalkAddressFields } from './TeletalkAddressFields.tsx';
 
@@ -298,6 +303,16 @@ export function SignUpForm() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reviewMode, setReviewMode] = useState(false);
+  const [finalWarningConfirmed, setFinalWarningConfirmed] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [previewDraft, setPreviewDraft] = useState<{
+    applicantName: string;
+    email: string;
+    fundName: string;
+    registrationDetails: UserRegistrationDetails;
+    payload: Parameters<typeof api.register>[0];
+  } | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [bootstrapActivated, setBootstrapActivated] = useState(false);
@@ -313,6 +328,7 @@ export function SignUpForm() {
     useState<ApplicationFormPdfInput | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const redirectingRef = useRef(false);
+  const topCardRef = useRef<HTMLDivElement | null>(null);
 
   const effectivePermanentAddressDetails = useMemo(
     () => (sameAsPresent ? presentAddressDetails : permanentAddressDetails),
@@ -859,18 +875,18 @@ export function SignUpForm() {
       });
   }, [mobile]);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  function validateAndPrepareSubmission() {
     setError(null);
+    setReviewError(null);
     setSuccessMessage(null);
 
     if (primaryGmailNotice?.type === 'rejected_domain' && primaryGmailNotice.rejectedDomain) {
       setError(t('errPrimaryGmailOnly', { domain: primaryGmailNotice.rejectedDomain }));
-      return;
+      return null;
     }
     if (!isStrictGmailAddress(email)) {
       setError(t('errPrimaryGmailInvalid'));
-      return;
+      return null;
     }
     if (!secondaryEmailValidation.valid) {
       setError(
@@ -880,32 +896,32 @@ export function SignUpForm() {
             ? t('errEnglishOnlyField', { field: t('secondaryEmailLabel') })
             : t('errSecondaryEmailInvalid')
       );
-      return;
+      return null;
     }
 
     if (!passwordStrength.isValid) {
       setError(t('errPasswordLength'));
-      return;
+      return null;
     }
     if (password !== confirmPassword) {
       setError(t('errPasswordMismatch'));
-      return;
+      return null;
     }
     if (!mobile.startsWith('01')) {
       setError(t('mobileMustStartWith01'));
-      return;
+      return null;
     }
     if (!normalizeBdMobile(mobile)) {
       setError(t('mobileInvalidFormat'));
-      return;
+      return null;
     }
     if (maritalStatus === 'married' && !spouseName.trim()) {
       setError(t('errSpouseRequired'));
-      return;
+      return null;
     }
     if (!bankName.trim() || !branchName.trim() || !accountName.trim() || !accountNo.trim()) {
       setError(t('errBankInfoRequired'));
-      return;
+      return null;
     }
 
     const englishOnlyFields: Array<{ field: string; value: string }> = [
@@ -933,7 +949,7 @@ export function SignUpForm() {
     for (const item of englishOnlyFields) {
       if (item.value && containsBanglaScript(item.value)) {
         setError(t('errEnglishOnlyField', { field: item.field }));
-        return;
+        return null;
       }
     }
 
@@ -946,33 +962,33 @@ export function SignUpForm() {
     for (const item of banglaNameFields) {
       if (item.value.trim() && !isValidBanglaName(item.value)) {
         setError(t('errBanglaNameField', { field: item.field }));
-        return;
+        return null;
       }
     }
 
     if (!isBdAddressComplete(presentAddressDetails)) {
       setError(t('errPresentAddressIncomplete'));
-      return;
+      return null;
     }
     if (!isBdAddressComplete(effectivePermanentAddressDetails)) {
       setError(t('errPermanentAddressIncomplete'));
-      return;
+      return null;
     }
     if (!nidFrontUrl) {
       setError(t('errApplicantNidFrontRequired'));
-      return;
+      return null;
     }
     if (!nidBackUrl) {
       setError(t('errApplicantNidBackRequired'));
-      return;
+      return null;
     }
     if (gender !== 'female' && !photoUrl) {
       setError(t('errPhotoRequired'));
-      return;
+      return null;
     }
     if (!signatureUrl) {
       setError(t('errSignatureRequired'));
-      return;
+      return null;
     }
 
     const primaryNominee = nominees[0];
@@ -997,12 +1013,12 @@ export function SignUpForm() {
         !n.nidOrBirthReg.trim()
       ) {
         setError(t('errNomineeIncomplete', { prefix }));
-        return;
+        return null;
       }
 
       if (!isBdAddressComplete(resolvedAddressDetails)) {
         setError(t('errNomineeAddressIncomplete', { prefix }));
-        return;
+        return null;
       }
 
       const nomineeEnglishChecks: Array<{ field: string; value: string }> = [
@@ -1016,28 +1032,28 @@ export function SignUpForm() {
       for (const item of nomineeEnglishChecks) {
         if (item.value && containsBanglaScript(item.value)) {
           setError(t('errEnglishOnlyField', { field: item.field }));
-          return;
+          return null;
         }
       }
       if (n.nameBn.trim() && !isValidBanglaName(n.nameBn)) {
         setError(t('errBanglaNameField', { field: `${prefix} · ${t('nomineeNameBn')}` }));
-        return;
+        return null;
       }
 
       if (n.gender !== 'female' && !n.photoUrl) {
         setError(t('errNomineePhotoRequired', { prefix }));
-        return;
+        return null;
       }
 
       const nomineeDocLabel =
         n.identityDocType === 'birth_reg' ? t('docTypeBirthReg') : t('docTypeNid');
       if (!n.identityFrontUrl) {
         setError(t('errNomineeIdentityFrontRequired', { prefix, docType: nomineeDocLabel }));
-        return;
+        return null;
       }
       if (n.identityDocType === 'nid' && !n.identityBackUrl) {
         setError(t('errNomineeIdentityBackRequired', { prefix }));
-        return;
+        return null;
       }
 
       preparedNominees.push({
@@ -1061,7 +1077,7 @@ export function SignUpForm() {
 
     if (!agreedDigitalAgreement) {
       setError(t('errDigitalAgreementRequired'));
-      return;
+      return null;
     }
 
     const cleanedSocial = {
@@ -1085,80 +1101,138 @@ export function SignUpForm() {
       maritalStatus === 'single' ? undefined : spouseName.trim() || undefined;
     const cleanedSpouseBn =
       maritalStatus === 'single' ? undefined : spouseNameBn.trim() || undefined;
+    const resolvedReference =
+      referenceMemberName.trim() ||
+      (isBootstrapSetup ? 'Founding Administrator (Self)' : '');
+
+    const registrationDetails: UserRegistrationDetails = {
+      nameBn: cleanedNameBn,
+      secondaryEmail: secondaryEmailValidation.normalized,
+      fatherName: fatherName.trim(),
+      fatherNameBn: cleanedFatherNameBn,
+      motherName: motherName.trim(),
+      motherNameBn: cleanedMotherNameBn,
+      gender: gender as MemberGender,
+      maritalStatus: maritalStatus as MaritalStatus,
+      spouseName: cleanedSpouse,
+      spouseNameBn: cleanedSpouseBn,
+      dateOfBirth,
+      referenceMemberName: resolvedReference,
+      mobile,
+      occupation: occupation.trim(),
+      companyOrganization: companyOrganization.trim(),
+      nid: nid.trim(),
+      presentAddress,
+      permanentAddress,
+      presentAddressDetails: { ...presentAddressDetails },
+      permanentAddressDetails: { ...effectivePermanentAddressDetails },
+      socialMedia: hasSocialMedia ? cleanedSocial : undefined,
+      primaryBankInfo: cleanedPrimaryBankInfo,
+      photoUrl: gender === 'female' ? '' : photoUrl,
+      nidFrontUrl,
+      nidBackUrl,
+      signatureUrl,
+      nominees: preparedNominees,
+    };
+
+    const payload: Parameters<typeof api.register>[0] = {
+      name: name.trim(),
+      nameBn: cleanedNameBn,
+      email,
+      secondaryEmail: secondaryEmailValidation.normalized,
+      password,
+      fatherName: fatherName.trim(),
+      fatherNameBn: cleanedFatherNameBn,
+      motherName: motherName.trim(),
+      motherNameBn: cleanedMotherNameBn,
+      gender: gender as MemberGender,
+      maritalStatus: maritalStatus as MaritalStatus,
+      spouseName: cleanedSpouse,
+      spouseNameBn: cleanedSpouseBn,
+      dateOfBirth,
+      referenceMemberName: resolvedReference,
+      mobile,
+      occupation: occupation.trim(),
+      companyOrganization: companyOrganization.trim(),
+      nid: nid.trim(),
+      presentAddress,
+      permanentAddress,
+      presentAddressDetails,
+      permanentAddressDetails: effectivePermanentAddressDetails,
+      socialMedia: hasSocialMedia ? cleanedSocial : undefined,
+      primaryBankInfo: cleanedPrimaryBankInfo,
+      photoUrl: gender === 'female' ? '' : photoUrl,
+      nidFrontUrl,
+      nidBackUrl,
+      signatureUrl,
+      nominees: preparedNominees,
+    };
+
+    return {
+      applicantName: name.trim(),
+      email,
+      fundName: constitution?.fundName || 'Amanah Cooperative',
+      registrationDetails,
+      payload,
+    };
+  }
+
+  function scrollToElement(el: HTMLElement | null) {
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function handlePreviewRequest(e: FormEvent) {
+    e.preventDefault();
+    const prepared = validateAndPrepareSubmission();
+    if (!prepared) {
+      setTimeout(() => scrollToElement(topCardRef.current), 20);
+      return;
+    }
+    setPreviewDraft(prepared);
+    setFinalWarningConfirmed(false);
+    setReviewError(null);
+    setReviewMode(true);
+    setTimeout(() => scrollToElement(topCardRef.current), 20);
+  }
+
+  function handleBackToEdit(sectionId?: string) {
+    setReviewMode(false);
+    setReviewError(null);
+    setTimeout(() => {
+      if (sectionId) {
+        scrollToElement(document.getElementById(sectionId));
+      } else {
+        scrollToElement(topCardRef.current);
+      }
+    }, 30);
+  }
+
+  async function handleFinalSubmit() {
+    if (!finalWarningConfirmed) {
+      setReviewError(t('errReviewConfirmRequired'));
+      return;
+    }
+    const prepared = validateAndPrepareSubmission();
+    if (!prepared) {
+      setReviewMode(false);
+      setTimeout(() => scrollToElement(topCardRef.current), 20);
+      return;
+    }
 
     setSubmitting(true);
+    setReviewError(null);
     try {
-      const resolvedReference =
-        referenceMemberName.trim() ||
-        (isBootstrapSetup ? 'Founding Administrator (Self)' : '');
-      const res = await api.register({
-        name: name.trim(),
-        nameBn: cleanedNameBn,
-        email,
-        secondaryEmail: secondaryEmailValidation.normalized,
-        password,
-        fatherName: fatherName.trim(),
-        fatherNameBn: cleanedFatherNameBn,
-        motherName: motherName.trim(),
-        motherNameBn: cleanedMotherNameBn,
-        gender: gender as MemberGender,
-        maritalStatus: maritalStatus as MaritalStatus,
-        spouseName: cleanedSpouse,
-        spouseNameBn: cleanedSpouseBn,
-        dateOfBirth,
-        referenceMemberName: resolvedReference,
-        mobile,
-        occupation,
-        companyOrganization,
-        nid,
-        presentAddress,
-        permanentAddress,
-        presentAddressDetails,
-        permanentAddressDetails: effectivePermanentAddressDetails,
-        socialMedia: hasSocialMedia ? cleanedSocial : undefined,
-        primaryBankInfo: cleanedPrimaryBankInfo,
-        photoUrl: gender === 'female' ? '' : photoUrl,
-        nidFrontUrl,
-        nidBackUrl,
-        signatureUrl,
-        nominees: preparedNominees,
-      });
+      const res = await api.register(prepared.payload);
 
       setSubmittedApplication({
-        applicantName: res.user?.name || name.trim(),
-        email: res.user?.email || email.trim(),
+        applicantName: res.user?.name || prepared.applicantName,
+        email: res.user?.email || prepared.email,
         memberCode: res.user?.memberCode,
         status: res.user?.status || (res.bootstrapAdmin ? 'active' : 'pending_approval'),
         submittedAt: res.user?.joinedAt || new Date().toISOString(),
         fundName: constitution?.fundName || undefined,
         registrationDetails: {
-          nameBn: cleanedNameBn,
-          secondaryEmail: secondaryEmailValidation.normalized,
-          fatherName: fatherName.trim(),
-          fatherNameBn: cleanedFatherNameBn,
-          motherName: motherName.trim(),
-          motherNameBn: cleanedMotherNameBn,
-          gender: gender as MemberGender,
-          maritalStatus: maritalStatus as MaritalStatus,
-          spouseName: cleanedSpouse,
-          spouseNameBn: cleanedSpouseBn,
-          dateOfBirth,
-          referenceMemberName: resolvedReference,
-          mobile,
-          occupation,
-          companyOrganization,
-          nid,
-          presentAddress,
-          permanentAddress,
-          presentAddressDetails: { ...presentAddressDetails },
-          permanentAddressDetails: { ...effectivePermanentAddressDetails },
-          socialMedia: hasSocialMedia ? cleanedSocial : undefined,
-          primaryBankInfo: cleanedPrimaryBankInfo,
-          photoUrl: gender === 'female' ? '' : photoUrl,
-          nidFrontUrl,
-          nidBackUrl,
-          signatureUrl,
-          nominees: preparedNominees,
+          ...prepared.registrationDetails,
           digitalAgreement: res.digitalAgreement,
         },
       });
@@ -1167,6 +1241,9 @@ export function SignUpForm() {
       setSuccessMessage(msg);
       setBootstrapActivated(Boolean(res.bootstrapAdmin));
       setPreApprovedSubmitted(Boolean(res.preApprovedPhone));
+      setReviewMode(false);
+      setPreviewDraft(null);
+      setFinalWarningConfirmed(false);
       setSuccessModalOpen(true);
       if (res.bootstrapAdmin && res.user) {
         setMobileBrowseMode(false);
@@ -1214,7 +1291,7 @@ export function SignUpForm() {
       setAgreedDigitalAgreement(false);
       setNominees([createEmptyNominee('100')]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errSubmitFailed'));
+      setReviewError(err instanceof Error ? err.message : t('errSubmitFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -1276,7 +1353,10 @@ export function SignUpForm() {
         className="w-full min-w-0 space-y-6"
       >
         {/* Top Application Header Card */}
-        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-xs p-5 sm:p-8 lg:p-10 space-y-6">
+        <div
+          ref={topCardRef}
+          className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-xs p-5 sm:p-8 lg:p-10 space-y-6"
+        >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div className="flex items-start sm:items-center gap-4">
               <AmanahLogo size="md" decorative className="shadow-xs mt-0.5 sm:mt-0 shrink-0" />
@@ -1345,7 +1425,7 @@ export function SignUpForm() {
             )}
           </div>
 
-          {!successMessage && (
+          {!successMessage && !reviewMode && (
             <>
               <MembershipChecklistSection variant="compact" />
               <div className="pt-1">
@@ -1454,7 +1534,178 @@ export function SignUpForm() {
               </div>
             </motion.div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <>
+              {reviewMode && previewDraft && (
+                <motion.div
+                  key="signup-review"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.18 }}
+                  className="space-y-5"
+                >
+                  {/* Review Stage Top Control & Admin-Approval Warning Banner */}
+                  <div className="rounded-2xl border border-amber-300/90 dark:border-amber-800/80 bg-amber-50/90 dark:bg-amber-950/35 p-5 sm:p-6 space-y-4 shadow-xs">
+                    <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/50 border border-amber-300/80 dark:border-amber-700/60 flex items-center justify-center text-amber-800 dark:text-amber-300 shrink-0">
+                          <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div className="space-y-1 min-w-0">
+                          <div className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                            {t('reviewDraftBadge')}
+                          </div>
+                          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                            {t('reviewStepTitle')}
+                          </h2>
+                          <p className="text-[13px] sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                            {t('reviewStepSubtitle')}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleBackToEdit()}
+                        className="min-h-[44px] sm:min-h-0 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-2xs active:scale-[0.98] transition-all cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                        <span>{t('editFormBtn')}</span>
+                      </button>
+                    </div>
+
+                    <div className="p-3.5 sm:p-4 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-white/80 dark:bg-slate-950/60 flex items-start gap-2.5 text-[13px] text-amber-950 dark:text-amber-100 leading-relaxed">
+                      <ShieldCheck
+                        className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <p className="font-semibold">{t('finalWarningTitle')}</p>
+                        <p className="mt-0.5 text-amber-900/90 dark:text-amber-200/90">
+                          {t('finalWarningDesc')}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Section-level quick edit links */}
+                    <div className="pt-1 flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        {t('jumpToEditSection')}
+                      </span>
+                      {[
+                        { id: 'signup-section-1', num: '01', label: t('sec1Nav') },
+                        { id: 'signup-section-2', num: '02', label: t('sec2Nav') },
+                        { id: 'signup-section-3', num: '03', label: t('sec3Nav') },
+                        { id: 'signup-section-4', num: '04', label: t('sec4Nav') },
+                        { id: 'signup-section-5', num: '05', label: t('sec5Nav') },
+                      ].map((sec) => (
+                        <button
+                          key={`review-jump-${sec.id}`}
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => handleBackToEdit(sec.id)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-700 bg-white/95 dark:bg-slate-900/90 hover:border-emerald-500 dark:hover:border-emerald-500 text-xs font-medium text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                        >
+                          <Pencil className="w-3 h-3 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                          <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                            {sec.num}
+                          </span>
+                          <span>{sec.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Full Official Paper & Attachments Preview */}
+                  <MemberAgreementPaperPreview
+                    applicantName={previewDraft.applicantName}
+                    email={previewDraft.email}
+                    fundName={previewDraft.fundName}
+                    registrationDetails={previewDraft.registrationDetails}
+                    statusNote={t('reviewDraftBadge')}
+                    footerRightText={t('reviewDraftBadge')}
+                  />
+
+                  {/* Bottom Final Submit Confirmation & Dual Action Bar */}
+                  <div className="rounded-2xl border border-amber-300/90 dark:border-amber-800/80 bg-white/96 dark:bg-slate-900/95 backdrop-blur-xl p-5 sm:p-6 shadow-sm space-y-4">
+                    <div className="flex items-start gap-2.5 text-[13px] text-amber-950 dark:text-amber-100">
+                      <AlertTriangle
+                        className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <div className="space-y-0.5">
+                        <p className="font-semibold text-slate-900 dark:text-white">
+                          {t('finalWarningTitle')}
+                        </p>
+                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                          {t('finalWarningDesc')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <label className="flex items-start gap-2.5 p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={finalWarningConfirmed}
+                        onChange={(e) => {
+                          setFinalWarningConfirmed(e.target.checked);
+                          if (e.target.checked) setReviewError(null);
+                        }}
+                        className="mt-0.5 h-4 w-4 rounded border-amber-500 text-emerald-600 focus:ring-emerald-600/30 shrink-0 cursor-pointer"
+                      />
+                      <span className="text-[13px] font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
+                        {t('finalConfirmCheck')} <span className="text-red-500">*</span>
+                      </span>
+                    </label>
+
+                    <AnimatePresence>
+                      {reviewError && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          role="alert"
+                          className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/45 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
+                        >
+                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>{reviewError}</span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleBackToEdit()}
+                        className="min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 text-slate-800 dark:text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                      >
+                        <Pencil className="w-4 h-4" aria-hidden="true" />
+                        <span>{t('editFormBtn')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void handleFinalSubmit()}
+                        className="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm shadow-emerald-900/15 hover:shadow-md active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                      >
+                        {submitting ? (
+                          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <UserPlus className="w-4 h-4" aria-hidden="true" />
+                        )}
+                        <span>{submitting ? t('submittingApp') : t('finalSubmitBtn')}</span>
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              <form
+                onSubmit={handlePreviewRequest}
+                className={reviewMode ? 'hidden' : 'space-y-6'}
+              >
               {locale === 'bn' && (
                 <div className="p-4 rounded-2xl border border-emerald-200/85 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/35 flex items-start gap-3">
                   <Languages
@@ -3682,13 +3933,15 @@ export function SignUpForm() {
                   anyNomineePhotoUploading ||
                   anyNomineeIdentityUploading
                 }
-                className="px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm shadow-emerald-900/15 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap"
+                className="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm shadow-emerald-900/15 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap"
               >
-                <UserPlus className="w-4 h-4" aria-hidden="true" />
-                <span>{submitting ? t('submittingApp') : t('submitApp')}</span>
+                <Eye className="w-4 h-4" aria-hidden="true" />
+                <span>{t('submitApp')}</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </form>
+            </>
         )}
         </AnimatePresence>
       </motion.div>
