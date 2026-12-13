@@ -34,6 +34,7 @@ import type {
   NoticePriority,
   NotificationPreferences,
   PasswordResetRequest,
+  PreApprovedPhoneRecord,
   ProfileChangePayload,
   ProfileChangeRequest,
   ProfitDistributionAllocation,
@@ -49,6 +50,7 @@ import { formatBdAddress } from '../utils/bdLocations.ts';
 import { containsBanglaScript, isValidBanglaName } from '../utils/inputLanguage.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
 import { validateStrongPassword } from '../utils/passwordStrength.ts';
+import { normalizeBdMobile, parseMultipleBdMobiles } from '../utils/phoneWhitelist.ts';
 import {
   buildDigitalAgreementRecord,
   decryptActivationOtpForEmailDelivery,
@@ -109,6 +111,7 @@ import {
   loadFaqsOnly,
   loadFundConfigOnly,
   loadNoticesOnly,
+  loadPreApprovedPhonesOnly,
   loadUserBootstrapSummary,
   loadVaultState,
   registerVaultNotificationsCommitHook,
@@ -984,6 +987,34 @@ apiRouter.get('/auth/references', async (_req, res) => {
   }
 });
 
+apiRouter.post('/auth/check-preapproved-mobile', authRateLimiter, async (req, res) => {
+  try {
+    const rawMobile = typeof req.body?.mobile === 'string' ? req.body.mobile : '';
+    const normalizedMobile = normalizeBdMobile(rawMobile);
+    if (!normalizedMobile) {
+      res.json({
+        validFormat: false,
+        normalizedMobile: null,
+        listed: false,
+      });
+      return;
+    }
+
+    const phones = await loadPreApprovedPhonesOnly();
+    const listed = phones.some(
+      (entry) => normalizeBdMobile(entry.phone) === normalizedMobile
+    );
+    res.json({
+      validFormat: true,
+      normalizedMobile,
+      listed,
+    });
+  } catch (err) {
+    console.error('Check pre-approved mobile error:', err);
+    res.status(500).json({ error: 'Failed to verify mobile number status.' });
+  }
+});
+
 apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
   try {
     const name = String(req.body?.name || '').trim();
@@ -1200,6 +1231,9 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       return;
     }
 
+    const normalizedSubmittedMobile = normalizeBdMobile(mobile);
+    const canonicalMobile = normalizedSubmittedMobile || mobile;
+
     const registrationDetails: UserRegistrationDetails = {
       nameBn,
       fatherName,
@@ -1212,7 +1246,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       spouseNameBn,
       dateOfBirth,
       referenceMemberName,
-      mobile,
+      mobile: canonicalMobile,
       occupation,
       companyOrganization,
       nid,
@@ -1238,13 +1272,27 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     let adminEmailsForAlert: string[] = [];
     let fundNameForAlert = 'Amanah Cooperative Treasury';
     let savedDigitalAgreement: UserRegistrationDetails['digitalAgreement'];
-    const nextRegisterState = await updateVaultState((draft) => {
+    let autoIssuedInfo: {
+      otp: string;
+      memberCode: string;
+      issuedAt: string;
+      email: string;
+      name: string;
+    } | null = null;
+
+    let nextRegisterState = await updateVaultState((draft) => {
       if (draft.users.some((u) => u.email.toLowerCase() === email)) {
         throw new Error('EMAIL_IN_USE');
       }
 
       // First account on an empty cooperative becomes the bootstrap administrator.
       const isBootstrapAdmin = draft.users.length === 0;
+      const isPreApprovedPhone =
+        !isBootstrapAdmin &&
+        Boolean(normalizedSubmittedMobile) &&
+        (draft.preApprovedPhones || []).some(
+          (entry) => normalizeBdMobile(entry.phone) === normalizedSubmittedMobile
+        );
       fundNameForAlert = draft.fundConfig.fundName;
       const joinedAtIso = new Date().toISOString();
 
@@ -1268,7 +1316,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
         memberCode: nextMemberCode(draft.users),
         status: isBootstrapAdmin ? 'active' : 'pending_approval',
         joinedAt: joinedAtIso,
-        phoneMasked: maskReference(mobile),
+        phoneMasked: maskReference(canonicalMobile),
         ...(photoUrl ? { photoUrl } : {}),
         encryptedRegistrationDetails: encryptSensitiveObject(registrationDetails),
       };
@@ -1276,7 +1324,31 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       sanitized = sanitizeUser(createdUser);
       draft.users.push(createdUser);
 
-      if (!isBootstrapAdmin) {
+      if (isPreApprovedPhone) {
+        const autoActor = {
+          id: 'system-preapproved-registry',
+          name: 'Pre-Approved Number Registry',
+          email: 'system@amanah.coop',
+          role: 'admin' as const,
+          memberCode: 'SYSTEM',
+          status: 'active' as const,
+          joinedAt: joinedAtIso,
+        };
+        const issued = issueMemberActivationInState(draft, {
+          targetUserId: createdUser.id,
+          admin: autoActor,
+          nowIso: joinedAtIso,
+          preApprovedAuto: true,
+        });
+        autoIssuedInfo = {
+          otp: issued.otp,
+          memberCode: issued.memberCode,
+          issuedAt: issued.issuedAt,
+          email: createdUser.email,
+          name: createdUser.name,
+        };
+        sanitized = sanitizeUser(createdUser);
+      } else if (!isBootstrapAdmin) {
         const activeAdmins = draft.users.filter((u) => u.role === 'admin' && u.status === 'active');
         adminEmailsForAlert = activeAdmins.map((a) => a.email).filter(Boolean);
         activeAdmins.forEach((admin) => {
@@ -1286,40 +1358,99 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
             recipientName: admin.name,
             recipientUserId: admin.id,
             subject: `New Member Signup Pending Approval: ${name} (${createdUser.memberCode})`,
-            body: `${name} (${email}, Mobile: ${mobile}, Ref: ${referenceMemberName}) submitted a cooperative membership application (${createdUser.memberCode}). Inspect their registration details and approve in Admin & Reports before they can sign in.`,
+            body: `${name} (${email}, Mobile: ${canonicalMobile}, Ref: ${referenceMemberName}) submitted a cooperative membership application (${createdUser.memberCode}). Inspect their registration details and approve in Admin & Reports before they can sign in.`,
             relatedId: createdUser.id,
           });
         });
+
+        appendAuditLog(draft, {
+          actor: sanitized,
+          action: 'MEMBER_SIGNUP_REQUESTED',
+          resourceType: 'auth',
+          resourceId: createdUser.id,
+          summary: `New registration from ${name} (${createdUser.memberCode}) queued for administrator approval`,
+          payload: {
+            email: createdUser.email,
+            memberCode: createdUser.memberCode,
+            referenceMemberName,
+            authProvider,
+            status: createdUser.status,
+            role: createdUser.role,
+            bootstrap: false,
+          },
+        });
       }
 
-      appendAuditLog(draft, {
-        actor: sanitized,
-        action: isBootstrapAdmin ? 'BOOTSTRAP_ADMIN_CREATED' : 'MEMBER_SIGNUP_REQUESTED',
-        resourceType: 'auth',
-        resourceId: createdUser.id,
-        summary: isBootstrapAdmin
-          ? `Bootstrap administrator ${name} (${createdUser.memberCode}) created — empty cooperative initialized`
-          : `New registration from ${name} (${createdUser.memberCode}) queued for administrator approval`,
-        payload: {
-          email: createdUser.email,
-          memberCode: createdUser.memberCode,
-          referenceMemberName,
-          authProvider,
-          status: createdUser.status,
-          role: createdUser.role,
-          bootstrap: isBootstrapAdmin,
-        },
-      });
+      if (isBootstrapAdmin) {
+        appendAuditLog(draft, {
+          actor: sanitized,
+          action: 'BOOTSTRAP_ADMIN_CREATED',
+          resourceType: 'auth',
+          resourceId: createdUser.id,
+          summary: `Bootstrap administrator ${name} (${createdUser.memberCode}) created — empty cooperative initialized`,
+          payload: {
+            email: createdUser.email,
+            memberCode: createdUser.memberCode,
+            referenceMemberName,
+            authProvider,
+            status: createdUser.status,
+            role: createdUser.role,
+            bootstrap: true,
+          },
+        });
+      }
       return draft;
     });
 
-    if (createdUser.status === 'pending_approval' && adminEmailsForAlert.length > 0) {
+    let autoEmailSent = false;
+    let autoEmailReason: string | undefined;
+    if (autoIssuedInfo) {
+      const issuedMeta: {
+        otp: string;
+        memberCode: string;
+        issuedAt: string;
+        email: string;
+        name: string;
+      } = autoIssuedInfo;
+      try {
+        const emailRes = await Promise.race([
+          sendMemberActivationCodesEmail({
+            to: issuedMeta.email,
+            memberName: issuedMeta.name,
+            memberCode: issuedMeta.memberCode,
+            otp: issuedMeta.otp,
+            adminName: 'Pre-Approved Number Registry',
+            fundName: nextRegisterState.fundConfig?.fundName || fundNameForAlert,
+            templateOverrides: nextRegisterState.fundConfig?.emailTemplates,
+          }),
+          new Promise<{ sent: false; reason: string }>((resolve) =>
+            setTimeout(() => resolve({ sent: false, reason: 'SMTP_TIMEOUT' }), 6000)
+          ),
+        ]);
+        autoEmailSent = emailRes.sent;
+        autoEmailReason = emailRes.reason;
+      } catch (emailErr) {
+        autoEmailSent = false;
+        autoEmailReason = emailErr instanceof Error ? emailErr.message : 'SMTP delivery failed';
+        console.warn('[EmailService] Pre-approved auto activation email failed safely:', autoEmailReason);
+      }
+
+      nextRegisterState = await updateVaultState((draft) => {
+        const target = draft.users.find((u) => u.id === createdUser.id);
+        if (target?.activationMeta) {
+          target.activationMeta.emailSent = autoEmailSent;
+          target.activationMeta.emailSentAt = autoEmailSent ? new Date().toISOString() : undefined;
+          target.activationMeta.emailError = autoEmailSent ? undefined : autoEmailReason;
+        }
+        return draft;
+      });
+    } else if (createdUser.status === 'pending_approval' && adminEmailsForAlert.length > 0) {
       void sendRegistrationPendingAdminEmail({
         adminEmails: adminEmailsForAlert,
         applicantName: createdUser.name,
         applicantCode: createdUser.memberCode,
         applicantEmail: createdUser.email,
-        mobile,
+        mobile: canonicalMobile,
         referenceMemberName,
         fundName: nextRegisterState.fundConfig?.fundName || fundNameForAlert,
         templateOverrides: nextRegisterState.fundConfig?.emailTemplates,
@@ -1331,10 +1462,16 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     broadcastRealtimeEvent('members:updated', { userId: createdUser.id });
     if (createdUser.status === 'pending_approval') {
       broadcastRealtimeEvent('notification:created', { type: 'signup_pending_admin' });
+    } else if (autoIssuedInfo) {
+      broadcastRealtimeEvent('notification:created', { type: 'signup_activation_issued' });
     }
     broadcastRealtimeEvent('audit:updated', {
       action:
-        createdUser.role === 'admin' ? 'BOOTSTRAP_ADMIN_CREATED' : 'MEMBER_SIGNUP_REQUESTED',
+        createdUser.role === 'admin'
+          ? 'BOOTSTRAP_ADMIN_CREATED'
+          : autoIssuedInfo
+            ? 'MEMBER_ACTIVATION_AUTO_ISSUED_PREAPPROVED_PHONE'
+            : 'MEMBER_SIGNUP_REQUESTED',
       resourceType: 'auth',
       resourceId: createdUser.id,
     });
@@ -1346,15 +1483,25 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       setAuthCookie(req, res, sessionToken);
     }
 
+    const issuedForResponse = autoIssuedInfo as
+      | { otp: string; memberCode: string; issuedAt: string; email: string; name: string }
+      | null;
+
     res.status(201).json({
       pendingApproval: createdUser.status === 'pending_approval',
+      pendingActivation: createdUser.status === 'pending_activation',
+      preApprovedPhone: Boolean(issuedForResponse),
+      ...(issuedForResponse ? { emailSent: autoEmailSent, emailReason: autoEmailReason } : {}),
       bootstrapAdmin: isBootstrapAdmin,
       user: sanitized,
       digitalAgreement: savedDigitalAgreement,
       ...(sessionToken ? { sessionToken } : {}),
-      message:
-        createdUser.role === 'admin'
-          ? 'You are the first member of this cooperative. Your account is the bootstrap administrator and is active immediately.'
+      message: isBootstrapAdmin
+        ? 'You are the first member of this cooperative. Your account is the bootstrap administrator and is active immediately.'
+        : issuedForResponse
+          ? autoEmailSent
+            ? `Your mobile number is listed in our pre-approved database! No manual admin approval was needed — your official Member ID (${issuedForResponse.memberCode}) and 6-digit Activation OTP have been sent to ${issuedForResponse.email}. Go to Sign In to complete activation immediately.`
+            : `Your mobile number is listed in our pre-approved database! No manual admin approval was needed — your official Member ID (${issuedForResponse.memberCode}) and 6-digit Activation OTP have been generated (awaiting activation), though email delivery could not complete right now${autoEmailReason ? ` (${autoEmailReason})` : ''}.`
           : 'Membership application & Digital Agreement saved. After administrator review, your official Member ID and unique 6-digit Activation OTP will be sent to your email so you can sign in and complete activation.',
     });
   } catch (err) {
@@ -6112,6 +6259,181 @@ apiRouter.post(
     } catch (err) {
       console.error('Resend activation email error:', err);
       res.status(500).json({ error: 'Failed to resend activation email.' });
+    }
+  }
+);
+
+apiRouter.get(
+  '/admin/preapproved-phones',
+  requireAuth,
+  requireRole(['admin']),
+  async (_req: AuthenticatedRequest, res) => {
+    try {
+      const phones = await loadPreApprovedPhonesOnly();
+      res.json({ phones });
+    } catch (err) {
+      console.error('List pre-approved phones error:', err);
+      res.status(500).json({ error: 'Failed to load pre-approved phone numbers.' });
+    }
+  }
+);
+
+apiRouter.post(
+  '/admin/preapproved-phones',
+  requireAuth,
+  requireRole(['admin']),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const viewer = req.authUser!;
+      const rawInput =
+        typeof req.body?.phones === 'string'
+          ? req.body.phones
+          : typeof req.body?.phone === 'string'
+            ? req.body.phone
+            : '';
+      const label =
+        typeof req.body?.label === 'string' ? req.body.label.trim().slice(0, 80) : '';
+
+      const { valid, invalid } = parseMultipleBdMobiles(rawInput);
+      if (valid.length === 0) {
+        res.status(400).json({
+          error:
+            invalid.length > 0
+              ? `Invalid Bangladeshi mobile number format: ${invalid.slice(0, 3).join(', ')}. Expected 11 digits (01XXXXXXXXX).`
+              : 'Enter a valid 11-digit Bangladeshi mobile number (01XXXXXXXXX).',
+        });
+        return;
+      }
+
+      const added: string[] = [];
+      const duplicates: string[] = [];
+
+      const nextState = await updateVaultState((draft) => {
+        draft.preApprovedPhones = Array.isArray(draft.preApprovedPhones)
+          ? draft.preApprovedPhones
+          : [];
+        const existingSet = new Set(
+          draft.preApprovedPhones.map((item) => normalizeBdMobile(item.phone) || item.phone)
+        );
+        const nowIso = new Date().toISOString();
+        const newRecords: PreApprovedPhoneRecord[] = [];
+
+        for (const phone of valid) {
+          if (existingSet.has(phone)) {
+            duplicates.push(phone);
+            continue;
+          }
+          existingSet.add(phone);
+          added.push(phone);
+          newRecords.push({
+            id: `prephone-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+            phone,
+            ...(label ? { label } : {}),
+            addedById: viewer.id,
+            addedByName: viewer.name,
+            addedAt: nowIso,
+          });
+        }
+
+        if (newRecords.length > 0) {
+          draft.preApprovedPhones = [...newRecords, ...draft.preApprovedPhones];
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'PREAPPROVED_PHONES_ADDED',
+            resourceType: 'auth',
+            resourceId: newRecords.map((r) => r.id).join(','),
+            summary: `${viewer.name} added ${newRecords.length} pre-approved mobile number(s) for automatic OTP issuance`,
+            payload: {
+              added,
+              duplicates,
+              invalid,
+              ...(label ? { label } : {}),
+            },
+          });
+        }
+        return draft;
+      });
+
+      if (added.length > 0) {
+        broadcastRealtimeEvent('preapproved-phones:updated', { added });
+        broadcastRealtimeEvent('audit:updated', {
+          action: 'PREAPPROVED_PHONES_ADDED',
+          resourceType: 'auth',
+        });
+      }
+
+      res.status(added.length > 0 ? 201 : 200).json({
+        phones: nextState.preApprovedPhones || [],
+        added,
+        duplicates,
+        invalid,
+      });
+    } catch (err) {
+      console.error('Add pre-approved phone error:', err);
+      res.status(500).json({ error: 'Failed to add pre-approved phone number(s).' });
+    }
+  }
+);
+
+apiRouter.delete(
+  '/admin/preapproved-phones/:id',
+  requireAuth,
+  requireRole(['admin']),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const viewer = req.authUser!;
+      const id = String(req.params.id || '').trim();
+      if (!id) {
+        res.status(400).json({ error: 'Phone record ID is required.' });
+        return;
+      }
+
+      let removedRecord: PreApprovedPhoneRecord | null = null;
+      const nextState = await updateVaultState((draft) => {
+        draft.preApprovedPhones = Array.isArray(draft.preApprovedPhones)
+          ? draft.preApprovedPhones
+          : [];
+        const index = draft.preApprovedPhones.findIndex((item) => item.id === id);
+        if (index === -1) {
+          throw new Error('PREAPPROVED_PHONE_NOT_FOUND');
+        }
+        removedRecord = draft.preApprovedPhones[index];
+        draft.preApprovedPhones.splice(index, 1);
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'PREAPPROVED_PHONE_REMOVED',
+          resourceType: 'auth',
+          resourceId: removedRecord.id,
+          summary: `${viewer.name} removed pre-approved mobile number ${removedRecord.phone}`,
+          payload: {
+            id: removedRecord.id,
+            phone: removedRecord.phone,
+            label: removedRecord.label,
+          },
+        });
+        return draft;
+      });
+
+      broadcastRealtimeEvent('preapproved-phones:updated', { removedId: id });
+      broadcastRealtimeEvent('audit:updated', {
+        action: 'PREAPPROVED_PHONE_REMOVED',
+        resourceType: 'auth',
+        resourceId: id,
+      });
+
+      res.json({
+        ok: true,
+        id,
+        phones: nextState.preApprovedPhones || [],
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'PREAPPROVED_PHONE_NOT_FOUND') {
+        res.status(404).json({ error: 'Pre-approved phone entry not found.' });
+        return;
+      }
+      console.error('Remove pre-approved phone error:', err);
+      res.status(500).json({ error: 'Failed to remove pre-approved phone number.' });
     }
   }
 );

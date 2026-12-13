@@ -224,6 +224,15 @@ export interface UsedActivationOtpRecord {
   activatedAt?: string;
 }
 
+export interface PreApprovedPhoneRecord {
+  id: string;
+  phone: string;
+  label?: string;
+  addedById?: string;
+  addedByName: string;
+  addedAt: string;
+}
+
 export interface MemberSummary extends PublicUser {
   totalContributed: number;
   approvedContributionsCount: number;
@@ -308,6 +317,7 @@ export interface FundConfig {
   emailTemplates?: EmailTemplateCollection;
   mobileMemberOverviewIcons?: MobileMemberOverviewIconsConfig;
   faqsSeeded?: boolean;
+  preApprovedPhonesSeeded?: boolean;
   updatedAt: string;
   updatedBy: string;
 }

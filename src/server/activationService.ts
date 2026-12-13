@@ -223,6 +223,7 @@ export function issueMemberActivationInState(
     admin: PublicUser;
     customMemberCode?: string;
     nowIso?: string;
+    preApprovedAuto?: boolean;
   }
 ): {
   user: StoredUser;
@@ -272,28 +273,38 @@ export function issueMemberActivationInState(
   };
   state.usedActivationOtps.unshift(otpRecord);
 
+  const isAuto = Boolean(params.preApprovedAuto);
   queueEmailNotification(state, {
     type: 'signup_activation_issued',
     recipientEmail: user.email,
     recipientName: user.name,
     recipientUserId: user.id,
-    subject: `Membership Approved — Activation Codes Issued (${memberCode})`,
-    body: `Assalamu Alaikum ${user.name}, administrator ${params.admin.name} has reviewed and approved your application. Your official Member ID (${memberCode}) and unique 6-digit Activation OTP have been dispatched to ${user.email}. Sign in to complete activation and confirm your final membership agreement.`,
+    subject: isAuto
+      ? `Pre-Approved Number Verified — Activation Codes Issued (${memberCode})`
+      : `Membership Approved — Activation Codes Issued (${memberCode})`,
+    body: isAuto
+      ? `Assalamu Alaikum ${user.name}, your mobile number matched our pre-approved cooperative registry, so no manual admin approval was required. Your official Member ID (${memberCode}) and unique 6-digit Activation OTP have been dispatched to ${user.email}. Sign in to complete activation and confirm your final membership agreement.`
+      : `Assalamu Alaikum ${user.name}, administrator ${params.admin.name} has reviewed and approved your application. Your official Member ID (${memberCode}) and unique 6-digit Activation OTP have been dispatched to ${user.email}. Sign in to complete activation and confirm your final membership agreement.`,
     relatedId: user.id,
   });
 
   appendAuditLog(state, {
     actor: params.admin,
-    action: 'MEMBER_ACTIVATION_CODES_ISSUED',
+    action: isAuto
+      ? 'MEMBER_ACTIVATION_AUTO_ISSUED_PREAPPROVED_PHONE'
+      : 'MEMBER_ACTIVATION_CODES_ISSUED',
     resourceType: 'auth',
     resourceId: user.id,
-    summary: `${params.admin.name} reviewed & approved ${user.name}, assigned Member ID ${memberCode}, and issued a unique 6-digit Activation OTP`,
+    summary: isAuto
+      ? `Pre-approved mobile matched for ${user.name}; bypassed manual admin review, assigned Member ID ${memberCode}, and issued a unique 6-digit Activation OTP`
+      : `${params.admin.name} reviewed & approved ${user.name}, assigned Member ID ${memberCode}, and issued a unique 6-digit Activation OTP`,
     payload: {
       targetUserId: user.id,
       targetName: user.name,
       targetEmail: user.email,
       assignedMemberCode: memberCode,
       issuedAt: nowIso,
+      ...(isAuto ? { preApprovedPhoneBypass: true } : {}),
     },
   });
 

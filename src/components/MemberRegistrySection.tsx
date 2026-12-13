@@ -33,6 +33,7 @@ import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { AdminUserManagementPanel } from './AdminUserManagementPanel.tsx';
 import { NomineeDetailsList } from './NomineeDetailsList.tsx';
 import { PendingRegistrationsView } from './PendingRegistrationsView.tsx';
+import { PreApprovedPhonesPanel } from './PreApprovedPhonesPanel.tsx';
 import { ProfileChangeDiffPreview } from './ProfileChangeDiffPreview.tsx';
 
 type RegistryModalState =
@@ -453,6 +454,8 @@ export function MemberRegistrySection({
               }}
             />
           )}
+
+          {isAdmin && <PreApprovedPhonesPanel user={user} />}
 
           {isAdmin && (
             <AdminUserManagementPanel

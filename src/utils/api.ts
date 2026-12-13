@@ -43,6 +43,7 @@ import type {
   NoticePriority,
   NotificationPreferences,
   PasswordResetRequest,
+  PreApprovedPhoneRecord,
   ProfileChangePayload,
   ProfileChangeRequest,
   PublicAgreementVerification,
@@ -633,9 +634,22 @@ export const api = {
       body: JSON.stringify({ imageBase64 }),
     });
   },
+  checkPreApprovedMobile: (mobile: string) =>
+    apiRequest<{
+      validFormat: boolean;
+      normalizedMobile: string | null;
+      listed: boolean;
+    }>('/api/auth/check-preapproved-mobile', {
+      method: 'POST',
+      body: JSON.stringify({ mobile }),
+    }),
   register: async (payload: RegisterMemberPayload) => {
     const res = await apiRequest<{
       pendingApproval?: boolean;
+      pendingActivation?: boolean;
+      preApprovedPhone?: boolean;
+      emailSent?: boolean;
+      emailReason?: string;
       bootstrapAdmin?: boolean;
       message?: string;
       user: PublicUser;
@@ -1350,6 +1364,25 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(tempPassword ? { tempPassword } : {}),
     }),
+  getPreApprovedPhones: () =>
+    apiRequest<{ phones: PreApprovedPhoneRecord[] }>('/api/admin/preapproved-phones'),
+  addPreApprovedPhones: (payload: { phone?: string; phones?: string; label?: string }) =>
+    apiRequest<{
+      phones: PreApprovedPhoneRecord[];
+      added: string[];
+      duplicates: string[];
+      invalid: string[];
+    }>('/api/admin/preapproved-phones', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  removePreApprovedPhone: (id: string) =>
+    apiRequest<{ ok: boolean; id: string; phones: PreApprovedPhoneRecord[] }>(
+      `/api/admin/preapproved-phones/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+      }
+    ),
 
   // Balance Sheet Ledger & Monthly Fund Summary PDF
   getBalanceSheet: (month?: string) =>

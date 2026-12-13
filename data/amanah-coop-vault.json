@@ -26,7 +26,8 @@
     "halalInvestmentThesis": "VISION-36 (Jan 2027 – Dec 2036): Deploy accumulated Halal capital with 75% member approval into 1 land share per member share, Islamic schools across at least 3 districts, residential housing societies in City Corporations, and Maktab institutions in northern and hill-tract districts as capacity permits.",
     "updatedAt": "2026-12-12T00:00:00.000Z",
     "updatedBy": "System",
-    "projectStartDate": "2026-01-01"
+    "projectStartDate": "2026-01-01",
+    "preApprovedPhonesSeeded": true
   },
   "contributions": [],
   "loans": [],
@@ -180,11 +181,157 @@
       "expiresAt": "2026-12-20T09:22:51.000Z"
     },
     {
-      "id": "sha:b0a97fb901ae7d912785e89ba12a5c7c13ee0f24",
+      "id": "jti:f1daf56e-e43e-43b0-a85b-80def495dd14",
       "userId": "u-2",
-      "revokedAt": "2026-12-13T09:22:51.513Z",
-      "expiresAt": "2026-12-13T09:24:51.000Z"
+      "revokedAt": "2026-12-13T09:30:14.192Z",
+      "expiresAt": "2026-12-20T09:30:14.000Z"
+    },
+    {
+      "id": "sha:9284f5aeea740ec55587ada11545daf1b0be64bd",
+      "userId": "u-2",
+      "revokedAt": "2026-12-13T09:30:14.192Z",
+      "expiresAt": "2026-12-13T09:32:14.000Z"
+    },
+    {
+      "id": "jti:21b8673a-b82c-4ed1-a83a-0101102ba3ae",
+      "userId": "u-2",
+      "revokedAt": "2026-12-13T09:31:33.433Z",
+      "expiresAt": "2026-12-20T09:31:33.000Z"
+    },
+    {
+      "id": "sha:a02e8df7684ce0ed4dd27a1441f854ca7a0bd9de",
+      "userId": "u-2",
+      "revokedAt": "2026-12-13T09:31:33.433Z",
+      "expiresAt": "2026-12-13T09:33:33.000Z"
     }
   ],
-  "fcmTokens": []
+  "fcmTokens": [],
+  "preApprovedPhones": [
+    {
+      "id": "prephone-seed-01779341835",
+      "phone": "01779341835",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01342186862",
+      "phone": "01342186862",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01743287474",
+      "phone": "01743287474",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01946698489",
+      "phone": "01946698489",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01521730893",
+      "phone": "01521730893",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01722869654",
+      "phone": "01722869654",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01711429643",
+      "phone": "01711429643",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01784917942",
+      "phone": "01784917942",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01749151825",
+      "phone": "01749151825",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01515693746",
+      "phone": "01515693746",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01933563492",
+      "phone": "01933563492",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01755159997",
+      "phone": "01755159997",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01516548775",
+      "phone": "01516548775",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01674191971",
+      "phone": "01674191971",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01771119817",
+      "phone": "01771119817",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01521260952",
+      "phone": "01521260952",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01768452335",
+      "phone": "01768452335",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    },
+    {
+      "id": "prephone-seed-01751479474",
+      "phone": "01751479474",
+      "label": "Initial Pre-Approved Registry",
+      "addedByName": "System",
+      "addedAt": "2026-12-13T09:30:13.372Z"
+    }
+  ]
 }

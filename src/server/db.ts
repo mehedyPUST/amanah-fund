@@ -20,6 +20,7 @@ import type {
   MobileMemberOverviewIconsConfig,
   NotificationPreferences,
   PasswordResetRequest,
+  PreApprovedPhoneRecord,
   ProfileChangeRequest,
   ThemePreference,
   UsedActivationOtpRecord,
@@ -28,6 +29,10 @@ import type {
 } from '../types/coop.ts';
 import { createDefaultFaqs, sortFaqItems } from '../utils/faqDefaults.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
+import {
+  createDefaultPreApprovedPhones,
+  normalizeBdMobile,
+} from '../utils/phoneWhitelist.ts';
 import { DEFAULT_PROJECT_START_DATE, isValidIsoDateYmd } from '../utils/projectDates.ts';
 
 export interface StoredRegisteredDevice {
@@ -103,6 +108,7 @@ export interface VaultState {
   passwordResetRequests?: PasswordResetRequest[];
   emailQueue?: EmailQueueItem[];
   faqs?: FaqItem[];
+  preApprovedPhones?: PreApprovedPhoneRecord[];
   usedActivationOtps?: UsedActivationOtpRecord[];
   revokedTokens?: RevokedTokenRecord[];
   fcmTokens?: FcmDeviceTokenRecord[];
@@ -156,6 +162,7 @@ interface AmanahDbRuntime {
   userCache: Map<string, TimedCacheEntry<StoredUser | null>>;
   fundConfigCache: TimedCacheEntry<FundConfig> | null;
   faqsCache: TimedCacheEntry<FaqItem[]> | null;
+  preApprovedPhonesCache: TimedCacheEntry<PreApprovedPhoneRecord[]> | null;
   noticesCache: TimedCacheEntry<CoopNotice[]> | null;
   bootstrapSummaryCache: TimedCacheEntry<UserBootstrapSummary> | null;
   revokedTokenIds: Map<string, number>;
@@ -193,6 +200,7 @@ const runtime: AmanahDbRuntime =
     userCache: new Map(),
     fundConfigCache: null,
     faqsCache: null,
+    preApprovedPhonesCache: null,
     noticesCache: null,
     bootstrapSummaryCache: null,
     revokedTokenIds: new Map(),
@@ -216,6 +224,7 @@ function invalidateReadCaches(): void {
   runtime.userCache.clear();
   runtime.fundConfigCache = null;
   runtime.faqsCache = null;
+  runtime.preApprovedPhonesCache = null;
   runtime.noticesCache = null;
   runtime.bootstrapSummaryCache = null;
 }
@@ -231,6 +240,12 @@ function hydrateReadCachesFromState(state: VaultState): void {
   };
   runtime.faqsCache = {
     value: sortFaqItems(Array.isArray(state.faqs) ? structuredClone(state.faqs) : []),
+    expiresAt: now + PUBLIC_SLICE_CACHE_TTL_MS,
+  };
+  runtime.preApprovedPhonesCache = {
+    value: Array.isArray(state.preApprovedPhones)
+      ? structuredClone(state.preApprovedPhones)
+      : [],
     expiresAt: now + PUBLIC_SLICE_CACHE_TTL_MS,
   };
   runtime.noticesCache = {
@@ -315,6 +330,7 @@ export function createEmptyVaultState(): VaultState {
     managerCycleStartDate: '2027-01-01',
     monthlyReportAutoEmail: true,
     faqsSeeded: true,
+    preApprovedPhonesSeeded: true,
     halalInvestmentThesis:
       'VISION-36 (Jan 2027 – Dec 2036): Deploy accumulated Halal capital with 75% member approval into 1 land share per member share, Islamic schools across at least 3 districts, residential housing societies in City Corporations, and Maktab institutions in northern and hill-tract districts as capacity permits.',
     updatedAt: now,
@@ -337,6 +353,7 @@ export function createEmptyVaultState(): VaultState {
     passwordResetRequests: [],
     emailQueue: [],
     faqs: createDefaultFaqs(now),
+    preApprovedPhones: createDefaultPreApprovedPhones(now),
     usedActivationOtps: [],
     revokedTokens: [],
     fcmTokens: [],
@@ -416,6 +433,37 @@ export function normalizeVaultState(state: VaultState): VaultState {
     }
   } else {
     state.faqs = sortFaqItems(state.faqs);
+  }
+  if (
+    !Array.isArray(state.preApprovedPhones) ||
+    (state.fundConfig &&
+      !state.fundConfig.preApprovedPhonesSeeded &&
+      state.preApprovedPhones.length === 0)
+  ) {
+    state.preApprovedPhones = createDefaultPreApprovedPhones();
+    if (state.fundConfig) {
+      state.fundConfig.preApprovedPhonesSeeded = true;
+    }
+  } else {
+    const seenPhones = new Set<string>();
+    const cleanPhones: PreApprovedPhoneRecord[] = [];
+    for (const item of state.preApprovedPhones) {
+      if (!item) continue;
+      const canonical = normalizeBdMobile(item.phone);
+      if (!canonical || seenPhones.has(canonical)) continue;
+      seenPhones.add(canonical);
+      cleanPhones.push({
+        ...item,
+        id: item.id || `prephone-${canonical}`,
+        phone: canonical,
+        addedByName: item.addedByName || 'Administrator',
+        addedAt: item.addedAt || new Date().toISOString(),
+      });
+    }
+    state.preApprovedPhones = cleanPhones;
+    if (state.fundConfig && !state.fundConfig.preApprovedPhonesSeeded) {
+      state.fundConfig.preApprovedPhonesSeeded = true;
+    }
   }
   if (state.fundConfig) {
     if (state.fundConfig.guarantorThresholdAmount === undefined) {
@@ -498,8 +546,10 @@ function readLocalVault(): VaultState {
   const raw = fs.readFileSync(VAULT_FILE, 'utf8');
   const parsed = JSON.parse(raw) as VaultState;
   const { changed } = purgeOrphanRecords(parsed);
+  const needsPreApprovedSeed =
+    !Array.isArray(parsed.preApprovedPhones) || !parsed.fundConfig?.preApprovedPhonesSeeded;
   runtime.memoryState = normalizeVaultState(parsed);
-  if (changed) {
+  if (changed || needsPreApprovedSeed) {
     fs.writeFileSync(VAULT_FILE, JSON.stringify(runtime.memoryState, null, 2), 'utf8');
   }
   return structuredClone(runtime.memoryState);
@@ -571,14 +621,35 @@ export async function initDatabase(): Promise<StorageEngine> {
               await db.collection('faqs').insertMany(empty.faqs);
             }
           }
-        } else if (!existingConfig.faqsSeeded) {
-          const faqsCount = await db.collection('faqs').countDocuments({});
-          if (faqsCount === 0) {
-            await db.collection('faqs').insertMany(createDefaultFaqs());
+          if (empty.preApprovedPhones && empty.preApprovedPhones.length > 0) {
+            const phonesCount = await db.collection('preApprovedPhones').countDocuments({});
+            if (phonesCount === 0) {
+              await db.collection('preApprovedPhones').insertMany(empty.preApprovedPhones);
+            }
           }
-          await db
-            .collection('fundConfig')
-            .updateOne({ id: 'default-config' }, { $set: { faqsSeeded: true } });
+        } else {
+          if (!existingConfig.faqsSeeded) {
+            const faqsCount = await db.collection('faqs').countDocuments({});
+            if (faqsCount === 0) {
+              await db.collection('faqs').insertMany(createDefaultFaqs());
+            }
+            await db
+              .collection('fundConfig')
+              .updateOne({ id: 'default-config' }, { $set: { faqsSeeded: true } });
+          }
+          if (!existingConfig.preApprovedPhonesSeeded) {
+            const phonesCount = await db.collection('preApprovedPhones').countDocuments({});
+            if (phonesCount === 0) {
+              await db.collection('preApprovedPhones').insertMany(createDefaultPreApprovedPhones());
+            }
+            await Promise.allSettled([
+              db.collection('preApprovedPhones').createIndex({ id: 1 }, { unique: true }),
+              db.collection('preApprovedPhones').createIndex({ phone: 1 }, { unique: true }),
+            ]);
+            await db
+              .collection('fundConfig')
+              .updateOne({ id: 'default-config' }, { $set: { preApprovedPhonesSeeded: true } });
+          }
         }
 
         // Run one-time legacy demo cleanup & index creation only once per database
@@ -658,6 +729,8 @@ export async function initDatabase(): Promise<StorageEngine> {
             db.collection('emailQueue').createIndex({ createdAt: -1 }),
             db.collection('faqs').createIndex({ id: 1 }, { unique: true }),
             db.collection('faqs').createIndex({ sortOrder: 1 }),
+            db.collection('preApprovedPhones').createIndex({ id: 1 }, { unique: true }),
+            db.collection('preApprovedPhones').createIndex({ phone: 1 }, { unique: true }),
             db.collection('usedActivationOtps').createIndex({ id: 1 }, { unique: true }),
             db.collection('usedActivationOtps').createIndex({ otp: 1 }, { unique: true }),
             db.collection('fcmTokens').createIndex({ id: 1 }, { unique: true }),
@@ -737,6 +810,7 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     passwordResetRequests,
     emailQueue,
     faqs,
+    preApprovedPhones,
     usedActivationOtps,
     fcmTokens,
   ] = await Promise.all([
@@ -755,6 +829,7 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     mongoDb.collection<PasswordResetRequest>('passwordResetRequests').find({}, { projection: { _id: 0 } }).sort({ requestedAt: -1 }).toArray(),
     mongoDb.collection<EmailQueueItem>('emailQueue').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray(),
     mongoDb.collection<FaqItem>('faqs').find({}, { projection: { _id: 0 } }).sort({ sortOrder: 1, createdAt: 1 }).toArray(),
+    mongoDb.collection<PreApprovedPhoneRecord>('preApprovedPhones').find({}, { projection: { _id: 0 } }).sort({ addedAt: -1 }).toArray(),
     mongoDb.collection<UsedActivationOtpRecord>('usedActivationOtps').find({}, { projection: { _id: 0 } }).toArray(),
     mongoDb.collection<FcmDeviceTokenRecord>('fcmTokens').find({}, { projection: { _id: 0 } }).toArray(),
   ]);
@@ -775,6 +850,7 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     passwordResetRequests,
     emailQueue,
     faqs,
+    preApprovedPhones,
     usedActivationOtps,
     fcmTokens,
   });
@@ -912,6 +988,29 @@ export async function loadFaqsOnly(): Promise<FaqItem[]> {
     expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
   };
   return structuredClone(sorted);
+}
+
+/** Lightweight single-collection loader for pre-approved mobile whitelist. */
+export async function loadPreApprovedPhonesOnly(): Promise<PreApprovedPhoneRecord[]> {
+  await initDatabase();
+  const mongoDb = runtime.mongoDb;
+  if (!mongoDb) {
+    return readLocalVault().preApprovedPhones || [];
+  }
+  const now = Date.now();
+  if (runtime.preApprovedPhonesCache && now < runtime.preApprovedPhonesCache.expiresAt) {
+    return structuredClone(runtime.preApprovedPhonesCache.value);
+  }
+  const docs = await mongoDb
+    .collection<PreApprovedPhoneRecord>('preApprovedPhones')
+    .find({}, { projection: { _id: 0 } })
+    .sort({ addedAt: -1 })
+    .toArray();
+  runtime.preApprovedPhonesCache = {
+    value: structuredClone(docs),
+    expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
+  };
+  return structuredClone(docs);
 }
 
 /** Lightweight single-collection loader for cooperative notices. */
@@ -1076,6 +1175,12 @@ export async function updateVaultState(
           'faqs',
           current.faqs || [],
           next.faqs || []
+        ),
+        syncCollectionById(
+          mongoDb,
+          'preApprovedPhones',
+          current.preApprovedPhones || [],
+          next.preApprovedPhones || []
         ),
         syncCollectionById(
           mongoDb,

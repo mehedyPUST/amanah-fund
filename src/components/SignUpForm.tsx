@@ -25,6 +25,7 @@ import {
   Loader2,
   MapPin,
   PenTool,
+  Search,
   ShieldCheck,
   Sparkles,
   UserPlus,
@@ -60,6 +61,7 @@ import {
 } from '../utils/inputLanguage.ts';
 import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { evaluatePasswordStrength } from '../utils/passwordStrength.ts';
+import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
@@ -276,6 +278,13 @@ export function SignUpForm() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [bootstrapActivated, setBootstrapActivated] = useState(false);
+  const [preApprovedSubmitted, setPreApprovedSubmitted] = useState(false);
+  const [mobileCheckLoading, setMobileCheckLoading] = useState(false);
+  const [mobileCheckState, setMobileCheckState] = useState<{
+    status: 'listed' | 'not_listed' | 'invalid' | 'error';
+    normalizedMobile?: string | null;
+    errorMessage?: string;
+  } | null>(null);
   const [submittedApplication, setSubmittedApplication] =
     useState<ApplicationFormPdfInput | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -692,6 +701,33 @@ export function SignUpForm() {
     }
   }
 
+  async function handleCheckMobile() {
+    const normalized = normalizeBdMobile(mobile);
+    if (!normalized) {
+      setMobileCheckState({ status: 'invalid' });
+      return;
+    }
+    setMobileCheckLoading(true);
+    try {
+      const res = await api.checkPreApprovedMobile(mobile);
+      if (!res.validFormat) {
+        setMobileCheckState({ status: 'invalid' });
+        return;
+      }
+      setMobileCheckState({
+        status: res.listed ? 'listed' : 'not_listed',
+        normalizedMobile: res.normalizedMobile,
+      });
+    } catch (err) {
+      setMobileCheckState({
+        status: 'error',
+        errorMessage: err instanceof Error ? err.message : t('mobileCheckFailed'),
+      });
+    } finally {
+      setMobileCheckLoading(false);
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -959,6 +995,7 @@ export function SignUpForm() {
       const msg = res.message || t('submittedFallback');
       setSuccessMessage(msg);
       setBootstrapActivated(Boolean(res.bootstrapAdmin));
+      setPreApprovedSubmitted(Boolean(res.preApprovedPhone));
       setSuccessModalOpen(true);
       if (res.bootstrapAdmin && res.user) {
         setMobileBrowseMode(false);
@@ -980,6 +1017,7 @@ export function SignUpForm() {
       setDateOfBirth('');
       setReferenceMemberName('');
       setMobile('');
+      setMobileCheckState(null);
       setOccupation('');
       setCompanyOrganization('');
       setNid('');
@@ -1180,7 +1218,9 @@ export function SignUpForm() {
               <div className="flex items-start gap-3 text-emerald-900 dark:text-emerald-200">
                 <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-emerald-600" aria-hidden="true" />
                 <div className="space-y-1">
-                  <h2 className="text-base font-semibold">{t('submittedTitle')}</h2>
+                  <h2 className="text-base font-semibold">
+                    {preApprovedSubmitted ? t('preApprovedSubmittedTitle') : t('submittedTitle')}
+                  </h2>
                   <p className="text-sm text-emerald-800 dark:text-emerald-300 leading-relaxed">
                     {successMessage}
                   </p>
@@ -1216,6 +1256,7 @@ export function SignUpForm() {
                   onClick={() => {
                     setSuccessMessage(null);
                     setSubmittedApplication(null);
+                    setPreApprovedSubmitted(false);
                   }}
                   className="px-4 py-2 rounded-xl border border-emerald-300 dark:border-emerald-800 text-xs font-medium text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/50 dark:hover:bg-emerald-950/50 cursor-pointer whitespace-nowrap transition-colors"
                 >
@@ -1374,23 +1415,105 @@ export function SignUpForm() {
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('mobile')} <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="tel"
-                    required
-                    value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
-                    placeholder={t('mobilePh')}
-                    className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsBanglaScript(mobile)
-                        ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                        : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                    }`}
-                  />
+                  <div className="flex items-stretch gap-2">
+                    <input
+                      type="tel"
+                      required
+                      value={mobile}
+                      onChange={(e) => {
+                        setMobile(e.target.value);
+                        if (mobileCheckState) setMobileCheckState(null);
+                      }}
+                      placeholder={t('mobilePh')}
+                      className={`flex-1 min-w-0 px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                        containsBanglaScript(mobile)
+                          ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                          : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      disabled={mobileCheckLoading}
+                      onClick={() => void handleCheckMobile()}
+                      className="px-3.5 py-2.5 rounded-xl border border-emerald-600/30 dark:border-emerald-500/35 bg-emerald-50/90 hover:bg-emerald-100/90 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
+                    >
+                      {mobileCheckLoading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      <span>{mobileCheckLoading ? t('checkingNumber') : t('checkNumberBtn')}</span>
+                    </button>
+                  </div>
                   {containsBanglaScript(mobile) && (
                     <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
                   )}
+                  <AnimatePresence>
+                    {mobileCheckState && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        className={`mt-2 p-2.5 rounded-xl border text-xs flex items-start gap-2 ${
+                          mobileCheckState.status === 'listed'
+                            ? 'border-emerald-200 dark:border-emerald-900/65 bg-emerald-50/85 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
+                            : mobileCheckState.status === 'not_listed'
+                              ? 'border-amber-200 dark:border-amber-900/65 bg-amber-50/85 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
+                              : 'border-rose-200 dark:border-rose-900/65 bg-rose-50/85 dark:bg-rose-950/35 text-rose-800 dark:text-rose-300'
+                        }`}
+                      >
+                        {mobileCheckState.status === 'listed' ? (
+                          <CheckCircle2
+                            className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <AlertCircle
+                            className={`w-4 h-4 shrink-0 mt-0.5 ${
+                              mobileCheckState.status === 'not_listed'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <div className="space-y-0.5 leading-relaxed">
+                          {mobileCheckState.status === 'listed' && (
+                            <>
+                              <p className="font-semibold">
+                                {t('mobileCheckListedTitle')}
+                                {mobileCheckState.normalizedMobile
+                                  ? ` (${mobileCheckState.normalizedMobile})`
+                                  : ''}
+                              </p>
+                              <p className="text-[11px] opacity-90">{t('mobileCheckListedDesc')}</p>
+                            </>
+                          )}
+                          {mobileCheckState.status === 'not_listed' && (
+                            <>
+                              <p className="font-semibold">
+                                {t('mobileCheckNotListedTitle')}
+                                {mobileCheckState.normalizedMobile
+                                  ? ` (${mobileCheckState.normalizedMobile})`
+                                  : ''}
+                              </p>
+                              <p className="text-[11px] opacity-90">{t('mobileCheckNotListedDesc')}</p>
+                            </>
+                          )}
+                          {mobileCheckState.status === 'invalid' && (
+                            <p className="font-medium">{t('mobileInvalidFormat')}</p>
+                          )}
+                          {mobileCheckState.status === 'error' && (
+                            <p className="font-medium">
+                              {mobileCheckState.errorMessage || t('mobileCheckFailed')}
+                            </p>
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
 
                 <div>
@@ -3258,9 +3381,21 @@ export function SignUpForm() {
         open={successModalOpen}
         mode="notice"
         tone="emerald"
-        title={bootstrapActivated ? t('bootstrapSuccessTitle') : t('submittedTitle')}
+        title={
+          bootstrapActivated
+            ? t('bootstrapSuccessTitle')
+            : preApprovedSubmitted
+              ? t('preApprovedSubmittedTitle')
+              : t('submittedTitle')
+        }
         description={successMessage || t('submittedFallback')}
-        confirmLabel={bootstrapActivated ? t('openDashboardNow') : tCommon('okGotIt')}
+        confirmLabel={
+          bootstrapActivated
+            ? t('openDashboardNow')
+            : preApprovedSubmitted
+              ? t('goToSignIn')
+              : tCommon('okGotIt')
+        }
         secondaryAction={
           submittedApplication
             ? {
@@ -3275,6 +3410,10 @@ export function SignUpForm() {
             redirectingRef.current = true;
             setSuccessModalOpen(false);
             router.replace('/dashboard');
+          } else if (preApprovedSubmitted) {
+            redirectingRef.current = true;
+            setSuccessModalOpen(false);
+            router.push('/login');
           } else {
             setSuccessModalOpen(false);
           }
