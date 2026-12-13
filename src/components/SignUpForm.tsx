@@ -49,6 +49,7 @@ import {
   type ApplicationFormPdfInput,
 } from '../utils/applicationFormPdf.ts';
 import {
+  areBdAddressesEqual,
   createEmptyBdAddress,
   formatBdAddress,
   isBdAddressComplete,
@@ -154,6 +155,7 @@ interface NomineeDraft {
   identityBackUploading: boolean;
   mobile: string;
   address: string;
+  addressDetails: StructuredBdAddress;
   sameAsApplicantPresent: boolean;
   photoUrl: string;
   photoUploading: boolean;
@@ -178,6 +180,7 @@ function createEmptyNominee(sharePercentage = '100', fixedId?: string): NomineeD
     identityBackUploading: false,
     mobile: '',
     address: '',
+    addressDetails: createEmptyBdAddress(),
     sameAsApplicantPresent: false,
     photoUrl: '',
     photoUploading: false,
@@ -352,7 +355,11 @@ export function SignUpForm() {
         ? primaryNomineeDraft.customRelation.trim()
         : primaryNomineeDraft.relation.trim()) &&
       primaryNomineeDraft.nidOrBirthReg.trim() &&
-      primaryNomineeDraft.address.trim() &&
+      isBdAddressComplete(
+        primaryNomineeDraft.sameAsApplicantPresent
+          ? presentAddressDetails
+          : primaryNomineeDraft.addressDetails
+      ) &&
       (primaryNomineeDraft.gender === 'female' || primaryNomineeDraft.photoUrl) &&
       primaryNomineeDraft.identityFrontUrl &&
       (primaryNomineeDraft.identityDocType === 'birth_reg' || primaryNomineeDraft.identityBackUrl)
@@ -384,11 +391,24 @@ export function SignUpForm() {
 
   useEffect(() => {
     setNominees((prev) => {
-      const hasSynced = prev.some((n) => n.sameAsApplicantPresent && n.address !== presentAddress);
+      const hasSynced = prev.some(
+        (n) =>
+          n.sameAsApplicantPresent &&
+          (n.address !== presentAddress ||
+            !areBdAddressesEqual(n.addressDetails, presentAddressDetails))
+      );
       if (!hasSynced) return prev;
-      return prev.map((n) => (n.sameAsApplicantPresent ? { ...n, address: presentAddress } : n));
+      return prev.map((n) =>
+        n.sameAsApplicantPresent
+          ? {
+              ...n,
+              address: presentAddress,
+              addressDetails: { ...presentAddressDetails },
+            }
+          : n
+      );
     });
-  }, [presentAddress]);
+  }, [presentAddress, presentAddressDetails]);
 
   const anyNomineePhotoUploading = nominees.some((n) => n.photoUploading);
   const anyNomineeIdentityUploading = nominees.some(
@@ -886,6 +906,10 @@ export function SignUpForm() {
       const prefix = t('primaryNominee');
       const resolvedRelation =
         n.relation === OTHER_RELATION_VALUE ? n.customRelation.trim() : n.relation.trim();
+      const resolvedAddressDetails = n.sameAsApplicantPresent
+        ? presentAddressDetails
+        : n.addressDetails;
+      const resolvedAddress = formatBdAddress(resolvedAddressDetails);
 
       if (
         !n.name.trim() ||
@@ -893,10 +917,14 @@ export function SignUpForm() {
         !n.gender ||
         !n.occupation.trim() ||
         !resolvedRelation ||
-        !n.nidOrBirthReg.trim() ||
-        !n.address.trim()
+        !n.nidOrBirthReg.trim()
       ) {
         setError(t('errNomineeIncomplete', { prefix }));
+        return;
+      }
+
+      if (!isBdAddressComplete(resolvedAddressDetails)) {
+        setError(t('errNomineeAddressIncomplete', { prefix }));
         return;
       }
 
@@ -906,7 +934,7 @@ export function SignUpForm() {
         { field: `${prefix} · ${t('relation')}`, value: resolvedRelation },
         { field: `${prefix} · ${t('nidBirthReg')}`, value: n.nidOrBirthReg },
         { field: `${prefix} · ${t('nomineeMobile')}`, value: n.mobile },
-        { field: `${prefix} · ${t('nomineeAddress')}`, value: n.address },
+        { field: `${prefix} · ${t('nomineeAddress')}`, value: resolvedAddress },
       ];
       for (const item of nomineeEnglishChecks) {
         if (item.value && containsBanglaScript(item.value)) {
@@ -948,7 +976,8 @@ export function SignUpForm() {
         identityFrontUrl: n.identityFrontUrl,
         identityBackUrl: n.identityBackUrl || undefined,
         mobile: n.mobile.trim() || undefined,
-        address: n.address.trim(),
+        address: resolvedAddress,
+        addressDetails: { ...resolvedAddressDetails },
         photoUrl: n.gender === 'female' ? undefined : n.photoUrl || undefined,
       });
     }
@@ -3080,57 +3109,64 @@ export function SignUpForm() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                          <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
-                            {t('nomineeAddress')} <span className="text-red-500">*</span>
-                          </label>
-                          <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={nominee.sameAsApplicantPresent}
-                              onChange={(e) => {
-                                const checked = e.target.checked;
-                                setNominees((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx
-                                      ? {
-                                          ...item,
-                                          sameAsApplicantPresent: checked,
-                                          address: checked ? presentAddress : item.address,
-                                        }
-                                      : item
-                                  )
-                                );
-                              }}
-                              className="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600"
-                            />
-                            <span>{t('sameAsApplicantPresent')}</span>
-                          </label>
-                        </div>
-                        <textarea
-                          rows={2}
-                          required
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-start">
+                      <div className="lg:col-span-2">
+                        <TeletalkAddressFields
+                          title={t('nomineeAddress')}
+                          idPrefix={`nominee-${idx}-addr`}
+                          value={
+                            nominee.sameAsApplicantPresent
+                              ? presentAddressDetails
+                              : nominee.addressDetails
+                          }
                           disabled={nominee.sameAsApplicantPresent}
-                          value={nominee.address}
-                          onChange={(e) => updateNomineeField(idx, 'address', e.target.value)}
-                          placeholder={t('nomineeAddressPh')}
-                          className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 disabled:opacity-70 ${
-                            containsBanglaScript(nominee.address)
-                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                          }`}
+                          onChange={(nextAddr) => {
+                            setNominees((prev) =>
+                              prev.map((item, i) =>
+                                i === idx
+                                  ? {
+                                      ...item,
+                                      addressDetails: nextAddr,
+                                      address: formatBdAddress(nextAddr),
+                                    }
+                                  : item
+                              )
+                            );
+                          }}
+                          headerRight={
+                            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={nominee.sameAsApplicantPresent}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setNominees((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx
+                                        ? {
+                                            ...item,
+                                            sameAsApplicantPresent: checked,
+                                            addressDetails: checked
+                                              ? { ...presentAddressDetails }
+                                              : item.addressDetails,
+                                            address: checked
+                                              ? presentAddress
+                                              : formatBdAddress(item.addressDetails),
+                                          }
+                                        : item
+                                    )
+                                  );
+                                }}
+                                className="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600"
+                              />
+                              <span>{t('sameAsApplicantPresent')}</span>
+                            </label>
+                          }
                         />
-                        {containsBanglaScript(nominee.address) && (
-                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                            {t('errEnglishOnlyHint')}
-                          </p>
-                        )}
                       </div>
 
                       {/* Nominee Photo (Not required when female) */}
-                      <div className="p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-slate-900/75 backdrop-blur-sm space-y-2.5">
+                      <div className="lg:col-span-1 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-slate-900/75 backdrop-blur-sm space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
                             {t('nomineePhoto')}{' '}

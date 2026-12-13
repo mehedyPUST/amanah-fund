@@ -91,6 +91,7 @@ export interface NomineeInfo {
   identityBackUrl?: string;
   mobile?: string;
   address: string;
+  addressDetails?: StructuredBdAddress;
   photoUrl?: string;
 }
 

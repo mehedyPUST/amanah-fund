@@ -7,6 +7,12 @@ import type {
   StructuredBdAddress,
 } from '../types/coop.ts';
 import {
+  areBdAddressesEqual,
+  createEmptyBdAddress,
+  formatBdAddress,
+  hydrateStructuredBdAddress,
+} from './bdLocations.ts';
+import {
   normalizeGenderToEnglish,
   normalizeMaritalStatusToEnglish,
 } from './inputLanguage.ts';
@@ -84,6 +90,7 @@ export interface NomineeDraft {
   identityBackUploading: boolean;
   mobile: string;
   address: string;
+  addressDetails: StructuredBdAddress;
   sameAsApplicantPresent: boolean;
   photoUrl: string;
   photoUploading: boolean;
@@ -108,6 +115,7 @@ export function createEmptyNomineeDraft(sharePercentage = '100', fixedId?: strin
     identityBackUploading: false,
     mobile: '',
     address: '',
+    addressDetails: createEmptyBdAddress(),
     sameAsApplicantPresent: false,
     photoUrl: '',
     photoUploading: false,
@@ -118,14 +126,20 @@ export function nomineeInfoToDraft(
   nominee: NomineeInfo,
   index: number,
   applicantGender: '' | MemberGender,
-  applicantPresentAddress: string
+  applicantPresentAddress: string,
+  applicantPresentAddressDetails?: StructuredBdAddress
 ): NomineeDraft {
   const allowed = getLogicalRelationOptions(nominee.gender, applicantGender);
   const rawRelation = String(nominee.relation || '').trim();
   const isStandardRelation = Boolean(rawRelation && allowed.includes(rawRelation));
   const addr = String(nominee.address || '').trim();
+  const addressDetails = hydrateStructuredBdAddress(nominee.addressDetails, addr);
+  const formattedOrRawAddr = formatBdAddress(addressDetails) || addr;
   const matchesPresent = Boolean(
-    addr && applicantPresentAddress.trim() && addr === applicantPresentAddress.trim()
+    (applicantPresentAddressDetails &&
+      Object.values(addressDetails).some(Boolean) &&
+      areBdAddressesEqual(addressDetails, applicantPresentAddressDetails)) ||
+      (addr && applicantPresentAddress.trim() && addr === applicantPresentAddress.trim())
   );
 
   return {
@@ -148,7 +162,8 @@ export function nomineeInfoToDraft(
     identityFrontUploading: false,
     identityBackUploading: false,
     mobile: nominee.mobile || '',
-    address: addr,
+    address: formattedOrRawAddr,
+    addressDetails,
     sameAsApplicantPresent: matchesPresent,
     photoUrl: nominee.gender === 'female' ? '' : nominee.photoUrl || '',
     photoUploading: false,

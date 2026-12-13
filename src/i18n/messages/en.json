@@ -925,6 +925,7 @@
       "errPresentAddressIncomplete": "Please complete all required Present Address fields (including a valid 4-digit Post Code).",
       "errPermanentAddressIncomplete": "Please complete all required Permanent Address fields (including a valid 4-digit Post Code).",
       "errNomineeIncomplete": "{prefix}: Please complete all required nominee details.",
+      "errNomineeAddressIncomplete": "{prefix}: Please complete all required nominee address fields (including Division, District, Upazila, and a valid 4-digit post code).",
       "errNomineePhotoRequired": "{prefix}: Nominee photo is required unless the nominee gender is Female.",
       "errNomineeShareRange": "{prefix}: Enter a valid share percentage between 0.01% and 100%.",
       "errTotalShare": "Total share percentage across all nominees must equal 100% (currently {current}%).",

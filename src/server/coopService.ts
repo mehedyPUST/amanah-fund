@@ -29,10 +29,12 @@ import type {
   PublicAgreementVerification,
   PublicUser,
   RepaymentReceiptDetails,
+  StructuredBdAddress,
   UserRegistrationDetails,
   UserRole,
 } from '../types/coop.ts';
 import { computeAgreementFallbackId } from '../utils/agreementQr.ts';
+import { formatBdAddress } from '../utils/bdLocations.ts';
 import {
   containsBanglaScript,
   isValidBanglaName,
@@ -1798,7 +1800,27 @@ export function validateAndNormalizeNominees(
     const identityFrontUrl = String(raw.identityFrontUrl || '').trim();
     const identityBackUrl = String(raw.identityBackUrl || '').trim();
     const mobile = String(raw.mobile || '').trim();
-    const address = String(raw.address || '').trim();
+    const rawAddrDetails =
+      raw.addressDetails && typeof raw.addressDetails === 'object'
+        ? (raw.addressDetails as Record<string, unknown>)
+        : null;
+    const normalizedAddressDetails: StructuredBdAddress | undefined = rawAddrDetails
+      ? (() => {
+          const cleaned: StructuredBdAddress = {
+            careOf: String(rawAddrDetails.careOf || '').trim(),
+            villageRoadHouse: String(rawAddrDetails.villageRoadHouse || '').trim(),
+            division: String(rawAddrDetails.division || '').trim(),
+            district: String(rawAddrDetails.district || '').trim(),
+            upazila: String(rawAddrDetails.upazila || '').trim(),
+            postOffice: String(rawAddrDetails.postOffice || '').trim(),
+            postCode: String(rawAddrDetails.postCode || '').trim(),
+          };
+          return Object.values(cleaned).some(Boolean) ? cleaned : undefined;
+        })()
+      : undefined;
+    const address =
+      String(raw.address || '').trim() ||
+      (normalizedAddressDetails ? formatBdAddress(normalizedAddressDetails) : '');
     const photoUrl = String(raw.photoUrl || '').trim();
 
     if (!name) {
@@ -1842,7 +1864,11 @@ export function validateAndNormalizeNominees(
     if (!address) {
       return { ok: false, error: `${label}: Address is required.` };
     }
-    if (containsBanglaScript(address)) {
+    if (
+      containsBanglaScript(address) ||
+      (normalizedAddressDetails &&
+        Object.values(normalizedAddressDetails).some((v) => v && containsBanglaScript(v)))
+    ) {
       return { ok: false, error: `${label}: Address must be entered in English only.` };
     }
     if (photoUrl && !isSafeUploadedUrl(photoUrl)) {
@@ -1932,6 +1958,7 @@ export function validateAndNormalizeNominees(
         : {}),
       mobile: mobile || undefined,
       address,
+      ...(normalizedAddressDetails ? { addressDetails: normalizedAddressDetails } : {}),
       photoUrl: photoUrl || undefined,
     });
   }

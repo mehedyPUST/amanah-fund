@@ -445,7 +445,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     if (reg?.nominees && reg.nominees.length > 0) {
       setNominees(
         reg.nominees.map((nom, idx) =>
-          nomineeInfoToDraft(nom, idx, savedGender, savedPresentStr)
+          nomineeInfoToDraft(nom, idx, savedGender, savedPresentStr, hydratedPresent)
         )
       );
     } else {
@@ -506,11 +506,24 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
   useEffect(() => {
     setNominees((prev) => {
-      const hasSynced = prev.some((n) => n.sameAsApplicantPresent && n.address !== presentAddress);
+      const hasSynced = prev.some(
+        (n) =>
+          n.sameAsApplicantPresent &&
+          (n.address !== presentAddress ||
+            !areBdAddressesEqual(n.addressDetails, presentAddressDetails))
+      );
       if (!hasSynced) return prev;
-      return prev.map((n) => (n.sameAsApplicantPresent ? { ...n, address: presentAddress } : n));
+      return prev.map((n) =>
+        n.sameAsApplicantPresent
+          ? {
+              ...n,
+              address: presentAddress,
+              addressDetails: { ...presentAddressDetails },
+            }
+          : n
+      );
     });
-  }, [presentAddress]);
+  }, [presentAddress, presentAddressDetails]);
 
   useEffect(() => {
     const syncLocal = () => {
@@ -996,6 +1009,10 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         : tSignUp('primaryNominee');
       const resolvedRelation =
         n.relation === OTHER_RELATION_VALUE ? n.customRelation.trim() : n.relation.trim();
+      const resolvedAddressDetails = n.sameAsApplicantPresent
+        ? presentAddressDetails
+        : n.addressDetails;
+      const resolvedAddress = formatBdAddress(resolvedAddressDetails);
 
       if (
         !n.name.trim() ||
@@ -1003,10 +1020,14 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         !n.gender ||
         !n.occupation.trim() ||
         !resolvedRelation ||
-        !n.nidOrBirthReg.trim() ||
-        !n.address.trim()
+        !n.nidOrBirthReg.trim()
       ) {
         setCredError(tSignUp('errNomineeIncomplete', { prefix }));
+        return;
+      }
+
+      if (!isBdAddressComplete(resolvedAddressDetails)) {
+        setCredError(tSignUp('errNomineeAddressIncomplete', { prefix }));
         return;
       }
 
@@ -1016,7 +1037,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         { field: `${prefix} · ${tSignUp('relation')}`, value: resolvedRelation },
         { field: `${prefix} · ${tSignUp('nidBirthReg')}`, value: n.nidOrBirthReg },
         { field: `${prefix} · ${tSignUp('nomineeMobile')}`, value: n.mobile },
-        { field: `${prefix} · ${tSignUp('nomineeAddress')}`, value: n.address },
+        { field: `${prefix} · ${tSignUp('nomineeAddress')}`, value: resolvedAddress },
       ];
       for (const item of nomineeEnglishChecks) {
         if (item.value && containsBanglaScript(item.value)) {
@@ -1071,7 +1092,8 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         identityFrontUrl: n.identityFrontUrl,
         identityBackUrl: n.identityBackUrl || undefined,
         mobile: n.mobile.trim() || undefined,
-        address: n.address.trim(),
+        address: resolvedAddress,
+        addressDetails: { ...resolvedAddressDetails },
         photoUrl: n.gender === 'female' ? undefined : n.photoUrl || undefined,
       });
     }
@@ -3357,47 +3379,63 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               )}
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
-                              <div>
-                                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
-                                    {tSignUp('nomineeAddress')} <span className="text-red-500">*</span>
-                                  </label>
-                                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={nominee.sameAsApplicantPresent}
-                                      onChange={(e) => {
-                                        const checked = e.target.checked;
-                                        setNominees((prev) =>
-                                          prev.map((item, i) =>
-                                            i === idx
-                                              ? {
-                                                  ...item,
-                                                  sameAsApplicantPresent: checked,
-                                                  address: checked ? presentAddress : item.address,
-                                                }
-                                              : item
-                                          )
-                                        );
-                                      }}
-                                      className="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600"
-                                    />
-                                    <span>{tSignUp('sameAsApplicantPresent')}</span>
-                                  </label>
-                                </div>
-                                <textarea
-                                  rows={2}
-                                  required
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 items-start">
+                              <div className="lg:col-span-2">
+                                <TeletalkAddressFields
+                                  title={tSignUp('nomineeAddress')}
+                                  idPrefix={`profile-nominee-${idx}-addr`}
+                                  value={
+                                    nominee.sameAsApplicantPresent
+                                      ? presentAddressDetails
+                                      : nominee.addressDetails
+                                  }
                                   disabled={nominee.sameAsApplicantPresent}
-                                  value={nominee.address}
-                                  onChange={(e) => updateNomineeField(idx, 'address', e.target.value)}
-                                  placeholder={tSignUp('nomineeAddressPh')}
-                                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 disabled:opacity-70"
+                                  onChange={(nextAddr) => {
+                                    setNominees((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx
+                                          ? {
+                                              ...item,
+                                              addressDetails: nextAddr,
+                                              address: formatBdAddress(nextAddr),
+                                            }
+                                          : item
+                                      )
+                                    );
+                                  }}
+                                  headerRight={
+                                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={nominee.sameAsApplicantPresent}
+                                        onChange={(e) => {
+                                          const checked = e.target.checked;
+                                          setNominees((prev) =>
+                                            prev.map((item, i) =>
+                                              i === idx
+                                                ? {
+                                                    ...item,
+                                                    sameAsApplicantPresent: checked,
+                                                    addressDetails: checked
+                                                      ? { ...presentAddressDetails }
+                                                      : item.addressDetails,
+                                                    address: checked
+                                                      ? presentAddress
+                                                      : formatBdAddress(item.addressDetails),
+                                                  }
+                                                : item
+                                            )
+                                          );
+                                        }}
+                                        className="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600"
+                                      />
+                                      <span>{tSignUp('sameAsApplicantPresent')}</span>
+                                    </label>
+                                  }
                                 />
                               </div>
 
-                              <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/70 space-y-2">
+                              <div className="lg:col-span-1 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/70 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
                                     {tSignUp('nomineePhoto')}{' '}
