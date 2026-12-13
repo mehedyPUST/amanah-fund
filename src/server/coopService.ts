@@ -458,7 +458,7 @@ export function buildDashboardOverview(
   const now = referenceDate;
   const currentMonthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
   const isProjectMonthActive = currentMonthKey >= projectStartYm;
-  const monthlyTarget = state.fundConfig.monthlyContributionAmount || 5000;
+  const monthlyTarget = state.fundConfig.monthlyContributionAmount || 3000;
 
   // Contributing members exclude Admin accounts
   const contributingActiveMembers = state.users.filter(
@@ -1513,7 +1513,7 @@ export function buildGoogleSheetsBlueprint(
       'Total Repaid',
       'Remaining Balance',
       'Approvals',
-      'Required 2/3',
+      'Required Quorum',
       'Status',
       'Requested At',
     ],
@@ -1569,7 +1569,7 @@ export function buildGoogleSheetsBlueprint(
       'Target Allocation',
       'Yes Votes',
       'No Votes',
-      'Required 2/3',
+      'Required Quorum',
       'Voting Status',
       'Project Status',
     ],
@@ -1973,7 +1973,7 @@ export function buildMonthlySheetData(
   const previousMonth = shiftYm(month, -1);
   const nextMonth = shiftYm(month, 1);
 
-  const monthlyTarget = state.fundConfig.monthlyContributionAmount || 5000;
+  const monthlyTarget = state.fundConfig.monthlyContributionAmount || 3000;
   const scopedContributions = state.contributions.filter((c) =>
     isContributionOnOrAfterProjectStart(c, projectStartDate)
   );

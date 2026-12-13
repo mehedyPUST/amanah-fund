@@ -13,13 +13,13 @@ export function getMessagesForLocale(locale: AppLocale): MessagesBundle {
   return locale === 'bn' ? bnMessages : enMessages;
 }
 
-export function translateStatusLabel(status: string, locale: AppLocale = 'en'): string {
+export function translateStatusLabel(status: string, locale: AppLocale = 'bn'): string {
   const bundle = getMessagesForLocale(locale);
   const map = bundle.Status as Record<string, string>;
   return map[status] || status.replace(/_/g, ' ');
 }
 
-export function translateRoleLabel(role: string, locale: AppLocale = 'en'): string {
+export function translateRoleLabel(role: string, locale: AppLocale = 'bn'): string {
   const bundle = getMessagesForLocale(locale);
   const map = bundle.Common.roles as Record<string, string>;
   return map[role] || role;

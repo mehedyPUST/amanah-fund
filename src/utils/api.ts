@@ -64,14 +64,14 @@ export function registerTotpChallengeHandler(handler: TotpChallengeHandler | nul
 }
 
 function getClientLocaleHeader(): 'en' | 'bn' {
-  if (typeof window === 'undefined') return 'en';
+  if (typeof window === 'undefined') return 'bn';
   try {
     const saved = window.localStorage.getItem('amanah_locale');
     if (saved === 'bn' || saved === 'en') return saved;
   } catch {
     // ignore storage access errors
   }
-  return document.documentElement?.lang === 'bn' ? 'bn' : 'en';
+  return document.documentElement?.lang === 'en' ? 'en' : 'bn';
 }
 
 export const SESSION_TOKEN_STORAGE_KEY = 'amanah_session_token_v1';

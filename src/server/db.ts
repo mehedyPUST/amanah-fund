@@ -293,30 +293,30 @@ export function createEmptyVaultState(): VaultState {
   const now = new Date().toISOString();
   const fundConfig: FundConfig = {
     id: 'default-config',
-    fundName: 'Amanah — Savings, Investment & Interest-Free Loan Fund',
+    fundName: 'Amanah — Savings, Investment & Interest-Free Loan Fund Group',
     currency: 'BDT',
-    monthlyContributionAmount: 5000,
+    monthlyContributionAmount: 3000,
     maxLoansPerYear: 3,
     maxLoanAmount: 50000,
     maxInstallmentMonths: 10,
     guarantorThresholdAmount: 40000,
     requiredGuarantorsCount: 1,
-    voteThresholdNumerator: 2,
-    voteThresholdDenominator: 3,
+    voteThresholdNumerator: 3,
+    voteThresholdDenominator: 4,
     projectStartDate: DEFAULT_PROJECT_START_DATE,
     maturityDate: '2036-12-31',
     maxMembersCap: 20,
     membershipIntakeDeadline: '2027-07-31',
     loanSavingsCapPct: 75,
     monthlyDueDay: 10,
-    lateFeeAmount: 50,
+    lateFeeAmount: 0,
     registrationFeeAmount: 200,
-    managerCycleMonths: 3,
+    managerCycleMonths: 12,
     managerCycleStartDate: '2027-01-01',
     monthlyReportAutoEmail: true,
     faqsSeeded: true,
     halalInvestmentThesis:
-      'VISION-36 (Jan 2027 – Dec 2036): Deploy accumulated Halal capital with 2/3 member approval into 1 land share per member share, Islamic schools across at least 3 districts, the "Al Madina City" residential community blueprint, and Maktab institutions in northern and hill-tract districts.',
+      'VISION-36 (Jan 2027 – Dec 2036): Deploy accumulated Halal capital with 75% member approval into 1 land share per member share, Islamic schools across at least 3 districts, residential housing societies in City Corporations, and Maktab institutions in northern and hill-tract districts as capacity permits.',
     updatedAt: now,
     updatedBy: 'System',
   };
@@ -425,10 +425,10 @@ export function normalizeVaultState(state: VaultState): VaultState {
       state.fundConfig.requiredGuarantorsCount = 1;
     }
     if (state.fundConfig.managerCycleMonths === undefined) {
-      state.fundConfig.managerCycleMonths = 3;
+      state.fundConfig.managerCycleMonths = 12;
     }
     if (!state.fundConfig.managerCycleStartDate) {
-      state.fundConfig.managerCycleStartDate = '2026-01-01';
+      state.fundConfig.managerCycleStartDate = '2027-01-01';
     }
     if (!isValidIsoDateYmd(state.fundConfig.projectStartDate)) {
       state.fundConfig.projectStartDate = DEFAULT_PROJECT_START_DATE;
@@ -452,8 +452,8 @@ export function normalizeVaultState(state: VaultState): VaultState {
   const reqApprovals = Math.max(
     1,
     Math.ceil(
-      (activeVoters * (state.fundConfig.voteThresholdNumerator || 2)) /
-        (state.fundConfig.voteThresholdDenominator || 3)
+      (activeVoters * (state.fundConfig.voteThresholdNumerator || 3)) /
+        (state.fundConfig.voteThresholdDenominator || 4)
     )
   );
 

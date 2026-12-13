@@ -146,7 +146,7 @@ export function ContributionsView({
     return unique.slice(0, 12);
   }, [advanceMode, billingMonth, advanceMonths]);
 
-  const [amount, setAmount] = useState(String(config?.monthlyContributionAmount || 5000));
+  const [amount, setAmount] = useState(String(config?.monthlyContributionAmount || 3000));
   const amountEditedRef = useRef(false);
   useEffect(() => {
     if (config && !amountEditedRef.current) {

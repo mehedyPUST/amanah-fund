@@ -32,191 +32,187 @@ interface CharterSection {
   points: string[];
 }
 
-const DEFAULT_CONSTITUTION_PDF_URL =
-  '/assets/aistudio/cooperative-constitution-cooperative-charter-2027-2036-2026-11-16-30b5a0_98df82ac.pdf';
+const DEFAULT_CONSTITUTION_PDF_URL = '/assets/aistudio/__________Rev._ca01754a.pdf';
 const DEFAULT_CONSTITUTION_PDF_NAME =
-  'cooperative-constitution-cooperative-charter-2027-2036.pdf';
+  'savings-investment-loan-fund-constitution-rev-dec-2026.pdf';
 
 const CHARTER_SECTIONS_EN: CharterSection[] = [
   {
-    code: 'Articles 01–03',
-    title: 'Identity, Core Mission & Community Objectives',
+    code: 'Articles 01–04',
+    title: 'Identity, Core Objectives, Membership & Term (2027–2036)',
     summary:
-      'Operates as the Savings, Investment and Interest-Free Loan Fund Cooperative Society to pool joint Halal investment capital while extending strictly 0% interest Qard Hasan support to members.',
+      'Operates as the Savings, Investment and Interest-Free Loan Fund Group (Platform) from Jan 2027 to Dec 2036, capped strictly at 20 members and 20 shares.',
     points: [
-      'Article 1 — Society Name: Officially established as the Savings, Investment and Interest-Free Loan Fund Cooperative Society.',
-      'Article 2 — Core Objective: Build collective capital for future Halal investments while utilizing ongoing accumulated funds as interest-free Qard Hasan loans to meet members’ urgent financial needs.',
-      'Article 3 — Aims & Purposes: (a) Cultivate a strong, supportive community among members; (b) Contribute meaningfully to vital avenues of religious and charitable service; and (c) Empower members toward shared economic resilience and prosperity.',
+      'Article 1 — Name & Identity: Officially named the Savings, Investment and Interest-Free Loan Fund Group (referred to as the "Platform"), operating from January 2027 through December 2036.',
+      'Article 2 — Aim & Objectives: Pool joint capital through monthly savings for Halal investment while using accumulated funds for interest-free Qard Hasan loans. Objectives include building a strong member community, serving vital avenues of Deen, fostering shared economic prosperity, and saving/investing strictly along interest-free Halal paths.',
+      'Article 3 — Membership & Conduct: Applicants submit the designated form with 1 photo, National ID copies (member & nominee), and a non-refundable BDT 200 fee into the Misc Expense Fund (Art. 6). Members must observe regular Salah, stay vigilant on Halal/Haram, love respected Islamic scholars, and be eager to serve Islam. Primarily campus members join; external acquaintances require 75% total member consent plus Art. 3.3 qualifications.',
+      'Article 4 — Term & Share Cap: Operations start January 2027, capped at maximum 20 members and 20 shares. New enrollment closes July 2027; late joiners up to July 2027 must settle all prior months’ arrears in full. Term ends December 2036, with renewal decided unanimously by all members.',
     ],
   },
   {
-    code: 'Articles 04–06',
-    title: 'Membership Admission, Character Standards & 20-Share Term (2027–2036)',
+    code: 'Articles 05–07',
+    title: 'Monthly Savings (৳3,000), Joint Accounts & Halal Income',
     summary:
-      'Sets transparent KYC onboarding standards, ethical conduct criteria, a strict 20-share ceiling, and a 10-year cooperative cycle running from January 2027 through December 2036.',
+      'Sets BDT 3,000 monthly savings per share due by the 10th, chequebook-only 3-holder joint banking custody, member-borne MFS fees, and personal Zakat responsibility.',
     points: [
-      'Article 4 — Admission & Management Fee: Applicants enroll by completing the designated application form with a photograph, National ID copies for both member and nominee, and a non-refundable BDT 200 fee allocated to administrative supplies (stationery, registers, photocopying, stamps, and filing).',
-      'Article 5 — Member Qualifications: Every member must (a) observe regular daily prayers (Salah), (b) exercise strict vigilance regarding Halal and Haram, (c) show sincere respect and affection toward respected Islamic scholars, and (d) wish well for the flourishing of Islamic values.',
-      'Article 6 — Term & Cap: (a) Operations begin January 2027; (b) capped at 20 members total; (c) new admissions close in July 2027; (d) applicants joining up to July 2027 must settle all prior months’ arrears in full; (e) if fewer than 20 join by July 2027, an existing member may hold up to 2 shares by paying prior arrears in full—never exceeding 20 total members or shares; (f) the term concludes in December 2036, when members will unanimously determine any extension.',
+      'Article 5 — Monthly Savings: Monthly savings are BDT 3,000 per share due by the 10th of each month. One deposit slip copy goes to the Accounting Committee while members keep originals; inability to pay on time requires prior notice to Management. Increasing monthly savings is reviewed only in June & December policy meetings and requires 75% total member consent.',
+      'Article 6 — Joint Accounts & Misc Fund: Members deposit savings into a mutually chosen bank joint account (Current Account preferred) held by 3 Account Holders; extra joint accounts may open as balances grow. Withdrawals follow Shura/Board decisions via chequebook only — no bank apps or ATM/debit cards. Bank service/maintenance charges are borne equally from the main account. Separate Misc Expense Fund (BDT 200 entry fees + meeting levies) covers operations. Banking is the primary rail; members using MFS (bKash/Nagad/Rocket) bear extra transfer charges personally.',
+      'Article 7 — Halal Income & Zakat: Any Haram loss linked to an individual follows a final Shariah ruling. Any incidental bank interest is spent per Islamic Scholars’ advice. Zakat on accumulated savings is each member’s personal responsibility.',
     ],
   },
   {
-    code: 'Articles 07–10',
-    title: '2/3 Investment Consensus, Dual-Custody Accounts & Monthly Savings',
+    code: 'Articles 08–09',
+    title: '75% Investment Policy & Interest-Free Qard Hasan',
     summary:
-      'Requires supermajority member approval for capital deployment, separates account signatories from checkbook custody, maintains hard and digital records, and routes late fees to annual charity.',
+      'Requires 75% total member approval for investments and property decisions, caps Qard Hasan at ৳50,000 or 75% savings (max 1 active loan), and allows unanimous Shura emergency fast-track.',
     points: [
-      'Article 7 — Investment Approval: All financial investments deployed through the platform require formal approval from at least a two-thirds (2/3) majority of members.',
-      'Article 8 — Capital Custody & Licensing: Share savings are deposited into a joint bank account (with an additional joint account permitted if balances grow). Checkbooks are held by a Shura/Management member separate from the signatories, and withdrawals require Shura/Board meeting authorization. Upon institutional licensing in the future, accounts will transition to the licensed entity and individual joint accounts will be closed.',
-      'Article 9 — Recordkeeping: All membership applications, deposit slips, income ledgers, and expenditure records are preserved in both physical hard copies and digital formats using standardized forms and receipts.',
-      'Article 10 — Monthly Savings & Sadaqah Late Fee: (a) BDT 5,000 per share is due by the 10th of each month, with deposit slips submitted to the designated officer and originals retained by members; (b) members unable to pay on time must notify a Management Committee member, and post-deadline deposits incur a BDT 50 late fee; (c) all late fees are held in a separate account and distributed as Sadaqah (charity) each January after annual closing.',
+      'Article 8 — Investment Policy: Any investment, land buy/sell, or construction start requires 75% approval of total members (15 of 20). Ventures must be strictly Halal and interest-free, vetted for Shariah compliance, backed by legal stamps/caution, and circulated in writing (sector, amount, risk, timeline). General meeting decides when the first investment begins. Investment Committee TA/DA allowances are borne proportionally by member share.',
+      'Article 9 — Qard Hasan (0% Interest Loan): From Jan 2027, per share members may borrow interest-free up to BDT 50,000 or 75% of savings, whichever is lower, repayable over max 10 months (scaled within the final 10 months of 2036). Only 1 active Qard Hasan per member at a time (apply again only after settling the active loan).',
+      'Article 9 (Dispatch & Fast-Track): Disbursed subject to uncommitted cash liquidity following application queue order (Shura may prioritize emergencies) upon written application to Shura. In extreme emergencies, if all 5 Shura members unanimously agree, Qard Hasan within Art. 9.1 limits may be issued via cheque signed by 2 Account Holders.',
     ],
   },
   {
-    code: 'Article 11',
-    title: 'Membership Cancellation, Arrears Policy & Share Exit Valuation',
+    code: 'Articles 10–12',
+    title: 'Exit, Arrears Cancellation, Share Transfer & Inheritance',
     summary:
-      'Protects long-term cooperative liquidity through structured notice windows, fair reinstatement procedures for temporary arrears, and 4-monthly share valuations.',
+      'Defines 12-month exit waiting period prior to first investment, 3/7-month arrears reinstatement, 6-monthly share valuation, and Shariah Faraiz inheritance custody.',
     points: [
-      'Minimum Commitment & Exit (11a): No member may exit before at least one cooperative investment is completed. Thereafter, a member may withdraw upon consultation; entitled payouts are disbursed immediately if fund liquidity allows, or once sufficient capital accumulates.',
-      'Three-Month & Seven-Month Arrears (11b–c): Three months of unpaid contributions result in suspension, redeemable within two months via a BDT 200 re-joining fee and reinstatement form. Seven consecutive unpaid months result in permanent cancellation, unless the member submits a written pledge of adherence, settles all arrears in full, and receives Shura/Management approval.',
-      'Disciplinary Revocation & Share Transfers (11d–e): Creating disorder or undermining Shura/Board decisions warrants revocation via Shura/Board resolution. After the first investment, departing members should transfer their share to an approved acquaintance or an existing member (prioritizing holders with fewer shares), or else receive payout from the investment fund at the 4-monthly Board share valuation. Once exited, a member may never rejoin a second time.',
+      'Article 10 — Voluntary Exit & Arrears: Exiting before the first investment requires Shura review of reasonable cause, with savings refunded at least 12 months after application. Post-first-investment exit settles from liquidity or upon accumulation, deducting dues/loans. Once voluntarily exited, rejoining is not permitted. 3 unpaid months cancel membership (2-month reinstatement window via BDT 200 fee, Re-joining form, and full arrears); 7 consecutive unpaid months mean permanent cancellation unless written pledge, full arrears settlement, and Shura approval are granted.',
+      'Article 10 (Misconduct & Capital Protection): Misconduct or disruption against platform principles leads to cancellation after at least 3 written warnings via Shura (or verified 75% written complaint plus 3 written chances to reform). Member capital and profit can never be confiscated; verified dues are deducted only upon formal Board notice.',
+      'Articles 11–12 — Share Transfer (6-Month Valuation) & Inheritance: Departing members after the first investment transfer shares to qualified acquaintances (Art. 3.3 + form + BDT 200), existing members (prioritizing fewer shares), or settle via fund payout (Art. 10.1) at the 6-monthly Board share valuation. Upon death, savings, profit, and shares pass per Shariah Faraiz via the Nominee as trustee (Ameen); heirs may nominate one person with Shura approval to continue or settle per Art. 10.1/11, offsetting any Qard Hasan balance.',
     ],
   },
   {
-    code: 'Article 12',
-    title: 'Qard Hasan (0% Interest) — Up to BDT 50,000 or 75% of Savings',
+    code: 'Articles 13–14',
+    title: '5-Member Shura & 4-Member Savings Committees + Rotation',
     summary:
-      'Starting January 2027, eligible members may access strictly interest-free Qard Hasan loans bounded by share caps, member savings ratios, and the cooperative end date.',
+      'Elects 5 Shura managers and a 4-member Savings Committee for 1-year terms with December rotation, 6th-of-month loan reporting, and 15th-of-month bank statements.',
     points: [
-      'Borrowing Limit (12a): Per single share, a member may borrow up to BDT 50,000 or 75% of their accumulated savings—whichever is lower.',
-      'Repayment Schedule (12b): Loans must be repaid within a maximum of 10 monthly installments calculated proportionally to the principal and maximum term.',
-      'Installment Late Fee & Maturity Settlement (12c–d): Overdue monthly installments incur a BDT 50 late fee held separately for annual January Sadaqah distribution. Within the final 10 months of the project (2036), installment counts scale to the remaining project months so every Qard Hasan settles in full before term completion.',
+      'Article 13 — Management / Shura Committee (5 Members): Members select 5 Shura members via consultation (Mashwara) who are active, diligent in management, land/flat affairs, and non-profit work, plus the SMS-receiving Account Holder ex officio. Duties include monthly meetings with written Meeting Minutes distributed to all, Qard Hasan processing, publishing active/pending/approved Qard Hasan counts by the 6th monthly, resolving disputes, and steering platform operations.',
+      'Article 13.5 — 1-Year Term & Rotation: Shura & Accounting Committees serve 1-year terms reshuffled each December. 4 ordinary Shura members and 3 ordinary Accounting members rotate out; Account Holders do not rotate automatically (changed only by 75% General Meeting vote). Outgoing members may join the other committee next term, or wait 1 full year to return to the same committee. No member (except the SMS Account Holder) sits on both committees simultaneously.',
+      'Article 14 — Savings Accounts Committee (4 Members): Includes the SMS-receiving Account Holder permanently plus 3 ordinary members. They maintain per-member Excel ledgers, log Qard Hasan flows separately, and share bank statements and full account lists in the member group by the 15th of every month.',
     ],
   },
   {
-    code: 'Articles 13–17',
-    title: 'Shariah Safeguards, Capital Protection, Due Diligence & Amendments',
+    code: 'Articles 15–16',
+    title: 'General Meeting (18th Monthly), 75% Decisions & Annual Audit',
     summary:
-      'Guarantees impartial institutional governance free from outside influence, safeguards member principal and profits, and defines clear supermajority amendment procedures.',
+      'Holds General Meetings every 18th (policy reviews in June & December), enforces >50% quorum and 75% major-decision consensus, and mandates an independent December audit.',
     points: [
-      'Articles 13–14 — Shariah Ruling & Capital Impartiality: Any fund loss caused through an individual’s involvement is resolved by final Shariah ruling. The society remains free from external or personal interference: a member’s capital and profit can never be arbitrarily confiscated, and verified dues owed to the society may only be offset via formal Board meeting notice.',
-      'Articles 15–16 — Due Diligence & Dispute Resolution: Maximum caution and stamped legal documentation must accompany all fund investments. Unforeseen matters not covered by existing clauses are resolved through Shura consultation or a general advisory assembly of members.',
-      'Article 17 — Constitutional Amendments: Amending, adding, or repealing any constitutional clause requires a member meeting convened by the Shura/Management Committee and the consent of at least two-thirds (2/3) of the Shura/Management Committee alongside one-half (1/2) of the other members present.',
+      'Article 15 — General Assembly & Voting: Maximum 20 members (1 vote each). Ordinary meetings convene on the 18th of each English month; policy matters are reviewed only in June & December. Special meetings convene on 7 days notice (3 days urgent) by committee call or 5 members’ written request. Amendment proposals require 7 days prior notice.',
+      'Article 15 (Quorum & Approval Thresholds): Meeting quorum is >50% (11 of 20). Routine decisions pass by simple majority of attendees when quorum holds. Major financial/structural decisions (investments, land buy/sell, construction start, savings increases, constitution amendments) require at least 75% of total members (15 of 20; written or verifiable digital absentee consent permitted). Interest-free and Shariah compliance policies are unchangeable.',
+      'Article 16 — Transparency & Annual Audit: Platform remains free from personal or institutional influence, keeping hard and soft copies of all records. Two members outside both Shura and Accounting Committees audit accounts every December. Members with personal interest in any Qard Hasan or investment vote recuse themselves.',
     ],
   },
   {
-    code: 'Articles 18–20',
-    title: 'Dual 5-Member Shura & Savings Committees and Member Field Duties',
+    code: 'Articles 17–20',
+    title: 'Member Duty, Property Title, VISION-36 & Long-Term Goals',
     summary:
-      'Separates operational oversight and loan governance from ledger accounting, mandates monthly transparency by the 15th, and encourages active grassroots participation.',
+      'Mandates joint share-based property registration with nominee agreements, 1 land share per share under VISION-36, and non-binding long-term educational and housing aspirations.',
     points: [
-      'Article 18 — Management / Shura Committee (5 Members): Composed of up to 5 active, diligent members dedicated to property transactions and non-profit initiatives (with field allowances set by consultation). Shura administers loan reviews, resolves project disputes, publishes active/pending Qard Hasan lists by the 15th monthly, and allows voluntary annual rotation every December.',
-      'Article 19 — Savings Accounts Committee (5 Members): Comprises joint bank account holders who maintain itemized per-member Excel ledgers, separately track Qard Hasan inflows/outflows and Sadaqah late fees, and publish bank statements plus account summaries to the member group by the 15th of every month.',
-      'Article 20 — Member Duties: When any cooperative investment, religious, or social initiative operates in a member’s local or permanent area, members are expected to participate actively—or at minimum follow progress closely—as a service committed to lasting good.',
+      'Articles 17–18 — Stewardship & Property Registration: Members support local investments/social projects physically or by phone. Land/property is registered in all members’ names proportionally to shares with a written nominee/sale/inheritance/mutation agreement; mutation and property expenses are shared proportionally; buying/selling/construction requires 75% consent (Art. 15.3).',
+      'Article 19 — VISION-36: Achieve 1 land share per member share within 10 years (extended by Shura/Board if needed, or distributed early with surplus reinvested into a new vision).',
+      'Article 20 — Long-Term Aspirations (Non-Binding): Subject to capacity and Shura decision (not compulsory): Islamic schools in at least 3 districts, Maktabs in northern and hill-tract districts, and a residential housing society in each City Corporation with a Masjid/Hifzkhana complex, Islamic school, Qawmi madrasah (Madani + General), 100% prayer-observant modest community, play area, park, and swimming pond.',
     ],
   },
   {
-    code: 'Articles 21–25',
-    title: 'VISION-36 Real Assets, Al Madina City, Stewardship & Continuity',
+    code: 'Articles 21–22',
+    title: 'Dispute Resolution, 75% Amendments & Orderly Wind-Down',
     summary:
-      'Charts the 10-year roadmap toward member-owned land shares, Islamic educational institutions, model residential communities, and an orderly wind-down safeguard.',
+      'Refers Shariah questions to majority Islamic scholars, requires 75% total member approval to amend the constitution, and defines 3–4 month wind-down and 2036 settlement rules.',
     points: [
-      'Article 21 — VISION-36 Goals: Achieve one land share per member share within 10 years (extending via Shura/Board resolution if needed, or distributing/reinvesting upon early completion), establish Islamic schools in at least 3 districts, and allow members to sell personal acquired shares when needed—prioritizing buyers aligned with cooperative values.',
-      'Articles 22–23 — Al Madina City & Maktabs: Build a model residential housing community in each metropolitan city corporation featuring a Masjid and Hifzkhana complex, Islamic School, Qawmi Madrasah (integrating Islamic and general studies), prayer-centered community life, children’s play park and swimming pond, alongside foundational Maktabs across northern and hill-tract districts.',
-      'Articles 24–25 — Property Stewardship & Wind-Down Safeguard: Recognizing that every asset reflects the hard-earned Halal savings of 20 members, all members share duty for property care. Should leadership disruptions ever threaten safe operations, the Shura/Board Committee must execute an orderly 3–4 month wind-down returning full shareholder funds.',
+      'Article 21 — Dispute Resolution & Amendments: Unforeseen issues are resolved by Shura consultation or a member advisory assembly. Shariah differences follow consensus of mainstream scholars (Jamhur Ulama-e-Kiram). Amending, adding, or removing any constitutional clause requires 75% consent of total members.',
+      'Article 22 — Force Majeure & Project Completion: If severe disruption occurs due to lack of stable leadership, Shura/Board must wind down operations within 3–4 months and refund shareholders (or disburse phased payouts proportionally as invested land/assets are sold). At term end (December 2036), unless unanimously extended, final accounts settle and assets/funds distribute per share.',
     ],
   },
 ];
 
 const CHARTER_SECTIONS_BN: CharterSection[] = [
   {
-    code: 'ধারা ০১–০৩',
-    title: 'সংগঠনের নাম, মূল লক্ষ্য ও উদ্দেশ্য',
+    code: 'ধারা ০১–০৪',
+    title: 'পরিচিতি, লক্ষ্য-উদ্দেশ্য, সদস্যপদ ও মেয়াদ (২০২৭–২০৩৬)',
     summary:
-      'Savings, Investment and Interest-Free Loan Fund Cooperative Society হিসেবে ভবিষ্যৎ হালাল বিনিয়োগের জন্য যৌথ মূলধন গঠন এবং চলমান সঞ্চয় থেকে সদস্যদের প্রয়োজনে সুদমুক্ত কর্জে হাসানা প্রদান করে।',
+      'Savings, Investment and Interest-Free Loan Fund Group (প্ল্যাটফর্ম) নামে জানুয়ারি ২০২৭ থেকে ডিসেম্বর ২০৩৬ পর্যন্ত সর্বোচ্চ ২০ জন সদস্য ও ২০টি শেয়ার নিয়ে পরিচালিত।',
     points: [
-      '১. সংগঠনের নাম: Savings, Investment and Interest-Free Loan Fund Cooperative Society।',
-      '২. মূল লক্ষ্য: ভবিষ্যতে বিনিয়োগের জন্য যৌথ মূলধন গঠন করা এবং চলমান জমাকৃত মূলধন নিজেদের প্রয়োজনে কর্জে হাসানা হিসেবে ব্যবহার করা।',
-      '৩. উদ্দেশ্য: ক) নিজেদের মধ্যে একটি শক্তিশালী কমিউনিটি গড়ে তোলা; খ) দ্বীনের বিভিন্ন গুরুত্বপূর্ণ শাখায় খেদমত করা; গ) আমরা (মুসলমানরা) যাতে অর্থনৈতিকভাবে সমৃদ্ধশালী হতে পারি।',
+      'ধারা ১ — নাম ও পরিচিতি: সংগঠনের নাম Savings, Investment and Interest-Free Loan Fund Group (সঞ্চয়, বিনিয়োগ ও সুদমুক্ত ঋণ তহবিল গ্রুপ); গঠনতন্ত্রে একে "প্ল্যাটফর্ম" বলা হবে। কার্যক্রম জানুয়ারি ২০২৭ থেকে ডিসেম্বর ২০৩৬ পর্যন্ত চলবে।',
+      'ধারা ২ — লক্ষ্য ও উদ্দেশ্য: ভবিষ্যৎ বিনিয়োগের জন্য সঞ্চয়ের মাধ্যমে যৌথ মূলধন গঠন এবং জমাকৃত মূলধন সদস্যদের প্রয়োজনে কর্জে হাসানা হিসেবে ব্যবহার। উদ্দেশ্য: শক্তিশালী কমিউনিটি গড়া, দ্বীনের গুরুত্বপূর্ণ শাখায় খিদমত, অর্থনৈতিকভাবে সমৃদ্ধ হওয়া এবং সুদমুক্ত ও হালাল পথে সঞ্চয় ও বিনিয়োগ করা।',
+      'ধারা ৩ — সদস্যপদ ও যোগ্যতা: নির্ধারিত ফরমের সাথে ১ কপি ছবি, সদস্য ও নমিনি উভয়ের জাতীয় পরিচয়পত্রের কপি এবং ২০০ টাকা (অফেরতযোগ্য, ধারা ৬-এর বিবিধ খরচ তহবিলে জমা) দিতে হবে। সদস্যকে অবশ্যই নামাজী, হালাল-হারামে সর্বদা সতর্ক, দেশের শ্রেষ্ঠ ওলামায়ে কেরামকে মহব্বতকারী এবং দ্বীন-ইসলামের খিদমতে আগ্রহী হতে হবে। প্রাথমিকভাবে ক্যাম্পাসের সদস্যরা যুক্ত হবেন; ক্যাম্পাসের বাইরের পরিচিত কেউ হতে চাইলে মোট সদস্যের ৭৫% সম্মতি ও ধারা ৩.৩-এর বৈশিষ্ট্য পূরণ করতে হবে।',
+      'ধারা ৪ — মেয়াদ ও সদস্যসংখ্যা: কার্যক্রম জানুয়ারি ২০২৭ থেকে শুরু; মোট সদস্য ও শেয়ার সংখ্যা সর্বোচ্চ ২০। নতুন সদস্য নেওয়ার শেষ সময় জুলাই ২০২৭ (এরপর আর নেওয়া হবে না); জুলাই ২০২৭-এর মধ্যে যোগ দিলে আগের সব মাসের বকেয়া চাঁদা একসাথে পরিশোধ করতে হবে। প্রকল্পের মেয়াদ ডিসেম্বর ২০৩৬ পর্যন্ত, শেষে সর্বসম্মত আলোচনায় মেয়াদ পুনর্নির্ধারণ হবে।',
     ],
   },
   {
-    code: 'ধারা ০৪–০৬',
-    title: 'সদস্যপদ লাভ, সদস্যের বৈশিষ্ট্য ও মেয়াদকাল (২০২৭–২০৩৬)',
+    code: 'ধারা ০৫–০৭',
+    title: 'মাসিক সঞ্চয় (৩,০০০ টাকা), যৌথ হিসাব ও হালাল আয়',
     summary:
-      'নির্ধারিত ফরম, জাতীয় পরিচয়পত্র ও ২০০ টাকা ম্যানেজমেন্ট ফিসহ সদস্যপদ গ্রহণ, দ্বীনি ও নৈতিক মানদণ্ড, সর্বোচ্চ ২০টি শেয়ার এবং জানুয়ারি ২০২৭ থেকে ডিসেম্বর ২০৩৬ মেয়াদ নির্ধারণ।',
+      'প্রতি শেয়ারে মাসিক ৩,০০০ টাকা সঞ্চয় (১০ তারিখের মধ্যে), ৩ জন অ্যাকাউন্ট হোল্ডারের শুধু চেকবইভিত্তিক যৌথ ব্যাংক হিসাব, সদস্যের নিজস্ব এমএফএস চার্জ ও যাকাত বিধান।',
     points: [
-      '৪. সদস্যপদ লাভ: প্ল্যাটফর্মে নির্ধারিত ফরম (গুগল ফরম) পূরণ করে সদস্যপদ লাভ করতে হবে। ফরমের সাথে এক কপি ছবি, জাতীয় পরিচয়পত্রের এক কপি (সদস্য ও নমিনি) ও প্রতি সদস্য বাবদ ২০০/- টাকা (অ-ফেরতযোগ্য) প্রদান করতে হবে। উক্ত টাকা প্ল্যাটফর্মের ম্যানেজমেন্ট ফান্ডে জমা থাকবে, যা স্ট্যাপলার, ফটোকপি, রিং ফাইল, রেজিস্টার খাতা, স্ট্যাম্প ইত্যাদি ক্রয় বাবদ খরচ করা হবে ইনশাআল্লাহ।',
-      '৫. সদস্যের বৈশিষ্ট্য: ক) অবশ্যই নামাজী হতে হবে; খ) হালাল-হারামের ব্যাপারে সতর্কতা অবলম্বনকারী হতে হবে; গ) দেশবরেণ্য ওলামায়ে কেরামকে মহব্বতকারী হতে হবে; ঘ) দ্বীন-ইসলামের বিজয় কামনাকারী হতে হবে।',
-      '৬. মেয়াদকাল ও সদস্যসংখ্যা: ক) কার্যক্রম শুরু হবে জানুয়ারি ২০২৭ থেকে; খ) মোট সদস্যসংখ্যা হবে সর্বোচ্চ ২০ জন; গ) নতুন সদস্য গ্রহণের শেষ সময় হবে জুলাই ২০২৭, এরপর আর নতুন সদস্য নেওয়া হবে না; ঘ) জুলাই ২০২৭ এর মধ্যে নতুন সদস্য হতে চাইলে পূর্ববর্তী সকল মাসের বকেয়া চাঁদা একত্রে পরিশোধ করতে হবে; ঙ) জুলাই ২০২৭ এর মধ্যে সদস্য সংখ্যা ২০ জন হতে কম হলে একই ব্যক্তি সর্বাধিক ২টি শেয়ার নিতে পারবে এবং নতুন শেয়ারের জন্য পূর্ববর্তী সকল মাসের বকেয়া চাঁদা একত্রে পরিশোধ করতে হবে—সদস্য ও শেয়ার সংখ্যা কোনো অবস্থাতেই ২০ এর অধিক হবে না; চ) জানুয়ারি ২০২৭ হতে ডিসেম্বর ২০৩৬ এ প্রকল্প শেষ হবে এবং মেয়াদ শেষে সকল সদস্যের সর্বসম্মত আলোচনায় মেয়াদ পুনর্নির্ধারণ করা হবে।',
+      'ধারা ৫ — মাসিক সঞ্চয়: প্রতি শেয়ারে ৩,০০০ টাকা, প্রতি মাসের ১০ তারিখের মধ্যে পরিশোধযোগ্য। জমার স্লিপের ১ কপি হিসাব কমিটিতে পাঠাতে হবে এবং মূল কপি সদস্য নিজ সংরক্ষণ করবেন। নির্ধারিত সময়ে না পারলে পরিচালনা কমিটির সদস্যকে আগে জানাতে হবে। সঞ্চয় বাড়ানোর প্রশ্ন বছরে দুটি নীতি-নির্ধারণী সভায় (জুন ও ডিসেম্বর) আলোচিত হবে এবং বাড়াতে মোট সদস্যের ৭৫% সম্মতি লাগবে।',
+      'ধারা ৬ — যৌথ হিসাব, বিবিধ খরচ তহবিল ও লেনদেন মাধ্যম: সদস্যদের ঠিক করা ব্যাংকে (সম্ভব হলে চলতি হিসাব) ৩ জন অ্যাকাউন্ট হোল্ডারের নামে যৌথ অ্যাকাউন্ট খোলা হবে (টাকা বেশি হলে পরামর্শে আরেকটি খোলা যাবে)। শুধু চেক বই থাকবে; অ্যাপ বা কার্ড থাকবে না; শূরা/বোর্ডের সিদ্ধান্তে উত্তোলন হবে। ব্যাংক সার্ভিস/মেইনটেন্যান্স চার্জ মূল যৌথ অ্যাকাউন্ট থেকে কাটা হবে এবং সবাই সমানভাবে বহন করবেন। ভর্তি ফি (২০০ টাকা) ও সভার খরচের জন্য আলাদা বিবিধ খরচ তহবিল থাকবে। মূল কাঠামো ব্যাংকিং ব্যবস্থা; এমএফএস (বিকাশ/নগদ/রকেট) ব্যবহারে অতিরিক্ত খরচ ওই সদস্য নিজে বহন করবেন।',
+      'ধারা ৭ — হালাল আয় ও যাকাত: কারো মাধ্যমে ফান্ডের টাকা হারাম সাব্যস্ত হলে শরঈ সিদ্ধান্তই চূড়ান্ত। ব্যাংক থেকে সুদজাতীয় কোনো অর্থ এলে আলেমদের পরামর্শ অনুযায়ী ব্যয় করা হবে। সঞ্চয়ের যাকাত প্রত্যেক সদস্যের নিজের দায়িত্ব।',
     ],
   },
   {
-    code: 'ধারা ০৭–১০',
-    title: '২/৩ বিনিয়োগ অনুমোদন, মূলধন হেফাজত, নথি ও মাসিক চাঁদা',
+    code: 'ধারা ০৮–০৯',
+    title: '৭৫% বিনিয়োগ নীতি ও সুদমুক্ত কর্জে হাসানা',
     summary:
-      'যাবতীয় বিনিয়োগে কমপক্ষে দুই-তৃতীয়াংশ সদস্যের সম্মতি, চেকবই ও অ্যাকাউন্ট হোল্ডারের পৃথক দায়িত্ব, হার্ড ও সফট কপি সংরক্ষণ এবং বিলম্ব ফি সাদাকাহ হিসেবে বিতরণ।',
+      'বিনিয়োগ ও জমি ক্রয়-বিক্রয়ে মোট সদস্যের ৭৫% সম্মতি, একসাথে সর্বোচ্চ ১টি কর্জে হাসানা (৫০,০০০ টাকা বা সঞ্চয়ের ৭৫%), এবং শূরার সর্বসম্মতিতে জরুরি ঋণ অনুমোদন।',
     points: [
-      '৭. বিনিয়োগ অনুমোদন: প্ল্যাটফর্মের যাবতীয় অর্থ বিনিয়োগের ক্ষেত্রে কমপক্ষে ২/৩ (দুই-তৃতীয়াংশ) সদস্যের অনুমোদন থাকতে হবে।',
-      '৮. মূলধন জমা ও উত্তোলন: একটি যৌথ অ্যাকাউন্টে প্রত্যেক সদস্য আপন শেয়ারের টাকা জমা দিবে। টাকার পরিমাণ অনেক বেশি হলে পরামর্শ সাপেক্ষে অন্য সদস্যের নামে আরেকটি যৌথ অ্যাকাউন্ট করা যেতে পারে। চেক বই অ্যাকাউন্ট হোল্ডার ব্যতীত অন্য শূরা/পরিচালনা কমিটির সদস্যের নিকট রাখা হবে এবং শূরা/বোর্ড মিটিংয়ের মাধ্যমে অ্যাকাউন্ট হোল্ডাররা ব্যাংক থেকে টাকা উত্তোলন করবে। প্রয়োজনে পরবর্তীতে প্রতিষ্ঠানের লাইসেন্স ও প্রতিষ্ঠানের নামে অ্যাকাউন্ট করা হলে যৌথ অ্যাকাউন্ট বাতিল করা হবে।',
-      '৯. নথি সংগ্রহ: প্ল্যাটফর্মের যাবতীয় ডাটা যেমন সদস্য ফরম, জমা, আয় ও ব্যয় ইত্যাদি নির্ধারিত ফরম/রশিদের মাধ্যমে হার্ড ও সফট কপিতে সংরক্ষণ থাকবে।',
-      '১০. মাসিক চাঁদা ও বিলম্ব ফি: ক) মাসিক সঞ্চয় ৫,০০০ টাকা প্রতি মাসের ১০ তারিখের মধ্যে পরিশোধ করতে হবে; জমা স্লিপের এক কপি দায়িত্বরত ব্যক্তির কাছে পাঠাতে হবে এবং মূল কপি সদস্যকে সংরক্ষণ করতে হবে; খ) নির্ধারিত সময়ে জমা দিতে ব্যর্থ হলে পরিচালনা কমিটির সদস্যকে অবহিত করতে হবে এবং বিলম্ব ফি হিসাবে ৫০ টাকা ধার্য হবে; গ) বিলম্ব ফি থেকে প্রাপ্ত অর্থ আলাদা হিসাবে রাখা হবে এবং বছর শেষে চূড়ান্ত হিসাব অনুযায়ী প্রতি বছর জানুয়ারি মাসে সাদাকাহ হিসেবে প্রদান করা হবে।',
+      'ধারা ৮ — বিনিয়োগ নীতি: অর্থ-বিনিয়োগ, জমি ক্রয়-বিক্রয় ও নির্মাণ শুরুতে মোট সদস্যের ৭৫% (২০ জনে ১৫ জন) অনুমোদন লাগবে। বিনিয়োগ শুধু হালাল ও সুদমুক্ত খাতে শরঈ দিক যাচাই ও স্ট্যাম্পসহ সর্বোচ্চ সতর্কতায় হবে; আগে লিখিত প্রস্তাব (খাত, পরিমাণ, ঝুঁকি, সময়) সবাইকে জানাতে হবে। প্রথম বিনিয়োগ কবে শুরু হবে তা সাধারণ সভায় ঠিক হবে। বিনিয়োগ কমিটির টিএ/ডিএ সব সদস্য নিজ শেয়ার অনুপাতে বহন করবেন।',
+      'ধারা ৯ — কর্জে হাসানা (সুদমুক্ত ঋণ): জানুয়ারি ২০২৭ থেকে প্রতি শেয়ারে বিনা সুদে সর্বোচ্চ ৫০,০০০ টাকা বা সঞ্চয়ের সর্বোচ্চ ৭৫% (যেটি কম) নেওয়া যাবে; পরিশোধ সর্বোচ্চ ১০ মাস (প্রকল্প শেষের ১০ মাস আগে থেকে অবশিষ্ট মাসের ওপর কিস্তি নির্ধারিত হবে)। একজন সদস্যের একসাথে একটির বেশি কর্জে হাসানা চলবে না; আগেরটি শোধ হলে নতুন আবেদন করা যাবে।',
+      'ধারা ৯ (বিতরণ ও জরুরি বিধান): বিনিয়োগে আটকে নেই এমন নগদ অর্থ সাপেক্ষে আবেদনের ক্রম অনুযায়ী শূরা কমিটিতে লিখিত আবেদনে মঞ্জুর হবে (জরুরি প্রয়োজনে শূরা ভিন্ন সিদ্ধান্ত নিতে পারবে)। খুব জরুরি প্রয়োজনে শূরা কমিটির ৫ জন সবাই একমত হলে ২ জন অ্যাকাউন্ট হোল্ডারের সইসহ চেকের মাধ্যমে সীমা মেনে কর্জে হাসানা দেওয়া যাবে।',
     ],
   },
   {
-    code: 'ধারা ১১',
-    title: 'সদস্যপদ বাতিল, পুনর্বহাল ও সঞ্চয় ফেরত নীতিমালা',
+    code: 'ধারা ১০–১২',
+    title: 'সদস্যপদ বাতিল, প্রস্থান, শেয়ার হস্তান্তর ও উত্তরাধিকার',
     summary:
-      'প্রথম বিনিয়োগের পূর্বে বহির্গমন রোধ, ৩ ও ৭ মাসের বকেয়া সংক্রান্ত বিধান, শৃঙ্খলাভঙ্গের ব্যবস্থা এবং প্রতি ৪ মাস পরপর শেয়ার মূল্যায়ন।',
+      'প্রথম বিনিয়োগের আগে প্রস্থানে কমপক্ষে ১২ মাস পর ফেরত, ৩/৭ মাসের বকেয়া নিয়ম, প্রতি ৬ মাস পর শেয়ার মূল্য নির্ধারণ এবং ফারায়েজ অনুযায়ী উত্তরাধিকার বণ্টন।',
     points: [
-      'অব্যাহতি ও সঞ্চয় ফেরত (১১ক): প্ল্যাটফর্ম সূচনালগ্নে কমপক্ষে ১টি বিনিয়োগের পূর্বে কেউ বের হতে পারবে না। পরবর্তীতে যে কোনো সময় অব্যাহতি নিতে চাইলে প্রাপ্য অর্থ ফান্ডে জমা থাকা সাপেক্ষে ফেরত দিতে প্ল্যাটফর্ম বাধ্য থাকবে; অন্যথায় ফান্ডে জমা হওয়া পর্যন্ত অপেক্ষা করতে হবে।',
-      '৩ মাস ও ৭ মাসের বকেয়া (১১খ–গ): কোনো সদস্যের ৩ মাসের টাকা বকেয়া থাকলে সদস্যপদ বাতিল হবে এবং পরবর্তী দুই মাসের ভেতর ২০০/- টাকা (অ-ফেরতযোগ্য) পরিশোধ করে Re-joining ফরম পূরণ করে পুনরায় সদস্যপদ গ্রহণ করতে হবে। ধারাবাহিক ৭ মাস টাকা জমা না দিলে সদস্যপদ স্থায়ীভাবে বাতিল বলে গণ্য হবে; তবে লিখিত দরখাস্ত ও শূরা/পরিচালনা কমিটির সম্মতি সাপেক্ষে সকল বকেয়া পরিশোধের মাধ্যমে পুনর্বহাল করা যাবে।',
-      'শৃঙ্খলাভঙ্গ ও শেয়ার হস্তান্তর (১১ঘ–ঙ): বিশৃঙ্খলা বা শূরা/বোর্ড মিটিং সিদ্ধান্তের ওপর অনাস্থা প্রকাশ করে অরাজকতা সৃষ্টি করলে শূরা/বোর্ড মিটিংয়ের মাধ্যমে সদস্যপদ বাতিল করা হবে। প্রথম বিনিয়োগের পর কেউ চলে যেতে চাইলে পরিচিত যোগ্য ব্যক্তি বা বিদ্যমান সদস্যের নিকট (কম শেয়ারধারীকে অগ্রাধিকার দিয়ে) শেয়ার বিক্রির ব্যবস্থা করা হবে; সম্ভব না হলে বিনিয়োগ তহবিল থেকে ৪ মাস পরপর বোর্ড মিটিংয়ে নির্ধারিত মূল্যে টাকা ফেরত দেওয়া হবে। একবার বের হয়ে গেলে দ্বিতীয়বার যুক্ত হওয়ার সুযোগ থাকবে না।',
+      'ধারা ১০ — স্বেচ্ছায় প্রস্থান ও বকেয়া নীতি: প্রথম বিনিয়োগের আগে বের হতে চাইলে শূরা যৌক্তিক কারণ বিবেচনা করবে এবং আবেদনের তারিখ থেকে কমপক্ষে ১২ মাস পর সঞ্চয় ফেরত দেবে; পরে যেকোনো সময় অব্যাহতি নিলে ফান্ডে জমা সাপেক্ষে বকেয়া/ঋণ কেটে ফেরত দেওয়া হবে। একবার স্বেচ্ছায় বের হলে দ্বিতীয়বার যুক্ত হওয়ার সুযোগ নেই। ৩ মাসের বকেয়ায় বাতিল (২ মাসে ২০০ টাকা + সব বকেয়া + Re-joining ফরমে পুনর্বহাল); ধারাবাহিক ৭ মাসে স্থায়ী বাতিল (লিখিত দরখাস্ত + শূরার সম্মতি + সব বকেয়া পরিশোধে পুনর্বহাল)।',
+      'ধারা ১০ (আচরণগত বাতিল ও মূলধন সুরক্ষা): মূলনীতি বিরুদ্ধ কাজ, বিশৃঙ্খলা বা শূরার সিদ্ধান্তে অনাস্থায় অরাজকতা করলে কমপক্ষে ৩টি লিখিত সতর্কতার পরও না শোধরালে শূরা বাতিল করবে; অথবা ৭৫% সদস্যের লিখিত অভিযোগ সত্য প্রমাণিত হলে ৩টি লিখিত সুযোগ দেওয়ার পর বাতিল হবে। মূলধন ও লভ্যাংশ কখনোই বাজেয়াপ্ত/ক্রোক করা যাবে না; পাওনা থাকলে নোটিশ দিয়ে কাটা হবে।',
+      'ধারা ১১–১২ — শেয়ার হস্তান্তর ও উত্তরাধিকার: প্রথম বিনিয়োগের পর ধারা ৩.৩-এর উপযুক্ত পরিচিতের কাছে (ধারা ৩-এর ফরম ও ২০০ টাকায়), নতুবা কম শেয়ারধারীকে অগ্রাধিকার দিয়ে সদস্যের কাছে বা ফান্ডের মাধ্যমে (ধারা ১০.১) প্রতি ৬ মাস পরপর বোর্ড সভায় নির্ধারিত মূল্যে শেয়ার হস্তান্তরযোগ্য। মৃত্যুর পর সঞ্চয়, লভ্যাংশ ও শেয়ার ফারায়েজ অনুযায়ী ওয়ারিশদের প্রাপ্য (নমিনি আমানতদার হিসেবে গ্রহণ করবেন); ওয়ারিশদের ১ জন শূরার সম্মতিতে সদস্যপদ চালাতে পারেন বা ধারা ১০.১ ও ১১ অনুযায়ী হস্তান্তর/ফেরত নিতে পারেন।',
     ],
   },
   {
-    code: 'ধারা ১২',
-    title: 'সুদমুক্ত কর্জে হাসানা ঋণসুবিধা (সর্বোচ্চ ৫০,০০০ টাকা বা ৭৫%)',
+    code: 'ধারা ১৩–১৪',
+    title: '৫ সদস্যের শূরা ও ৪ সদস্যের সঞ্চয়ী হিসাব কমিটি ও আবর্তন',
     summary:
-      'জানুয়ারি ২০২৭ হতে বিনাসুদে ১টি শেয়ারের বিপরীতে সর্বোচ্চ ৫০,০০০ টাকা অথবা সঞ্চয়ের সর্বোচ্চ ৭৫% পর্যন্ত কর্জে হাসানা এবং অনধিক ১০ মাসে পরিশোধের নিয়ম।',
+      'মাশওয়ারায় ৫ সদস্যের শূরা ও ৪ সদস্যের হিসাব কমিটি নির্বাচন, ১ বছর মেয়াদে প্রতি ডিসেম্বরে আবর্তন, ৬ তারিখে ঋণ তালিকা ও ১৫ তারিখে ব্যাংক স্টেটমেন্ট প্রকাশ।',
     points: [
-      '১২(ক) ঋণসীমা: জানুয়ারি ২০২৭ হতে বিনাসুদে ১টি শেয়ারের জন্য সর্বোচ্চ ৫০,০০০ টাকা অথবা সঞ্চয়ের সর্বোচ্চ ৭৫%—এর মধ্যে যেটি পরিমাণে কম সে পরিমাণ টাকা কর্জে হাসানা নিতে পারবে।',
-      '১২(খ) পরিশোধের সময়সীমা: কর্জে হাসানা পরিশোধের সময় অনধিক ১০ মাস। ঋণের পরিমাণ ও ফেরত দেওয়ার সর্বোচ্চ মাস হিসাবে কিস্তি নির্ধারিত হবে।',
-      '১২(গ–ঘ) কিস্তির বিলম্ব ফি ও মেয়াদান্তে সমন্বয়: কিস্তি পরিশোধে বিলম্ব হলে প্রতি মাসিক কিস্তির জন্য ৫০ টাকা বিলম্ব ফি আলাদা হিসাবে জমা হয়ে প্রতি বছর জানুয়ারি মাসে সাদাকাহ হিসেবে প্রদান করা হবে। প্রকল্পের মেয়াদ শেষ হওয়ার ১০ মাস পূর্ব থেকে বাকি সময়ের মধ্যে ঋণ আবেদন করলে কিস্তি অবশিষ্ট মাসের উপর নির্ধারিত হবে, যাতে সকল কর্জে হাসানা প্রকল্পের শেষ মাসের মধ্যেই পুনরায় ফান্ডে জমা হয়।',
+      'ধারা ১৩ — পরিচালনা/শূরা কমিটি (৫ জন): বেশি অ্যাক্টিভ, ম্যানেজমেন্ট ও জমি/ফ্ল্যাট/অলাভজনক কাজে সময় দিতে আগ্রহী সদস্য এবং পদাধিকারবলে এসএমএস অ্যাকাউন্ট হোল্ডারকে নিয়ে ৫ জন। প্রথমে সদস্যরা মাশওয়ারার মাধ্যমে শূরা নির্বাচন করবেন; এরপর শূরা হিসাব কমিটি, অ্যাকাউন্ট হোল্ডার ও অন্যান্য কমিটি নির্বাচন করবে। দায়িত্ব: প্রতি মাসের সাধারণ সভা আহ্বান ও লিখিত মিটিং মিনিটস বিতরণ, ঋণ আবেদন পর্যালোচনা/অনুমোদন, প্রতি মাসের ০৬ তারিখের মধ্যে চলমান/জমা পড়া/মঞ্জুরকৃত কর্জে হাসানার তালিকা প্রকাশ এবং বিরোধ মীমাংসা।',
+      'ধারা ১৩.৫ — কমিটির মেয়াদ ও আবর্তন: উভয় কমিটির মেয়াদ ১ বছর, প্রতি ডিসেম্বরের সভায় পুনর্বিন্যাস। শূরার ৪ সাধারণ সদস্য ও হিসাবের ৩ সাধারণ সদস্য বদলাবেন; অ্যাকাউন্ট হোল্ডাররা মেয়াদভিত্তিক বদলাবেন না (বদলাতে ৭৫% সাধারণ সভা ভোট লাগবে)। বিদায়ী সদস্য পরের মেয়াদে অন্য কমিটিতে যেতে পারবেন; একই কমিটিতে ফিরতে ১ বছর বিরতি লাগবে। এসএমএস অ্যাকাউন্ট হোল্ডার ছাড়া কেউ একই সময়ে দুই কমিটিতে থাকবেন না।',
+      'ধারা ১৪ — সঞ্চয়ী হিসাব কমিটি (৪ জন): ৩ জন অ্যাকাউন্ট হোল্ডারের মধ্যে যার মোবাইলে ব্যাংকের এসএমএস আসে তিনি সবসময় থাকবেন এবং সাথে ৩ জন সাধারণ সদস্য। প্রতিটি সদস্যের হিসাব আলাদা এক্সেল ফাইলে ও কর্জে হাসানার হিসাব আলাদাভাবে রেখে প্রতি মাসের ১৫ তারিখের মধ্যে ব্যাংক স্টেটমেন্ট ও সব হিসাবের তালিকা সদস্য গ্রুপে শেয়ার করবেন।',
     ],
   },
   {
-    code: 'ধারা ১৩–১৭',
-    title: 'শরঈ ফায়সালা, নিরপেক্ষতা, স্বচ্ছতা ও গঠনতন্ত্র সংশোধনী',
+    code: 'ধারা ১৫–১৬',
+    title: 'সাধারণ সভা (মাসের ১৮ তারিখ), ৭৫% সিদ্ধান্ত ও বার্ষিক নিরীক্ষা',
     summary:
-      'ক্ষয়ক্ষতিতে শরঈ সিদ্ধান্ত, মূলধন ও লভ্যাংশের নিরাপত্তা, স্ট্যাম্পসহ স্বচ্ছ বিনিয়োগ এবং ২/৩ শূরা ও ১/২ উপস্থিত সদস্যের সম্মতিতে গঠনতন্ত্র সংশোধন।',
+      'প্রতি মাসের ১৮ তারিখে সাধারণ সভা (জুন ও ডিসেম্বরে নীতি-নির্ধারণী আলোচনা), >৫০% কোরাম, গুরুত্বপূর্ণ বিষয়ে ৭৫% সম্মতি এবং ডিসেম্বরে বাইরের ২ সদস্যের নিরীক্ষা।',
     points: [
-      '১৩ ও ১৪. ফান্ডের নিরাপত্তা ও নিরপেক্ষ কার্যক্রম: ফান্ডের টাকা কারো মাধ্যমে ক্ষতিসাধিত হলে শরঈ সিদ্ধান্তই চূড়ান্ত হবে। প্ল্যাটফর্ম সর্বাবস্থায় ব্যক্তিগত ও প্রাতিষ্ঠানিক প্রভাবমুক্ত থাকবে; কোনো সদস্যের মূলধন ও লভ্যাংশ কখনোই বাজেয়াপ্ত বা ক্রোক করা যাবে না, তবে আর্থিক পাওনা থাকলে বোর্ড মিটিংয়ের নোটিশ প্রদান করে তা কেটে রাখা হবে।',
-      '১৫ ও ১৬. স্বচ্ছতা ও নতুন সমস্যা সমাধান: অর্থ বিনিয়োগে সর্বোচ্চ সতর্কতা ও প্রয়োজনে স্ট্যাম্প ব্যবহারসহ যাবতীয় করণীয় অনুসরণ করতে হবে। গঠনতন্ত্রে উল্লেখ নেই এমন সমস্যা শূরা/পরিচালনা কমিটি পরামর্শক্রমে বা সদস্যদের নিয়ে পরামর্শ সভার মাধ্যমে সমাধান করবে।',
-      '১৭. গঠনতন্ত্র সংশোধনী: গঠনতন্ত্রের কোনো ধারা সংশোধন, সংযোজন-বিয়োজন বা বাতিলের প্রয়োজন হলে শূরা/পরিচালনা কমিটি সদস্যদের নিয়ে মিটিংয়ের মাধ্যমে সমাধান করবে; এক্ষেত্রে কমপক্ষে শূরা/পরিচালনা কমিটির ২/৩ অংশ ও অন্যান্য উপস্থিত সদস্যদের ১/২ অংশের মতামতের উপর সবাইকে আস্থা রাখতে হবে।',
+      'ধারা ১৫ — সাধারণ সভা ও সিদ্ধান্ত গ্রহণ: সর্বোচ্চ ২০ সদস্য, প্রত্যেকের ১ ভোট। প্রতি ইংরেজি মাসের ১৮ তারিখে সাধারণ সভা; নীতি নির্ধারণী বিষয় শুধু জুন ও ডিসেম্বরে। জরুরি প্রয়োজনে কমিটির ডাকে বা অন্তত ৫ সদস্যের লিখিত অনুরোধে বিশেষ সভা (৭ দিন আগে নোটিশ, জরুরিতে ৩ দিন; সংশোধনের প্রস্তাব ৭ দিন আগে)। কোরাম অর্ধেকের বেশি (২০ জনে ১১ জন)। সাধারণ সিদ্ধান্ত উপস্থিতদের সংখ্যাগরিষ্ঠতায়; বিনিয়োগ, জমি ক্রয়-বিক্রয়, নির্মাণ শুরু, গঠনতন্ত্র সংশোধন ও মাসিক সঞ্চয় বাড়ানোয় মোট সদস্যের ৭৫% সম্মতি (২০ জনে ১৫ জন; অনুপস্থিতের লিখিত/যাচাইযোগ্য ডিজিটাল সম্মতি গ্রহণযোগ্য)। সুদমুক্ত থাকা ও শরীয়াহ নীতি অপরিবর্তনীয়।',
+      'ধারা ১৬ — স্বচ্ছতা, রেকর্ড ও নিরীক্ষা: প্ল্যাটফর্ম ব্যক্তিগত ও প্রাতিষ্ঠানিক প্রভাবমুক্ত থাকবে; যাবতীয় ডাটা হার্ড ও সফট কপিতে সংরক্ষিত হবে। প্রতি বছর ডিসেম্বরের সভায় শূরা ও হিসাব কমিটির বাইরের দুইজন সদস্য হিসাব নিরীক্ষা করবেন। কর্জে হাসানা বা বিনিয়োগ প্রস্তাবে যার ব্যক্তিগত স্বার্থ আছে, তিনি ওই সিদ্ধান্তে ভোট দেবেন না।',
     ],
   },
   {
-    code: 'ধারা ১৮–২০',
-    title: '৫ সদস্যের শূরা ও সঞ্চয়ী হিসাব কমিটি এবং সদস্যদের দায়িত্ব',
+    code: 'ধারা ১৭–২০',
+    title: 'সদস্যের দায়িত্ব, জমির মালিকানা, VISION-36 ও দীর্ঘমেয়াদি লক্ষ্য',
     summary:
-      'সক্রিয় ৫ সদস্যের পরিচালনা/শূরা কমিটি, ৫ সদস্যের সঞ্চয়ী হিসাব কমিটি, প্রতি মাসের ১৫ তারিখে হিসাব ও কর্জে হাসানা তালিকা প্রকাশ এবং স্থানীয় প্রকল্পে সদস্যদের সহযোগিতা।',
+      'সব সদস্যের নামে শেয়ার অনুযায়ী জমি রেজিস্ট্রি ও নমিনি চুক্তি, ১০ বছরে প্রতি শেয়ারে ১টি জমির শেয়ার (VISION-36) এবং সামর্থ্য সাপেক্ষে স্কুল, মক্তব ও আবাসন পরিকল্পনা।',
     points: [
-      '১৮. পরিচালনা/শূরা কমিটি (৫ জন): সবচেয়ে সক্রিয়, ব্যবস্থাপনা, জমি/ফ্ল্যাট ক্রয়-বিক্রয় ও অলাভজনক প্রতিষ্ঠানের কাজে সময় দিতে আগ্রহী সর্বোচ্চ ৫ জন সদস্য নিয়ে শূরা কমিটি গঠিত হবে। তারা ঋণ আবেদন গ্রহণ ও অনুমোদন করবেন, প্রতি মাসের ১৫ তারিখের মধ্যে চলতি কর্জে হাসানা ও অপেক্ষমান তালিকা প্রকাশ করবেন, বিবাদ মীমাংসা করবেন এবং প্রতি ডিসেম্বর মিটিংয়ে প্রয়োজনে কমিটি পুনর্বিন্যাস করা হবে।',
-      '১৯. সঞ্চয়ী হিসাব কমিটি (৫ জন): যৌথ অ্যাকাউন্ট খোলা যায় এমন সর্বোচ্চ সংখ্যক সদস্য এই কমিটিতে থাকবেন। তারা প্রতিটি সদস্যের হিসাব আলাদাভাবে এক্সেল ফাইলে রাখবেন, কর্জে হাসানা ও বিলম্ব ফি আলাদাভাবে নথিভুক্ত করবেন এবং প্রতি মাসের ১৫ তারিখের মধ্যে ব্যাংক স্টেটমেন্ট ও হিসাবের তালিকা সদস্য গ্রুপে শেয়ার করবেন।',
-      '২০. সদস্যদের দায়িত্ব: সদস্যদের বর্তমান বা স্থায়ী ঠিকানার এলাকায় কোনো বিনিয়োগ, ধর্মীয় বা সামাজিক প্রকল্প বাস্তবায়ন চলাকালে উপস্থিত থেকে সর্বোচ্চ সহযোগিতা করা এবং প্রয়োজনে অন্তত ফোনের মাধ্যমে খোঁজখবর রাখা—যা পরকালের পাথেয় হবে ইনশাআল্লাহ।',
+      'ধারা ১৭–১৮ — সদস্যের দায়িত্ব ও জমি-সম্পত্তি মালিকানা: এলাকার সামাজিক বা বিনিয়োগ প্রকল্পে উপস্থিত থেকে বা ফোনে সহযোগিতা করা প্রত্যেক সদস্যের কর্তব্য। জমি/সম্পত্তি সব সদস্যের নামে শেয়ার অনুযায়ী রেজিস্ট্রি হবে এবং নমিনি উল্লেখ করে লিখিত চুক্তিপত্রে মালিকানা, বিক্রি, উত্তরাধিকার, নামজারি ও খরচ বণ্টনের নিয়ম স্পষ্ট থাকবে; নামজারি ও জমি সংক্রান্ত খরচ সবাই শেয়ার অনুযায়ী বহন করবেন এবং ক্রয়-বিক্রয় ও নির্মাণ শুরুতে ৭৫% সম্মতি লাগবে।',
+      'ধারা ১৯ — VISION-36: ১০ বছর (১ দশক) পর প্রতি শেয়ারের বিপরীতে ১টি করে জমির শেয়ার অর্জন। সময়মতো না হলে শূরা/বোর্ড সভায় সময় বাড়ানো হবে; সময়ের আগে পূরণ হলে বণ্টন করে নতুন ভিশন শুরু হবে।',
+      'ধারা ২০ — ভবিষ্যৎ পরিকল্পনা (বাধ্যবাধকতা নয়): সামর্থ্য ও শূরার সিদ্ধান্ত অনুযায়ী দীর্ঘমেয়াদি লক্ষ্য—কমপক্ষে ৩টি জেলায় ইসলামিক স্কুল, উত্তরবঙ্গ ও পার্বত্য জেলাসমূহে একটি করে মক্তব এবং প্রতিটি সিটি কর্পোরেশনে ১টি আবাসিক হাউজিং সোসাইটি (মসজিদ ও হেফজখানা কমপ্লেক্স, ইসলামিক স্কুল, মাদানী নেসাব ও জেনারেল সমন্বয়ে কওমি মাদ্রাসা, পর্দাশীল ও ১০০% নামাজী পরিবেশ, ছোট খেলার মাঠ, পার্ক ও সাঁতার শেখার পুকুর)।',
     ],
   },
   {
-    code: 'ধারা ২১–২৫',
-    title: 'VISION-36, আল মদিনা সিটি, প্রোপার্টি হেফাজত ও জরুরি বিধান',
+    code: 'ধারা ২১–২২',
+    title: 'বিরোধ নিষ্পত্তি, ৭৫% গঠনতন্ত্র সংশোধন ও প্রকল্প সমাপ্তি',
     summary:
-      '১০ বছরে প্রতি শেয়ারের বিপরীতে ১টি জমির শেয়ার, ৩ জেলায় ইসলামিক স্কুল, "আল মদিনা সিটি" আবাসন, মক্তব প্রতিষ্ঠা এবং জরুরি অবস্থায় ৩–৪ মাসে মূলধন ফেরত।',
+      'শরঈ মতভেদে জমহুর ওলামায়ে কেরামের মতামত, গঠনতন্ত্র সংশোধনে মোট সদস্যের ৭৫% সম্মতি এবং জরুরি ও মেয়াদান্তে সম্পদ বণ্টনের নিয়ম।',
     points: [
-      '২১. VISION-36: ১০ বছর (১ দশক) পর ইনশাআল্লাহ প্রত্যেকেই ১টি শেয়ারের বিপরীতে ১টি করে জমির শেয়ারের মালিক হবো। সময়ের আগে লক্ষ্য পূরণ হলে সম্পদ বণ্টন করে নতুন ভিশন শুরু হবে, আর পূরণ না হলে শূরা/বোর্ড মিটিংয়ে সময় বর্ধিত করা হবে। কেউ প্রয়োজনবোধে অর্জিত শেয়ার বিক্রি করতে চাইলে সদস্যদের বৈশিষ্ট্যের অনুরূপ ব্যক্তির নিকট বিক্রির সর্বোচ্চ চেষ্টা করতে হবে। এছাড়া কমপক্ষে ৩টি জেলায় ইসলামিক স্কুল প্রতিষ্ঠা করা হবে।',
-      '২২ ও ২৩. ভবিষ্যৎ পরিকল্পনা ও বহুমুখী বিনিয়োগ: দেশের প্রত্যেকটি সিটি কর্পোরেশনে কমপক্ষে ১টি করে আবাসিক হাউজিং সোসাইটি "আল মদিনা সিটি" গড়ে তোলা—যেখানে মসজিদ ও হেফজখানা কমপ্লেক্স, ইসলামিক স্কুল, কওমি মাদ্রাসা (মাদানী নেসাব + জেনারেল), ১০০% নামাজী ও পর্দানশীন পরিবেশ, খেলার মাঠ, পার্ক ও সাঁতার শেখার পুকুর থাকবে; পাশাপাশি উত্তরবঙ্গ ও পার্বত্য জেলাসমূহে একটি করে মক্তব প্রতিষ্ঠা করা হবে।',
-      '২৪ ও ২৫. প্রোপার্টি ক্রয় প্রক্রিয়া ও অ-স্বাভাবিক পরিস্থিতি: ২০ জন সদস্যের কষ্টার্জিত হালাল টাকায় অর্জিত প্রতিটি প্রোপার্টির যত্ন নেওয়া ও হেফাজত করা প্রত্যেক সদস্যের দায়িত্ব ও কর্তব্য। আল্লাহ এই দ্বীনি প্ল্যাটফর্মকে হেফাজত করুন (আমীন)। কোনো কারণে বলিষ্ঠ নেতৃত্বের অভাবে অ-স্বাভাবিক পরিস্থিতির সৃষ্টি হলে শূরা/বোর্ড কমিটি ৩–৪ মাসের ভেতর যাবতীয় কার্যক্রম সমাপ্ত করে প্রত্যেক শেয়ারহোল্ডারকে তাদের টাকা ফেরত প্রদান করবে।',
+      'ধারা ২১ — বিরোধ নিষ্পত্তি ও গঠনতন্ত্র সংশোধন: কোনো সমস্যা গঠনতন্ত্রের ধারায় সমাধান না হলে শূরা পরামর্শক্রমে বা পরামর্শসভা গঠন করে সমাধান করবে। শরঈ বিষয়ে মতভেদে জমহুর ওলামায়ে কেরামের মতামত গৃহীত হবে। গঠনতন্ত্র সংশোধন, সংযোজন বা বিয়োজনে মোট সদস্যের ৭৫% সম্মতি লাগবে।',
+      'ধারা ২২ — অ-স্বাভাবিক পরিস্থিতি ও প্রকল্প সমাপ্তি: বলিষ্ঠ নেতৃত্বের অভাবে অ-স্বাভাবিক পরিস্থিতি তৈরি হলে ৩–৪ মাসের মধ্যে কার্যক্রম সমাপ্ত করে টাকা ফেরত দেওয়ার দায়িত্ব শূরা/বোর্ড কমিটির ওপর ন্যস্ত থাকবে (জমি/সম্পদে বিনিয়োগ থাকলে বিক্রির অগ্রগতি অনুযায়ী ধাপে ধাপে ফেরত)। ডিসেম্বর ২০৩৬ শেষে সর্বসম্মত আলোচনায় মেয়াদ না বাড়ালে হিসাব চূড়ান্ত করে শেয়ার অনুযায়ী সম্পদ ও অর্থ বণ্টন করা হবে।',
     ],
   },
 ];

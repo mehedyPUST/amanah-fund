@@ -431,7 +431,7 @@ export function HalalProjectsView({
                         </div>
                       </div>
 
-                      {/* Real-time 2/3 Majority Meter */}
+                      {/* Real-time Supermajority Meter */}
                       <div className="md:w-64 shrink-0 space-y-2 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800/80">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-medium text-slate-700 dark:text-slate-300">

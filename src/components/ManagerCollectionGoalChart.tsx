@@ -147,7 +147,7 @@ export function ManagerCollectionGoalChart({
     if (treasury?.thisMonthContributionTarget && treasury.thisMonthContributionTarget > 0) {
       return treasury.thisMonthContributionTarget;
     }
-    const perMember = config?.monthlyContributionAmount || 5000;
+    const perMember = config?.monthlyContributionAmount || 3000;
     const memberCount = Math.max(1, treasury?.contributingMembersCount || 1);
     return perMember * memberCount;
   }, [treasury, config]);

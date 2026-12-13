@@ -362,7 +362,7 @@ const CONTEXT_GUIDANCE: Record<AiRewriteContext, string> = {
   notice:
     'an official Cooperative Notice Board announcement published by governance leadership. Ensure clarity, trustworthiness, and clear dates/obligations.',
   loan_purpose:
-    'a Qard Hasan (interest-free cooperative loan) application purpose and supporting review note. Keep it dignified, transparent, factual, and respectful for peer review and 2/3 member voting without inventing financial claims.',
+    'a Qard Hasan (interest-free cooperative loan) application purpose and supporting review note. Keep it dignified, transparent, factual, and respectful for peer review and supermajority member voting without inventing financial claims.',
   poll:
     'a cooperative Decision Opinion Poll title and background description so voting members clearly understand the choice, charter impact, and decision scope.',
   investment_thesis:

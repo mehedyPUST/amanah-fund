@@ -81,11 +81,11 @@ export function AdminReportsView({
 
   // Admin policy form state
   const [maxLoansPerYear, setMaxLoansPerYear] = useState(String(config?.maxLoansPerYear ?? 3));
-  const [maturityDate, setMaturityDate] = useState(config?.maturityDate || '2028-12-31');
+  const [maturityDate, setMaturityDate] = useState(config?.maturityDate || '2036-12-31');
   const [monthlyContributionAmount, setMonthlyContributionAmount] = useState(
-    String(config?.monthlyContributionAmount ?? 5000)
+    String(config?.monthlyContributionAmount ?? 3000)
   );
-  const [maxLoanAmount, setMaxLoanAmount] = useState(String(config?.maxLoanAmount ?? 75000));
+  const [maxLoanAmount, setMaxLoanAmount] = useState(String(config?.maxLoanAmount ?? 50000));
   const [currency, setCurrency] = useState<FundConfig['currency']>(config?.currency || 'BDT');
   const [halalThesis, setHalalThesis] = useState(config?.halalInvestmentThesis || '');
 

@@ -108,13 +108,13 @@ export const EMAIL_TEMPLATE_META: Record<EmailTemplateKey, EmailTemplateMeta> = 
       { key: 'eventTitle', token: '{{eventTitle}}', description: 'Transaction heading', sample: 'Monthly Contribution Approved' },
       { key: 'transactionType', token: '{{transactionType}}', description: 'Ledger category', sample: 'Contribution Approval' },
       { key: 'referenceId', token: '{{referenceId}}', description: 'Transaction ref ID', sample: 'TXN-2026-0412' },
-      { key: 'amount', token: '{{amount}}', description: 'Formatted money figure', sample: '5,000 BDT' },
+      { key: 'amount', token: '{{amount}}', description: 'Formatted money figure', sample: '3,000 BDT' },
       { key: 'statusLabel', token: '{{statusLabel}}', description: 'Approval status', sample: 'Approved' },
       {
         key: 'summaryText',
         token: '{{summaryText}}',
         description: 'System ledger summary sentence',
-        sample: 'Your monthly cooperative deposit of 5,000 BDT for 2026-11 has been verified and credited.',
+        sample: 'Your monthly cooperative deposit of 3,000 BDT for 2026-11 has been verified and credited.',
       },
     ],
   },
@@ -298,7 +298,7 @@ export function buildSampleTemplateVars(
   if (currency && currency.trim()) {
     vars.currency = currency.trim();
     if (vars.amount) {
-      vars.amount = `5,000 ${currency.trim()}`;
+      vars.amount = `3,000 ${currency.trim()}`;
     }
     if (vars.amanahHeight) vars.amanahHeight = `485,000 ${currency.trim()}`;
     if (vars.currentBalance) vars.currentBalance = `390,000 ${currency.trim()}`;

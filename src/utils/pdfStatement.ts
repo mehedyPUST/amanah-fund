@@ -374,7 +374,7 @@ export function downloadContributionAndLoanPdfStatement({
   contributions,
   loans,
   scope,
-  locale = 'en',
+  locale = 'bn',
 }: PdfStatementInput): void {
   const currency: FundConfig['currency'] = config?.currency || 'BDT';
   const fundName = config?.fundName || 'Amanah';

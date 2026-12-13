@@ -359,7 +359,7 @@ export async function downloadMembershipApplicationPdf(
   doc.setFontSize(7.2);
   doc.setTextColor(71, 85, 105);
   const charterLines = doc.splitTextToSize(
-    'Shariah-Compliant · Interest-Free Qard Hasan · Constitution Charter (§4–§6 · VISION-36)',
+    'Shariah-Compliant · Interest-Free Qard Hasan · Constitution (Articles 1–22 · Rev. Dec 2026 · VISION-36)',
     headerLeftW
   ) as string[];
   doc.text(charterLines, headerTextX, charterY);
@@ -855,7 +855,7 @@ export async function downloadMembershipApplicationPdf(
   const agreement = reg.digitalAgreement;
   const declarationText =
     agreement?.declarationText ||
-    `I hereby declare that all personal, address, employment, and nominee information provided in this membership application is true, accurate, and complete. By signing and submitting this application, I execute my official Digital Membership Agreement with ${fundName} and agree to abide by the Constitution Charter (§4–§6 · VISION-36) and governance policies, including monthly savings obligations and Shariah-compliant interest-free Qard Hasan principles.`;
+    `I hereby declare that all personal, address, employment, and nominee information provided in this membership application is true, accurate, and complete. By signing and submitting this application, I execute my official Digital Membership Agreement with ${fundName} and agree to abide by the Constitution Charter (Articles 1–22 · Rev. Dec 2026 · VISION-36) and governance policies, including monthly savings obligations and Shariah-compliant interest-free Qard Hasan principles.`;
   const agreementMetaLine = agreement
     ? `Agreement ID: ${agreement.agreementId}  ·  Signed: ${formatDateTime(agreement.signedAt)}${
         agreement.activatedAt ? `  ·  Activated: ${formatDateTime(agreement.activatedAt)}` : ''

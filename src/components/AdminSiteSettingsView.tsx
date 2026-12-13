@@ -156,7 +156,7 @@ export function AdminSiteSettingsView({
     config?.membershipIntakeDeadline || '2027-07-31'
   );
   const [monthlyContributionAmount, setMonthlyContributionAmount] = useState(
-    String(config?.monthlyContributionAmount ?? 5000)
+    String(config?.monthlyContributionAmount ?? 3000)
   );
   const [maxLoanAmount, setMaxLoanAmount] = useState(String(config?.maxLoanAmount ?? 50000));
   const [maxLoansPerYear, setMaxLoansPerYear] = useState(String(config?.maxLoansPerYear ?? 3));
@@ -168,7 +168,7 @@ export function AdminSiteSettingsView({
   );
   const [maxMembersCap, setMaxMembersCap] = useState(String(config?.maxMembersCap ?? 20));
   const [monthlyDueDay, setMonthlyDueDay] = useState(String(config?.monthlyDueDay ?? 10));
-  const [lateFeeAmount, setLateFeeAmount] = useState(String(config?.lateFeeAmount ?? 50));
+  const [lateFeeAmount, setLateFeeAmount] = useState(String(config?.lateFeeAmount ?? 0));
   const [registrationFeeAmount, setRegistrationFeeAmount] = useState(
     String(config?.registrationFeeAmount ?? 200)
   );
@@ -179,13 +179,13 @@ export function AdminSiteSettingsView({
     String(config?.requiredGuarantorsCount ?? 1)
   );
   const [voteThresholdNumerator, setVoteThresholdNumerator] = useState(
-    String(config?.voteThresholdNumerator ?? 2)
+    String(config?.voteThresholdNumerator ?? 3)
   );
   const [voteThresholdDenominator, setVoteThresholdDenominator] = useState(
-    String(config?.voteThresholdDenominator ?? 3)
+    String(config?.voteThresholdDenominator ?? 4)
   );
   const [managerCycleMonths, setManagerCycleMonths] = useState(
-    String(config?.managerCycleMonths ?? 3)
+    String(config?.managerCycleMonths ?? 12)
   );
   const [managerCycleStartDate, setManagerCycleStartDate] = useState(
     config?.managerCycleStartDate || '2027-01-01'
@@ -241,13 +241,13 @@ export function AdminSiteSettingsView({
     setLoanSavingsCapPct(String(cfg.loanSavingsCapPct ?? 75));
     setMaxMembersCap(String(cfg.maxMembersCap ?? 20));
     setMonthlyDueDay(String(cfg.monthlyDueDay ?? 10));
-    setLateFeeAmount(String(cfg.lateFeeAmount ?? 50));
+    setLateFeeAmount(String(cfg.lateFeeAmount ?? 0));
     setRegistrationFeeAmount(String(cfg.registrationFeeAmount ?? 200));
     setGuarantorThresholdAmount(String(cfg.guarantorThresholdAmount ?? 40000));
     setRequiredGuarantorsCount(String(cfg.requiredGuarantorsCount ?? 1));
-    setVoteThresholdNumerator(String(cfg.voteThresholdNumerator ?? 2));
-    setVoteThresholdDenominator(String(cfg.voteThresholdDenominator ?? 3));
-    setManagerCycleMonths(String(cfg.managerCycleMonths ?? 3));
+    setVoteThresholdNumerator(String(cfg.voteThresholdNumerator ?? 3));
+    setVoteThresholdDenominator(String(cfg.voteThresholdDenominator ?? 4));
+    setManagerCycleMonths(String(cfg.managerCycleMonths ?? 12));
     setManagerCycleStartDate(cfg.managerCycleStartDate || '2027-01-01');
     setMonthlyReportAutoEmail(cfg.monthlyReportAutoEmail ?? true);
     setHalalThesis(cfg.halalInvestmentThesis);
@@ -284,13 +284,13 @@ export function AdminSiteSettingsView({
       Number(loanSavingsCapPct) !== (config.loanSavingsCapPct ?? 75) ||
       Number(maxMembersCap) !== (config.maxMembersCap ?? 20) ||
       Number(monthlyDueDay) !== (config.monthlyDueDay ?? 10) ||
-      Number(lateFeeAmount) !== (config.lateFeeAmount ?? 50) ||
+      Number(lateFeeAmount) !== (config.lateFeeAmount ?? 0) ||
       Number(registrationFeeAmount) !== (config.registrationFeeAmount ?? 200) ||
       Number(guarantorThresholdAmount) !== (config.guarantorThresholdAmount ?? 40000) ||
       Number(requiredGuarantorsCount) !== (config.requiredGuarantorsCount ?? 1) ||
-      Number(voteThresholdNumerator) !== (config.voteThresholdNumerator ?? 2) ||
-      Number(voteThresholdDenominator) !== (config.voteThresholdDenominator ?? 3) ||
-      Number(managerCycleMonths) !== (config.managerCycleMonths ?? 3) ||
+      Number(voteThresholdNumerator) !== (config.voteThresholdNumerator ?? 3) ||
+      Number(voteThresholdDenominator) !== (config.voteThresholdDenominator ?? 4) ||
+      Number(managerCycleMonths) !== (config.managerCycleMonths ?? 12) ||
       managerCycleStartDate !== (config.managerCycleStartDate || '2027-01-01') ||
       monthlyReportAutoEmail !== (config.monthlyReportAutoEmail ?? true) ||
       halalThesis.trim() !== (config.halalInvestmentThesis || '').trim() ||
@@ -328,10 +328,10 @@ export function AdminSiteSettingsView({
 
   const activeMembersCount =
     overview?.treasury.activeMembersCount ?? systemStatus?.totals.activeMembers ?? 0;
-  const previewQuorumNum = Math.max(1, Math.min(10, Math.floor(Number(voteThresholdNumerator) || 2)));
+  const previewQuorumNum = Math.max(1, Math.min(10, Math.floor(Number(voteThresholdNumerator) || 3)));
   const previewQuorumDen = Math.max(
     previewQuorumNum,
-    Math.min(10, Math.floor(Number(voteThresholdDenominator) || 3))
+    Math.min(10, Math.floor(Number(voteThresholdDenominator) || 4))
   );
   const previewRequiredVotes =
     activeMembersCount > 0

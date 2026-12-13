@@ -11,7 +11,7 @@ import { computeSha256Hash, decryptSensitiveObject, encryptSensitiveObject } fro
 import type { StoredUser, VaultState } from './db.ts';
 
 export const DIGITAL_AGREEMENT_CHARTER_VERSION =
-  'Constitution Charter (§4–§6 · VISION-36: 2027–2036)';
+  'Constitution Charter (Articles 1–22 · Rev. Dec 2026 · VISION-36: 2027–2036)';
 
 export function buildDigitalAgreementRecord(params: {
   applicantName: string;

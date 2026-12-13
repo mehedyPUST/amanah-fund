@@ -2,12 +2,12 @@ import type { AppLocale } from '../i18n/config.ts';
 import { getMessagesForLocale } from '../i18n/messages.ts';
 import type { DashboardSectionId, UserRole } from '../types/coop.ts';
 
-export function getDeskLabel(role?: UserRole | null, locale: AppLocale = 'en'): string {
+export function getDeskLabel(role?: UserRole | null, locale: AppLocale = 'bn'): string {
   const nav = getMessagesForLocale(locale).Navigation;
   return role === 'admin' ? nav.governanceDesk : nav.managerDesk;
 }
 
-export function getRegistryLabel(role?: UserRole | null, locale: AppLocale = 'en'): string {
+export function getRegistryLabel(role?: UserRole | null, locale: AppLocale = 'bn'): string {
   const nav = getMessagesForLocale(locale).Navigation;
   return role === 'admin' ? nav.usersAndRoles : nav.memberRegistry;
 }
@@ -15,7 +15,7 @@ export function getRegistryLabel(role?: UserRole | null, locale: AppLocale = 'en
 export function getDashboardSectionLabel(
   sectionId: DashboardSectionId,
   role?: UserRole | null,
-  locale: AppLocale = 'en'
+  locale: AppLocale = 'bn'
 ): string {
   const nav = getMessagesForLocale(locale).Navigation;
   switch (sectionId) {

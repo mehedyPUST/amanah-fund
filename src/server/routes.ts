@@ -3282,7 +3282,7 @@ apiRouter.patch(
 );
 
 // ---------------------------------------------------------------------------
-// 4. Qard Hasan Loans, Eligibility, 2/3 Member Voting, Disbursement & Repayments
+// 4. Qard Hasan Loans, Eligibility, Member Voting, Disbursement & Repayments
 // ---------------------------------------------------------------------------
 
 apiRouter.get('/loans/eligibility', requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -3515,7 +3515,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
             needsGuarantor
               ? ` Guarantor co-signers were also nominated (${resolvedGuarantors.length}).`
               : ''
-          } Review application details in Manager Desk → Qard Hasan → Stage 1 to initiate the 2/3 member ballot.`,
+          } Review application details in Manager Desk → Qard Hasan → Stage 1 to initiate the member ballot.`,
           relatedId: id,
         });
       });
@@ -3553,7 +3553,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
             transactionType: 'Qard Hasan Loan Request',
             referenceId: createdLoan.id,
             amount: createdLoan.amount,
-            statusLabel: 'Pending Manager Review & 2/3 Ballot',
+            statusLabel: 'Pending Manager Review & Ballot',
             summaryText: `Your interest-free Qard Hasan request (${createdLoan.installmentMonths} monthly installments of ${createdLoan.monthlyInstallment} ${currency}) has been logged for "${purpose}".`,
             details: [
               { label: 'Installments', value: `${createdLoan.installmentMonths} months` },
@@ -3777,7 +3777,7 @@ apiRouter.post('/loans/:id/guarantor-respond', requireAuth, async (req: Authenti
             recipientName: mgr.name,
             recipientUserId: mgr.id,
             subject: `Guarantor Accepted — Ready to Initiate Vote: ${loan.borrowerName} (${loan.id})`,
-            body: `All guarantors co-signed ${loan.borrowerName}'s ${loan.amount} ${draft.fundConfig.currency} Qard Hasan request (${loan.id}). Open Manager Desk to initiate 2/3 member voting.`,
+            body: `All guarantors co-signed ${loan.borrowerName}'s ${loan.amount} ${draft.fundConfig.currency} Qard Hasan request (${loan.id}). Open Manager Desk to initiate member voting.`,
             relatedId: loan.id,
           });
         });
@@ -4591,7 +4591,7 @@ apiRouter.post(
         return;
       }
       if (err instanceof Error && err.message === 'NOT_READY_FOR_DISBURSEMENT') {
-        res.status(409).json({ error: 'Loan must pass 2/3 member voting before disbursement.' });
+        res.status(409).json({ error: 'Loan must pass member voting before disbursement.' });
         return;
       }
       if (err instanceof Error && err.message === 'INSUFFICIENT_LIQUIDITY') {
@@ -5268,7 +5268,7 @@ apiRouter.post(
           projectedAnnualReturn: projectedAnnualReturn || '10% – 13% p.a.',
           riskTier,
           status: 'proposed',
-          shariahScholarNote: shariahScholarNote || 'Submitted for member 2/3 placement vote.',
+          shariahScholarNote: shariahScholarNote || 'Submitted for 75% member placement vote.',
           createdAt: new Date().toISOString(),
           votingStatus: 'open',
           votes: [],
@@ -5657,7 +5657,7 @@ apiRouter.post(
     } catch (err) {
       if (err instanceof Error && err.message === 'PROJECT_NOT_VETTED') {
         res.status(409).json({
-          error: 'Halal investment placement must pass 2/3 member approval before distributing profit.',
+          error: 'Halal investment placement must pass member voting approval before distributing profit.',
         });
         return;
       }
@@ -6316,7 +6316,7 @@ apiRouter.patch(
             recipientName: user.name,
             recipientUserId: user.id,
             subject: `Welcome to ${draft.fundConfig.fundName} — Account Approved`,
-            body: `Assalamu Alaikum ${user.name}, your cooperative membership (${user.memberCode}) has been approved by administrator ${viewer.name}. You may now sign in to submit monthly contributions and participate in 2/3 governance voting.`,
+            body: `Assalamu Alaikum ${user.name}, your cooperative membership (${user.memberCode}) has been approved by administrator ${viewer.name}. You may now sign in to submit monthly contributions and participate in governance voting.`,
             relatedId: user.id,
           });
         }
@@ -7017,7 +7017,7 @@ apiRouter.patch(
         ) {
           const nextVal = Number(body.lateFeeAmount);
           if (nextVal !== cfg.lateFeeAmount) {
-            changes.lateFeeAmount = { from: cfg.lateFeeAmount ?? 50, to: nextVal };
+            changes.lateFeeAmount = { from: cfg.lateFeeAmount ?? 0, to: nextVal };
             cfg.lateFeeAmount = nextVal;
           }
         }

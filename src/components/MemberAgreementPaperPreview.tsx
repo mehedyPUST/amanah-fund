@@ -183,7 +183,7 @@ export function MemberAgreementPaperPreview({
   const agreement = reg.digitalAgreement;
   const declarationText =
     agreement?.declarationText ||
-    `I hereby declare that all personal, address, employment, and nominee information provided in this membership application is true, accurate, and complete. By signing and submitting this application, I execute my official Digital Membership Agreement with ${fundName} and agree to abide by the Constitution Charter (§4–§6 · VISION-36) and governance policies, including monthly savings obligations and Shariah-compliant interest-free Qard Hasan principles.`;
+    `I hereby declare that all personal, address, employment, and nominee information provided in this membership application is true, accurate, and complete. By signing and submitting this application, I execute my official Digital Membership Agreement with ${fundName} and agree to abide by the Constitution Charter (Articles 1–22 · Rev. Dec 2026 · VISION-36) and governance policies, including monthly savings obligations and Shariah-compliant interest-free Qard Hasan principles.`;
 
   let sectionNum = 2;
   const socialSecNum = hasSocial ? `0${sectionNum++}` : null;
@@ -251,7 +251,7 @@ export function MemberAgreementPaperPreview({
                 OFFICIAL MEMBERSHIP APPLICATION &amp; DIGITAL AGREEMENT
               </div>
               <div className="text-[11px] text-slate-600">
-                Shariah-Compliant · Interest-Free Qard Hasan · Constitution Charter (§4–§6 · VISION-36)
+                Shariah-Compliant · Interest-Free Qard Hasan · Constitution (Articles 1–22 · Rev. Dec 2026 · VISION-36)
               </div>
             </div>
           </div>

@@ -78,7 +78,7 @@ export function ContributionGoalTracker({
     t('months.m11'),
   ];
   const ccy = config?.currency || 'BDT';
-  const monthlyBaseTarget = Math.max(1, config?.monthlyContributionAmount || 5000);
+  const monthlyBaseTarget = Math.max(1, config?.monthlyContributionAmount || 3000);
   const defaultYearlyGoal = monthlyBaseTarget * 12;
 
   const { year: currentYear, month: currentDhakaMonth } = getDhakaCurrentYearMonth();

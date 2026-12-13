@@ -441,7 +441,7 @@ export function buildBellAlerts({
     );
 
     if (!hasReminderNotif && !hasApprovedOrPendingCurrentMonth) {
-      const targetAmount = overview?.config.monthlyContributionAmount || 5000;
+      const targetAmount = overview?.config.monthlyContributionAmount || 3000;
       list.push({
         id: `due-contrib-${currentMonth}`,
         group: 'treasury',

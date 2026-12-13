@@ -62,8 +62,8 @@ export function LanguageSwitcher({
   }
 
   const options: Array<{ id: AppLocale; label: string }> = [
-    { id: 'en', label: 'English' },
     { id: 'bn', label: 'বাংলা' },
+    { id: 'en', label: 'English' },
   ];
 
   return (

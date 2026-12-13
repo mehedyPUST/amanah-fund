@@ -1140,7 +1140,7 @@ export function buildEmailTemplatePreview(options: {
           eventTitle: sample.eventTitle,
           transactionType: sample.transactionType,
           referenceId: sample.referenceId,
-          amount: 5000,
+          amount: 3000,
           statusLabel: sample.statusLabel,
           summaryText: sample.summaryText,
           details: [{ label: 'Billing Month', value: '2026-11' }],
