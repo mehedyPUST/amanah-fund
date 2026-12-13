@@ -110,6 +110,13 @@ export interface MemberSocialMedia {
   linkedin?: string;
 }
 
+export interface MemberPrimaryBankInfo {
+  bankName: string;
+  branchName: string;
+  accountName: string;
+  accountNo: string;
+}
+
 export interface DigitalAgreementRecord {
   agreementId: string;
   charterVersion: string;
@@ -156,6 +163,7 @@ export interface UserRegistrationDetails {
   presentAddressDetails?: StructuredBdAddress;
   permanentAddressDetails?: StructuredBdAddress;
   socialMedia?: MemberSocialMedia;
+  primaryBankInfo?: MemberPrimaryBankInfo;
   photoUrl: string;
   nidFrontUrl?: string;
   nidBackUrl?: string;
@@ -650,6 +658,7 @@ export interface ProfileChangePayload {
   presentAddressDetails?: StructuredBdAddress;
   permanentAddressDetails?: StructuredBdAddress;
   socialMedia?: MemberSocialMedia;
+  primaryBankInfo?: MemberPrimaryBankInfo;
   photoUrl?: string;
   nidFrontUrl?: string;
   nidBackUrl?: string;

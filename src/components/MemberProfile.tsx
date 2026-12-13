@@ -16,6 +16,7 @@ import {
   ImagePlus,
   Info,
   KeyRound,
+  Landmark,
   Languages,
   Loader2,
   Lock,
@@ -251,6 +252,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
   const [facebook, setFacebook] = useState('');
   const [linkedin, setLinkedin] = useState('');
 
+  // Primary Transaction Bank Info
+  const [bankName, setBankName] = useState('');
+  const [branchName, setBranchName] = useState('');
+  const [accountName, setAccountName] = useState('');
+  const [accountNo, setAccountNo] = useState('');
+
   // Structured Teletalk-style Bangladesh addresses
   const [presentAddressDetails, setPresentAddressDetails] = useState<StructuredBdAddress>(() =>
     createEmptyBdAddress()
@@ -413,6 +420,10 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     setFacebook(savedFacebook);
     setLinkedin(savedLinkedin);
     setShowSocialSection(Boolean(savedWhatsapp || savedFacebook || savedLinkedin));
+    setBankName(reg?.primaryBankInfo?.bankName || '');
+    setBranchName(reg?.primaryBankInfo?.branchName || '');
+    setAccountName(reg?.primaryBankInfo?.accountName || '');
+    setAccountNo(reg?.primaryBankInfo?.accountNo || '');
 
     const hydratedPresent = hydrateStructuredBdAddress(
       reg?.presentAddressDetails,
@@ -893,6 +904,20 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       return;
     }
 
+    const hasAnyBankInput = Boolean(
+      bankName.trim() || branchName.trim() || accountName.trim() || accountNo.trim()
+    );
+    const requiresCompleteBank = Boolean(
+      hasAnyBankInput || profile.registrationDetails?.primaryBankInfo
+    );
+    if (
+      requiresCompleteBank &&
+      (!bankName.trim() || !branchName.trim() || !accountName.trim() || !accountNo.trim())
+    ) {
+      setCredError(tSignUp('errBankInfoRequired'));
+      return;
+    }
+
     const englishOnlyFields: Array<{ field: string; value: string }> = [
       { field: tSignUp('fullName'), value: name },
       { field: tAuth('email'), value: email },
@@ -907,6 +932,10 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       { field: tSignUp('whatsappLabel'), value: whatsapp },
       { field: tSignUp('facebookLabel'), value: facebook },
       { field: tSignUp('linkedinLabel'), value: linkedin },
+      { field: tSignUp('bankNameLabel'), value: bankName },
+      { field: tSignUp('branchNameLabel'), value: branchName },
+      { field: tSignUp('accountNameLabel'), value: accountName },
+      { field: tSignUp('accountNoLabel'), value: accountNo },
       { field: tSignUp('presentAddress'), value: presentAddress },
       { field: tSignUp('permanentAddress'), value: permanentAddress },
     ];
@@ -1078,6 +1107,14 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         facebook: facebook.trim() || undefined,
         linkedin: linkedin.trim() || undefined,
       },
+      primaryBankInfo: hasAnyBankInput
+        ? {
+            bankName: bankName.trim(),
+            branchName: branchName.trim(),
+            accountName: accountName.trim(),
+            accountNo: accountNo.trim(),
+          }
+        : undefined,
       photoUrl: gender === 'female' ? '' : photoUrl,
       nidFrontUrl,
       nidBackUrl,
@@ -1155,6 +1192,14 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     ) {
       changedFields.add('socialMedia');
     }
+    if (
+      (payload.primaryBankInfo?.bankName || '') !== (savedReg?.primaryBankInfo?.bankName || '').trim() ||
+      (payload.primaryBankInfo?.branchName || '') !== (savedReg?.primaryBankInfo?.branchName || '').trim() ||
+      (payload.primaryBankInfo?.accountName || '') !== (savedReg?.primaryBankInfo?.accountName || '').trim() ||
+      (payload.primaryBankInfo?.accountNo || '') !== (savedReg?.primaryBankInfo?.accountNo || '').trim()
+    ) {
+      changedFields.add('primaryBankInfo');
+    }
     if ((payload.photoUrl || '') !== (savedReg?.photoUrl || profile.photoUrl || '').trim()) {
       changedFields.add('photoUrl');
     }
@@ -1212,6 +1257,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       presentAddressDetails: payload.presentAddressDetails,
       permanentAddressDetails: payload.permanentAddressDetails,
       socialMedia: payload.socialMedia,
+      primaryBankInfo: payload.primaryBankInfo,
       photoUrl: payload.photoUrl || '',
       nidFrontUrl: payload.nidFrontUrl || undefined,
       nidBackUrl: payload.nidBackUrl || undefined,
@@ -2055,6 +2101,45 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     </div>
                   )}
 
+                  {reg?.primaryBankInfo &&
+                    (reg.primaryBankInfo.bankName ||
+                      reg.primaryBankInfo.branchName ||
+                      reg.primaryBankInfo.accountName ||
+                      reg.primaryBankInfo.accountNo) && (
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
+                      <div className="font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <Landmark className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        <span>{t('primaryBankInfoTitle')}</span>
+                      </div>
+                      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3">
+                        <div>
+                          <dt className="text-[11px] text-slate-500 dark:text-slate-400">{t('bankName')}</dt>
+                          <dd className="font-semibold text-slate-900 dark:text-white">
+                            {reg.primaryBankInfo.bankName || '—'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] text-slate-500 dark:text-slate-400">{t('branchName')}</dt>
+                          <dd className="font-semibold text-slate-900 dark:text-white">
+                            {reg.primaryBankInfo.branchName || '—'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] text-slate-500 dark:text-slate-400">{t('accountName')}</dt>
+                          <dd className="font-semibold text-slate-900 dark:text-white">
+                            {reg.primaryBankInfo.accountName || '—'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] text-slate-500 dark:text-slate-400">{t('accountNo')}</dt>
+                          <dd className="font-mono font-semibold text-slate-900 dark:text-white break-all">
+                            {reg.primaryBankInfo.accountNo || '—'}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  )}
+
                   {reg?.nominees && reg.nominees.length > 0 && (
                     <NomineeDetailsList nominees={reg.nominees} compact />
                   )}
@@ -2754,6 +2839,172 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                             }`}
                           />
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/55 dark:bg-slate-950/45 p-3.5 space-y-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <Landmark
+                            className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-1 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                              <span>{tSignUp('bankSectionTitle')}</span>
+                              {(Boolean(profile.registrationDetails?.primaryBankInfo) ||
+                                Boolean(bankName.trim() || branchName.trim() || accountName.trim() || accountNo.trim())) && (
+                                <span className="text-red-500">*</span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {tSignUp('bankSectionSub')}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label
+                              htmlFor="profile-bank-name"
+                              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            >
+                              {tSignUp('bankNameLabel')}
+                            </label>
+                            <input
+                              id="profile-bank-name"
+                              type="text"
+                              required={Boolean(
+                                profile.registrationDetails?.primaryBankInfo ||
+                                  bankName.trim() ||
+                                  branchName.trim() ||
+                                  accountName.trim() ||
+                                  accountNo.trim()
+                              )}
+                              value={bankName}
+                              onChange={(e) => setBankName(e.target.value)}
+                              placeholder={tSignUp('bankNamePh')}
+                              className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                                containsBanglaScript(bankName)
+                                  ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                                  : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                              }`}
+                            />
+                            {containsBanglaScript(bankName) && (
+                              <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                                {tSignUp('errEnglishOnlyHint')}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="profile-branch-name"
+                              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            >
+                              {tSignUp('branchNameLabel')}
+                            </label>
+                            <input
+                              id="profile-branch-name"
+                              type="text"
+                              required={Boolean(
+                                profile.registrationDetails?.primaryBankInfo ||
+                                  bankName.trim() ||
+                                  branchName.trim() ||
+                                  accountName.trim() ||
+                                  accountNo.trim()
+                              )}
+                              value={branchName}
+                              onChange={(e) => setBranchName(e.target.value)}
+                              placeholder={tSignUp('branchNamePh')}
+                              className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                                containsBanglaScript(branchName)
+                                  ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                                  : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                              }`}
+                            />
+                            {containsBanglaScript(branchName) && (
+                              <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                                {tSignUp('errEnglishOnlyHint')}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <label
+                                htmlFor="profile-account-name"
+                                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                              >
+                                {tSignUp('accountNameLabel')}
+                              </label>
+                              {name.trim() && (
+                                <button
+                                  type="button"
+                                  onClick={() => setAccountName(name.trim())}
+                                  className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                >
+                                  {tSignUp('sameAsFullName')}
+                                </button>
+                              )}
+                            </div>
+                            <input
+                              id="profile-account-name"
+                              type="text"
+                              required={Boolean(
+                                profile.registrationDetails?.primaryBankInfo ||
+                                  bankName.trim() ||
+                                  branchName.trim() ||
+                                  accountName.trim() ||
+                                  accountNo.trim()
+                              )}
+                              value={accountName}
+                              onChange={(e) => setAccountName(e.target.value)}
+                              placeholder={tSignUp('accountNamePh')}
+                              className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                                containsBanglaScript(accountName)
+                                  ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                                  : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                              }`}
+                            />
+                            {containsBanglaScript(accountName) && (
+                              <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                                {tSignUp('errEnglishOnlyHint')}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="profile-account-no"
+                              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            >
+                              {tSignUp('accountNoLabel')}
+                            </label>
+                            <input
+                              id="profile-account-no"
+                              type="text"
+                              required={Boolean(
+                                profile.registrationDetails?.primaryBankInfo ||
+                                  bankName.trim() ||
+                                  branchName.trim() ||
+                                  accountName.trim() ||
+                                  accountNo.trim()
+                              )}
+                              value={accountNo}
+                              onChange={(e) => setAccountNo(e.target.value)}
+                              placeholder={tSignUp('accountNoPh')}
+                              className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                                containsBanglaScript(accountNo)
+                                  ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                                  : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                              }`}
+                            />
+                            {containsBanglaScript(accountNo) && (
+                              <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                                {tSignUp('errEnglishOnlyHint')}
+                              </p>
+                            )}
+                          </div>
                         </div>
                       </div>
 

@@ -2329,6 +2329,9 @@ export function extractPreviousProfileValues(
   if (requestedChanges.socialMedia !== undefined) {
     prev.socialMedia = regDetails?.socialMedia || {};
   }
+  if (requestedChanges.primaryBankInfo !== undefined) {
+    prev.primaryBankInfo = regDetails?.primaryBankInfo;
+  }
   if (requestedChanges.photoUrl !== undefined) {
     prev.photoUrl = regDetails?.photoUrl || member.photoUrl || '';
   }

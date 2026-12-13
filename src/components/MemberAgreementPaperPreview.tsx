@@ -172,6 +172,10 @@ export function MemberAgreementPaperPreview({
   );
   const social = reg.socialMedia;
   const hasSocial = Boolean(social?.whatsapp || social?.facebook || social?.linkedin);
+  const bank = reg.primaryBankInfo;
+  const hasBankInfo = Boolean(
+    bank?.bankName || bank?.branchName || bank?.accountName || bank?.accountNo
+  );
   const showSpouse = Boolean(
     reg.maritalStatus !== 'single' && (reg.spouseName || reg.spouseNameBn)
   );
@@ -186,6 +190,7 @@ export function MemberAgreementPaperPreview({
     `I hereby declare that all personal, address, employment, and nominee information provided in this membership application is true, accurate, and complete. By signing and submitting this application, I execute my official Digital Membership Agreement with ${fundName} and agree to abide by the Constitution Charter (Articles 1–22 · Rev. Dec 2026 · VISION-36) and governance policies, including monthly savings obligations and Shariah-compliant interest-free Qard Hasan principles.`;
 
   let sectionNum = 2;
+  const bankSecNum = hasBankInfo ? `0${sectionNum++}` : null;
   const socialSecNum = hasSocial ? `0${sectionNum++}` : null;
   const addressSecNum = `0${sectionNum++}`;
   const nomineeSecNum = `0${sectionNum++}`;
@@ -421,6 +426,40 @@ export function MemberAgreementPaperPreview({
             </div>
           </div>
         </div>
+
+        {/* PRIMARY TRANSACTION BANK INFORMATION */}
+        {hasBankInfo && bankSecNum && (
+          <div className="space-y-2.5">
+            <SectionBar num={bankSecNum} title="PRIMARY TRANSACTION BANK INFORMATION" />
+            <div className="rounded-lg overflow-hidden border border-slate-200">
+              <div className="grid grid-cols-1 sm:grid-cols-2">
+                <PaperCell
+                  label="Bank Name"
+                  value={bank?.bankName || '—'}
+                  changed={isChanged('primaryBankInfo')}
+                />
+                <PaperCell
+                  label="Branch Name"
+                  value={bank?.branchName || '—'}
+                  changed={isChanged('primaryBankInfo')}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2">
+                <PaperCell
+                  label="Account Name"
+                  value={bank?.accountName || '—'}
+                  changed={isChanged('primaryBankInfo')}
+                />
+                <PaperCell
+                  label="Account No"
+                  value={bank?.accountNo || '—'}
+                  mono={Boolean(bank?.accountNo)}
+                  changed={isChanged('primaryBankInfo')}
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* OPTIONAL SECTION: Social Media Profiles */}
         {hasSocial && socialSecNum && (

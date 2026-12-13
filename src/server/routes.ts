@@ -28,6 +28,7 @@ import type {
   LoanVote,
   MaritalStatus,
   MemberGender,
+  MemberPrimaryBankInfo,
   MemberSocialMedia,
   MobileMemberOverviewIconsConfig,
   NoticePriority,
@@ -1054,6 +1055,17 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       return { whatsapp, facebook, linkedin };
     };
 
+    const normalizePrimaryBankInfo = (raw: unknown): MemberPrimaryBankInfo | undefined => {
+      if (!raw || typeof raw !== 'object') return undefined;
+      const obj = raw as Record<string, unknown>;
+      const bankName = String(obj.bankName || '').trim();
+      const branchName = String(obj.branchName || '').trim();
+      const accountName = String(obj.accountName || '').trim();
+      const accountNo = String(obj.accountNo || '').trim();
+      if (!bankName && !branchName && !accountName && !accountNo) return undefined;
+      return { bankName, branchName, accountName, accountNo };
+    };
+
     const presentAddressDetails = normalizeStructuredAddress(req.body?.presentAddressDetails);
     const permanentAddressDetails = normalizeStructuredAddress(req.body?.permanentAddressDetails);
     const presentAddress =
@@ -1063,6 +1075,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       String(req.body?.permanentAddress || '').trim() ||
       (permanentAddressDetails ? formatBdAddress(permanentAddressDetails) : '');
     const socialMedia = normalizeSocialMedia(req.body?.socialMedia);
+    const primaryBankInfo = normalizePrimaryBankInfo(req.body?.primaryBankInfo);
     const photoUrl = gender === 'female' ? '' : String(req.body?.photoUrl || '').trim();
     const nidFrontUrl = String(req.body?.nidFrontUrl || '').trim();
     const nidBackUrl = String(req.body?.nidBackUrl || '').trim();
@@ -1095,6 +1108,20 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       res.status(400).json({
         error:
           'All required registration fields (including photo unless female, father/mother name, gender, marital status, NID, DOB, reference member, mobile, occupation, organization, and addresses) must be completed.',
+      });
+      return;
+    }
+
+    if (
+      !primaryBankInfo ||
+      !primaryBankInfo.bankName ||
+      !primaryBankInfo.branchName ||
+      !primaryBankInfo.accountName ||
+      !primaryBankInfo.accountNo
+    ) {
+      res.status(400).json({
+        error:
+          'Primary Transaction Bank Info (Bank Name, Branch Name, Account Name, and Account No) is required.',
       });
       return;
     }
@@ -1135,6 +1162,10 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       { label: 'WhatsApp Number', value: socialMedia?.whatsapp },
       { label: 'Facebook Profile', value: socialMedia?.facebook },
       { label: 'LinkedIn Profile', value: socialMedia?.linkedin },
+      { label: 'Bank Name', value: primaryBankInfo.bankName },
+      { label: 'Branch Name', value: primaryBankInfo.branchName },
+      { label: 'Account Name', value: primaryBankInfo.accountName },
+      { label: 'Account No', value: primaryBankInfo.accountNo },
     ];
     for (const check of englishOnlyChecks) {
       if (check.value && containsBanglaScript(check.value)) {
@@ -1190,6 +1221,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       presentAddressDetails,
       permanentAddressDetails,
       socialMedia,
+      primaryBankInfo,
       photoUrl,
       nidFrontUrl,
       nidBackUrl,
@@ -1933,6 +1965,17 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
       return { whatsapp, facebook, linkedin };
     };
 
+    const normalizePrimaryBankInfo = (raw: unknown): MemberPrimaryBankInfo | undefined => {
+      if (!raw || typeof raw !== 'object') return undefined;
+      const obj = raw as Record<string, unknown>;
+      const bankName = String(obj.bankName || '').trim();
+      const branchName = String(obj.branchName || '').trim();
+      const accountName = String(obj.accountName || '').trim();
+      const accountNo = String(obj.accountNo || '').trim();
+      if (!bankName && !branchName && !accountName && !accountNo) return undefined;
+      return { bankName, branchName, accountName, accountNo };
+    };
+
     const name = req.body?.name !== undefined ? String(req.body.name).trim() : undefined;
     const hasNameBn = req.body?.nameBn !== undefined;
     const nameBn = hasNameBn ? String(req.body.nameBn || '').trim() : undefined;
@@ -2010,6 +2053,10 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
 
     const hasSocialMedia = req.body?.socialMedia !== undefined;
     const socialMedia = hasSocialMedia ? normalizeSocialMedia(req.body?.socialMedia) : undefined;
+    const hasPrimaryBankInfo = req.body?.primaryBankInfo !== undefined;
+    const primaryBankInfo = hasPrimaryBankInfo
+      ? normalizePrimaryBankInfo(req.body?.primaryBankInfo)
+      : undefined;
     const hasPhotoUrl = req.body?.photoUrl !== undefined;
     const photoUrl = hasPhotoUrl ? String(req.body.photoUrl || '').trim() : undefined;
     const hasNidFrontUrl = req.body?.nidFrontUrl !== undefined;
@@ -2046,6 +2093,20 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
       return;
     }
 
+    if (
+      primaryBankInfo &&
+      (!primaryBankInfo.bankName ||
+        !primaryBankInfo.branchName ||
+        !primaryBankInfo.accountName ||
+        !primaryBankInfo.accountNo)
+    ) {
+      res.status(400).json({
+        error:
+          'All Primary Transaction Bank Info fields (Bank Name, Branch Name, Account Name, and Account No) must be completed together.',
+      });
+      return;
+    }
+
     const englishOnlyChecks: Array<{ label: string; value?: string }> = [
       { label: 'Full Name (English)', value: name },
       { label: 'Email', value: email },
@@ -2062,6 +2123,10 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
       { label: 'WhatsApp Number', value: socialMedia?.whatsapp },
       { label: 'Facebook Profile', value: socialMedia?.facebook },
       { label: 'LinkedIn Profile', value: socialMedia?.linkedin },
+      { label: 'Bank Name', value: primaryBankInfo?.bankName },
+      { label: 'Branch Name', value: primaryBankInfo?.branchName },
+      { label: 'Account Name', value: primaryBankInfo?.accountName },
+      { label: 'Account No', value: primaryBankInfo?.accountNo },
     ];
     for (const check of englishOnlyChecks) {
       if (check.value && containsBanglaScript(check.value)) {
@@ -2241,6 +2306,29 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
           };
           if (JSON.stringify(prevSocial) !== JSON.stringify(nextSocial)) {
             requestedChanges.socialMedia = socialMedia || {};
+          }
+        }
+
+        if (hasPrimaryBankInfo) {
+          const prevBank = {
+            bankName: normStr(regDetails?.primaryBankInfo?.bankName),
+            branchName: normStr(regDetails?.primaryBankInfo?.branchName),
+            accountName: normStr(regDetails?.primaryBankInfo?.accountName),
+            accountNo: normStr(regDetails?.primaryBankInfo?.accountNo),
+          };
+          const nextBank = {
+            bankName: normStr(primaryBankInfo?.bankName),
+            branchName: normStr(primaryBankInfo?.branchName),
+            accountName: normStr(primaryBankInfo?.accountName),
+            accountNo: normStr(primaryBankInfo?.accountNo),
+          };
+          if (JSON.stringify(prevBank) !== JSON.stringify(nextBank)) {
+            requestedChanges.primaryBankInfo = primaryBankInfo || {
+              bankName: '',
+              branchName: '',
+              accountName: '',
+              accountNo: '',
+            };
           }
         }
 
@@ -2437,6 +2525,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
         presentAddressDetails: presentAddressDetails ?? existingDetails.presentAddressDetails,
         permanentAddressDetails: permanentAddressDetails ?? existingDetails.permanentAddressDetails,
         socialMedia: hasSocialMedia ? socialMedia : existingDetails.socialMedia,
+        primaryBankInfo: hasPrimaryBankInfo ? primaryBankInfo : existingDetails.primaryBankInfo,
         photoUrl:
           (gender ?? existingDetails.gender) === 'female' && hasPhotoUrl && !photoUrl
             ? ''
@@ -2606,6 +2695,15 @@ apiRouter.patch(
                 ? ch.socialMedia
                 : undefined
               : existingDetails.socialMedia;
+          const nextBank =
+            ch.primaryBankInfo !== undefined
+              ? ch.primaryBankInfo.bankName ||
+                ch.primaryBankInfo.branchName ||
+                ch.primaryBankInfo.accountName ||
+                ch.primaryBankInfo.accountNo
+                ? ch.primaryBankInfo
+                : undefined
+              : existingDetails.primaryBankInfo;
 
           const nextDetails: UserRegistrationDetails = {
             ...existingDetails,
@@ -2662,6 +2760,7 @@ apiRouter.patch(
             permanentAddressDetails:
               ch.permanentAddressDetails ?? existingDetails.permanentAddressDetails,
             socialMedia: nextSocial,
+            primaryBankInfo: nextBank,
             photoUrl:
               ch.photoUrl !== undefined ? ch.photoUrl : existingDetails.photoUrl,
             nidFrontUrl:

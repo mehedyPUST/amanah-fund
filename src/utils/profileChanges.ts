@@ -174,6 +174,7 @@ const PROFILE_FIELD_LABELS: Record<string, string> = {
   occupation: 'Occupation',
   companyOrganization: 'Company / Organization',
   socialMedia: 'Social Media Profiles',
+  primaryBankInfo: 'Primary Transaction Bank Info',
   presentAddress: 'Present Address',
   permanentAddress: 'Permanent Address',
   nominees: 'Nominees',
@@ -225,6 +226,22 @@ export function formatProfileChangeEntries(
         sm.whatsapp ? `WhatsApp: ${sm.whatsapp}` : '',
         sm.facebook ? `Facebook: ${sm.facebook}` : '',
         sm.linkedin ? `LinkedIn: ${sm.linkedin}` : '',
+      ].filter(Boolean);
+      entries.push({
+        key,
+        label,
+        value: parts.length > 0 ? parts.join(' · ') : 'Cleared',
+      });
+      continue;
+    }
+
+    if (key === 'primaryBankInfo' && typeof raw === 'object') {
+      const bank = raw as NonNullable<ProfileChangePayload['primaryBankInfo']>;
+      const parts = [
+        bank.bankName ? `Bank: ${bank.bankName}` : '',
+        bank.branchName ? `Branch: ${bank.branchName}` : '',
+        bank.accountName ? `A/C Name: ${bank.accountName}` : '',
+        bank.accountNo ? `A/C No: ${bank.accountNo}` : '',
       ].filter(Boolean);
       entries.push({
         key,
@@ -291,7 +308,7 @@ export interface ProfileDiffEntry {
   label: string;
   previousValue: string;
   updatedValue: string;
-  kind: 'text' | 'image' | 'nominees' | 'social' | 'address';
+  kind: 'text' | 'image' | 'nominees' | 'social' | 'bank' | 'address';
   previousImageUrl?: string;
   updatedImageUrl?: string;
   previousNominees?: NomineeInfo[];
@@ -329,6 +346,18 @@ function formatSocialDiff(sm: ProfileChangePayload['socialMedia'] | undefined): 
     sm.whatsapp ? `WhatsApp: ${sm.whatsapp}` : '',
     sm.facebook ? `Facebook: ${sm.facebook}` : '',
     sm.linkedin ? `LinkedIn: ${sm.linkedin}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function formatBankDiff(bank: ProfileChangePayload['primaryBankInfo'] | undefined): string {
+  if (!bank || typeof bank !== 'object') return '';
+  return [
+    bank.bankName ? `Bank: ${bank.bankName}` : '',
+    bank.branchName ? `Branch: ${bank.branchName}` : '',
+    bank.accountName ? `A/C Name: ${bank.accountName}` : '',
+    bank.accountNo ? `A/C No: ${bank.accountNo}` : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -385,6 +414,19 @@ export function buildProfileDiffEntries(
         previousValue: prevStr || 'Not provided',
         updatedValue: nextStr || 'Cleared',
         kind: 'social',
+      });
+      continue;
+    }
+
+    if (key === 'primaryBankInfo' && typeof rawNext === 'object') {
+      const prevStr = formatBankDiff(prev.primaryBankInfo);
+      const nextStr = formatBankDiff(rawNext as ProfileChangePayload['primaryBankInfo']);
+      entries.push({
+        key,
+        label,
+        previousValue: prevStr || 'Not provided',
+        updatedValue: nextStr || 'Cleared',
+        kind: 'bank',
       });
       continue;
     }

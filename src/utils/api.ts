@@ -33,6 +33,7 @@ import type {
   ManagerCycleSchedule,
   MaritalStatus,
   MemberGender,
+  MemberPrimaryBankInfo,
   MemberPublicProfile,
   MemberSocialMedia,
   MemberSummary,
@@ -351,6 +352,7 @@ export interface RegisterMemberPayload {
   presentAddressDetails?: StructuredBdAddress;
   permanentAddressDetails?: StructuredBdAddress;
   socialMedia?: MemberSocialMedia;
+  primaryBankInfo?: MemberPrimaryBankInfo;
   photoUrl: string;
   nidFrontUrl?: string;
   nidBackUrl?: string;

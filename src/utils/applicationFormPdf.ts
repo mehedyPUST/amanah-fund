@@ -587,9 +587,42 @@ export async function downloadMembershipApplicationPdf(
   y = Math.max(y, section1TopY + photoFrameH) + 6;
 
   // =========================================================================
-  // OPTIONAL SECTION: Social Media Profiles (if provided)
+  // PRIMARY TRANSACTION BANK INFORMATION (if provided)
   // =========================================================================
   let nextSectionNumber = 2;
+  const bank = reg.primaryBankInfo;
+  const hasBankInfo = Boolean(
+    bank?.bankName || bank?.branchName || bank?.accountName || bank?.accountNo
+  );
+  if (hasBankInfo) {
+    ensureSpace(72);
+    drawSectionBar(`0${nextSectionNumber}`, 'PRIMARY TRANSACTION BANK INFORMATION');
+    nextSectionNumber += 1;
+
+    y = drawKeyValueRow(
+      margin,
+      contentWidth,
+      [
+        { label: 'Bank Name', value: bank?.bankName || '—' },
+        { label: 'Branch Name', value: bank?.branchName || '—' },
+      ],
+      y
+    );
+    y = drawKeyValueRow(
+      margin,
+      contentWidth,
+      [
+        { label: 'Account Name', value: bank?.accountName || '—' },
+        { label: 'Account No', value: bank?.accountNo || '—', mono: Boolean(bank?.accountNo) },
+      ],
+      y
+    );
+    y += 6;
+  }
+
+  // =========================================================================
+  // OPTIONAL SECTION: Social Media Profiles (if provided)
+  // =========================================================================
   const social = reg.socialMedia;
   const hasSocial = Boolean(social?.whatsapp || social?.facebook || social?.linkedin);
   if (hasSocial) {

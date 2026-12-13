@@ -513,6 +513,10 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
             const agreementUrl = reg?.agreementPhotoUrl;
             const social = reg?.socialMedia;
             const hasSocial = Boolean(social?.whatsapp || social?.facebook || social?.linkedin);
+            const bank = reg?.primaryBankInfo;
+            const hasBankInfo = Boolean(
+              bank?.bankName || bank?.branchName || bank?.accountName || bank?.accountNo
+            );
             const isBusy = busyAction?.id === applicant.id;
             const photoKey = `photo-${applicant.id}`;
             const nidFrontKey = `nid-front-${applicant.id}`;
@@ -897,6 +901,48 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                           </dd>
                         </div>
                       </div>
+
+                      {hasBankInfo && (
+                        <div className="col-span-2 lg:col-span-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                          <dt className="text-slate-500 dark:text-slate-400 font-medium">
+                            {t('primaryBankInfo')}
+                          </dt>
+                          <dd className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3">
+                            <div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {t('bankName')}
+                              </div>
+                              <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
+                                {bank?.bankName || '—'}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {t('branchName')}
+                              </div>
+                              <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
+                                {bank?.branchName || '—'}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {t('accountName')}
+                              </div>
+                              <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
+                                {bank?.accountName || '—'}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {t('accountNo')}
+                              </div>
+                              <div className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-white break-all">
+                                {bank?.accountNo || '—'}
+                              </div>
+                            </div>
+                          </dd>
+                        </div>
+                      )}
 
                       {hasSocial && (
                         <div className="col-span-2 lg:col-span-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">

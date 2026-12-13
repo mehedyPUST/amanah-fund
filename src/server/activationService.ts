@@ -39,6 +39,9 @@ export function buildDigitalAgreementRecord(params: {
     presentAddress: params.registrationDetails.presentAddress,
     permanentAddress: params.registrationDetails.permanentAddress,
     referenceMemberName: params.registrationDetails.referenceMemberName,
+    ...(params.registrationDetails.primaryBankInfo
+      ? { primaryBankInfo: params.registrationDetails.primaryBankInfo }
+      : {}),
     signatureUrl: params.registrationDetails.signatureUrl || undefined,
     nominees: (params.registrationDetails.nominees || []).map((n) => ({
       name: n.name,

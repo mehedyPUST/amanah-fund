@@ -875,6 +875,50 @@ export function MemberRegistrySection({
                             {reg.permanentAddress}
                           </div>
                         </div>
+                        {(reg.primaryBankInfo?.bankName ||
+                          reg.primaryBankInfo?.branchName ||
+                          reg.primaryBankInfo?.accountName ||
+                          reg.primaryBankInfo?.accountNo) && (
+                          <div className="sm:col-span-2 p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
+                            <div className="text-slate-500 dark:text-slate-400 font-medium">
+                              {t('primaryBankInfo')}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {t('bankName')}
+                                </div>
+                                <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
+                                  {reg.primaryBankInfo?.bankName || '—'}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {t('branchName')}
+                                </div>
+                                <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
+                                  {reg.primaryBankInfo?.branchName || '—'}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {t('accountName')}
+                                </div>
+                                <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
+                                  {reg.primaryBankInfo?.accountName || '—'}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {t('accountNo')}
+                                </div>
+                                <div className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-white break-all">
+                                  {reg.primaryBankInfo?.accountNo || '—'}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                         {(reg.socialMedia?.whatsapp ||
                           reg.socialMedia?.facebook ||
                           reg.socialMedia?.linkedin) && (
