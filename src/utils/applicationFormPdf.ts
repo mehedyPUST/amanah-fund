@@ -9,6 +9,7 @@ import {
   buildDigitalAgreementQrPayload,
   generateAgreementQrDataUrl,
 } from './agreementQr.ts';
+import { isoToDdMmYyyy } from './dateInput.ts';
 import { formatDateTime } from './format.ts';
 import {
   normalizeGenderToEnglish,
@@ -294,13 +295,13 @@ export async function downloadMembershipApplicationPdf(
   const pageHeight = doc.internal.pageSize.getHeight(); // 841.89
   const margin = 24;
   const contentWidth = pageWidth - margin * 2; // 547.28
-  const bottomLimit = pageHeight - 25; // 816.89
-  let y = 16;
+  const bottomLimit = pageHeight - 30; // 811.89 (leaves clean clearance above footer)
+  let y = margin;
 
   const ensureSpace = (needed: number) => {
     if (y + needed > bottomLimit) {
       doc.addPage();
-      y = 24;
+      y = margin;
     }
   };
 
@@ -311,27 +312,22 @@ export async function downloadMembershipApplicationPdf(
     doc.setLineWidth(0.6);
     doc.roundedRect(margin, y, contentWidth, 16.5, 3, 3, 'FD');
 
-    doc.setFillColor(5, 150, 105); // emerald-600 left accent bar
-    doc.rect(margin, y, 4, 16.5, 'F');
+    doc.setFillColor(5, 150, 105); // emerald-600 inset accent pill (preserves rounded corners)
+    doc.roundedRect(margin + 3.5, y + 3.2, 2.6, 10.1, 1.3, 1.3, 'F');
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.4);
     doc.setTextColor(6, 95, 70); // emerald-800
-    doc.text(`${sectionNum}. ${title}`, margin + 9, y + 11);
-    y += 19.5;
+    doc.text(`${sectionNum}. ${title}`, margin + 10.5, y + 11.2);
+    y += 20;
   };
 
-  // Top Emerald Institutional Strip
-  doc.setFillColor(5, 150, 105);
-  doc.rect(margin, y, contentWidth, 3.5, 'F');
-  y += 8;
-
   // Header Left: Project Logo + Cooperative Identity (Dynamic vertical flow — zero overlap)
-  const refBoxW = 192;
+  const refBoxW = 204;
   const headerTopY = y;
-  const logoSize = projectLogoImg ? 34 : 0;
-  const headerTextX = margin + (projectLogoImg ? logoSize + 8 : 0);
-  const headerLeftW = contentWidth - refBoxW - 12 - (projectLogoImg ? logoSize + 8 : 0);
+  const logoSize = projectLogoImg ? 36 : 0;
+  const headerTextX = margin + (projectLogoImg ? logoSize + 10 : 0);
+  const headerLeftW = contentWidth - refBoxW - 14 - (projectLogoImg ? logoSize + 10 : 0);
 
   if (projectLogoImg) {
     doc.setFillColor(4, 120, 87); // #047857 institutional emerald tile matching AmanahLogo
@@ -346,15 +342,15 @@ export async function downloadMembershipApplicationPdf(
   doc.setTextColor(15, 23, 42);
   const titleLines = doc.splitTextToSize(fundName, headerLeftW) as string[];
   const titleLineH = 13.5;
-  doc.text(titleLines, headerTextX, headerTopY + 10.5);
+  doc.text(titleLines, headerTextX, headerTopY + 11);
 
-  const subtitleY = headerTopY + 10.5 + (titleLines.length - 1) * titleLineH + 11;
+  const subtitleY = headerTopY + 11 + (titleLines.length - 1) * titleLineH + 11;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.2);
+  doc.setFontSize(8.1);
   doc.setTextColor(5, 150, 105);
   doc.text('OFFICIAL MEMBERSHIP APPLICATION & DIGITAL AGREEMENT', headerTextX, subtitleY);
 
-  const charterY = subtitleY + 9.5;
+  const charterY = subtitleY + 10;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.2);
   doc.setTextColor(71, 85, 105);
@@ -364,14 +360,14 @@ export async function downloadMembershipApplicationPdf(
   ) as string[];
   doc.text(charterLines, headerTextX, charterY);
   const leftBottomY = Math.max(
-    headerTopY + 2 + logoSize + 3,
-    charterY + (charterLines.length - 1) * 8.8 + 4
+    headerTopY + 2 + logoSize + 2,
+    charterY + (charterLines.length - 1) * 9 + 3
   );
 
   // Header Right: Application Reference Box
   const refBoxX = pageWidth - margin - refBoxW;
   const refBoxY = headerTopY;
-  const refBoxH = Math.max(44, leftBottomY - headerTopY);
+  const refBoxH = Math.max(46, leftBottomY - headerTopY);
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(203, 213, 225);
   doc.setLineWidth(0.75);
@@ -383,61 +379,68 @@ export async function downloadMembershipApplicationPdf(
     { k: 'Status:', v: formatStatusEnglish(status) },
     { k: 'Submitted:', v: submittedLabel },
   ];
-  const refStep = 12;
+  const refStep = 12.5;
   const refStartY = refBoxY + (refBoxH - (refLines.length - 1) * refStep) / 2 + 2.5;
   refLines.forEach((line, idx) => {
     const ry = refStartY + idx * refStep;
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.2);
+    doc.setFontSize(7.1);
     doc.setTextColor(100, 116, 139);
-    doc.text(line.k, refBoxX + 8, ry);
+    doc.text(line.k, refBoxX + 9, ry);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(15, 23, 42);
-    doc.text(line.v, refBoxX + refBoxW - 8, ry, { align: 'right' });
+    doc.text(line.v, refBoxX + refBoxW - 9, ry, {
+      align: 'right',
+      maxWidth: refBoxW - 80,
+    });
   });
 
-  y = Math.max(leftBottomY, refBoxY + refBoxH) + 5.5;
+  y = Math.max(leftBottomY, refBoxY + refBoxH) + 7;
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.7);
   doc.line(margin, y, pageWidth - margin, y);
-  y += 7;
+  y += 8;
 
   // =========================================================================
   // SECTION 01: Personal, Account & Employment Details + Passport Photo Box
   // =========================================================================
   drawSectionBar('01', 'PERSONAL, ACCOUNT & EMPLOYMENT INFORMATION');
 
-  const photoBoxW = 90;
+  const photoBoxW = 92;
   const detailsGridW = contentWidth - photoBoxW - 10;
   const photoBoxX = margin + detailsGridW + 10;
   const section1TopY = y;
 
-  const drawKeyValueRow = (
-    x: number,
-    w: number,
-    pairs: Array<{
-      label: string;
-      value: string;
-      mono?: boolean;
-      banglaImg?: LoadedPdfImage | null;
-    }>,
-    rowY: number
-  ): number => {
-    const colCount = pairs.length;
-    const colW = w / colCount;
+  type KeyValuePair = {
+    label: string;
+    value: string;
+    mono?: boolean;
+    banglaImg?: LoadedPdfImage | null;
+  };
 
+  const measureKeyValueRow = (w: number, pairs: KeyValuePair[]) => {
+    const colW = w / pairs.length;
     let maxContentH = 9;
     const wrappedPerCol = pairs.map((p) => {
       doc.setFont(p.mono ? 'courier' : 'helvetica', 'bold');
       doc.setFontSize(7.9);
-      const lines = doc.splitTextToSize(p.value || '—', colW - 10) as string[];
+      const lines = doc.splitTextToSize(p.value || '—', colW - 11) as string[];
       const textH = lines.length * 8.8;
       const bnH = p.banglaImg ? 11.5 : 0;
       maxContentH = Math.max(maxContentH, textH + bnH);
       return lines;
     });
+    const rowH = Math.max(22, 10 + maxContentH + 3.4);
+    return { colW, wrappedPerCol, rowH };
+  };
 
-    const rowH = Math.max(21.5, 10 + maxContentH + 3.2);
+  const drawKeyValueRow = (
+    x: number,
+    w: number,
+    pairs: KeyValuePair[],
+    rowY: number
+  ): number => {
+    const { colW, wrappedPerCol, rowH } = measureKeyValueRow(w, pairs);
 
     pairs.forEach((p, idx) => {
       const cx = x + idx * colW;
@@ -447,7 +450,7 @@ export async function downloadMembershipApplicationPdf(
       doc.rect(cx, rowY, colW, rowH, 'FD');
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.3);
+      doc.setFontSize(6.2);
       doc.setTextColor(100, 116, 139);
       doc.text(p.label.toUpperCase(), cx + 5.5, rowY + 7.8);
 
@@ -458,12 +461,14 @@ export async function downloadMembershipApplicationPdf(
 
       if (p.banglaImg) {
         const bnY = rowY + 16.8 + (wrappedPerCol[idx].length - 1) * 8.8 + 2;
-        drawLeftAlignedTextImage(doc, p.banglaImg, cx + 5.5, bnY, colW - 10, 9.5);
+        drawLeftAlignedTextImage(doc, p.banglaImg, cx + 5.5, bnY, colW - 11, 9.5);
       }
     });
 
     return rowY + rowH;
   };
+
+  const formattedApplicantDob = isoToDdMmYyyy(reg.dateOfBirth) || reg.dateOfBirth || '—';
 
   y = drawKeyValueRow(
     margin,
@@ -488,7 +493,7 @@ export async function downloadMembershipApplicationPdf(
     detailsGridW,
     reg.spouseName || reg.spouseNameBn
       ? [
-          { label: 'Date of Birth', value: reg.dateOfBirth, mono: true },
+          { label: 'Date of Birth', value: formattedApplicantDob, mono: true },
           {
             label: 'Marital Status',
             value: normalizeMaritalStatusToEnglish(reg.maritalStatus),
@@ -500,7 +505,7 @@ export async function downloadMembershipApplicationPdf(
           },
         ]
       : [
-          { label: 'Date of Birth', value: reg.dateOfBirth, mono: true },
+          { label: 'Date of Birth', value: formattedApplicantDob, mono: true },
           {
             label: 'Marital Status',
             value: normalizeMaritalStatusToEnglish(reg.maritalStatus),
@@ -536,43 +541,49 @@ export async function downloadMembershipApplicationPdf(
     y
   );
 
-  // Draw Passport Photo Frame on the right, aligned cleanly with Section 01
+  // Draw Passport Photo Frame on the right, flush with Section 01 table bottom
   const section1GridH = y - section1TopY;
-  const photoFrameH = Math.max(114, Math.min(section1GridH, 148));
-  const photoInnerH = photoFrameH - 16;
+  const photoFrameH = Math.max(120, section1GridH);
+  const photoFooterH = 16;
+  const photoAvailH = photoFrameH - photoFooterH;
+  const innerSlotH = Math.min(118, photoAvailH - 12);
+  const innerSlotW = photoBoxW - 12;
+  const innerSlotX = photoBoxX + 6;
+  const innerSlotY = section1TopY + (photoAvailH - innerSlotH) / 2 + 1;
+
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(203, 213, 225);
   doc.setLineWidth(0.7);
   doc.roundedRect(photoBoxX, section1TopY, photoBoxW, photoFrameH, 4, 4, 'FD');
 
   if (memberPhoto) {
-    drawFittedImage(doc, memberPhoto, photoBoxX + 4, section1TopY + 4, photoBoxW - 8, photoInnerH - 4, 1);
+    drawFittedImage(doc, memberPhoto, innerSlotX - 2, innerSlotY - 2, innerSlotW + 4, innerSlotH + 4, 1);
   } else if (reg.gender === 'female') {
     doc.setDrawColor(167, 243, 208);
     doc.setLineDashPattern([3, 2], 0);
-    doc.rect(photoBoxX + 6, section1TopY + 6, photoBoxW - 12, photoInnerH - 8);
+    doc.rect(innerSlotX, innerSlotY, innerSlotW, innerSlotH);
     doc.setLineDashPattern([], 0);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.2);
     doc.setTextColor(5, 150, 105);
-    doc.text('Female', photoBoxX + photoBoxW / 2, section1TopY + photoInnerH / 2 - 4, {
+    doc.text('Female', photoBoxX + photoBoxW / 2, innerSlotY + innerSlotH / 2 - 3, {
       align: 'center',
     });
-    doc.text('Photo Exempt', photoBoxX + photoBoxW / 2, section1TopY + photoInnerH / 2 + 6, {
+    doc.text('Photo Exempt', photoBoxX + photoBoxW / 2, innerSlotY + innerSlotH / 2 + 7, {
       align: 'center',
     });
   } else {
     doc.setDrawColor(203, 213, 225);
     doc.setLineDashPattern([3, 2], 0);
-    doc.rect(photoBoxX + 6, section1TopY + 6, photoBoxW - 12, photoInnerH - 8);
+    doc.rect(innerSlotX, innerSlotY, innerSlotW, innerSlotH);
     doc.setLineDashPattern([], 0);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.2);
     doc.setTextColor(148, 163, 184);
-    doc.text('Applicant', photoBoxX + photoBoxW / 2, section1TopY + photoInnerH / 2 - 4, {
+    doc.text('Applicant', photoBoxX + photoBoxW / 2, innerSlotY + innerSlotH / 2 - 3, {
       align: 'center',
     });
-    doc.text('Photo', photoBoxX + photoBoxW / 2, section1TopY + photoInnerH / 2 + 6, {
+    doc.text('Photo', photoBoxX + photoBoxW / 2, innerSlotY + innerSlotH / 2 + 7, {
       align: 'center',
     });
   }
@@ -580,11 +591,11 @@ export async function downloadMembershipApplicationPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(6.8);
   doc.setTextColor(71, 85, 105);
-  doc.text('APPLICANT PHOTO', photoBoxX + photoBoxW / 2, section1TopY + photoFrameH - 5.5, {
+  doc.text('APPLICANT PHOTO', photoBoxX + photoBoxW / 2, section1TopY + photoFrameH - 6, {
     align: 'center',
   });
 
-  y = Math.max(y, section1TopY + photoFrameH) + 6;
+  y = Math.max(y, section1TopY + photoFrameH) + 8;
 
   // =========================================================================
   // PRIMARY TRANSACTION BANK INFORMATION (if provided)
@@ -617,7 +628,7 @@ export async function downloadMembershipApplicationPdf(
       ],
       y
     );
-    y += 6;
+    y += 8;
   }
 
   // =========================================================================
@@ -626,6 +637,7 @@ export async function downloadMembershipApplicationPdf(
   const social = reg.socialMedia;
   const hasSocial = Boolean(social?.whatsapp || social?.facebook || social?.linkedin);
   if (hasSocial) {
+    ensureSpace(46);
     drawSectionBar(`0${nextSectionNumber}`, 'SOCIAL MEDIA PROFILES (OPTIONAL)');
     nextSectionNumber += 1;
 
@@ -639,7 +651,7 @@ export async function downloadMembershipApplicationPdf(
       ],
       y
     );
-    y += 6;
+    y += 8;
   }
 
   // =========================================================================
@@ -683,17 +695,17 @@ export async function downloadMembershipApplicationPdf(
     for (const r of rows) {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.7);
-      const valLines = doc.splitTextToSize(r.value, addrColW - 92) as string[];
-      h += Math.max(13, valLines.length * 8.6 + 4);
+      const valLines = doc.splitTextToSize(r.value, addrColW - 98) as string[];
+      h += Math.max(14, valLines.length * 9 + 5);
     }
-    return h + 2.5;
+    return h + 3;
   };
 
   const addrBoxH = Math.max(
     measureAddrCardHeight(presentRows),
     measureAddrCardHeight(permanentRows)
   );
-  ensureSpace(addrBoxH + 6);
+  ensureSpace(addrBoxH + 8);
 
   const drawAddressCard = (
     cardX: number,
@@ -708,22 +720,22 @@ export async function downloadMembershipApplicationPdf(
     doc.roundedRect(cardX, cardY, addrColW, fixedH, 4, 4, 'FD');
 
     doc.setFillColor(241, 245, 249);
-    doc.roundedRect(cardX, cardY, addrColW, 15.5, 4, 4, 'F');
-    doc.rect(cardX, cardY + 10, addrColW, 5.5, 'F');
+    doc.roundedRect(cardX, cardY, addrColW, 16, 4, 4, 'F');
+    doc.rect(cardX, cardY + 10, addrColW, 6, 'F');
     doc.setDrawColor(226, 232, 240);
-    doc.line(cardX, cardY + 15.5, cardX + addrColW, cardY + 15.5);
+    doc.line(cardX, cardY + 16, cardX + addrColW, cardY + 16);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.8);
     doc.setTextColor(30, 41, 59);
-    doc.text(cardTitle, cardX + 8, cardY + 10.5);
+    doc.text(cardTitle, cardX + 8.5, cardY + 10.8);
 
-    let ry = cardY + 16.5;
+    let ry = cardY + 16;
     rows.forEach((r, idx) => {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.7);
-      const valLines = doc.splitTextToSize(r.value, addrColW - 92) as string[];
-      const lineH = Math.max(13, valLines.length * 8.6 + 4);
+      const valLines = doc.splitTextToSize(r.value, addrColW - 98) as string[];
+      const lineH = Math.max(14, valLines.length * 9 + 5);
 
       if (idx > 0) {
         doc.setDrawColor(241, 245, 249);
@@ -734,12 +746,12 @@ export async function downloadMembershipApplicationPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(6.9);
       doc.setTextColor(100, 116, 139);
-      doc.text(r.label, cardX + 8, ry + 9.2);
+      doc.text(r.label, cardX + 8.5, ry + 9.8);
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.7);
       doc.setTextColor(15, 23, 42);
-      doc.text(valLines, cardX + 86, ry + 9.2);
+      doc.text(valLines, cardX + 90, ry + 9.8);
 
       ry += lineH;
     });
@@ -747,7 +759,7 @@ export async function downloadMembershipApplicationPdf(
 
   drawAddressCard(margin, y, 'Present Address', presentRows, addrBoxH);
   drawAddressCard(margin + addrColW + addrGap, y, 'Permanent Address', permanentRows, addrBoxH);
-  y += addrBoxH + 6;
+  y += addrBoxH + 8;
 
   // =========================================================================
   // NOMINEE INFORMATION
@@ -759,28 +771,53 @@ export async function downloadMembershipApplicationPdf(
   nextSectionNumber += 1;
 
   if (nominees.length === 0) {
-    ensureSpace(18);
+    ensureSpace(20);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.9);
     doc.setTextColor(100, 116, 139);
     doc.text('No nominee details attached.', margin + 4, y + 9);
-    y += 16;
+    y += 18;
   } else {
     nominees.forEach((nominee, idx) => {
       const nomPhoto = nomineePhotos[idx] || null;
       const nomNameBnImg = nomineeNameBnImgs[idx] || null;
-      const nomPhotoW = 58;
-      const nomInfoW = contentWidth - nomPhotoW - 14;
+      const nomPhotoW = 62;
+      const nomPadX = 9;
+      const nomInfoW = contentWidth - nomPadX * 2 - nomPhotoW - 10;
+      const nomColGap = 10;
+      const nomColW = (nomInfoW - nomColGap) / 2;
+      const nomLblW = 62;
+      const nomValMaxW = nomColW - nomLblW - 2;
 
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.7);
-      const addrLines = doc.splitTextToSize(nominee.address || '—', nomInfoW - 62) as string[];
-      const extraBnH = nomNameBnImg ? 10.5 : 0;
+      const wrapNomVal = (val: string, mono = false, maxW = nomValMaxW) => {
+        doc.setFont(mono ? 'courier' : 'helvetica', 'normal');
+        doc.setFontSize(7.7);
+        return doc.splitTextToSize(val || '—', maxW) as string[];
+      };
+
+      const formattedNomDob =
+        isoToDdMmYyyy(nominee.dateOfBirth) || nominee.dateOfBirth || '—';
+      const nameLines = wrapNomVal(nominee.name);
+      const relationLines = wrapNomVal(normalizeRelationToEnglish(nominee.relation));
+      const dobLines = wrapNomVal(formattedNomDob, true);
+      const genderLines = wrapNomVal(normalizeGenderToEnglish(nominee.gender));
+      const occLines = wrapNomVal(nominee.occupation);
+      const nidLines = wrapNomVal(nominee.nidOrBirthReg, true);
+      const mobileLines = wrapNomVal(nominee.mobile || '—', true);
+      const addrLines = wrapNomVal(nominee.address || '—', false, nomInfoW - nomLblW - 2);
+
+      const extraBnH = nomNameBnImg ? 11 : 0;
+      const row1H = Math.max(nameLines.length, relationLines.length) * 9 + 3 + extraBnH;
+      const row2H = Math.max(dobLines.length, genderLines.length) * 9 + 3;
+      const row3H = Math.max(occLines.length, nidLines.length) * 9 + 3;
+      const row4H = mobileLines.length * 9 + 3;
+      const row5H = Math.max(12.5, addrLines.length * 9 + 3);
+      const nomHeaderH = 16;
       const cardH = Math.max(
-        78 + extraBnH,
-        16 + 44 + extraBnH + Math.max(12.5, addrLines.length * 8.6 + 4) + 5
+        84 + extraBnH,
+        nomHeaderH + 10 + row1H + row2H + row3H + row4H + row5H + 5
       );
-      ensureSpace(cardH + 5);
+      ensureSpace(cardH + 6);
 
       const cardY = y;
       doc.setFillColor(255, 255, 255);
@@ -790,33 +827,38 @@ export async function downloadMembershipApplicationPdf(
 
       // Nominee card header bar
       doc.setFillColor(248, 250, 252);
-      doc.roundedRect(margin, cardY, contentWidth, 15.5, 4, 4, 'F');
-      doc.rect(margin, cardY + 10, contentWidth, 5.5, 'F');
+      doc.roundedRect(margin, cardY, contentWidth, nomHeaderH, 4, 4, 'F');
+      doc.rect(margin, cardY + 10, contentWidth, 6, 'F');
       doc.setDrawColor(226, 232, 240);
-      doc.line(margin, cardY + 15.5, margin + contentWidth, cardY + 15.5);
+      doc.line(margin, cardY + nomHeaderH, margin + contentWidth, cardY + nomHeaderH);
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.8);
       doc.setTextColor(15, 23, 42);
-      const nomTitle =
-        nominees.length > 1 ? `Nominee #${idx + 1}` : 'Nominee';
-      doc.text(nomTitle, margin + 8, cardY + 10.5);
+      const nomTitle = nominees.length > 1 ? `Nominee #${idx + 1}` : 'Nominee';
+      doc.text(nomTitle, margin + nomPadX, cardY + 10.8);
 
       // Share badge on right
       const shareText = `${nominee.sharePercentage}% Share`;
       doc.setFillColor(209, 250, 229);
-      doc.roundedRect(margin + contentWidth - 64, cardY + 2.5, 56, 10.5, 3, 3, 'F');
+      doc.roundedRect(margin + contentWidth - 65, cardY + 2.75, 56, 10.5, 3, 3, 'F');
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(6.9);
       doc.setTextColor(6, 95, 70);
-      doc.text(shareText, margin + contentWidth - 36, cardY + 9.8, { align: 'center' });
+      doc.text(shareText, margin + contentWidth - 37, cardY + 10.1, { align: 'center' });
 
       // Nominee details grid
-      const colA = margin + 8;
-      const colB = margin + 8 + nomInfoW / 2;
-      let ny = cardY + 25;
+      const colA = margin + nomPadX;
+      const colB = colA + nomColW + nomColGap;
+      let ny = cardY + nomHeaderH + 10;
 
-      const drawNomField = (fx: number, fy: number, lbl: string, val: string, mono = false) => {
+      const drawNomFieldLines = (
+        fx: number,
+        fy: number,
+        lbl: string,
+        lines: string[],
+        mono = false
+      ) => {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(6.8);
         doc.setTextColor(100, 116, 139);
@@ -824,38 +866,37 @@ export async function downloadMembershipApplicationPdf(
         doc.setFont(mono ? 'courier' : 'helvetica', 'normal');
         doc.setFontSize(7.7);
         doc.setTextColor(15, 23, 42);
-        doc.text(val || '—', fx + 56, fy, { maxWidth: nomInfoW / 2 - 60 });
+        doc.text(lines, fx + nomLblW, fy);
       };
 
-      drawNomField(colA, ny, 'Full Name', nominee.name);
-      drawNomField(colB, ny, 'Relation', normalizeRelationToEnglish(nominee.relation));
+      drawNomFieldLines(colA, ny, 'Full Name', nameLines);
+      drawNomFieldLines(colB, ny, 'Relation', relationLines);
       if (nomNameBnImg) {
-        drawLeftAlignedTextImage(doc, nomNameBnImg, colA + 56, ny + 1.5, nomInfoW / 2 - 60, 9);
-        ny += 10.5;
+        const bnY = ny + (nameLines.length - 1) * 9 + 2;
+        drawLeftAlignedTextImage(doc, nomNameBnImg, colA + nomLblW, bnY, nomValMaxW, 9);
       }
-      ny += 11.2;
-      drawNomField(colA, ny, 'Date of Birth', nominee.dateOfBirth, true);
-      drawNomField(colB, ny, 'Gender', normalizeGenderToEnglish(nominee.gender));
-      ny += 11.2;
-      drawNomField(colA, ny, 'Occupation', nominee.occupation);
-      drawNomField(colB, ny, 'NID / Birth Reg', nominee.nidOrBirthReg, true);
-      ny += 11.2;
-      drawNomField(colA, ny, 'Mobile', nominee.mobile || '—', true);
-      ny += 11.2;
+      ny += row1H;
 
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.8);
-      doc.setTextColor(100, 116, 139);
-      doc.text('Address:', colA, ny);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.7);
-      doc.setTextColor(15, 23, 42);
-      doc.text(addrLines, colA + 56, ny);
+      drawNomFieldLines(colA, ny, 'Date of Birth', dobLines, true);
+      drawNomFieldLines(colB, ny, 'Gender', genderLines);
+      ny += row2H;
 
-      // Nominee photo box on the right
-      const nPhotoX = margin + contentWidth - nomPhotoW - 6;
-      const nPhotoY = cardY + 20;
-      const nPhotoH = 54;
+      drawNomFieldLines(colA, ny, 'Occupation', occLines);
+      drawNomFieldLines(colB, ny, 'NID / Birth Reg', nidLines, true);
+      ny += row3H;
+
+      drawNomFieldLines(colA, ny, 'Mobile', mobileLines, true);
+      ny += row4H;
+
+      drawNomFieldLines(colA, ny, 'Address', addrLines);
+
+      // Nominee photo box on the right, vertically centered inside card body
+      const nPhotoX = margin + contentWidth - nomPhotoW - nomPadX;
+      const bodyTopY = cardY + nomHeaderH;
+      const bodyH = cardH - nomHeaderH;
+      const nPhotoH = Math.min(62, Math.max(50, bodyH - 12));
+      const nPhotoY = bodyTopY + (bodyH - nPhotoH) / 2;
+
       doc.setFillColor(248, 250, 252);
       doc.setDrawColor(203, 213, 225);
       doc.roundedRect(nPhotoX, nPhotoY, nomPhotoW, nPhotoH, 3, 3, 'FD');
@@ -864,21 +905,29 @@ export async function downloadMembershipApplicationPdf(
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.4);
         doc.setTextColor(5, 150, 105);
-        doc.text('Female', nPhotoX + nomPhotoW / 2, nPhotoY + 23, { align: 'center' });
-        doc.text('Photo Exempt', nPhotoX + nomPhotoW / 2, nPhotoY + 32, { align: 'center' });
+        doc.text('Female', nPhotoX + nomPhotoW / 2, nPhotoY + nPhotoH / 2 - 2, {
+          align: 'center',
+        });
+        doc.text('Photo Exempt', nPhotoX + nomPhotoW / 2, nPhotoY + nPhotoH / 2 + 7, {
+          align: 'center',
+        });
       } else if (nomPhoto) {
         drawFittedImage(doc, nomPhoto, nPhotoX + 2, nPhotoY + 2, nomPhotoW - 4, nPhotoH - 4, 1);
       } else {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.4);
         doc.setTextColor(148, 163, 184);
-        doc.text('Nominee', nPhotoX + nomPhotoW / 2, nPhotoY + 23, { align: 'center' });
-        doc.text('Photo', nPhotoX + nomPhotoW / 2, nPhotoY + 32, { align: 'center' });
+        doc.text('Nominee', nPhotoX + nomPhotoW / 2, nPhotoY + nPhotoH / 2 - 2, {
+          align: 'center',
+        });
+        doc.text('Photo', nPhotoX + nomPhotoW / 2, nPhotoY + nPhotoH / 2 + 7, {
+          align: 'center',
+        });
       }
 
-      y = cardY + cardH + 5;
+      y = cardY + cardH + 6;
     });
-    y += 1;
+    y += 2;
   }
 
   // =========================================================================
@@ -895,90 +944,106 @@ export async function downloadMembershipApplicationPdf(
       }  ·  SHA-256: ${agreement.sha256Hash.slice(0, 16).toUpperCase()}…`
     : null;
 
+  const checklistPairs: KeyValuePair[] = [
+    {
+      label: 'Member Portrait Photo',
+      value: reg.photoUrl
+        ? 'Attached'
+        : reg.gender === 'female'
+          ? 'Exempt (Female)'
+          : 'Not Attached',
+    },
+    {
+      label: 'Applicant NID Scans',
+      value:
+        reg.nidFrontUrl && reg.nidBackUrl
+          ? 'Attached (Front & Back)'
+          : reg.nidFrontUrl || reg.nidBackUrl
+            ? 'Partial Upload'
+            : 'Not Attached',
+    },
+    {
+      label: 'Signature (300 × 80 px)',
+      value: reg.signatureUrl ? 'Attached (Verified)' : 'Not Attached',
+    },
+    {
+      label: 'Digital Membership Agreement',
+      value: agreement
+        ? `Saved · ${agreement.agreementId}`
+        : reg.agreementPhotoUrl
+          ? 'Attached (Legacy Upload)'
+          : 'Saved (Encrypted Record)',
+      mono: Boolean(agreement),
+    },
+  ];
+  const checklistRowH = measureKeyValueRow(contentWidth, checklistPairs).rowH;
+
   const hasQr = Boolean(qrDataUrl);
-  const qrColW = hasQr ? 68 : 0;
-  const declTextW = contentWidth - 16 - (hasQr ? qrColW + 6 : 0);
+  const qrColW = hasQr ? 74 : 0;
+  const declPadX = 9;
+  const declTextW = contentWidth - declPadX * 2 - (hasQr ? qrColW + 10 : 0);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.4);
   const declLines = doc.splitTextToSize(declarationText, declTextW) as string[];
-  const declTextH = declLines.length * 9 + (agreementMetaLine ? 19 : 9);
-  const declH = Math.max(declTextH, hasQr ? 66 : 0);
-  const sigBoxH = 66;
-  const totalSection4H = 19.5 + 22 + 5 + declH + 6 + sigBoxH;
+  const declLineH = 9.4;
+
+  let metaLines: string[] = [];
+  if (agreementMetaLine) {
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(6.4);
+    metaLines = doc.splitTextToSize(agreementMetaLine, declTextW) as string[];
+  }
+
+  const declBodyBottomY = 11.5 + (declLines.length - 1) * declLineH;
+  const declTextH = agreementMetaLine
+    ? declBodyBottomY + 6.5 + 9.5 + (metaLines.length - 1) * 8 + 7.5
+    : declBodyBottomY + 8.5;
+  const declH = Math.max(declTextH, hasQr ? 70 : 0);
+  const sigBoxH = 68;
+  const totalSection4H = 20 + checklistRowH + 6 + declH + 6 + sigBoxH;
 
   ensureSpace(totalSection4H);
   drawSectionBar(`0${nextSectionNumber}`, 'DIGITAL AGREEMENT DECLARATION, VERIFICATION & SIGNATURES');
 
   // Attachments & Digital Agreement Verification Strip
-  y = drawKeyValueRow(
-    margin,
-    contentWidth,
-    [
-      {
-        label: 'Member Portrait Photo',
-        value: reg.photoUrl
-          ? 'Attached'
-          : reg.gender === 'female'
-            ? 'Exempt (Female)'
-            : 'Not Attached',
-      },
-      {
-        label: 'Applicant NID Scans',
-        value:
-          reg.nidFrontUrl && reg.nidBackUrl
-            ? 'Attached (Front & Back)'
-            : reg.nidFrontUrl || reg.nidBackUrl
-              ? 'Partial Upload'
-              : 'Not Attached',
-      },
-      {
-        label: 'Signature (300 × 80 px)',
-        value: reg.signatureUrl ? 'Attached (Verified)' : 'Not Attached',
-      },
-      {
-        label: 'Digital Membership Agreement',
-        value: agreement
-          ? `Saved · ${agreement.agreementId}`
-          : reg.agreementPhotoUrl
-            ? 'Attached (Legacy Upload)'
-            : 'Saved (Encrypted Record)',
-        mono: Boolean(agreement),
-      },
-    ],
-    y
-  );
-  y += 5;
+  y = drawKeyValueRow(margin, contentWidth, checklistPairs, y);
+  y += 6;
 
   // Declaration Box + Embedded QR Verification Seal
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.55);
   doc.roundedRect(margin, y, contentWidth, declH, 4, 4, 'FD');
+
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.4);
   doc.setTextColor(51, 65, 85);
-  doc.text(declLines, margin + 8, y + 10);
+  doc.text(declLines, margin + declPadX, y + 11.5);
+
   if (agreementMetaLine) {
-    const metaY = y + 10 + declLines.length * 9 + 3;
+    const metaDividerY = y + declBodyBottomY + 6.5;
     doc.setDrawColor(226, 232, 240);
     doc.setLineWidth(0.4);
-    doc.line(margin + 8, metaY - 5, margin + 8 + declTextW, metaY - 5);
+    doc.line(margin + declPadX, metaDividerY, margin + declPadX + declTextW, metaDividerY);
+
     doc.setFont('courier', 'bold');
-    doc.setFontSize(6.5);
+    doc.setFontSize(6.4);
     doc.setTextColor(5, 150, 105);
-    doc.text(agreementMetaLine, margin + 8, metaY + 1.5, { maxWidth: declTextW });
+    doc.text(metaLines, margin + declPadX, metaDividerY + 9.5);
   }
 
   if (qrDataUrl) {
     const qrDividerX = margin + contentWidth - qrColW - 4;
     doc.setDrawColor(226, 232, 240);
     doc.setLineWidth(0.45);
-    doc.line(qrDividerX, y + 5, qrDividerX, y + declH - 5);
+    doc.line(qrDividerX, y + 6, qrDividerX, y + declH - 6);
 
     const qrBoxSize = 48;
+    const qrBlockH = qrBoxSize + 8.5;
     const qrX = qrDividerX + (qrColW + 4 - qrBoxSize) / 2;
-    const qrY = y + 4.5;
+    const qrY = y + (declH - qrBlockH) / 2;
+
     doc.setFillColor(255, 255, 255);
     doc.setDrawColor(203, 213, 225);
     doc.setLineWidth(0.5);
@@ -1010,7 +1075,7 @@ export async function downloadMembershipApplicationPdf(
   const sigFrameW = 120;
   const sigFrameH = 32; // exact 300x80 (15:4) proportion
   const sigFrameX = margin + (sigBoxW - sigFrameW) / 2;
-  const sigFrameY = y + 5;
+  const sigFrameY = y + 5.5;
 
   if (signatureImg) {
     drawFittedImage(doc, signatureImg, sigFrameX, sigFrameY, sigFrameW, sigFrameH, 2);
@@ -1028,11 +1093,11 @@ export async function downloadMembershipApplicationPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.6);
   doc.setTextColor(30, 41, 59);
-  doc.text('Applicant Signature', margin + sigBoxW / 2, y + 52.5, { align: 'center' });
+  doc.text('Applicant Signature', margin + sigBoxW / 2, y + 53, { align: 'center' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.8);
   doc.setTextColor(100, 116, 139);
-  doc.text(`${applicantName} · ${submittedLabel}`, margin + sigBoxW / 2, y + 61, {
+  doc.text(`${applicantName} · ${submittedLabel}`, margin + sigBoxW / 2, y + 61.5, {
     align: 'center',
     maxWidth: sigBoxW - 14,
   });
@@ -1041,6 +1106,7 @@ export async function downloadMembershipApplicationPdf(
   const rightSigX = margin + sigBoxW + sigBoxGap;
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.65);
   doc.roundedRect(rightSigX, y, sigBoxW, sigBoxH, 4, 4, 'FD');
 
   doc.setFont('helvetica', 'bold');
@@ -1050,22 +1116,28 @@ export async function downloadMembershipApplicationPdf(
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
-  doc.setTextColor(148, 163, 184);
-  doc.text('Official Member ID: ______________________', rightSigX + 16, y + 24);
-  doc.text('Approval Date:      ______________________', rightSigX + 16, y + 34.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Official Member ID:', rightSigX + 18, y + 23);
+  doc.text('Approval Date:', rightSigX + 18, y + 33.5);
+
+  doc.setDrawColor(180, 192, 206);
+  doc.setLineWidth(0.5);
+  doc.line(rightSigX + 86, y + 23.5, rightSigX + sigBoxW - 18, y + 23.5);
+  doc.line(rightSigX + 86, y + 34, rightSigX + sigBoxW - 18, y + 34);
 
   doc.setDrawColor(148, 163, 184);
+  doc.setLineWidth(0.65);
   doc.line(rightSigX + 22, y + 43, rightSigX + sigBoxW - 22, y + 43);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.6);
   doc.setTextColor(30, 41, 59);
-  doc.text('Authorized Administrator Signature & Seal', rightSigX + sigBoxW / 2, y + 52.5, {
+  doc.text('Authorized Administrator Signature & Seal', rightSigX + sigBoxW / 2, y + 53, {
     align: 'center',
   });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.8);
   doc.setTextColor(100, 116, 139);
-  doc.text(`${fundName} Administration`, rightSigX + sigBoxW / 2, y + 61, {
+  doc.text(`${fundName} Administration`, rightSigX + sigBoxW / 2, y + 61.5, {
     align: 'center',
     maxWidth: sigBoxW - 14,
   });
@@ -1082,18 +1154,13 @@ export async function downloadMembershipApplicationPdf(
 
   if (hasAnyIdentityAttachments) {
     doc.addPage();
-    y = 18;
-
-    // Top Emerald Institutional Strip on Appendix Page
-    doc.setFillColor(5, 150, 105);
-    doc.rect(margin, y, contentWidth, 3.5, 'F');
-    y += 12;
+    y = margin;
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(15, 23, 42);
-    doc.text('APPENDIX — OFFICIAL IDENTITY DOCUMENT ATTACHMENTS', margin, y);
-    y += 11;
+    doc.text('APPENDIX — OFFICIAL IDENTITY DOCUMENT ATTACHMENTS', margin, y + 8);
+    y += 20;
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.6);
@@ -1106,7 +1173,7 @@ export async function downloadMembershipApplicationPdf(
       .filter(Boolean)
       .join('  ·  ');
     doc.text(appendixMeta, margin, y, { maxWidth: contentWidth });
-    y += 7;
+    y += 8;
 
     doc.setDrawColor(226, 232, 240);
     doc.setLineWidth(0.7);
@@ -1326,7 +1393,7 @@ export async function downloadMembershipApplicationPdf(
     doc.setPage(p);
     doc.setDrawColor(226, 232, 240);
     doc.setLineWidth(0.55);
-    doc.line(margin, pageHeight - 21, pageWidth - margin, pageHeight - 21);
+    doc.line(margin, pageHeight - 22, pageWidth - margin, pageHeight - 22);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
@@ -1334,9 +1401,9 @@ export async function downloadMembershipApplicationPdf(
     doc.text(
       `${fundName} · Official Digital Membership Agreement · A4`,
       margin,
-      pageHeight - 11
+      pageHeight - 11.5
     );
-    doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, pageHeight - 11, {
+    doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, pageHeight - 11.5, {
       align: 'right',
     });
   }
