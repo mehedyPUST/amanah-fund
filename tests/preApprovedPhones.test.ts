@@ -368,6 +368,21 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     expect(unlistedBody.pendingActivation).toBe(false);
     expect(unlistedBody.user.status).toBe('pending_approval');
 
+    // 3. Invalid mobile numbers (not starting with 01 or wrong length) are rejected
+    const invalidMobileRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload('invalid-phone@example.com', '02123456789')),
+    });
+    expect(invalidMobileRes.status).toBe(400);
+
+    const shortMobileRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload('short-phone@example.com', '017514794')),
+    });
+    expect(shortMobileRes.status).toBe(400);
+
     // Confirm vault state has valid encrypted OTP on listed registrant and correct audit actions
     const stateAfter = await loadVaultState({ bypassCache: true });
     const listedStored = stateAfter.users.find((u) => u.email === 'listed-applicant@example.com');

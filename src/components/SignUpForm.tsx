@@ -25,7 +25,6 @@ import {
   Loader2,
   MapPin,
   PenTool,
-  Search,
   ShieldCheck,
   Sparkles,
   UserPlus,
@@ -281,10 +280,11 @@ export function SignUpForm() {
   const [preApprovedSubmitted, setPreApprovedSubmitted] = useState(false);
   const [mobileCheckLoading, setMobileCheckLoading] = useState(false);
   const [mobileCheckState, setMobileCheckState] = useState<{
-    status: 'listed' | 'not_listed' | 'invalid' | 'error';
+    status: 'listed' | 'not_listed' | 'must_start_01' | 'invalid' | 'error';
     normalizedMobile?: string | null;
     errorMessage?: string;
   } | null>(null);
+  const mobileCheckSeqRef = useRef(0);
   const [submittedApplication, setSubmittedApplication] =
     useState<ApplicationFormPdfInput | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -701,32 +701,79 @@ export function SignUpForm() {
     }
   }
 
-  async function handleCheckMobile() {
+  function handleMobileInputChange(rawValue: string) {
+    let digits = rawValue.replace(/\D/g, '');
+    // Normalize pasted numbers containing country prefix (+880 / 880 / 00880)
+    if (digits.startsWith('008801') && digits.length >= 15) {
+      digits = digits.slice(4);
+    } else if (digits.startsWith('8801') && digits.length >= 13) {
+      digits = digits.slice(2);
+    }
+    setMobile(digits.slice(0, 11));
+  }
+
+  useEffect(() => {
+    mobileCheckSeqRef.current += 1;
+    const seq = mobileCheckSeqRef.current;
+
+    if (!mobile) {
+      setMobileCheckLoading(false);
+      setMobileCheckState(null);
+      return;
+    }
+
+    const startsWrong =
+      (mobile.length === 1 && mobile !== '0') ||
+      (mobile.length >= 2 && !mobile.startsWith('01'));
+
+    if (startsWrong) {
+      setMobileCheckLoading(false);
+      setMobileCheckState({ status: 'must_start_01' });
+      return;
+    }
+
+    if (mobile.length < 11) {
+      setMobileCheckLoading(false);
+      setMobileCheckState(null);
+      return;
+    }
+
     const normalized = normalizeBdMobile(mobile);
     if (!normalized) {
+      setMobileCheckLoading(false);
       setMobileCheckState({ status: 'invalid' });
       return;
     }
+
     setMobileCheckLoading(true);
-    try {
-      const res = await api.checkPreApprovedMobile(mobile);
-      if (!res.validFormat) {
-        setMobileCheckState({ status: 'invalid' });
-        return;
-      }
-      setMobileCheckState({
-        status: res.listed ? 'listed' : 'not_listed',
-        normalizedMobile: res.normalizedMobile,
+    setMobileCheckState(null);
+
+    void api
+      .checkPreApprovedMobile(normalized)
+      .then((res) => {
+        if (mobileCheckSeqRef.current !== seq) return;
+        if (!res.validFormat) {
+          setMobileCheckState({ status: 'invalid' });
+          return;
+        }
+        setMobileCheckState({
+          status: res.listed ? 'listed' : 'not_listed',
+          normalizedMobile: res.normalizedMobile,
+        });
+      })
+      .catch((err) => {
+        if (mobileCheckSeqRef.current !== seq) return;
+        setMobileCheckState({
+          status: 'error',
+          errorMessage: err instanceof Error ? err.message : undefined,
+        });
+      })
+      .finally(() => {
+        if (mobileCheckSeqRef.current === seq) {
+          setMobileCheckLoading(false);
+        }
       });
-    } catch (err) {
-      setMobileCheckState({
-        status: 'error',
-        errorMessage: err instanceof Error ? err.message : t('mobileCheckFailed'),
-      });
-    } finally {
-      setMobileCheckLoading(false);
-    }
-  }
+  }, [mobile]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -739,6 +786,14 @@ export function SignUpForm() {
     }
     if (password !== confirmPassword) {
       setError(t('errPasswordMismatch'));
+      return;
+    }
+    if (!mobile.startsWith('01')) {
+      setError(t('mobileMustStartWith01'));
+      return;
+    }
+    if (!normalizeBdMobile(mobile)) {
+      setError(t('mobileInvalidFormat'));
       return;
     }
     if (maritalStatus === 'married' && !spouseName.trim()) {
@@ -1412,46 +1467,74 @@ export function SignUpForm() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label
+                    htmlFor="signup-mobile"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  >
                     {t('mobile')} <span className="text-red-500">*</span>
                   </label>
-                  <div className="flex items-stretch gap-2">
-                    <input
-                      type="tel"
-                      required
-                      value={mobile}
-                      onChange={(e) => {
-                        setMobile(e.target.value);
-                        if (mobileCheckState) setMobileCheckState(null);
-                      }}
-                      placeholder={t('mobilePh')}
-                      className={`flex-1 min-w-0 px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                        containsBanglaScript(mobile)
-                          ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                          : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                      }`}
-                    />
-                    <button
-                      type="button"
-                      disabled={mobileCheckLoading}
-                      onClick={() => void handleCheckMobile()}
-                      className="px-3.5 py-2.5 rounded-xl border border-emerald-600/30 dark:border-emerald-500/35 bg-emerald-50/90 hover:bg-emerald-100/90 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
+                  <div
+                    className={`flex items-stretch rounded-xl border overflow-hidden bg-white dark:bg-slate-950 focus-within:ring-2 transition-colors ${
+                      mobileCheckState?.status === 'must_start_01' ||
+                      mobileCheckState?.status === 'invalid'
+                        ? 'border-rose-400 dark:border-rose-700 focus-within:ring-rose-500/30 focus-within:border-rose-500'
+                        : mobileCheckState?.status === 'listed'
+                          ? 'border-emerald-400 dark:border-emerald-700 focus-within:ring-emerald-600/30 focus-within:border-emerald-600'
+                          : 'border-slate-200 dark:border-slate-700 focus-within:ring-emerald-600/30 focus-within:border-emerald-600'
+                    }`}
+                  >
+                    <span
+                      className="px-3.5 py-2.5 text-sm font-mono font-semibold text-slate-600 dark:text-slate-300 bg-slate-100/90 dark:bg-slate-800/80 border-r border-slate-200 dark:border-slate-700 select-none flex items-center shrink-0"
+                      aria-hidden="true"
                     >
-                      {mobileCheckLoading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <Search className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                      <span>{mobileCheckLoading ? t('checkingNumber') : t('checkNumberBtn')}</span>
-                    </button>
+                      +88
+                    </span>
+                    <div className="relative flex-1 min-w-0 flex items-center">
+                      <input
+                        id="signup-mobile"
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        required
+                        value={mobile}
+                        onChange={(e) => handleMobileInputChange(e.target.value)}
+                        placeholder={t('mobilePh')}
+                        aria-label={`+88 ${t('mobile')}`}
+                        className="w-full pl-3.5 pr-16 py-2.5 text-sm font-mono bg-transparent text-slate-900 dark:text-white focus:outline-none"
+                      />
+                      <div className="absolute right-3 flex items-center gap-1.5 pointer-events-none">
+                        {mobileCheckLoading ? (
+                          <Loader2
+                            className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <span
+                            className={`text-[11px] font-mono tabular-nums ${
+                              mobile.length === 11 &&
+                              mobile.startsWith('01') &&
+                              mobileCheckState?.status !== 'invalid'
+                                ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                                : 'text-slate-400 dark:text-slate-500'
+                            }`}
+                          >
+                            {mobile.length}/11
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  {containsBanglaScript(mobile) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                      {t('errEnglishOnlyHint')}
-                    </p>
+                  {mobileCheckLoading && (
+                    <div className="mt-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
+                      <Loader2
+                        className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{t('checkingNumber')}</span>
+                    </div>
                   )}
                   <AnimatePresence>
-                    {mobileCheckState && (
+                    {!mobileCheckLoading && mobileCheckState && (
                       <motion.div
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -1485,7 +1568,7 @@ export function SignUpForm() {
                               <p className="font-semibold">
                                 {t('mobileCheckListedTitle')}
                                 {mobileCheckState.normalizedMobile
-                                  ? ` (${mobileCheckState.normalizedMobile})`
+                                  ? ` (+88${mobileCheckState.normalizedMobile})`
                                   : ''}
                               </p>
                               <p className="text-[11px] opacity-90">{t('mobileCheckListedDesc')}</p>
@@ -1496,11 +1579,14 @@ export function SignUpForm() {
                               <p className="font-semibold">
                                 {t('mobileCheckNotListedTitle')}
                                 {mobileCheckState.normalizedMobile
-                                  ? ` (${mobileCheckState.normalizedMobile})`
+                                  ? ` (+88${mobileCheckState.normalizedMobile})`
                                   : ''}
                               </p>
                               <p className="text-[11px] opacity-90">{t('mobileCheckNotListedDesc')}</p>
                             </>
+                          )}
+                          {mobileCheckState.status === 'must_start_01' && (
+                            <p className="font-medium">{t('mobileMustStartWith01')}</p>
                           )}
                           {mobileCheckState.status === 'invalid' && (
                             <p className="font-medium">{t('mobileInvalidFormat')}</p>

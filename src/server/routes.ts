@@ -1232,7 +1232,13 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     }
 
     const normalizedSubmittedMobile = normalizeBdMobile(mobile);
-    const canonicalMobile = normalizedSubmittedMobile || mobile;
+    if (!normalizedSubmittedMobile) {
+      res.status(400).json({
+        error: 'Mobile number must be a valid 11-digit number starting with 01 (e.g. 01751479474).',
+      });
+      return;
+    }
+    const canonicalMobile = normalizedSubmittedMobile;
 
     const registrationDetails: UserRegistrationDetails = {
       nameBn,
