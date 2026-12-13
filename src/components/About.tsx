@@ -302,9 +302,11 @@ export function About({ embedded = false }: { embedded?: boolean }) {
             <HeadingTag className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-[-0.02em] text-slate-900 dark:text-white leading-[1.15] text-balance">
               {t('heading')}
             </HeadingTag>
-            <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed max-w-2xl">
-              {t('subheading')}
-            </p>
+            {t('subheading') ? (
+              <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed max-w-2xl">
+                {t('subheading')}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
