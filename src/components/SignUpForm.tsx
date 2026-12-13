@@ -358,6 +358,14 @@ export function SignUpForm() {
       (primaryNomineeDraft.identityDocType === 'birth_reg' || primaryNomineeDraft.identityBackUrl)
   );
 
+  const completedStepsCount = [
+    section1Ready,
+    section2Ready,
+    section3Ready,
+    section4Ready,
+    section5Ready,
+  ].filter(Boolean).length;
+
   useEffect(() => {
     if (!authChecking && user && !successModalOpen && !redirectingRef.current) {
       redirectingRef.current = true;
@@ -1117,21 +1125,25 @@ export function SignUpForm() {
 
   if (authChecking || (user && !successModalOpen)) {
     return (
-      <div className="px-2 sm:px-6 lg:px-8 py-6 sm:py-10">
-        <div className="max-w-4xl w-full mx-auto bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-6 sm:p-10 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.12)] space-y-8">
+      <div className="w-full min-w-0">
+        <div className="w-full bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 rounded-2xl p-6 sm:p-8 lg:p-10 shadow-xs space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-6">
             <div className="space-y-2 flex-1">
               <Skeleton width={240} height={14} />
-              <Skeleton width={280} height={30} />
-              <Skeleton width="88%" height={16} />
+              <Skeleton width={320} height={32} />
+              <Skeleton width="75%" height={16} />
             </div>
-            <Skeleton width={135} height={18} />
+            <Skeleton width={160} height={24} />
           </div>
-          <Skeleton height={76} borderRadius={12} />
-          <Skeleton height={68} borderRadius={12} />
-          <div className="space-y-4">
-            <Skeleton width={190} height={14} />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Skeleton height={72} borderRadius={12} />
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <Skeleton key={idx} height={60} borderRadius={12} />
+            ))}
+          </div>
+          <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <Skeleton width={210} height={16} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <div key={idx} className="space-y-1.5">
                   <Skeleton width={110} height={12} />
@@ -1140,40 +1152,49 @@ export function SignUpForm() {
               ))}
             </div>
           </div>
-          <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <Skeleton width={180} height={14} />
-            <Skeleton height={160} borderRadius={12} />
-          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full max-w-full min-w-0 overflow-x-hidden text-slate-900 dark:text-slate-100 py-5 sm:py-10">
+    <div className="w-full min-w-0 text-slate-900 dark:text-slate-100">
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-        className="max-w-4xl w-full min-w-0 mx-auto space-y-6"
+        className="w-full min-w-0 space-y-6"
       >
         {/* Top Application Header Card */}
-        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-[0_14px_40px_-20px_rgba(15,23,42,0.14)] dark:shadow-[0_18px_46px_-18px_rgba(0,0,0,0.6)] overflow-hidden">
-          <div className="h-1.5 w-full bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500" />
-          <div className="p-5 sm:p-8 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="flex items-start sm:items-center gap-4">
-                <AmanahLogo size="md" decorative className="shadow-sm mt-0.5 sm:mt-0 shrink-0" />
-                <div className="space-y-1">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{t('eyebrow')}</span>
-                  </div>
-                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                    {t('heading')}
-                  </h1>
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-xs p-5 sm:p-8 lg:p-10 space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="flex items-start sm:items-center gap-4">
+              <AmanahLogo size="md" decorative className="shadow-xs mt-0.5 sm:mt-0 shrink-0" />
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t('eyebrow')}</span>
                 </div>
+                <h1 className="text-2xl sm:text-3xl lg:text-[2.1rem] font-bold tracking-tight text-slate-900 dark:text-white leading-tight text-balance">
+                  {t('heading')}
+                </h1>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 lg:justify-end shrink-0">
+              {!successMessage && (
+                <div className="flex items-center gap-3 pr-4 border-r border-slate-200 dark:border-slate-800">
+                  <div className="w-24 h-1.5 rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+                      style={{ width: `${(completedStepsCount / 5) * 100}%` }}
+                    />
+                  </div>
+                  <span className="text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                    {completedStepsCount} / 5
+                  </span>
+                </div>
+              )}
               <Link
                 href="/login"
                 className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0"
@@ -1181,84 +1202,84 @@ export function SignUpForm() {
                 {t('alreadyApproved')}
               </Link>
             </div>
+          </div>
 
-            <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/85 dark:bg-slate-950/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {t('charterBannerTitle')}
-                </p>
-                <p className="text-[13px] text-slate-600 dark:text-slate-400 tabular-nums">
-                  {t('charterBannerDesc')}
-                </p>
-              </div>
-              {constitution?.constitutionPdfUrl ? (
-                <a
-                  href={constitution.constitutionPdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download={constitution.constitutionPdfName || 'cooperative-constitution.pdf'}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 transition-colors shrink-0 whitespace-nowrap"
-                >
-                  <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t('constitutionPdf')}</span>
-                </a>
-              ) : (
-                <Link
-                  href="/rules"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 transition-colors shrink-0 whitespace-nowrap"
-                >
-                  <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t('rulesCharter')}</span>
-                </Link>
-              )}
+          <div className="px-4 sm:px-5 py-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {t('charterBannerTitle')}
+              </p>
+              <p className="text-[13px] text-slate-600 dark:text-slate-400 tabular-nums">
+                {t('charterBannerDesc')}
+              </p>
             </div>
-
-            {!successMessage && (
-              <div className="pt-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
-                  {t('sectionsOverviewLabel')}
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                  {[
-                    { id: 'signup-section-1', num: '01', label: t('sec1Nav'), ready: section1Ready },
-                    { id: 'signup-section-2', num: '02', label: t('sec2Nav'), ready: section2Ready },
-                    { id: 'signup-section-3', num: '03', label: t('sec3Nav'), ready: section3Ready },
-                    { id: 'signup-section-4', num: '04', label: t('sec4Nav'), ready: section4Ready },
-                    { id: 'signup-section-5', num: '05', label: t('sec5Nav'), ready: section5Ready },
-                  ].map((step) => (
-                    <button
-                      key={step.id}
-                      type="button"
-                      onClick={() => {
-                        document.getElementById(step.id)?.scrollIntoView({
-                          behavior: 'smooth',
-                          block: 'start',
-                        });
-                      }}
-                      className={`px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                        step.ready
-                          ? 'border-emerald-300/90 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
-                          : 'border-slate-200/85 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-800 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                          {step.num}
-                        </div>
-                        <div className="text-[13px] font-semibold truncate">{step.label}</div>
-                      </div>
-                      {step.ready && (
-                        <CheckCircle2
-                          className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            {constitution?.constitutionPdfUrl ? (
+              <a
+                href={constitution.constitutionPdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                download={constitution.constitutionPdfName || 'cooperative-constitution.pdf'}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 transition-colors shrink-0 whitespace-nowrap"
+              >
+                <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t('constitutionPdf')}</span>
+              </a>
+            ) : (
+              <Link
+                href="/rules"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 transition-colors shrink-0 whitespace-nowrap"
+              >
+                <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t('rulesCharter')}</span>
+              </Link>
             )}
           </div>
+
+          {!successMessage && (
+            <div className="pt-1">
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2.5">
+                {t('sectionsOverviewLabel')}
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                {[
+                  { id: 'signup-section-1', num: '01', label: t('sec1Nav'), ready: section1Ready },
+                  { id: 'signup-section-2', num: '02', label: t('sec2Nav'), ready: section2Ready },
+                  { id: 'signup-section-3', num: '03', label: t('sec3Nav'), ready: section3Ready },
+                  { id: 'signup-section-4', num: '04', label: t('sec4Nav'), ready: section4Ready },
+                  { id: 'signup-section-5', num: '05', label: t('sec5Nav'), ready: section5Ready },
+                ].map((step) => (
+                  <button
+                    key={step.id}
+                    type="button"
+                    onClick={() => {
+                      document.getElementById(step.id)?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start',
+                      });
+                    }}
+                    className={`px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                      step.ready
+                        ? 'border-emerald-300/90 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
+                        : 'border-slate-200/85 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-800 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        {step.num}
+                      </div>
+                      <div className="text-[13px] font-semibold truncate">{step.label}</div>
+                    </div>
+                    {step.ready && (
+                      <CheckCircle2
+                        className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <AnimatePresence mode="wait">
@@ -1367,9 +1388,9 @@ export function SignUpForm() {
             {/* Section 1: Personal & Account Information */}
             <section
               id="signup-section-1"
-              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-[0_10px_30px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.5)] overflow-hidden"
+              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
             >
-              <div className="px-5 sm:px-7 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/95 via-emerald-50/40 to-white dark:from-slate-950/85 dark:via-emerald-950/20 dark:to-slate-900/90 flex items-center justify-between gap-3">
+              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                     <UserPlus className="w-5 h-5" aria-hidden="true" />
@@ -1396,8 +1417,8 @@ export function SignUpForm() {
                   )}
                 </div>
               </div>
-              <div className="p-5 sm:p-7">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="p-5 sm:p-8 space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('fullName')} <span className="text-red-500">*</span>
@@ -1689,7 +1710,7 @@ export function SignUpForm() {
                 </div>
 
                 {/* Live Password Strength Meter & Rules Checklist */}
-                <div className="sm:col-span-2 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/60 space-y-2.5">
+                <div className="sm:col-span-2 lg:col-span-3 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/60 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-slate-700 dark:text-slate-300">
                       {t('strengthLabel')}
@@ -1765,7 +1786,9 @@ export function SignUpForm() {
                     ))}
                   </div>
                 </div>
+              </div>
 
+              <div className="pt-5 border-t border-slate-200/75 dark:border-slate-800/75 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('fatherName')} <span className="text-red-500">*</span>
@@ -1937,7 +1960,7 @@ export function SignUpForm() {
                 </div>
 
                 {maritalStatus && maritalStatus !== 'single' && (
-                  <>
+                  <div className="sm:col-span-2 lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                     <div>
                       <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                         {t('spouseName')}{' '}
@@ -1989,7 +2012,7 @@ export function SignUpForm() {
                         </p>
                       )}
                     </div>
-                  </>
+                  </div>
                 )}
               </div>
               </div>
@@ -1998,9 +2021,9 @@ export function SignUpForm() {
             {/* Section 2: Reference, Employment & Bank Info */}
             <section
               id="signup-section-2"
-              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-[0_10px_30px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.5)] overflow-hidden"
+              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
             >
-              <div className="px-5 sm:px-7 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/95 via-emerald-50/40 to-white dark:from-slate-950/85 dark:via-emerald-950/20 dark:to-slate-900/90 flex items-center justify-between gap-3">
+              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                     <Briefcase className="w-5 h-5" aria-hidden="true" />
@@ -2027,8 +2050,8 @@ export function SignUpForm() {
                   )}
                 </div>
               </div>
-              <div className="p-5 sm:p-7 space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-5 sm:p-8 space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('referenceLabel')}{' '}
@@ -2131,7 +2154,7 @@ export function SignUpForm() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                   <BdBankBranchFields
                     bankName={bankName}
                     branchName={branchName}
@@ -2354,9 +2377,9 @@ export function SignUpForm() {
             {/* Section 3: Teletalk-Style Residential Addresses */}
             <section
               id="signup-section-3"
-              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-[0_10px_30px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.5)] overflow-hidden"
+              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
             >
-              <div className="px-5 sm:px-7 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/95 via-emerald-50/40 to-white dark:from-slate-950/85 dark:via-emerald-950/20 dark:to-slate-900/90 flex items-center justify-between gap-3">
+              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                     <MapPin className="w-5 h-5" aria-hidden="true" />
@@ -2383,8 +2406,8 @@ export function SignUpForm() {
                   )}
                 </div>
               </div>
-              <div className="p-5 sm:p-7">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="p-5 sm:p-8">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
                 <TeletalkAddressFields
                   title={t('presentAddress')}
                   idPrefix="present-addr"
@@ -2420,12 +2443,12 @@ export function SignUpForm() {
               </div>
             </section>
 
-            {/* Section 4: Identity Documents, Photo, Signature & Digital Membership Agreement */}
+            {/* Section 4: Identity Documents, Photo & Signature */}
             <section
               id="signup-section-4"
-              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-[0_10px_30px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.5)] overflow-hidden"
+              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
             >
-              <div className="px-5 sm:px-7 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/95 via-emerald-50/40 to-white dark:from-slate-950/85 dark:via-emerald-950/20 dark:to-slate-900/90 flex items-center justify-between gap-3">
+              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                     <FileCheck2 className="w-5 h-5" aria-hidden="true" />
@@ -2452,8 +2475,8 @@ export function SignUpForm() {
                   )}
                 </div>
               </div>
-              <div className="p-5 sm:p-7">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="p-5 sm:p-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                 {/* Applicant NID Front & Back Side Scans (Mandatory, Max 2 MB each) */}
                 <div className="sm:col-span-2 p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-slate-50/75 dark:bg-slate-950/60 space-y-3.5 min-w-0">
                   <div className="space-y-0.5">
@@ -2798,9 +2821,9 @@ export function SignUpForm() {
             {/* Section 5: Nominee Information */}
             <section
               id="signup-section-5"
-              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-[0_10px_30px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.5)] overflow-hidden"
+              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
             >
-              <div className="px-5 sm:px-7 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/95 via-emerald-50/40 to-white dark:from-slate-950/85 dark:via-emerald-950/20 dark:to-slate-900/90 flex items-center justify-between gap-3">
+              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                     <Users className="w-5 h-5" aria-hidden="true" />
@@ -2827,7 +2850,7 @@ export function SignUpForm() {
                   )}
                 </div>
               </div>
-              <div className="p-5 sm:p-7">
+              <div className="p-5 sm:p-8">
               <div className="space-y-4">
                 <AnimatePresence initial={false}>
                   {nominees.slice(0, 1).map((nominee, idx) => (
@@ -2838,7 +2861,7 @@ export function SignUpForm() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                      className="p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/60 dark:ring-white/5 bg-slate-50/65 dark:bg-slate-950/55 space-y-4"
+                      className="p-4 sm:p-6 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/50 space-y-5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-3">
                         <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -2846,7 +2869,7 @@ export function SignUpForm() {
                         </span>
                       </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                       <div>
                         <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                           {t('nomineeName')} <span className="text-red-500">*</span>
@@ -3407,7 +3430,7 @@ export function SignUpForm() {
             </section>
 
             {/* Official Digital Membership Agreement Declaration (Required) */}
-            <div className="p-4 sm:p-5 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/55 dark:bg-emerald-950/25 space-y-3">
+            <div className="p-5 sm:p-6 rounded-2xl border border-emerald-200/85 dark:border-emerald-900/60 bg-emerald-50/55 dark:bg-emerald-950/25 space-y-3">
               <div className="flex items-start gap-2.5">
                 <FileText
                   className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
@@ -3422,7 +3445,7 @@ export function SignUpForm() {
                   </p>
                 </div>
               </div>
-              <label className="flex items-start gap-2.5 pt-2 border-t border-emerald-200/70 dark:border-emerald-900/50 cursor-pointer">
+              <label className="flex items-start gap-2.5 pt-2.5 border-t border-emerald-200/70 dark:border-emerald-900/50 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={agreedDigitalAgreement}
@@ -3436,10 +3459,14 @@ export function SignUpForm() {
             </div>
 
             {/* Bottom Submit Action Bar */}
-            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl p-5 sm:px-7 sm:py-5 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.5)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5 text-[13px] text-slate-600 dark:text-slate-400">
+            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl p-5 sm:px-8 sm:py-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-2.5 text-[13px] text-slate-600 dark:text-slate-400">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                 <span>{t('eyebrow')}</span>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+                <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                  {completedStepsCount} / 5
+                </span>
               </div>
               <button
                 type="submit"
