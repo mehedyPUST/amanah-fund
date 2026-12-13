@@ -373,6 +373,17 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     () => formatBdAddress(presentAddressDetails),
     [presentAddressDetails]
   );
+  const nomineePresentAddressDetails = useMemo<StructuredBdAddress>(
+    () => ({
+      ...presentAddressDetails,
+      careOf: name.trim(),
+    }),
+    [presentAddressDetails, name]
+  );
+  const nomineePresentAddress = useMemo(
+    () => formatBdAddress(nomineePresentAddressDetails),
+    [nomineePresentAddressDetails]
+  );
   const permanentAddress = useMemo(
     () => formatBdAddress(effectivePermanentAddressDetails),
     [effectivePermanentAddressDetails]
@@ -445,7 +456,14 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     if (reg?.nominees && reg.nominees.length > 0) {
       setNominees(
         reg.nominees.map((nom, idx) =>
-          nomineeInfoToDraft(nom, idx, savedGender, savedPresentStr, hydratedPresent)
+          nomineeInfoToDraft(
+            nom,
+            idx,
+            savedGender,
+            savedPresentStr,
+            hydratedPresent,
+            loaded.name || ''
+          )
         )
       );
     } else {
@@ -509,21 +527,21 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       const hasSynced = prev.some(
         (n) =>
           n.sameAsApplicantPresent &&
-          (n.address !== presentAddress ||
-            !areBdAddressesEqual(n.addressDetails, presentAddressDetails))
+          (n.address !== nomineePresentAddress ||
+            !areBdAddressesEqual(n.addressDetails, nomineePresentAddressDetails))
       );
       if (!hasSynced) return prev;
       return prev.map((n) =>
         n.sameAsApplicantPresent
           ? {
               ...n,
-              address: presentAddress,
-              addressDetails: { ...presentAddressDetails },
+              address: nomineePresentAddress,
+              addressDetails: { ...nomineePresentAddressDetails },
             }
           : n
       );
     });
-  }, [presentAddress, presentAddressDetails]);
+  }, [nomineePresentAddress, nomineePresentAddressDetails]);
 
   useEffect(() => {
     const syncLocal = () => {
@@ -1010,7 +1028,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       const resolvedRelation =
         n.relation === OTHER_RELATION_VALUE ? n.customRelation.trim() : n.relation.trim();
       const resolvedAddressDetails = n.sameAsApplicantPresent
-        ? presentAddressDetails
+        ? nomineePresentAddressDetails
         : n.addressDetails;
       const resolvedAddress = formatBdAddress(resolvedAddressDetails);
 
@@ -3386,7 +3404,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   idPrefix={`profile-nominee-${idx}-addr`}
                                   value={
                                     nominee.sameAsApplicantPresent
-                                      ? presentAddressDetails
+                                      ? nomineePresentAddressDetails
                                       : nominee.addressDetails
                                   }
                                   disabled={nominee.sameAsApplicantPresent}
@@ -3417,10 +3435,10 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                                     ...item,
                                                     sameAsApplicantPresent: checked,
                                                     addressDetails: checked
-                                                      ? { ...presentAddressDetails }
+                                                      ? { ...nomineePresentAddressDetails }
                                                       : item.addressDetails,
                                                     address: checked
-                                                      ? presentAddress
+                                                      ? nomineePresentAddress
                                                       : formatBdAddress(item.addressDetails),
                                                   }
                                                 : item

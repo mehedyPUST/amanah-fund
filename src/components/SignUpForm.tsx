@@ -302,6 +302,17 @@ export function SignUpForm() {
     () => formatBdAddress(presentAddressDetails),
     [presentAddressDetails]
   );
+  const nomineePresentAddressDetails = useMemo<StructuredBdAddress>(
+    () => ({
+      ...presentAddressDetails,
+      careOf: name.trim(),
+    }),
+    [presentAddressDetails, name]
+  );
+  const nomineePresentAddress = useMemo(
+    () => formatBdAddress(nomineePresentAddressDetails),
+    [nomineePresentAddressDetails]
+  );
   const permanentAddress = useMemo(
     () => formatBdAddress(effectivePermanentAddressDetails),
     [effectivePermanentAddressDetails]
@@ -357,7 +368,7 @@ export function SignUpForm() {
       primaryNomineeDraft.nidOrBirthReg.trim() &&
       isBdAddressComplete(
         primaryNomineeDraft.sameAsApplicantPresent
-          ? presentAddressDetails
+          ? nomineePresentAddressDetails
           : primaryNomineeDraft.addressDetails
       ) &&
       (primaryNomineeDraft.gender === 'female' || primaryNomineeDraft.photoUrl) &&
@@ -394,21 +405,21 @@ export function SignUpForm() {
       const hasSynced = prev.some(
         (n) =>
           n.sameAsApplicantPresent &&
-          (n.address !== presentAddress ||
-            !areBdAddressesEqual(n.addressDetails, presentAddressDetails))
+          (n.address !== nomineePresentAddress ||
+            !areBdAddressesEqual(n.addressDetails, nomineePresentAddressDetails))
       );
       if (!hasSynced) return prev;
       return prev.map((n) =>
         n.sameAsApplicantPresent
           ? {
               ...n,
-              address: presentAddress,
-              addressDetails: { ...presentAddressDetails },
+              address: nomineePresentAddress,
+              addressDetails: { ...nomineePresentAddressDetails },
             }
           : n
       );
     });
-  }, [presentAddress, presentAddressDetails]);
+  }, [nomineePresentAddress, nomineePresentAddressDetails]);
 
   const anyNomineePhotoUploading = nominees.some((n) => n.photoUploading);
   const anyNomineeIdentityUploading = nominees.some(
@@ -907,7 +918,7 @@ export function SignUpForm() {
       const resolvedRelation =
         n.relation === OTHER_RELATION_VALUE ? n.customRelation.trim() : n.relation.trim();
       const resolvedAddressDetails = n.sameAsApplicantPresent
-        ? presentAddressDetails
+        ? nomineePresentAddressDetails
         : n.addressDetails;
       const resolvedAddress = formatBdAddress(resolvedAddressDetails);
 
@@ -3116,7 +3127,7 @@ export function SignUpForm() {
                           idPrefix={`nominee-${idx}-addr`}
                           value={
                             nominee.sameAsApplicantPresent
-                              ? presentAddressDetails
+                              ? nomineePresentAddressDetails
                               : nominee.addressDetails
                           }
                           disabled={nominee.sameAsApplicantPresent}
@@ -3147,10 +3158,10 @@ export function SignUpForm() {
                                             ...item,
                                             sameAsApplicantPresent: checked,
                                             addressDetails: checked
-                                              ? { ...presentAddressDetails }
+                                              ? { ...nomineePresentAddressDetails }
                                               : item.addressDetails,
                                             address: checked
-                                              ? presentAddress
+                                              ? nomineePresentAddress
                                               : formatBdAddress(item.addressDetails),
                                           }
                                         : item

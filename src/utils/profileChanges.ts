@@ -127,7 +127,8 @@ export function nomineeInfoToDraft(
   index: number,
   applicantGender: '' | MemberGender,
   applicantPresentAddress: string,
-  applicantPresentAddressDetails?: StructuredBdAddress
+  applicantPresentAddressDetails?: StructuredBdAddress,
+  applicantName?: string
 ): NomineeDraft {
   const allowed = getLogicalRelationOptions(nominee.gender, applicantGender);
   const rawRelation = String(nominee.relation || '').trim();
@@ -135,10 +136,17 @@ export function nomineeInfoToDraft(
   const addr = String(nominee.address || '').trim();
   const addressDetails = hydrateStructuredBdAddress(nominee.addressDetails, addr);
   const formattedOrRawAddr = formatBdAddress(addressDetails) || addr;
+  const expectedNomineePresent =
+    applicantPresentAddressDetails && applicantName !== undefined
+      ? { ...applicantPresentAddressDetails, careOf: applicantName.trim() }
+      : applicantPresentAddressDetails;
   const matchesPresent = Boolean(
-    (applicantPresentAddressDetails &&
+    (expectedNomineePresent &&
       Object.values(addressDetails).some(Boolean) &&
-      areBdAddressesEqual(addressDetails, applicantPresentAddressDetails)) ||
+      areBdAddressesEqual(addressDetails, expectedNomineePresent)) ||
+      (applicantPresentAddressDetails &&
+        Object.values(addressDetails).some(Boolean) &&
+        areBdAddressesEqual(addressDetails, applicantPresentAddressDetails)) ||
       (addr && applicantPresentAddress.trim() && addr === applicantPresentAddress.trim())
   );
 
