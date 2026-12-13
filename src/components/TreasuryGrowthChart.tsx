@@ -383,11 +383,11 @@ export function TreasuryGrowthChart({
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{t('netTreasuryBalance')}</div>
+            <div className="text-[13px] text-slate-500 dark:text-slate-400">{t('netTreasuryBalance')}</div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
               {formatMoney(metrics.latestTreasury, currency)}
             </div>
-            <div className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
               {t('lastPeriodDelta', {
                 sign: metrics.treasuryGrowthDelta >= 0 ? '+' : '',
                 amount: formatMoney(metrics.treasuryGrowthDelta, currency),
@@ -396,13 +396,13 @@ export function TreasuryGrowthChart({
           </div>
 
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="text-[13px] text-slate-500 dark:text-slate-400">
               {t('latestMonthLabel', { month: metrics.latestMonthLabel })}
             </div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
               {formatMoney(metrics.latestMonthContrib, currency)}
             </div>
-            <div className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
               {metrics.contribDeltaPct !== null
                 ? t('vsPriorMonth', {
                     sign: metrics.contribDeltaPct >= 0 ? '+' : '',
@@ -413,21 +413,21 @@ export function TreasuryGrowthChart({
           </div>
 
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{t('cumulativePoolGrowth')}</div>
+            <div className="text-[13px] text-slate-500 dark:text-slate-400">{t('cumulativePoolGrowth')}</div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
               {formatMoney(metrics.totalPool, currency)}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {t('allTimeApprovedDeposits')}
             </div>
           </div>
 
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{t('yourApprovedDeposits')}</div>
+            <div className="text-[13px] text-slate-500 dark:text-slate-400">{t('yourApprovedDeposits')}</div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
               {formatMoney(metrics.memberTotal, currency)}
             </div>
-            <div className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
               {metrics.totalPool > 0
                 ? t('percentOfFundPool', {
                     pct: Math.round((metrics.memberTotal / metrics.totalPool) * 100),
@@ -485,16 +485,16 @@ export function TreasuryGrowthChart({
               />
               <XAxis
                 dataKey="monthLabel"
-                tick={{ fontSize: 11, fill: axisFill }}
+                tick={{ fontSize: 12, fill: axisFill }}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
                 tickFormatter={formatAxisCompact}
-                tick={{ fontSize: 11, fill: axisFill }}
+                tick={{ fontSize: 12, fill: axisFill }}
                 axisLine={false}
                 tickLine={false}
-                width={46}
+                width={48}
               />
               <Tooltip
                 cursor={hoverCursor}

@@ -29,11 +29,11 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
   return (
     <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+        <div className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-slate-200">
           <Users className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
           <span>{t('heading', { count: nominees.length })}</span>
         </div>
-        <span className="text-[11px] font-mono text-teal-700 dark:text-teal-400">
+        <span className="text-xs font-mono text-teal-700 dark:text-teal-400">
           {t('totalShare', { percent: totalShare })}
         </span>
       </div>
@@ -49,7 +49,7 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
           return (
             <div
               key={`${nominee.name}-${idx}`}
-              className="rounded-xl border border-slate-200/85 dark:border-slate-800/85 bg-slate-50/75 dark:bg-slate-950/60 p-3.5 space-y-3 text-xs shadow-2xs"
+              className="rounded-xl border border-slate-200/85 dark:border-slate-800/85 bg-slate-50/75 dark:bg-slate-950/60 p-3.5 space-y-3 text-[13px] shadow-2xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-2">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -146,11 +146,11 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                       <ExternalLink className="w-3 h-3" aria-hidden="true" />
                     </a>
                   ) : nominee.gender === 'female' ? (
-                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       {t('femaleExempt')}
                     </span>
                   ) : (
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
                       {t('notProvided')}
                     </span>
                   )}
@@ -159,7 +159,7 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                 {(nominee.identityFrontUrl || nominee.identityBackUrl) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                     <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 p-2 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                         {t('identityFront')}
                       </span>
                       {hasIdFront ? (
@@ -167,7 +167,7 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                           href={nominee.identityFrontUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0"
                         >
                           <img
                             src={nominee.identityFrontUrl}
@@ -182,14 +182,14 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
                         </a>
                       ) : (
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
                           {t('notProvided')}
                         </span>
                       )}
                     </div>
 
                     <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 p-2 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                         {t('identityBack')}
                       </span>
                       {hasIdBack ? (
@@ -197,7 +197,7 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                           href={nominee.identityBackUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0"
                         >
                           <img
                             src={nominee.identityBackUrl}
@@ -212,7 +212,7 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
                         </a>
                       ) : (
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
                           {isBirthReg ? t('backOptionalBirthReg') : t('notProvided')}
                         </span>
                       )}

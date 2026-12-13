@@ -20,14 +20,14 @@ export default function AppLoading() {
       <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
         {tCommon('brandName')}
       </h1>
-      <p className="mt-1 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300">
+      <p className="mt-1 text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
         {tCommon('loadingHeroSubtitle')}
       </p>
 
       <div className="mt-4 w-36 leading-none">
         <Skeleton height={4} borderRadius={999} />
       </div>
-      <p className="mt-2.5 text-[11px] font-medium text-emerald-700 dark:text-[#00ED64]">
+      <p className="mt-2.5 text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-[#00ED64]">
         {tCommon('loadingWorkspace')}
       </p>
     </div>

@@ -409,7 +409,7 @@ export function MemberRegistrySection({
                             {formatDateTime(req.requestedAt)}
                           </span>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                           {formatProfileChangeEntries(req.requestedChanges).map((item) => (
                             <div key={item.key}>
                               <span className="font-mono text-slate-500 dark:text-slate-400">{item.label}:</span>{' '}
@@ -514,7 +514,7 @@ export function MemberRegistrySection({
               </button>
             </div>
 
-            <div className="p-4 sm:p-6 space-y-5 text-xs">
+            <div className="p-4 sm:p-6 space-y-5 text-[13px]">
               {(() => {
                 const reg = inspectingMember.registrationDetails;
                 const act = inspectingMember.activationCredentials;
@@ -528,13 +528,13 @@ export function MemberRegistrySection({
                             <Mail className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{t('phoneSupportHeading')}</span>
                           </div>
-                          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                             {t('issuedAt', { date: formatDateTime(act.issuedAt) })}
                           </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
-                            <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            <div className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                               {t('detailOfficialId')}
                             </div>
                             <div className="font-mono font-bold text-sm text-emerald-700 dark:text-emerald-400 mt-0.5">
@@ -547,7 +547,7 @@ export function MemberRegistrySection({
                               aria-hidden="true"
                             />
                             <div className="min-w-0">
-                              <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                              <div className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 {t('detailOtp')}
                               </div>
                               <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mt-0.5">
@@ -591,12 +591,12 @@ export function MemberRegistrySection({
                               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                               <span>{t('agreementPaper')}</span>
                             </span>
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                            <span className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                               {t('encryptedJsonBadge')}
                             </span>
                           </div>
                           {reg ? (
-                            <div className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                            <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
                               {reg.digitalAgreement ? (
                                 <>
                                   <div>
@@ -619,7 +619,7 @@ export function MemberRegistrySection({
                                       </span>
                                     </div>
                                   )}
-                                  <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                  <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
                                     SHA-256: {reg.digitalAgreement.sha256Hash.slice(0, 16).toUpperCase()}…
                                   </div>
                                 </>
@@ -657,7 +657,7 @@ export function MemberRegistrySection({
                               href={reg.agreementPhotoUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="w-full py-1 text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:underline inline-flex items-center justify-center gap-1"
+                              className="w-full py-1 text-xs font-medium text-slate-600 dark:text-slate-400 hover:underline inline-flex items-center justify-center gap-1"
                             >
                               <FileText className="w-3 h-3" aria-hidden="true" />
                               <span>
@@ -803,7 +803,7 @@ export function MemberRegistrySection({
                             <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                               <div>{reg.fatherName}</div>
                               {reg.fatherNameBn && (
-                                <div className="text-[11px] font-normal text-slate-600 dark:text-slate-300">
+                                <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
                                   {reg.fatherNameBn}
                                 </div>
                               )}
@@ -816,7 +816,7 @@ export function MemberRegistrySection({
                             <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                               <div>{reg.motherName}</div>
                               {reg.motherNameBn && (
-                                <div className="text-[11px] font-normal text-slate-600 dark:text-slate-300">
+                                <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
                                   {reg.motherNameBn}
                                 </div>
                               )}
@@ -857,7 +857,7 @@ export function MemberRegistrySection({
                             <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                               {reg.spouseName && <div>{reg.spouseName}</div>}
                               {reg.spouseNameBn && (
-                                <div className="text-[11px] font-normal text-slate-600 dark:text-slate-300">
+                                <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
                                   {reg.spouseNameBn}
                                 </div>
                               )}
@@ -888,7 +888,7 @@ export function MemberRegistrySection({
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               <div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {t('bankName')}
                                 </div>
                                 <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
@@ -896,7 +896,7 @@ export function MemberRegistrySection({
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {t('branchName')}
                                 </div>
                                 <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
@@ -904,7 +904,7 @@ export function MemberRegistrySection({
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {t('accountName')}
                                 </div>
                                 <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
@@ -912,7 +912,7 @@ export function MemberRegistrySection({
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {t('accountNo')}
                                 </div>
                                 <div className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-white break-all">
@@ -931,7 +931,7 @@ export function MemberRegistrySection({
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
                               {reg.socialMedia.whatsapp && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 font-mono text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 font-mono text-xs font-medium text-emerald-800 dark:text-emerald-300">
                                   {t('whatsapp')}: {reg.socialMedia.whatsapp}
                                 </span>
                               )}
@@ -940,7 +940,7 @@ export function MemberRegistrySection({
                                   href={reg.socialMedia.facebook}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
                                 >
                                   <span>{t('facebook')}</span>
                                   <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -951,7 +951,7 @@ export function MemberRegistrySection({
                                   href={reg.socialMedia.linkedin}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] font-medium text-sky-700 dark:text-sky-400 hover:underline"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline"
                                 >
                                   <span>{t('linkedin')}</span>
                                   <ExternalLink className="w-3 h-3" aria-hidden="true" />

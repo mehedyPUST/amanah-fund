@@ -82,7 +82,7 @@ export function Hero({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-stretch">
           <div className="lg:col-span-7 flex flex-col justify-between gap-5 sm:gap-6 py-0.5 sm:py-1">
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium animate__animated animate__fadeInDown animate__faster">
+              <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-500 dark:text-slate-400 font-medium animate__animated animate__fadeInDown animate__faster">
                 <span className="font-semibold text-emerald-700 dark:text-[#00ED64]">
                   {tHero('kickerTreasury')}
                 </span>
@@ -165,7 +165,7 @@ export function Hero({
                   <div className="text-sm font-semibold text-slate-900 dark:text-white">
                     {tHero('fallbackTitle')}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="text-[13px] text-slate-500 dark:text-slate-400">
                     {tHero('fallbackSubtitle')}
                   </div>
                 </div>
@@ -179,7 +179,7 @@ export function Hero({
                     className="w-full h-full object-cover object-center"
                   />
                   <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-emerald-950/90 via-emerald-950/45 to-transparent flex items-end justify-between gap-3">
-                    <div className="text-xs text-white/95 font-medium leading-snug">
+                    <div className="text-[13px] text-white/95 font-medium leading-snug">
                       {tHero('bannerCaption')}
                     </div>
                   </div>
@@ -208,11 +208,11 @@ export function Hero({
               delay={0.03 * idx}
               className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-2 sm:gap-3 transition-all duration-200"
             >
-              <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-between gap-1.5 text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">
                 <span className={`font-semibold truncate ${kickerColorClass}`}>
                   {metric.kicker}
                 </span>
-                <span className="font-mono text-[10px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+                <span className="font-mono text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
                   {metric.meta}
                 </span>
               </div>
@@ -220,7 +220,7 @@ export function Hero({
                 <div className="font-display font-mono text-lg sm:text-[26px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-white leading-tight">
                   {metric.value}
                 </div>
-                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-snug sm:leading-relaxed">
+                <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 leading-snug sm:leading-relaxed">
                   {metric.sublabel}
                 </p>
               </div>
@@ -257,7 +257,7 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
                 <div className="text-sm font-semibold text-slate-900 dark:text-white">
                   {tLife('fallbackTitle')}
                 </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">
+                <div className="text-[13px] text-slate-500 dark:text-slate-400">
                   {tLife('fallbackSubtitle')}
                 </div>
               </div>
@@ -271,7 +271,7 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
                   className="w-full h-full object-cover object-center"
                 />
                 <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-emerald-950/88 via-emerald-950/42 to-transparent">
-                  <span className="text-xs font-medium text-white/95">
+                  <span className="text-[13px] font-medium text-white/95">
                     {tLife('caption')}
                   </span>
                 </div>
@@ -282,7 +282,7 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
 
         <div className="lg:col-span-7 flex flex-col justify-between gap-6">
           <div className="space-y-1.5 animate__animated animate__fadeInUp animate__faster">
-            <div className="text-xs font-semibold text-teal-700 dark:text-teal-300">
+            <div className="text-[13px] font-semibold text-teal-700 dark:text-teal-300">
               {tLife('eyebrow')}
             </div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
@@ -292,25 +292,25 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 border-t border-slate-200/80 dark:border-[#163948]">
             <div className="space-y-2 animate__animated animate__fadeInUp amanah-stagger-1">
-              <div className="font-mono text-xs font-semibold text-emerald-700 dark:text-[#00ED64]">
+              <div className="font-mono text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
                 {tLife('stage1Index')}
               </div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {tLife('stage1Title')}
               </h3>
-              <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+              <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
                 {tLife('stage1Body')}
               </p>
             </div>
 
             <div className="space-y-2 sm:border-l sm:border-slate-200/80 sm:dark:border-[#163948] sm:pl-6 animate__animated animate__fadeInUp amanah-stagger-2">
-              <div className="font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">
+              <div className="font-mono text-[13px] font-semibold text-blue-700 dark:text-blue-400">
                 {tLife('stage2Index')}
               </div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {tLife('stage2Title')}
               </h3>
-              <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+              <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
                 {tLife('stage2Body')}
               </p>
             </div>

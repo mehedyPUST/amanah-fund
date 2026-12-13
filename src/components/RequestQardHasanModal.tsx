@@ -129,7 +129,7 @@ export function RequestQardHasanModal({
           >
             <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/60 flex items-start justify-between gap-4 shrink-0">
               <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   <span className="inline-flex items-center gap-1">
                     <Lock className="w-3 h-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                     <span>{t('aesEncrypted')}</span>
@@ -165,20 +165,20 @@ export function RequestQardHasanModal({
             </div>
 
             <div className="px-5 sm:px-6 py-5 overflow-y-auto space-y-4">
-              <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+              <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-[13px]">
                 <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     {t('availableLiquidPool')}
                   </div>
-                  <div className="mt-0.5 font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                  <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                     {formatMoney(availableLiquidity, ccy)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     {t('annualQuotaStanding')}
                   </div>
-                  <div className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
+                  <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                     {effectiveEligibility ? (
                       t('usedRatio', {
                         used: effectiveEligibility.loansUsedThisYear,

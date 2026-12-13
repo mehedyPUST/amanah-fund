@@ -328,7 +328,7 @@ export function ContributionGoalTracker({
               )}
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed text-justify">
+            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed text-justify">
               {currentMonthSummary.state === 'paid' &&
                 t('verifiedStatusDesc', {
                   paid: formatMoney(currentMonthSummary.approvedAmount, ccy),
@@ -358,7 +358,7 @@ export function ContributionGoalTracker({
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <div className="text-right font-mono tabular-nums">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('monthlyTargetLabel')}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">{t('monthlyTargetLabel')}</div>
             <div className="text-sm font-bold text-slate-900 dark:text-white">
               {formatMoney(monthlyBaseTarget, ccy)}
             </div>
@@ -385,33 +385,33 @@ export function ContributionGoalTracker({
       {/* 4-Column Annual Goal Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
         <div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="text-[13px] text-slate-500 dark:text-slate-400">
             {t('verifiedSavedYear', { year: selectedYear })}
           </div>
           <div className="mt-1 text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
             {formatMoney(trackerData.approvedTotal, ccy)}
           </div>
-          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
             {t('targetsMetCount', { count: trackerData.monthsMetCount })}
           </div>
         </div>
 
         <div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{t('yearlySavingsGoal')}</div>
+          <div className="text-[13px] text-slate-500 dark:text-slate-400">{t('yearlySavingsGoal')}</div>
           <div className="mt-1 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatMoney(yearlyGoal, ccy)}
           </div>
-          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
             {t('verifiedCompletePct', { pct: trackerData.approvedPct })}
           </div>
         </div>
 
         <div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{t('pendingReview')}</div>
+          <div className="text-[13px] text-slate-500 dark:text-slate-400">{t('pendingReview')}</div>
           <div className="mt-1 text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
             {formatMoney(trackerData.pendingTotal, ccy)}
           </div>
-          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
             {trackerData.pendingTotal > 0
               ? t('awaitingManagerPct', { pct: trackerData.pendingPct })
               : t('noPendingSubmissions')}
@@ -419,7 +419,7 @@ export function ContributionGoalTracker({
         </div>
 
         <div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="text-[13px] text-slate-500 dark:text-slate-400">
             {trackerData.surplusAmount > 0 ? t('goalExceededBy') : t('remainingToGoal')}
           </div>
           <div className="mt-1 text-lg font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
@@ -427,7 +427,7 @@ export function ContributionGoalTracker({
               ? `+${formatMoney(trackerData.surplusAmount, ccy)}`
               : formatMoney(trackerData.remainingToGoal, ccy)}
           </div>
-          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
             {trackerData.elapsedMonths > 0
               ? trackerData.paceDelta >= 0
                 ? t('aheadPace', {
@@ -497,7 +497,7 @@ export function ContributionGoalTracker({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600 shrink-0" aria-hidden="true" />
@@ -530,11 +530,11 @@ export function ContributionGoalTracker({
       {/* 12-Month Breakdown Progress Grid */}
       <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+          <h4 className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
             {t('monthlyBreakdown', { amount: formatMoney(Math.round(monthlyPaceTarget), ccy) })}
           </h4>
           {onSubmitContribution && (
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               {t('selectOpenMonthHint')}
             </span>
           )}
@@ -584,7 +584,7 @@ export function ContributionGoalTracker({
                     {monthLabels[month.index] || month.label}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                    className={`inline-flex items-center gap-1 text-xs font-medium ${
                       isVerifiedComplete
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : hasPending
@@ -620,7 +620,7 @@ export function ContributionGoalTracker({
                   )}
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                <div className="flex items-center justify-between text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                   <span className="text-slate-800 dark:text-slate-200 font-medium">
                     {formatMoney(month.approvedAmount + month.pendingAmount, ccy)}
                   </span>
@@ -667,23 +667,23 @@ export function ContributionGoalTracker({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <History className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
-            <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <h4 className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
               {t('yourPaymentHistory', { count: personalPaymentHistory.length })}
             </h4>
           </div>
-          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+          <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
             {t('chronologicalRecord', { code: user.memberCode })}
           </span>
         </div>
 
         {personalPaymentHistory.length === 0 ? (
-          <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 text-center">
+          <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-[13px] text-slate-500 dark:text-slate-400 text-center">
             {t('noHistoryYet')}
           </div>
         ) : (
           <div className="overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 rounded-xl max-h-64 overflow-y-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 bg-slate-50/95 dark:bg-slate-950/90 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <table className="w-full text-left border-collapse text-[13px]">
+              <thead className="sticky top-0 bg-slate-50/95 dark:bg-slate-950/90 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="py-2.5 px-3">{t('colBillingMonth')}</th>
                   <th className="py-2.5 px-3">{t('colSubmitted')}</th>
@@ -702,7 +702,7 @@ export function ContributionGoalTracker({
                     <td className="py-2.5 px-3 font-mono font-medium text-slate-900 dark:text-white whitespace-nowrap">
                       {formatBillingMonth(item.billingMonth)}
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    <td className="py-2.5 px-3 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       {formatDateTime(item.submittedAt)}
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
@@ -722,7 +722,7 @@ export function ContributionGoalTracker({
                     <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
                       {formatMoney(item.amount, ccy)}
                     </td>
-                    <td className="py-2.5 px-3 text-[11px] text-slate-500 dark:text-slate-400 max-w-xs truncate">
+                    <td className="py-2.5 px-3 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">
                       {item.reviewNote
                         ? item.reviewNote
                         : item.reviewerName

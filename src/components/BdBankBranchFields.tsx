@@ -133,7 +133,7 @@ export function BdBankBranchFields({
       <div>
         <label
           htmlFor={`${idPrefix}-bank-name`}
-          className={`block text-xs font-medium text-slate-700 dark:text-slate-300 ${
+          className={`block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 ${
             compact ? 'mb-1' : 'mb-1.5'
           }`}
         >
@@ -176,7 +176,7 @@ export function BdBankBranchFields({
                 className={bankHasBn ? invalidControlClass : normalControlClass}
               />
               {bankHasBn && (
-                <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                   {t('errEnglishOnlyHint')}
                 </p>
               )}
@@ -188,7 +188,7 @@ export function BdBankBranchFields({
       <div>
         <label
           htmlFor={`${idPrefix}-branch-name`}
-          className={`block text-xs font-medium text-slate-700 dark:text-slate-300 ${
+          className={`block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 ${
             compact ? 'mb-1' : 'mb-1.5'
           }`}
         >
@@ -207,7 +207,7 @@ export function BdBankBranchFields({
               className={branchHasBn ? invalidControlClass : normalControlClass}
             />
             {branchHasBn && (
-              <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                 {t('errEnglishOnlyHint')}
               </p>
             )}
@@ -247,7 +247,7 @@ export function BdBankBranchFields({
                   className={branchHasBn ? invalidControlClass : normalControlClass}
                 />
                 {branchHasBn && (
-                  <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                  <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                     {t('errEnglishOnlyHint')}
                   </p>
                 )}

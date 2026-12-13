@@ -281,7 +281,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-slate-200/75 dark:border-[#163948]">
         <div className="max-w-2xl space-y-1.5 animate__animated animate__fadeInUp animate__faster">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-[#00ED64]">
+          <div className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
             <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{tFaq('eyebrow')}</span>
           </div>
@@ -295,7 +295,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
           >
             {tFaq('heading')}
           </HeadingTag>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+          <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
             {tFaq('subheading')}
           </p>
         </div>
@@ -305,7 +305,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
             <button
               type="button"
               onClick={openCreateComposer}
-              className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{tFaq('addFaq')}</span>
@@ -315,7 +315,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
             type="button"
             onClick={toggleExpandAll}
             disabled={loading || filteredItems.length === 0}
-            className="px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 shadow-2xs transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 hover:bg-slate-50 dark:hover:bg-slate-800 text-[13px] font-medium text-slate-700 dark:text-slate-300 shadow-2xs transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
           >
             {allVisibleExpanded ? tFaq('collapseAll') : tFaq('expandAll')}
           </button>
@@ -335,10 +335,10 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
           >
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   {editingFaq ? tFaq('editTitle') : tFaq('addTitle')}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-[13px] text-slate-500 dark:text-slate-400">
                   {tFaq('editorDesc')}
                 </p>
               </div>
@@ -354,7 +354,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
             </div>
 
             {formError && (
-              <div className="rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+              <div className="rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-[13px] text-rose-700 dark:text-rose-300">
                 {formError}
               </div>
             )}
@@ -363,7 +363,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
               <div>
                 <label
                   htmlFor="faq-editor-category"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
                 >
                   {tFaq('topicCategory')}
                 </label>
@@ -371,7 +371,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                   id="faq-editor-category"
                   value={categoryInput}
                   onChange={(e) => setCategoryInput(e.target.value as FaqCategory)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                 >
                   {FAQ_CATEGORIES.filter((c) => c.key !== 'all').map((cat) => (
                     <option key={cat.key} value={cat.key}>
@@ -384,7 +384,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
               <div>
                 <label
                   htmlFor="faq-editor-ref"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
                 >
                   {tFaq('policyRef')}
                 </label>
@@ -395,7 +395,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                   value={articleRefInput}
                   onChange={(e) => setArticleRefInput(e.target.value)}
                   placeholder={tFaq('policyRefPlaceholder')}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
               </div>
             </div>
@@ -403,7 +403,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
             <div>
               <label
                 htmlFor="faq-editor-question"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 {tFaq('question')}
               </label>
@@ -422,7 +422,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
             <div>
               <label
                 htmlFor="faq-editor-answer"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 {tFaq('answer')}
               </label>
@@ -443,14 +443,14 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                 type="button"
                 onClick={closeComposer}
                 disabled={submitting}
-                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 {tCommon('cancel')}
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium shadow-xs cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13px] font-medium shadow-xs cursor-pointer disabled:opacity-50"
               >
                 {submitting ? tCommon('saving') : editingFaq ? tCommon('saveChanges') : tFaq('publishFaq')}
               </button>
@@ -475,7 +475,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveCategory(cat.key)}
-                className={`relative px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`relative px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                   selected
                     ? 'text-slate-900 dark:text-white'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -497,7 +497,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
 
         <div className="relative w-full lg:w-72 shrink-0">
           <Search
-            className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
           />
           <input
@@ -506,7 +506,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={tFaq('searchPlaceholder')}
             aria-label={tFaq('searchAria')}
-            className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/75 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500"
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/75 text-[13px] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500"
           />
         </div>
       </div>
@@ -599,7 +599,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                     className="flex-1 min-w-0 text-left flex items-start justify-between gap-3 cursor-pointer"
                   >
                     <div className="space-y-1.5 min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
                         <span className="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                           {itemNumber}
                         </span>
@@ -613,7 +613,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                           </>
                         )}
                       </div>
-                      <h3 className="text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-white leading-snug">
+                      <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white leading-snug">
                         {item.question}
                       </h3>
                     </div>
@@ -667,7 +667,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                       className="overflow-hidden"
                     >
                       <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 dark:border-slate-800/80">
-                        <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed text-justify whitespace-pre-line">
+                        <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed text-justify whitespace-pre-line">
                           {item.answer}
                         </p>
                       </div>
@@ -682,19 +682,19 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
 
       {/* Footer CTA Row */}
       <div className="pt-4 border-t border-slate-200/75 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <p className="text-xs text-slate-600 dark:text-slate-400">
+        <p className="text-[13px] text-slate-600 dark:text-slate-400">
           {tFaq('footerNote')}
         </p>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <Link
             href="/rules"
-            className="px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
           >
             {tFaq('readFullCharter')}
           </Link>
           <Link
             href={user ? '/dashboard' : '/signup'}
-            className="group px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+            className="group px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
           >
             <span>{user ? tNav('dashboard') : tNav('joinAmanah')}</span>
             <ArrowRight

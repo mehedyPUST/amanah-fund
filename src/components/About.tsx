@@ -87,7 +87,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
           className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-slate-200/75 dark:border-slate-800"
         >
           <div className="max-w-3xl space-y-2">
-            <div className="text-xs font-semibold text-emerald-700 dark:text-[#00ED64]">
+            <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
               {t('eyebrow')}
             </div>
             <HeadingTag
@@ -100,7 +100,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
               {t('heading')}
             </HeadingTag>
           </div>
-          <span className="font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
+          <span className="font-mono text-[13px] text-slate-500 dark:text-slate-400 shrink-0">
             {t('safeguardsBadge')}
           </span>
         </motion.div>
@@ -121,14 +121,14 @@ export function About({ embedded = false }: { embedded?: boolean }) {
                   <div className={`w-9 h-9 rounded-xl shadow-2xs flex items-center justify-center ${pillar.iconBoxClass}`}>
                     <Icon className="w-4 h-4" aria-hidden="true" />
                   </div>
-                  <span className="font-mono text-xs font-semibold text-slate-400 dark:text-slate-500">
+                  <span className="font-mono text-[13px] font-semibold text-slate-400 dark:text-slate-500">
                     {pillar.index}
                   </span>
                 </div>
-                <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
+                <h3 className="text-base sm:text-[17px] font-semibold text-slate-900 dark:text-white">
                   {pillar.title}
                 </h3>
-                <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+                <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
                   {pillar.description}
                 </p>
               </MotionCard>

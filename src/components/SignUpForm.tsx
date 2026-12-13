@@ -335,8 +335,15 @@ export function SignUpForm() {
     isBdAddressComplete(presentAddressDetails) &&
       isBdAddressComplete(effectivePermanentAddressDetails)
   );
-  const primaryNomineeDraft = nominees[0];
   const section4Ready = Boolean(
+    nidFrontUrl &&
+      nidBackUrl &&
+      (gender === 'female' || photoUrl) &&
+      signatureUrl &&
+      agreedDigitalAgreement
+  );
+  const primaryNomineeDraft = nominees[0];
+  const section5Ready = Boolean(
     primaryNomineeDraft &&
       primaryNomineeDraft.name.trim() &&
       primaryNomineeDraft.dateOfBirth &&
@@ -350,13 +357,6 @@ export function SignUpForm() {
       (primaryNomineeDraft.gender === 'female' || primaryNomineeDraft.photoUrl) &&
       primaryNomineeDraft.identityFrontUrl &&
       (primaryNomineeDraft.identityDocType === 'birth_reg' || primaryNomineeDraft.identityBackUrl)
-  );
-  const section5Ready = Boolean(
-    nidFrontUrl &&
-      nidBackUrl &&
-      (gender === 'female' || photoUrl) &&
-      signatureUrl &&
-      agreedDigitalAgreement
   );
 
   useEffect(() => {
@@ -870,6 +870,10 @@ export function SignUpForm() {
       setError(t('errSignatureRequired'));
       return;
     }
+    if (!agreedDigitalAgreement) {
+      setError(t('errDigitalAgreementRequired'));
+      return;
+    }
 
     const primaryNominee = nominees[0];
     const preparedNominees: NomineeInfo[] = [];
@@ -944,10 +948,6 @@ export function SignUpForm() {
         address: n.address.trim(),
         photoUrl: n.gender === 'female' ? undefined : n.photoUrl || undefined,
       });
-    }
-    if (!agreedDigitalAgreement) {
-      setError(t('errDigitalAgreementRequired'));
-      return;
     }
 
     const cleanedSocial = {
@@ -1184,10 +1184,10 @@ export function SignUpForm() {
 
             <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/85 dark:bg-slate-950/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-0.5">
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   {t('charterBannerTitle')}
                 </p>
-                <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                <p className="text-[13px] text-slate-600 dark:text-slate-400 tabular-nums">
                   {t('charterBannerDesc')}
                 </p>
               </div>
@@ -1197,7 +1197,7 @@ export function SignUpForm() {
                   target="_blank"
                   rel="noopener noreferrer"
                   download={constitution.constitutionPdfName || 'cooperative-constitution.pdf'}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 transition-colors shrink-0 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 transition-colors shrink-0 whitespace-nowrap"
                 >
                   <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t('constitutionPdf')}</span>
@@ -1205,7 +1205,7 @@ export function SignUpForm() {
               ) : (
                 <Link
                   href="/rules"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 transition-colors shrink-0 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 transition-colors shrink-0 whitespace-nowrap"
                 >
                   <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t('rulesCharter')}</span>
@@ -1215,7 +1215,7 @@ export function SignUpForm() {
 
             {!successMessage && (
               <div className="pt-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
                   {t('sectionsOverviewLabel')}
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -1242,14 +1242,14 @@ export function SignUpForm() {
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        <div className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {step.num}
                         </div>
-                        <div className="text-xs font-semibold truncate">{step.label}</div>
+                        <div className="text-[13px] font-semibold truncate">{step.label}</div>
                       </div>
                       {step.ready && (
                         <CheckCircle2
-                          className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                          className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
                           aria-hidden="true"
                         />
                       )}
@@ -1327,7 +1327,7 @@ export function SignUpForm() {
                     className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
-                  <div className="space-y-0.5 text-xs">
+                  <div className="space-y-0.5 text-[13px]">
                     <p className="font-semibold text-emerald-900 dark:text-emerald-200">
                       {t('englishInputNoticeTitle')}
                     </p>
@@ -1340,10 +1340,10 @@ export function SignUpForm() {
 
               {isBootstrapSetup && (
                 <div className="p-4 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/85 dark:bg-emerald-950/40 space-y-1">
-                  <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                  <p className="text-[13px] font-semibold text-emerald-900 dark:text-emerald-200">
                     {t('bootstrapBannerTitle')}
                   </p>
-                  <p className="text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                  <p className="text-[13px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
                     {t('bootstrapBannerDesc')}
                   </p>
                 </div>
@@ -1356,7 +1356,7 @@ export function SignUpForm() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     role="alert"
-                    className="p-4 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/45 text-xs text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
+                    className="p-4 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/45 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
                   >
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{error}</span>
@@ -1375,10 +1375,10 @@ export function SignUpForm() {
                     <UserPlus className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec1')}
                     </h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                    <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-0.5">
                       {t('sec1Sub')}
                     </p>
                   </div>
@@ -1399,7 +1399,7 @@ export function SignUpForm() {
               <div className="p-5 sm:p-7">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('fullName')} <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -1415,14 +1415,14 @@ export function SignUpForm() {
                     }`}
                   />
                   {containsBanglaScript(name) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('fullNameBn')}
                   </label>
                   <input
@@ -1437,14 +1437,14 @@ export function SignUpForm() {
                     }`}
                   />
                   {containsLatinLetters(nameBn) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errBanglaOnlyHint')}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {tAuth('email')} <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -1460,7 +1460,7 @@ export function SignUpForm() {
                     }`}
                   />
                   {containsBanglaScript(email) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
                   )}
@@ -1469,7 +1469,7 @@ export function SignUpForm() {
                 <div>
                   <label
                     htmlFor="signup-mobile"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                   >
                     {t('mobile')} <span className="text-red-500">*</span>
                   </label>
@@ -1510,7 +1510,7 @@ export function SignUpForm() {
                           />
                         ) : (
                           <span
-                            className={`text-[11px] font-mono tabular-nums ${
+                            className={`text-xs font-mono tabular-nums ${
                               mobile.length === 11 &&
                               mobile.startsWith('01') &&
                               mobileCheckState?.status !== 'invalid'
@@ -1571,7 +1571,7 @@ export function SignUpForm() {
                                   ? ` (+88${mobileCheckState.normalizedMobile})`
                                   : ''}
                               </p>
-                              <p className="text-[11px] opacity-90">{t('mobileCheckListedDesc')}</p>
+                              <p className="text-xs opacity-90">{t('mobileCheckListedDesc')}</p>
                             </>
                           )}
                           {mobileCheckState.status === 'not_listed' && (
@@ -1582,7 +1582,7 @@ export function SignUpForm() {
                                   ? ` (+88${mobileCheckState.normalizedMobile})`
                                   : ''}
                               </p>
-                              <p className="text-[11px] opacity-90">{t('mobileCheckNotListedDesc')}</p>
+                              <p className="text-xs opacity-90">{t('mobileCheckNotListedDesc')}</p>
                             </>
                           )}
                           {mobileCheckState.status === 'must_start_01' && (
@@ -1605,7 +1605,7 @@ export function SignUpForm() {
                 <div>
                   <label
                     htmlFor="signup-password"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                   >
                     {t('passwordMin')} <span className="text-red-500">*</span>
                   </label>
@@ -1639,7 +1639,7 @@ export function SignUpForm() {
                 <div>
                   <label
                     htmlFor="signup-confirm-password"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                   >
                     {t('confirmPassword')} <span className="text-red-500">*</span>
                   </label>
@@ -1675,13 +1675,13 @@ export function SignUpForm() {
                     </button>
                   </div>
                   {passwordsMatch && (
-                    <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                    <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
                       <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span>{t('passwordsMatch')}</span>
                     </p>
                   )}
                   {passwordsMismatch && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400 inline-flex items-center gap-1">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400 inline-flex items-center gap-1">
                       <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span>{t('passwordsMismatch')}</span>
                     </p>
@@ -1738,7 +1738,7 @@ export function SignUpForm() {
                     })}
                   </div>
 
-                  <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-0.5 text-[11px]">
+                  <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-0.5 text-xs">
                     {[
                       { ok: passwordStrength.checks.minLength, label: t('ruleMin8') },
                       { ok: passwordStrength.checks.hasUppercase, label: t('ruleUpper') },
@@ -1767,7 +1767,7 @@ export function SignUpForm() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('fatherName')} <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -1783,14 +1783,14 @@ export function SignUpForm() {
                     }`}
                   />
                   {containsBanglaScript(fatherName) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('fatherNameBn')}
                   </label>
                   <input
@@ -1805,14 +1805,14 @@ export function SignUpForm() {
                     }`}
                   />
                   {containsLatinLetters(fatherNameBn) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errBanglaOnlyHint')}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('motherName')} <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -1828,14 +1828,14 @@ export function SignUpForm() {
                     }`}
                   />
                   {containsBanglaScript(motherName) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('motherNameBn')}
                   </label>
                   <input
@@ -1850,14 +1850,14 @@ export function SignUpForm() {
                     }`}
                   />
                   {containsLatinLetters(motherNameBn) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errBanglaOnlyHint')}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('dob')} <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -1870,7 +1870,7 @@ export function SignUpForm() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('gender')} <span className="text-red-500">*</span>
                   </label>
                   <select
@@ -1889,7 +1889,7 @@ export function SignUpForm() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('maritalStatus')} <span className="text-red-500">*</span>
                   </label>
                   <select
@@ -1914,7 +1914,7 @@ export function SignUpForm() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('nid')} <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -1930,7 +1930,7 @@ export function SignUpForm() {
                     }`}
                   />
                   {containsBanglaScript(nid) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
                   )}
@@ -1939,7 +1939,7 @@ export function SignUpForm() {
                 {maritalStatus && maritalStatus !== 'single' && (
                   <>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                      <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                         {t('spouseName')}{' '}
                         {maritalStatus === 'married' ? (
                           <span className="text-red-500">*</span>
@@ -1962,14 +1962,14 @@ export function SignUpForm() {
                         }`}
                       />
                       {containsBanglaScript(spouseName) && (
-                        <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                        <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                           {t('errEnglishOnlyHint')}
                         </p>
                       )}
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                      <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                         {t('spouseNameBn')}
                       </label>
                       <input
@@ -1984,7 +1984,7 @@ export function SignUpForm() {
                         }`}
                       />
                       {containsLatinLetters(spouseNameBn) && (
-                        <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                        <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                           {t('errBanglaOnlyHint')}
                         </p>
                       )}
@@ -2006,10 +2006,10 @@ export function SignUpForm() {
                     <Briefcase className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec2')}
                     </h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                    <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-0.5">
                       {t('sec2Sub')}
                     </p>
                   </div>
@@ -2030,7 +2030,7 @@ export function SignUpForm() {
               <div className="p-5 sm:p-7 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('referenceLabel')}{' '}
                     {isBootstrapSetup ? (
                       <span className="text-slate-500 dark:text-slate-400 font-normal">
@@ -2054,7 +2054,7 @@ export function SignUpForm() {
                     }`}
                   />
                   {containsBanglaScript(referenceMemberName) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
                   )}
@@ -2068,7 +2068,7 @@ export function SignUpForm() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('occupation')} <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -2084,14 +2084,14 @@ export function SignUpForm() {
                     }`}
                   />
                   {containsBanglaScript(occupation) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('company')} <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -2107,7 +2107,7 @@ export function SignUpForm() {
                     }`}
                   />
                   {containsBanglaScript(companyOrganization) && (
-                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
                   )}
@@ -2121,11 +2121,11 @@ export function SignUpForm() {
                     <Landmark className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div className="space-y-0.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1 text-xs font-bold text-slate-900 dark:text-slate-100">
+                    <div className="flex flex-wrap items-center gap-1 text-sm font-bold text-slate-900 dark:text-slate-100">
                       <span>{t('bankSectionTitle')}</span>
                       <span className="text-red-500">*</span>
                     </div>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
                       {t('bankSectionSub')}
                     </p>
                   </div>
@@ -2146,7 +2146,7 @@ export function SignUpForm() {
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <label
                         htmlFor="signup-account-name"
-                        className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                        className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
                       >
                         {t('accountNameLabel')} <span className="text-red-500">*</span>
                       </label>
@@ -2154,7 +2154,7 @@ export function SignUpForm() {
                         <button
                           type="button"
                           onClick={() => setAccountName(name.trim())}
-                          className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                          className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                         >
                           {t('sameAsFullName')}
                         </button>
@@ -2174,7 +2174,7 @@ export function SignUpForm() {
                       }`}
                     />
                     {containsBanglaScript(accountName) && (
-                      <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                         {t('errEnglishOnlyHint')}
                       </p>
                     )}
@@ -2183,7 +2183,7 @@ export function SignUpForm() {
                   <div>
                     <label
                       htmlFor="signup-account-no"
-                      className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                      className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                     >
                       {t('accountNoLabel')} <span className="text-red-500">*</span>
                     </label>
@@ -2201,7 +2201,7 @@ export function SignUpForm() {
                       }`}
                     />
                     {containsBanglaScript(accountNo) && (
-                      <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                         {t('errEnglishOnlyHint')}
                       </p>
                     )}
@@ -2223,13 +2223,13 @@ export function SignUpForm() {
                       aria-hidden="true"
                     />
                     <div className="space-y-0.5 min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-100">
                         <span>{t('socialToggleTitle')}</span>
                         <span className="font-normal text-slate-500 dark:text-slate-400">
                           {t('optional')}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         {t('socialToggleSub')}
                       </p>
                     </div>
@@ -2259,7 +2259,7 @@ export function SignUpForm() {
                           <div className="flex items-center justify-between gap-2 mb-1.5">
                             <label
                               htmlFor="signup-whatsapp"
-                              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
                             >
                               {t('whatsappLabel')}
                             </label>
@@ -2267,7 +2267,7 @@ export function SignUpForm() {
                               <button
                                 type="button"
                                 onClick={() => setWhatsapp(mobile.trim())}
-                                className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                               >
                                 {t('sameAsMobile')}
                               </button>
@@ -2286,7 +2286,7 @@ export function SignUpForm() {
                             }`}
                           />
                           {containsBanglaScript(whatsapp) && (
-                            <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                               {t('errEnglishOnlyHint')}
                             </p>
                           )}
@@ -2295,7 +2295,7 @@ export function SignUpForm() {
                         <div>
                           <label
                             htmlFor="signup-facebook"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                           >
                             {t('facebookLabel')}
                           </label>
@@ -2312,7 +2312,7 @@ export function SignUpForm() {
                             }`}
                           />
                           {containsBanglaScript(facebook) && (
-                            <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                               {t('errEnglishOnlyHint')}
                             </p>
                           )}
@@ -2321,7 +2321,7 @@ export function SignUpForm() {
                         <div>
                           <label
                             htmlFor="signup-linkedin"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                           >
                             {t('linkedinLabel')}
                           </label>
@@ -2338,7 +2338,7 @@ export function SignUpForm() {
                             }`}
                           />
                           {containsBanglaScript(linkedin) && (
-                            <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                               {t('errEnglishOnlyHint')}
                             </p>
                           )}
@@ -2362,10 +2362,10 @@ export function SignUpForm() {
                     <MapPin className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec3')}
                     </h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                    <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-0.5">
                       {t('sec3Sub')}
                     </p>
                   </div>
@@ -2399,7 +2399,7 @@ export function SignUpForm() {
                   onChange={setPermanentAddressDetails}
                   disabled={sameAsPresent}
                   headerRight={
-                    <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400 cursor-pointer">
+                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={sameAsPresent}
@@ -2420,7 +2420,7 @@ export function SignUpForm() {
               </div>
             </section>
 
-            {/* Section 4: Nominee Information */}
+            {/* Section 4: Identity Documents, Photo, Signature & Digital Membership Agreement */}
             <section
               id="signup-section-4"
               className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-[0_10px_30px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.5)] overflow-hidden"
@@ -2428,14 +2428,14 @@ export function SignUpForm() {
               <div className="px-5 sm:px-7 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/95 via-emerald-50/40 to-white dark:from-slate-950/85 dark:via-emerald-950/20 dark:to-slate-900/90 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
-                    <Users className="w-5 h-5" aria-hidden="true" />
+                    <FileCheck2 className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec4')}
                     </h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                      {t('sec4SingleSub')}
+                    <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-0.5">
+                      {t('sec4Sub')}
                     </p>
                   </div>
                 </div>
@@ -2453,625 +2453,14 @@ export function SignUpForm() {
                 </div>
               </div>
               <div className="p-5 sm:p-7">
-              <div className="space-y-4">
-                <AnimatePresence initial={false}>
-                  {nominees.slice(0, 1).map((nominee, idx) => (
-                    <motion.div
-                      key={nominee.id}
-                      layout
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                      className="p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/60 dark:ring-white/5 bg-slate-50/65 dark:bg-slate-950/55 space-y-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-3">
-                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                          {t('primaryNominee')}
-                        </span>
-                      </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                          {t('nomineeName')} <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={nominee.name}
-                          onChange={(e) => updateNomineeField(idx, 'name', e.target.value)}
-                          placeholder={t('fullNamePh')}
-                          className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                            containsBanglaScript(nominee.name)
-                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                          }`}
-                        />
-                        {containsBanglaScript(nominee.name) && (
-                          <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                            {t('errEnglishOnlyHint')}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                          {t('nomineeNameBn')}
-                        </label>
-                        <input
-                          type="text"
-                          value={nominee.nameBn}
-                          onChange={(e) => updateNomineeField(idx, 'nameBn', e.target.value)}
-                          placeholder={t('nomineeNameBnPh')}
-                          className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                            containsLatinLetters(nominee.nameBn)
-                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                          }`}
-                        />
-                        {containsLatinLetters(nominee.nameBn) && (
-                          <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                            {t('errBanglaOnlyHint')}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                          {t('dob')} <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          type="date"
-                          required
-                          value={nominee.dateOfBirth}
-                          onChange={(e) => updateNomineeField(idx, 'dateOfBirth', e.target.value)}
-                          className="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                          {t('gender')} <span className="text-red-500">*</span>
-                        </label>
-                        <select
-                          required
-                          value={nominee.gender}
-                          onChange={(e) =>
-                            updateNomineeField(idx, 'gender', e.target.value as '' | NomineeGender)
-                          }
-                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
-                        >
-                          <option value="">{t('selectGender')}</option>
-                          <option value="male">{t('male')}</option>
-                          <option value="female">{t('female')}</option>
-                          <option value="other">{t('other')}</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                          {t('occupation')} <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={nominee.occupation}
-                          onChange={(e) => updateNomineeField(idx, 'occupation', e.target.value)}
-                          placeholder={t('nomineeOccupationPh')}
-                          className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                            containsBanglaScript(nominee.occupation)
-                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                          }`}
-                        />
-                        {containsBanglaScript(nominee.occupation) && (
-                          <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                            {t('errEnglishOnlyHint')}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                          {t('relation')} <span className="text-red-500">*</span>
-                        </label>
-                        {(() => {
-                          const relationOptions = getLogicalRelationOptions(nominee.gender, gender);
-                          return (
-                            <div className="space-y-2">
-                              <select
-                                required
-                                disabled={!nominee.gender}
-                                value={nominee.relation}
-                                onChange={(e) =>
-                                  updateNomineeField(idx, 'relation', e.target.value)
-                                }
-                                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 disabled:opacity-60 disabled:cursor-not-allowed"
-                              >
-                                <option value="">
-                                  {nominee.gender
-                                    ? t('selectRelation')
-                                    : t('selectGenderFirst')}
-                                </option>
-                                {relationOptions.map((relKey) => (
-                                  <option key={relKey} value={relKey}>
-                                    {t(`nomineeRelations.${relKey}`)}
-                                  </option>
-                                ))}
-                                {nominee.gender && (
-                                  <option value={OTHER_RELATION_VALUE}>
-                                    {t('nomineeRelations.Other')}
-                                  </option>
-                                )}
-                              </select>
-                              {nominee.relation === OTHER_RELATION_VALUE && (
-                                <>
-                                  <input
-                                    type="text"
-                                    required
-                                    value={nominee.customRelation}
-                                    onChange={(e) =>
-                                      updateNomineeField(idx, 'customRelation', e.target.value)
-                                    }
-                                    placeholder={t('customRelationPh')}
-                                    className={`w-full px-3.5 py-2 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                                      containsBanglaScript(nominee.customRelation)
-                                        ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                        : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                                    }`}
-                                  />
-                                  {containsBanglaScript(nominee.customRelation) && (
-                                    <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                                      {t('errEnglishOnlyHint')}
-                                    </p>
-                                  )}
-                                </>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                          {t('nidBirthReg')} <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={nominee.nidOrBirthReg}
-                          onChange={(e) => updateNomineeField(idx, 'nidOrBirthReg', e.target.value)}
-                          placeholder={t('nidBirthRegPh')}
-                          className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                            containsBanglaScript(nominee.nidOrBirthReg)
-                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                          }`}
-                        />
-                        {containsBanglaScript(nominee.nidOrBirthReg) && (
-                          <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                            {t('errEnglishOnlyHint')}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                          {t('nomineeMobile')}{' '}
-                          <span className="text-slate-500 dark:text-slate-400 font-normal">
-                            {t('ifAvailable')}
-                          </span>
-                        </label>
-                        <input
-                          type="tel"
-                          value={nominee.mobile}
-                          onChange={(e) => updateNomineeField(idx, 'mobile', e.target.value)}
-                          placeholder={t('nomineeMobilePh')}
-                          className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                            containsBanglaScript(nominee.mobile)
-                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                          }`}
-                        />
-                        {containsBanglaScript(nominee.mobile) && (
-                          <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                            {t('errEnglishOnlyHint')}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                            {t('nomineeAddress')} <span className="text-red-500">*</span>
-                          </label>
-                          <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={nominee.sameAsApplicantPresent}
-                              onChange={(e) => {
-                                const checked = e.target.checked;
-                                setNominees((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx
-                                      ? {
-                                          ...item,
-                                          sameAsApplicantPresent: checked,
-                                          address: checked ? presentAddress : item.address,
-                                        }
-                                      : item
-                                  )
-                                );
-                              }}
-                              className="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600"
-                            />
-                            <span>{t('sameAsApplicantPresent')}</span>
-                          </label>
-                        </div>
-                        <textarea
-                          rows={2}
-                          required
-                          disabled={nominee.sameAsApplicantPresent}
-                          value={nominee.address}
-                          onChange={(e) => updateNomineeField(idx, 'address', e.target.value)}
-                          placeholder={t('nomineeAddressPh')}
-                          className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 disabled:opacity-70 ${
-                            containsBanglaScript(nominee.address)
-                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                          }`}
-                        />
-                        {containsBanglaScript(nominee.address) && (
-                          <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                            {t('errEnglishOnlyHint')}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Nominee Photo (Not required when female) */}
-                      <div className="p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-slate-900/75 backdrop-blur-sm space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
-                            {t('nomineePhoto')}{' '}
-                            {nominee.gender === 'female' ? (
-                              <span className="text-emerald-700 dark:text-emerald-400 font-normal">
-                                {t('notNeededFemale')}
-                              </span>
-                            ) : (
-                              <span className="text-red-500">*</span>
-                            )}
-                          </span>
-                          {nominee.photoUrl && nominee.gender !== 'female' && (
-                            <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
-                              <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>{t('uploaded')}</span>
-                            </span>
-                          )}
-                        </div>
-
-                        {nominee.gender === 'female' ? (
-                          <div className="py-3 px-3 rounded-xl border border-dashed border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 text-xs text-emerald-800 dark:text-emerald-300 text-center">
-                            {t('femalePhotoExempt')}
-                          </div>
-                        ) : nominee.photoUrl ? (
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={nominee.photoUrl}
-                              alt={`Nominee ${idx + 1} portrait`}
-                              referrerPolicy="no-referrer"
-                              className="w-14 h-14 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                            />
-                            <div className="flex flex-col gap-1">
-                              <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
-                                <span>
-                                  {nominee.photoUploading ? t('uploading') : t('replacePhoto')}
-                                </span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  disabled={nominee.photoUploading}
-                                  onChange={(e) => void handleNomineePhotoUpload(idx, e)}
-                                  className="sr-only"
-                                />
-                              </label>
-                              <button
-                                type="button"
-                                onClick={() => updateNomineeField(idx, 'photoUrl', '')}
-                                className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                              >
-                                {tCommon('remove')}
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <label className="flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
-                            {nominee.photoUploading ? (
-                              <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
-                            ) : (
-                              <ImagePlus className="w-4 h-4 text-slate-400" aria-hidden="true" />
-                            )}
-                            <span className="text-xs text-slate-600 dark:text-slate-400">
-                              {nominee.photoUploading
-                                ? t('uploadingToCloud')
-                                : t('chooseNomineePhoto')}
-                            </span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              disabled={nominee.photoUploading}
-                              onChange={(e) => void handleNomineePhotoUpload(idx, e)}
-                              className="sr-only"
-                            />
-                          </label>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Nominee Identity Document (NID Front & Back / Birth Registration, max 2 MB) */}
-                    <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/80 dark:bg-slate-900/75 space-y-3.5 min-w-0">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                        <div className="space-y-0.5 min-w-0">
-                          <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 block">
-                            {t('nomineeIdentityTitle')} <span className="text-red-500">*</span>
-                          </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                            {t('maxTwoMbHint')}
-                          </span>
-                        </div>
-
-                        <div
-                          role="group"
-                          aria-label={t('nomineeIdentityTypeLabel')}
-                          className="inline-grid grid-cols-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-950/70 p-0.5 shrink-0 max-w-full"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => updateNomineeField(idx, 'identityDocType', 'nid')}
-                            className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer truncate ${
-                              nominee.identityDocType === 'nid'
-                                ? 'bg-emerald-700 text-white shadow-xs'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            {t('docTypeNid')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => updateNomineeField(idx, 'identityDocType', 'birth_reg')}
-                            className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer truncate ${
-                              nominee.identityDocType === 'birth_reg'
-                                ? 'bg-emerald-700 text-white shadow-xs'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            {t('docTypeBirthReg')}
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Female Nominee Photo Blur Guidance */}
-                      <div
-                        className={`p-3 rounded-xl border flex items-start gap-2.5 text-xs ${
-                          nominee.gender === 'female'
-                            ? 'border-emerald-300/80 dark:border-emerald-800/80 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
-                            : 'border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300'
-                        }`}
-                      >
-                        <Info
-                          className={`w-4 h-4 shrink-0 mt-0.5 ${
-                            nominee.gender === 'female'
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-slate-500 dark:text-slate-400'
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <div className="space-y-0.5 min-w-0">
-                          <p className="font-semibold">{t('femaleNidBlurTitle')}</p>
-                          <p className="text-[11px] leading-relaxed opacity-90">
-                            {t('femaleNidBlurInstruction')}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {/* Nominee Identity Front Side (Required for both NID & Birth Reg) */}
-                        <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
-                              {nominee.identityDocType === 'birth_reg'
-                                ? t('birthRegFrontLabel')
-                                : t('nomineeIdentityFrontLabel')}{' '}
-                              <span className="text-red-500">*</span>
-                            </span>
-                            {nominee.identityFrontUrl && (
-                              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
-                                <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>{t('uploaded')}</span>
-                              </span>
-                            )}
-                          </div>
-
-                          {nominee.identityFrontUrl ? (
-                            <div className="flex items-center gap-3 min-w-0">
-                              <img
-                                src={nominee.identityFrontUrl}
-                                alt={`Nominee ${idx + 1} identity front`}
-                                referrerPolicy="no-referrer"
-                                className="w-20 h-14 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0"
-                              />
-                              <div className="flex flex-col gap-1 min-w-0">
-                                <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
-                                  <span>
-                                    {nominee.identityFrontUploading ? t('uploading') : t('replaceDoc')}
-                                  </span>
-                                  <input
-                                    type="file"
-                                    accept="image/png,image/jpeg,image/webp"
-                                    disabled={nominee.identityFrontUploading}
-                                    onChange={(e) => void handleNomineeIdentityUpload(idx, 'front', e)}
-                                    className="sr-only"
-                                  />
-                                </label>
-                                <button
-                                  type="button"
-                                  onClick={() => updateNomineeField(idx, 'identityFrontUrl', '')}
-                                  className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                                >
-                                  {tCommon('remove')}
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <label className="flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
-                              {nominee.identityFrontUploading ? (
-                                <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
-                              ) : (
-                                <ImagePlus className="w-4 h-4 text-slate-400" aria-hidden="true" />
-                              )}
-                              <span className="text-xs text-slate-600 dark:text-slate-400">
-                                {nominee.identityFrontUploading
-                                  ? t('uploadingToCloud')
-                                  : t('chooseDocFront')}
-                              </span>
-                              <input
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp"
-                                disabled={nominee.identityFrontUploading}
-                                onChange={(e) => void handleNomineeIdentityUpload(idx, 'front', e)}
-                                className="sr-only"
-                              />
-                            </label>
-                          )}
-                        </div>
-
-                        {/* Nominee Identity Back Side (Required for NID, Optional for Birth Reg) */}
-                        <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
-                              {nominee.identityDocType === 'birth_reg'
-                                ? t('birthRegBackLabel')
-                                : t('nomineeIdentityBackLabel')}{' '}
-                              {nominee.identityDocType === 'nid' ? (
-                                <span className="text-red-500">*</span>
-                              ) : (
-                                <span className="text-slate-500 dark:text-slate-400 font-normal">
-                                  {t('optionalForBirthReg')}
-                                </span>
-                              )}
-                            </span>
-                            {nominee.identityBackUrl && (
-                              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
-                                <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>{t('uploaded')}</span>
-                              </span>
-                            )}
-                          </div>
-
-                          {nominee.identityBackUrl ? (
-                            <div className="flex items-center gap-3 min-w-0">
-                              <img
-                                src={nominee.identityBackUrl}
-                                alt={`Nominee ${idx + 1} identity back`}
-                                referrerPolicy="no-referrer"
-                                className="w-20 h-14 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0"
-                              />
-                              <div className="flex flex-col gap-1 min-w-0">
-                                <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
-                                  <span>
-                                    {nominee.identityBackUploading ? t('uploading') : t('replaceDoc')}
-                                  </span>
-                                  <input
-                                    type="file"
-                                    accept="image/png,image/jpeg,image/webp"
-                                    disabled={nominee.identityBackUploading}
-                                    onChange={(e) => void handleNomineeIdentityUpload(idx, 'back', e)}
-                                    className="sr-only"
-                                  />
-                                </label>
-                                <button
-                                  type="button"
-                                  onClick={() => updateNomineeField(idx, 'identityBackUrl', '')}
-                                  className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                                >
-                                  {tCommon('remove')}
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <label className="flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
-                              {nominee.identityBackUploading ? (
-                                <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
-                              ) : (
-                                <ImagePlus className="w-4 h-4 text-slate-400" aria-hidden="true" />
-                              )}
-                              <span className="text-xs text-slate-600 dark:text-slate-400">
-                                {nominee.identityBackUploading
-                                  ? t('uploadingToCloud')
-                                  : t('chooseDocBack')}
-                              </span>
-                              <input
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp"
-                                disabled={nominee.identityBackUploading}
-                                onChange={(e) => void handleNomineeIdentityUpload(idx, 'back', e)}
-                                className="sr-only"
-                              />
-                            </label>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </div>
-              </div>
-            </section>
-
-            {/* Section 5: Identity Documents, Photo, Signature & Digital Membership Agreement */}
-            <section
-              id="signup-section-5"
-              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-[0_10px_30px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.5)] overflow-hidden"
-            >
-              <div className="px-5 sm:px-7 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/95 via-emerald-50/40 to-white dark:from-slate-950/85 dark:via-emerald-950/20 dark:to-slate-900/90 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
-                    <FileCheck2 className="w-5 h-5" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
-                      {t('sec5')}
-                    </h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                      {t('sec5Sub')}
-                    </p>
-                  </div>
-                </div>
-                <div className="shrink-0">
-                  {section5Ready ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">{t('stepCompleted')}</span>
-                    </span>
-                  ) : (
-                    <span className="text-xs font-mono font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
-                      05 / 05
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="p-5 sm:p-7">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Applicant NID Front & Back Side Scans (Mandatory, Max 2 MB each) */}
                 <div className="sm:col-span-2 p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-slate-50/75 dark:bg-slate-950/60 space-y-3.5 min-w-0">
                   <div className="space-y-0.5">
-                    <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                       {t('applicantNidSectionTitle')} <span className="text-red-500">*</span>
                     </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       {t('applicantNidSectionHint')}
                     </p>
                   </div>
@@ -3084,7 +2473,7 @@ export function SignUpForm() {
                           {t('nidFrontLabel')} <span className="text-red-500">*</span>
                         </span>
                         {nidFrontUrl && (
-                          <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
+                          <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
                             <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{t('uploaded')}</span>
                           </span>
@@ -3129,7 +2518,7 @@ export function SignUpForm() {
                           <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                             {nidFrontUploading ? t('uploadingToCloud') : t('chooseNidFront')}
                           </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
                             {t('maxTwoMbHint')}
                           </span>
                           <input
@@ -3150,7 +2539,7 @@ export function SignUpForm() {
                           {t('nidBackLabel')} <span className="text-red-500">*</span>
                         </span>
                         {nidBackUrl && (
-                          <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
+                          <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
                             <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{t('uploaded')}</span>
                           </span>
@@ -3195,7 +2584,7 @@ export function SignUpForm() {
                           <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                             {nidBackUploading ? t('uploadingToCloud') : t('chooseNidBack')}
                           </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
                             {t('maxTwoMbHint')}
                           </span>
                           <input
@@ -3225,7 +2614,7 @@ export function SignUpForm() {
                       )}
                     </span>
                     {photoUrl && gender !== 'female' && (
-                      <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                      <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
                         <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{t('uploaded')}</span>
                       </span>
@@ -3283,7 +2672,7 @@ export function SignUpForm() {
                       {t('signatureLabel')} <span className="text-red-500">*</span>
                     </span>
                     {signatureUrl && (
-                      <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                      <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
                         <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{t('signatureVerifiedBadge')}</span>
                       </span>
@@ -3379,7 +2768,7 @@ export function SignUpForm() {
                     </div>
                   ) : (
                     <label className="flex flex-col sm:flex-row items-center justify-center gap-3 py-4 px-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center sm:text-left transition-colors">
-                      <div className="w-[150px] h-[40px] rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 flex items-center justify-center gap-1.5 text-[10px] font-mono text-slate-400 shrink-0">
+                      <div className="w-[150px] h-[40px] rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 flex items-center justify-center gap-1.5 text-xs font-mono text-slate-400 shrink-0">
                         {signatureUploading ? (
                           <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
                         ) : (
@@ -3389,7 +2778,7 @@ export function SignUpForm() {
                           </>
                         )}
                       </div>
-                      <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      <span className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
                         {signatureUploading ? t('uploadingToCloud') : t('chooseSignature')}
                       </span>
                       <input
@@ -3411,10 +2800,10 @@ export function SignUpForm() {
                       aria-hidden="true"
                     />
                     <div className="space-y-1">
-                      <h3 className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                      <h3 className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
                         {t('digitalAgreementTitle')}
                       </h3>
-                      <p className="text-xs text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
+                      <p className="text-[13px] text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
                         {t('digitalAgreementDesc')}
                       </p>
                     </div>
@@ -3426,7 +2815,7 @@ export function SignUpForm() {
                       onChange={(e) => setAgreedDigitalAgreement(e.target.checked)}
                       className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-600/30 shrink-0 cursor-pointer"
                     />
-                    <span className="text-xs font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
+                    <span className="text-[13px] font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
                       {t('digitalAgreementCheckbox')} <span className="text-red-500">*</span>
                     </span>
                   </label>
@@ -3435,9 +2824,620 @@ export function SignUpForm() {
               </div>
             </section>
 
+            {/* Section 5: Nominee Information */}
+            <section
+              id="signup-section-5"
+              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-[0_10px_30px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.5)] overflow-hidden"
+            >
+              <div className="px-5 sm:px-7 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/95 via-emerald-50/40 to-white dark:from-slate-950/85 dark:via-emerald-950/20 dark:to-slate-900/90 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                    <Users className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+                      {t('sec5')}
+                    </h2>
+                    <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-0.5">
+                      {t('sec5SingleSub')}
+                    </p>
+                  </div>
+                </div>
+                <div className="shrink-0">
+                  {section5Ready ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                      <span className="hidden sm:inline">{t('stepCompleted')}</span>
+                    </span>
+                  ) : (
+                    <span className="text-xs font-mono font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
+                      05 / 05
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="p-5 sm:p-7">
+              <div className="space-y-4">
+                <AnimatePresence initial={false}>
+                  {nominees.slice(0, 1).map((nominee, idx) => (
+                    <motion.div
+                      key={nominee.id}
+                      layout
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      className="p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/60 dark:ring-white/5 bg-slate-50/65 dark:bg-slate-950/55 space-y-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-3">
+                        <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                          {t('primaryNominee')}
+                        </span>
+                      </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                          {t('nomineeName')} <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={nominee.name}
+                          onChange={(e) => updateNomineeField(idx, 'name', e.target.value)}
+                          placeholder={t('fullNamePh')}
+                          className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                            containsBanglaScript(nominee.name)
+                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                          }`}
+                        />
+                        {containsBanglaScript(nominee.name) && (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {t('errEnglishOnlyHint')}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                          {t('nomineeNameBn')}
+                        </label>
+                        <input
+                          type="text"
+                          value={nominee.nameBn}
+                          onChange={(e) => updateNomineeField(idx, 'nameBn', e.target.value)}
+                          placeholder={t('nomineeNameBnPh')}
+                          className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                            containsLatinLetters(nominee.nameBn)
+                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                          }`}
+                        />
+                        {containsLatinLetters(nominee.nameBn) && (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {t('errBanglaOnlyHint')}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                          {t('dob')} <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          value={nominee.dateOfBirth}
+                          onChange={(e) => updateNomineeField(idx, 'dateOfBirth', e.target.value)}
+                          className="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                          {t('gender')} <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          required
+                          value={nominee.gender}
+                          onChange={(e) =>
+                            updateNomineeField(idx, 'gender', e.target.value as '' | NomineeGender)
+                          }
+                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                        >
+                          <option value="">{t('selectGender')}</option>
+                          <option value="male">{t('male')}</option>
+                          <option value="female">{t('female')}</option>
+                          <option value="other">{t('other')}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                          {t('occupation')} <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={nominee.occupation}
+                          onChange={(e) => updateNomineeField(idx, 'occupation', e.target.value)}
+                          placeholder={t('nomineeOccupationPh')}
+                          className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                            containsBanglaScript(nominee.occupation)
+                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                          }`}
+                        />
+                        {containsBanglaScript(nominee.occupation) && (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {t('errEnglishOnlyHint')}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                          {t('relation')} <span className="text-red-500">*</span>
+                        </label>
+                        {(() => {
+                          const relationOptions = getLogicalRelationOptions(nominee.gender, gender);
+                          return (
+                            <div className="space-y-2">
+                              <select
+                                required
+                                disabled={!nominee.gender}
+                                value={nominee.relation}
+                                onChange={(e) =>
+                                  updateNomineeField(idx, 'relation', e.target.value)
+                                }
+                                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                              >
+                                <option value="">
+                                  {nominee.gender
+                                    ? t('selectRelation')
+                                    : t('selectGenderFirst')}
+                                </option>
+                                {relationOptions.map((relKey) => (
+                                  <option key={relKey} value={relKey}>
+                                    {t(`nomineeRelations.${relKey}`)}
+                                  </option>
+                                ))}
+                                {nominee.gender && (
+                                  <option value={OTHER_RELATION_VALUE}>
+                                    {t('nomineeRelations.Other')}
+                                  </option>
+                                )}
+                              </select>
+                              {nominee.relation === OTHER_RELATION_VALUE && (
+                                <>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={nominee.customRelation}
+                                    onChange={(e) =>
+                                      updateNomineeField(idx, 'customRelation', e.target.value)
+                                    }
+                                    placeholder={t('customRelationPh')}
+                                    className={`w-full px-3.5 py-2 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                                      containsBanglaScript(nominee.customRelation)
+                                        ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                                        : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                                    }`}
+                                  />
+                                  {containsBanglaScript(nominee.customRelation) && (
+                                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                                      {t('errEnglishOnlyHint')}
+                                    </p>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </div>
+
+                      <div>
+                        <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                          {t('nidBirthReg')} <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={nominee.nidOrBirthReg}
+                          onChange={(e) => updateNomineeField(idx, 'nidOrBirthReg', e.target.value)}
+                          placeholder={t('nidBirthRegPh')}
+                          className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                            containsBanglaScript(nominee.nidOrBirthReg)
+                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                          }`}
+                        />
+                        {containsBanglaScript(nominee.nidOrBirthReg) && (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {t('errEnglishOnlyHint')}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                          {t('nomineeMobile')}{' '}
+                          <span className="text-slate-500 dark:text-slate-400 font-normal">
+                            {t('ifAvailable')}
+                          </span>
+                        </label>
+                        <input
+                          type="tel"
+                          value={nominee.mobile}
+                          onChange={(e) => updateNomineeField(idx, 'mobile', e.target.value)}
+                          placeholder={t('nomineeMobilePh')}
+                          className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                            containsBanglaScript(nominee.mobile)
+                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                          }`}
+                        />
+                        {containsBanglaScript(nominee.mobile) && (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {t('errEnglishOnlyHint')}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                          <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
+                            {t('nomineeAddress')} <span className="text-red-500">*</span>
+                          </label>
+                          <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={nominee.sameAsApplicantPresent}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setNominees((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? {
+                                          ...item,
+                                          sameAsApplicantPresent: checked,
+                                          address: checked ? presentAddress : item.address,
+                                        }
+                                      : item
+                                  )
+                                );
+                              }}
+                              className="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600"
+                            />
+                            <span>{t('sameAsApplicantPresent')}</span>
+                          </label>
+                        </div>
+                        <textarea
+                          rows={2}
+                          required
+                          disabled={nominee.sameAsApplicantPresent}
+                          value={nominee.address}
+                          onChange={(e) => updateNomineeField(idx, 'address', e.target.value)}
+                          placeholder={t('nomineeAddressPh')}
+                          className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 disabled:opacity-70 ${
+                            containsBanglaScript(nominee.address)
+                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                          }`}
+                        />
+                        {containsBanglaScript(nominee.address) && (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {t('errEnglishOnlyHint')}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Nominee Photo (Not required when female) */}
+                      <div className="p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-slate-900/75 backdrop-blur-sm space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                            {t('nomineePhoto')}{' '}
+                            {nominee.gender === 'female' ? (
+                              <span className="text-emerald-700 dark:text-emerald-400 font-normal">
+                                {t('notNeededFemale')}
+                              </span>
+                            ) : (
+                              <span className="text-red-500">*</span>
+                            )}
+                          </span>
+                          {nominee.photoUrl && nominee.gender !== 'female' && (
+                            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                              <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{t('uploaded')}</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {nominee.gender === 'female' ? (
+                          <div className="py-3 px-3 rounded-xl border border-dashed border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 text-xs text-emerald-800 dark:text-emerald-300 text-center">
+                            {t('femalePhotoExempt')}
+                          </div>
+                        ) : nominee.photoUrl ? (
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={nominee.photoUrl}
+                              alt={`Nominee ${idx + 1} portrait`}
+                              referrerPolicy="no-referrer"
+                              className="w-14 h-14 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                            />
+                            <div className="flex flex-col gap-1">
+                              <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
+                                <span>
+                                  {nominee.photoUploading ? t('uploading') : t('replacePhoto')}
+                                </span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  disabled={nominee.photoUploading}
+                                  onChange={(e) => void handleNomineePhotoUpload(idx, e)}
+                                  className="sr-only"
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => updateNomineeField(idx, 'photoUrl', '')}
+                                className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                              >
+                                {tCommon('remove')}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <label className="flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
+                            {nominee.photoUploading ? (
+                              <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
+                            ) : (
+                              <ImagePlus className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                            )}
+                            <span className="text-xs text-slate-600 dark:text-slate-400">
+                              {nominee.photoUploading
+                                ? t('uploadingToCloud')
+                                : t('chooseNomineePhoto')}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              disabled={nominee.photoUploading}
+                              onChange={(e) => void handleNomineePhotoUpload(idx, e)}
+                              className="sr-only"
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Nominee Identity Document (NID Front & Back / Birth Registration, max 2 MB) */}
+                    <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/80 dark:bg-slate-900/75 space-y-3.5 min-w-0">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="space-y-0.5 min-w-0">
+                          <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 block">
+                            {t('nomineeIdentityTitle')} <span className="text-red-500">*</span>
+                          </span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                            {t('maxTwoMbHint')}
+                          </span>
+                        </div>
+
+                        <div
+                          role="group"
+                          aria-label={t('nomineeIdentityTypeLabel')}
+                          className="inline-grid grid-cols-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-950/70 p-0.5 shrink-0 max-w-full"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => updateNomineeField(idx, 'identityDocType', 'nid')}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer truncate ${
+                              nominee.identityDocType === 'nid'
+                                ? 'bg-emerald-700 text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {t('docTypeNid')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateNomineeField(idx, 'identityDocType', 'birth_reg')}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer truncate ${
+                              nominee.identityDocType === 'birth_reg'
+                                ? 'bg-emerald-700 text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {t('docTypeBirthReg')}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Female Nominee Photo Blur Guidance */}
+                      <div
+                        className={`p-3 rounded-xl border flex items-start gap-2.5 text-xs ${
+                          nominee.gender === 'female'
+                            ? 'border-emerald-300/80 dark:border-emerald-800/80 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
+                            : 'border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <Info
+                          className={`w-4 h-4 shrink-0 mt-0.5 ${
+                            nominee.gender === 'female'
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <div className="space-y-0.5 min-w-0">
+                          <p className="font-semibold">{t('femaleNidBlurTitle')}</p>
+                          <p className="text-xs leading-relaxed opacity-90">
+                            {t('femaleNidBlurInstruction')}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {/* Nominee Identity Front Side (Required for both NID & Birth Reg) */}
+                        <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                              {nominee.identityDocType === 'birth_reg'
+                                ? t('birthRegFrontLabel')
+                                : t('nomineeIdentityFrontLabel')}{' '}
+                              <span className="text-red-500">*</span>
+                            </span>
+                            {nominee.identityFrontUrl && (
+                              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
+                                <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{t('uploaded')}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {nominee.identityFrontUrl ? (
+                            <div className="flex items-center gap-3 min-w-0">
+                              <img
+                                src={nominee.identityFrontUrl}
+                                alt={`Nominee ${idx + 1} identity front`}
+                                referrerPolicy="no-referrer"
+                                className="w-20 h-14 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0"
+                              />
+                              <div className="flex flex-col gap-1 min-w-0">
+                                <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
+                                  <span>
+                                    {nominee.identityFrontUploading ? t('uploading') : t('replaceDoc')}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    disabled={nominee.identityFrontUploading}
+                                    onChange={(e) => void handleNomineeIdentityUpload(idx, 'front', e)}
+                                    className="sr-only"
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => updateNomineeField(idx, 'identityFrontUrl', '')}
+                                  className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                                >
+                                  {tCommon('remove')}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <label className="flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
+                              {nominee.identityFrontUploading ? (
+                                <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
+                              ) : (
+                                <ImagePlus className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                              )}
+                              <span className="text-xs text-slate-600 dark:text-slate-400">
+                                {nominee.identityFrontUploading
+                                  ? t('uploadingToCloud')
+                                  : t('chooseDocFront')}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                disabled={nominee.identityFrontUploading}
+                                onChange={(e) => void handleNomineeIdentityUpload(idx, 'front', e)}
+                                className="sr-only"
+                              />
+                            </label>
+                          )}
+                        </div>
+
+                        {/* Nominee Identity Back Side (Required for NID, Optional for Birth Reg) */}
+                        <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                              {nominee.identityDocType === 'birth_reg'
+                                ? t('birthRegBackLabel')
+                                : t('nomineeIdentityBackLabel')}{' '}
+                              {nominee.identityDocType === 'nid' ? (
+                                <span className="text-red-500">*</span>
+                              ) : (
+                                <span className="text-slate-500 dark:text-slate-400 font-normal">
+                                  {t('optionalForBirthReg')}
+                                </span>
+                              )}
+                            </span>
+                            {nominee.identityBackUrl && (
+                              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
+                                <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{t('uploaded')}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {nominee.identityBackUrl ? (
+                            <div className="flex items-center gap-3 min-w-0">
+                              <img
+                                src={nominee.identityBackUrl}
+                                alt={`Nominee ${idx + 1} identity back`}
+                                referrerPolicy="no-referrer"
+                                className="w-20 h-14 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0"
+                              />
+                              <div className="flex flex-col gap-1 min-w-0">
+                                <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
+                                  <span>
+                                    {nominee.identityBackUploading ? t('uploading') : t('replaceDoc')}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    disabled={nominee.identityBackUploading}
+                                    onChange={(e) => void handleNomineeIdentityUpload(idx, 'back', e)}
+                                    className="sr-only"
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => updateNomineeField(idx, 'identityBackUrl', '')}
+                                  className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                                >
+                                  {tCommon('remove')}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <label className="flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
+                              {nominee.identityBackUploading ? (
+                                <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
+                              ) : (
+                                <ImagePlus className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                              )}
+                              <span className="text-xs text-slate-600 dark:text-slate-400">
+                                {nominee.identityBackUploading
+                                  ? t('uploadingToCloud')
+                                  : t('chooseDocBack')}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                disabled={nominee.identityBackUploading}
+                                onChange={(e) => void handleNomineeIdentityUpload(idx, 'back', e)}
+                                className="sr-only"
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+              </div>
+            </section>
+
             {/* Bottom Submit Action Bar */}
             <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl p-5 sm:px-7 sm:py-5 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.5)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-400">
+              <div className="flex items-center gap-2.5 text-[13px] text-slate-600 dark:text-slate-400">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                 <span>{t('eyebrow')}</span>
               </div>

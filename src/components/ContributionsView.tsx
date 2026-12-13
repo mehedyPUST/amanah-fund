@@ -509,7 +509,7 @@ export function ContributionsView({
             delay={0.02}
             className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
           >
-            <div className="text-[11px] sm:text-xs font-medium text-emerald-700 dark:text-emerald-400">{t('ownSummary')}</div>
+            <div className="text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">{t('ownSummary')}</div>
             {loading ? (
               <div className="mt-1.5 space-y-1.5">
                 <Skeleton width="68%" height={22} />
@@ -520,7 +520,7 @@ export function ContributionsView({
                 <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                   {formatMoney(ownApprovedTotal, ccy)}
                 </div>
-                <div className="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400 leading-snug">
+                <div className="mt-1 text-xs font-mono text-slate-500 dark:text-slate-400 leading-snug">
                   {t('ownSummaryCounts', {
                     approved: myContributions.filter((c) => c.status === 'approved').length,
                     active: ownActiveCount,
@@ -537,7 +537,7 @@ export function ContributionsView({
           delay={0.06}
           className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
         >
-          <div className="text-[11px] sm:text-xs font-medium text-teal-700 dark:text-teal-400">
+          <div className="text-xs sm:text-[13px] font-medium text-teal-700 dark:text-teal-400">
             {isAdmin ? t('allMembersApprovedPool') : t('otherMembersSummary')}
           </div>
           {loading ? (
@@ -550,7 +550,7 @@ export function ContributionsView({
               <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                 {formatMoney(othersApprovedTotal, ccy)}
               </div>
-              <div className="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              <div className="mt-1 text-xs font-mono text-slate-500 dark:text-slate-400">
                 {t('verifiedDepositsCount', { count: othersApprovedCount })}
               </div>
             </>
@@ -562,7 +562,7 @@ export function ContributionsView({
           delay={0.1}
           className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
         >
-          <div className="text-[11px] sm:text-xs font-medium text-amber-700 dark:text-amber-400">{t('activeRequests')}</div>
+          <div className="text-xs sm:text-[13px] font-medium text-amber-700 dark:text-amber-400">{t('activeRequests')}</div>
           {loading ? (
             <div className="mt-1.5 space-y-1.5">
               <Skeleton width="38%" height={22} />
@@ -573,7 +573,7 @@ export function ContributionsView({
               <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
                 {activeCount}
               </div>
-              <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {t('pendingManagerReview')}
               </div>
             </>
@@ -585,7 +585,7 @@ export function ContributionsView({
           delay={0.14}
           className={`backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200 ${isAdmin ? 'col-span-2 sm:col-span-1' : ''}`}
         >
-          <div className="text-[11px] sm:text-xs font-medium text-rose-700 dark:text-rose-400">{t('deniedRequests')}</div>
+          <div className="text-xs sm:text-[13px] font-medium text-rose-700 dark:text-rose-400">{t('deniedRequests')}</div>
           {loading ? (
             <div className="mt-1.5 space-y-1.5">
               <Skeleton width="38%" height={22} />
@@ -596,7 +596,7 @@ export function ContributionsView({
               <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400">
                 {deniedCount}
               </div>
-              <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {t('requiresCorrection')}
               </div>
             </>
@@ -737,7 +737,7 @@ export function ContributionsView({
                               {item.memberName}
                             </div>
                           )}
-                          <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                             {item.memberCode} · {formatBillingMonth(item.billingMonth)}
                           </div>
                         </div>
@@ -758,7 +758,7 @@ export function ContributionsView({
                             {item.providerName}
                           </span>
                           <span> · {item.channel.toUpperCase()}</span>
-                          <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
                             Tx #{txNumber}
                           </div>
                         </div>
@@ -769,7 +769,7 @@ export function ContributionsView({
                               href={item.receiptPhotoUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-400 text-[11px] font-medium"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-400 text-xs font-medium"
                             >
                               <span>{isPdfFileUrl(item.receiptPhotoUrl) ? t('pdfSlip') : t('slip')}</span>
                               <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -829,7 +829,7 @@ export function ContributionsView({
                       )}
 
                       {isReviewer && item.status === 'pending' && !canReviewRow && (
-                        <div className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                        <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
                           {t('peerReviewFull')}
                         </div>
                       )}
@@ -848,10 +848,10 @@ export function ContributionsView({
                                 <Shield className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
                                 <span>{t('aesEnvelope')}</span>
                               </span>
-                              <span className="font-mono text-[11px]">{formatDateTime(item.submittedAt)}</span>
+                              <span className="font-mono text-xs">{formatDateTime(item.submittedAt)}</span>
                             </div>
                             {item.decryptedDetails ? (
-                              <div className="grid grid-cols-1 gap-1.5 font-mono text-[11px]">
+                              <div className="grid grid-cols-1 gap-1.5 font-mono text-xs">
                                 <div>
                                   <span className="text-slate-500 dark:text-slate-400">Tx#: </span>
                                   <span className="text-slate-900 dark:text-white">{item.decryptedDetails.referenceId}</span>
@@ -868,15 +868,15 @@ export function ContributionsView({
                                 )}
                               </div>
                             ) : (
-                              <div className="text-slate-500 dark:text-slate-400 italic text-[11px]">
+                              <div className="text-slate-500 dark:text-slate-400 italic text-xs">
                                 {t('decryptedRestricted')}
                               </div>
                             )}
-                            <div className="pt-1.5 border-t border-slate-200 dark:border-slate-800 font-mono text-[10px] text-slate-500 dark:text-slate-400 break-all space-y-1">
+                            <div className="pt-1.5 border-t border-slate-200 dark:border-slate-800 font-mono text-xs text-slate-500 dark:text-slate-400 break-all space-y-1">
                               <div>Ciphertext: {item.encryptedDetails.ciphertext.slice(0, 48)}…</div>
                               <div>Entry Hash: {shortHash(item.entryHash)}</div>
                               {item.reviewerName && (
-                                <div className="font-sans text-[11px] text-slate-600 dark:text-slate-300">
+                                <div className="font-sans text-xs text-slate-600 dark:text-slate-300">
                                   {t('reviewedByLine', { name: item.reviewerName, note: item.reviewNote || '' })}
                                 </div>
                               )}
@@ -892,7 +892,7 @@ export function ContributionsView({
               <div className="hidden lg:block overflow-x-auto rounded-xl border border-slate-200/85 dark:border-[#123342]/90 bg-white/55 dark:bg-[#01141C]/65">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-[#123342] bg-slate-50/90 dark:bg-[#011822]/90 text-[11.5px] font-semibold tracking-tight text-slate-600 dark:text-slate-300">
+                    <tr className="border-b border-slate-200 dark:border-[#123342] bg-slate-50/90 dark:bg-[#011822]/90 text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 pl-4 pr-4">{t('colMember')}</th>
                       <th className="py-2.5 pr-4">{t('colMonth')}</th>
                       <th className="py-2.5 pr-4">{t('colBankTx')}</th>
@@ -939,7 +939,7 @@ export function ContributionsView({
                                 </span>
                                 <span aria-hidden="true"> · </span>
                                 <span className="uppercase">{item.channel}</span>
-                                <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
                                   Tx #{txNumber}
                                 </div>
                               </div>
@@ -979,7 +979,7 @@ export function ContributionsView({
                                   ) : (
                                     <span
                                       title={t('peerReviewTitle')}
-                                      className="text-[10px] font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap"
+                                      className="text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap"
                                     >
                                       {t('peerReviewShort')}
                                     </span>
@@ -1006,7 +1006,7 @@ export function ContributionsView({
                                   <button
                                     type="button"
                                     onClick={() => handlePrefillForCorrection(item)}
-                                    className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                                    className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-xs font-medium cursor-pointer whitespace-nowrap"
                                   >
                                     {t('fixResubmit')}
                                   </button>
@@ -1060,7 +1060,7 @@ export function ContributionsView({
                                     </div>
                                   )}
 
-                                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all space-y-1">
+                                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 font-mono text-xs text-slate-500 dark:text-slate-400 break-all space-y-1">
                                     <div>
                                       AES-256-GCM Ciphertext: {item.encryptedDetails.ciphertext.slice(0, 72)}… (IV: {item.encryptedDetails.iv.slice(0, 12)}…)
                                     </div>
@@ -1149,7 +1149,7 @@ export function ContributionsView({
                 >
                   <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-[#123342] bg-slate-50/70 dark:bg-[#01141C]/80 flex items-start justify-between gap-4 shrink-0">
                     <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                         <span className="inline-flex items-center gap-1">
                           <Lock className="w-3 h-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                           <span>{t('aesEnvelope')}</span>
@@ -1179,7 +1179,7 @@ export function ContributionsView({
 
                   <form onSubmit={handleSubmit} className="px-5 sm:px-6 py-5 overflow-y-auto space-y-4">
                     {prefillBanner && (
-                      <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 space-y-0.5">
+                      <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 text-xs sm:text-[13px] text-amber-900 dark:text-amber-200 space-y-0.5">
                         <div className="font-semibold">{t('prefilledTitle')}</div>
                         <p className="text-amber-800 dark:text-amber-300 leading-relaxed">{prefillBanner}</p>
                       </div>
@@ -1187,7 +1187,7 @@ export function ContributionsView({
 
                     <div className="p-3.5 rounded-xl border border-dashed border-slate-200 dark:border-[#163948] bg-slate-50/70 dark:bg-[#01141C]/75 space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
+                        <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
                           <Sparkles className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                           <span>{t('slipProofLabel')}</span>
                         </span>
@@ -1199,14 +1199,14 @@ export function ContributionsView({
                               setReceiptAiResult(null);
                               setReceiptNotice(null);
                             }}
-                            className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                            className="text-xs text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                           >
                             {t('clear')}
                           </button>
                         )}
                       </div>
 
-                      <label className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#021E2A] hover:border-emerald-400 text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                      <label className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#021E2A] hover:border-emerald-400 text-[13px] font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer transition-colors">
                         <FileImage className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                         <span>
                           {scanningReceipt
@@ -1229,7 +1229,7 @@ export function ContributionsView({
                       </label>
 
                       {receiptNotice && (
-                        <p className="text-[11px] text-emerald-700 dark:text-emerald-400 leading-relaxed">
+                        <p className="text-xs text-emerald-700 dark:text-emerald-400 leading-relaxed">
                           {receiptNotice}
                         </p>
                       )}
@@ -1238,7 +1238,7 @@ export function ContributionsView({
                           href={receiptPhotoUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
                         >
                           {isPdfFileUrl(receiptPhotoUrl) ? (
                             <>
@@ -1255,7 +1255,7 @@ export function ContributionsView({
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                           {t('primaryMonth')}
                         </label>
                         <input
@@ -1274,7 +1274,7 @@ export function ContributionsView({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                           {effectiveBillingMonths.length > 1
                             ? t('totalMonthsAmount', { count: effectiveBillingMonths.length, ccy })
                             : t('amountWithCcy', { ccy })}
@@ -1294,7 +1294,7 @@ export function ContributionsView({
                     </div>
 
                     <div className="space-y-2">
-                      <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                      <label className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={advanceMode}
@@ -1331,7 +1331,7 @@ export function ContributionsView({
                                     type="button"
                                     disabled={isPrimary}
                                     onClick={() => toggleAdvanceMonth(m)}
-                                    className={`px-2 py-1 rounded-lg text-[11px] font-mono transition-colors cursor-pointer disabled:cursor-default ${
+                                    className={`px-2 py-1 rounded-lg text-xs font-mono transition-colors cursor-pointer disabled:cursor-default ${
                                       active
                                         ? 'bg-emerald-600 text-white font-medium shadow-2xs'
                                         : 'bg-white dark:bg-[#021E2A] border border-slate-200 dark:border-[#163948] text-slate-600 dark:text-slate-300 hover:border-teal-400'
@@ -1342,7 +1342,7 @@ export function ContributionsView({
                                 );
                               })}
                             </div>
-                            <div className="text-[11px] font-mono tabular-nums text-teal-800 dark:text-teal-300">
+                            <div className="text-xs font-mono tabular-nums text-teal-800 dark:text-teal-300">
                               {t('monthsSelectedSplit', {
                                 count: effectiveBillingMonths.length,
                                 perMonth: formatMoney(
@@ -1357,7 +1357,7 @@ export function ContributionsView({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                         {t('paymentChannel')}
                       </label>
                       <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90">
@@ -1407,7 +1407,7 @@ export function ContributionsView({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                         {channel === 'mfs' ? t('mfsWalletProvider') : t('bdBankName')}
                       </label>
                       <ProviderSelect
@@ -1423,7 +1423,7 @@ export function ContributionsView({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                         {channel === 'mfs' ? t('senderMobileLabel') : t('senderAccountRouting')}
                       </label>
                       <input
@@ -1438,7 +1438,7 @@ export function ContributionsView({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                         {channel === 'mfs' ? t('txNumberMfs') : t('txNumberBank')}
                       </label>
                       <input
@@ -1452,7 +1452,7 @@ export function ContributionsView({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                         {t('optionalNote')}
                       </label>
                       <input

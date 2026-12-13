@@ -668,7 +668,7 @@ export function AdminAuditLog({
             delay={0.02}
             className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 space-y-1 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
           >
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
               <span>{t('kpiTotalEvents')}</span>
               <ScrollText className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
             </div>
@@ -676,7 +676,7 @@ export function AdminAuditLog({
               {loading && logs.length === 0 ? <Skeleton width={48} height={28} /> : metrics.total}
             </div>
             <div
-              className={`text-[11px] sm:text-xs font-medium inline-flex items-center gap-1 ${
+              className={`text-xs font-medium inline-flex items-center gap-1 ${
                 chainValid
                   ? 'text-emerald-700 dark:text-emerald-400'
                   : 'text-rose-700 dark:text-rose-400'
@@ -696,7 +696,7 @@ export function AdminAuditLog({
             delay={0.06}
             className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 space-y-1 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
           >
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
               <span>{t('kpiLoanEvents')}</span>
               <HandCoins className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
             </div>
@@ -707,7 +707,7 @@ export function AdminAuditLog({
                 metrics.loanStatusEvents
               )}
             </div>
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            <div className="text-xs text-slate-500 dark:text-slate-400">
               {t('kpiLoanDesc')}
             </div>
           </MotionCard>
@@ -717,7 +717,7 @@ export function AdminAuditLog({
             delay={0.1}
             className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 space-y-1 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
           >
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
               <span>{t('kpiContributionEvents')}</span>
               <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
             </div>
@@ -728,7 +728,7 @@ export function AdminAuditLog({
                 metrics.contributionEvents
               )}
             </div>
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            <div className="text-xs text-slate-500 dark:text-slate-400">
               {t('kpiContributionDesc')}
             </div>
           </MotionCard>
@@ -738,7 +738,7 @@ export function AdminAuditLog({
             delay={0.14}
             className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 space-y-1 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
           >
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
               <span>{t('kpiSettingsEvents')}</span>
               <Settings className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0" aria-hidden="true" />
             </div>
@@ -749,7 +749,7 @@ export function AdminAuditLog({
                 metrics.systemSettingsEvents + metrics.userEvents
               )}
             </div>
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            <div className="text-xs text-slate-500 dark:text-slate-400">
               {t('kpiSettingsBreakdown', {
                 policyCount: metrics.systemSettingsEvents,
                 userCount: metrics.userEvents,
@@ -812,7 +812,7 @@ export function AdminAuditLog({
             </div>
 
             {lastSyncedAt && (
-              <p className="font-mono text-[11px] text-slate-400 dark:text-slate-500">
+              <p className="font-mono text-xs text-slate-400 dark:text-slate-500">
                 {t('lastSynced', { date: formatDateTime(lastSyncedAt) })}
               </p>
             )}
@@ -1119,7 +1119,7 @@ export function AdminAuditLog({
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                           {isJustArrived && (
-                            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                            <span className="font-mono text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                               {t('liveBadge')}
                             </span>
                           )}
@@ -1142,7 +1142,7 @@ export function AdminAuditLog({
                           {entry.summary}
                         </p>
 
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
                           <span>
                             {t('actorLabel')}{' '}
                             <strong className="font-medium text-slate-700 dark:text-slate-300">
@@ -1181,7 +1181,7 @@ export function AdminAuditLog({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
                         transition={{ duration: 0.16 }}
-                        className="ml-0 sm:ml-12 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/90 border border-teal-200/80 dark:border-teal-900/50 space-y-2.5 text-[11px]"
+                        className="ml-0 sm:ml-12 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/90 border border-teal-200/80 dark:border-teal-900/50 space-y-2.5 text-xs"
                       >
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 font-mono text-slate-600 dark:text-slate-400 break-all">
                           <div>
@@ -1206,11 +1206,11 @@ export function AdminAuditLog({
 
                         {diffs.length > 0 && (
                           <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                            <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                            <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                               {tSys('modifiedFieldsHeader')}
                             </div>
                             <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900">
-                              <table className="w-full text-left border-collapse text-[11px] font-mono">
+                              <table className="w-full text-left border-collapse text-xs font-mono">
                                 <thead>
                                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-slate-500 dark:text-slate-400">
                                     <th className="py-1.5 px-3 font-semibold">{tSys('colField')}</th>
@@ -1240,7 +1240,7 @@ export function AdminAuditLog({
 
                         {entry.decryptedPayload && (
                           <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-                            <div className="text-[11px] font-medium text-teal-700 dark:text-teal-400 mb-1.5">
+                            <div className="text-xs font-medium text-teal-700 dark:text-teal-400 mb-1.5">
                               {t('decryptedMetadata')}
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono text-slate-700 dark:text-slate-300">

@@ -151,7 +151,7 @@ export function OverviewView({
         className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200"
       >
         <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400">
             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
               {phase === 'qard_hasan' ? t('phase1Title') : t('phase2Title')}
             </span>
@@ -168,7 +168,7 @@ export function OverviewView({
               {tCommon('daysRemaining', { days: daysUntilMaturity })}
             </span>
           </div>
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
             {config.fundName}
           </h2>
         </div>
@@ -246,7 +246,7 @@ export function OverviewView({
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-600 dark:text-slate-300 truncate max-w-3xl">
+                <p className="text-[13px] text-slate-600 dark:text-slate-300 truncate max-w-3xl">
                   {t('alerts.purposeLabel', { purpose: loan.purpose })}
                 </p>
               </div>
@@ -295,13 +295,13 @@ export function OverviewView({
           <div className="flex items-start gap-3">
             <UserCheck className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-0.5">
-              <div className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+              <div className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">
                 {myGuarantorRequests.length}{' '}
                 {myGuarantorRequests.length === 1
                   ? tOv('guarantorWaitingSingle')
                   : tOv('guarantorWaitingMulti')}
               </div>
-              <p className="text-xs text-amber-800 dark:text-amber-300">
+              <p className="text-[13px] text-amber-800 dark:text-amber-300">
                 {myGuarantorRequests[0].borrowerName} ({myGuarantorRequests[0].id}) ·{' '}
                 {formatMoney(myGuarantorRequests[0].amount, ccy)}
               </p>
@@ -323,13 +323,13 @@ export function OverviewView({
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-0.5">
-              <div className="text-xs font-semibold text-red-900 dark:text-red-200">
+              <div className="text-[13px] font-semibold text-red-900 dark:text-red-200">
                 {treasury.overdueInstallmentsCount}{' '}
                 {treasury.overdueInstallmentsCount === 1
                   ? tOv('overdueSingle')
                   : tOv('overdueMulti')}
               </div>
-              <p className="text-xs text-red-800 dark:text-red-300">
+              <p className="text-[13px] text-red-800 dark:text-red-300">
                 {!isAdmin && !personal.eligibility.noOverdueInstallments
                   ? tOv('overdueMemberNotice', { count: personal.eligibility.overdueCount ?? 0 })
                   : tOv('overdueCoopNotice')}
@@ -352,7 +352,7 @@ export function OverviewView({
       {isAdmin && treasury.pendingMembersCount > 0 && (
         <section className="bg-amber-50/75 dark:bg-amber-950/35 backdrop-blur-md border border-amber-200/80 dark:border-amber-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-200">
           <div className="space-y-0.5">
-            <div className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+            <div className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">
               {treasury.pendingMembersCount}{' '}
               {treasury.pendingMembersCount === 1
                 ? tOv('pendingAppSingle')
@@ -376,7 +376,7 @@ export function OverviewView({
           delay={0.02}
           className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
         >
-          <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-400">
             <span>{tOv('amanahHeightTitle')}</span>
             <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-emerald-500/20 bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4 text-white" aria-hidden="true" />
@@ -398,7 +398,7 @@ export function OverviewView({
           delay={0.06}
           className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
         >
-          <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-400">
             <span>{t('kpi.currentBalance')}</span>
             <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-blue-500/20 bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4 text-white" aria-hidden="true" />
@@ -417,7 +417,7 @@ export function OverviewView({
           delay={0.1}
           className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
         >
-          <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-400">
             <span>{tOv('qardHasanTotalCurrent')}</span>
             <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-amber-500/20 bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shrink-0">
               <HandCoins className="w-4 h-4 text-white" aria-hidden="true" />
@@ -443,7 +443,7 @@ export function OverviewView({
           delay={0.14}
           className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
         >
-          <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-400">
             <span>{tOv('repaymentsReturnedPlus')}</span>
             <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-purple-500/20 bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4 text-white" aria-hidden="true" />
@@ -520,7 +520,7 @@ export function OverviewView({
               </span>
             </div>
           </div>
-          <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
             {treasury.thisMonthDueRemaining === 0
               ? t('sheets.allTargetsCollected')
               : t('sheets.pendingCollectionCycle')}
@@ -539,7 +539,7 @@ export function OverviewView({
               </span>
             </div>
           </div>
-          <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
             {treasury.thisMonthHasanInstallmentNeed > 0
               ? t('sheets.installmentsDueCollected')
               : t('sheets.noInstallmentsDue')}
@@ -609,7 +609,7 @@ export function OverviewView({
               {treasury.activeBorrowers.map((b) => (
                 <div
                   key={b.loanId}
-                  className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3 text-xs"
+                  className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3 text-[13px]"
                 >
                   <div className="min-w-0">
                     {onViewMemberProfile ? (
@@ -631,7 +631,7 @@ export function OverviewView({
                         </span>
                       </div>
                     )}
-                    <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                    <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
                       {b.loanId}
                       {b.nextDueDate
                         ? ` · ${tOv('nextDuePrefix', { date: formatShortDate(b.nextDueDate) })}`
@@ -651,7 +651,7 @@ export function OverviewView({
                         {formatMoney(b.dueAmount, ccy)} {t('sheets.dueLower')}
                       </span>
                     </div>
-                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                    <div className="text-xs text-emerald-700 dark:text-emerald-400">
                       {t('sheets.repaidAmount', { amount: formatMoney(b.totalRepaid, ccy) })}
                     </div>
                   </div>
@@ -686,7 +686,7 @@ export function OverviewView({
               {treasury.thisMonthMemberClearance.map((entry) => (
                 <div
                   key={entry.userId}
-                  className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs"
+                  className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-[13px]"
                 >
                   <div className="min-w-0">
                     {onViewMemberProfile ? (
@@ -705,7 +705,7 @@ export function OverviewView({
                         {entry.memberName} ({entry.memberCode})
                       </span>
                     )}
-                    <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                    <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                       {formatMoney(entry.contributedAmount, ccy)} /{' '}
                       {formatMoney(entry.targetAmount, ccy)}
                     </div>
@@ -749,20 +749,20 @@ export function OverviewView({
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {tOv('platformOversightTitle')}
               </h3>
-              <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-xs pt-1">
-                <div className="py-2 flex items-center justify-between">
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-[13px] pt-1">
+                <div className="py-2.5 flex items-center justify-between">
                   <dt className="text-slate-500 dark:text-slate-400">{t('sheets.pendingProfileEdits')}</dt>
                   <dd className="font-mono font-semibold text-slate-900 dark:text-white">
                     {treasury.pendingProfileRequestsCount}
                   </dd>
                 </div>
-                <div className="py-2 flex items-center justify-between">
+                <div className="py-2.5 flex items-center justify-between">
                   <dt className="text-slate-500 dark:text-slate-400">{t('sheets.openDecisionPolls')}</dt>
                   <dd className="font-mono font-semibold text-slate-900 dark:text-white">
                     {treasury.openDecisionPollsCount}
                   </dd>
                 </div>
-                <div className="py-2 flex items-center justify-between">
+                <div className="py-2.5 flex items-center justify-between">
                   <dt className="text-slate-500 dark:text-slate-400">{t('sheets.upcomingMeetings')}</dt>
                   <dd className="font-mono font-semibold text-slate-900 dark:text-white">
                     {treasury.upcomingMeetingsCount}

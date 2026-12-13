@@ -109,10 +109,10 @@ export function CommunityPostLinksList({
                 <Icon className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-medium text-slate-900 dark:text-white truncate group-hover:text-emerald-700 dark:group-hover:text-emerald-400">
+                <div className="text-[13px] font-medium text-slate-900 dark:text-white truncate group-hover:text-emerald-700 dark:group-hover:text-emerald-400">
                   {item.label || host}
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate">
                   <span className="shrink-0">{kindLabel}</span>
                   <span aria-hidden="true">·</span>
                   <span className="truncate font-mono">{item.url}</span>

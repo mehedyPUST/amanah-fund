@@ -331,7 +331,7 @@ export function SignInForm() {
             </p>
           </div>
 
-          <dl className="divide-y divide-slate-200/75 dark:divide-slate-800 border-t border-b border-slate-200/75 dark:border-slate-800 text-xs">
+          <dl className="divide-y divide-slate-200/75 dark:divide-slate-800 border-t border-b border-slate-200/75 dark:border-slate-800 text-[13px]">
             <div className="py-3 flex items-center justify-between gap-4">
               <dt className="text-slate-500 dark:text-slate-400">{tAuth('signInPage.sessionSecurity')}</dt>
               <dd className="font-mono font-medium text-slate-900 dark:text-slate-100">
@@ -364,7 +364,7 @@ export function SignInForm() {
                   <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                     {tAuth('signInPage.activationTitle')}
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed">
                     {tAuth('signInPage.accountVerifiedFor')}{' '}
                     <span className="font-medium text-slate-800 dark:text-slate-200">
                       {activationChallenge.applicant.name}
@@ -378,7 +378,7 @@ export function SignInForm() {
                     setActivationChallenge(null);
                     setActivationError(null);
                   }}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  className="text-[13px] font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 inline-flex items-center gap-1 shrink-0 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{tCommon('back')}</span>
@@ -392,7 +392,7 @@ export function SignInForm() {
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
-                    className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300 leading-relaxed"
+                    className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed"
                   >
                     {activationError}
                   </motion.div>
@@ -403,7 +403,7 @@ export function SignInForm() {
                 <div>
                   <label
                     htmlFor="activation-member-id"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                   >
                     {tAuth('activation.memberIdLabel')} <span className="text-rose-600">*</span>
                   </label>
@@ -424,7 +424,7 @@ export function SignInForm() {
                 <div>
                   <label
                     htmlFor="activation-otp"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                   >
                     {tAuth('activation.otpLabel')} <span className="text-rose-600">*</span>
                   </label>
@@ -452,7 +452,7 @@ export function SignInForm() {
                     onChange={(e) => setActivationAgreed(e.target.checked)}
                     className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-emerald-700 focus:ring-emerald-600"
                   />
-                  <span className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <span className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
                     <strong className="font-semibold text-slate-900 dark:text-white">
                       {tAuth('signInPage.finalAgreementTitle')}
                     </strong>{' '}
@@ -474,7 +474,7 @@ export function SignInForm() {
                 </button>
               </form>
 
-              <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
+              <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex items-start gap-2.5 text-[13px] text-slate-600 dark:text-slate-400">
                 <Mail className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <p className="leading-relaxed text-justify">{tAuth('activation.phoneHelp')}</p>
               </div>
@@ -497,7 +497,7 @@ export function SignInForm() {
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                   {tAuth('signInPage.credentialsTitle')}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-[13px] text-slate-500 dark:text-slate-400">
                   {tAuth('signInPage.credentialsSub')}
                 </p>
               </div>
@@ -505,16 +505,16 @@ export function SignInForm() {
               {vaultHasMembers === false && (
                 <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/85 dark:bg-amber-950/35 space-y-2.5">
                   <div className="space-y-1">
-                    <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                    <p className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">
                       {tAuth('signInPage.emptyVaultTitle')}
                     </p>
-                    <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                    <p className="text-[13px] text-amber-800 dark:text-amber-300 leading-relaxed">
                       {tAuth('signInPage.emptyVaultDesc')}
                     </p>
                   </div>
                   <Link
                     href="/signup"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-xs font-semibold shadow-xs transition-all whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-[13px] font-semibold shadow-xs transition-all whitespace-nowrap"
                   >
                     <span>{tAuth('signInPage.createFirstAdmin')}</span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -529,7 +529,7 @@ export function SignInForm() {
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
-                    className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300 leading-relaxed space-y-2"
+                    className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed space-y-2"
                   >
                     <p>{error}</p>
                     {error.includes('Join Amanah') && (
@@ -549,7 +549,7 @@ export function SignInForm() {
                 <div>
                   <label
                     htmlFor="signin-email"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                   >
                     {tAuth('email')}
                   </label>
@@ -572,16 +572,16 @@ export function SignInForm() {
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label
                       htmlFor="signin-password"
-                      className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                      className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
                     >
                       {tAuth('password')}
                     </label>
                     <button
                       type="button"
                       onClick={handleOpenForgotModal}
-                      className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer inline-flex items-center gap-1"
+                      className="text-[13px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer inline-flex items-center gap-1"
                     >
-                      <KeyRound className="w-3 h-3" aria-hidden="true" />
+                      <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{tAuth('forgotPassword')}</span>
                     </button>
                   </div>
@@ -635,16 +635,16 @@ export function SignInForm() {
                     setError(null);
                     setUsePasswordMode(false);
                   }}
-                  className="w-full py-2.5 px-3 rounded-xl border border-emerald-200/90 dark:border-emerald-800/80 bg-emerald-50/55 dark:bg-emerald-950/30 hover:bg-emerald-50 dark:hover:bg-emerald-950/45 text-xs font-medium text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                  className="w-full py-2.5 px-3 rounded-xl border border-emerald-200/90 dark:border-emerald-800/80 bg-emerald-50/55 dark:bg-emerald-950/30 hover:bg-emerald-50 dark:hover:bg-emerald-950/45 text-[13px] font-medium text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
                 >
-                  <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Smartphone className="w-4 h-4" aria-hidden="true" />
                   <span>{tAuth('useDevicePin')}</span>
                 </button>
               )}
             </div>
           )}
 
-          <div className="pt-4 border-t border-slate-200/75 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+          <div className="pt-4 border-t border-slate-200/75 dark:border-slate-800 text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
             <span>{tAuth('signInPage.applyPrompt')}</span>
             <Link
               href="/signup"
@@ -687,7 +687,7 @@ export function SignInForm() {
                     >
                       {tAuth('forgot.title')}
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
                       {tAuth('forgot.subtitle')}
                     </p>
                   </div>
@@ -705,17 +705,17 @@ export function SignInForm() {
               {forgotError && (
                 <div
                   role="alert"
-                  className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300 animate__animated animate__headShake animate__faster"
+                  className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300 animate__animated animate__headShake animate__faster"
                 >
                   {forgotError}
                 </div>
               )}
 
-              <form onSubmit={handleForgotSubmit} className="space-y-3.5 text-xs">
+              <form onSubmit={handleForgotSubmit} className="space-y-3.5 text-[13px]">
                 <div>
                   <label
                     htmlFor="forgot-email"
-                    className="block font-medium text-slate-700 dark:text-slate-300 mb-1"
+                    className="block font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                   >
                     {tAuth('forgot.registeredEmail')} <span className="text-red-500">*</span>
                   </label>

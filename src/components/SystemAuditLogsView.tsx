@@ -466,7 +466,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
           delay={0.02}
           className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 space-y-1 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
         >
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+          <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
             <span>{t('kpiImmutableRecords')}</span>
             <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
           </div>
@@ -474,7 +474,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
             {loading && allLogs.length === 0 ? <Skeleton width={48} height={28} /> : metrics.total}
           </div>
           <div
-            className={`text-[11px] sm:text-xs font-medium inline-flex items-center gap-1.5 ${
+            className={`text-xs font-medium inline-flex items-center gap-1.5 ${
               chainValid
                 ? 'text-emerald-700 dark:text-emerald-400'
                 : 'text-rose-700 dark:text-rose-400'
@@ -501,7 +501,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
           delay={0.06}
           className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 space-y-1 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
         >
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+          <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
             <span>{t('kpiUserApprovals')}</span>
             <UserCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
           </div>
@@ -512,7 +512,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
               metrics.userApprovals + metrics.memberGovernance
             )}
           </div>
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
             {t('onboardingAndRbac', {
               approvals: metrics.userApprovals,
               gov: metrics.memberGovernance,
@@ -525,7 +525,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
           delay={0.1}
           className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 space-y-1 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
         >
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+          <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
             <span>{t('kpiSettingMods')}</span>
             <Settings className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
           </div>
@@ -536,7 +536,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
               metrics.settingChanges
             )}
           </div>
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
             {t('settingSubtitle')}
           </div>
         </MotionCard>
@@ -546,7 +546,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
           delay={0.14}
           className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 space-y-1 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
         >
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+          <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
             <span>{t('kpiFinancialMod')}</span>
             <HandCoins className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
           </div>
@@ -557,7 +557,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
               metrics.financialReviews + metrics.moderationSync
             )}
           </div>
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
             {t('treasuryAndMod', {
               fin: metrics.financialReviews,
               mod: metrics.moderationSync,
@@ -707,7 +707,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
             <div className="col-span-2 sm:col-span-1">
               <label
                 htmlFor="audit-actor-filter"
-                className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1"
+                className="block text-xs sm:text-[13px] font-medium text-slate-500 dark:text-slate-400 mb-1"
               >
                 {t('actorFilterLabel')}
               </label>
@@ -732,7 +732,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
             <div>
               <label
                 htmlFor="audit-date-from"
-                className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1"
+                className="block text-xs sm:text-[13px] font-medium text-slate-500 dark:text-slate-400 mb-1"
               >
                 {t('fromDateLabel')}
               </label>
@@ -751,7 +751,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
             <div>
               <label
                 htmlFor="audit-date-to"
-                className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1"
+                className="block text-xs sm:text-[13px] font-medium text-slate-500 dark:text-slate-400 mb-1"
               >
                 {t('toDateLabel')}
               </label>
@@ -770,7 +770,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
             <div className="col-span-2 sm:col-span-1">
               <label
                 htmlFor="audit-search-input"
-                className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1"
+                className="block text-xs sm:text-[13px] font-medium text-slate-500 dark:text-slate-400 mb-1"
               >
                 {t('searchLabel')}
               </label>
@@ -815,9 +815,9 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
             </div>
 
             <div className="hidden lg:block overflow-x-auto rounded-xl overflow-hidden border border-slate-200/85 dark:border-slate-800/85 bg-white/55 dark:bg-slate-950/35">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <th className="py-2.5 px-4 font-semibold">{t('colTimestamp')}</th>
                     <th className="py-2.5 px-4 font-semibold">{t('colActionCategory')}</th>
                     <th className="py-2.5 px-4 font-semibold">{t('colAdministrator')}</th>
@@ -876,12 +876,12 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
                           <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>{t(`categories.${meta.categoryKey}`)}</span>
                         </div>
-                        <div className="font-mono text-[11px] font-medium text-slate-700 dark:text-slate-300 break-all">
+                        <div className="font-mono text-xs font-medium text-slate-700 dark:text-slate-300 break-all">
                           {entry.action}
                         </div>
                       </div>
                       <span
-                        className={`font-mono text-[10px] font-semibold inline-flex items-center gap-1 shrink-0 ${
+                        className={`font-mono text-xs font-semibold inline-flex items-center gap-1 shrink-0 ${
                           verified
                             ? 'text-teal-700 dark:text-teal-400'
                             : 'text-rose-700 dark:text-rose-400'
@@ -896,11 +896,11 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
                       </span>
                     </div>
 
-                    <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
+                    <p className="text-xs sm:text-[13px] text-slate-800 dark:text-slate-200 leading-relaxed">
                       {entry.summary}
                     </p>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <span>
                         <strong className="font-medium text-slate-700 dark:text-slate-300">
                           {entry.actorName}
@@ -939,7 +939,7 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
                           transition={{ duration: 0.16 }}
-                          className="p-3 rounded-xl bg-slate-50/90 dark:bg-slate-900/90 border border-teal-200/80 dark:border-teal-900/50 space-y-3 text-[11px]"
+                          className="p-3 rounded-xl bg-slate-50/90 dark:bg-slate-900/90 border border-teal-200/80 dark:border-teal-900/50 space-y-3 text-xs"
                         >
                           <div className="space-y-1.5 font-mono text-slate-600 dark:text-slate-400 break-all">
                             <div>
@@ -1016,9 +1016,9 @@ export function SystemAuditLogsView({ user }: SystemAuditLogsViewProps) {
 
             {/* Desktop Table (>= lg) */}
             <div className="hidden lg:block overflow-x-auto rounded-xl overflow-hidden border border-slate-200/85 dark:border-slate-800/85 bg-white/55 dark:bg-slate-950/35">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <th className="py-2.5 px-4 font-semibold whitespace-nowrap">{t('colTimestamp')}</th>
                     <th className="py-2.5 px-4 font-semibold whitespace-nowrap">{t('colActionCategory')}</th>
                     <th className="py-2.5 px-4 font-semibold whitespace-nowrap">{t('colAdministrator')}</th>
@@ -1115,7 +1115,7 @@ function AdminAuditTableRow({
           <div className="font-mono tabular-nums font-medium text-slate-900 dark:text-white">
             {formatDateTime(entry.timestamp)}
           </div>
-          <div className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+          <div className="font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {entry.timestamp}
           </div>
         </td>
@@ -1125,14 +1125,14 @@ function AdminAuditTableRow({
             <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{t(`categories.${meta.categoryKey}`)}</span>
           </div>
-          <div className="font-mono text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+          <div className="font-mono text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             {entry.action}
           </div>
         </td>
 
         <td className="py-3 px-4 align-top whitespace-nowrap">
           <div className="font-medium text-slate-900 dark:text-white">{entry.actorName}</div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {translateRoleLabel(entry.actorRole, locale)} · <span className="font-mono">{entry.actorId}</span>
           </div>
         </td>
@@ -1141,7 +1141,7 @@ function AdminAuditTableRow({
           <div className="text-slate-800 dark:text-slate-200 leading-relaxed">
             {entry.summary}
           </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
             {entry.resourceType}:{entry.resourceId}
             {diffs.length > 0 && (
               <>
@@ -1158,7 +1158,7 @@ function AdminAuditTableRow({
 
         <td className="py-3 px-4 align-top whitespace-nowrap">
           <div
-            className={`font-mono text-[11px] font-medium inline-flex items-center gap-1 ${
+            className={`font-mono text-xs font-medium inline-flex items-center gap-1 ${
               verified
                 ? 'text-teal-700 dark:text-teal-400'
                 : 'text-rose-700 dark:text-rose-400'
@@ -1171,7 +1171,7 @@ function AdminAuditTableRow({
             )}
             <span>{verified ? t('sha256Verified') : t('hashMismatch')}</span>
           </div>
-          <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+          <div className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {shortHash(entry.entryHash)}
           </div>
         </td>
@@ -1204,7 +1204,7 @@ function AdminAuditTableRow({
                 transition={{ duration: 0.16 }}
                 className="px-4 py-4 text-xs space-y-4"
               >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 break-all">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 font-mono text-xs text-slate-600 dark:text-slate-400 break-all">
                   <div>
                     <span className="text-slate-400 dark:text-slate-500">{t('auditRecordId')} </span>
                     <span className="text-slate-800 dark:text-slate-200">{entry.id}</span>
@@ -1229,11 +1229,11 @@ function AdminAuditTableRow({
 
                 {diffs.length > 0 && (
                   <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                    <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       {t('modifiedFieldsHeader')}
                     </div>
                     <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900">
-                      <table className="w-full text-left border-collapse text-[11px] font-mono">
+                      <table className="w-full text-left border-collapse text-xs font-mono">
                         <thead>
                           <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-slate-500 dark:text-slate-400">
                             <th className="py-1.5 px-3 font-semibold">{t('colField')}</th>
@@ -1263,10 +1263,10 @@ function AdminAuditTableRow({
 
                 {entry.decryptedPayload && (
                   <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                    <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-400">
+                    <div className="text-xs font-semibold text-teal-700 dark:text-teal-400">
                       {t('decryptedEnvelope')}
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 font-mono text-xs text-slate-700 dark:text-slate-300">
                       {Object.entries(entry.decryptedPayload)
                         .filter(([k]) => k !== 'changes')
                         .map(([k, v]) => (

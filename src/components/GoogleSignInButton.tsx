@@ -55,7 +55,7 @@ export function GoogleSignInButton({
       disabled={connecting}
       className={`inline-flex items-center justify-center border border-[#747775] dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-[#f8fafd] dark:hover:bg-slate-800 text-[#1f1f1f] dark:text-slate-100 font-medium tracking-[0.01em] shadow-xs hover:shadow-sm transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 ${
         compact
-          ? 'gap-1.5 h-8 px-2.5 rounded-lg text-[11.5px]'
+          ? 'gap-1.5 h-8 px-2.5 rounded-lg text-xs'
           : 'gap-2.5 h-10 px-4 rounded-xl text-sm'
       }`}
     >

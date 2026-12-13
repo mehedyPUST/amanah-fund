@@ -713,7 +713,7 @@ export function AdminSiteSettingsView({
               <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t('headerEyebrow')}</span>
               {config?.updatedAt && (
-                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                   {t('updatedMeta', { date: formatDateTime(config.updatedAt), by: config.updatedBy })}
                 </span>
               )}
@@ -771,7 +771,7 @@ export function AdminSiteSettingsView({
                 <span className="relative z-10">{tab.label}</span>
                 {tab.badge !== undefined && (
                   <span
-                    className={`relative z-10 px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                    className={`relative z-10 px-1.5 py-0.5 rounded text-xs font-mono ${
                       tab.isUnsaved
                         ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                         : 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
@@ -821,7 +821,7 @@ export function AdminSiteSettingsView({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   <div className="sm:col-span-2 lg:col-span-2">
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelFundName')}
                     </label>
                     <input
@@ -834,7 +834,7 @@ export function AdminSiteSettingsView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelCurrency')}
                     </label>
                     <select
@@ -850,7 +850,7 @@ export function AdminSiteSettingsView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelProjectStartDate')}
                     </label>
                     <input
@@ -860,13 +860,13 @@ export function AdminSiteSettingsView({
                       onChange={(e) => setProjectStartDate(e.target.value)}
                       className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
                     />
-                    <p className="mt-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-xs leading-snug text-slate-500 dark:text-slate-400">
                       {t('helperProjectStartDate')}
                     </p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelIntakeDeadline')}
                     </label>
                     <input
@@ -879,7 +879,7 @@ export function AdminSiteSettingsView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelMaturityDate')}
                     </label>
                     <input
@@ -892,7 +892,7 @@ export function AdminSiteSettingsView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelMaxMembers')}
                     </label>
                     <input
@@ -907,7 +907,7 @@ export function AdminSiteSettingsView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelJoinFee', { currency: ccy })}
                     </label>
                     <input
@@ -923,7 +923,7 @@ export function AdminSiteSettingsView({
 
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
                       {t('labelInvestmentMandate')}
                     </label>
                     <button
@@ -952,7 +952,7 @@ export function AdminSiteSettingsView({
                           setRewritingThesis(false);
                         }
                       }}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300 hover:underline cursor-pointer disabled:opacity-45"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-300 hover:underline cursor-pointer disabled:opacity-45"
                     >
                       <Sparkles className="w-3 h-3" aria-hidden="true" />
                       <span>{rewritingThesis ? t('polishing') : t('aiPolish')}</span>
@@ -977,7 +977,7 @@ export function AdminSiteSettingsView({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelMonthlyTarget', { currency: ccy })}
                     </label>
                     <input
@@ -991,7 +991,7 @@ export function AdminSiteSettingsView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelDueDay')}
                     </label>
                     <input
@@ -1006,7 +1006,7 @@ export function AdminSiteSettingsView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelLateFee', { currency: ccy })}
                     </label>
                     <input
@@ -1046,7 +1046,7 @@ export function AdminSiteSettingsView({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelMaxLoanCap', { currency: ccy })}
                     </label>
                     <input
@@ -1061,7 +1061,7 @@ export function AdminSiteSettingsView({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                         {t('labelLoansPerYear')}
                       </label>
                       <input
@@ -1075,7 +1075,7 @@ export function AdminSiteSettingsView({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                         {t('labelMaxMonths')}
                       </label>
                       <input
@@ -1091,7 +1091,7 @@ export function AdminSiteSettingsView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelLoanSavingsCapPct')}
                     </label>
                     <input
@@ -1106,7 +1106,7 @@ export function AdminSiteSettingsView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelGuarantorThreshold', { currency: ccy })}
                     </label>
                     <input
@@ -1120,7 +1120,7 @@ export function AdminSiteSettingsView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelRequiredCoSigners')}
                     </label>
                     <input
@@ -1137,7 +1137,7 @@ export function AdminSiteSettingsView({
                   {/* Voting Quorum Fraction */}
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
                         {t('labelQuorumRatio')}
                       </label>
                       <div className="flex items-center gap-1">
@@ -1155,7 +1155,7 @@ export function AdminSiteSettingsView({
                               setVoteThresholdNumerator(String(num));
                               setVoteThresholdDenominator(String(den));
                             }}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
+                            className={`px-1.5 py-0.5 rounded text-xs font-mono border cursor-pointer transition-colors ${
                               Number(voteThresholdNumerator) === num &&
                               Number(voteThresholdDenominator) === den
                                 ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
@@ -1216,7 +1216,7 @@ export function AdminSiteSettingsView({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
                         {t('labelCycleMonths')}
                       </label>
                       <div className="flex items-center gap-1">
@@ -1225,7 +1225,7 @@ export function AdminSiteSettingsView({
                             key={preset}
                             type="button"
                             onClick={() => setManagerCycleMonths(String(preset))}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
+                            className={`px-1.5 py-0.5 rounded text-xs font-mono border cursor-pointer transition-colors ${
                               Number(managerCycleMonths) === preset
                                 ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
                                 : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-emerald-300 dark:hover:border-emerald-700'
@@ -1248,7 +1248,7 @@ export function AdminSiteSettingsView({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelCycleStartDate')}
                     </label>
                     <input
@@ -1352,7 +1352,7 @@ export function AdminSiteSettingsView({
               <div>
                 <label
                   htmlFor="constitution-semantic-title"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                 >
                   {t('labelDocTitle')}
                 </label>
@@ -1409,7 +1409,7 @@ export function AdminSiteSettingsView({
                         {config.constitutionPdfName || 'cooperative-constitution.pdf'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-emerald-800/85 dark:text-emerald-300/85">
+                    <p className="text-xs text-emerald-800/85 dark:text-emerald-300/85">
                       {config.constitutionUploadedAt
                         ? t('publishedDate', { date: formatShortDate(config.constitutionUploadedAt) })
                         : t('publishedOnly')}
@@ -1664,7 +1664,7 @@ export function AdminSiteSettingsView({
                       <Database className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                       <span>{t('cardVaultTitle')}</span>
                     </span>
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                    <span className="px-1.5 py-0.5 rounded text-xs font-mono bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
                       {t('statusOnline')}
                     </span>
                   </div>
@@ -1673,7 +1673,7 @@ export function AdminSiteSettingsView({
                       ? t('storageMongo')
                       : t('storageLocal')}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                     {t('storageTotals', {
                       savings: systemStatus.totals.contributionsCount,
                       loans: systemStatus.totals.loansCount,
@@ -1690,7 +1690,7 @@ export function AdminSiteSettingsView({
                       <span>{t('cardEncryptionTitle')}</span>
                     </span>
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                      className={`px-1.5 py-0.5 rounded text-xs font-mono ${
                         systemStatus.encryption.mode === 'custom_aes256'
                           ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                           : systemStatus.encryption.mode === 'jwt_derived'
@@ -1710,7 +1710,7 @@ export function AdminSiteSettingsView({
                       ? t('encProdConfigured')
                       : t('encSetKey')}
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     {t('encDesc')}
                   </div>
                 </div>
@@ -1723,7 +1723,7 @@ export function AdminSiteSettingsView({
                       <span>{t('cardSmtpTitle')}</span>
                     </span>
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                      className={`px-1.5 py-0.5 rounded text-xs font-mono ${
                         systemStatus.smtp.configured
                           ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                           : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
@@ -1737,7 +1737,7 @@ export function AdminSiteSettingsView({
                       ? `${systemStatus.smtp.host}:${systemStatus.smtp.port}`
                       : t('noSmtpHost')}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
                     {t('smtpQueueMeta', {
                       sent: systemStatus.smtp.queueStats.sent,
                       failed: systemStatus.smtp.queueStats.failed,
@@ -1752,7 +1752,7 @@ export function AdminSiteSettingsView({
                       <HardDrive className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
                       <span>{t('cardMediaTitle')}</span>
                     </span>
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-teal-500/10 text-teal-700 dark:text-teal-300">
+                    <span className="px-1.5 py-0.5 rounded text-xs font-mono bg-teal-500/10 text-teal-700 dark:text-teal-300">
                       {systemStatus.mediaStorage.provider.toUpperCase()}
                     </span>
                   </div>
@@ -1763,7 +1763,7 @@ export function AdminSiteSettingsView({
                         ? t('mediaImgbb')
                         : t('mediaLocal')}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                     {systemStatus.mediaStorage.folder
                       ? t('mediaFolder', { folder: systemStatus.mediaStorage.folder })
                       : t('mediaFolderUnset')}
@@ -1778,7 +1778,7 @@ export function AdminSiteSettingsView({
                       <span>{t('cardGeminiTitle')}</span>
                     </span>
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                      className={`px-1.5 py-0.5 rounded text-xs font-mono ${
                         systemStatus.geminiAi.configured
                           ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                           : 'bg-slate-500/10 text-slate-600 dark:text-slate-400'
@@ -1792,7 +1792,7 @@ export function AdminSiteSettingsView({
                       ? t('geminiActive')
                       : t('geminiNotSet')}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                     {t('modelLabel', { model: systemStatus.geminiAi.model })}
                   </div>
                 </div>
@@ -1806,7 +1806,7 @@ export function AdminSiteSettingsView({
                         <span>{t('cardGroqTitle')}</span>
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                        className={`px-1.5 py-0.5 rounded text-xs font-mono ${
                           systemStatus.groqAi.configured
                             ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                             : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
@@ -1820,7 +1820,7 @@ export function AdminSiteSettingsView({
                         ? t('groqActive')
                         : t('groqNotSet')}
                     </div>
-                    <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
                       {t('modelLabel', { model: systemStatus.groqAi.model })}
                     </div>
                   </div>
@@ -1833,7 +1833,7 @@ export function AdminSiteSettingsView({
                       <ShieldCheck className="w-3.5 h-3.5 text-teal-600" aria-hidden="true" />
                       <span>{t('cardRuntimeTitle')}</span>
                     </span>
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-teal-500/10 text-teal-700 dark:text-teal-300">
+                    <span className="px-1.5 py-0.5 rounded text-xs font-mono bg-teal-500/10 text-teal-700 dark:text-teal-300">
                       {systemStatus.runtime.nodeVersion}
                     </span>
                   </div>
@@ -1843,7 +1843,7 @@ export function AdminSiteSettingsView({
                       pending: systemStatus.totals.pendingMembers,
                     })}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                     {t('processUptime', { uptime: formatUptime(systemStatus.runtime.uptimeSeconds, t) })}
                   </div>
                 </div>

@@ -696,7 +696,7 @@ export function AdminUserManagementPanel({
               <KeyRound className="w-4 h-4 text-amber-700 dark:text-amber-400" aria-hidden="true" />
               <span>{t('pendingResetsHeading', { count: pendingResetRequests.length })}</span>
             </div>
-            <span className="text-[11px] font-mono text-amber-800 dark:text-amber-300">
+            <span className="text-xs font-mono text-amber-800 dark:text-amber-300">
               {t('stepUp2faNote')}
             </span>
           </div>
@@ -906,10 +906,10 @@ export function AdminUserManagementPanel({
                     <div className="font-semibold text-sm text-slate-900 dark:text-white truncate">
                       {m.name}
                     </div>
-                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all">
+                    <div className="font-mono text-xs text-slate-500 dark:text-slate-400 break-all">
                       {m.memberCode} · {m.email}
                     </div>
-                    <div className="font-mono text-[11px] text-slate-400 dark:text-slate-500">
+                    <div className="font-mono text-xs text-slate-400 dark:text-slate-500">
                       {t('joinedAt', { date: formatShortDate(m.joinedAt) })}
                     </div>
                   </div>
@@ -920,19 +920,19 @@ export function AdminUserManagementPanel({
 
                 <div className="grid grid-cols-3 gap-2 py-2 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
                   <div className="min-w-0">
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('savings')}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{t('savings')}</div>
                     <div className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400 truncate">
                       {formatMoney(m.totalContributed, ccy)}
                     </div>
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('loansPerYr')}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{t('loansPerYr')}</div>
                     <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
                       {m.loansThisYear}/{config?.maxLoansPerYear || 3}
                     </div>
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('loanBal')}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{t('loanBal')}</div>
                     <div className="font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 truncate">
                       {formatMoney(m.activeLoanBalance, ccy)}
                     </div>
@@ -942,7 +942,7 @@ export function AdminUserManagementPanel({
                 {isAdmin && (
                   <div className="space-y-2 pt-0.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                         {t('roleAssignment')}
                       </span>
                       <select
@@ -1059,7 +1059,7 @@ export function AdminUserManagementPanel({
                         </>
                       )}
                       {isSelf && (
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 px-2">
+                        <span className="text-xs text-slate-500 dark:text-slate-400 px-2">
                           {t('currentAdmin')}
                         </span>
                       )}
@@ -1073,9 +1073,9 @@ export function AdminUserManagementPanel({
 
         {/* Desktop Table (>= lg) */}
         <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 rounded-xl bg-white/55 dark:bg-slate-950/35">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <th className="py-2.5 px-4">{t('colUser')}</th>
                 <th className="py-2.5 px-4">{t('colRole')}</th>
                 <th className="py-2.5 px-4 text-right">{t('colTotalContributed')}</th>
@@ -1096,7 +1096,7 @@ export function AdminUserManagementPanel({
                       <div className="font-medium text-slate-900 dark:text-white text-sm">
                         {m.name}
                       </div>
-                      <div className="font-mono text-slate-500 dark:text-slate-400">
+                      <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
                         {m.memberCode} · {m.email} · {t('joinedAt', { date: formatShortDate(m.joinedAt) })}
                       </div>
                     </td>
@@ -1250,7 +1250,7 @@ export function AdminUserManagementPanel({
                           )}
 
                           {isSelf && (
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 px-1">
+                            <span className="text-xs text-slate-500 dark:text-slate-400 px-1">
                               {t('currentAdmin')}
                             </span>
                           )}
@@ -1304,10 +1304,10 @@ export function AdminUserManagementPanel({
               </button>
             </div>
 
-            <form onSubmit={handleCreateUserSubmit} className="p-4 sm:p-6 space-y-4 text-xs">
+            <form onSubmit={handleCreateUserSubmit} className="p-4 sm:p-6 space-y-4 text-xs sm:text-[13px]">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('fullName')}
                   </label>
                   <input
@@ -1319,7 +1319,7 @@ export function AdminUserManagementPanel({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('emailAddress')}
                   </label>
                   <input
@@ -1331,7 +1331,7 @@ export function AdminUserManagementPanel({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('initialPassword')}
                   </label>
                   <input
@@ -1345,7 +1345,7 @@ export function AdminUserManagementPanel({
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('role')}
                     </label>
                     <select
@@ -1361,7 +1361,7 @@ export function AdminUserManagementPanel({
                     </select>
                   </div>
                   <div>
-                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('status')}
                     </label>
                     <select
@@ -1377,7 +1377,7 @@ export function AdminUserManagementPanel({
                   </div>
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('mobileNumber')}
                   </label>
                   <input
@@ -1388,7 +1388,7 @@ export function AdminUserManagementPanel({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('occupation')}
                   </label>
                   <input
@@ -1492,10 +1492,10 @@ export function AdminUserManagementPanel({
               </button>
             </div>
 
-            <form onSubmit={handleEditUserSubmit} className="p-4 sm:p-6 space-y-4 text-xs">
+            <form onSubmit={handleEditUserSubmit} className="p-4 sm:p-6 space-y-4 text-xs sm:text-[13px]">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('fullName')}
                   </label>
                   <input
@@ -1507,7 +1507,7 @@ export function AdminUserManagementPanel({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('emailAddress')}
                   </label>
                   <input
@@ -1519,7 +1519,7 @@ export function AdminUserManagementPanel({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('role')}
                   </label>
                   <select
@@ -1536,7 +1536,7 @@ export function AdminUserManagementPanel({
                   </select>
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('accountStatus')}
                   </label>
                   <select
@@ -1554,7 +1554,7 @@ export function AdminUserManagementPanel({
                   </select>
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('mobileNumber')}
                   </label>
                   <input
@@ -1565,7 +1565,7 @@ export function AdminUserManagementPanel({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('occupation')}
                   </label>
                   <input
@@ -1578,7 +1578,7 @@ export function AdminUserManagementPanel({
               </div>
 
               <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('companyOrg')}
                 </label>
                 <input
@@ -1593,7 +1593,7 @@ export function AdminUserManagementPanel({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('presentAddress')}
                   </label>
                   <input
@@ -1604,7 +1604,7 @@ export function AdminUserManagementPanel({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('permanentAddress')}
                   </label>
                   <input
@@ -1619,7 +1619,7 @@ export function AdminUserManagementPanel({
               </div>
 
               <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('resetPasswordOptional')}
                 </label>
                 <input

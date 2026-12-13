@@ -174,7 +174,7 @@ function AgreementQrThumbnail({
           <div className="w-full h-full rounded bg-slate-100 animate-pulse" />
         )}
       </div>
-      <span className="text-[9px] font-mono font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+      <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
         {caption}
       </span>
     </button>
@@ -1823,7 +1823,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                 className="overflow-hidden"
               >
                 <div className="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800/80 space-y-5">
-                  <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                  <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-[13px]">
                     <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                       <dt className="text-slate-500 dark:text-slate-400">{t('fieldStatus')}</dt>
                       <dd className={`font-semibold inline-flex items-center gap-1.5 text-right ${statusMeta.toneClass}`}>
@@ -1863,7 +1863,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <dd className="font-semibold text-slate-900 dark:text-white text-right">
                           <div>{reg.fatherName}</div>
                           {reg.fatherNameBn && (
-                            <div className="text-[11px] font-normal text-slate-600 dark:text-slate-300">
+                            <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
                               {reg.fatherNameBn}
                             </div>
                           )}
@@ -1876,7 +1876,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <dd className="font-semibold text-slate-900 dark:text-white text-right">
                           <div>{reg.motherName}</div>
                           {reg.motherNameBn && (
-                            <div className="text-[11px] font-normal text-slate-600 dark:text-slate-300">
+                            <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
                               {reg.motherNameBn}
                             </div>
                           )}
@@ -1915,7 +1915,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <dd className="font-semibold text-slate-900 dark:text-white text-right">
                           {reg.spouseName && <div>{reg.spouseName}</div>}
                           {reg.spouseNameBn && (
-                            <div className="text-[11px] font-normal text-slate-600 dark:text-slate-300">
+                            <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
                               {reg.spouseNameBn}
                             </div>
                           )}
@@ -1967,7 +1967,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               <div className="font-semibold text-slate-900 dark:text-white">
                                 {t('signedAgreementPdfCardTitle')}
                               </div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
                                 {t('storedOnImageKit')}
                               </div>
                             </div>
@@ -2001,7 +2001,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             rel="noreferrer"
                             className="group rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2 space-y-1.5 hover:border-emerald-400 transition-colors"
                           >
-                            <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                            <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
                               <span>{tCommon('nominees.applicantNidFront')}</span>
                               <ExternalLink className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />
                             </div>
@@ -2020,7 +2020,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             rel="noreferrer"
                             className="group rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2 space-y-1.5 hover:border-emerald-400 transition-colors"
                           >
-                            <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                            <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
                               <span>{tCommon('nominees.applicantNidBack')}</span>
                               <ExternalLink className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />
                             </div>
@@ -2072,7 +2072,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {reg.socialMedia.whatsapp && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 font-mono text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 font-mono text-xs font-medium text-emerald-800 dark:text-emerald-300">
                             {t('whatsapp')}: {reg.socialMedia.whatsapp}
                           </span>
                         )}
@@ -2081,7 +2081,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             href={reg.socialMedia.facebook}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
                           >
                             <span>{t('facebook')}</span>
                             <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -2092,7 +2092,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             href={reg.socialMedia.linkedin}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] font-medium text-sky-700 dark:text-sky-400 hover:underline"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline"
                           >
                             <span>{t('linkedin')}</span>
                             <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -2114,25 +2114,25 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       </div>
                       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3">
                         <div>
-                          <dt className="text-[11px] text-slate-500 dark:text-slate-400">{t('bankName')}</dt>
+                          <dt className="text-xs text-slate-500 dark:text-slate-400">{t('bankName')}</dt>
                           <dd className="font-semibold text-slate-900 dark:text-white">
                             {reg.primaryBankInfo.bankName || '—'}
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-[11px] text-slate-500 dark:text-slate-400">{t('branchName')}</dt>
+                          <dt className="text-xs text-slate-500 dark:text-slate-400">{t('branchName')}</dt>
                           <dd className="font-semibold text-slate-900 dark:text-white">
                             {reg.primaryBankInfo.branchName || '—'}
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-[11px] text-slate-500 dark:text-slate-400">{t('accountName')}</dt>
+                          <dt className="text-xs text-slate-500 dark:text-slate-400">{t('accountName')}</dt>
                           <dd className="font-semibold text-slate-900 dark:text-white">
                             {reg.primaryBankInfo.accountName || '—'}
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-[11px] text-slate-500 dark:text-slate-400">{t('accountNo')}</dt>
+                          <dt className="text-xs text-slate-500 dark:text-slate-400">{t('accountNo')}</dt>
                           <dd className="font-mono font-semibold text-slate-900 dark:text-white break-all">
                             {reg.primaryBankInfo.accountNo || '—'}
                           </dd>
@@ -2153,7 +2153,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             <AmanahLogo size="xs" variant="mark" decorative className="w-5 h-5 rounded-md" />
                             <span>{t('digitalAgreementTitle')}</span>
                           </div>
-                          <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                          <span className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                             {t('encryptedJsonBadge')}
                           </span>
                         </div>
@@ -2200,7 +2200,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               <div className="flex items-start justify-between gap-3">
                                 <div className="flex-1 min-w-0">
                                   {reg.digitalAgreement ? (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
                                       <div>
                                         <span className="text-slate-500 dark:text-slate-400">
                                           {t('agreementIdLabel')}:{' '}
@@ -2227,12 +2227,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                           </span>
                                         </div>
                                       )}
-                                      <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                      <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
                                         SHA-256: {reg.digitalAgreement.sha256Hash.slice(0, 16).toUpperCase()}…
                                       </div>
                                     </div>
                                   ) : (
-                                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                                       {t('digitalAgreementDesc')}
                                     </p>
                                   )}
@@ -2429,14 +2429,14 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                   <form onSubmit={handleSaveContactInfo} className="space-y-6">
                     {/* 01. Personal & Account Information (without password) */}
                     <div className="space-y-3.5">
-                      <h4 className="text-xs font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
+                      <h4 className="text-[13px] sm:text-sm font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
                         {tSignUp('sec1')}
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
                           <label
                             htmlFor="profile-name"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('fullName')} <span className="text-red-500">*</span>
                           </label>
@@ -2454,7 +2454,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             }`}
                           />
                           {containsBanglaScript(name) && (
-                            <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                               {tSignUp('errEnglishOnlyHint')}
                             </p>
                           )}
@@ -2463,7 +2463,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-name-bn"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('fullNameBn')}
                           </label>
@@ -2480,7 +2480,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             }`}
                           />
                           {containsLatinLetters(nameBn) && (
-                            <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                               {tSignUp('errBanglaOnlyHint')}
                             </p>
                           )}
@@ -2489,7 +2489,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-email"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tAuth('email')} <span className="text-red-500">*</span>
                           </label>
@@ -2511,7 +2511,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-mobile"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('mobile')} <span className="text-red-500">*</span>
                           </label>
@@ -2533,7 +2533,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-father-name"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('fatherName')} <span className="text-red-500">*</span>
                           </label>
@@ -2555,7 +2555,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-father-name-bn"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('fatherNameBn')}
                           </label>
@@ -2576,7 +2576,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-mother-name"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('motherName')} <span className="text-red-500">*</span>
                           </label>
@@ -2598,7 +2598,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-mother-name-bn"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('motherNameBn')}
                           </label>
@@ -2619,7 +2619,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-dob"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('dob')} <span className="text-red-500">*</span>
                           </label>
@@ -2636,7 +2636,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-gender"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('gender')} <span className="text-red-500">*</span>
                           </label>
@@ -2659,7 +2659,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-marital-status"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('maritalStatus')} <span className="text-red-500">*</span>
                           </label>
@@ -2688,7 +2688,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-nid"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('nid')} <span className="text-red-500">*</span>
                           </label>
@@ -2712,7 +2712,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             <div>
                               <label
                                 htmlFor="profile-spouse-name"
-                                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                                className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                               >
                                 {tSignUp('spouseName')}{' '}
                                 {maritalStatus === 'married' ? (
@@ -2741,7 +2741,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             <div>
                               <label
                                 htmlFor="profile-spouse-name-bn"
-                                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                                className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                               >
                                 {tSignUp('spouseNameBn')}
                               </label>
@@ -2765,14 +2765,14 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
                     {/* 02. Reference & Employment + Social Media */}
                     <div className="space-y-3.5 pt-4 border-t border-slate-200/70 dark:border-slate-800/80">
-                      <h4 className="text-xs font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
+                      <h4 className="text-[13px] sm:text-sm font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
                         {tSignUp('sec2')}
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                         <div>
                           <label
                             htmlFor="profile-reference"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('referenceLabel')}
                           </label>
@@ -2801,7 +2801,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-occupation"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('occupation')} <span className="text-red-500">*</span>
                           </label>
@@ -2823,7 +2823,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-company"
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                           >
                             {tSignUp('company')} <span className="text-red-500">*</span>
                           </label>
@@ -2857,7 +2857,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 <span className="text-red-500">*</span>
                               )}
                             </div>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
                               {tSignUp('bankSectionSub')}
                             </p>
                           </div>
@@ -2884,7 +2884,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             <div className="flex items-center justify-between gap-2 mb-1">
                               <label
                                 htmlFor="profile-account-name"
-                                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                                className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
                               >
                                 {tSignUp('accountNameLabel')}
                               </label>
@@ -2892,7 +2892,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 <button
                                   type="button"
                                   onClick={() => setAccountName(name.trim())}
-                                  className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                  className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                                 >
                                   {tSignUp('sameAsFullName')}
                                 </button>
@@ -2918,7 +2918,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               }`}
                             />
                             {containsBanglaScript(accountName) && (
-                              <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                              <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                                 {tSignUp('errEnglishOnlyHint')}
                               </p>
                             )}
@@ -2927,7 +2927,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                           <div>
                             <label
                               htmlFor="profile-account-no"
-                              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                             >
                               {tSignUp('accountNoLabel')}
                             </label>
@@ -2951,7 +2951,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               }`}
                             />
                             {containsBanglaScript(accountNo) && (
-                              <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                              <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                                 {tSignUp('errEnglishOnlyHint')}
                               </p>
                             )}
@@ -2978,7 +2978,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   {tSignUp('optional')}
                                 </span>
                               </div>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
                                 {tSignUp('socialToggleSub')}
                               </p>
                             </div>
@@ -3008,7 +3008,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   <div className="flex items-center justify-between gap-2 mb-1">
                                     <label
                                       htmlFor="profile-whatsapp"
-                                      className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                                      className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
                                     >
                                       {tSignUp('whatsappLabel')}
                                     </label>
@@ -3016,7 +3016,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                       <button
                                         type="button"
                                         onClick={() => setWhatsapp(mobile.trim())}
-                                        className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                        className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                                       >
                                         {tSignUp('sameAsMobile')}
                                       </button>
@@ -3035,7 +3035,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 <div>
                                   <label
                                     htmlFor="profile-facebook"
-                                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                                   >
                                     {tSignUp('facebookLabel')}
                                   </label>
@@ -3052,7 +3052,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 <div>
                                   <label
                                     htmlFor="profile-linkedin"
-                                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                                   >
                                     {tSignUp('linkedinLabel')}
                                   </label>
@@ -3074,7 +3074,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
                     {/* 03. Residential Addresses (Teletalk-style) */}
                     <div className="space-y-3.5 pt-4 border-t border-slate-200/70 dark:border-slate-800/80">
-                      <h4 className="text-xs font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
+                      <h4 className="text-[13px] sm:text-sm font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
                         {tSignUp('sec3')}
                       </h4>
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
@@ -3091,7 +3091,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                           onChange={setPermanentAddressDetails}
                           disabled={sameAsPresent}
                           headerRight={
-                            <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400 cursor-pointer">
+                            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer">
                               <input
                                 type="checkbox"
                                 checked={sameAsPresent}
@@ -3117,12 +3117,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <div className="flex items-center gap-1.5">
                             <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                            <h4 className="text-xs font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
-                              {tSignUp('sec4')}
+                            <h4 className="text-[13px] sm:text-sm font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
+                              {t('sec4NomineeInfo')}
                             </h4>
                           </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                            {tSignUp('sec4Sub')}
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            {t('sec4NomineeSub')}
                           </p>
                         </div>
 
@@ -3161,7 +3161,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                     ? tSignUp('nomineeNumber', { number: idx + 1 })
                                     : tSignUp('primaryNominee')}
                                 </span>
-                                <span className="text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                                <span className="text-xs font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                                   {tSignUp('sharePercentLabel', {
                                     percent: nominees.length === 1 ? 100 : nominee.sharePercentage || 0,
                                   })}
@@ -3181,7 +3181,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                               <div>
-                                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                                   {tSignUp('nomineeName')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -3195,7 +3195,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div>
-                                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                                   {tSignUp('nomineeNameBn')}
                                 </label>
                                 <input
@@ -3208,7 +3208,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div>
-                                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                                   {tSignUp('dob')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -3221,7 +3221,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div>
-                                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                                   {tSignUp('gender')} <span className="text-red-500">*</span>
                                 </label>
                                 <select
@@ -3240,7 +3240,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div>
-                                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                                   {tSignUp('occupation')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -3254,7 +3254,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div>
-                                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                                   {tSignUp('relation')} <span className="text-red-500">*</span>
                                 </label>
                                 {(() => {
@@ -3304,7 +3304,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div>
-                                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                                   {tSignUp('nidBirthReg')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -3320,7 +3320,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div>
-                                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                                   {tSignUp('nomineeMobile')}{' '}
                                   <span className="text-slate-500 dark:text-slate-400 font-normal">
                                     {tSignUp('ifAvailable')}
@@ -3337,7 +3337,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
                               {nominees.length > 1 && (
                                 <div>
-                                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                                     {tSignUp('sharePercentage')} <span className="text-red-500">*</span>
                                   </label>
                                   <input
@@ -3360,10 +3360,10 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
                               <div>
                                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
                                     {tSignUp('nomineeAddress')} <span className="text-red-500">*</span>
                                   </label>
-                                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
+                                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
                                     <input
                                       type="checkbox"
                                       checked={nominee.sameAsApplicantPresent}
@@ -3410,7 +3410,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                     )}
                                   </span>
                                   {nominee.photoUrl && nominee.gender !== 'female' && (
-                                    <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                                    <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
                                       <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                                       <span>{tSignUp('uploaded')}</span>
                                     </span>
@@ -3482,7 +3482,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 block">
                                     {tSignUp('nomineeIdentityTitle')} <span className="text-red-500">*</span>
                                   </span>
-                                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
                                     {tSignUp('maxTwoMbHint')}
                                   </span>
                                 </div>
@@ -3497,7 +3497,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                     onClick={() =>
                                       updateNomineeField(idx, 'identityDocType', 'nid' as IdentityDocType)
                                     }
-                                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer truncate ${
+                                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer truncate ${
                                       nominee.identityDocType === 'nid'
                                         ? 'bg-emerald-700 text-white shadow-xs'
                                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -3514,7 +3514,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                         'birth_reg' as IdentityDocType
                                       )
                                     }
-                                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer truncate ${
+                                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer truncate ${
                                       nominee.identityDocType === 'birth_reg'
                                         ? 'bg-emerald-700 text-white shadow-xs'
                                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -3542,7 +3542,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 />
                                 <div className="space-y-0.5 min-w-0">
                                   <p className="font-semibold">{tSignUp('femaleNidBlurTitle')}</p>
-                                  <p className="text-[11px] leading-relaxed opacity-90">
+                                  <p className="text-xs leading-relaxed opacity-90">
                                     {tSignUp('femaleNidBlurInstruction')}
                                   </p>
                                 </div>
@@ -3558,7 +3558,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                       <span className="text-red-500">*</span>
                                     </span>
                                     {nominee.identityFrontUrl && (
-                                      <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
+                                      <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
                                         <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                                         <span>{tSignUp('uploaded')}</span>
                                       </span>
@@ -3644,7 +3644,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                       )}
                                     </span>
                                     {nominee.identityBackUrl && (
-                                      <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
+                                      <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
                                         <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                                         <span>{tSignUp('uploaded')}</span>
                                       </span>
@@ -3735,7 +3735,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
                     {/* 05. Identity Documents, Photo & Signature (300x80 px) */}
                     <div className="space-y-3.5 pt-4 border-t border-slate-200/70 dark:border-slate-800/80">
-                      <h4 className="text-xs font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
+                      <h4 className="text-[13px] sm:text-sm font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
                         {t('sec5IdentityMedia')}
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -3745,7 +3745,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 block">
                               {tSignUp('applicantNidSectionTitle')} <span className="text-red-500">*</span>
                             </span>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                               {tSignUp('applicantNidSectionHint')}
                             </p>
                           </div>
@@ -3758,7 +3758,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   {tSignUp('nidFrontLabel')} <span className="text-red-500">*</span>
                                 </span>
                                 {nidFrontUrl && (
-                                  <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
+                                  <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
                                     <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                                     <span>{tSignUp('uploaded')}</span>
                                   </span>
@@ -3807,7 +3807,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                       ? tSignUp('uploadingToCloud')
                                       : tSignUp('chooseNidFront')}
                                   </span>
-                                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  <span className="text-xs text-slate-500 dark:text-slate-400">
                                     {tSignUp('maxTwoMbHint')}
                                   </span>
                                   <input
@@ -3828,7 +3828,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   {tSignUp('nidBackLabel')} <span className="text-red-500">*</span>
                                 </span>
                                 {nidBackUrl && (
-                                  <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
+                                  <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0">
                                     <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                                     <span>{tSignUp('uploaded')}</span>
                                   </span>
@@ -3877,7 +3877,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                       ? tSignUp('uploadingToCloud')
                                       : tSignUp('chooseNidBack')}
                                   </span>
-                                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  <span className="text-xs text-slate-500 dark:text-slate-400">
                                     {tSignUp('maxTwoMbHint')}
                                   </span>
                                   <input
@@ -3907,7 +3907,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               )}
                             </span>
                             {photoUrl && gender !== 'female' && (
-                              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
                                 <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>{tSignUp('uploaded')}</span>
                               </span>
@@ -3965,7 +3965,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               {tSignUp('signatureLabel')} <span className="text-red-500">*</span>
                             </span>
                             {signatureUrl && (
-                              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
                                 <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>{tSignUp('signatureVerifiedBadge')}</span>
                               </span>
@@ -4058,7 +4058,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             </div>
                           ) : (
                             <label className="flex flex-col items-center justify-center gap-2 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
-                              <div className="w-[150px] h-[36px] rounded border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 flex items-center justify-center gap-1.5 text-[10px] font-mono text-slate-400">
+                              <div className="w-[150px] h-[36px] rounded border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 flex items-center justify-center gap-1.5 text-xs font-mono text-slate-400">
                                 {signatureUploading ? (
                                   <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
                                 ) : (
@@ -4163,7 +4163,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                 <div>
                   <label
                     htmlFor="current-password"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                   >
                     {t('labelCurrentPassword')}
                   </label>
@@ -4180,7 +4180,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                 <div>
                   <label
                     htmlFor="new-password"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                   >
                     {t('labelNewPassword')}
                   </label>
@@ -4198,7 +4198,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                 <div>
                   <label
                     htmlFor="confirm-password"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                   >
                     {t('labelConfirmPassword')}
                   </label>
@@ -4293,7 +4293,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       <div>
                         <label
                           htmlFor="mobile-device-label"
-                          className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                          className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                         >
                           {t('labelDeviceLabel')}
                         </label>
@@ -4310,7 +4310,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       <div>
                         <label
                           htmlFor="mobile-device-pin"
-                          className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                          className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                         >
                           {thisDeviceEntry ? t('labelNewPin') : t('labelPin')}
                         </label>
@@ -4330,7 +4330,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       <div>
                         <label
                           htmlFor="mobile-device-pin-confirm"
-                          className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                          className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                         >
                           {t('labelConfirmPin')}
                         </label>
@@ -4375,12 +4375,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 <div className="font-medium text-slate-900 dark:text-white flex items-center gap-2">
                                   <span className="truncate">{dev.deviceName}</span>
                                   {isCurrent && (
-                                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
                                       {t('thisDeviceTag')}
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                                <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                                   {t('lastUsed', { date: formatDateTime(dev.lastUsedAt) })}
                                 </div>
                               </div>
@@ -4526,7 +4526,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
                               {t('qrInstructions')}
                             </p>
-                            <div className="font-mono text-[11px] px-2.5 py-1.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white break-all select-all">
+                            <div className="font-mono text-xs px-2.5 py-1.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white break-all select-all">
                               {totpSetupData.secret}
                             </div>
                           </div>
@@ -4589,7 +4589,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {prefsBusy && (
-                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                   {tCommon('saving')}
                 </span>
               )}
@@ -4618,7 +4618,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     {t('alertsSubheading')}
                   </p>
 
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-[13px]">
                     {(
                       [
                         {
@@ -4659,7 +4659,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       >
                         <div className="min-w-0">
                           <div className="font-medium text-slate-900 dark:text-white">{row.title}</div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">{row.desc}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">{row.desc}</div>
                         </div>
                         <input
                           type="checkbox"

@@ -164,7 +164,7 @@ function AvatarBadge({
     size === 'xs'
       ? 'w-4 h-4 text-[8px]'
       : size === 'sm'
-        ? 'w-7 h-7 text-[11px]'
+        ? 'w-7 h-7 text-xs'
         : size === 'lg'
           ? 'w-11 h-11 text-sm'
           : size === 'xl'
@@ -1552,7 +1552,7 @@ export function CommunityView({
                           </span>
                         )}
                       </div>
-                      <span className="block mt-1 text-[11px] font-medium text-slate-700 dark:text-slate-300 truncate text-left">
+                      <span className="block mt-1 text-xs font-medium text-slate-700 dark:text-slate-300 truncate text-left">
                         {m.name}
                       </span>
                     </>
@@ -1682,7 +1682,7 @@ export function CommunityView({
                       <div>
                         <label
                           htmlFor="post-category"
-                          className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1"
+                          className="block text-[13px] sm:text-sm font-medium text-slate-600 dark:text-slate-400 mb-1"
                         >
                           {t('labelTopic')}
                         </label>
@@ -1702,7 +1702,7 @@ export function CommunityView({
                       <div>
                         <label
                           htmlFor="post-title"
-                          className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1"
+                          className="block text-[13px] sm:text-sm font-medium text-slate-600 dark:text-slate-400 mb-1"
                         >
                           {t('labelHeadline')}
                         </label>
@@ -1723,7 +1723,7 @@ export function CommunityView({
                     <div className="relative">
                       <label
                         htmlFor="post-content"
-                        className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1"
+                        className="block text-[13px] sm:text-sm font-medium text-slate-600 dark:text-slate-400 mb-1"
                       >
                         {t('labelMessagePre')} <span className="font-mono">@Name</span> {t('labelMessagePost')}
                       </label>
@@ -1806,7 +1806,7 @@ export function CommunityView({
                                   )
                                 }
                                 placeholder={t('placeholderPollOption', { num: idx + 1 })}
-                                className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                                className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs sm:text-[13px]"
                               />
                               {pollOptions.length > 2 && (
                                 <button
@@ -1834,7 +1834,7 @@ export function CommunityView({
                               <span>{t('addOption')}</span>
                             </button>
                           ) : (
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400">{t('maxPollOptions')}</span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">{t('maxPollOptions')}</span>
                           )}
                           <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                             <input
@@ -1908,7 +1908,7 @@ export function CommunityView({
                                         ? t('flaggedLink')
                                         : getLocalizedLinkKindLabel(item.kind)}
                                     </span>
-                                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                    <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
                                       {item.url}
                                     </div>
                                   </div>
@@ -2015,18 +2015,18 @@ export function CommunityView({
                                     : newSpamCheckResult.riskLevel === 'caution'
                                       ? t('spamCautionTitle')
                                       : t('spamSafeTitle')}
-                                  <span className="ml-1.5 font-mono text-[10px] opacity-75">
+                                  <span className="ml-1.5 font-mono text-xs opacity-75">
                                     ({newSpamCheckResult.checkedWith === 'groq' ? t('checkedWithGroq') : t('checkedWithGuard')})
                                   </span>
                                 </div>
                                 <div>{newSpamCheckResult.reason}</div>
                                 {newSpamCheckResult.flaggedLinks.length > 0 && (
-                                  <div className="font-mono text-[11px] break-all">
+                                  <div className="font-mono text-xs break-all">
                                     {t('flaggedListPrefix', { list: newSpamCheckResult.flaggedLinks.join(', ') })}
                                   </div>
                                 )}
                                 {newPostBlocked && (
-                                  <div className="text-[11px] font-medium">
+                                  <div className="text-xs font-medium">
                                     {t('removeFlaggedHint')}
                                   </div>
                                 )}
@@ -2037,7 +2037,7 @@ export function CommunityView({
                                 <button
                                   type="button"
                                   onClick={() => removeFlaggedLinksFromDraft('new')}
-                                  className="px-2.5 py-1.5 rounded-md border border-rose-300 dark:border-rose-800 bg-white/95 dark:bg-slate-900/90 hover:bg-rose-100/70 dark:hover:bg-rose-900/50 text-[11px] font-medium text-rose-700 dark:text-rose-200 whitespace-nowrap cursor-pointer shrink-0"
+                                  className="px-2.5 py-1.5 rounded-md border border-rose-300 dark:border-rose-800 bg-white/95 dark:bg-slate-900/90 hover:bg-rose-100/70 dark:hover:bg-rose-900/50 text-xs font-medium text-rose-700 dark:text-rose-200 whitespace-nowrap cursor-pointer shrink-0"
                                 >
                                   {t('removeFlaggedBtn')}
                                 </button>
@@ -2089,7 +2089,7 @@ export function CommunityView({
                             value={aiTone}
                             onChange={(e) => setAiTone(e.target.value as AiRewriteTone)}
                             aria-label={t('aiToneAria')}
-                            className="px-2.5 py-2 bg-transparent text-[11px] font-medium text-teal-800 dark:text-teal-200 border-r border-teal-200 dark:border-teal-800/70 focus:outline-none cursor-pointer"
+                            className="px-2.5 py-2 bg-transparent text-xs font-medium text-teal-800 dark:text-teal-200 border-r border-teal-200 dark:border-teal-800/70 focus:outline-none cursor-pointer"
                           >
                             <option value="clear">{t('toneClear')}</option>
                             <option value="concise">{t('toneConcise')}</option>
@@ -2588,7 +2588,7 @@ export function CommunityView({
                                             {t('flaggedInline')}
                                           </span>
                                         )}
-                                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                        <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                                           {item.url}
                                         </span>
                                       </div>
@@ -2695,7 +2695,7 @@ export function CommunityView({
                                   <span>{editSpamCheckResult.reason}</span>
                                 </div>
                                 {editPostBlocked && (
-                                  <div className="text-[11px] font-medium">
+                                  <div className="text-xs font-medium">
                                     {t('removeFlaggedBeforeSave')}
                                   </div>
                                 )}
@@ -2706,7 +2706,7 @@ export function CommunityView({
                                 <button
                                   type="button"
                                   onClick={() => removeFlaggedLinksFromDraft('edit')}
-                                  className="px-2 py-1 rounded-md border border-rose-300 dark:border-rose-800 bg-white/95 dark:bg-slate-900/90 text-[11px] font-medium text-rose-700 dark:text-rose-200 whitespace-nowrap cursor-pointer shrink-0"
+                                  className="px-2 py-1 rounded-md border border-rose-300 dark:border-rose-800 bg-white/95 dark:bg-slate-900/90 text-xs font-medium text-rose-700 dark:text-rose-200 whitespace-nowrap cursor-pointer shrink-0"
                                 >
                                   {t('removeFlaggedBtn')}
                                 </button>
@@ -2813,7 +2813,7 @@ export function CommunityView({
                                       />
                                       <span>{poll.question}</span>
                                     </div>
-                                    <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                                    <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                                       {t('pollVotes', { count: totalVotes })}
                                       {poll.allowMultiple ? t('pollMultiSelect') : ''}
                                     </span>
@@ -2872,7 +2872,7 @@ export function CommunityView({
                                               )}
                                               <span>{opt.text}</span>
                                             </span>
-                                            <span className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300 shrink-0">
+                                            <span className="font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300 shrink-0">
                                               {optVotes} ({pct}%)
                                             </span>
                                           </div>
@@ -2965,7 +2965,7 @@ export function CommunityView({
                             <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             <span>{t(`reactions.${type}`)}</span>
                             {count > 0 && (
-                              <span className="font-mono tabular-nums text-[11px]">{count}</span>
+                              <span className="font-mono tabular-nums text-xs">{count}</span>
                             )}
                           </button>
                         );
@@ -3033,7 +3033,7 @@ export function CommunityView({
                                           {comment.authorName}
                                         </span>
                                       )}
-                                      <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                                         {comment.authorCode}
                                       </span>
                                     </div>
@@ -3068,12 +3068,12 @@ export function CommunityView({
                                     ) : (
                                       <FormattedCommunityText
                                         text={comment.content}
-                                        className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed"
+                                        className="text-[13px] sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed"
                                       />
                                     )}
                                   </div>
 
-                                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 text-[11px] text-slate-500 dark:text-slate-400">
+                                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 text-xs text-slate-500 dark:text-slate-400">
                                     <span className="font-mono tabular-nums">
                                       {formatDateTime(comment.createdAt)}
                                     </span>

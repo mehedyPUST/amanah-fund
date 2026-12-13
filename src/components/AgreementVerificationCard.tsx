@@ -176,7 +176,7 @@ export function AgreementVerificationCard({
               >
                 {t('brandName')}
               </h1>
-              <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 truncate">
+              <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 truncate">
                 {displayProjectHeading}
               </p>
             </div>
@@ -234,7 +234,7 @@ export function AgreementVerificationCard({
               aria-label={t('timelineHeading')}
               className="px-5 sm:px-6 py-4 bg-slate-50/75 dark:bg-slate-950/40 border-b border-slate-100 dark:border-slate-800"
             >
-              <p className="text-[10.5px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-3">
+              <p className="text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-3">
                 {t('timelineHeading')}
               </p>
               <ol className="grid grid-cols-1 sm:grid-cols-3 gap-0 sm:gap-2">
@@ -289,7 +289,7 @@ export function AgreementVerificationCard({
                       {/* Step Label & Date / Status */}
                       <div className="min-w-0 pt-0.5 sm:pt-0">
                         <div
-                          className={`text-xs font-semibold leading-snug ${
+                          className={`text-[13px] font-semibold leading-snug ${
                             step.state === 'upcoming'
                               ? 'text-slate-500 dark:text-slate-400'
                               : step.state === 'suspended'
@@ -300,7 +300,7 @@ export function AgreementVerificationCard({
                           {step.label}
                         </div>
                         <div
-                          className={`mt-0.5 text-[11px] leading-snug ${
+                          className={`mt-0.5 text-xs leading-snug ${
                             step.isMonoCaption ? 'font-mono tabular-nums' : ''
                           } ${
                             step.state === 'completed'
@@ -369,7 +369,7 @@ export function AgreementVerificationCard({
 
         {/* Modal CTA Footer: Join Amanah or Sign In */}
         <div className="px-5 sm:px-6 py-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 space-y-3">
-          <p className="text-xs font-medium text-slate-600 dark:text-slate-300 text-center">
+          <p className="text-[13px] font-medium text-slate-600 dark:text-slate-300 text-center">
             {t('moreDetailsPrompt')}
           </p>
 

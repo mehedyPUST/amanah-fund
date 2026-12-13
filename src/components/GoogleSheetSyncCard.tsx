@@ -397,7 +397,7 @@ export function GoogleSheetSyncCard({
           </div>
           {isUnauthorizedDomainError(googleAuthError) && Boolean(clientHostname) && (
             <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-rose-200/80 dark:border-rose-900/60">
-              <span className="font-mono text-[11px] bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800/80 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded">
+              <span className="font-mono text-xs bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800/80 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded">
                 {clientHostname}
               </span>
               <button
@@ -408,7 +408,7 @@ export function GoogleSheetSyncCard({
                     window.setTimeout(() => setCopiedHost(false), 1800);
                   });
                 }}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-rose-100/60 dark:hover:bg-rose-950/50 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-rose-100/60 dark:hover:bg-rose-950/50 cursor-pointer"
               >
                 {copiedHost ? (
                   <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
@@ -421,7 +421,7 @@ export function GoogleSheetSyncCard({
                 href={getFirebaseAuthorizedDomainsUrl()}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-semibold transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors"
               >
                 <span>Authorize in Firebase ({getWorkspaceFirebaseProjectId()})</span>
                 <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -433,9 +433,9 @@ export function GoogleSheetSyncCard({
 
       {/* 8-Tab Blueprint Summary Strip (includes live Balance_Sheet) */}
       <div className="overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 bg-white/55 dark:bg-slate-950/35 rounded-xl">
-        <table className="w-full text-left border-collapse text-xs">
+        <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <th className="py-2.5 px-4">{t('colSheetTab')}</th>
               <th className="py-2.5 px-4">{t('colColumns')}</th>
               <th className="py-2.5 px-4 text-right">{t('colRowsReady')}</th>
@@ -509,7 +509,7 @@ export function GoogleSheetSyncCard({
                         setShowLivePreview(next);
                         if (next) void inspectConnectedSheet();
                       }}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/70 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/70 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
                     >
                       <Eye className="w-3 h-3" aria-hidden="true" />
                       <span>{showLivePreview ? 'Hide Live Sheet' : 'Preview Live Sheet'}</span>
@@ -518,7 +518,7 @@ export function GoogleSheetSyncCard({
                   <button
                     type="button"
                     onClick={handleRequestUnlinkSheet}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-900/60 text-[11px] font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-900/60 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                   >
                     <Unlink className="w-3 h-3" aria-hidden="true" />
                     <span>{t('unlinkBtn')}</span>
@@ -530,7 +530,7 @@ export function GoogleSheetSyncCard({
               <button
                 type="button"
                 onClick={() => setShowLinkInput((v) => !v)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <Link2 className="w-3 h-3" aria-hidden="true" />
                 <span>{showLinkInput ? tCommon('cancel') : t('setSheetIdBtn')}</span>
@@ -621,7 +621,7 @@ export function GoogleSheetSyncCard({
                       type="button"
                       disabled={inspectingLive}
                       onClick={() => void inspectConnectedSheet(tab.title)}
-                      className={`px-2 py-0.5 rounded text-[11px] font-mono cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-xs font-mono cursor-pointer ${
                         livePreview.previewTab === tab.title
                           ? 'bg-emerald-600 text-white font-semibold'
                           : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
@@ -645,7 +645,7 @@ export function GoogleSheetSyncCard({
               </div>
             ) : livePreview && livePreview.previewRows.length > 0 ? (
               <div className="overflow-x-auto max-h-52">
-                <table className="w-full text-left border-collapse text-[11px]">
+                <table className="w-full text-left border-collapse text-xs">
                   <tbody>
                     {livePreview.previewRows.map((row, idx) => (
                       <tr

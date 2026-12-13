@@ -1029,7 +1029,7 @@ export function ManagerDeskView({
                           </button>
                         </>
                       ) : (
-                        <span className="col-span-2 text-[11px] font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
+                        <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
                           {t('peerAdminRequired')}
                         </span>
                       )}
@@ -1125,7 +1125,7 @@ export function ManagerDeskView({
                           </button>
                         </>
                       ) : (
-                        <span className="col-span-2 text-[11px] font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30">
+                        <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30">
                           {t('selfSubmittedVoteNote')}
                         </span>
                       )}
@@ -1173,7 +1173,7 @@ export function ManagerDeskView({
                         {t('monthsInline', { months: loan.installmentMonths })}
                       </div>
                       <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-justify">{loan.purpose}</p>
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-600 dark:text-slate-400">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-600 dark:text-slate-400">
                         <span>{t('guarantorsLabel')}</span>
                         {(loan.guarantors || []).map((g) => (
                           <span
@@ -1189,7 +1189,7 @@ export function ManagerDeskView({
                         ))}
                       </div>
                     </div>
-                    <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-white/80 dark:bg-slate-900/80 shrink-0">
+                    <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-white/80 dark:bg-slate-900/80 shrink-0">
                       {t('waitingGuarantorBadge')}
                     </span>
                   </div>
@@ -1331,7 +1331,7 @@ export function ManagerDeskView({
                           <span>{t('confirmDisburseBtn')}</span>
                         </button>
                       ) : (
-                        <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 shrink-0">
+                        <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 shrink-0">
                           {t('selfSubmittedPayoutNote')}
                         </span>
                       )}
@@ -1436,7 +1436,7 @@ export function ManagerDeskView({
                           </button>
                         </>
                       ) : (
-                        <span className="col-span-2 text-[11px] font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
+                        <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
                           {t('peerAdminRequired')}
                         </span>
                       )}
@@ -1470,7 +1470,7 @@ export function ManagerDeskView({
 
             <form onSubmit={handleCreatePoll} className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('pollQuestionLabel')}
                 </label>
                 <input
@@ -1480,18 +1480,18 @@ export function ManagerDeskView({
                   value={pollTitle}
                   onChange={(e) => setPollTitle(e.target.value)}
                   placeholder={t('pollQuestionPlaceholder')}
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('category')}
                   </label>
                   <select
                     value={pollCategory}
                     onChange={(e) => setPollCategory(e.target.value as DecisionPoll['category'])}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                   >
                     <option value="general">{t('pollCategoryGeneral')}</option>
                     <option value="policy">{t('pollCategoryPolicy')}</option>
@@ -1500,19 +1500,19 @@ export function ManagerDeskView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('targetCloseDateLabel')}
                   </label>
                   <input
                     type="date"
                     value={pollClosesAt}
                     onChange={(e) => setPollClosesAt(e.target.value)}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm sm:text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('contextDescLabel')}
                 </label>
                 <textarea
@@ -1520,7 +1520,7 @@ export function ManagerDeskView({
                   value={pollDesc}
                   onChange={(e) => setPollDesc(e.target.value)}
                   placeholder={t('contextDescPlaceholder')}
-                  className="w-full px-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                 />
               </div>
 
@@ -1859,7 +1859,7 @@ export function ManagerDeskView({
                           {formatShortDate(req.requestedAt)}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200/60 dark:border-slate-800/60 font-mono text-[11px] space-y-0.5 text-slate-700 dark:text-slate-300">
+                      <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200/60 dark:border-slate-800/60 font-mono text-xs space-y-0.5 text-slate-700 dark:text-slate-300">
                         {formatProfileChangeEntries(req.requestedChanges).map((item) => (
                           <div key={item.key}>
                             <span className="text-slate-500 dark:text-slate-400">{item.label}:</span>{' '}
@@ -1936,19 +1936,19 @@ export function ManagerDeskView({
                         <span className="text-sm font-semibold text-slate-900 dark:text-white">
                           {draft.title}
                         </span>
-                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
+                        <span className="text-xs font-medium px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
                           {t('draftBadge')}
                         </span>
                         {draft.relatedLoanId && (
-                          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                             {draft.relatedLoanId}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed text-justify line-clamp-3 whitespace-pre-wrap">
+                      <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify line-clamp-3 whitespace-pre-wrap">
                         {draft.content}
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         {t('savedAt', { date: formatDateTime(draft.createdAt) })}
                       </p>
                     </div>
@@ -2165,7 +2165,7 @@ function LoanApprovedPostModal({
 
         <div className="px-5 py-4 space-y-3">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+            <label className="text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
               {t('meetingTitleDetail')}
             </label>
             <input
@@ -2178,7 +2178,7 @@ function LoanApprovedPostModal({
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+            <label className="text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
               {t('contentLabel')}
             </label>
             <textarea

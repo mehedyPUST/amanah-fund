@@ -414,7 +414,7 @@ export function RequestQardHasanLoanForm({
             {tLoans('requestNew')}
           </h3>
 
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-[13px] text-slate-500 dark:text-slate-400">
             {t('yourLimitPrefix', { limit: formatMoney(maxLoanAmount, ccy) })}
             {config?.loanSavingsCapPct
               ? t('savingsCapNote', {
@@ -483,7 +483,7 @@ export function RequestQardHasanLoanForm({
               <span>{feedback.title}</span>
             </div>
             <p className="text-emerald-800 dark:text-emerald-300 leading-relaxed">{feedback.message}</p>
-            <p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+            <p className="font-mono text-xs text-emerald-700 dark:text-emerald-400">
               {t('applicationIdPrefix', { id: feedback.loanId })}
             </p>
           </motion.div>
@@ -501,7 +501,7 @@ export function RequestQardHasanLoanForm({
               <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
               <span>{t('placementLockedTitle')}</span>
             </div>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+            <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
               {eligibility.reasons[0] || t('placementLockedDefault')}
             </p>
           </motion.div>
@@ -513,7 +513,7 @@ export function RequestQardHasanLoanForm({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor={`qard-loan-amount-${variant}`}
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
             >
               {t('requestedAmountLabel', { ccy })}
             </label>
@@ -527,7 +527,7 @@ export function RequestQardHasanLoanForm({
                     amountEditedRef.current = true;
                     setAmount(String(preset));
                   }}
-                  className={`px-2 py-0.5 rounded-lg text-[11px] font-mono tabular-nums border transition-colors cursor-pointer disabled:opacity-50 ${
+                  className={`px-2 py-0.5 rounded-lg text-xs font-mono tabular-nums border transition-colors cursor-pointer disabled:opacity-50 ${
                     parsedAmount === preset
                       ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'
                       : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -554,7 +554,7 @@ export function RequestQardHasanLoanForm({
             className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 disabled:opacity-50"
           />
           {parsedAmount > availableLiquidity && (
-            <p className="text-[11px] text-amber-700 dark:text-amber-400">
+            <p className="text-xs text-amber-700 dark:text-amber-400">
               {t('exceedsPoolNote', { pool: formatMoney(availableLiquidity, ccy) })}
             </p>
           )}
@@ -564,7 +564,7 @@ export function RequestQardHasanLoanForm({
           <div className="flex items-center justify-between gap-2 mb-1">
             <label
               htmlFor={`qard-loan-purpose-${variant}`}
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
             >
               {t('purposeLabel')}
             </label>
@@ -588,7 +588,7 @@ export function RequestQardHasanLoanForm({
                   setRewritingField(null);
                 }
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300 hover:underline cursor-pointer disabled:opacity-45"
+              className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-300 hover:underline cursor-pointer disabled:opacity-45"
             >
               <Sparkles className="w-3 h-3" aria-hidden="true" />
               <span>{rewritingField === 'purpose' ? t('polishing') : t('aiPolish')}</span>
@@ -610,7 +610,7 @@ export function RequestQardHasanLoanForm({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor={`qard-loan-months-${variant}`}
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
             >
               {t('timelineLabel')}
             </label>
@@ -624,7 +624,7 @@ export function RequestQardHasanLoanForm({
                     monthsEditedRef.current = true;
                     setInstallmentMonths(String(m));
                   }}
-                  className={`px-2 py-0.5 rounded-lg text-[11px] font-mono tabular-nums border transition-colors cursor-pointer disabled:opacity-50 ${
+                  className={`px-2 py-0.5 rounded-lg text-xs font-mono tabular-nums border transition-colors cursor-pointer disabled:opacity-50 ${
                     parsedMonths === m
                       ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'
                       : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -653,7 +653,7 @@ export function RequestQardHasanLoanForm({
           />
           {installmentMonths.trim() !== '' &&
             (!Number.isInteger(rawMonths) || rawMonths < 1 || rawMonths > maxInstallmentMonths) && (
-              <p className="text-[11px] text-red-600 dark:text-red-400">
+              <p className="text-xs text-red-600 dark:text-red-400">
                 {t('durationError', { max: maxInstallmentMonths })}
               </p>
             )}
@@ -665,14 +665,14 @@ export function RequestQardHasanLoanForm({
                 {formatMoney(monthlyInstallmentPreview, ccy)} {t('perMonthSuffix')}
               </span>
             </div>
-            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
               <span>{t('totalRepayableLabel', { months: parsedMonths })}</span>
               <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">
                 {formatMoney(parsedAmount, ccy)}
               </span>
             </div>
             {firstDueDate && finalDueDate && (
-              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                 <span>{t('projectedTimeline')}</span>
                 <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
                   {formatShortDate(firstDueDate)} → {formatShortDate(finalDueDate)}
@@ -684,7 +684,7 @@ export function RequestQardHasanLoanForm({
               <button
                 type="button"
                 onClick={() => setShowSchedulePreview((prev) => !prev)}
-                className="w-full pt-1.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                className="w-full pt-1.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
               >
                 <span className="inline-flex items-center gap-1">
                   <Calendar className="w-3 h-3" aria-hidden="true" />
@@ -709,7 +709,7 @@ export function RequestQardHasanLoanForm({
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                   transition={{ duration: 0.2 }}
-                  className="overflow-hidden pt-2 space-y-1 max-h-40 overflow-y-auto divide-y divide-slate-200/70 dark:divide-slate-800 font-mono text-[11px] tabular-nums"
+                  className="overflow-hidden pt-2 space-y-1 max-h-40 overflow-y-auto divide-y divide-slate-200/70 dark:divide-slate-800 font-mono text-xs tabular-nums"
                 >
                   {schedulePreview.map((item) => (
                     <div key={item.installmentNumber} className="py-1 flex items-center justify-between">
@@ -731,7 +731,7 @@ export function RequestQardHasanLoanForm({
           <div>
             <label
               htmlFor={`qard-loan-channel-${variant}`}
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
             >
               {t('payoutChannelLabel')}
             </label>
@@ -753,7 +753,7 @@ export function RequestQardHasanLoanForm({
           <div>
             <label
               htmlFor={`qard-loan-provider-${variant}`}
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
             >
               {channel === 'mfs' ? t('mfsProviderLabel') : t('bankProviderLabel')}
             </label>
@@ -775,7 +775,7 @@ export function RequestQardHasanLoanForm({
         <div>
           <label
             htmlFor={`qard-loan-account-${variant}`}
-            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
           >
             {t('payoutAccountLabel')}
           </label>
@@ -795,7 +795,7 @@ export function RequestQardHasanLoanForm({
           <div className="flex items-center justify-between gap-2 mb-1">
             <label
               htmlFor={`qard-loan-context-${variant}`}
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
             >
               {t('confidentialNotesLabel')}
             </label>
@@ -819,7 +819,7 @@ export function RequestQardHasanLoanForm({
                   setRewritingField(null);
                 }
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300 hover:underline cursor-pointer disabled:opacity-45"
+              className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-300 hover:underline cursor-pointer disabled:opacity-45"
             >
               <Sparkles className="w-3 h-3" aria-hidden="true" />
               <span>{rewritingField === 'context' ? t('polishing') : t('aiPolish')}</span>
@@ -844,7 +844,7 @@ export function RequestQardHasanLoanForm({
                 <span>{t('guarantorsRequiredHeading')}</span>
               </span>
               {!membersLoading && !membersError && (
-                <span className="font-mono text-[11px] text-amber-800 dark:text-amber-300">
+                <span className="font-mono text-xs text-amber-800 dark:text-amber-300">
                   {t('selectedRatio', {
                     selected: validSelectedGuarantorIds.length,
                     required: effectiveRequiredGuarantors,
@@ -852,7 +852,7 @@ export function RequestQardHasanLoanForm({
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300">
+            <p className="text-xs text-amber-800 dark:text-amber-300">
               {t('selectGuarantorsHint', {
                 count:
                   membersLoading || membersError
@@ -867,7 +867,7 @@ export function RequestQardHasanLoanForm({
                 <Skeleton height={22} borderRadius={6} />
               </div>
             ) : membersError ? (
-              <div className="px-3 py-2.5 rounded border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-950 flex items-center justify-between gap-2 text-[11px] text-rose-700 dark:text-rose-400">
+              <div className="px-3 py-2.5 rounded border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-950 flex items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-400">
                 <span className="truncate">{membersError}</span>
                 <button
                   type="button"
@@ -905,7 +905,7 @@ export function RequestQardHasanLoanForm({
                           {member.name}
                         </span>
                       </span>
-                      <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
                         {member.memberCode}
                       </span>
                     </label>
@@ -933,7 +933,7 @@ export function RequestQardHasanLoanForm({
             }}
             className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600/30 disabled:opacity-50 cursor-pointer"
           />
-          <span className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+          <span className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
             {t('termsCheckbox', { months: parsedMonths })}
           </span>
         </label>

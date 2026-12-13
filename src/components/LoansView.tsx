@@ -711,7 +711,7 @@ export function LoansView({
                   (myActiveOrPendingLoan.status === 'pending_manager_review' ||
                     myActiveOrPendingLoan.status === 'pending_guarantor') && (
                     <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         {t('withdrawHint')}
                       </p>
                       <button
@@ -749,7 +749,7 @@ export function LoansView({
                             },
                           });
                         }}
-                        className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs sm:text-[11px] font-medium hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer shrink-0"
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-medium hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                       >
                         {t('withdrawBtn')}
                       </button>
@@ -1015,19 +1015,19 @@ export function LoansView({
 
                       <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
                         <div>
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('principal')}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">{t('principal')}</div>
                           <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                             {formatMoney(loan.amount, ccy)}
                           </div>
                         </div>
                         <div>
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('repaid')}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">{t('repaid')}</div>
                           <div className="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                             {formatMoney(loan.totalRepaid, ccy)}
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('remaining')}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">{t('remaining')}</div>
                           <div className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
                             {formatMoney(loan.remainingBalance, ccy)}
                           </div>
@@ -1041,7 +1041,7 @@ export function LoansView({
               <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-[#123342]/90 rounded-xl bg-white/55 dark:bg-[#01141C]/65">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-[#123342] bg-slate-50/90 dark:bg-[#011822]/90 text-[11.5px] font-semibold tracking-tight text-slate-600 dark:text-slate-300">
+                    <tr className="border-b border-slate-200 dark:border-[#123342] bg-slate-50/90 dark:bg-[#011822]/90 text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300">
                       <th className="py-2.5 px-4">{t('colLoanBorrower')}</th>
                       <th className="py-2.5 px-4 text-right">{t('principal')}</th>
                       <th className="py-2.5 px-4 text-right">{t('repaid')}</th>
@@ -1276,7 +1276,7 @@ export function LoansView({
                           <div className="space-y-0.5">
                             <div className="font-medium text-slate-900 dark:text-white">
                               {t('rescheduleToMonths', { months: activeSelectedLoan.rescheduleRequest.requestedMonths })} ·{' '}
-                              <span className="uppercase font-mono text-[11px]">
+                              <span className="uppercase font-mono text-xs">
                                 {activeSelectedLoan.rescheduleRequest.status}
                               </span>
                             </div>
@@ -1309,7 +1309,7 @@ export function LoansView({
                                 </button>
                               </div>
                             ) : (
-                              <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300 shrink-0">
+                              <span className="text-xs font-medium text-amber-700 dark:text-amber-300 shrink-0">
                                 {t('peerAdminReview')}
                               </span>
                             )
@@ -1383,7 +1383,7 @@ export function LoansView({
                             })}
                           </span>
                           <div className="flex items-center gap-3">
-                            <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-teal-300 dark:border-teal-800 bg-white dark:bg-slate-900 text-[11px] font-medium text-teal-700 dark:text-teal-400 cursor-pointer">
+                            <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-teal-300 dark:border-teal-800 bg-white dark:bg-slate-900 text-xs font-medium text-teal-700 dark:text-teal-400 cursor-pointer">
                               <Sparkles className="w-3 h-3" aria-hidden="true" />
                               <span>
                                 {scanningRepaySlip ? t('scanning') : t('scanSlipAi')}
@@ -1411,7 +1411,7 @@ export function LoansView({
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                               {t('channelLabel')}
                             </label>
                             <select
@@ -1421,14 +1421,14 @@ export function LoansView({
                                 setRepayChannel(ch);
                                 setRepayProvider(ch === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0]);
                               }}
-                              className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                              className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-[13px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                             >
                               <option value="mfs">{t('mfsWalletShort')}</option>
                               <option value="bank">{t('bdBankShort')}</option>
                             </select>
                           </div>
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                               {repayChannel === 'mfs' ? t('mfsWalletShort') : t('bdBankLabel')}
                             </label>
                             <ProviderSelect
@@ -1444,7 +1444,7 @@ export function LoansView({
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                               {t('senderAcctMobile')}
                             </label>
                             <input
@@ -1453,11 +1453,11 @@ export function LoansView({
                               value={repayAccount}
                               onChange={(e) => setRepayAccount(e.target.value)}
                               placeholder={t('senderPlaceholder')}
-                              className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                              className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-[13px] font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                               {t('txNumberLabel')}
                             </label>
                             <input
@@ -1466,7 +1466,7 @@ export function LoansView({
                               value={repayRef}
                               onChange={(e) => setRepayRef(e.target.value)}
                               placeholder={t('txPlaceholder')}
-                              className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                              className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-[13px] font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                             />
                           </div>
                         </div>
@@ -1476,7 +1476,7 @@ export function LoansView({
                               href={repayReceiptUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] text-teal-700 dark:text-teal-400 hover:underline"
+                              className="inline-flex items-center gap-1 text-xs text-teal-700 dark:text-teal-400 hover:underline"
                             >
                               <FileImage className="w-3 h-3" aria-hidden="true" />
                               <span>{t('slipAttached')}</span>
@@ -1531,7 +1531,7 @@ export function LoansView({
                           </div>
 
                           {(inst.repaymentProvider || inst.rejectionNote || inst.verifierName) && (
-                            <div className="text-[11px] text-slate-600 dark:text-slate-400 space-y-1 pt-1.5 border-t border-slate-100 dark:border-slate-800/80">
+                            <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1 pt-1.5 border-t border-slate-100 dark:border-slate-800/80">
                               {inst.repaymentProvider && (
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span>{inst.repaymentProvider}</span>
@@ -1622,7 +1622,7 @@ export function LoansView({
                   <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-[#123342]/90 rounded-xl bg-white/55 dark:bg-[#01141C]/65">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-slate-200 dark:border-[#123342] bg-slate-50/90 dark:bg-[#011822]/90 text-[11.5px] font-semibold tracking-tight text-slate-600 dark:text-slate-300">
+                        <tr className="border-b border-slate-200 dark:border-[#123342] bg-slate-50/90 dark:bg-[#011822]/90 text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300">
                           <th className="py-2.5 px-3">#</th>
                           <th className="py-2.5 px-3">{t('colDueDate')}</th>
                           <th className="py-2.5 px-3 text-right">{t('colAmount')}</th>
@@ -1681,7 +1681,7 @@ export function LoansView({
                                   '—'
                                 )}
                                 {inst.rejectionNote && (
-                                  <div className="mt-1 text-[11px] text-red-700 dark:text-red-400">
+                                  <div className="mt-1 text-xs text-red-700 dark:text-red-400">
                                     {t('correctionNotePrefix', { note: inst.rejectionNote })}
                                   </div>
                                 )}

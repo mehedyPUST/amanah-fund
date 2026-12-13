@@ -178,7 +178,7 @@ function MobileBottomSheet({
                     {title}
                   </h2>
                   {subtitle && (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       {subtitle}
                     </p>
                   )}
@@ -263,7 +263,7 @@ function MfsGridTileButton({
             />
           )}
           <span
-            className={`relative min-w-[17px] h-[17px] px-1 rounded-full ring-2 ring-white dark:ring-slate-900 font-mono text-[9.5px] font-bold tabular-nums flex items-center justify-center shadow-xs ${
+            className={`relative min-w-[18px] h-[18px] px-1 rounded-full ring-2 ring-white dark:ring-slate-900 font-mono text-[10px] font-bold tabular-nums flex items-center justify-center shadow-xs ${
               tile.badgeBlink === 'red'
                 ? 'bg-red-600 dark:bg-red-500 text-white'
                 : 'bg-amber-600 text-white'
@@ -771,10 +771,10 @@ export function MobileMfsHome({
               <ContributionIcon className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                 {tDash('mobile.mySavings')} · <span className="font-mono">{user.memberCode}</span>
               </div>
-              <div className="font-mono text-[13.5px] font-bold tabular-nums text-slate-900 dark:text-white truncate">
+              <div className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-white truncate">
                 {formatMoney(personal.totalContributed, ccy)}
               </div>
             </div>
@@ -783,15 +783,15 @@ export function MobileMfsHome({
           <div className="flex items-center gap-1.5 shrink-0">
             {personal.dueContributionAmount > 0 ? (
               <span className="text-right">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                <span className="block text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
                   {tDash('mobile.banner.dueNowSuffix')}
                 </span>
-                <span className="block font-mono text-xs font-bold tabular-nums text-amber-800 dark:text-amber-300">
+                <span className="block font-mono text-[13px] font-bold tabular-nums text-amber-800 dark:text-amber-300">
                   {formatMoney(personal.dueContributionAmount, ccy)}
                 </span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{tDash('mobile.duesClear')}</span>
               </span>
@@ -819,10 +819,10 @@ export function MobileMfsHome({
                   <MemberRegistryIcon className="w-[18px] h-[18px] text-amber-700 mdb-icon-gold" strokeWidth={1.7} />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-amber-900 dark:text-amber-200 truncate">
+                  <div className="text-[13px] font-semibold text-amber-900 dark:text-amber-200 truncate">
                     {tDash('alerts.guarantorPending', { count: myGuarantorRequests.length })}
                   </div>
-                  <div className="text-[11px] text-amber-800 dark:text-amber-300 truncate">
+                  <div className="text-xs text-amber-800 dark:text-amber-300 truncate">
                     {myGuarantorRequests[0].borrowerName} ·{' '}
                     {formatMoney(myGuarantorRequests[0].amount, ccy)}
                   </div>
@@ -846,12 +846,12 @@ export function MobileMfsHome({
                   <AlertNoticeIcon className="w-[18px] h-[18px] text-red-600 mdb-icon-rose" strokeWidth={1.7} />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-red-900 dark:text-red-200 truncate">
+                  <div className="text-[13px] font-semibold text-red-900 dark:text-red-200 truncate">
                     {isAdmin
                       ? tDash('alerts.overdueCoopInstallments', { count: treasury.overdueInstallmentsCount })
                       : tDash('alerts.overdueInstallments', { count: personal.eligibility.overdueCount ?? 0 })}
                   </div>
-                  <div className="text-[11px] text-red-800 dark:text-red-300 truncate">
+                  <div className="text-xs text-red-800 dark:text-red-300 truncate">
                     {isAdmin ? tDash('alerts.tapInspectBorrowers') : tDash('alerts.tapSettleLoan')}
                   </div>
                 </div>
@@ -871,10 +871,10 @@ export function MobileMfsHome({
                   <VerifiedCheckIcon className="w-[18px] h-[18px] text-amber-700 mdb-icon-gold" strokeWidth={1.7} />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-amber-900 dark:text-amber-200 truncate">
+                  <div className="text-[13px] font-semibold text-amber-900 dark:text-amber-200 truncate">
                     {tDash('alerts.pendingMemberApprovals', { count: treasury.pendingMembersCount })}
                   </div>
-                  <div className="text-[11px] text-amber-800 dark:text-amber-300 truncate">
+                  <div className="text-xs text-amber-800 dark:text-amber-300 truncate">
                     {tDash('alerts.tapReviewKyc')}
                   </div>
                 </div>
@@ -904,7 +904,7 @@ export function MobileMfsHome({
               <div className="rounded-2xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/65 dark:bg-teal-950/25 p-3.5 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
+                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-white">
                       <QardHasanIcon className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
                       <span className="font-mono">{loanProgress.loan.id}</span>
                       <span aria-hidden="true">·</span>
@@ -912,7 +912,7 @@ export function MobileMfsHome({
                         {formatMoney(loanProgress.loan.amount, ccy)}
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 flex flex-wrap items-center gap-1.5">
                       <StatusText status={loanProgress.loan.status} />
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">
@@ -927,7 +927,7 @@ export function MobileMfsHome({
                         loanProgress.loan.status === 'pending_vote' ? 'ballot' : 'quard-hasan'
                       )
                     }
-                    className="min-h-[36px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-[11px] font-semibold shadow-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-all"
+                    className="min-h-[36px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-xs font-semibold shadow-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-all"
                   >
                     <span>
                       {loanProgress.loan.status === 'pending_vote'
@@ -955,7 +955,7 @@ export function MobileMfsHome({
                           }`}
                         />
                         <div
-                          className={`text-[9.5px] text-center truncate ${
+                          className={`text-xs text-center truncate ${
                             active || done
                               ? 'font-semibold text-slate-800 dark:text-slate-100'
                               : 'text-slate-500 dark:text-slate-400'
@@ -975,7 +975,7 @@ export function MobileMfsHome({
                       style={{ width: `${loanProgress.progressPct}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
                     <span className="truncate">{loanProgress.stageCaption}</span>
                     <span className="font-mono tabular-nums shrink-0 font-semibold">
                       {loanProgress.progressPct}%
@@ -991,7 +991,7 @@ export function MobileMfsHome({
       {/* 3. Treasury Headline KPI Strip (2-col clean grid) */}
       <section aria-label={tDash('fundOverview')} className="space-y-2">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <h2 className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
             {tDash('fundOverview')}
           </h2>
           <div className="flex items-center gap-3 shrink-0">
@@ -999,7 +999,7 @@ export function MobileMfsHome({
               <button
                 type="button"
                 onClick={() => openSheetWithHaptic('queues')}
-                className="text-[11px] font-medium text-amber-700 dark:text-amber-400 inline-flex items-center gap-1 cursor-pointer min-h-[32px] px-1"
+                className="text-xs font-medium text-amber-700 dark:text-amber-400 inline-flex items-center gap-1 cursor-pointer min-h-[32px] px-1"
               >
                 <span>{tDash('approvalQueues')} ({totalQueueCount})</span>
               </button>
@@ -1007,7 +1007,7 @@ export function MobileMfsHome({
             <button
               type="button"
               onClick={() => openSheetWithHaptic('pulse')}
-              className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 cursor-pointer min-h-[32px] px-1"
+              className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 cursor-pointer min-h-[32px] px-1"
             >
               <span>{tDash('sheets.pulseTitle', { month: treasury.thisMonthKey })}</span>
               <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1021,10 +1021,10 @@ export function MobileMfsHome({
             onClick={() => openSheetWithHaptic('pulse')}
             whileTap={{ scale: 0.96, y: 1.5 }}
             transition={MFS_TAP_SPRING}
-            className="min-h-[100px] p-3.5 rounded-2xl amanah-card-emerald border ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
+            className="min-h-[104px] p-3.5 rounded-2xl amanah-card-emerald border ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2 w-full">
-              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                 {tDash('fundHeight')}
               </span>
               <span className="w-9 h-9 rounded-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_3px_10px_-5px_rgba(16,185,129,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_14px_-6px_rgba(0,0,0,0.65)] bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:from-[#00684A]/55 dark:via-[#02232D] dark:to-[#001E2B] border border-emerald-700/20 dark:border-[#00ED64]/30 flex items-center justify-center shrink-0">
@@ -1041,7 +1041,7 @@ export function MobileMfsHome({
                   style={{ width: `${thisMonthContribPct}%` }}
                 />
               </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+              <div className="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
                 {tDash('kpi.membersMonthPct', {
                   count: treasury.contributingMembersCount,
                   pct: thisMonthContribPct,
@@ -1055,10 +1055,10 @@ export function MobileMfsHome({
             onClick={() => onNavigate('transaction-history')}
             whileTap={{ scale: 0.96, y: 1.5 }}
             transition={MFS_TAP_SPRING}
-            className="min-h-[100px] p-3.5 rounded-2xl amanah-card-sky border ring-1 ring-inset ring-white/80 dark:ring-white/5 shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
+            className="min-h-[104px] p-3.5 rounded-2xl amanah-card-sky border ring-1 ring-inset ring-white/80 dark:ring-white/5 shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2 w-full">
-              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                 {tDash('kpi.currentBalance')}
               </span>
               <span className="w-9 h-9 rounded-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_3px_10px_-5px_rgba(16,185,129,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_14px_-6px_rgba(0,0,0,0.65)] bg-gradient-to-br from-teal-50 via-teal-50/85 to-teal-100/90 dark:from-teal-950/70 dark:via-[#02232D] dark:to-[#001E2B] border border-emerald-700/20 dark:border-[#00ED64]/30 flex items-center justify-center shrink-0">
@@ -1069,7 +1069,7 @@ export function MobileMfsHome({
               <div className="font-mono text-[15px] font-bold tabular-nums text-slate-900 dark:text-white">
                 {formatMoney(treasury.currentBalance, ccy)}
               </div>
-              <div className="flex items-center justify-between gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-between gap-1 text-xs text-slate-500 dark:text-slate-400">
                 <span className="truncate">{tDash('kpi.liquidReserveTapLedger')}</span>
                 <ChevronRight className="w-3 h-3 shrink-0 opacity-70" aria-hidden="true" />
               </div>
@@ -1081,7 +1081,7 @@ export function MobileMfsHome({
       {/* 4. Core Services Grid */}
       <section aria-label={tDash('mobile.services')} className="space-y-2">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <h2 className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
             {tDash('mobile.services')}
           </h2>
           <button
@@ -1135,10 +1135,10 @@ export function MobileMfsHome({
               className="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/80 dark:ring-white/5 shadow-[0_2px_10px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_14px_-8px_rgba(0,0,0,0.4)] hover:bg-slate-50 dark:hover:bg-slate-800/75 active:scale-[0.99] flex items-center justify-between gap-2 transition-all cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">
+                <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate">
                   {isAdmin ? tDash('mobile.governanceLedgerPages') : tDash('mobile.more')}
                 </span>
-                <span className="font-mono text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+                <span className="font-mono text-xs tabular-nums text-slate-400 dark:text-slate-500">
                   ({functionalPageTiles.length})
                 </span>
                 {morePendingCount > 0 && (
@@ -1186,7 +1186,7 @@ export function MobileMfsHome({
       {/* 6. Recent Activity Tap-List */}
       <section aria-label={tDash('mobile.recentActivity')} className="space-y-2">
         <div className="flex items-center justify-between px-0.5">
-          <h2 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <h2 className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
             {tDash('mobile.recentActivity')}
           </h2>
           <button
@@ -1229,20 +1229,20 @@ export function MobileMfsHome({
                     )}
                   </span>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                    <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
                       {item.title}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       {formatShortDate(item.dateIso)} · {item.subtitle}
                     </div>
                   </div>
                 </div>
 
                 <div className="text-right shrink-0">
-                  <div className="text-xs font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
+                  <div className="text-[13px] font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                     {formatMoney(item.amount, ccy)}
                   </div>
-                  <div className="text-[10px] mt-0.5 flex justify-end">
+                  <div className="text-xs mt-0.5 flex justify-end">
                     <StatusText status={item.status} />
                   </div>
                 </div>
@@ -1312,7 +1312,7 @@ export function MobileMfsHome({
                 / {formatMoney(treasury.thisMonthDueTarget, ccy)}
               </span>
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-xs text-slate-500 dark:text-slate-400">
               {treasury.thisMonthDueRemaining === 0
                 ? tDash('sheets.allTargetsCollected')
                 : tDash('sheets.pendingCollectionCycle')}
@@ -1329,7 +1329,7 @@ export function MobileMfsHome({
                 / {formatMoney(treasury.thisMonthHasanInstallmentNeed, ccy)}
               </span>
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-xs text-slate-500 dark:text-slate-400">
               {treasury.thisMonthHasanInstallmentNeed > 0
                 ? tDash('sheets.installmentsDueCollected')
                 : tDash('sheets.noInstallmentsDue')}
@@ -1385,20 +1385,20 @@ export function MobileMfsHome({
                   className="w-full min-h-[54px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-slate-900 dark:text-white truncate">
+                    <div className="text-[13px] font-medium text-slate-900 dark:text-white truncate">
                       {entry.memberName}{' '}
                       <span className="font-mono text-slate-500 dark:text-slate-400 font-normal">
                         ({entry.memberCode})
                       </span>
                     </div>
-                    <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                       {formatMoney(entry.contributedAmount, ccy)} /{' '}
                       {formatMoney(entry.targetAmount, ccy)}
                     </div>
                   </div>
 
                   <span
-                    className={`font-semibold text-[11px] uppercase tracking-wide shrink-0 ${
+                    className={`font-semibold text-xs uppercase tracking-wide shrink-0 ${
                       entry.status === 'cleared'
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : entry.status === 'pending'
@@ -1441,10 +1441,10 @@ export function MobileMfsHome({
                 <ClockQueueIcon className="w-[19px] h-[19px] text-amber-700 mdb-icon-gold" strokeWidth={1.7} />
               </span>
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
                   {tDash('sheets.pendingLoanReviews')}
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                   {isStaff
                     ? pendingGuarantorLoansCount > 0
                       ? tDash('sheets.initiateBallotGuarantor', { count: pendingGuarantorLoansCount })
@@ -1476,10 +1476,10 @@ export function MobileMfsHome({
                 <VotingIcon className="w-[19px] h-[19px] text-amber-700 mdb-icon-gold" strokeWidth={1.7} />
               </span>
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
                   {tDash('sheets.openTwoThirdsBallots')}
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                   {tDash('sheets.castSecretVote')}
                 </div>
               </div>
@@ -1513,10 +1513,10 @@ export function MobileMfsHome({
                 <ContributionIcon className="w-[19px] h-[19px] text-emerald-700 mdb-icon-emerald" strokeWidth={1.7} />
               </span>
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
                   {tDash('sheets.pendingDeposits')}
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                   {isStaff
                     ? tDash('sheets.reviewInDesk', {
                         desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
@@ -1547,10 +1547,10 @@ export function MobileMfsHome({
                 <AboutSecurityIcon className="w-[19px] h-[19px] text-teal-700 mdb-icon-teal" strokeWidth={1.7} />
               </span>
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
                   {tDash('sheets.awaitingDisbursement')}
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                   {isStaff
                     ? tDash('sheets.confirmPayoutInDesk', {
                         desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
@@ -1588,10 +1588,10 @@ export function MobileMfsHome({
                 <VerifiedCheckIcon className="w-[19px] h-[19px] text-emerald-700 mdb-icon-emerald" strokeWidth={1.7} />
               </span>
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
                   {tDash('sheets.pendingRepayments')}
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                   {isStaff
                     ? tDash('sheets.verifyInstallmentsInDesk', {
                         desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
@@ -1621,7 +1621,7 @@ export function MobileMfsHome({
         })}
       >
         {treasury.activeBorrowers.length === 0 ? (
-          <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+          <div className="py-10 text-center text-[13px] text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
             {tDash('sheets.noActiveBorrowers')}
           </div>
         ) : (
@@ -1639,13 +1639,13 @@ export function MobileMfsHome({
                 className="w-full min-h-[64px] px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                  <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
                     {b.borrowerName}{' '}
                     <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
                       ({b.borrowerCode})
                     </span>
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                     {b.loanId}
                     {b.nextDueDate ? ` · ${tDash('sheets.duePrefix', { date: formatShortDate(b.nextDueDate) })}` : ''}
                     {b.missedInstallmentsCount > 0 && (
@@ -1655,14 +1655,14 @@ export function MobileMfsHome({
                     )}
                   </div>
                 </div>
-                <div className="text-right font-mono tabular-nums shrink-0 text-xs">
+                <div className="text-right font-mono tabular-nums shrink-0 text-[13px]">
                   <div className="font-semibold text-slate-900 dark:text-white">
                     {formatMoney(b.dueAmount, ccy)}{' '}
-                    <span className="text-[11px] font-normal text-amber-700 dark:text-amber-400">
+                    <span className="text-xs font-normal text-amber-700 dark:text-amber-400">
                       {tDash('sheets.dueLower')}
                     </span>
                   </div>
-                  <div className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                  <div className="text-xs text-emerald-700 dark:text-emerald-400">
                     {tDash('sheets.repaidAmount', { amount: formatMoney(b.totalRepaid, ccy) })}
                   </div>
                 </div>

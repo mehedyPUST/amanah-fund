@@ -521,7 +521,7 @@ export function GoogleSheetConnectModal({
                 <div className="rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-slate-50/70 dark:bg-slate-950/50 p-4 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         Step 1 · Google Account
                       </div>
                       <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
@@ -564,7 +564,7 @@ export function GoogleSheetConnectModal({
                       {isUnauthorizedDomainError(googleAuthError) &&
                         Boolean(clientHostname) && (
                           <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-rose-200/80 dark:border-rose-900/60">
-                            <span className="font-mono text-[11px] bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800/80 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded">
+                            <span className="font-mono text-xs bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800/80 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded">
                               {clientHostname}
                             </span>
                             <button
@@ -577,7 +577,7 @@ export function GoogleSheetConnectModal({
                                     window.setTimeout(() => setCopiedHost(false), 1800);
                                   });
                               }}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-rose-100/60 dark:hover:bg-rose-950/50 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-rose-100/60 dark:hover:bg-rose-950/50 cursor-pointer"
                             >
                               {copiedHost ? (
                                 <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
@@ -590,7 +590,7 @@ export function GoogleSheetConnectModal({
                               href={getFirebaseAuthorizedDomainsUrl()}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-semibold transition-colors"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors"
                             >
                               <span>
                                 Authorize in Firebase ({getWorkspaceFirebaseProjectId()})
@@ -618,7 +618,7 @@ export function GoogleSheetConnectModal({
                             'Linked Cooperative Google Sheet'}
                         </div>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-                          <span className="font-mono text-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-2 py-0.5 rounded">
+                          <span className="font-mono text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-2 py-0.5 rounded">
                             {config?.googleSheetId}
                           </span>
                           <span>
@@ -724,7 +724,7 @@ export function GoogleSheetConnectModal({
                                   type="button"
                                   disabled={inspectingLinked}
                                   onClick={() => void inspectLinkedSheet(tab.title)}
-                                  className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer ${
+                                  className={`px-2 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer ${
                                     linkedPreview.previewTab === tab.title
                                       ? 'bg-emerald-600 text-white font-semibold'
                                       : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -749,7 +749,7 @@ export function GoogleSheetConnectModal({
                           </div>
                         ) : linkedPreview && linkedPreview.previewRows.length > 0 ? (
                           <div className="overflow-x-auto max-h-56">
-                            <table className="w-full text-left border-collapse text-[11px]">
+                            <table className="w-full text-left border-collapse text-xs">
                               <tbody>
                                 {linkedPreview.previewRows.map((row, rIdx) => (
                                   <tr
@@ -760,7 +760,7 @@ export function GoogleSheetConnectModal({
                                         : 'border-b border-slate-100 dark:border-slate-800/70 text-slate-600 dark:text-slate-300'
                                     }
                                   >
-                                    <td className="px-2 py-1.5 font-mono text-[10px] text-slate-400 bg-slate-50/70 dark:bg-slate-900/50 border-r border-slate-200 dark:border-slate-800 w-7 text-center">
+                                    <td className="px-2 py-1.5 font-mono text-xs text-slate-400 bg-slate-50/70 dark:bg-slate-900/50 border-r border-slate-200 dark:border-slate-800 w-7 text-center">
                                       {rIdx + 1}
                                     </td>
                                     {row.slice(0, 10).map((cell, cIdx) => (
@@ -795,7 +795,7 @@ export function GoogleSheetConnectModal({
                     {/* Connect Existing */}
                     <div className="md:col-span-7 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 p-4 space-y-3 bg-white dark:bg-slate-950">
                       <div>
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
                           Option A · Existing Spreadsheet
                         </div>
                         <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
@@ -860,7 +860,7 @@ export function GoogleSheetConnectModal({
                               <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 truncate">
                                 ✓ Verified: {candidatePreview.title}
                               </div>
-                              <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                              <div className="text-xs text-slate-600 dark:text-slate-400">
                                 {candidatePreview.sheets.length} tab
                                 {candidatePreview.sheets.length === 1 ? '' : 's'} detected
                               </div>
@@ -869,7 +869,7 @@ export function GoogleSheetConnectModal({
                               href={candidatePreview.spreadsheetUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0"
+                              className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0"
                             >
                               <span>Open</span>
                               <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -882,7 +882,7 @@ export function GoogleSheetConnectModal({
                                 key={tab.sheetId}
                                 type="button"
                                 onClick={() => void handleInspectCandidate(tab.title)}
-                                className={`px-2 py-0.5 rounded text-[11px] font-mono cursor-pointer ${
+                                className={`px-2 py-0.5 rounded text-xs font-mono cursor-pointer ${
                                   candidatePreview.previewTab === tab.title
                                     ? 'bg-emerald-600 text-white font-semibold'
                                     : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
@@ -895,7 +895,7 @@ export function GoogleSheetConnectModal({
 
                           {candidatePreview.previewRows.length > 0 && (
                             <div className="overflow-x-auto max-h-32 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
-                              <table className="w-full text-left border-collapse text-[11px]">
+                              <table className="w-full text-left border-collapse text-xs">
                                 <tbody>
                                   {candidatePreview.previewRows.slice(0, 6).map((row, idx) => (
                                     <tr
@@ -927,7 +927,7 @@ export function GoogleSheetConnectModal({
                     {/* Create Brand New */}
                     <div className="md:col-span-5 rounded-2xl border border-emerald-200/85 dark:border-emerald-900/60 bg-emerald-50/45 dark:bg-emerald-950/20 p-4 flex flex-col justify-between gap-3">
                       <div className="space-y-1.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                           Option B · Instant Setup
                         </div>
                         <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -974,12 +974,12 @@ export function GoogleSheetConnectModal({
                           <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                             {tab.sheetName}
                           </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:inline">
+                          <span className="text-xs text-slate-500 dark:text-slate-400 truncate hidden sm:inline">
                             {(tab.rows[0] || []).slice(0, 4).join(' · ')}
                             {(tab.rows[0] || []).length > 4 ? ' …' : ''}
                           </span>
                         </div>
-                        <span className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                        <span className="font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
                           {Math.max(0, tab.rows.length - 1)} rows
                         </span>
                       </div>

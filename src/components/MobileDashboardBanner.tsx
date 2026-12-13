@@ -133,7 +133,7 @@ function SlideProgressRing({
         />
       </svg>
       <span
-        className={`absolute font-mono text-[11px] font-bold tabular-nums tracking-tight ${textClass}`}
+        className={`absolute font-mono text-xs font-bold tabular-nums tracking-tight ${textClass}`}
       >
         {clamped}%
       </span>
@@ -504,7 +504,7 @@ export function MobileDashboardBanner({
         scheduleInteractionResume(1600);
       }}
       onTouchCancel={() => scheduleInteractionResume(1200)}
-      className={`relative w-full h-[116px] sm:h-[124px] overflow-hidden rounded-2xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.56)] transition-colors duration-300 select-none ${CARD_SURFACE_CLASS[currentSlide.hue]}`}
+      className={`relative w-full h-[122px] sm:h-[130px] overflow-hidden rounded-2xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.56)] transition-colors duration-300 select-none ${CARD_SURFACE_CLASS[currentSlide.hue]}`}
     >
       {/* Subtle geometric accent shimmer */}
       <div
@@ -542,13 +542,13 @@ export function MobileDashboardBanner({
               {slide.visual.kind === 'brand' ? (
                 <>
                   <div className="flex-1 min-w-0 space-y-1">
-                    <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 leading-snug line-clamp-1">
+                    <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 leading-snug line-clamp-1">
                       {slide.kicker}
                     </div>
                     <h2 className="text-[15.5px] sm:text-base font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">
                       {slide.title}
                     </h2>
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] font-mono tabular-nums leading-snug">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-mono tabular-nums leading-snug">
                       <span className="text-slate-600 dark:text-slate-300">
                         {tDash('targetMaturity', { date: formatShortDate(config.maturityDate) })}
                       </span>
@@ -583,7 +583,7 @@ export function MobileDashboardBanner({
                 <>
                   <div className="flex-1 min-w-0 space-y-0.5">
                     <div
-                      className={`text-[11px] font-semibold leading-snug truncate ${slide.kickerClass}`}
+                      className={`text-xs font-semibold leading-snug truncate ${slide.kickerClass}`}
                     >
                       {slide.kicker}
                     </div>
@@ -596,13 +596,13 @@ export function MobileDashboardBanner({
                         {slide.title}
                       </h2>
                       {slide.titleSuffix && (
-                        <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                        <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
                           {slide.titleSuffix}
                         </span>
                       )}
                     </div>
                     <div
-                      className={`text-[10.5px] text-slate-600 dark:text-slate-300 leading-snug truncate ${
+                      className={`text-xs text-slate-600 dark:text-slate-300 leading-snug truncate ${
                         slide.isProseSubtitle ? '' : 'font-mono tabular-nums'
                       }`}
                     >
@@ -700,7 +700,7 @@ export function MobileDashboardBanner({
           >
             <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
-          <span className="font-mono text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-400 px-0.5">
+          <span className="font-mono text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400 px-0.5">
             {tDash('mobile.banner.slideOf', {
               current: safeIndex + 1,
               total: slides.length,

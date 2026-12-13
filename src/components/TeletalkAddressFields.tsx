@@ -86,8 +86,8 @@ export function TeletalkAddressFields({
   return (
     <div className="p-4 sm:p-5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/55 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-2.5">
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
-          <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+        <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-100">
+          <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
           <span>{title}</span>
           <span className="text-red-500">*</span>
         </div>
@@ -98,7 +98,7 @@ export function TeletalkAddressFields({
         <div className="sm:col-span-2">
           <label
             htmlFor={`${idPrefix}-care-of`}
-            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
           >
             {t('careOf')} <span className="text-red-500">*</span>
           </label>
@@ -113,7 +113,7 @@ export function TeletalkAddressFields({
             className={getTextInputClass(careOfHasBn)}
           />
           {careOfHasBn && (
-            <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
               {t('errEnglishOnlyHint')}
             </p>
           )}
@@ -122,7 +122,7 @@ export function TeletalkAddressFields({
         <div className="sm:col-span-2">
           <label
             htmlFor={`${idPrefix}-village`}
-            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
           >
             {t('villageRoadHouse')} <span className="text-red-500">*</span>
           </label>
@@ -137,7 +137,7 @@ export function TeletalkAddressFields({
             className={getTextInputClass(villageHasBn)}
           />
           {villageHasBn && (
-            <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
               {t('errEnglishOnlyHint')}
             </p>
           )}
@@ -146,7 +146,7 @@ export function TeletalkAddressFields({
         <div>
           <label
             htmlFor={`${idPrefix}-division`}
-            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
           >
             {t('division')} <span className="text-red-500">*</span>
           </label>
@@ -170,7 +170,7 @@ export function TeletalkAddressFields({
         <div>
           <label
             htmlFor={`${idPrefix}-district`}
-            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
           >
             {t('district')} <span className="text-red-500">*</span>
           </label>
@@ -194,7 +194,7 @@ export function TeletalkAddressFields({
         <div className="sm:col-span-2">
           <label
             htmlFor={`${idPrefix}-upazila`}
-            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
           >
             {t('upazila')} <span className="text-red-500">*</span>
           </label>
@@ -237,7 +237,7 @@ export function TeletalkAddressFields({
                 className={`${getTextInputClass(customUpazilaHasBn)} mt-2`}
               />
               {customUpazilaHasBn && (
-                <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                   {t('errEnglishOnlyHint')}
                 </p>
               )}
@@ -248,7 +248,7 @@ export function TeletalkAddressFields({
         <div>
           <label
             htmlFor={`${idPrefix}-post-office`}
-            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
           >
             {t('postOffice')} <span className="text-red-500">*</span>
           </label>
@@ -263,7 +263,7 @@ export function TeletalkAddressFields({
             className={getTextInputClass(postOfficeHasBn)}
           />
           {postOfficeHasBn && (
-            <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
               {t('errEnglishOnlyHint')}
             </p>
           )}
@@ -272,7 +272,7 @@ export function TeletalkAddressFields({
         <div>
           <label
             htmlFor={`${idPrefix}-post-code`}
-            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
           >
             {t('postCode')} <span className="text-red-500">*</span>
           </label>
@@ -293,7 +293,7 @@ export function TeletalkAddressFields({
       </div>
 
       {previewText && (
-        <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+        <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
           <span className="font-semibold text-slate-700 dark:text-slate-300 mr-1">
             {t('addressPreview')}
           </span>

@@ -182,7 +182,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
       >
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-6">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               {t('inputLabel')} <span className="text-red-500">*</span>
             </label>
             <input
@@ -198,7 +198,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
           </div>
 
           <div className="md:col-span-4">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               {t('labelInput')}
             </label>
             <input
@@ -254,7 +254,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
             {filteredPhones.map((entry) => (
               <div
                 key={entry.id}
-                className="px-3.5 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-slate-50/80 dark:hover:bg-slate-900/50 transition-colors"
+                className="px-3.5 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-[13px] hover:bg-slate-50/80 dark:hover:bg-slate-900/50 transition-colors"
               >
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
                   <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-sm text-slate-900 dark:text-white tabular-nums">
@@ -267,7 +267,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
                   <span className="text-slate-600 dark:text-slate-300 font-medium truncate">
                     {entry.label || t('defaultTag')}
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     {entry.addedByName} · {formatShortDate(entry.addedAt)}
                   </span>
                 </div>

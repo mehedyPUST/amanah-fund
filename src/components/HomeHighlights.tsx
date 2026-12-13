@@ -77,14 +77,14 @@ export function HomeHighlights() {
     <section className="w-full space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-slate-200/75 dark:border-[#163948]">
         <div className="space-y-1 animate__animated animate__fadeInUp animate__faster">
-          <div className="text-xs font-semibold text-emerald-700 dark:text-[#00ED64]">
+          <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
             {t('eyebrow')}
           </div>
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
             {t('heading')}
           </h2>
         </div>
-        <span className="font-mono text-xs tabular-nums px-2.5 py-1 rounded-lg border border-amber-200/85 dark:border-amber-500/30 bg-gradient-to-br from-amber-50 to-amber-100/70 dark:from-amber-950/45 dark:to-[#02232D] text-amber-800 dark:text-amber-300 self-start sm:self-auto animate__animated animate__fadeInRight animate__faster amanah-stagger-1">
+        <span className="font-mono text-[13px] tabular-nums px-2.5 py-1 rounded-lg border border-amber-200/85 dark:border-amber-500/30 bg-gradient-to-br from-amber-50 to-amber-100/70 dark:from-amber-950/45 dark:to-[#02232D] text-amber-800 dark:text-amber-300 self-start sm:self-auto animate__animated animate__fadeInRight animate__faster amanah-stagger-1">
           {t('meta')}
         </span>
       </div>
@@ -110,27 +110,27 @@ export function HomeHighlights() {
                         <Icon className="w-4 h-4" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-base font-semibold text-slate-900 dark:text-white truncate">
+                        <h3 className="text-[17px] font-semibold text-slate-900 dark:text-white truncate">
                           {item.label}
                         </h3>
-                        <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
                           {item.eyebrow}
                         </div>
                       </div>
                     </div>
                     <span
-                      className={`font-mono text-[11px] font-semibold px-2.5 py-1 rounded-lg shrink-0 ${item.badgeClass}`}
+                      className={`font-mono text-xs font-semibold px-2.5 py-1 rounded-lg shrink-0 ${item.badgeClass}`}
                     >
                       {item.index}
                     </span>
                   </div>
-                  <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify max-w-xl">
+                  <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify max-w-xl">
                     {item.description}
                   </p>
                 </div>
 
                 <div
-                  className={`pt-3 border-t border-slate-200/75 dark:border-slate-800/80 inline-flex items-center justify-between text-xs font-medium ${item.ctaClass}`}
+                  className={`pt-3 border-t border-slate-200/75 dark:border-slate-800/80 inline-flex items-center justify-between text-[13px] font-medium ${item.ctaClass}`}
                 >
                   <span>{item.cta}</span>
                   <ChevronRight

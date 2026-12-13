@@ -312,7 +312,7 @@ export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidg
               <span>{t('oversightFeed')}</span>
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
               <span
-                className={`font-mono text-[11px] ${
+                className={`font-mono text-xs ${
                   chainValid
                     ? 'text-teal-700 dark:text-teal-400'
                     : 'text-rose-700 dark:text-rose-400'
@@ -371,7 +371,7 @@ export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidg
                   />
                 )}
                 <span className="relative z-10">{tab.label}</span>
-                <span className="relative z-10 font-mono tabular-nums text-[11px] opacity-75">
+                <span className="relative z-10 font-mono tabular-nums text-xs opacity-75">
                   {tab.count}
                 </span>
               </button>
@@ -442,18 +442,18 @@ export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidg
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex flex-wrap items-center justify-between gap-x-2 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
                       <span className={`font-semibold ${meta.toneClass}`}>{meta.label}</span>
                       <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500">
                         {formatDateTime(entry.timestamp)}
                       </span>
                     </div>
 
-                    <p className="text-xs text-slate-800 dark:text-slate-200 leading-snug">
+                    <p className="text-xs sm:text-[13px] text-slate-800 dark:text-slate-200 leading-snug">
                       {entry.summary}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500 dark:text-slate-400">
                       {canOpenProfile ? (
                         <button
                           type="button"

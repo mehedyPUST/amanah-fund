@@ -349,25 +349,25 @@ export function ManagerCollectionGoalChart({
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
             <div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 {t('currentMonthProgress')}
               </div>
               <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                 {formatMoney(summary.currentMonthCollected, ccy)}
               </div>
-              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {t('percentOfTarget', { pct: summary.currentMonthPct })}
               </div>
             </div>
 
             <div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 {t('monthlyGoalTarget')}
               </div>
               <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
                 {formatMoney(monthlyTarget, ccy)}
               </div>
-              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {t('membersCleared', {
                   cleared: treasury?.thisMonthClearanceClearedMembers ?? 0,
                   total:
@@ -379,25 +379,25 @@ export function ManagerCollectionGoalChart({
             </div>
 
             <div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 {t('periodGoalAttainment')}
               </div>
               <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                 {summary.windowAttainmentPct}%
               </div>
-              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {t('monthsMet', { met: summary.monthsMetCount, total: visibleSeries.length })}
               </div>
             </div>
 
             <div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 {t('pendingInPeriod')}
               </div>
               <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
                 {formatMoney(summary.windowPending, ccy)}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 {t('awaitingManagerCheck')}
               </div>
             </div>

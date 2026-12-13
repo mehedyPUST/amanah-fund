@@ -312,13 +312,13 @@ export function HalalProjectsView({
 
           <div className="lg:col-span-4 grid grid-cols-2 gap-2.5 sm:gap-3">
             <div className="amanah-card-emerald backdrop-blur-xl p-3 sm:p-4 rounded-2xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)]">
-              <div className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400">{t('currentPool')}</div>
+              <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">{t('currentPool')}</div>
               <div className="mt-1 text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                 {formatMoney(overview?.treasury.totalContributionsPool || 0, ccy)}
               </div>
             </div>
             <div className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl p-3 sm:p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/70 dark:ring-white/5 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)]">
-              <div className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400">{t('pipelineTarget')}</div>
+              <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">{t('pipelineTarget')}</div>
               <div className="mt-1 text-sm sm:text-base font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
                 {formatMoney(totalTarget, ccy)}
               </div>
@@ -408,7 +408,7 @@ export function HalalProjectsView({
                         <h4 className="text-base font-semibold text-slate-900 dark:text-white">
                           {proj.title}
                         </h4>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+                        <p className="text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
                           {proj.shariahScholarNote}
                         </p>
                         <div className="pt-0.5 flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300">
@@ -456,7 +456,7 @@ export function HalalProjectsView({
                             style={{ width: `${progressPct}%`, originX: 0 }}
                           />
                         </div>
-                        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <div className="flex items-center justify-between text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           <span>{t('yesStat', { yes: yesVotes, pct: yesPctOfMembers })}</span>
                           <span>{t('noStat', { no: noVotes })}</span>
                           <span>{t('membersCount', { count: totalEligible })}</span>
@@ -586,12 +586,12 @@ export function HalalProjectsView({
                                           “{v.comment}”
                                         </p>
                                       )}
-                                      <div className="font-mono text-[10px] text-teal-600 dark:text-teal-400 mt-0.5">
+                                      <div className="font-mono text-xs text-teal-600 dark:text-teal-400 mt-0.5">
                                         {t('sigShort', { sig: shortHash(v.signatureHash) })}
                                       </div>
                                     </div>
                                     <span
-                                      className={`font-semibold uppercase text-[11px] shrink-0 ${
+                                      className={`font-semibold uppercase text-xs shrink-0 ${
                                         v.decision === 'yes'
                                           ? 'text-emerald-700 dark:text-emerald-400'
                                           : 'text-rose-700 dark:text-rose-400'
@@ -646,7 +646,7 @@ export function HalalProjectsView({
                               className="p-3.5 sm:p-4 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-white dark:bg-slate-900 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end overflow-hidden"
                             >
                               <div>
-                                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                                   {t('periodLabel')}
                                 </label>
                                 <input
@@ -656,11 +656,11 @@ export function HalalProjectsView({
                                   value={distPeriodLabel}
                                   onChange={(e) => setDistPeriodLabel(e.target.value)}
                                   placeholder={t('periodPlaceholder')}
-                                  className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                                  className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-[13px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
                                 />
                               </div>
                               <div>
-                                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                                   {t('realizedProfitLabel', { currency: ccy })}
                                 </label>
                                 <input
@@ -671,11 +671,11 @@ export function HalalProjectsView({
                                   value={distRealizedProfit}
                                   onChange={(e) => setDistRealizedProfit(e.target.value)}
                                   placeholder={t('realizedProfitPlaceholder')}
-                                  className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                                  className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-[13px] font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
                                 />
                               </div>
                               <div>
-                                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                                   {t('coopSharePctLabel')}
                                 </label>
                                 <input
@@ -762,7 +762,7 @@ export function HalalProjectsView({
                                       {dist.allocations.map((a) => (
                                         <div
                                           key={a.userId}
-                                          className={`px-2.5 py-1.5 rounded border text-[11px] flex items-center justify-between gap-2 ${
+                                          className={`px-2.5 py-1.5 rounded border text-xs flex items-center justify-between gap-2 ${
                                             a.userId === user.id
                                               ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20'
                                               : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950'
@@ -802,7 +802,7 @@ export function HalalProjectsView({
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('projectTitle')}
                 </label>
                 <input
@@ -816,7 +816,7 @@ export function HalalProjectsView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('sector')}
                 </label>
                 <input
@@ -831,7 +831,7 @@ export function HalalProjectsView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('contractLabel')}
                   </label>
                   <select
@@ -847,7 +847,7 @@ export function HalalProjectsView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('riskTierLabel')}
                   </label>
                   <select
@@ -864,7 +864,7 @@ export function HalalProjectsView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('allocationCurrencyLabel', { currency: ccy })}
                   </label>
                   <input
@@ -877,7 +877,7 @@ export function HalalProjectsView({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('projectedReturnLabel')}
                   </label>
                   <input
@@ -891,7 +891,7 @@ export function HalalProjectsView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('shariahNoteLabel')}
                 </label>
                 <textarea

@@ -174,14 +174,14 @@ export function MonthlyFinancialSnapshot({
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5 pt-3 sm:pt-4 border-t border-slate-100 dark:border-slate-800">
         <div className="space-y-1 sm:space-y-1.5 min-w-0">
-          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-emerald-700 dark:text-emerald-400">
+          <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
             <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{t('totalContributions', { month: snapshot.monthLabel })}</span>
           </div>
           <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatMoney(snapshot.totalContributions, ccy)}
           </div>
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
             {t('approvedDepositsCount', {
               count: snapshot.approvedCount,
               label: snapshot.approvedCount === 1 ? t('depositSingular') : t('depositPlural'),
@@ -200,14 +200,14 @@ export function MonthlyFinancialSnapshot({
         </div>
 
         <div className="space-y-1 sm:space-y-1.5 min-w-0 border-l border-slate-100 dark:border-slate-800 pl-3 md:pl-5">
-          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-amber-700 dark:text-amber-400">
+          <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-medium text-amber-700 dark:text-amber-400">
             <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{t('withdrawnLoans', { month: snapshot.monthLabel })}</span>
           </div>
           <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatMoney(snapshot.totalWithdrawnLoans, ccy)}
           </div>
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
             {t('disbursedLoansCount', {
               count: snapshot.withdrawnCount,
               label: snapshot.withdrawnCount === 1 ? t('loanSingular') : t('loanPlural'),
@@ -226,7 +226,7 @@ export function MonthlyFinancialSnapshot({
         </div>
 
         <div className="col-span-2 md:col-span-1 pt-2.5 md:pt-0 border-t md:border-t-0 md:border-l border-slate-100 dark:border-slate-800 md:pl-5 space-y-1 sm:space-y-1.5">
-          <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
+          <div className="text-xs sm:text-[13px] font-medium text-slate-700 dark:text-slate-300">
             {t('netMonthlyPosition')}
           </div>
           <div

@@ -437,7 +437,7 @@ export function RecentTransactions({
                       transition={{ duration: 0.16 }}
                       className="mb-3 ml-0 sm:ml-12 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                     >
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 font-mono text-xs text-slate-600 dark:text-slate-400">
                         <div>
                           <span className="text-slate-400 dark:text-slate-500">{t('timestampLabel')} </span>
                           <span className="text-slate-800 dark:text-slate-200">
@@ -456,7 +456,7 @@ export function RecentTransactions({
                             {item.reviewerName || (item.status === 'scheduled' ? tStatus('scheduled') : tCommon('pending'))}
                           </span>
                         </div>
-                        <div className="sm:col-span-3 font-sans text-slate-600 dark:text-slate-300">
+                        <div className="sm:col-span-3 font-sans text-[13px] text-slate-600 dark:text-slate-300">
                           <span className="text-slate-400 dark:text-slate-500">{t('detailsLabel')} </span>
                           {item.subtitle}
                           {item.note ? ` — ${item.note}` : ''}

@@ -123,12 +123,12 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
                   </div>
 
                   {guideMode === 'iframe' || (isInIframe && !hasNativePrompt) ? (
-                    <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <div className="space-y-3 text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
                       <p>
                         {tPwa('iframeBlockedPrefix')}{' '}
                         <strong>{tPwa('installApp')}</strong> {tPwa('iframeBlockedSuffix')}
                       </p>
-                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/80 p-3 space-y-1.5 text-[11px]">
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/80 p-3 space-y-1.5 text-xs">
                         <div className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
                           <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                           <span>{tPwa('swVerifiedActive')}</span>
@@ -139,7 +139,7 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
                       </div>
                     </div>
                   ) : isIOS || guideMode === 'ios' ? (
-                    <ol className="space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed list-decimal list-inside">
+                    <ol className="space-y-2 text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed list-decimal list-inside">
                       <li>
                         {tPwa('iosStep1Prefix')}{' '}
                         <strong>{tPwa('iosStep1Highlight')}</strong> {tPwa('iosStep1Suffix')}
@@ -154,7 +154,7 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
                       </li>
                     </ol>
                   ) : (
-                    <ol className="space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed list-decimal list-inside">
+                    <ol className="space-y-2 text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed list-decimal list-inside">
                       <li>
                         {tPwa('desktopStepPrefix')}{' '}
                         <strong>{tPwa('desktopStepHighlight1')}</strong> {tPwa('desktopStepMid')}{' '}

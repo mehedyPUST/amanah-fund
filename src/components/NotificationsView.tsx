@@ -621,7 +621,7 @@ export function NotificationsView({
                     ? void handleSendTestPush()
                     : void handleEnablePushAlerts(false)
                 }
-                className={`h-8 px-2.5 rounded-lg border text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                className={`h-8 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
                   pushCaps.permission === 'granted' && (pushStatus?.devicesCount || 0) > 0
                     ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/60'
                     : 'border-amber-300 dark:border-amber-800 bg-amber-50/85 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 hover:bg-amber-100/85 dark:hover:bg-amber-950/60'
@@ -643,7 +643,7 @@ export function NotificationsView({
               onClick={() => setShowSettings((prev) => !prev)}
               aria-expanded={showSettings}
               aria-controls="notification-settings-panel"
-              className={`h-8 px-2.5 rounded-lg border text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`h-8 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 showSettings
                   ? 'border-teal-400 dark:border-teal-600 bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200 shadow-xs'
                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-teal-300 dark:hover:border-teal-700 hover:bg-teal-50/40 dark:hover:bg-teal-950/25'
@@ -697,7 +697,7 @@ export function NotificationsView({
                     setFilterType(tab.id);
                     scrollFilterButtonWithNeighbors(e.currentTarget);
                   }}
-                  className={`relative px-2.5 py-1 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`relative px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     active
                       ? 'text-white'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -723,7 +723,7 @@ export function NotificationsView({
                 disabled={generatingReminders}
                 onClick={handleGenerateReminders}
                 title={t('triggerRemindersBtn')}
-                className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11.5px] font-medium text-slate-800 dark:text-slate-200 hover:bg-amber-50/50 dark:hover:bg-slate-800 hover:border-amber-300 dark:hover:border-amber-700 disabled:opacity-50 transition-all duration-150 active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
+                className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-amber-50/50 dark:hover:bg-slate-800 hover:border-amber-300 dark:hover:border-amber-700 disabled:opacity-50 transition-all duration-150 active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
               >
                 <Bell className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
                 <span className="truncate">
@@ -736,7 +736,7 @@ export function NotificationsView({
                 disabled={!workspace.connected || queuedItems.length === 0 || sendingGmail}
                 onClick={() => requestGmailSend(undefined)}
                 title={t('sendQueuedGmail', { count: Math.min(queuedItems.length, 15) })}
-                className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-[11.5px] font-medium shadow-xs transition-all duration-150 active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
+                className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium shadow-xs transition-all duration-150 active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
               >
                 <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">
@@ -767,7 +767,7 @@ export function NotificationsView({
                   setCategoryFilter(cat.id);
                   scrollFilterButtonWithNeighbors(e.currentTarget);
                 }}
-                className={`relative px-2.5 py-1 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`relative px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'text-slate-900 dark:text-white'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -804,7 +804,7 @@ export function NotificationsView({
                 <span>{t('prefsHeading')}</span>
               </div>
               {savingPrefs && (
-                <span className="text-[11px] font-mono text-teal-600 dark:text-teal-400">
+                <span className="text-xs font-mono text-teal-600 dark:text-teal-400">
                   {t('saving')}
                 </span>
               )}
@@ -848,11 +848,11 @@ export function NotificationsView({
                 <div className="space-y-0.5 min-w-0">
                   <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                     <span>{t('push.cardTitle')}</span>
-                    <span className="font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                    <span className="font-mono text-xs font-medium text-emerald-700 dark:text-emerald-400">
                       {t('push.devicesRegistered', { count: pushStatus?.devicesCount || 0 })}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+                  <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
                     {pushCaps.isIosSafariNeedsInstall
                       ? t('push.iosInstallRequired')
                       : !pushCaps.supported
@@ -978,7 +978,7 @@ export function NotificationsView({
                       </h3>
                       {isUnread && (
                         <span
-                          className={`text-[11px] font-semibold shrink-0 ${
+                          className={`text-xs font-semibold shrink-0 ${
                             isPriorityAlert
                               ? 'text-red-600 dark:text-red-400'
                               : 'text-emerald-700 dark:text-emerald-400'
@@ -1024,7 +1024,7 @@ export function NotificationsView({
                     {!isExpanded && (
                       <span
                         role="tooltip"
-                        className="hidden md:inline-block pointer-events-none absolute right-7 top-1/2 -translate-y-1/2 z-30 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-medium whitespace-nowrap shadow-md opacity-0 translate-x-1 group-hover/notif:opacity-100 group-hover/notif:translate-x-0 group-focus-visible/notif:opacity-100 group-focus-visible/notif:translate-x-0 transition-all duration-150"
+                        className="hidden md:inline-block pointer-events-none absolute right-7 top-1/2 -translate-y-1/2 z-30 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium whitespace-nowrap shadow-md opacity-0 translate-x-1 group-hover/notif:opacity-100 group-hover/notif:translate-x-0 group-focus-visible/notif:opacity-100 group-focus-visible/notif:translate-x-0 transition-all duration-150"
                       >
                         Click to expand
                       </span>
@@ -1051,11 +1051,11 @@ export function NotificationsView({
                     >
                       <div className="px-3.5 pb-4 pt-2 sm:px-5 sm:pb-5 flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 border-t border-slate-200/70 dark:border-slate-800/80">
                         <div className="space-y-2.5 min-w-0 flex-1">
-                          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed text-justify max-w-3xl">
+                          <p className="text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify max-w-3xl">
                             {group.body}
                           </p>
 
-                          <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                             {t('deliveryPrefix')}{' '}
                             {group.isBroadcast
                               ? t('broadcastDeliverySummary', {
@@ -1071,14 +1071,14 @@ export function NotificationsView({
 
                           {group.isBroadcast && isStaff && (
                             <div className="pt-1 space-y-1.5">
-                              <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                                 {t('recipientsBreakdown', { count: group.items.length })}
                               </div>
                               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto scrollbar-subtle pr-1">
                                 {group.items.map((rec) => (
                                   <div
                                     key={rec.id}
-                                    className="px-2.5 py-1.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-2 text-[11px] min-w-0"
+                                    className="px-2.5 py-1.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-2 text-xs min-w-0"
                                   >
                                     <span className="truncate font-medium text-slate-700 dark:text-slate-200">
                                       {rec.recipientName || rec.recipientEmail}

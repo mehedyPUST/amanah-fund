@@ -281,7 +281,7 @@ export function Navbar() {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
-                className={`relative px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150 whitespace-nowrap shrink-0 ${
+                className={`relative px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all duration-150 whitespace-nowrap shrink-0 ${
                   active
                     ? 'text-emerald-800 dark:text-[#00ED64] font-semibold bg-emerald-50/90 dark:bg-[#00684A]/25'
                     : 'text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:bg-slate-100/75 dark:hover:bg-[#082B39]/75'
@@ -334,7 +334,7 @@ export function Navbar() {
                   setMobileBrowseMode(false);
                   setMobileOpen(false);
                 }}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
               >
                 <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{tNav('dashboard')}</span>
@@ -354,13 +354,13 @@ export function Navbar() {
             <>
               <Link
                 href="/login"
-                className="hidden sm:inline-flex items-center px-3 h-9 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:bg-slate-100/75 dark:hover:bg-[#082B39]/75 transition-colors duration-150 whitespace-nowrap shrink-0"
+                className="hidden sm:inline-flex items-center px-3 h-9 rounded-xl text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:bg-slate-100/75 dark:hover:bg-[#082B39]/75 transition-colors duration-150 whitespace-nowrap shrink-0"
               >
                 {tNav('signIn')}
               </Link>
               <Link
                 href="/signup"
-                className="group hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+                className="group hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
               >
                 <span>{tNav('joinAmanah')}</span>
                 <ArrowRight
@@ -432,10 +432,10 @@ export function Navbar() {
                   );
                 })()}
                 <div className="min-w-0 flex-1">
-                  <div className="text-[14px] font-semibold text-slate-900 dark:text-white truncate leading-snug">
+                  <div className="text-[15px] font-semibold text-slate-900 dark:text-white truncate leading-snug">
                     {user.name}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-1 min-w-0 text-[12px] text-slate-600 dark:text-slate-400">
+                  <div className="mt-0.5 flex items-center gap-1 min-w-0 text-[13px] text-slate-600 dark:text-slate-400">
                     <span className="truncate">{translateRoleLabel(user.role, locale)}</span>
                     {user.status === 'active' && (
                       <BadgeCheck
@@ -459,7 +459,7 @@ export function Navbar() {
                       triggerHaptic('nav');
                       setMobileOpen(false);
                     }}
-                    className={`flex items-center w-full min-h-[44px] text-left px-3 py-2 rounded-xl text-[14px] font-medium transition-colors truncate ${
+                    className={`flex items-center w-full min-h-[44px] text-left px-3 py-2 rounded-xl text-[15px] font-medium transition-colors truncate ${
                       active
                         ? 'bg-emerald-50/90 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400'
                         : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/70'
@@ -483,7 +483,7 @@ export function Navbar() {
                 type="button"
                 onClick={() => void handleRefreshPage()}
                 disabled={refreshing}
-                className="w-full min-h-[44px] py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 text-[13.5px] font-medium flex items-center justify-start gap-2 cursor-pointer active:scale-[0.99] transition-all whitespace-nowrap"
+                className="w-full min-h-[44px] py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 text-sm font-medium flex items-center justify-start gap-2 cursor-pointer active:scale-[0.99] transition-all whitespace-nowrap"
               >
                 <RefreshCw
                   className={`w-4 h-4 shrink-0 ${refreshing ? 'animate-spin text-emerald-600' : ''}`}
@@ -501,7 +501,7 @@ export function Navbar() {
                       setMobileBrowseMode(false);
                       setMobileOpen(false);
                     }}
-                    className="w-full min-h-[44px] py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13.5px] font-semibold shadow-xs flex items-center justify-start gap-2 active:scale-[0.99] transition-all whitespace-nowrap"
+                    className="w-full min-h-[44px] py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold shadow-xs flex items-center justify-start gap-2 active:scale-[0.99] transition-all whitespace-nowrap"
                   >
                     <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{tNav('dashboard')}</span>
@@ -510,7 +510,7 @@ export function Navbar() {
                     type="button"
                     onClick={() => void handleSignOut()}
                     disabled={signingOut}
-                    className="w-full min-h-[44px] py-2 px-3 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 text-[13.5px] font-medium flex items-center justify-start gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.99] transition-all whitespace-nowrap"
+                    className="w-full min-h-[44px] py-2 px-3 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 text-sm font-medium flex items-center justify-start gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.99] transition-all whitespace-nowrap"
                   >
                     <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{signingOut ? tNav('signingOut') : tNav('signOut')}</span>
@@ -524,7 +524,7 @@ export function Navbar() {
                       triggerHaptic('nav');
                       setMobileOpen(false);
                     }}
-                    className="w-full min-h-[44px] py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[13.5px] font-medium hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-start"
+                    className="w-full min-h-[44px] py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-start"
                   >
                     {tNav('signIn')}
                   </Link>
@@ -534,7 +534,7 @@ export function Navbar() {
                       triggerHaptic('nav');
                       setMobileOpen(false);
                     }}
-                    className="w-full min-h-[44px] py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13.5px] font-semibold shadow-xs flex items-center justify-start gap-2"
+                    className="w-full min-h-[44px] py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold shadow-xs flex items-center justify-start gap-2"
                   >
                     <span className="truncate">{tNav('joinAmanah')}</span>
                     <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -543,13 +543,13 @@ export function Navbar() {
               )}
 
               <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-slate-800/80 flex items-center gap-1.5">
-                <LanguageSwitcher variant="compact" className="h-9 px-2.5 text-[12.5px] gap-1.5" />
+                <LanguageSwitcher variant="compact" className="h-9 px-2.5 text-[13px] gap-1.5" />
                 <button
                   type="button"
                   onClick={toggleDarkMode}
                   title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
                   aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-                  className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white/85 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition-colors text-[12.5px] font-medium cursor-pointer whitespace-nowrap"
+                  className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white/85 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition-colors text-[13px] font-medium cursor-pointer whitespace-nowrap"
                 >
                   {darkMode ? (
                     <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />

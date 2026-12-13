@@ -237,19 +237,19 @@ export function ManagerCycleView({
           {schedule && (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 shrink-0 text-xs">
               <div className="px-3.5 py-2.5 rounded-xl bg-teal-50/75 dark:bg-teal-950/35 border border-teal-200/80 dark:border-teal-900/50">
-                <div className="text-[11px] text-teal-700 dark:text-teal-400">{t('turnDuration')}</div>
+                <div className="text-xs text-teal-700 dark:text-teal-400">{t('turnDuration')}</div>
                 <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
                   {t('nMonths', { count: schedule.cycleMonths })}
                 </div>
               </div>
               <div className="px-3.5 py-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800/75">
-                <div className="text-[11px] text-slate-600 dark:text-slate-400">{t('cycleAnchor')}</div>
+                <div className="text-xs text-slate-600 dark:text-slate-400">{t('cycleAnchor')}</div>
                 <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
                   {formatShortDate(schedule.cycleStartDate)}
                 </div>
               </div>
               <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50/85 dark:bg-emerald-950/35 border border-emerald-200/85 dark:border-emerald-900/60 col-span-2 sm:col-span-1">
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-400">{t('rotationPool')}</div>
+                <div className="text-xs text-emerald-700 dark:text-emerald-400">{t('rotationPool')}</div>
                 <div className="font-mono font-semibold tabular-nums text-emerald-800 dark:text-emerald-300 mt-0.5">
                   {t('nActiveMembers', { count: schedule.eligibleMembersCount })}
                 </div>
@@ -297,7 +297,7 @@ export function ManagerCycleView({
 
           <form onSubmit={handleSaveCycleConfig} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('monthsPerTermLabel')}
               </label>
               <input
@@ -311,7 +311,7 @@ export function ManagerCycleView({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('cycleStartDateLabel')}
               </label>
               <input
@@ -351,7 +351,7 @@ export function ManagerCycleView({
                   <Crown className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{t('currentCycleManager')}</span>
                 </span>
-                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                   {t('cycleNumber', { num: schedule.currentSlot?.cycleNumber ?? '—' })}
                 </span>
               </div>
@@ -399,7 +399,7 @@ export function ManagerCycleView({
                   <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{t('nextUpRotation')}</span>
                 </span>
-                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                   {t('cycleNumber', { num: schedule.nextSlot?.cycleNumber ?? '—' })}
                 </span>
               </div>
@@ -531,18 +531,18 @@ export function ManagerCycleView({
                             <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                               {slot.memberName}
                               {isSelf && (
-                                <span className="ml-1.5 text-[11px] font-mono font-normal text-emerald-700 dark:text-emerald-400">
+                                <span className="ml-1.5 text-xs font-mono font-normal text-emerald-700 dark:text-emerald-400">
                                   {t('youSuffix')}
                                 </span>
                               )}
                             </div>
-                            <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
                               {slot.memberCode} · <span>{translateRoleLabel(slot.currentRole, locale)}</span>
                             </div>
                           </div>
                         </div>
 
-                        <div className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/75 dark:border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+                        <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/75 dark:border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
                           <span className="text-slate-500 dark:text-slate-400">
                             {t('termLabelMonths', { months: schedule.cycleMonths })}
                           </span>
@@ -587,9 +587,9 @@ export function ManagerCycleView({
 
                 {/* Desktop Table (>= lg) */}
                 <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 rounded-xl bg-white/55 dark:bg-slate-950/35">
-                  <table className="w-full text-left border-collapse text-xs">
+                  <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       <th className="py-3 px-4 font-semibold">{t('colCycle')}</th>
                       <th className="py-3 px-4 font-semibold">{t('colMember')}</th>
                       <th className="py-3 px-4 font-semibold">
@@ -619,12 +619,12 @@ export function ManagerCycleView({
                             <div className="font-medium text-slate-900 dark:text-white flex items-center gap-1.5">
                               <span>{slot.memberName}</span>
                               {isSelf && (
-                                <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+                                <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400">
                                   {t('youSuffix')}
                                 </span>
                               )}
                             </div>
-                            <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
                               {slot.memberCode}
                             </div>
                           </td>
@@ -664,7 +664,7 @@ export function ManagerCycleView({
                                   type="button"
                                   disabled={modalBusy}
                                   onClick={() => confirmAssignManager(slot)}
-                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer disabled:opacity-50 transition-colors ${
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer disabled:opacity-50 transition-colors ${
                                     slot.currentRole === 'manager'
                                       ? 'border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30'
                                       : 'bg-emerald-600 hover:bg-emerald-700 text-white'

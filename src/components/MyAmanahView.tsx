@@ -152,7 +152,7 @@ export function MyAmanahView({
       {/* Primary KPI Grid */}
       <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <div className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200">
-          <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-medium text-emerald-700 dark:text-emerald-400">
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
             <span className="truncate">{t('totalContribution')}</span>
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-emerald-100/85 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center justify-center shrink-0">
               <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-[#00ED64]" aria-hidden="true" />
@@ -161,7 +161,7 @@ export function MyAmanahView({
           <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-[#00ED64]">
             {formatMoney(personal.totalContributed, ccy)}
           </div>
-          <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums leading-snug">
+          <div className="mt-1 sm:mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums leading-snug">
             {t('approvedDepositsCount', {
               count: personal.approvedContributionsCount,
               label: personal.approvedContributionsCount === 1 ? t('depositSingular') : t('depositPlural'),
@@ -173,7 +173,7 @@ export function MyAmanahView({
         </div>
 
         <div className="amanah-card-teal border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200">
-          <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-medium text-teal-700 dark:text-teal-400">
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-teal-700 dark:text-teal-400">
             <span className="truncate">{t('lastContribution')}</span>
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-teal-100/85 dark:bg-teal-500/15 border border-teal-200/80 dark:border-teal-500/30 flex items-center justify-center shrink-0">
               <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />
@@ -182,7 +182,7 @@ export function MyAmanahView({
           <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {personal.lastContribution ? formatMoney(personal.lastContribution.amount, ccy) : '—'}
           </div>
-          <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-1.5">
+          <div className="mt-1 sm:mt-1.5 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-1.5">
             {personal.lastContribution ? (
               <>
                 <span className="font-mono">
@@ -202,7 +202,7 @@ export function MyAmanahView({
           } rounded-xl sm:rounded-2xl p-3.5 sm:p-5 border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] transition-all duration-200`}
         >
           <div
-            className={`flex items-center justify-between gap-2 text-[11px] sm:text-xs font-medium ${
+            className={`flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium ${
               personal.dueContributionAmount > 0
                 ? 'text-amber-800 dark:text-amber-300'
                 : 'text-teal-700 dark:text-teal-400'
@@ -232,7 +232,7 @@ export function MyAmanahView({
           >
             {formatMoney(personal.dueContributionAmount, ccy)}
           </div>
-          <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 leading-snug">
+          <div className="mt-1 sm:mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-snug">
             {personal.dueContributionMonths > 0
               ? t('unpaidMonthsTarget', {
                   months: personal.dueContributionMonths,
@@ -243,7 +243,7 @@ export function MyAmanahView({
         </div>
 
         <div className="amanah-card-sky border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200">
-          <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-medium text-sky-700 dark:text-sky-400">
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-sky-700 dark:text-sky-400">
             <span className="truncate">{t('nextDeadline')}</span>
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-sky-100/85 dark:bg-sky-500/15 border border-sky-200/80 dark:border-sky-500/30 flex items-center justify-center shrink-0">
               <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
@@ -252,7 +252,7 @@ export function MyAmanahView({
           <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatShortDate(personal.nextContributionDeadline)}
           </div>
-          <div className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-mono leading-snug">
+          <div className="mt-1 sm:mt-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono leading-snug">
             {t('overallDeadline', { date: formatShortDate(personal.nextOverallDeadline) })}
           </div>
         </div>
@@ -279,7 +279,7 @@ export function MyAmanahView({
 
           <div className="grid grid-cols-2 gap-px bg-slate-200/75 dark:bg-[#123342]/85 border border-slate-200/80 dark:border-[#123342]/90 rounded-xl overflow-hidden">
             <div className="bg-white/95 dark:bg-[#021A24]/92 p-3.5 sm:p-4">
-              <div className="text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+              <div className="text-xs sm:text-[13px] text-emerald-700 dark:text-emerald-400 font-medium">
                 {personal.activeLoanMainAmount > 0
                   ? t('activeLoanMainDue')
                   : myPendingLoan
@@ -303,7 +303,7 @@ export function MyAmanahView({
                   t('noActiveLoan')
                 )}
               </div>
-              <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-snug">
                 {myActiveLoan
                   ? t('repaidPrefix', {
                       id: myActiveLoan.id,
@@ -324,7 +324,7 @@ export function MyAmanahView({
             </div>
 
             <div className="bg-white/95 dark:bg-[#021A24]/92 p-3.5 sm:p-4">
-              <div className="text-[11px] sm:text-xs text-teal-700 dark:text-teal-400 font-medium">
+              <div className="text-xs sm:text-[13px] text-teal-700 dark:text-teal-400 font-medium">
                 {t('lastHasanInstallment')}
               </div>
               <div className="mt-1.5 text-sm sm:text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
@@ -332,7 +332,7 @@ export function MyAmanahView({
                   ? formatMoney(personal.lastHasanInstallment.amount, ccy)
                   : '—'}
               </div>
-              <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono leading-snug">
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono leading-snug">
                 {personal.lastHasanInstallment
                   ? `${personal.lastHasanInstallment.loanId} #${personal.lastHasanInstallment.installmentNumber} · ${formatDateTime(personal.lastHasanInstallment.paidAt)}`
                   : t('noInstallmentRecorded')}
@@ -340,7 +340,7 @@ export function MyAmanahView({
             </div>
 
             <div className="bg-white/95 dark:bg-[#021A24]/92 p-3.5 sm:p-4">
-              <div className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 font-medium">
+              <div className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 font-medium">
                 {t('missedInstallment')}
               </div>
               <div
@@ -357,7 +357,7 @@ export function MyAmanahView({
                     })
                   : t('zeroMissed')}
               </div>
-              <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-snug">
                 {personal.missedInstallmentsCount > 0
                   ? t('settleOverdueNote')
                   : t('allScheduleGood')}
@@ -365,13 +365,13 @@ export function MyAmanahView({
             </div>
 
             <div className="bg-white/95 dark:bg-[#021A24]/92 p-3.5 sm:p-4">
-              <div className="text-[11px] sm:text-xs text-amber-700 dark:text-amber-400 font-medium">
+              <div className="text-xs sm:text-[13px] text-amber-700 dark:text-amber-400 font-medium">
                 {t('nextLoanDeadline')}
               </div>
               <div className="mt-1.5 text-sm sm:text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                 {personal.nextLoanDeadline ? formatShortDate(personal.nextLoanDeadline) : '—'}
               </div>
-              <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono leading-snug">
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono leading-snug">
                 {t('overallDeadline', { date: formatShortDate(personal.nextOverallDeadline) })}
               </div>
             </div>
@@ -386,7 +386,7 @@ export function MyAmanahView({
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   {t('eligibilityTitle')}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {t('eligibilitySub')}
                 </p>
               </div>
@@ -404,7 +404,7 @@ export function MyAmanahView({
             </div>
 
             {!isEligible && (
-              <div className="p-3.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/75 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+              <div className="p-3.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/75 dark:bg-amber-950/30 text-[13px] text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
                 <div className="space-y-1">
                   <div className="font-semibold">
@@ -423,7 +423,7 @@ export function MyAmanahView({
               </div>
             )}
 
-            <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+            <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-[13px]">
               <div className="py-2.5 flex items-center justify-between">
                 <dt className="text-slate-500 dark:text-slate-400">{t('activePendingLoanRow')}</dt>
                 <dd

@@ -343,11 +343,11 @@ export function BalanceSheetMemberModal({
             <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-6">
               {/* 1. Member Contact & Identity Details */}
               <section aria-label="Member identity and contact details" className="space-y-3">
-                <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
                   Member Information
                 </h3>
 
-                <dl className="grid grid-cols-1 sm:grid-cols-2 border-t border-b border-slate-200/90 dark:border-slate-800 divide-y sm:divide-y-0 text-xs">
+                <dl className="grid grid-cols-1 sm:grid-cols-2 border-t border-b border-slate-200/90 dark:border-slate-800 divide-y sm:divide-y-0 text-[13px]">
                   {/* Member ID */}
                   <div className="py-2.5 sm:pr-4 sm:border-r sm:border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
                     <dt className="text-slate-500 dark:text-slate-400 shrink-0">Member ID</dt>
@@ -478,18 +478,18 @@ export function BalanceSheetMemberModal({
               {/* 2. Balance Sheet Period Breakdown */}
               <section aria-label="Balance sheet period breakdown" className="space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
                     Balance Sheet Ledger — {fullMonthLabel}
                   </h3>
-                  <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                     Target {formatMoney(row.contributionTarget, currency)} · {targetPct}% met
                   </span>
                 </div>
 
                 <div className="overflow-x-auto border border-slate-200/90 dark:border-slate-800 rounded-xl">
-                  <table className="w-full text-xs border-collapse">
+                  <table className="w-full text-[13px] border-collapse">
                     <thead>
-                      <tr className="bg-slate-50/90 dark:bg-slate-950/75 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                      <tr className="bg-slate-50/90 dark:bg-slate-950/75 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                         <th className="py-2 px-3 text-left font-semibold">Variable</th>
                         <th className="py-2 px-3 text-right font-semibold whitespace-nowrap">
                           Previous ({prevMonthLabel})
@@ -625,7 +625,7 @@ export function BalanceSheetMemberModal({
 
               {/* 3. Cooperative Standing & Recent Approved Deposits */}
               <section aria-label="Cooperative standing and recent deposits" className="space-y-3">
-                <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
                   All-Time Cooperative Standing
                 </h3>
 
@@ -639,38 +639,38 @@ export function BalanceSheetMemberModal({
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-3 border border-slate-200/90 dark:border-slate-800 rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
                       <div className="p-3">
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
                           Total Contributed
                         </div>
                         <div className="mt-1 font-mono tabular-nums text-sm font-bold text-emerald-700 dark:text-emerald-400">
                           {formatMoney(profile.fundSummary.totalContributed, profile.fundSummary.currency)}
                         </div>
-                        <div className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           {profile.fundSummary.fundSharePct}% pool share
                         </div>
                       </div>
 
                       <div className="p-3">
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
                           Consistency
                         </div>
                         <div className="mt-1 font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-white">
                           {profile.fundSummary.consistencyScore}%
                         </div>
-                        <div className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           {profile.fundSummary.approvedMonthsCount} mos ·{' '}
                           {profile.fundSummary.currentStreakMonths}m streak
                         </div>
                       </div>
 
                       <div className="p-3">
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
                           Qard History
                         </div>
                         <div className="mt-1 font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-white">
                           {profile.fundSummary.loansRepaidCount}/{profile.fundSummary.totalLoansTakenCount} repaid
                         </div>
-                        <div className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           {profile.fundSummary.guarantorCount} co-signs
                         </div>
                       </div>
@@ -678,11 +678,11 @@ export function BalanceSheetMemberModal({
 
                     {/* Recent Approved Deposits */}
                     <div className="space-y-2 pt-1">
-                      <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center justify-between gap-2 text-[13px]">
                         <span className="font-medium text-slate-700 dark:text-slate-300">
                           Recent Approved Deposits
                         </span>
-                        <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
                           {profile.fundSummary.approvedContributionsCount} verified
                           {profile.fundSummary.pendingContributionsCount > 0
                             ? ` · ${profile.fundSummary.pendingContributionsCount} pending`
@@ -691,14 +691,14 @@ export function BalanceSheetMemberModal({
                       </div>
 
                       {profile.fundSummary.recentContributions.length === 0 ? (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 py-2">
+                        <p className="text-[13px] text-slate-500 dark:text-slate-400 py-2">
                           No approved contribution deposits recorded yet.
                         </p>
                       ) : (
                         <div className="overflow-x-auto border border-slate-200/90 dark:border-slate-800 rounded-xl">
-                          <table className="w-full text-xs border-collapse">
+                          <table className="w-full text-[13px] border-collapse">
                             <thead>
-                              <tr className="bg-slate-50/90 dark:bg-slate-950/75 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                              <tr className="bg-slate-50/90 dark:bg-slate-950/75 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                                 <th className="py-1.5 px-3 text-left font-semibold">Billing Month</th>
                                 <th className="py-1.5 px-3 text-left font-semibold">Channel</th>
                                 <th className="py-1.5 px-3 text-left font-semibold">Submitted</th>

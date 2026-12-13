@@ -422,7 +422,7 @@ export function TransactionHistory({
                       setScope(item.id);
                       scrollFilterButtonWithNeighbors(e.currentTarget);
                     }}
-                    className={`relative flex-1 sm:flex-none px-2.5 py-1 text-[11.5px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`relative flex-1 sm:flex-none px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       active
                         ? 'text-slate-900 dark:text-white'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -446,7 +446,7 @@ export function TransactionHistory({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/85 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-teal-300 text-[11.5px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 active:scale-[0.98]"
+              className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/85 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-teal-300 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 active:scale-[0.98]"
             >
               <Download className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
               <span>{tCommon('exportCsv')}</span>
@@ -457,7 +457,7 @@ export function TransactionHistory({
             <button
               type="button"
               onClick={handleDownloadPdf}
-              className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[11.5px] font-medium shadow-xs active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium shadow-xs active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FileDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{tCommon('downloadPdf')}</span>
@@ -468,7 +468,7 @@ export function TransactionHistory({
             <button
               type="button"
               onClick={() => onNavigate('transaction-history')}
-              className="group h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/85 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11.5px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 active:scale-[0.98]"
+              className="group h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/85 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 active:scale-[0.98]"
             >
               <span>{t('openTransactions')}</span>
               <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
@@ -479,13 +479,13 @@ export function TransactionHistory({
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-3 py-2 border-y border-slate-200/70 dark:border-slate-800/80">
         <div className="px-2.5 py-1.5 sm:px-0 sm:py-0 rounded-lg bg-white/60 dark:bg-slate-900/45 sm:bg-transparent sm:dark:bg-transparent">
-          <div className="text-[10.5px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+          <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
             {t('approvedContributions')}
           </div>
           <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
             {formatMoney(counts.approvedContribTotal, ccy)}
           </div>
-          <div className="text-[10px] sm:text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+          <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
             {t('submissionsCount', {
               count: counts.contribCount,
               label: counts.contribCount === 1 ? t('submissionSingular') : t('submissionPlural'),
@@ -494,13 +494,13 @@ export function TransactionHistory({
         </div>
 
         <div className="px-2.5 py-1.5 sm:px-0 sm:py-0 rounded-lg bg-white/60 dark:bg-slate-900/45 sm:bg-transparent sm:dark:bg-transparent">
-          <div className="text-[10.5px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+          <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
             {t('loanRepaymentsPaid')}
           </div>
           <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
             {formatMoney(counts.paidRepayTotal, ccy)}
           </div>
-          <div className="text-[10px] sm:text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+          <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
             {t('verifiedAndActiveLoans', {
               paid: counts.paidRepayCount,
               active: activeLoans.length,
@@ -510,25 +510,25 @@ export function TransactionHistory({
         </div>
 
         <div className="px-2.5 py-1.5 sm:px-0 sm:py-0 rounded-lg bg-white/60 dark:bg-slate-900/45 sm:bg-transparent sm:dark:bg-transparent">
-          <div className="text-[10.5px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+          <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
             {t('activeLoanRemaining')}
           </div>
           <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
             {formatMoney(counts.activeLoanRemaining, ccy)}
           </div>
-          <div className="text-[10px] sm:text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+          <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
             {activeLoans.length > 0 ? t('zeroInterestPrincipal') : t('noActiveLoanBalance')}
           </div>
         </div>
 
         <div className="px-2.5 py-1.5 sm:px-0 sm:py-0 rounded-lg bg-white/60 dark:bg-slate-900/45 sm:bg-transparent sm:dark:bg-transparent">
-          <div className="text-[10.5px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+          <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
             {t('pendingReview')}
           </div>
           <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
             {counts.pendingCount}
           </div>
-          <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate">
+          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
             {t('awaitingManagerRecon')}
           </div>
         </div>
@@ -553,7 +553,7 @@ export function TransactionHistory({
                   setTypeFilter(tab.id);
                   scrollFilterButtonWithNeighbors(e.currentTarget);
                 }}
-                className={`relative px-2.5 py-1 text-[11.5px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`relative px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'text-slate-900 dark:text-white'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -583,7 +583,7 @@ export function TransactionHistory({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('searchPlaceholder')}
-              className="w-full h-8 pl-8 pr-2.5 text-[11.5px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+              className="w-full h-8 pl-8 pr-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
             />
           </div>
 
@@ -591,7 +591,7 @@ export function TransactionHistory({
             aria-label={t('filterByStatusAria')}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            className="h-8 px-2.5 text-[11.5px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/30 shrink-0"
+            className="h-8 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/30 shrink-0"
           >
             <option value="all">{t('allStatuses')}</option>
             <option value="completed">{t('statusCompletedGroup')}</option>
@@ -604,11 +604,11 @@ export function TransactionHistory({
 
       {!compact && availableMonths.length > 0 && (
         <div className="px-2.5 py-2 rounded-xl bg-slate-50/90 dark:bg-slate-950/75 border border-slate-200/80 dark:border-slate-800 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200 min-w-0">
               <CalendarRange className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
               <span className="truncate">{t('monthSlidingFilter')}</span>
-              <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400 truncate">
+              <span className="font-mono text-xs text-emerald-700 dark:text-emerald-400 truncate">
                 {monthRangeActive && activeStartMonth && activeEndMonth
                   ? `${formatBillingMonth(activeStartMonth)} — ${formatBillingMonth(activeEndMonth)}`
                   : t('allMonthsRange', {
@@ -629,14 +629,14 @@ export function TransactionHistory({
                   setMonthRangeActive(false);
                 }
               }}
-              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
               {monthRangeActive ? t('showAllMonths') : t('enableMonthRange')}
             </button>
           </div>
 
           {monthRangeActive && availableMonths.length > 1 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-200/70 dark:border-slate-800/80 text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-200/70 dark:border-slate-800/80 text-xs">
               <label className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
                 <span className="w-12 shrink-0 font-medium">{t('fromLabel')}</span>
                 <input
@@ -790,13 +790,13 @@ export function TransactionHistory({
                         )}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                        <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
                           {row.title}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                           {row.channelLabel} · {row.providerName} · Tx #{txNo}
                         </div>
-                        <div className="text-[10px] font-mono text-slate-400 dark:text-slate-500 mt-0.5">
+                        <div className="text-xs font-mono text-slate-400 dark:text-slate-500 mt-0.5">
                           {row.displayDate}
                         </div>
                       </div>
@@ -830,7 +830,7 @@ export function TransactionHistory({
 
                   {isExpanded && (
                     <div className="px-3 pb-3 pt-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/50 space-y-2 text-xs">
-                      <div className="grid grid-cols-1 gap-1.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                      <div className="grid grid-cols-1 gap-1.5 font-mono text-xs text-slate-600 dark:text-slate-400">
                         {onViewMemberProfile && (
                           <div className="font-sans">
                             <span className="text-slate-400">{t('member')}: </span>
@@ -892,9 +892,9 @@ export function TransactionHistory({
           </div>
 
           <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 rounded-xl bg-white/55 dark:bg-slate-950/35">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <th className="py-2.5 px-4">{t('colDatePeriod')}</th>
                   <th className="py-2.5 px-4">{t('colTransaction')}</th>
                   <th className="py-2.5 px-4">{t('colBankTx')}</th>
@@ -968,7 +968,7 @@ function FragmentRow({
           <div className="font-mono text-slate-900 dark:text-white font-medium">
             {row.periodLabel}
           </div>
-          <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+          <div className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {row.displayDate}
           </div>
         </td>
@@ -984,7 +984,7 @@ function FragmentRow({
             )}
             <span>{row.title}</span>
           </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
             {row.directionLabel} ·{' '}
             {onViewMemberProfile ? (
               <button
@@ -1004,7 +1004,7 @@ function FragmentRow({
           <div className="text-slate-800 dark:text-slate-200 font-medium">
             {row.channelLabel} · {row.providerName}
           </div>
-          <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+          <div className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Tx #{txNo}
           </div>
         </td>
@@ -1029,7 +1029,7 @@ function FragmentRow({
             {formatMoney(row.amount, currency)}
           </div>
           {row.category === 'loan_repayment' && row.loanRemainingBalance !== undefined && (
-            <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+            <div className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {t('balPrefix', { amount: formatMoney(row.loanRemainingBalance, currency) })}
             </div>
           )}
@@ -1040,7 +1040,7 @@ function FragmentRow({
             type="button"
             onClick={onToggle}
             aria-expanded={isExpanded}
-            className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
+            className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
           >
             <span>{isExpanded ? tCommon('hide') : t('inspect')}</span>
             {isExpanded ? (
@@ -1056,7 +1056,7 @@ function FragmentRow({
         <tr className="bg-slate-50/80 dark:bg-slate-950/60">
           <td colSpan={6} className="px-4 py-3 text-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1 font-mono text-xs text-slate-600 dark:text-slate-400">
                 <div>
                   <span className="text-slate-400 dark:text-slate-500">
                     {row.category === 'loan_disbursement' ? `${t('payoutAccountLabel')} ` : `${t('senderAccountLabel')} `}

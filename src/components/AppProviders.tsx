@@ -1156,11 +1156,11 @@ export function AppProviders({
                           <BellRing className="w-4 h-4" aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-semibold text-slate-900 dark:text-white line-clamp-1">
+                          <span className="block text-[13px] font-semibold text-slate-900 dark:text-white line-clamp-1">
                             {pushToast.title}
                           </span>
                           {pushToast.body && (
-                            <span className="mt-0.5 block text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 leading-snug">
+                            <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-snug">
                               {pushToast.body}
                             </span>
                           )}
@@ -1197,7 +1197,7 @@ export function AppProviders({
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-2 text-teal-700 dark:text-[#00ED64]">
                           <ShieldCheck className="w-5 h-5 shrink-0" />
-                          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                             {activeMessages.Auth.totp.title}
                           </h3>
                         </div>
@@ -1210,12 +1210,12 @@ export function AppProviders({
                           <X className="w-4 h-4" />
                         </button>
                       </div>
-                      <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      <p className="mt-2 text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
                         {totpPrompt.message}
                       </p>
                       <form onSubmit={submitTotpPrompt} className="mt-4 space-y-3">
                         <div>
-                          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                          <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
                             {activeMessages.Auth.totp.label}
                           </label>
                           <input

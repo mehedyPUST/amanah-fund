@@ -737,7 +737,7 @@ export function VotingView({
             <div>
               <label
                 htmlFor="poll-title"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 {t('pollTitleLabel')}
               </label>
@@ -748,7 +748,7 @@ export function VotingView({
                 value={pollTitle}
                 onChange={(e) => setPollTitle(e.target.value)}
                 placeholder={t('pollTitlePlaceholder')}
-                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-[13px] rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               />
             </div>
 
@@ -756,7 +756,7 @@ export function VotingView({
               <div>
                 <label
                   htmlFor="poll-category"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
                 >
                   {t('pollCategoryLabel')}
                 </label>
@@ -764,7 +764,7 @@ export function VotingView({
                   id="poll-category"
                   value={pollCategory}
                   onChange={(e) => setPollCategory(e.target.value as DecisionPoll['category'])}
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-[13px] rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
                 >
                   <option value="general">{t('catGeneral')}</option>
                   <option value="policy">{t('catPolicy')}</option>
@@ -775,7 +775,7 @@ export function VotingView({
               <div>
                 <label
                   htmlFor="poll-closes"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
                 >
                   {t('pollClosingLabel')}
                 </label>
@@ -784,7 +784,7 @@ export function VotingView({
                   type="datetime-local"
                   value={pollClosesAt}
                   onChange={(e) => setPollClosesAt(e.target.value)}
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-[13px] rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
                 />
               </div>
             </div>
@@ -792,7 +792,7 @@ export function VotingView({
             <div>
               <label
                 htmlFor="poll-desc"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 {t('pollContextLabel')}
               </label>
@@ -802,14 +802,14 @@ export function VotingView({
                 value={pollDescription}
                 onChange={(e) => setPollDescription(e.target.value)}
                 placeholder={t('pollContextPlaceholder')}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                className="w-full px-3 py-2 text-[13px] rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               />
             </div>
 
             <div>
               <label
                 htmlFor="poll-opts"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 {t('pollOptionsLabel')}
               </label>
@@ -819,7 +819,7 @@ export function VotingView({
                 required
                 value={pollOptionsText}
                 onChange={(e) => setPollOptionsText(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                className="w-full px-3 py-2 text-[13px] font-mono rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               />
             </div>
 
@@ -1155,7 +1155,7 @@ export function VotingView({
                                   style={{ width: `${progressPct}%`, originX: 0 }}
                                 />
                               </div>
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
                                 <span className="text-emerald-700 dark:text-emerald-400">
                                   {t('upvotesCount', { count: approveCount })}
                                 </span>
@@ -1178,7 +1178,7 @@ export function VotingView({
                                 <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 <span>{t('secretBallotHidden')}</span>
                               </div>
-                              <div className="flex items-center justify-between text-[11px]">
+                              <div className="flex items-center justify-between text-xs">
                                 <span className="text-slate-600 dark:text-slate-300">
                                   {t('ballotsCastLabel')}
                                 </span>
@@ -1270,19 +1270,19 @@ export function VotingView({
                                           />
                                         )}
                                         <span className="truncate">{v.voterName}</span>
-                                        <span className="text-[10px] uppercase font-mono text-slate-500 dark:text-slate-400">
+                                        <span className="text-xs uppercase font-mono text-slate-500 dark:text-slate-400">
                                           ({v.voterRole})
                                         </span>
                                       </div>
                                       {v.comment && (
-                                        <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                                        <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
                                           &ldquo;{v.comment}&rdquo;
                                         </p>
                                       )}
                                     </div>
                                     <div className="text-right shrink-0">
                                       <div
-                                        className={`font-semibold text-[11px] ${
+                                        className={`font-semibold text-xs ${
                                           isUp
                                             ? 'text-emerald-700 dark:text-emerald-400'
                                             : 'text-red-700 dark:text-red-400'
@@ -1290,7 +1290,7 @@ export function VotingView({
                                       >
                                         {isUp ? t('upvotedLabel') : t('downvotedLabel')}
                                       </div>
-                                      <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                      <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
                                         {shortHash(v.signatureHash)}
                                       </div>
                                     </div>
@@ -1391,7 +1391,7 @@ export function VotingView({
                                   : t('confirmDeductFromFund')}
                               </button>
                             ) : (
-                              <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                              <span className="text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap">
                                 {t('peerAdminDisburseRequired')}
                               </span>
                             )
@@ -1475,7 +1475,7 @@ export function VotingView({
                             </span>
                           </div>
                           {!canSeeTally && (
-                            <p className="text-[11px] text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                            <p className="text-xs text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
                               <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                               <span>{t('resultsHiddenOngoing')}</span>
                             </p>
@@ -1561,7 +1561,7 @@ export function VotingView({
                                       <span className="font-medium text-slate-900 dark:text-white">
                                         {v.voterName}
                                       </span>{' '}
-                                      <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                                      <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                                         ({v.voterRole})
                                       </span>
                                     </div>
@@ -1744,7 +1744,7 @@ export function VotingView({
                                   style={{ width: `${progressPct}%`, originX: 0 }}
                                 />
                               </div>
-                              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                                 <span>{t('yesCount', { count: yesVotes })}</span>
                                 <span>{t('noCount', { count: noVotes })}</span>
                                 <span>{t('activeVotersCount', { count: totalEligible })}</span>
@@ -1756,7 +1756,7 @@ export function VotingView({
                                 <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 <span>{t('pollOngoingBadge')}</span>
                               </div>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
                                 {t('secretBallotsSubmitted', { count: totalCast })}
                               </p>
                             </div>

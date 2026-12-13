@@ -95,7 +95,7 @@ export function CashflowChart({ data, currency }: CashflowChartProps) {
                 <text
                   x={0}
                   y={Math.max(10, y - 4)}
-                  className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono"
+                  className="fill-slate-500 dark:fill-slate-400 text-[11px] font-mono"
                 >
                   {formatMoney(Math.round(maxVal * tick), currency)}
                 </text>
@@ -178,7 +178,7 @@ export function CashflowChart({ data, currency }: CashflowChartProps) {
                   x={centerX}
                   y={chartHeight + 20}
                   textAnchor="middle"
-                  className="fill-slate-500 dark:fill-slate-400 text-[11px] font-mono"
+                  className="fill-slate-500 dark:fill-slate-400 text-xs font-mono"
                 >
                   {formatBillingMonth(point.month)}
                 </text>

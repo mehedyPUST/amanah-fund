@@ -275,13 +275,13 @@ export function AdminFaqManager() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('labelCategory')}
                 </label>
                 <select
                   value={categoryInput}
                   onChange={(e) => setCategoryInput(e.target.value as FaqCategory)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 >
                   {FAQ_CATEGORIES.filter((c) => c.key !== 'all').map((cat) => (
                     <option key={cat.key} value={cat.key}>
@@ -291,7 +291,7 @@ export function AdminFaqManager() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('labelArticleRef')}
                 </label>
                 <input
@@ -300,7 +300,7 @@ export function AdminFaqManager() {
                   value={articleRefInput}
                   onChange={(e) => setArticleRefInput(e.target.value)}
                   placeholder={t('articleRefPlaceholder')}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 />
               </div>
             </div>
@@ -475,7 +475,7 @@ export function AdminFaqManager() {
                     className="flex-1 min-w-0 text-left flex items-start justify-between gap-2.5 cursor-pointer"
                   >
                     <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                         <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
                           {String(idx + 1).padStart(2, '0')}.
                         </span>
@@ -539,7 +539,7 @@ export function AdminFaqManager() {
                       transition={{ duration: 0.16 }}
                       className="overflow-hidden"
                     >
-                      <div className="px-4 pb-4 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 leading-relaxed text-justify whitespace-pre-line">
+                      <div className="px-4 pb-4 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed text-justify whitespace-pre-line">
                         {item.answer}
                       </div>
                     </motion.div>

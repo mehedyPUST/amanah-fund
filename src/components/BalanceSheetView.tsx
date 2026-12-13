@@ -1438,28 +1438,28 @@ export function BalanceSheetView({
     switch (status) {
       case 'paid':
         return (
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
             <CheckCircle2 className="w-3 h-3 shrink-0" />
             <span>{t('statusPaid')}</span>
           </span>
         );
       case 'partial':
         return (
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
             <Clock className="w-3 h-3 shrink-0" />
             <span>{t('statusPartial')}</span>
           </span>
         );
       case 'pending':
         return (
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
             <Clock className="w-3 h-3 shrink-0" />
             <span>{t('statusPending')}</span>
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/25">
+          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/25">
             <AlertCircle className="w-3 h-3 shrink-0" />
             <span>{t('statusDue')}</span>
           </span>
@@ -1486,7 +1486,7 @@ export function BalanceSheetView({
     >
       <div className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
-          <span className="text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">
+          <span className="text-xs sm:text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate">
             Prev. Opening Savings
           </span>
           <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-200/75 dark:bg-slate-800 text-slate-700 dark:text-slate-300 inline-flex items-center justify-center shrink-0">
@@ -1496,7 +1496,7 @@ export function BalanceSheetView({
         <div className="font-mono tabular-nums text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 truncate">
           {formatMoney(sheet.previousMonthSummary.contributionAmount, ccy)}
         </div>
-        <div className="text-[10px] sm:text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
+        <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
           Prev. Qard: {formatMoney(sheet.previousMonthSummary.qardHasanAmount, ccy)} · Due:{' '}
           {formatMoney(sheet.previousMonthSummary.dueHasanaAmount, ccy)}
         </div>
@@ -1504,10 +1504,10 @@ export function BalanceSheetView({
 
       <div className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
-          <span className="text-[11px] sm:text-xs font-semibold text-emerald-800 dark:text-emerald-200 truncate">
+          <span className="text-xs sm:text-[13px] font-semibold text-emerald-800 dark:text-emerald-200 truncate">
             {shortMonthLabel} Collection
           </span>
-          <span className="inline-flex items-center gap-0.5 sm:gap-1 font-mono tabular-nums text-[11px] sm:text-xs font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
+          <span className="inline-flex items-center gap-0.5 sm:gap-1 font-mono tabular-nums text-xs font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
             <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
             {collectionRatePct}%
           </span>
@@ -1525,7 +1525,7 @@ export function BalanceSheetView({
               style={{ width: `${collectionRatePct}%` }}
             />
           </div>
-          <div className="text-[10px] sm:text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
+          <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
             {filterCounts.paid}/{rows.length} paid · Target {formatMoney(expectedCollection, ccy)}
           </div>
         </div>
@@ -1533,7 +1533,7 @@ export function BalanceSheetView({
 
       <div className="amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
-          <span className="text-[11px] sm:text-xs font-semibold text-amber-800 dark:text-amber-200 truncate">
+          <span className="text-xs sm:text-[13px] font-semibold text-amber-800 dark:text-amber-200 truncate">
             {shortMonthLabel} Qard Refund
           </span>
           <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 inline-flex items-center justify-center shrink-0">
@@ -1545,7 +1545,7 @@ export function BalanceSheetView({
             ? `+${formatMoney(sheet.thisMonthRepaidAmount, ccy)}`
             : formatMoney(0, ccy)}
         </div>
-        <div className="text-[10px] sm:text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
+        <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
           Drawn: {formatMoney(sheet.thisMonthOnly.qardHasanAmount, ccy)} · Due:{' '}
           <span className="text-amber-700 dark:text-amber-300 font-bold">
             {formatMoney(sheet.thisMonthSummary.dueHasanaAmount, ccy)}
@@ -1555,7 +1555,7 @@ export function BalanceSheetView({
 
       <div className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
-          <span className="text-[11px] sm:text-xs font-semibold text-teal-800 dark:text-teal-200 truncate">
+          <span className="text-xs sm:text-[13px] font-semibold text-teal-800 dark:text-teal-200 truncate">
             Closing Fund &amp; Flow
           </span>
           <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-teal-500/15 text-teal-700 dark:text-teal-300 inline-flex items-center justify-center shrink-0">
@@ -1565,7 +1565,7 @@ export function BalanceSheetView({
         <div className="font-mono tabular-nums text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 truncate">
           {formatMoney(sheet.thisMonthSummary.contributionAmount, ccy)}
         </div>
-        <div className="text-[10px] sm:text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
+        <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
           Net:{' '}
           <span
             className={
@@ -1764,7 +1764,7 @@ export function BalanceSheetView({
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 aria-label={t('selectMonthAria')}
-                className="h-8 px-1.5 sm:px-2.5 bg-transparent text-[11px] sm:text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer min-w-0"
+                className="h-8 px-1.5 sm:px-2.5 bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer min-w-0"
               >
                 {monthOptions.map((ym) => (
                   <option key={ym} value={ym} className="bg-white dark:bg-slate-900">
@@ -1786,7 +1786,7 @@ export function BalanceSheetView({
               <button
                 type="button"
                 onClick={() => setSelectedMonth(currentMonthKey)}
-                className="h-8 px-2 sm:px-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/90 dark:bg-emerald-950/50 text-[11px] sm:text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="h-8 px-2 sm:px-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/90 dark:bg-emerald-950/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 {t('currentMonthBtn')}
               </button>
@@ -1899,7 +1899,7 @@ export function BalanceSheetView({
 
               <div
                 role="tooltip"
-                className="pointer-events-none absolute right-0 top-full mt-2 z-50 px-2.5 py-1.5 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-medium whitespace-nowrap shadow-md opacity-0 translate-y-0.5 group-hover/fs:opacity-100 group-hover/fs:translate-y-0 group-focus-within/fs:opacity-100 group-focus-within/fs:translate-y-0 transition-all duration-150"
+                className="pointer-events-none absolute right-0 top-full mt-2 z-50 px-2.5 py-1.5 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium whitespace-nowrap shadow-md opacity-0 translate-y-0.5 group-hover/fs:opacity-100 group-hover/fs:translate-y-0 group-focus-within/fs:opacity-100 group-focus-within/fs:translate-y-0 transition-all duration-150"
               >
                 <span
                   aria-hidden="true"
@@ -1924,7 +1924,7 @@ export function BalanceSheetView({
       >
         <div
           title="Selected cell reference"
-          className="w-[52px] sm:w-[74px] shrink-0 h-full border-r border-slate-200 dark:border-slate-800 bg-emerald-50/75 dark:bg-emerald-950/35 flex items-center justify-center font-mono tabular-nums text-[11px] sm:text-xs font-bold text-emerald-700 dark:text-emerald-300 select-all"
+          className="w-[52px] sm:w-[74px] shrink-0 h-full border-r border-slate-200 dark:border-slate-800 bg-emerald-50/75 dark:bg-emerald-950/35 flex items-center justify-center font-mono tabular-nums text-xs font-bold text-emerald-700 dark:text-emerald-300 select-all"
         >
           {activeCellInfo.ref}
         </div>
@@ -1933,7 +1933,7 @@ export function BalanceSheetView({
             fx
           </span>
         </div>
-        <div className="flex-1 min-w-0 px-2.5 sm:px-3 overflow-x-auto no-scrollbar whitespace-nowrap font-mono text-[11px] sm:text-xs text-slate-700 dark:text-slate-200">
+        <div className="flex-1 min-w-0 px-2.5 sm:px-3 overflow-x-auto no-scrollbar whitespace-nowrap font-mono text-xs text-slate-700 dark:text-slate-200">
           {activeCellInfo.formula}
         </div>
         <div className="shrink-0 flex items-center gap-1.5 pr-2 sm:pr-3 pl-1.5 sm:pl-2 border-l border-slate-200/80 dark:border-slate-800 h-full">
@@ -1947,7 +1947,7 @@ export function BalanceSheetView({
                   const row = filteredRows[selectedCell.row];
                   if (row) setInspectedMemberId(row.userId);
                 }}
-                className="md:hidden h-6 px-2 rounded-md text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                className="md:hidden h-6 px-2 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Details</span>
               </button>
@@ -1957,7 +1957,7 @@ export function BalanceSheetView({
             onClick={() => void handleCopyActiveCell()}
             disabled={!activeCellInfo.copyValue}
             title="Copy selected cell value"
-            className="h-6 px-2 rounded-md text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-800 disabled:opacity-40 inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="h-6 px-2 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-800 disabled:opacity-40 inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {copiedCell ? (
               <>
@@ -2113,7 +2113,7 @@ export function BalanceSheetView({
                                   </button>
                                   <div
                                     role="tooltip"
-                                    className="hidden md:block pointer-events-none absolute left-full ml-2 top-1/2 -translate-y-1/2 z-50 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-medium whitespace-nowrap shadow-md opacity-0 group-hover/avatar:opacity-100 group-focus-within/avatar:opacity-100 transition-opacity duration-150"
+                                    className="hidden md:block pointer-events-none absolute left-full ml-2 top-1/2 -translate-y-1/2 z-50 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium whitespace-nowrap shadow-md opacity-0 group-hover/avatar:opacity-100 group-focus-within/avatar:opacity-100 transition-opacity duration-150"
                                   >
                                     <span
                                       aria-hidden="true"
@@ -2146,7 +2146,7 @@ export function BalanceSheetView({
                                   <div className="text-sm font-semibold text-slate-900 dark:text-slate-50 group-hover/name:text-emerald-700 dark:group-hover/name:text-emerald-400 truncate">
                                     {idx + 1}. {row.name}
                                   </div>
-                                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
                                     {row.memberCode}
                                   </div>
                                 </>
@@ -2156,7 +2156,7 @@ export function BalanceSheetView({
                                     {idx + 1}. {row.memberCode}
                                   </span>
                                   {isSelfRow && (
-                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 shrink-0">
+                                    <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 shrink-0">
                                       You
                                     </span>
                                   )}
@@ -2167,7 +2167,7 @@ export function BalanceSheetView({
                           {renderStatusIndicator(row.contributionStatus)}
                         </div>
 
-                        <div className="grid grid-cols-2 text-[11px] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50/60 dark:bg-slate-900/50">
+                        <div className="grid grid-cols-2 text-xs border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50/60 dark:bg-slate-900/50">
                           <div className="p-2 border-r border-b border-slate-200 dark:border-slate-800">
                             <div className="text-slate-500 dark:text-slate-400">
                               Prev. Cumul. Contrib
@@ -2226,7 +2226,7 @@ export function BalanceSheetView({
 
             {/* Abbreviation Legend Line at Top of Sheet (hidden in Mobile Cards mode) */}
             <div
-              className={`shrink-0 border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/50 px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-400 items-center justify-between gap-2 ${
+              className={`shrink-0 border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/50 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 items-center justify-between gap-2 ${
                 mobileViewMode === 'cards' ? 'hidden md:flex' : 'flex'
               }`}
             >
@@ -2258,7 +2258,7 @@ export function BalanceSheetView({
                 ))}
               </div>
               {!isFullScreen && !isMobileDevice && (
-                <span className="hidden lg:inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                <span className="hidden lg:inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 shrink-0">
                   Member names visible in full screen
                 </span>
               )}
@@ -2276,7 +2276,7 @@ export function BalanceSheetView({
               <table className="w-full border-collapse text-xs select-none">
                 <thead className="sticky top-0 z-30">
                   {/* Spreadsheet Column Letters Row (A .. L) */}
-                  <tr className="bg-[#f8f9fa] dark:bg-slate-900 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  <tr className="bg-[#f8f9fa] dark:bg-slate-900 text-xs font-mono text-slate-500 dark:text-slate-400">
                     <th
                       scope="col"
                       aria-label="Serial number column"
@@ -2311,7 +2311,7 @@ export function BalanceSheetView({
                   </tr>
 
                   {/* Category Group Banner Row */}
-                  <tr className="text-[11px] font-semibold tracking-tight">
+                  <tr className="text-xs font-semibold tracking-tight">
                     <th
                       scope="col"
                       className="w-[40px] min-w-[40px] h-7 border-r border-b border-slate-200 dark:border-slate-700 bg-[#eef1f5] dark:bg-slate-800/90 sticky left-0 z-40"
@@ -2354,10 +2354,10 @@ export function BalanceSheetView({
                   </tr>
 
                   {/* Column Titles Row (S.N + Sortable A..L with distinct column header colors) */}
-                  <tr className="text-[11px] font-semibold">
+                  <tr className="text-xs font-semibold">
                     <th
                       scope="col"
-                      className="w-[40px] min-w-[40px] px-1 py-2 text-center font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200 border-r border-b-2 border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 sticky left-0 z-40"
+                      className="w-[40px] min-w-[40px] px-1 py-2 text-center font-mono text-xs font-semibold text-slate-700 dark:text-slate-200 border-r border-b-2 border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 sticky left-0 z-40"
                     >
                       <button
                         type="button"
@@ -2655,7 +2655,7 @@ export function BalanceSheetView({
                                 ? `Clear highlight for row ${idx + 1}: ${row.memberCode}`
                                 : `Highlight row ${idx + 1}: ${row.memberCode}`
                             }
-                            className={`w-[40px] min-w-[40px] ${cellPadY} text-center font-mono tabular-nums text-[11px] border-r border-b border-slate-200 dark:border-slate-800 sticky left-0 z-20 cursor-pointer transition-colors ${
+                            className={`w-[40px] min-w-[40px] ${cellPadY} text-center font-mono tabular-nums text-xs border-r border-b border-slate-200 dark:border-slate-800 sticky left-0 z-20 cursor-pointer transition-colors ${
                               isRowMarked
                                 ? 'bg-emerald-700 dark:bg-emerald-600 text-white font-bold'
                                 : rowActive
@@ -2716,7 +2716,7 @@ export function BalanceSheetView({
                                   </button>
                                   <div
                                     role="tooltip"
-                                    className={`hidden md:block pointer-events-none absolute ${avatarTooltipPos} z-50 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-medium whitespace-nowrap shadow-md opacity-0 group-hover/avatar:opacity-100 group-focus-within/avatar:opacity-100 transition-opacity duration-150`}
+                                    className={`hidden md:block pointer-events-none absolute ${avatarTooltipPos} z-50 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium whitespace-nowrap shadow-md opacity-0 group-hover/avatar:opacity-100 group-focus-within/avatar:opacity-100 transition-opacity duration-150`}
                                   >
                                     <span
                                       aria-hidden="true"
@@ -2760,7 +2760,7 @@ export function BalanceSheetView({
                                   {row.name}
                                 </span>
                                 {isSelfRow && (
-                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 shrink-0">
+                                  <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 shrink-0">
                                     You
                                   </span>
                                 )}
@@ -2787,14 +2787,14 @@ export function BalanceSheetView({
                             <span className="inline-flex items-center gap-1.5">
                               <span>{row.memberCode}</span>
                               {!showMemberNameCol && isSelfRow && (
-                                <span className="font-sans text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 shrink-0">
+                                <span className="font-sans text-xs font-semibold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 shrink-0">
                                   You
                                 </span>
                               )}
                             </span>
                             <div
                               role="tooltip"
-                              className="hidden md:block pointer-events-none absolute left-full ml-2 top-1/2 -translate-y-1/2 z-50 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-sans font-medium whitespace-nowrap shadow-md opacity-0 group-hover/memberid:opacity-100 group-focus-within/memberid:opacity-100 transition-opacity duration-150"
+                              className="hidden md:block pointer-events-none absolute left-full ml-2 top-1/2 -translate-y-1/2 z-50 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-sans font-medium whitespace-nowrap shadow-md opacity-0 group-hover/memberid:opacity-100 group-focus-within/memberid:opacity-100 transition-opacity duration-150"
                             >
                               <span
                                 aria-hidden="true"
@@ -2864,7 +2864,7 @@ export function BalanceSheetView({
                             ) : row.contributionPendingAmount > 0 ? (
                               <span className="text-amber-700 dark:text-amber-400">
                                 {formatMoney(row.contributionPendingAmount, ccy)}{' '}
-                                <span className="text-[10px]">(pend.)</span>
+                                <span className="text-xs">(pend.)</span>
                               </span>
                             ) : (
                               <span className="text-slate-400 dark:text-slate-600">—</span>
@@ -3068,7 +3068,7 @@ export function BalanceSheetView({
                     <td
                       data-sheet-cell="balance-sheet:-1:11"
                       onClick={() => selectSheetCell('balance-sheet', -1, 11)}
-                      className={`px-2 py-2.5 font-mono tabular-nums text-[11px] bg-[#eef3f8] dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
+                      className={`px-2 py-2.5 font-mono tabular-nums text-xs bg-[#eef3f8] dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
                         isCellActive('balance-sheet', -1, 11)
                       )}`}
                     >
@@ -3091,7 +3091,7 @@ export function BalanceSheetView({
           >
             <table className="w-full border-collapse text-xs select-none">
               <thead className="sticky top-0 z-30">
-                <tr className="bg-[#f8f9fa] dark:bg-slate-900 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <tr className="bg-[#f8f9fa] dark:bg-slate-900 text-xs font-mono text-slate-500 dark:text-slate-400">
                   <th className="w-[40px] min-w-[40px] h-6 border-r border-b border-slate-200 dark:border-slate-700 bg-[#eef1f5] dark:bg-slate-800/90 sticky left-0 z-40" />
                   {SUMMARY_COL_LETTERS.map((letter, colIdx) => {
                     const colActive =
@@ -3110,8 +3110,8 @@ export function BalanceSheetView({
                     );
                   })}
                 </tr>
-                <tr className="text-[11px] font-semibold">
-                  <th className="w-[40px] min-w-[40px] py-2 text-center font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200 border-r border-b-2 border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 sticky left-0 z-40">
+                <tr className="text-xs font-semibold">
+                  <th className="w-[40px] min-w-[40px] py-2 text-center font-mono text-xs font-semibold text-slate-700 dark:text-slate-200 border-r border-b-2 border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 sticky left-0 z-40">
                     1
                   </th>
                   <th className="min-w-[130px] px-2.5 py-2 text-left border-r border-b-2 border-indigo-300/80 dark:border-indigo-800 bg-indigo-100/85 dark:bg-indigo-950/75 text-indigo-950 dark:text-indigo-100 whitespace-nowrap">
@@ -3179,7 +3179,7 @@ export function BalanceSheetView({
                       >
                         <td
                           onClick={() => selectSheetCell('variables-summary', idx, 0)}
-                          className={`w-[40px] min-w-[40px] ${cellPadY} text-center font-mono text-[11px] border-r border-b border-slate-200 dark:border-slate-800 sticky left-0 z-20 cursor-pointer ${
+                          className={`w-[40px] min-w-[40px] ${cellPadY} text-center font-mono text-xs border-r border-b border-slate-200 dark:border-slate-800 sticky left-0 z-20 cursor-pointer ${
                             rowActive
                               ? 'bg-emerald-100 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200 font-bold'
                               : idx % 2 === 1
@@ -3192,7 +3192,7 @@ export function BalanceSheetView({
                         <td
                           data-sheet-cell={`variables-summary:${idx}:0`}
                           onClick={() => selectSheetCell('variables-summary', idx, 0)}
-                          className={`px-3 ${cellPadY} text-[11px] font-semibold text-slate-600 dark:text-slate-400 border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${cellRingClass(
+                          className={`px-3 ${cellPadY} text-xs font-semibold text-slate-600 dark:text-slate-400 border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${cellRingClass(
                             isCellActive('variables-summary', idx, 0)
                           )}`}
                         >
@@ -3210,7 +3210,7 @@ export function BalanceSheetView({
                         <td
                           data-sheet-cell={`variables-summary:${idx}:2`}
                           onClick={() => selectSheetCell('variables-summary', idx, 2)}
-                          className={`px-3 ${cellPadY} font-mono text-[11px] text-slate-500 dark:text-slate-400 border-r border-b border-slate-200 dark:border-slate-800 cursor-cell ${cellRingClass(
+                          className={`px-3 ${cellPadY} font-mono text-xs text-slate-500 dark:text-slate-400 border-r border-b border-slate-200 dark:border-slate-800 cursor-cell ${cellRingClass(
                             isCellActive('variables-summary', idx, 2)
                           )}`}
                         >
@@ -3271,7 +3271,7 @@ export function BalanceSheetView({
                 setDisplayMode('sheet');
                 setSelectedCell(null);
               }}
-              className={`relative h-8 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`relative h-8 px-2.5 sm:px-3 rounded-xl text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'balance-sheet'
                   ? 'text-white font-semibold'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 font-medium'
@@ -3298,7 +3298,7 @@ export function BalanceSheetView({
                 setDisplayMode('sheet');
                 setSelectedCell(null);
               }}
-              className={`relative h-8 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`relative h-8 px-2.5 sm:px-3 rounded-xl text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'variables-summary'
                   ? 'text-white font-semibold'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 font-medium'
@@ -3318,7 +3318,7 @@ export function BalanceSheetView({
           </div>
 
           {sheet && (
-            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-x-3 gap-y-1 text-[11px] sm:text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 px-0.5 sm:px-1">
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 px-0.5 sm:px-1">
               <span>
                 Rows:{' '}
                 <strong className="text-slate-900 dark:text-slate-100">

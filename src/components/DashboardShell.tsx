@@ -1554,7 +1554,7 @@ export function DashboardShell() {
           className={`${withTopBorder ? 'pt-2.5 border-t border-slate-200/75 dark:border-slate-800/80' : ''}`}
         >
           {isMobile ? (
-            <div className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate">
+            <div className="px-2.5 pb-1 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate">
               {groupTitle}
             </div>
           ) : (
@@ -1567,7 +1567,7 @@ export function DashboardShell() {
               }`}
             >
               <div className="overflow-hidden">
-                <div className="px-2.5 pb-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate whitespace-nowrap">
+                <div className="px-2.5 pb-0.5 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 truncate whitespace-nowrap">
                   {groupTitle}
                 </div>
               </div>
@@ -1607,7 +1607,7 @@ export function DashboardShell() {
   ) {
     return (
       <div className="space-y-1">
-        <div className="px-2.5 pb-0.5 text-[11.5px] font-semibold tracking-tight text-slate-500 dark:text-slate-400 truncate">
+        <div className="px-2.5 pb-0.5 text-xs font-semibold tracking-tight text-slate-500 dark:text-slate-400 truncate">
           {title}
         </div>
         <div className="space-y-0.5">
@@ -1923,7 +1923,7 @@ export function DashboardShell() {
           <div className="font-display font-bold text-sm tracking-tight text-slate-900 dark:text-white truncate whitespace-nowrap">
             {tCommon('brandName')}
           </div>
-          <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium truncate whitespace-nowrap">
+          <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium truncate whitespace-nowrap">
             {tCommon('dashboard')}
           </div>
         </div>
@@ -2080,7 +2080,7 @@ export function DashboardShell() {
                   : 'border-slate-200/75 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-950/45 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
               }`}
             >
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-700 to-teal-700 dark:from-emerald-600 dark:to-teal-600 text-white text-[11px] font-bold flex items-center justify-center shadow-2xs shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-700 to-teal-700 dark:from-emerald-600 dark:to-teal-600 text-white text-xs font-bold flex items-center justify-center shadow-2xs shrink-0">
                 {(user.name || 'AM')
                   .split(/\s+/)
                   .filter(Boolean)
@@ -2107,7 +2107,7 @@ export function DashboardShell() {
                     />
                   )}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate whitespace-nowrap">
+                <div className="text-xs text-slate-500 dark:text-slate-400 truncate whitespace-nowrap">
                   {translateRoleLabel(user.role, locale)} · <span className="font-mono">{user.memberCode}</span>
                 </div>
               </div>
@@ -2219,7 +2219,7 @@ export function DashboardShell() {
           </button>
           <span
             role="tooltip"
-            className="pointer-events-none invisible opacity-0 peer-hover:visible peer-hover:opacity-100 -translate-x-1.5 peer-hover:translate-x-0 absolute left-full ml-1.5 top-1/2 -translate-y-1/2 z-50 px-2.5 py-1 rounded-lg bg-slate-900/95 dark:bg-[#041f2a]/95 backdrop-blur-md text-white text-[11px] font-medium tracking-tight whitespace-nowrap shadow-lg shadow-slate-950/25 border border-slate-700/80 dark:border-[#1b4658] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]"
+            className="pointer-events-none invisible opacity-0 peer-hover:visible peer-hover:opacity-100 -translate-x-1.5 peer-hover:translate-x-0 absolute left-full ml-1.5 top-1/2 -translate-y-1/2 z-50 px-2.5 py-1 rounded-lg bg-slate-900/95 dark:bg-[#041f2a]/95 backdrop-blur-md text-white text-xs font-medium tracking-tight whitespace-nowrap shadow-lg shadow-slate-950/25 border border-slate-700/80 dark:border-[#1b4658] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]"
           >
             {sidebarCollapsed
               ? locale === 'bn'
@@ -2287,7 +2287,7 @@ export function DashboardShell() {
                   <div className="text-[14px] font-semibold text-slate-900 dark:text-white truncate leading-snug">
                     {user.name}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-1 min-w-0 text-[11.5px] text-slate-600 dark:text-slate-400">
+                  <div className="mt-0.5 flex items-center gap-1 min-w-0 text-xs text-slate-600 dark:text-slate-400">
                     <span className="truncate">{translateRoleLabel(user.role, locale)}</span>
                     {user.status === 'active' ? (
                       <BadgeCheck
@@ -2981,7 +2981,7 @@ export function DashboardShell() {
                         />
                       )}
                       <span
-                        className={`relative min-w-[16px] h-[16px] px-1 rounded-full font-mono text-[9px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-slate-900 shadow-xs ${
+                        className={`relative min-w-[17px] h-[17px] px-1 rounded-full font-mono text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-slate-900 shadow-xs ${
                           tab.priorityBlink
                             ? 'bg-red-600 dark:bg-red-500 text-white'
                             : 'bg-amber-600 dark:bg-amber-500 text-white dark:text-slate-950'
@@ -2993,7 +2993,7 @@ export function DashboardShell() {
                   )}
                 </span>
                 <span
-                  className={`max-w-full truncate text-[10px] leading-tight tracking-tight whitespace-nowrap ${
+                  className={`max-w-full truncate text-[11px] leading-tight tracking-tight whitespace-nowrap ${
                     tab.active ? 'font-semibold' : 'font-medium'
                   }`}
                 >

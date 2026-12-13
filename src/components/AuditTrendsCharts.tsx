@@ -297,7 +297,7 @@ export function AuditTrendsCharts({
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 pt-1 border-t border-slate-100 dark:border-slate-800">
           <div className="pt-2 sm:pt-3 min-w-0">
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">
               {t('cumulativeApprovedContributions')}
             </div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
@@ -305,7 +305,7 @@ export function AuditTrendsCharts({
             </div>
           </div>
           <div className="pt-2 sm:pt-3 min-w-0">
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">
               {t('cumulativeLoanVolume')}
             </div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
@@ -313,7 +313,7 @@ export function AuditTrendsCharts({
             </div>
           </div>
           <div className="pt-2 sm:pt-3 col-span-2 sm:col-span-1 min-w-0">
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">
               {t('verifiedRepaymentsVsVolume')}
             </div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
@@ -372,16 +372,16 @@ export function AuditTrendsCharts({
                     />
                     <XAxis
                       dataKey="monthLabel"
-                      tick={{ fontSize: 11, fill: axisFill }}
+                      tick={{ fontSize: 12, fill: axisFill }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       tickFormatter={formatAxisCompact}
-                      tick={{ fontSize: 11, fill: axisFill }}
+                      tick={{ fontSize: 12, fill: axisFill }}
                       axisLine={false}
                       tickLine={false}
-                      width={44}
+                      width={46}
                     />
                     <Tooltip
                       cursor={hoverCursor}
@@ -444,16 +444,16 @@ export function AuditTrendsCharts({
                     />
                     <XAxis
                       dataKey="monthLabel"
-                      tick={{ fontSize: 11, fill: axisFill }}
+                      tick={{ fontSize: 12, fill: axisFill }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       tickFormatter={formatAxisCompact}
-                      tick={{ fontSize: 11, fill: axisFill }}
+                      tick={{ fontSize: 12, fill: axisFill }}
                       axisLine={false}
                       tickLine={false}
-                      width={44}
+                      width={46}
                     />
                     <Tooltip
                       cursor={hoverCursor}

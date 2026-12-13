@@ -325,7 +325,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
       <div className={embedded ? 'space-y-5' : 'w-full py-10 sm:py-12 space-y-6'}>
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div className="space-y-1 animate__animated animate__fadeInUp animate__faster">
-            <div className="text-xs font-semibold text-emerald-700 dark:text-[#00ED64]">
+            <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
               {t('eyebrow')}
             </div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -353,7 +353,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
                   role="tab"
                   aria-selected={filter === tab.id}
                   onClick={() => setFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all whitespace-nowrap cursor-pointer ${
                     filter === tab.id
                       ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-xs ring-1 ring-emerald-500/20 font-semibold'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -368,7 +368,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
               <button
                 type="button"
                 onClick={() => (composerOpen ? closeComposer() : openCreateComposer())}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-xs shadow-emerald-900/15 transition-all duration-200 active:scale-[0.98] whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13px] font-semibold shadow-xs shadow-emerald-900/15 transition-all duration-200 active:scale-[0.98] whitespace-nowrap cursor-pointer"
               >
                 {composerOpen ? (
                   <>
@@ -431,7 +431,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
               {formError && (
                 <div
                   role="alert"
-                  className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300"
+                  className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300"
                 >
                   {formError}
                 </div>
@@ -441,7 +441,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
                 <div className="md:col-span-7 space-y-1.5">
                   <label
                     htmlFor="notice-title"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="block text-[13px] font-medium text-slate-700 dark:text-slate-300"
                   >
                     {t('labelTitle')}
                   </label>
@@ -460,7 +460,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
                 </div>
 
                 <div className="md:col-span-5 space-y-1.5">
-                  <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <span className="block text-[13px] font-medium text-slate-700 dark:text-slate-300">
                     {t('labelPriority')}
                   </span>
                   <div className="grid grid-cols-3 gap-1.5">
@@ -470,7 +470,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
                         type="button"
                         disabled={submitting}
                         onClick={() => setPriority(level)}
-                        className={`py-2.5 px-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                        className={`py-2.5 px-2 rounded-xl border text-[13px] font-medium transition-colors cursor-pointer ${
                           priority === level
                             ? level === 'urgent'
                               ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
@@ -488,7 +488,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between text-[13px]">
                   <label
                     htmlFor="notice-body"
                     className="font-medium text-slate-700 dark:text-slate-300"
@@ -512,7 +512,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                <label className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={pinned}
@@ -553,7 +553,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
                         setRewritingNotice(false);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal-200 dark:border-teal-800/70 bg-teal-50/70 dark:bg-teal-950/35 hover:bg-teal-100/70 dark:hover:bg-teal-900/50 text-xs font-medium text-teal-800 dark:text-teal-300 transition-colors cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal-200 dark:border-teal-800/70 bg-teal-50/70 dark:bg-teal-950/35 hover:bg-teal-100/70 dark:hover:bg-teal-900/50 text-[13px] font-medium text-teal-800 dark:text-teal-300 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{rewritingNotice ? t('rewriting') : t('aiRewrite')}</span>
@@ -562,14 +562,14 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
                     type="button"
                     disabled={submitting}
                     onClick={closeComposer}
-                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[13px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {tCommon('cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all duration-150 cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13px] font-semibold shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all duration-150 cursor-pointer disabled:opacity-50"
                   >
                     {submitting
                       ? tCommon('saving')
@@ -645,7 +645,7 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
                           <PriorityIcon className="w-4 h-4" aria-hidden="true" />
                         </div>
                         <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                             {notice.pinned && (
                               <>
                                 <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">

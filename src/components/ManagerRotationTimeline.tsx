@@ -307,7 +307,7 @@ export function ManagerRotationTimeline({
                     />
                   )}
                   <span className="relative z-10">{tab.label}</span>
-                  <span className="relative z-10 font-mono tabular-nums text-[11px] opacity-75">
+                  <span className="relative z-10 font-mono tabular-nums text-xs opacity-75">
                     {tab.count}
                   </span>
                 </button>
@@ -387,7 +387,7 @@ export function ManagerRotationTimeline({
                   {schedule.currentSlot.memberName}
                 </strong>
               </span>
-              <span className="font-mono tabular-nums text-[11px] text-emerald-700 dark:text-emerald-400 shrink-0">
+              <span className="font-mono tabular-nums text-xs text-emerald-700 dark:text-emerald-400 shrink-0">
                 {t('dayOfTotalPct', {
                   elapsed: currentTenureMeta.elapsedDays,
                   total: currentTenureMeta.totalDays,
@@ -615,7 +615,7 @@ export function ManagerRotationTimeline({
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
                                 {slot.memberCode} · <span>{translateRoleLabel(slot.currentRole, locale)}</span>
                               </div>
                             </div>
@@ -623,13 +623,13 @@ export function ManagerRotationTimeline({
 
                           {/* Expected Tenure Date Window */}
                           <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 space-y-1">
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
                               {t('expectedTenureDate')}
                             </div>
                             <div className="text-xs font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
                               {formatShortDate(slot.startDate)} → {formatShortDate(slot.endDate)}
                             </div>
-                            <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                            <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                               <span>{formatTiming(meta)}</span>
                               <span>{t('totalDaysShort', { days: meta.totalDays })}</span>
                             </div>
@@ -675,7 +675,7 @@ export function ManagerRotationTimeline({
                                   e.stopPropagation();
                                   onToggleManagerRole(slot);
                                 }}
-                                className={`text-[11px] font-medium hover:underline cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+                                className={`text-xs font-medium hover:underline cursor-pointer disabled:opacity-50 whitespace-nowrap ${
                                   slot.currentRole === 'manager'
                                     ? 'text-amber-700 dark:text-amber-400'
                                     : 'text-slate-700 dark:text-slate-300'
@@ -805,13 +805,13 @@ export function ManagerRotationTimeline({
 
                     <div className="flex flex-col sm:flex-row sm:items-center gap-4 shrink-0">
                       <div className="sm:text-right space-y-0.5">
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
                           {t('expectedTenureDate')}
                         </div>
                         <div className="text-xs font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
                           {formatShortDate(slot.startDate)} → {formatShortDate(slot.endDate)}
                         </div>
-                        <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           {formatTiming(meta)} · {t('totalDaysWord', { days: meta.totalDays })}
                         </div>
                       </div>

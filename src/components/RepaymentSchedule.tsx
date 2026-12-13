@@ -387,7 +387,7 @@ export function RepaymentSchedule({
                     );
                   })}
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                   <span>
                     {t('settledCount', { paid: paidCount, total: totalCount })}
                   </span>
@@ -415,7 +415,7 @@ export function RepaymentSchedule({
                   ) : (
                     <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   )}
-                  <div className="text-xs min-w-0">
+                  <div className="text-[13px] min-w-0">
                     <span className="font-semibold text-slate-900 dark:text-white">
                       {t('nextDeadline', { num: nextDueInstallment.installmentNumber })}
                     </span>
@@ -424,7 +424,7 @@ export function RepaymentSchedule({
                     </span>
                   </div>
                 </div>
-                <span className="font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-white shrink-0">
+                <span className="font-mono text-[13px] font-semibold tabular-nums text-slate-900 dark:text-white shrink-0">
                   {formatMoney(nextDueInstallment.amount, ccy)}
                 </span>
               </div>
@@ -433,7 +433,7 @@ export function RepaymentSchedule({
             {/* Installment Deadlines Timeline */}
             <div className="max-h-60 overflow-y-auto scrollbar-subtle divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl">
               {visibleInstallments.length === 0 ? (
-                <div className="p-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="p-5 text-center text-[13px] text-slate-500 dark:text-slate-400">
                   {t('allSettled')}
                 </div>
               ) : (
@@ -442,11 +442,11 @@ export function RepaymentSchedule({
                   return (
                     <div
                       key={inst.installmentNumber}
-                      className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                      className="px-4 py-2.5 flex items-center justify-between gap-3 text-[13px] hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span
-                          className={`w-6 h-6 rounded-md font-mono tabular-nums text-[11px] font-semibold flex items-center justify-center shrink-0 ${
+                          className={`w-6 h-6 rounded-md font-mono tabular-nums text-xs font-semibold flex items-center justify-center shrink-0 ${
                             timing.tone === 'paid'
                               ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
                               : timing.tone === 'overdue'
@@ -463,7 +463,7 @@ export function RepaymentSchedule({
                             {formatShortDate(inst.dueDate)}
                           </div>
                           <div
-                            className={`text-[11px] flex items-center gap-1 ${
+                            className={`text-xs flex items-center gap-1 ${
                               timing.tone === 'paid'
                                 ? 'text-emerald-700 dark:text-emerald-400'
                                 : timing.tone === 'overdue'
@@ -484,7 +484,7 @@ export function RepaymentSchedule({
                           {formatMoney(inst.amount, ccy)}
                         </div>
                         {inst.paidAmount > 0 && inst.status !== 'paid' && (
-                          <div className="text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                          <div className="text-xs font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                             {t('paidPartial', { amount: formatMoney(inst.paidAmount, ccy) })}
                           </div>
                         )}

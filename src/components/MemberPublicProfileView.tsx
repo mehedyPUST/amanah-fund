@@ -359,7 +359,7 @@ export function MemberPublicProfileView({
                   </span>
                 </span>
                 {profile.isSelf && (
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     {t('yourPublicView')}
                   </span>
                 )}
@@ -441,17 +441,17 @@ export function MemberPublicProfileView({
         {/* Top Highlight Metrics Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
           <div>
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">{t('kpiApprovedContributions')}</div>
+            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">{t('kpiApprovedContributions')}</div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
               {formatMoney(fundSummary.totalContributed, ccy)}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               {t('kpiPoolSharePct', { pct: fundSummary.fundSharePct })}
             </div>
           </div>
 
           <div>
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">{t('kpiConsistency')}</div>
+            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">{t('kpiConsistency')}</div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 flex items-center gap-2">
               <span>{fundSummary.consistencyScore}%</span>
               {fundSummary.currentStreakMonths > 0 && (
@@ -461,17 +461,17 @@ export function MemberPublicProfileView({
                 </span>
               )}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               {t('monthsContributed', { count: fundSummary.approvedMonthsCount })}
             </div>
           </div>
 
           <div>
-            <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">{t('kpiCommunityActivity')}</div>
+            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">{t('kpiCommunityActivity')}</div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
               {t('postsCount', { count: about.postsCount })}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               {t('commentsAndReactions', {
                 comments: about.commentsCount,
                 reactions: about.reactionsReceivedCount,
@@ -538,13 +538,13 @@ export function MemberPublicProfileView({
 
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
                 <div className="p-3 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-1">
-                  <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+                  <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">
                     {t('approvedDeposits', { count: fundSummary.approvedContributionsCount })}
                   </div>
                   <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                     {formatMoney(fundSummary.totalContributed, ccy)}
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     {t('monthlyTarget', { amount: formatMoney(fundSummary.monthlyTarget, ccy) })}
                     {fundSummary.pendingContributionsCount > 0
                       ? ` · ${t('pendingReview', { count: fundSummary.pendingContributionsCount })}`
@@ -553,17 +553,17 @@ export function MemberPublicProfileView({
                 </div>
 
                 <div className="p-3 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-1">
-                  <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                     <HandCoins className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                     <span className="truncate">{t('qardBalanceLabel')}</span>
                   </div>
                   <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                     {formatMoney(fundSummary.activeLoanBalance, ccy)}{' '}
-                    <span className="text-[11px] sm:text-xs font-normal text-slate-500 dark:text-slate-400 block sm:inline">
+                    <span className="text-xs font-normal text-slate-500 dark:text-slate-400 block sm:inline">
                       {t('activeBalance')}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                     {t('loanSummaryLine', {
                       taken: fundSummary.totalLoansTakenCount,
                       repaid: fundSummary.loansRepaidCount,
@@ -606,7 +606,7 @@ export function MemberPublicProfileView({
                   <span className="font-semibold text-slate-900 dark:text-white">
                     {t('recentDepositsTitle')}
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     {t('trxEncryptedNote')}
                   </span>
                 </div>
@@ -627,11 +627,11 @@ export function MemberPublicProfileView({
                           <div className="min-w-0 space-y-0.5">
                             <div className="font-mono font-semibold text-slate-900 dark:text-white">
                               {item.billingMonth}{' '}
-                              <span className="uppercase text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                              <span className="uppercase text-xs font-normal text-slate-500 dark:text-slate-400">
                                 · {item.channel}
                               </span>
                             </div>
-                            <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                            <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                               {formatShortDate(item.submittedAt)}
                             </div>
                           </div>
@@ -643,9 +643,9 @@ export function MemberPublicProfileView({
                     </div>
 
                     <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 rounded-xl bg-white/55 dark:bg-slate-950/35">
-                      <table className="w-full text-left border-collapse text-xs">
+                      <table className="w-full text-left border-collapse text-[13px]">
                         <thead>
-                          <tr className="bg-slate-50/90 dark:bg-slate-950/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                          <tr className="bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                             <th className="py-2.5 px-3">{t('colBillingMonth')}</th>
                             <th className="py-2.5 px-3">{t('colChannel')}</th>
                             <th className="py-2.5 px-3">{t('colSubmitted')}</th>
@@ -696,7 +696,7 @@ export function MemberPublicProfileView({
                 </h3>
               </div>
 
-              <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-[13px]">
                 <div className="py-2.5 flex items-center justify-between gap-4">
                   <dt className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
@@ -790,7 +790,7 @@ export function MemberPublicProfileView({
                 )}
               </dl>
 
-              <div className="rounded-lg border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/50 dark:bg-teal-950/20 p-3.5 flex items-start gap-2.5 text-[11px] text-slate-600 dark:text-slate-400">
+              <div className="rounded-lg border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/50 dark:bg-teal-950/20 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
                 <Lock className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
                 <span>{t('kycPrivacyNotice')}</span>
               </div>
@@ -917,7 +917,7 @@ export function MemberPublicProfileView({
                               <BarChart2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                               <span>{poll.question}</span>
                             </div>
-                            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                               {t('pollVotesCount', { count: totalPollVotes })}
                               {poll.allowMultiple ? t('pollMultiSelect') : ''}
                             </span>
@@ -1015,7 +1015,7 @@ export function MemberPublicProfileView({
                               <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>{t(`reactions.${type}`)}</span>
                               {count > 0 && (
-                                <span className="font-mono tabular-nums text-[11px]">{count}</span>
+                                <span className="font-mono tabular-nums text-xs">{count}</span>
                               )}
                             </button>
                           );
@@ -1054,7 +1054,7 @@ export function MemberPublicProfileView({
                                   {formatDateTime(comment.createdAt)}
                                 </span>
                               </div>
-                              <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed text-justify whitespace-pre-wrap">
+                              <p className="text-[13px] sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed text-justify whitespace-pre-wrap">
                                 {comment.content}
                               </p>
                             </div>

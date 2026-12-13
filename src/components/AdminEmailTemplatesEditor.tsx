@@ -455,7 +455,7 @@ export function AdminEmailTemplatesEditor({
                   />
                 ) : null}
               </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                 {t(`templates.${key}.audience` as const)}
               </div>
             </button>
@@ -468,10 +468,10 @@ export function AdminEmailTemplatesEditor({
         <div className="xl:col-span-6 space-y-4">
           <div className="p-3.5 rounded-xl bg-white/60 dark:bg-slate-950/45 border border-slate-200/85 dark:border-slate-800/85 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-slate-900 dark:text-white">
+              <div className="text-xs sm:text-[13px] font-semibold text-slate-900 dark:text-white">
                 {t(`templates.${activeKey}.label` as const)}
               </div>
-              <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/70">
+              <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/70">
                 {activeHasUnsaved
                   ? t('badgeUnsaved')
                   : activeIsCustomized
@@ -479,7 +479,7 @@ export function AdminEmailTemplatesEditor({
                   : t('badgeDefault')}
               </span>
             </div>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               {t(`templates.${activeKey}.description` as const)}
             </p>
           </div>
@@ -488,7 +488,7 @@ export function AdminEmailTemplatesEditor({
             <div>
               <label
                 htmlFor="email-tpl-subject"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 {t('labelSubject')}
               </label>
@@ -500,14 +500,14 @@ export function AdminEmailTemplatesEditor({
                 value={activeDraft.subject}
                 onFocus={() => setActiveField('subject')}
                 onChange={(e) => updateActiveField('subject', e.target.value)}
-                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                className="w-full px-3 py-2 text-[13px] font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
               />
             </div>
 
             <div>
               <label
                 htmlFor="email-tpl-greeting"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 {t('labelGreeting')}
               </label>
@@ -519,14 +519,14 @@ export function AdminEmailTemplatesEditor({
                 value={activeDraft.greeting}
                 onFocus={() => setActiveField('greeting')}
                 onChange={(e) => updateActiveField('greeting', e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                className="w-full px-3 py-2 text-[13px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
               />
             </div>
 
             <div>
               <label
                 htmlFor="email-tpl-intro"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 {t('labelBody')}
               </label>
@@ -538,14 +538,14 @@ export function AdminEmailTemplatesEditor({
                 value={activeDraft.introBody}
                 onFocus={() => setActiveField('introBody')}
                 onChange={(e) => updateActiveField('introBody', e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                className="w-full px-3 py-2 text-[13px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
               />
             </div>
 
             <div>
               <label
                 htmlFor="email-tpl-footer"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 {t('labelFooter')}
               </label>
@@ -557,7 +557,7 @@ export function AdminEmailTemplatesEditor({
                 value={activeDraft.footerNote}
                 onFocus={() => setActiveField('footerNote')}
                 onChange={(e) => updateActiveField('footerNote', e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                className="w-full px-3 py-2 text-[13px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
               />
             </div>
 
@@ -578,7 +578,7 @@ export function AdminEmailTemplatesEditor({
                       type="button"
                       onClick={() => updateActiveField('headerColor', preset.hex)}
                       title={`${colorName} (${preset.hex})`}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-medium transition-all cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
                         selected
                           ? 'border-slate-900 dark:border-white bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
                           : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-slate-300'
@@ -592,7 +592,7 @@ export function AdminEmailTemplatesEditor({
                     </button>
                   );
                 })}
-                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] font-mono text-slate-600 dark:text-slate-300 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-600 dark:text-slate-300 cursor-pointer">
                   <input
                     type="color"
                     aria-label={t('customColorAria')}
@@ -618,7 +618,7 @@ export function AdminEmailTemplatesEditor({
                     type="button"
                     title={`${variable.description} (${t('sampleNoteLabel', { sample: variable.sample })})`}
                     onClick={() => insertToken(variable.token)}
-                    className="px-2 py-1 rounded-md border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-[11px] font-mono text-emerald-800 dark:text-emerald-300 transition-colors cursor-pointer"
+                    className="px-2 py-1 rounded-md border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-mono text-emerald-800 dark:text-emerald-300 transition-colors cursor-pointer"
                   >
                     {variable.token}
                   </button>
@@ -639,7 +639,7 @@ export function AdminEmailTemplatesEditor({
               <button
                 type="button"
                 onClick={() => setPreviewMode('visual')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
                   previewMode === 'visual'
                     ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs ring-1 ring-teal-500/20'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -650,7 +650,7 @@ export function AdminEmailTemplatesEditor({
               <button
                 type="button"
                 onClick={() => setPreviewMode('text')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
                   previewMode === 'text'
                     ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs ring-1 ring-teal-500/20'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -673,7 +673,7 @@ export function AdminEmailTemplatesEditor({
             </div>
 
             {previewMode === 'text' ? (
-              <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800/85 rounded-xl p-4 overflow-x-auto">
+              <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800/85 rounded-xl p-4 overflow-x-auto">
                 {plainTextPreview}
               </pre>
             ) : (
@@ -684,20 +684,20 @@ export function AdminEmailTemplatesEditor({
                     background: `linear-gradient(135deg, ${headerTop}, ${headerBottom})`,
                   }}
                 >
-                  <div className="text-[10px] uppercase tracking-wider opacity-90">
+                  <div className="text-xs uppercase tracking-wider opacity-90">
                     {fundName}
                   </div>
                   <div className="text-base font-bold mt-1">{previewHeading}</div>
                 </div>
 
-                <div className="p-5 space-y-3 text-xs leading-relaxed">
+                <div className="p-5 space-y-3 text-xs sm:text-[13px] leading-relaxed">
                   <div className="font-semibold text-slate-900 dark:text-white whitespace-pre-line">
                     {previewRendered.greeting}
                   </div>
                   <p className="text-slate-700 dark:text-slate-300 whitespace-pre-line">{previewRendered.introBody}</p>
 
                   {activeKey === 'transactionSummary' && (
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-[11px]">
+                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-xs">
                       <div className="flex justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800">
                         <span className="text-slate-500 dark:text-slate-400">{t('previewTxType')}</span>
                         <span className="font-mono font-semibold text-slate-900 dark:text-white">
@@ -727,7 +727,7 @@ export function AdminEmailTemplatesEditor({
 
                   {activeKey === 'registrationApproved' && (
                     <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-4 py-3">
-                      <div className="text-[10px] uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                      <div className="text-xs uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                         {t('previewMemberCode')}
                       </div>
                       <div className="text-base font-mono font-bold text-emerald-950 dark:text-emerald-200 mt-0.5">
@@ -738,7 +738,7 @@ export function AdminEmailTemplatesEditor({
 
                   {activeKey === 'tempPassword' && (
                     <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-4 py-3">
-                      <div className="text-[10px] uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                      <div className="text-xs uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                         {t('previewTempPassword')}
                       </div>
                       <div className="text-base font-mono font-bold text-emerald-950 dark:text-emerald-200 mt-0.5">
@@ -748,7 +748,7 @@ export function AdminEmailTemplatesEditor({
                   )}
 
                   {activeKey === 'registrationPendingAdmin' && (
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-[11px]">
+                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-xs">
                       <div className="flex justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800">
                         <span className="text-slate-500 dark:text-slate-400">{t('previewEmail')}</span>
                         <span className="font-semibold text-slate-900 dark:text-white">
@@ -772,7 +772,7 @@ export function AdminEmailTemplatesEditor({
 
                   {activeKey === 'passwordResetAdminAlert' && (
                     <div
-                      className="bg-slate-50 dark:bg-slate-950 px-3 py-2 text-[11px] text-slate-700 dark:text-slate-300"
+                      className="bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-700 dark:text-slate-300"
                       style={{ borderLeft: `3px solid ${headerTop}` }}
                     >
                       {t('previewNote', { reason: previewSampleVars.reason })}
@@ -780,7 +780,7 @@ export function AdminEmailTemplatesEditor({
                   )}
 
                   {activeKey === 'monthlyPdfSummary' && (
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-[11px]">
+                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-xs">
                       <div className="flex justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800">
                         <span className="text-slate-500 dark:text-slate-400">{t('previewAmanahHeight')}</span>
                         <span className="font-mono font-bold text-slate-900 dark:text-white">
@@ -811,7 +811,7 @@ export function AdminEmailTemplatesEditor({
                   )}
 
                   {previewRendered.footerNote && (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1 whitespace-pre-line">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 pt-1 whitespace-pre-line">
                       {previewRendered.footerNote}
                     </p>
                   )}

@@ -121,7 +121,7 @@ export function PWAUpdateButton({
         } border font-medium transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-70 ${
           fullWidth
             ? compact
-              ? 'w-full min-h-[34px] py-1.5 px-2 rounded-xl text-[11px]'
+              ? 'w-full min-h-[34px] py-1.5 px-2 rounded-xl text-xs'
               : 'w-full min-h-[40px] py-2 px-2.5 rounded-xl text-[13.5px]'
             : compact
               ? 'h-9 px-2.5 rounded-xl text-xs'
@@ -196,12 +196,12 @@ export function PWAUpdateButton({
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
               {statusMessage ||
                 (updateAvailable ? tPwa('updateReadyDesc') : tPwa('autoCheckDesc'))}
             </p>
 
-            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 border-t border-slate-200/75 dark:border-slate-800 pt-2 flex flex-col gap-0.5">
+            <div className="text-xs font-mono text-slate-500 dark:text-slate-400 border-t border-slate-200/75 dark:border-slate-800 pt-2 flex flex-col gap-0.5">
               <span>{tPwa('autoCheckInterval')}</span>
               <span>
                 {tPwa('lastChecked', {

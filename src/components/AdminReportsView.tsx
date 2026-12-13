@@ -620,7 +620,7 @@ export function AdminReportsView({
                     </div>
                     <p className="text-xs text-slate-700 dark:text-slate-300">{loan.purpose}</p>
                     {loan.decryptedSensitiveNotes && (
-                      <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                         {t('payoutPrefix', {
                           channel: loan.decryptedSensitiveNotes.channel.toUpperCase(),
                           provider: loan.decryptedSensitiveNotes.provider,
@@ -657,7 +657,7 @@ export function AdminReportsView({
                         </button>
                       </>
                     ) : (
-                      <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                      <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
                         {t('peerReviewRequired')}
                       </span>
                     )}
@@ -852,7 +852,7 @@ export function AdminReportsView({
           <form onSubmit={handleSavePolicy} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('loansPerMemberYear')}
                 </label>
                 <input
@@ -867,7 +867,7 @@ export function AdminReportsView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('halalMaturityDate')}
                 </label>
                 <input
@@ -880,7 +880,7 @@ export function AdminReportsView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('monthlyTargetLabel', { currency: ccy })}
                 </label>
                 <input
@@ -894,7 +894,7 @@ export function AdminReportsView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('maxLoanCapLabel', { currency: ccy })}
                 </label>
                 <input
@@ -908,7 +908,7 @@ export function AdminReportsView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('currency')}
                 </label>
                 <select
@@ -925,7 +925,7 @@ export function AdminReportsView({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('halalMandateLabel')}
               </label>
               <textarea
@@ -1018,7 +1018,7 @@ export function AdminReportsView({
               </button>
             </div>
 
-            <div className="p-6 space-y-6 text-xs">
+            <div className="p-6 space-y-6 text-xs sm:text-[13px]">
               {(() => {
                 const reg = inspectingMember.registrationDetails;
                 const portrait = reg?.photoUrl || inspectingMember.photoUrl;
@@ -1158,7 +1158,7 @@ export function AdminReportsView({
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               <div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {t('bankName')}
                                 </div>
                                 <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
@@ -1166,7 +1166,7 @@ export function AdminReportsView({
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {t('branchName')}
                                 </div>
                                 <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
@@ -1174,7 +1174,7 @@ export function AdminReportsView({
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {t('accountName')}
                                 </div>
                                 <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
@@ -1182,7 +1182,7 @@ export function AdminReportsView({
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {t('accountNo')}
                                 </div>
                                 <div className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900 dark:text-white break-all">

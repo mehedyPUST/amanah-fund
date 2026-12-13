@@ -41,7 +41,7 @@ function MemberInitials({ name, photoUrl }: { name: string; photoUrl?: string })
   return (
     <div
       aria-hidden="true"
-      className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-semibold flex items-center justify-center shrink-0"
+      className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center justify-center shrink-0"
     >
       {initials || 'AM'}
     </div>
@@ -239,7 +239,7 @@ export function ContributionLeaderboard({
                       <MemberInitials name={entry.memberName} photoUrl={entry.photoUrl} />
 
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-xs">
+                        <div className="flex items-center gap-1.5 text-[13px]">
                           {onViewMemberProfile ? (
                             <button
                               type="button"
@@ -255,12 +255,12 @@ export function ContributionLeaderboard({
                             </span>
                           )}
                           {entry.isSelf && (
-                            <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+                            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
                               {t('youTag')}
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
                           <span className="font-mono">{entry.memberCode}</span>
                           <span aria-hidden="true">·</span>
                           <span className="tabular-nums">
@@ -283,19 +283,19 @@ export function ContributionLeaderboard({
                     <div className="text-right shrink-0">
                       {mode === 'top' ? (
                         <>
-                          <div className="text-xs sm:text-sm font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
+                          <div className="text-[13px] sm:text-sm font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
                             {formatMoney(entry.totalContributed, ccy)}
                           </div>
-                          <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                          <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                             {t('consistencyPct', { pct: entry.consistencyScore })}
                           </div>
                         </>
                       ) : (
                         <>
-                          <div className="text-xs sm:text-sm font-semibold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                          <div className="text-[13px] sm:text-sm font-semibold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                             {t('onTimePct', { pct: entry.consistencyScore })}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-end gap-1">
+                          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-end gap-1">
                             {entry.currentMonthPaid ? (
                               <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
                                 <CheckCircle2 className="w-3 h-3" aria-hidden="true" />

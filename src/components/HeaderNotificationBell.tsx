@@ -430,7 +430,7 @@ export function HeaderNotificationBell({
                         </>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400 truncate">
                       {tNotif('subtitle')}
                     </p>
                   </div>
@@ -443,7 +443,7 @@ export function HeaderNotificationBell({
                         disabled={markingAll}
                         title={tNotif('markAllRead')}
                         aria-label={tNotif('markAllRead')}
-                        className="inline-flex items-center gap-1 h-8 px-2 rounded-lg text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                        className="inline-flex items-center gap-1 h-8 px-2 rounded-lg text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                       >
                         <CheckCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         <span className="hidden sm:inline">{tNotif('markAllRead')}</span>
@@ -485,7 +485,7 @@ export function HeaderNotificationBell({
                         >
                           <span className="truncate">{tab.label}</span>
                           <span
-                            className={`font-mono text-[11px] tabular-nums ${
+                            className={`font-mono text-xs tabular-nums ${
                               isActive
                                 ? 'text-emerald-700 dark:text-emerald-400'
                                 : 'text-slate-400 dark:text-slate-500'
@@ -584,7 +584,7 @@ export function HeaderNotificationBell({
                                 </span>
                                 {isUnreadNotif && (
                                   <span
-                                    className={`text-[10.5px] font-semibold shrink-0 ${
+                                    className={`text-xs font-semibold shrink-0 ${
                                       isPriorityBlink
                                         ? 'text-red-600 dark:text-red-400'
                                         : 'text-emerald-700 dark:text-emerald-400'
@@ -595,11 +595,11 @@ export function HeaderNotificationBell({
                                 )}
                               </div>
 
-                              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                              <p className="mt-0.5 text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
                                 {alert.detail}
                               </p>
 
-                              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
+                              <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 min-w-0">
                                 <span className="font-medium text-slate-600 dark:text-slate-300 shrink-0">
                                   {alert.categoryLabel}
                                 </span>

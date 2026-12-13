@@ -289,7 +289,7 @@ export function MobileVisitorGate() {
                       >
                         {tCommon('brandName')}
                       </h2>
-                      <p className="text-[11px] sm:text-xs text-emerald-100/85 truncate">
+                      <p className="text-xs sm:text-[13px] text-emerald-100/85 truncate">
                         {tAuth('mobileGate.tagline')}
                       </p>
                     </div>
@@ -338,7 +338,7 @@ export function MobileVisitorGate() {
                       <div>
                         <label
                           htmlFor="mobile-act-code"
-                          className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                          className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
                         >
                           {tAuth('activation.memberIdLabel')}
                         </label>
@@ -356,7 +356,7 @@ export function MobileVisitorGate() {
                       <div>
                         <label
                           htmlFor="mobile-act-otp"
-                          className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                          className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
                         >
                           {tAuth('activation.otpLabel')}
                         </label>
@@ -374,7 +374,7 @@ export function MobileVisitorGate() {
                           className="w-full min-h-[44px] px-3.5 py-2.5 text-base font-mono tabular-nums tracking-[0.25em] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                         />
                       </div>
-                      <label className="flex items-start gap-2 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/25 text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                      <label className="flex items-start gap-2 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/25 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                         <input
                           type="checkbox"
                           checked={activationAgreed}
@@ -396,7 +396,7 @@ export function MobileVisitorGate() {
                         </span>
                       </button>
                     </form>
-                    <div className="flex items-start gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <Mail className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                       <span>{tAuth('mobileGate.phoneHelpShort')}</span>
                     </div>
@@ -443,7 +443,7 @@ export function MobileVisitorGate() {
                         <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
                           {tAuth('signInPage.emptyVaultTitle')}
                         </p>
-                        <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                        <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
                           {tAuth('signInPage.emptyVaultDesc')}
                         </p>
                         <Link
@@ -483,7 +483,7 @@ export function MobileVisitorGate() {
                       <div>
                         <label
                           htmlFor="mobile-modal-email"
-                          className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                          className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
                         >
                           {tAuth('email')}
                         </label>
@@ -502,7 +502,7 @@ export function MobileVisitorGate() {
                       <div>
                         <label
                           htmlFor="mobile-modal-password"
-                          className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                          className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
                         >
                           {tAuth('password')}
                         </label>

@@ -324,12 +324,12 @@ export function ActiveMembersView({
                         <div className="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
                           <span className="truncate">{m.name}</span>
                           {m.id === user.id && (
-                            <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
                               {t('youBadge')}
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                           <span className="font-mono">{m.memberCode}</span>
                           <span aria-hidden="true">·</span>
                           <span>{translateRoleLabel(m.role, locale)}</span>
@@ -340,7 +340,7 @@ export function ActiveMembersView({
                           </span>
                         </div>
                         {(m.occupation || m.companyOrganization) && (
-                          <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                          <div className="text-xs text-slate-600 dark:text-slate-300 truncate">
                             {[m.occupation, m.companyOrganization].filter(Boolean).join(' · ')}
                           </div>
                         )}
@@ -351,7 +351,7 @@ export function ActiveMembersView({
                       <div className="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 text-sm">
                         {formatMoney(m.totalContributed, ccy)}
                       </div>
-                      <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                         {t('depositsCount', {
                           count: m.approvedContributionsCount,
                           label: m.approvedContributionsCount === 1 ? t('depositSingular') : t('depositPlural'),
@@ -376,12 +376,12 @@ export function ActiveMembersView({
                         <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
                         <span>{m.mobile}</span>
                       </a>
-                      <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                         {m.duration.label} · {formatShortDate(m.joinedAt)}
                       </span>
                     </div>
                     {m.presentAddress && (
-                      <div className="flex items-start gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
                         <MapPin
                           className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"
                           aria-hidden="true"
@@ -407,9 +407,9 @@ export function ActiveMembersView({
           </div>
 
           <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4">{t('colVerifiedMember')}</th>
                   <th className="py-3 px-4">{t('colContactDetails')}</th>
                   <th className="py-3 px-4">{t('colMembershipDuration')}</th>
@@ -448,12 +448,12 @@ export function ActiveMembersView({
                             <div className="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
                               <span>{m.name}</span>
                               {m.id === user.id && (
-                                <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
                                   {t('youBadge')}
                                 </span>
                               )}
                             </div>
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                               <span className="font-mono">{m.memberCode}</span>
                               <span aria-hidden="true">·</span>
                               <span>{translateRoleLabel(m.role, locale)}</span>
@@ -464,7 +464,7 @@ export function ActiveMembersView({
                               </span>
                             </div>
                             {(m.occupation || m.companyOrganization) && (
-                              <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                              <div className="text-xs text-slate-600 dark:text-slate-300">
                                 {[m.occupation, m.companyOrganization].filter(Boolean).join(' · ')}
                               </div>
                             )}
@@ -484,7 +484,7 @@ export function ActiveMembersView({
                           <span>{m.mobile}</span>
                         </div>
                         {m.presentAddress && (
-                          <div className="flex items-start gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                             <MapPin
                               className="w-3 h-3 text-slate-400 shrink-0 mt-0.5"
                               aria-hidden="true"
@@ -498,7 +498,7 @@ export function ActiveMembersView({
                         <div className="font-semibold text-slate-900 dark:text-white font-mono tabular-nums">
                           {m.duration.label}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                           {t('sinceDate', { date: formatShortDate(m.joinedAt) })}
                         </div>
                       </td>
@@ -507,7 +507,7 @@ export function ActiveMembersView({
                         <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white text-sm">
                           {formatMoney(m.totalContributed, ccy)}
                         </div>
-                        <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                        <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
                           {t('depositsCount', {
                             count: m.approvedContributionsCount,
                             label: m.approvedContributionsCount === 1 ? t('depositSingular') : t('depositPlural'),
