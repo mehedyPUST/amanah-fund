@@ -330,8 +330,11 @@ export interface FaqItem {
   id: string;
   category: FaqCategory;
   articleRef: string;
+  articleRefBn?: string;
   question: string;
+  questionBn?: string;
   answer: string;
+  answerBn?: string;
   sortOrder?: number;
   createdAt: string;
   updatedAt?: string;

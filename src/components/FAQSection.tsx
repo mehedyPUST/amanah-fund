@@ -24,6 +24,7 @@ import {
   FAQ_CARD_HUE_CYCLE,
   FAQ_CATEGORIES,
   FAQ_CATEGORY_META,
+  getLocalizedFaqText,
   sortFaqItems,
   type FaqFilterCategory,
 } from '../utils/faqDefaults.ts';
@@ -32,7 +33,7 @@ import { useCoopSession } from './AppProviders.tsx';
 import { MotionCard } from './MotionCard.tsx';
 
 export function FAQSection({ embedded = true }: { embedded?: boolean }) {
-  const { user, authChecking } = useCoopSession();
+  const { user, authChecking, locale } = useCoopSession();
   const tFaq = useTranslations('Public.faq');
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('Navigation');
@@ -91,8 +92,11 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
   const [editingFaq, setEditingFaq] = useState<FaqItem | null>(null);
   const [categoryInput, setCategoryInput] = useState<FaqCategory>('membership');
   const [articleRefInput, setArticleRefInput] = useState('');
+  const [articleRefBnInput, setArticleRefBnInput] = useState('');
   const [questionInput, setQuestionInput] = useState('');
+  const [questionBnInput, setQuestionBnInput] = useState('');
   const [answerInput, setAnswerInput] = useState('');
+  const [answerBnInput, setAnswerBnInput] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -124,17 +128,23 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
     const q = searchQuery.trim().toLowerCase();
     return faqs.filter((item) => {
       const meta = FAQ_CATEGORY_META[item.category] || FAQ_CATEGORY_META.membership;
+      const localizedCat = getCategoryLabel(item.category);
+      const bnCopy = getLocalizedFaqText(item, 'bn');
       const matchesCat = activeCategory === 'all' || item.category === activeCategory;
       if (!matchesCat) return false;
       if (!q) return true;
       return (
         item.question.toLowerCase().includes(q) ||
         item.answer.toLowerCase().includes(q) ||
+        bnCopy.question.toLowerCase().includes(q) ||
+        bnCopy.answer.toLowerCase().includes(q) ||
         meta.label.toLowerCase().includes(q) ||
-        (item.articleRef || '').toLowerCase().includes(q)
+        localizedCat.toLowerCase().includes(q) ||
+        (item.articleRef || '').toLowerCase().includes(q) ||
+        bnCopy.articleRef.toLowerCase().includes(q)
       );
     });
-  }, [faqs, activeCategory, searchQuery]);
+  }, [faqs, activeCategory, searchQuery, getCategoryLabel]);
 
   const allVisibleExpanded =
     filteredItems.length > 0 && filteredItems.every((item) => Boolean(openIds[item.id]));
@@ -163,8 +173,11 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
     setEditingFaq(null);
     setCategoryInput(activeCategory === 'all' ? 'membership' : activeCategory);
     setArticleRefInput('');
+    setArticleRefBnInput('');
     setQuestionInput('');
+    setQuestionBnInput('');
     setAnswerInput('');
+    setAnswerBnInput('');
     setFormError(null);
     setComposerOpen(true);
   }
@@ -173,8 +186,11 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
     setEditingFaq(item);
     setCategoryInput(item.category);
     setArticleRefInput(item.articleRef || '');
+    setArticleRefBnInput(item.articleRefBn || '');
     setQuestionInput(item.question);
+    setQuestionBnInput(item.questionBn || '');
     setAnswerInput(item.answer);
+    setAnswerBnInput(item.answerBn || '');
     setFormError(null);
     setComposerOpen(true);
   }
@@ -191,18 +207,29 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
     if (!isAdmin || submitting) return;
 
     const cleanQuestion = questionInput.trim();
+    const cleanQuestionBn = questionBnInput.trim();
     const cleanAnswer = answerInput.trim();
+    const cleanAnswerBn = answerBnInput.trim();
     const cleanArticleRef = articleRefInput.trim();
+    const cleanArticleRefBn = articleRefBnInput.trim();
 
     if (cleanQuestion.length < 5 || cleanQuestion.length > 300) {
       setFormError(tFaq('questionLengthError'));
+      return;
+    }
+    if (cleanQuestionBn && (cleanQuestionBn.length < 5 || cleanQuestionBn.length > 300)) {
+      setFormError(tFaq('questionBnLengthError'));
       return;
     }
     if (cleanAnswer.length < 5 || cleanAnswer.length > 4000) {
       setFormError(tFaq('answerLengthError'));
       return;
     }
-    if (cleanArticleRef.length > 80) {
+    if (cleanAnswerBn && (cleanAnswerBn.length < 5 || cleanAnswerBn.length > 4000)) {
+      setFormError(tFaq('answerBnLengthError'));
+      return;
+    }
+    if (cleanArticleRef.length > 80 || cleanArticleRefBn.length > 80) {
       setFormError(tFaq('articleRefLengthError'));
       return;
     }
@@ -214,16 +241,22 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
         const res = await api.updateFaq(editingFaq.id, {
           category: categoryInput,
           articleRef: cleanArticleRef || tFaq('charterPolicyFallback'),
+          articleRefBn: cleanArticleRefBn,
           question: cleanQuestion,
+          questionBn: cleanQuestionBn,
           answer: cleanAnswer,
+          answerBn: cleanAnswerBn,
         });
         queryClient.setQueryData(queryKeys.public.faqs(), { faqs: sortFaqItems(res.faqs) });
       } else {
         const res = await api.createFaq({
           category: categoryInput,
           articleRef: cleanArticleRef || tFaq('charterPolicyFallback'),
+          ...(cleanArticleRefBn ? { articleRefBn: cleanArticleRefBn } : {}),
           question: cleanQuestion,
+          ...(cleanQuestionBn ? { questionBn: cleanQuestionBn } : {}),
           answer: cleanAnswer,
+          ...(cleanAnswerBn ? { answerBn: cleanAnswerBn } : {}),
         });
         queryClient.setQueryData(queryKeys.public.faqs(), { faqs: sortFaqItems(res.faqs) });
       }
@@ -359,7 +392,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label
                   htmlFor="faq-editor-category"
@@ -398,44 +431,102 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                   className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
               </div>
+
+              <div>
+                <label
+                  htmlFor="faq-editor-ref-bn"
+                  className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  {tFaq('policyRefBn')}
+                </label>
+                <input
+                  id="faq-editor-ref-bn"
+                  type="text"
+                  maxLength={80}
+                  value={articleRefBnInput}
+                  onChange={(e) => setArticleRefBnInput(e.target.value)}
+                  placeholder={tFaq('policyRefBnPlaceholder')}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="faq-editor-question"
-                className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
-              >
-                {tFaq('question')}
-              </label>
-              <input
-                id="faq-editor-question"
-                type="text"
-                required
-                maxLength={300}
-                value={questionInput}
-                onChange={(e) => setQuestionInput(e.target.value)}
-                placeholder={tFaq('questionPlaceholder')}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-              />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="faq-editor-question"
+                  className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  {tFaq('question')}
+                </label>
+                <input
+                  id="faq-editor-question"
+                  type="text"
+                  required
+                  maxLength={300}
+                  value={questionInput}
+                  onChange={(e) => setQuestionInput(e.target.value)}
+                  placeholder={tFaq('questionPlaceholder')}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="faq-editor-question-bn"
+                  className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  {tFaq('questionBn')}
+                </label>
+                <input
+                  id="faq-editor-question-bn"
+                  type="text"
+                  maxLength={300}
+                  value={questionBnInput}
+                  onChange={(e) => setQuestionBnInput(e.target.value)}
+                  placeholder={tFaq('questionBnPlaceholder')}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="faq-editor-answer"
-                className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
-              >
-                {tFaq('answer')}
-              </label>
-              <textarea
-                id="faq-editor-answer"
-                rows={4}
-                required
-                maxLength={4000}
-                value={answerInput}
-                onChange={(e) => setAnswerInput(e.target.value)}
-                placeholder={tFaq('answerPlaceholder')}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
-              />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="faq-editor-answer"
+                  className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  {tFaq('answer')}
+                </label>
+                <textarea
+                  id="faq-editor-answer"
+                  rows={4}
+                  required
+                  maxLength={4000}
+                  value={answerInput}
+                  onChange={(e) => setAnswerInput(e.target.value)}
+                  placeholder={tFaq('answerPlaceholder')}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="faq-editor-answer-bn"
+                  className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  {tFaq('answerBn')}
+                </label>
+                <textarea
+                  id="faq-editor-answer-bn"
+                  rows={4}
+                  maxLength={4000}
+                  value={answerBnInput}
+                  onChange={(e) => setAnswerBnInput(e.target.value)}
+                  placeholder={tFaq('answerBnPlaceholder')}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -580,6 +671,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
             const panelId = `${item.id}-panel`;
             const hue = FAQ_CARD_HUE_CYCLE[idx % FAQ_CARD_HUE_CYCLE.length];
             const itemNumber = faqNumberMap.get(item.id) || `${String(idx + 1).padStart(2, '0')}.`;
+            const localizedFaq = getLocalizedFaqText(item, locale);
 
             return (
               <MotionCard
@@ -606,15 +698,15 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                         <span className="font-medium text-slate-700 dark:text-slate-300">
                           {getCategoryLabel(item.category)}
                         </span>
-                        {item.articleRef && (
+                        {localizedFaq.articleRef && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-mono">{item.articleRef}</span>
+                            <span className="font-mono">{localizedFaq.articleRef}</span>
                           </>
                         )}
                       </div>
                       <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white leading-snug">
-                        {item.question}
+                        {localizedFaq.question}
                       </h3>
                     </div>
 
@@ -638,7 +730,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                         type="button"
                         onClick={() => openEditComposer(item)}
                         title={tFaq('editTitle')}
-                        aria-label={tFaq('editAria', { question: item.question })}
+                        aria-label={tFaq('editAria', { question: localizedFaq.question })}
                         className="w-7 h-7 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/80 hover:border-emerald-400 dark:hover:border-emerald-600 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -647,7 +739,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                         type="button"
                         onClick={() => setDeleteTarget(item)}
                         title={tFaq('deleteTitle')}
-                        aria-label={tFaq('deleteAria', { question: item.question })}
+                        aria-label={tFaq('deleteAria', { question: localizedFaq.question })}
                         className="w-7 h-7 rounded-lg border border-rose-200/80 dark:border-rose-900/70 bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-600 hover:border-rose-600 text-rose-600 dark:text-rose-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -668,7 +760,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                     >
                       <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 dark:border-slate-800/80">
                         <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                          {item.answer}
+                          {localizedFaq.answer}
                         </p>
                       </div>
                     </motion.div>
@@ -718,7 +810,10 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                   label: tFaq('topicCategory'),
                   value: getCategoryLabel(deleteTarget.category),
                 },
-                { label: tFaq('question'), value: deleteTarget.question },
+                {
+                  label: tFaq('question'),
+                  value: getLocalizedFaqText(deleteTarget, locale).question,
+                },
               ]
             : undefined
         }

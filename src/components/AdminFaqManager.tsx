@@ -20,13 +20,16 @@ import { api } from '../utils/api.ts';
 import {
   FAQ_CATEGORIES,
   FAQ_CATEGORY_META,
+  getLocalizedFaqText,
   sortFaqItems,
   type FaqFilterCategory,
 } from '../utils/faqDefaults.ts';
 import { formatDateTime } from '../utils/format.ts';
 import { ActionModal } from './ActionModal.tsx';
+import { useCoopSession } from './AppProviders.tsx';
 
 export function AdminFaqManager() {
+  const { locale } = useCoopSession();
   const t = useTranslations('Admin.faq');
   const tFaq = useTranslations('Public.faq');
   const [faqs, setFaqs] = useState<FaqItem[]>([]);
@@ -42,8 +45,11 @@ export function AdminFaqManager() {
   const [editingFaq, setEditingFaq] = useState<FaqItem | null>(null);
   const [categoryInput, setCategoryInput] = useState<FaqCategory>('membership');
   const [articleRefInput, setArticleRefInput] = useState('');
+  const [articleRefBnInput, setArticleRefBnInput] = useState('');
   const [questionInput, setQuestionInput] = useState('');
+  const [questionBnInput, setQuestionBnInput] = useState('');
   const [answerInput, setAnswerInput] = useState('');
+  const [answerBnInput, setAnswerBnInput] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [rewritingFaq, setRewritingFaq] = useState(false);
@@ -86,15 +92,19 @@ export function AdminFaqManager() {
     return faqs.filter((item) => {
       const meta = FAQ_CATEGORY_META[item.category] || FAQ_CATEGORY_META.membership;
       const localizedCat = tFaq(`categories.${item.category}` as const);
+      const bnCopy = getLocalizedFaqText(item, 'bn');
       const matchesCat = activeCategory === 'all' || item.category === activeCategory;
       if (!matchesCat) return false;
       if (!q) return true;
       return (
         item.question.toLowerCase().includes(q) ||
         item.answer.toLowerCase().includes(q) ||
+        bnCopy.question.toLowerCase().includes(q) ||
+        bnCopy.answer.toLowerCase().includes(q) ||
         meta.label.toLowerCase().includes(q) ||
         localizedCat.toLowerCase().includes(q) ||
-        (item.articleRef || '').toLowerCase().includes(q)
+        (item.articleRef || '').toLowerCase().includes(q) ||
+        bnCopy.articleRef.toLowerCase().includes(q)
       );
     });
   }, [faqs, activeCategory, searchQuery, tFaq]);
@@ -103,8 +113,11 @@ export function AdminFaqManager() {
     setEditingFaq(null);
     setCategoryInput(activeCategory === 'all' ? 'membership' : activeCategory);
     setArticleRefInput('');
+    setArticleRefBnInput('');
     setQuestionInput('');
+    setQuestionBnInput('');
     setAnswerInput('');
+    setAnswerBnInput('');
     setFormError(null);
     setComposerOpen(true);
   }
@@ -113,8 +126,11 @@ export function AdminFaqManager() {
     setEditingFaq(item);
     setCategoryInput(item.category);
     setArticleRefInput(item.articleRef || '');
+    setArticleRefBnInput(item.articleRefBn || '');
     setQuestionInput(item.question);
+    setQuestionBnInput(item.questionBn || '');
     setAnswerInput(item.answer);
+    setAnswerBnInput(item.answerBn || '');
     setFormError(null);
     setComposerOpen(true);
   }
@@ -131,18 +147,29 @@ export function AdminFaqManager() {
     if (submitting) return;
 
     const cleanQuestion = questionInput.trim();
+    const cleanQuestionBn = questionBnInput.trim();
     const cleanAnswer = answerInput.trim();
+    const cleanAnswerBn = answerBnInput.trim();
     const cleanArticleRef = articleRefInput.trim();
+    const cleanArticleRefBn = articleRefBnInput.trim();
 
     if (cleanQuestion.length < 5 || cleanQuestion.length > 300) {
       setFormError(t('questionLengthError'));
+      return;
+    }
+    if (cleanQuestionBn && (cleanQuestionBn.length < 5 || cleanQuestionBn.length > 300)) {
+      setFormError(t('questionBnLengthError'));
       return;
     }
     if (cleanAnswer.length < 5 || cleanAnswer.length > 4000) {
       setFormError(t('answerLengthError'));
       return;
     }
-    if (cleanArticleRef.length > 80) {
+    if (cleanAnswerBn && (cleanAnswerBn.length < 5 || cleanAnswerBn.length > 4000)) {
+      setFormError(t('answerBnLengthError'));
+      return;
+    }
+    if (cleanArticleRef.length > 80 || cleanArticleRefBn.length > 80) {
       setFormError(t('articleRefLengthError'));
       return;
     }
@@ -154,16 +181,22 @@ export function AdminFaqManager() {
         const res = await api.updateFaq(editingFaq.id, {
           category: categoryInput,
           articleRef: cleanArticleRef || tFaq('charterPolicyFallback'),
+          articleRefBn: cleanArticleRefBn,
           question: cleanQuestion,
+          questionBn: cleanQuestionBn,
           answer: cleanAnswer,
+          answerBn: cleanAnswerBn,
         });
         setFaqs(sortFaqItems(res.faqs));
       } else {
         const res = await api.createFaq({
           category: categoryInput,
           articleRef: cleanArticleRef || tFaq('charterPolicyFallback'),
+          ...(cleanArticleRefBn ? { articleRefBn: cleanArticleRefBn } : {}),
           question: cleanQuestion,
+          ...(cleanQuestionBn ? { questionBn: cleanQuestionBn } : {}),
           answer: cleanAnswer,
+          ...(cleanAnswerBn ? { answerBn: cleanAnswerBn } : {}),
         });
         setFaqs(sortFaqItems(res.faqs));
       }
@@ -273,7 +306,7 @@ export function AdminFaqManager() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('labelCategory')}
@@ -303,36 +336,79 @@ export function AdminFaqManager() {
                   className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 />
               </div>
+              <div>
+                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('labelArticleRefBn')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={articleRefBnInput}
+                  onChange={(e) => setArticleRefBnInput(e.target.value)}
+                  placeholder={t('articleRefBnPlaceholder')}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                />
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                {t('labelQuestion')}
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={300}
-                value={questionInput}
-                onChange={(e) => setQuestionInput(e.target.value)}
-                placeholder={t('questionPlaceholder')}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
-              />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('labelQuestion')}
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={300}
+                  value={questionInput}
+                  onChange={(e) => setQuestionInput(e.target.value)}
+                  placeholder={t('questionPlaceholder')}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('labelQuestionBn')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={questionBnInput}
+                  onChange={(e) => setQuestionBnInput(e.target.value)}
+                  placeholder={t('questionBnPlaceholder')}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                />
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                {t('labelAnswer')}
-              </label>
-              <textarea
-                rows={4}
-                required
-                maxLength={4000}
-                value={answerInput}
-                onChange={(e) => setAnswerInput(e.target.value)}
-                placeholder={t('answerPlaceholder')}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
-              />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('labelAnswer')}
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  maxLength={4000}
+                  value={answerInput}
+                  onChange={(e) => setAnswerInput(e.target.value)}
+                  placeholder={t('answerPlaceholder')}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('labelAnswerBn')}
+                </label>
+                <textarea
+                  rows={4}
+                  maxLength={4000}
+                  value={answerBnInput}
+                  onChange={(e) => setAnswerBnInput(e.target.value)}
+                  placeholder={t('answerBnPlaceholder')}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -462,6 +538,7 @@ export function AdminFaqManager() {
         <div className="space-y-2.5">
           {filteredFaqs.map((item, idx) => {
             const isOpen = Boolean(openIds[item.id]);
+            const localizedFaq = getLocalizedFaqText(item, locale);
             return (
               <div
                 key={item.id}
@@ -482,10 +559,10 @@ export function AdminFaqManager() {
                         <span className="font-medium text-slate-700 dark:text-slate-300">
                           {tFaq(`categories.${item.category}` as const)}
                         </span>
-                        {item.articleRef && (
+                        {localizedFaq.articleRef && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-mono">{item.articleRef}</span>
+                            <span className="font-mono">{localizedFaq.articleRef}</span>
                           </>
                         )}
                         {item.updatedAt && (
@@ -498,7 +575,7 @@ export function AdminFaqManager() {
                         )}
                       </div>
                       <div className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
-                        {item.question}
+                        {localizedFaq.question}
                       </div>
                     </div>
 
@@ -540,7 +617,7 @@ export function AdminFaqManager() {
                       className="overflow-hidden"
                     >
                       <div className="px-4 pb-4 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-xs sm:text-[13px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                        {item.answer}
+                        {localizedFaq.answer}
                       </div>
                     </motion.div>
                   )}
@@ -564,7 +641,10 @@ export function AdminFaqManager() {
                   label: t('detailCategory'),
                   value: tFaq(`categories.${deleteTarget.category}` as const),
                 },
-                { label: t('detailQuestion'), value: deleteTarget.question },
+                {
+                  label: t('detailQuestion'),
+                  value: getLocalizedFaqText(deleteTarget, locale).question,
+                },
               ]
             : undefined
         }

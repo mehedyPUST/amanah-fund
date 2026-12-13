@@ -1316,8 +1316,11 @@ export const api = {
   createFaq: (payload: {
     category: FaqCategory;
     articleRef?: string;
+    articleRefBn?: string;
     question: string;
+    questionBn?: string;
     answer: string;
+    answerBn?: string;
   }) =>
     apiRequest<{ faq: FaqItem; faqs: FaqItem[] }>('/api/faqs', {
       method: 'POST',
@@ -1328,8 +1331,11 @@ export const api = {
     payload: {
       category?: FaqCategory;
       articleRef?: string;
+      articleRefBn?: string;
       question?: string;
+      questionBn?: string;
       answer?: string;
+      answerBn?: string;
       sortOrder?: number;
     }
   ) =>

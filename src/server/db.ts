@@ -175,7 +175,7 @@ interface AmanahDbRuntime {
 const MONGO_RETRY_COOLDOWN_MS = 15_000;
 const VAULT_READ_CACHE_TTL_MS = 5_000;
 const PUBLIC_SLICE_CACHE_TTL_MS = 15_000;
-const SCHEMA_INIT_VERSION = 1;
+const SCHEMA_INIT_VERSION = 2;
 
 const globalForDb = globalThis as typeof globalThis & {
   __amanahDbRuntime?: AmanahDbRuntime;
@@ -737,6 +737,20 @@ export async function initDatabase(): Promise<StorageEngine> {
             db.collection('fcmTokens').createIndex({ userId: 1 }),
             db.collection('fcmTokens').createIndex({ token: 1 }),
           ]);
+
+          // Upgrade untouched system-seeded FAQs from prior schema versions so both English and Bangla
+          // match the revised Dec 12, 2026 Constitution (never overwrites admin-edited FAQs).
+          const currentFaqs = await db.collection<FaqItem>('faqs').find({}).toArray();
+          const allSystemSeeded =
+            currentFaqs.length > 0 &&
+            currentFaqs.every((entry) => !entry.updatedBy || entry.updatedBy === 'System');
+          if (allSystemSeeded) {
+            const refreshedDefaults = createDefaultFaqs('2026-12-12T00:00:00.000Z');
+            await db.collection('faqs').deleteMany({});
+            await db.collection('faqs').insertMany(refreshedDefaults);
+            runtime.faqsCache = null;
+          }
+
           await db
             .collection('fundConfig')
             .updateOne({ id: 'default-config' }, { $set: { schemaInitVersion: SCHEMA_INIT_VERSION } })

@@ -11300,8 +11300,11 @@ apiRouter.post(
     try {
       const viewer = req.authUser!;
       const question = String(req.body?.question || '').trim();
+      const questionBn = String(req.body?.questionBn || '').trim();
       const answer = String(req.body?.answer || '').trim();
+      const answerBn = String(req.body?.answerBn || '').trim();
       const articleRef = String(req.body?.articleRef || '').trim();
+      const articleRefBn = String(req.body?.articleRefBn || '').trim();
       const rawCategory = String(req.body?.category || 'membership').trim() as FaqCategory;
 
       if (!VALID_FAQ_CATEGORIES.has(rawCategory)) {
@@ -11312,11 +11315,19 @@ apiRouter.post(
         res.status(400).json({ error: 'FAQ question must be between 5 and 300 characters.' });
         return;
       }
+      if (questionBn && (questionBn.length < 5 || questionBn.length > 300)) {
+        res.status(400).json({ error: 'Bangla FAQ question must be between 5 and 300 characters.' });
+        return;
+      }
       if (answer.length < 5 || answer.length > 4000) {
         res.status(400).json({ error: 'FAQ answer must be between 5 and 4000 characters.' });
         return;
       }
-      if (articleRef.length > 80) {
+      if (answerBn && (answerBn.length < 5 || answerBn.length > 4000)) {
+        res.status(400).json({ error: 'Bangla FAQ answer must be between 5 and 4000 characters.' });
+        return;
+      }
+      if (articleRef.length > 80 || articleRefBn.length > 80) {
         res.status(400).json({ error: 'Charter reference must be 80 characters or fewer.' });
         return;
       }
@@ -11335,8 +11346,11 @@ apiRouter.post(
           id: `faq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           category: rawCategory,
           articleRef: articleRef || 'Charter Policy',
+          ...(articleRefBn ? { articleRefBn } : {}),
           question,
+          ...(questionBn ? { questionBn } : {}),
           answer,
+          ...(answerBn ? { answerBn } : {}),
           sortOrder: maxOrder + 1,
           createdAt: now,
           updatedAt: now,
@@ -11378,15 +11392,21 @@ apiRouter.patch(
       const viewer = req.authUser!;
       const { id } = req.params;
       const hasQuestion = req.body?.question !== undefined;
+      const hasQuestionBn = req.body?.questionBn !== undefined;
       const hasAnswer = req.body?.answer !== undefined;
+      const hasAnswerBn = req.body?.answerBn !== undefined;
       const hasCategory = req.body?.category !== undefined;
       const hasArticleRef = req.body?.articleRef !== undefined;
+      const hasArticleRefBn = req.body?.articleRefBn !== undefined;
       const hasSortOrder = req.body?.sortOrder !== undefined;
 
       const question = hasQuestion ? String(req.body.question || '').trim() : undefined;
+      const questionBn = hasQuestionBn ? String(req.body.questionBn || '').trim() : undefined;
       const answer = hasAnswer ? String(req.body.answer || '').trim() : undefined;
+      const answerBn = hasAnswerBn ? String(req.body.answerBn || '').trim() : undefined;
       const category = hasCategory ? (String(req.body.category || '').trim() as FaqCategory) : undefined;
       const articleRef = hasArticleRef ? String(req.body.articleRef || '').trim() : undefined;
+      const articleRefBn = hasArticleRefBn ? String(req.body.articleRefBn || '').trim() : undefined;
       const sortOrder = hasSortOrder ? Number(req.body.sortOrder) : undefined;
 
       if (category !== undefined && !VALID_FAQ_CATEGORIES.has(category)) {
@@ -11397,11 +11417,19 @@ apiRouter.patch(
         res.status(400).json({ error: 'FAQ question must be between 5 and 300 characters.' });
         return;
       }
+      if (questionBn !== undefined && questionBn.length > 0 && (questionBn.length < 5 || questionBn.length > 300)) {
+        res.status(400).json({ error: 'Bangla FAQ question must be between 5 and 300 characters.' });
+        return;
+      }
       if (answer !== undefined && (answer.length < 5 || answer.length > 4000)) {
         res.status(400).json({ error: 'FAQ answer must be between 5 and 4000 characters.' });
         return;
       }
-      if (articleRef !== undefined && articleRef.length > 80) {
+      if (answerBn !== undefined && answerBn.length > 0 && (answerBn.length < 5 || answerBn.length > 4000)) {
+        res.status(400).json({ error: 'Bangla FAQ answer must be between 5 and 4000 characters.' });
+        return;
+      }
+      if ((articleRef !== undefined && articleRef.length > 80) || (articleRefBn !== undefined && articleRefBn.length > 80)) {
         res.status(400).json({ error: 'Charter reference must be 80 characters or fewer.' });
         return;
       }
@@ -11419,9 +11447,21 @@ apiRouter.patch(
         if (!target) return draft;
 
         if (question !== undefined) target.question = question;
+        if (questionBn !== undefined) {
+          if (questionBn) target.questionBn = questionBn;
+          else delete target.questionBn;
+        }
         if (answer !== undefined) target.answer = answer;
+        if (answerBn !== undefined) {
+          if (answerBn) target.answerBn = answerBn;
+          else delete target.answerBn;
+        }
         if (category !== undefined) target.category = category;
         if (articleRef !== undefined) target.articleRef = articleRef || 'Charter Policy';
+        if (articleRefBn !== undefined) {
+          if (articleRefBn) target.articleRefBn = articleRefBn;
+          else delete target.articleRefBn;
+        }
         if (sortOrder !== undefined) target.sortOrder = sortOrder;
         target.updatedAt = new Date().toISOString();
         target.updatedBy = viewer.name;
