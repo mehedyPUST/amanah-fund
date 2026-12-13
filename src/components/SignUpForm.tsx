@@ -339,8 +339,7 @@ export function SignUpForm() {
     nidFrontUrl &&
       nidBackUrl &&
       (gender === 'female' || photoUrl) &&
-      signatureUrl &&
-      agreedDigitalAgreement
+      signatureUrl
   );
   const primaryNomineeDraft = nominees[0];
   const section5Ready = Boolean(
@@ -870,10 +869,6 @@ export function SignUpForm() {
       setError(t('errSignatureRequired'));
       return;
     }
-    if (!agreedDigitalAgreement) {
-      setError(t('errDigitalAgreementRequired'));
-      return;
-    }
 
     const primaryNominee = nominees[0];
     const preparedNominees: NomineeInfo[] = [];
@@ -948,6 +943,11 @@ export function SignUpForm() {
         address: n.address.trim(),
         photoUrl: n.gender === 'female' ? undefined : n.photoUrl || undefined,
       });
+    }
+
+    if (!agreedDigitalAgreement) {
+      setError(t('errDigitalAgreementRequired'));
+      return;
     }
 
     const cleanedSocial = {
@@ -2791,35 +2791,6 @@ export function SignUpForm() {
                     </label>
                   )}
                 </div>
-
-                {/* Official Digital Membership Agreement Declaration (Required) */}
-                <div className="sm:col-span-2 p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/55 dark:bg-emerald-950/25 space-y-3">
-                  <div className="flex items-start gap-2.5">
-                    <FileText
-                      className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
-                        {t('digitalAgreementTitle')}
-                      </h3>
-                      <p className="text-[13px] text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
-                        {t('digitalAgreementDesc')}
-                      </p>
-                    </div>
-                  </div>
-                  <label className="flex items-start gap-2.5 pt-2 border-t border-emerald-200/70 dark:border-emerald-900/50 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={agreedDigitalAgreement}
-                      onChange={(e) => setAgreedDigitalAgreement(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-600/30 shrink-0 cursor-pointer"
-                    />
-                    <span className="text-[13px] font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
-                      {t('digitalAgreementCheckbox')} <span className="text-red-500">*</span>
-                    </span>
-                  </label>
-                </div>
               </div>
               </div>
             </section>
@@ -3434,6 +3405,35 @@ export function SignUpForm() {
               </div>
               </div>
             </section>
+
+            {/* Official Digital Membership Agreement Declaration (Required) */}
+            <div className="p-4 sm:p-5 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/55 dark:bg-emerald-950/25 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <FileText
+                  className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div className="space-y-1">
+                  <h3 className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
+                    {t('digitalAgreementTitle')}
+                  </h3>
+                  <p className="text-[13px] text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
+                    {t('digitalAgreementDesc')}
+                  </p>
+                </div>
+              </div>
+              <label className="flex items-start gap-2.5 pt-2 border-t border-emerald-200/70 dark:border-emerald-900/50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={agreedDigitalAgreement}
+                  onChange={(e) => setAgreedDigitalAgreement(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-600/30 shrink-0 cursor-pointer"
+                />
+                <span className="text-[13px] font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
+                  {t('digitalAgreementCheckbox')} <span className="text-red-500">*</span>
+                </span>
+              </label>
+            </div>
 
             {/* Bottom Submit Action Bar */}
             <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl p-5 sm:px-7 sm:py-5 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.5)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">

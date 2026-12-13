@@ -7,8 +7,6 @@ const SELECTED_PIN_ACCOUNT_KEY = 'amanah_selected_pin_account_id_v1';
 const MOBILE_BG_HIDDEN_AT_KEY = 'amanah_mobile_bg_hidden_at_v1';
 const MOBILE_AUTO_LOGOUT_NOTICE_KEY = 'amanah_mobile_auto_logout_notice_v1';
 
-export const MOBILE_MINIMIZE_LOGOUT_MS = 60_000;
-
 export interface LocalRegisteredAccount {
   userId: string;
   name: string;
@@ -114,17 +112,6 @@ export function setSelectedPinAccountId(userId: string | null): void {
   }
 }
 
-export function getPreferredRegisteredAccount(): LocalRegisteredAccount | null {
-  const accounts = getRegisteredMobileAccounts();
-  if (accounts.length === 0) return null;
-  const selectedId = getSelectedPinAccountId();
-  if (selectedId) {
-    const match = accounts.find((a) => a.userId === selectedId);
-    if (match) return match;
-  }
-  return accounts[0];
-}
-
 export function syncLocalAccountsWithServerUser(user: PublicUser | null): void {
   if (!user || typeof window === 'undefined') return;
   const accounts = getRegisteredMobileAccounts();
@@ -151,18 +138,6 @@ export function syncLocalAccountsWithServerUser(user: PublicUser | null): void {
   const next = accounts.map((a) => (a.userId === user.id ? updated : a));
   writeRegisteredMobileAccounts(next);
   setSelectedPinAccountId(user.id);
-}
-
-export function getMobileBackgroundHiddenAt(): number | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(MOBILE_BG_HIDDEN_AT_KEY);
-    if (!raw) return null;
-    const num = Number(raw);
-    return Number.isFinite(num) && num > 0 ? num : null;
-  } catch {
-    return null;
-  }
 }
 
 export function setMobileBackgroundHiddenAt(timestamp: number | null): void {

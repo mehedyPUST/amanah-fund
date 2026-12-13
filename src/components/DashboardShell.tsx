@@ -94,7 +94,6 @@ import type {
   HalalProject,
   LoanRequest,
   ProfileChangeRequest,
-  UserRole,
 } from '../types/coop.ts';
 import { formatDateTime, formatMoney } from '../utils/format.ts';
 import { getWorkspaceToken } from '../utils/googleWorkspace.ts';

@@ -236,19 +236,6 @@ export function getCommunityLinkHost(url: string): string {
   }
 }
 
-export function getCommunityLinkKindLabel(kind?: CommunityPostLinkKind): string {
-  switch (kind) {
-    case 'photo':
-      return 'Photo Link';
-    case 'video':
-      return 'Video Link';
-    case 'document':
-      return 'Document Link';
-    default:
-      return 'Web Link';
-  }
-}
-
 export function extractPostUrlList(params: {
   title?: string;
   content?: string;
