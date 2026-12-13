@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { About } from '../../../components/About.tsx';
 
 export const metadata: Metadata = {
-  title: 'About & Security Architecture — Amanah',
+  title: 'About & Governance Charter — Amanah',
+  description:
+    'Explore the Amanah 2027–2036 Shariah cooperative constitution: dual Shura & Savings committees, chequebook banking custody, 75% governance rules, Faraiz inheritance, and VISION-36 goals.',
 };
 
 export default function AboutPage() {

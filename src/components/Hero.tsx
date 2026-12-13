@@ -99,6 +99,10 @@ export function Hero({
               <p className="text-[15px] sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed max-w-xl animate__animated animate__fadeInUp amanah-stagger-2">
                 {tHero('subheadline')}
               </p>
+
+              <p className="text-xs sm:text-[13px] font-medium text-emerald-800 dark:text-emerald-300/95 animate__animated animate__fadeInUp amanah-stagger-2">
+                {tHero('officialNameBadge')}
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1 animate__animated animate__fadeInUp amanah-stagger-3">
@@ -142,17 +146,17 @@ export function Hero({
               )}
 
               <Link
-                href="/#how-it-works"
-                onClick={(e) => {
-                  const target = document.getElementById('how-it-works');
-                  if (target) {
-                    e.preventDefault();
-                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }
-                }}
-                className="min-h-[44px] px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-colors inline-flex items-center justify-center whitespace-nowrap shrink-0"
+                href="/about"
+                className="min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-colors inline-flex items-center justify-center whitespace-nowrap shrink-0"
               >
-                {tNav('howItWorks')}
+                {tHero('readAbout')}
+              </Link>
+
+              <Link
+                href="/rules"
+                className="min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-colors inline-flex items-center justify-center whitespace-nowrap shrink-0"
+              >
+                {tHero('readCharter')}
               </Link>
             </div>
           </div>
