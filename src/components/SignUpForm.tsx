@@ -2194,18 +2194,21 @@ export function SignUpForm() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-                  <BdBankBranchFields
-                    bankName={bankName}
-                    branchName={branchName}
-                    onBankNameChange={setBankName}
-                    onBranchNameChange={setBranchName}
-                    required
-                    idPrefix="signup"
-                    resetTrigger={bankResetTrigger}
-                  />
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+                    <BdBankBranchFields
+                      bankName={bankName}
+                      branchName={branchName}
+                      onBankNameChange={setBankName}
+                      onBranchNameChange={setBranchName}
+                      required
+                      idPrefix="signup"
+                      resetTrigger={bankResetTrigger}
+                    />
+                  </div>
 
-                  <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                    <div>
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <label
                         htmlFor="signup-account-name"
@@ -2269,6 +2272,7 @@ export function SignUpForm() {
                       </p>
                     )}
                   </div>
+                </div>
                 </div>
               </div>
 

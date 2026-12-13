@@ -26,8 +26,6 @@ const CATEGORY_TRANSLATION_KEY: Record<BdBankCategory, string> = {
   foreign: 'bankCategoryForeign',
 };
 
-const MAX_RENDERED_BRANCHES = 150;
-
 interface DropdownCoords {
   left: number;
   width: number;
@@ -46,7 +44,7 @@ function computePortalCoords(triggerEl: HTMLElement, minPopoverWidth = 300): Dro
   const spaceAbove = rect.top - 12;
   const openUpward = spaceBelow < 260 && spaceAbove > spaceBelow;
   const availableSpace = openUpward ? spaceAbove : spaceBelow;
-  const maxListHeight = Math.max(130, Math.min(240, availableSpace - 108));
+  const maxListHeight = Math.max(150, Math.min(272, availableSpace - 68));
 
   return {
     left,
@@ -100,10 +98,11 @@ export function BdBankBranchFields({
   }, [branchEntries]);
 
   const trimmedBranch = branchName.trim();
-  const knownBranch = useMemo(
-    () => Boolean(trimmedBranch) && branchEntries.some((entry) => entry.name === trimmedBranch),
-    [trimmedBranch, branchEntries]
+  const matchedBranchEntry = useMemo(
+    () => branchEntries.find((entry) => entry.name === trimmedBranch) || null,
+    [branchEntries, trimmedBranch]
   );
+  const knownBranch = Boolean(matchedBranchEntry);
   const selectedRouting = useMemo(
     () => (knownBank && knownBranch ? findBranchRoutingNumber(trimmedBank, trimmedBranch) : null),
     [knownBank, knownBranch, trimmedBank, trimmedBranch]
@@ -118,24 +117,41 @@ export function BdBankBranchFields({
 
   const [mounted, setMounted] = useState(false);
   const [bankOpen, setBankOpen] = useState(false);
+  const [districtOpen, setDistrictOpen] = useState(false);
   const [branchOpen, setBranchOpen] = useState(false);
+
   const [bankQuery, setBankQuery] = useState('');
+  const [districtQuery, setDistrictQuery] = useState('');
   const [branchQuery, setBranchQuery] = useState('');
-  const [selectedDistrict, setSelectedDistrict] = useState('');
+  const [selectedDistrict, setSelectedDistrict] = useState(
+    () => matchedBranchEntry?.district || ''
+  );
+
   const [bankCoords, setBankCoords] = useState<DropdownCoords | null>(null);
+  const [districtCoords, setDistrictCoords] = useState<DropdownCoords | null>(null);
   const [branchCoords, setBranchCoords] = useState<DropdownCoords | null>(null);
 
   const bankTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const districtTriggerRef = useRef<HTMLButtonElement | null>(null);
   const branchTriggerRef = useRef<HTMLButtonElement | null>(null);
+
   const bankDropdownRef = useRef<HTMLDivElement | null>(null);
+  const districtDropdownRef = useRef<HTMLDivElement | null>(null);
   const branchDropdownRef = useRef<HTMLDivElement | null>(null);
+
   const bankSearchRef = useRef<HTMLInputElement | null>(null);
+  const districtSearchRef = useRef<HTMLInputElement | null>(null);
   const branchSearchRef = useRef<HTMLInputElement | null>(null);
+
   const bankModalTokenRef = useRef<symbol | null>(null);
+  const districtModalTokenRef = useRef<symbol | null>(null);
   const branchModalTokenRef = useRef<symbol | null>(null);
 
   if (!bankModalTokenRef.current) {
     bankModalTokenRef.current = Symbol('BdBankSelect');
+  }
+  if (!districtModalTokenRef.current) {
+    districtModalTokenRef.current = Symbol('BdBankDistrictSelect');
   }
   if (!branchModalTokenRef.current) {
     branchModalTokenRef.current = Symbol('BdBranchSelect');
@@ -150,8 +166,10 @@ export function BdBankBranchFields({
       setCustomBankMode(false);
       setCustomBranchMode(false);
       setBankOpen(false);
+      setDistrictOpen(false);
       setBranchOpen(false);
       setBankQuery('');
+      setDistrictQuery('');
       setBranchQuery('');
       setSelectedDistrict('');
     }
@@ -161,8 +179,11 @@ export function BdBankBranchFields({
   useEffect(() => {
     if (trimmedBank && knownBank) {
       setCustomBankMode(false);
-      if (trimmedBranch && branchEntries.some((entry) => entry.name === trimmedBranch)) {
+      if (matchedBranchEntry) {
         setCustomBranchMode(false);
+        if (matchedBranchEntry.district) {
+          setSelectedDistrict(matchedBranchEntry.district);
+        }
       } else if (trimmedBranch) {
         setCustomBranchMode(true);
       }
@@ -170,11 +191,16 @@ export function BdBankBranchFields({
       setCustomBankMode(true);
       setCustomBranchMode(true);
     }
-  }, [trimmedBank, trimmedBranch, knownBank, branchEntries]);
+  }, [trimmedBank, trimmedBranch, knownBank, matchedBranchEntry]);
 
   const updateBankCoords = useCallback(() => {
     if (!bankTriggerRef.current || typeof window === 'undefined') return;
     setBankCoords(computePortalCoords(bankTriggerRef.current, 320));
+  }, []);
+
+  const updateDistrictCoords = useCallback(() => {
+    if (!districtTriggerRef.current || typeof window === 'undefined') return;
+    setDistrictCoords(computePortalCoords(districtTriggerRef.current, 280));
   }, []);
 
   const updateBranchCoords = useCallback(() => {
@@ -218,6 +244,43 @@ export function BdBankBranchFields({
       window.removeEventListener('scroll', updateBankCoords, true);
     };
   }, [bankOpen, updateBankCoords]);
+
+  useEffect(() => {
+    if (!districtOpen || !districtModalTokenRef.current) return;
+    const token = districtModalTokenRef.current;
+    const unregister = registerTopModal(token);
+    updateDistrictCoords();
+
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        !districtTriggerRef.current?.contains(target) &&
+        !districtDropdownRef.current?.contains(target)
+      ) {
+        setDistrictOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(token)) {
+        e.stopPropagation();
+        setDistrictOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleEsc);
+    window.addEventListener('resize', updateDistrictCoords);
+    window.addEventListener('scroll', updateDistrictCoords, true);
+    window.setTimeout(() => districtSearchRef.current?.focus(), 30);
+
+    return () => {
+      unregister();
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('resize', updateDistrictCoords);
+      window.removeEventListener('scroll', updateDistrictCoords, true);
+    };
+  }, [districtOpen, updateDistrictCoords]);
 
   useEffect(() => {
     if (!branchOpen || !branchModalTokenRef.current) return;
@@ -266,25 +329,27 @@ export function BdBankBranchFields({
     }).filter((group) => group.banks.length > 0);
   }, [bankQuery]);
 
+  const filteredDistricts = useMemo(() => {
+    const q = districtQuery.trim().toLowerCase();
+    if (!q) return branchDistricts;
+    return branchDistricts.filter((dist) => dist.toLowerCase().includes(q));
+  }, [branchDistricts, districtQuery]);
+
+  const districtBranches = useMemo(() => {
+    if (!selectedDistrict) return branchEntries;
+    return branchEntries.filter((entry) => entry.district === selectedDistrict);
+  }, [branchEntries, selectedDistrict]);
+
   const filteredBranches = useMemo(() => {
     const q = branchQuery.trim().toLowerCase();
-    return branchEntries.filter((entry) => {
-      if (selectedDistrict && entry.district !== selectedDistrict) {
-        return false;
-      }
-      if (!q) return true;
-      return (
+    if (!q) return districtBranches;
+    return districtBranches.filter(
+      (entry) =>
         entry.name.toLowerCase().includes(q) ||
         entry.district.toLowerCase().includes(q) ||
         entry.routingNumber.includes(q)
-      );
-    });
-  }, [branchEntries, branchQuery, selectedDistrict]);
-
-  const visibleBranches = useMemo(
-    () => filteredBranches.slice(0, MAX_RENDERED_BRANCHES),
-    [filteredBranches]
-  );
+    );
+  }, [districtBranches, branchQuery]);
 
   const baseControlClass = compact
     ? 'w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 transition-colors'
@@ -298,6 +363,12 @@ export function BdBankBranchFields({
     : knownBank
       ? trimmedBank
       : t('selectBank');
+
+  const districtDisplayLabel = !knownBank
+    ? t('selectBankFirst')
+    : selectedDistrict
+      ? `${selectedDistrict} (${districtCounts.get(selectedDistrict) || 0})`
+      : t('allDistrictsOption', { count: branchEntries.length });
 
   const branchDisplayLabel = customBranchMode
     ? t('otherBranchOption')
@@ -314,7 +385,10 @@ export function BdBankBranchFields({
     setCustomBankMode(false);
     setCustomBranchMode(false);
     setBankOpen(false);
+    setDistrictOpen(false);
+    setBranchOpen(false);
     setBankQuery('');
+    setDistrictQuery('');
     setBranchQuery('');
     setSelectedDistrict('');
     if (nextBank !== trimmedBank) {
@@ -327,17 +401,40 @@ export function BdBankBranchFields({
     setCustomBankMode(true);
     setCustomBranchMode(true);
     setBankOpen(false);
+    setDistrictOpen(false);
+    setBranchOpen(false);
     setBankQuery('');
+    setDistrictQuery('');
     setSelectedDistrict('');
     onBankNameChange('');
     onBranchNameChange('');
   }
 
-  function selectKnownBranch(nextBranch: string) {
+  function selectDistrict(nextDistrict: string) {
+    setDistrictOpen(false);
+    setDistrictQuery('');
+    setBranchQuery('');
+    setSelectedDistrict(nextDistrict);
+
+    // Clear previously picked branch if it belongs to a different district
+    if (
+      nextDistrict &&
+      matchedBranchEntry &&
+      matchedBranchEntry.district &&
+      matchedBranchEntry.district !== nextDistrict
+    ) {
+      onBranchNameChange('');
+    }
+  }
+
+  function selectKnownBranch(branch: BdBranchEntry) {
     setCustomBranchMode(false);
     setBranchOpen(false);
     setBranchQuery('');
-    onBranchNameChange(nextBranch);
+    if (branch.district) {
+      setSelectedDistrict(branch.district);
+    }
+    onBranchNameChange(branch.name);
   }
 
   function enableCustomBranch() {
@@ -349,6 +446,7 @@ export function BdBankBranchFields({
 
   return (
     <>
+      {/* 1. Bank Name */}
       <div>
         <label
           htmlFor={`${idPrefix}-bank-name`}
@@ -367,6 +465,7 @@ export function BdBankBranchFields({
               aria-haspopup="listbox"
               aria-expanded={bankOpen}
               onClick={() => {
+                setDistrictOpen(false);
                 setBranchOpen(false);
                 setBankOpen((prev) => !prev);
                 setBankQuery('');
@@ -423,7 +522,68 @@ export function BdBankBranchFields({
         </div>
       </div>
 
-      <div>
+      {/* 2. Bank Branch District (shown for known banks) */}
+      {!customBankMode && (
+        <div>
+          <label
+            htmlFor={`${idPrefix}-bank-district`}
+            className={`block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 ${
+              compact ? 'mb-1' : 'mb-1.5'
+            }`}
+          >
+            {t('bankDistrictLabel')}
+          </label>
+          <div className="space-y-1.5">
+            <button
+              ref={districtTriggerRef}
+              id={`${idPrefix}-bank-district`}
+              type="button"
+              disabled={!knownBank || branchDistricts.length === 0}
+              aria-haspopup="listbox"
+              aria-expanded={districtOpen}
+              onClick={() => {
+                if (!knownBank || branchDistricts.length === 0) return;
+                setBankOpen(false);
+                setBranchOpen(false);
+                setDistrictOpen((prev) => !prev);
+                setDistrictQuery('');
+              }}
+              className={`${normalControlClass} text-left flex items-center justify-between gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
+                knownBank
+                  ? selectedDistrict
+                    ? 'text-slate-900 dark:text-white'
+                    : 'text-slate-700 dark:text-slate-200'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <span className="flex items-center gap-1.5 min-w-0">
+                <MapPin
+                  className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{districtDisplayLabel}</span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
+                  districtOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+            {knownBank && selectedDistrict && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t('districtBranchCount', {
+                  count: districtBranches.length,
+                  district: selectedDistrict,
+                })}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 3. Branch Name */}
+      <div className={customBankMode ? 'md:col-span-2' : undefined}>
         <label
           htmlFor={`${idPrefix}-branch-name`}
           className={`block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 ${
@@ -463,6 +623,7 @@ export function BdBankBranchFields({
                 onClick={() => {
                   if (!knownBank) return;
                   setBankOpen(false);
+                  setDistrictOpen(false);
                   setBranchOpen((prev) => !prev);
                   setBranchQuery('');
                 }}
@@ -504,7 +665,7 @@ export function BdBankBranchFields({
             )}
             {knownBank && !knownBranch && !customBranchMode && (
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {t('branchCountBadge', { count: branchEntries.length })}
+                {t('branchCountBadge', { count: districtBranches.length })}
               </p>
             )}
 
@@ -530,6 +691,7 @@ export function BdBankBranchFields({
         )}
       </div>
 
+      {/* Bank Searchable Portal */}
       {mounted &&
         createPortal(
           <AnimatePresence>
@@ -630,10 +792,130 @@ export function BdBankBranchFields({
           document.body
         )}
 
+      {/* District Searchable Portal */}
       {mounted &&
         createPortal(
           <AnimatePresence>
-            {branchOpen && branchCoords && knownBank && (
+            {districtOpen && districtCoords && knownBank && !customBankMode && (
+              <motion.div
+                ref={districtDropdownRef}
+                initial={{
+                  opacity: 0,
+                  y: districtCoords.bottom !== undefined ? 4 : -4,
+                  scale: 0.98,
+                }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{
+                  opacity: 0,
+                  y: districtCoords.bottom !== undefined ? 4 : -4,
+                  scale: 0.98,
+                }}
+                transition={{ duration: 0.15 }}
+                style={{
+                  position: 'fixed',
+                  left: districtCoords.left,
+                  width: districtCoords.width,
+                  ...(districtCoords.top !== undefined ? { top: districtCoords.top } : {}),
+                  ...(districtCoords.bottom !== undefined
+                    ? { bottom: districtCoords.bottom }
+                    : {}),
+                }}
+                className="z-[65] rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl shadow-[0_16px_40px_-14px_rgba(15,23,42,0.22)] overflow-hidden"
+              >
+                <div className="p-2 border-b border-slate-100 dark:border-slate-800 relative">
+                  <Search
+                    className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 absolute left-4.5 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={districtSearchRef}
+                    type="text"
+                    value={districtQuery}
+                    onChange={(e) => setDistrictQuery(e.target.value)}
+                    placeholder={t('searchDistrictPh')}
+                    className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  />
+                </div>
+
+                <ul
+                  role="listbox"
+                  style={{ maxHeight: districtCoords.maxListHeight }}
+                  className="overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/70 text-xs"
+                >
+                  {!districtQuery.trim() && (
+                    <li>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={selectedDistrict === ''}
+                        onClick={() => selectDistrict('')}
+                        className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                          selectedDistrict === ''
+                            ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300 font-semibold'
+                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-900'
+                        }`}
+                      >
+                        <span>{t('allDistrictsOption', { count: branchEntries.length })}</span>
+                        {selectedDistrict === '' && (
+                          <Check
+                            className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    </li>
+                  )}
+
+                  {filteredDistricts.length === 0 ? (
+                    <li className="px-3 py-4 text-slate-500 dark:text-slate-400 text-center">
+                      {t('noDistrictMatch', { query: districtQuery })}
+                    </li>
+                  ) : (
+                    filteredDistricts.map((dist) => {
+                      const selected = selectedDistrict === dist;
+                      const count = districtCounts.get(dist) || 0;
+                      return (
+                        <li key={dist}>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => selectDistrict(dist)}
+                            className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                              selected
+                                ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300 font-semibold'
+                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-900'
+                            }`}
+                          >
+                            <span className="truncate">{dist}</span>
+                            <span className="flex items-center gap-1.5 shrink-0">
+                              <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                                {count}
+                              </span>
+                              {selected && (
+                                <Check
+                                  className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })
+                  )}
+                </ul>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
+
+      {/* Branch Searchable Portal (shows ALL branches without truncation) */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {branchOpen && branchCoords && knownBank && !customBankMode && (
               <motion.div
                 ref={branchDropdownRef}
                 initial={{
@@ -657,67 +939,32 @@ export function BdBankBranchFields({
                 }}
                 className="z-[65] rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl shadow-[0_16px_40px_-14px_rgba(15,23,42,0.22)] overflow-hidden"
               >
-                <div className="p-2 border-b border-slate-100 dark:border-slate-800 space-y-1.5">
-                  <div className="relative">
-                    <Search
-                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 absolute left-2.5 top-1/2 -translate-y-1/2"
-                      aria-hidden="true"
-                    />
-                    <input
-                      ref={branchSearchRef}
-                      type="text"
-                      value={branchQuery}
-                      onChange={(e) => setBranchQuery(e.target.value)}
-                      placeholder={t('searchBranchPh')}
-                      className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-                    />
-                  </div>
-
-                  {branchDistricts.length > 1 && (
-                    <div className="relative">
-                      <MapPin
-                        className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                        aria-hidden="true"
-                      />
-                      <select
-                        value={selectedDistrict}
-                        onChange={(e) => setSelectedDistrict(e.target.value)}
-                        aria-label={t('district')}
-                        className="w-full pl-7 pr-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-                      >
-                        <option value="">
-                          {t('allDistrictsFilter', { count: branchEntries.length })}
-                        </option>
-                        {branchDistricts.map((dist) => (
-                          <option key={dist} value={dist}>
-                            {dist} ({districtCounts.get(dist) || 0})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
+                <div className="p-2 border-b border-slate-100 dark:border-slate-800 relative">
+                  <Search
+                    className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 absolute left-4.5 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={branchSearchRef}
+                    type="text"
+                    value={branchQuery}
+                    onChange={(e) => setBranchQuery(e.target.value)}
+                    placeholder={t('searchBranchPh')}
+                    className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  />
                 </div>
-
-                {filteredBranches.length > MAX_RENDERED_BRANCHES && (
-                  <div className="px-3 py-1 bg-amber-50/80 dark:bg-amber-950/30 border-b border-amber-200/70 dark:border-amber-900/50 text-[10.5px] text-amber-800 dark:text-amber-300">
-                    {t('showingBranchesCount', {
-                      shown: visibleBranches.length,
-                      total: filteredBranches.length,
-                    })}
-                  </div>
-                )}
 
                 <ul
                   role="listbox"
                   style={{ maxHeight: branchCoords.maxListHeight }}
                   className="overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/70 text-xs"
                 >
-                  {visibleBranches.length === 0 ? (
+                  {filteredBranches.length === 0 ? (
                     <li className="px-3 py-4 text-slate-500 dark:text-slate-400 text-center">
                       {t('noBranchMatch', { query: branchQuery || selectedDistrict })}
                     </li>
                   ) : (
-                    visibleBranches.map((branch) => {
+                    filteredBranches.map((branch) => {
                       const selected = !customBranchMode && branch.name === trimmedBranch;
                       return (
                         <li key={`${branch.name}-${branch.routingNumber}`}>
@@ -725,7 +972,7 @@ export function BdBankBranchFields({
                             type="button"
                             role="option"
                             aria-selected={selected}
-                            onClick={() => selectKnownBranch(branch.name)}
+                            onClick={() => selectKnownBranch(branch)}
                             className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                               selected
                                 ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300 font-semibold'

@@ -2903,24 +2903,27 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                          <BdBankBranchFields
-                            bankName={bankName}
-                            branchName={branchName}
-                            onBankNameChange={setBankName}
-                            onBranchNameChange={setBranchName}
-                            required={Boolean(
-                              profile.registrationDetails?.primaryBankInfo ||
-                                bankName.trim() ||
-                                branchName.trim() ||
-                                accountName.trim() ||
-                                accountNo.trim()
-                            )}
-                            idPrefix="profile"
-                            compact
-                          />
+                        <div className="space-y-3.5">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                            <BdBankBranchFields
+                              bankName={bankName}
+                              branchName={branchName}
+                              onBankNameChange={setBankName}
+                              onBranchNameChange={setBranchName}
+                              required={Boolean(
+                                profile.registrationDetails?.primaryBankInfo ||
+                                  bankName.trim() ||
+                                  branchName.trim() ||
+                                  accountName.trim() ||
+                                  accountNo.trim()
+                              )}
+                              idPrefix="profile"
+                              compact
+                            />
+                          </div>
 
-                          <div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
                             <div className="flex items-center justify-between gap-2 mb-1">
                               <label
                                 htmlFor="profile-account-name"
@@ -2996,6 +2999,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </p>
                             )}
                           </div>
+                        </div>
                         </div>
                       </div>
 
