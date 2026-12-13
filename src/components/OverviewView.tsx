@@ -376,16 +376,16 @@ export function OverviewView({
           delay={0.02}
           className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
         >
-          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{tOv('amanahHeightTitle')}</span>
             <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-emerald-500/20 bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4 text-white" aria-hidden="true" />
             </span>
           </div>
-          <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+          <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
             {formatMoney(treasury.amanahHeight, ccy)}
           </div>
-          <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+          <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
             {tOv('contributingMembersPending', {
               count: treasury.contributingMembersCount,
               amount: formatMoney(treasury.pendingContributionsAmount, ccy),
@@ -398,7 +398,7 @@ export function OverviewView({
           delay={0.06}
           className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
         >
-          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{t('kpi.currentBalance')}</span>
             <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-blue-500/20 bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4 text-white" aria-hidden="true" />
@@ -407,7 +407,7 @@ export function OverviewView({
           <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-blue-700 dark:text-blue-400">
             {formatMoney(treasury.currentBalance, ccy)}
           </div>
-          <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+          <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
             {tOv('currentBalanceFormula')}
           </div>
         </MotionCard>
@@ -417,7 +417,7 @@ export function OverviewView({
           delay={0.1}
           className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
         >
-          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{tOv('qardHasanTotalCurrent')}</span>
             <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-amber-500/20 bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shrink-0">
               <HandCoins className="w-4 h-4 text-white" aria-hidden="true" />
@@ -426,7 +426,7 @@ export function OverviewView({
           <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-amber-700 dark:text-amber-400">
             {formatMoney(treasury.quardHasanTotalCurrent, ccy)}
           </div>
-          <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+          <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
             {tOv('activeBorrowersDisbursed', {
               count: treasury.activeBorrowers.length,
               label:
@@ -443,7 +443,7 @@ export function OverviewView({
           delay={0.14}
           className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
         >
-          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{tOv('repaymentsReturnedPlus')}</span>
             <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-purple-500/20 bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4 text-white" aria-hidden="true" />
@@ -452,7 +452,7 @@ export function OverviewView({
           <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-purple-700 dark:text-purple-400">
             {formatMoney(treasury.totalRepaid, ccy)}
           </div>
-          <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+          <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
             {treasury.approvedLoansDeducted > 0
               ? tOv('restoredToCentralFund', {
                   pct: Math.round((treasury.totalRepaid / treasury.approvedLoansDeducted) * 100),
@@ -749,21 +749,21 @@ export function OverviewView({
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {tOv('platformOversightTitle')}
               </h3>
-              <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-[13px] pt-1">
+              <dl className="divide-y divide-slate-200/75 dark:divide-slate-800 text-[13px] pt-1">
                 <div className="py-2.5 flex items-center justify-between">
-                  <dt className="text-slate-500 dark:text-slate-400">{t('sheets.pendingProfileEdits')}</dt>
+                  <dt className="text-slate-600 dark:text-slate-300">{t('sheets.pendingProfileEdits')}</dt>
                   <dd className="font-mono font-semibold text-slate-900 dark:text-white">
                     {treasury.pendingProfileRequestsCount}
                   </dd>
                 </div>
                 <div className="py-2.5 flex items-center justify-between">
-                  <dt className="text-slate-500 dark:text-slate-400">{t('sheets.openDecisionPolls')}</dt>
+                  <dt className="text-slate-600 dark:text-slate-300">{t('sheets.openDecisionPolls')}</dt>
                   <dd className="font-mono font-semibold text-slate-900 dark:text-white">
                     {treasury.openDecisionPollsCount}
                   </dd>
                 </div>
                 <div className="py-2.5 flex items-center justify-between">
-                  <dt className="text-slate-500 dark:text-slate-400">{t('sheets.upcomingMeetings')}</dt>
+                  <dt className="text-slate-600 dark:text-slate-300">{t('sheets.upcomingMeetings')}</dt>
                   <dd className="font-mono font-semibold text-slate-900 dark:text-white">
                     {treasury.upcomingMeetingsCount}
                   </dd>
@@ -783,7 +783,7 @@ export function OverviewView({
               <button
                 type="button"
                 onClick={() => onNavigate('site-settings')}
-                className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/60 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 shadow-2xs active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 transition-all"
+                className="flex-1 py-2.5 px-4 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white/95 dark:bg-slate-950/75 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 shadow-2xs active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 transition-all"
               >
                 <span>{tNav('siteSettings')}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

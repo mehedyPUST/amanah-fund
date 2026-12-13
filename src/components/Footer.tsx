@@ -54,11 +54,11 @@ export function Footer() {
               </div>
             </div>
 
-            <p className="text-sm text-slate-600 dark:text-slate-300/90 leading-relaxed max-w-sm">
+            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-sm">
               {tFooter('description')}
             </p>
 
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-slate-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-slate-600 dark:text-slate-300">
               <span>{tHero('kickerCharter')}</span>
               <span aria-hidden="true">·</span>
               <span>{tHero('kickerCap')}</span>
@@ -77,7 +77,7 @@ export function Footer() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className="inline-flex items-center text-slate-600 dark:text-slate-300/90 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:underline underline-offset-4 transition-colors whitespace-nowrap leading-snug py-0.5"
+                    className="inline-flex items-center text-slate-700 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:underline underline-offset-4 transition-colors whitespace-nowrap leading-snug py-0.5"
                   >
                     {item.label}
                   </Link>
@@ -91,7 +91,7 @@ export function Footer() {
             <h3 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white mb-3.5">
               {tFooter('custodyAudit')}
             </h3>
-            <ul className="flex flex-col gap-2.5 text-sm text-slate-600 dark:text-slate-300/90 leading-snug">
+            <ul className="flex flex-col gap-2.5 text-sm text-slate-700 dark:text-slate-300 leading-snug">
               {custodyItems.map((item) => (
                 <li
                   key={item}
@@ -123,7 +123,7 @@ export function Footer() {
               {!user && (
                 <Link
                   href="/signup"
-                  className="min-h-[40px] w-full inline-flex items-center justify-between gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-[#163948] bg-slate-50/80 dark:bg-[#02232D] hover:bg-slate-100 dark:hover:bg-[#082B39] text-[13px] font-semibold text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap"
+                  className="min-h-[40px] w-full inline-flex items-center justify-between gap-2 px-4 py-2 rounded-xl border border-slate-300 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#02232D] hover:bg-slate-50 dark:hover:bg-[#082B39] text-[13px] font-semibold text-slate-800 dark:text-slate-100 transition-colors whitespace-nowrap"
                 >
                   <span>{tNav('joinAmanah')}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
@@ -137,7 +137,7 @@ export function Footer() {
       </div>
 
       {/* Bottom Legal & Preferences Strip */}
-      <div className="border-t border-slate-200/80 dark:border-[#163948] bg-slate-50/75 dark:bg-[#00151F]/65 px-5 sm:px-8 lg:px-10 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[13px] text-slate-600 dark:text-slate-400">
+      <div className="border-t border-slate-200/80 dark:border-[#163948] bg-slate-50/75 dark:bg-[#00151F]/65 px-5 sm:px-8 lg:px-10 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[13px] text-slate-600 dark:text-slate-300">
         <span className="text-center sm:text-left leading-relaxed">
           {tFooter('copyright', { year: new Date().getUTCFullYear() })}
         </span>
@@ -150,7 +150,7 @@ export function Footer() {
             onClick={toggleDarkMode}
             title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
             aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-            className="h-[34px] inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200/85 dark:border-slate-700/85 bg-white dark:bg-[#02232D] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#082B39] transition-colors cursor-pointer whitespace-nowrap font-medium"
+            className="h-[34px] inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-[#02232D] text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#082B39] transition-colors cursor-pointer whitespace-nowrap font-medium"
           >
             {darkMode ? (
               <>

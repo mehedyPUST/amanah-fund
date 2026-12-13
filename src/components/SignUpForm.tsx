@@ -59,6 +59,12 @@ import {
   containsLatinLetters,
   isValidBanglaName,
 } from '../utils/inputLanguage.ts';
+import {
+  PRIMARY_GMAIL_SUFFIX,
+  isStrictGmailAddress,
+  parsePrimaryGmailInput,
+  validateOptionalSecondaryEmail,
+} from '../utils/emailValidation.ts';
 import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { evaluatePasswordStrength } from '../utils/passwordStrength.ts';
 import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
@@ -212,7 +218,20 @@ export function SignUpForm() {
   // Required & optional signup fields
   const [name, setName] = useState('');
   const [nameBn, setNameBn] = useState('');
-  const [email, setEmail] = useState('');
+  const [gmailUsername, setGmailUsername] = useState('');
+  const [primaryGmailNotice, setPrimaryGmailNotice] = useState<{
+    type: 'rejected_domain' | 'at_hint' | 'bangla';
+    rejectedDomain?: string;
+  } | null>(null);
+  const [secondaryEmail, setSecondaryEmail] = useState('');
+  const email = useMemo(() => {
+    const trimmed = gmailUsername.trim().toLowerCase();
+    return trimmed ? `${trimmed}${PRIMARY_GMAIL_SUFFIX}` : '';
+  }, [gmailUsername]);
+  const secondaryEmailValidation = useMemo(
+    () => validateOptionalSecondaryEmail(secondaryEmail, email),
+    [secondaryEmail, email]
+  );
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -325,7 +344,8 @@ export function SignUpForm() {
 
   const section1Ready = Boolean(
     name.trim() &&
-      email.trim() &&
+      isStrictGmailAddress(email) &&
+      secondaryEmailValidation.valid &&
       mobile.trim() &&
       passwordStrength.isValid &&
       passwordsMatch &&
@@ -740,6 +760,30 @@ export function SignUpForm() {
     }
   }
 
+  function handlePrimaryGmailChange(rawValue: string) {
+    const parsed = parsePrimaryGmailInput(rawValue);
+    if (parsed.hasBangla) {
+      setPrimaryGmailNotice({ type: 'bangla' });
+      setGmailUsername(parsed.localPart);
+      return;
+    }
+    if (parsed.rejectedDomain) {
+      setPrimaryGmailNotice({
+        type: 'rejected_domain',
+        rejectedDomain: parsed.rejectedDomain,
+      });
+      setGmailUsername(parsed.localPart);
+      return;
+    }
+    if (parsed.typedAtSymbolOnly) {
+      setPrimaryGmailNotice({ type: 'at_hint' });
+      setGmailUsername(parsed.localPart);
+      return;
+    }
+    setPrimaryGmailNotice(null);
+    setGmailUsername(parsed.localPart);
+  }
+
   function handleMobileInputChange(rawValue: string) {
     let digits = rawValue.replace(/\D/g, '');
     // Normalize pasted numbers containing country prefix (+880 / 880 / 00880)
@@ -819,6 +863,25 @@ export function SignUpForm() {
     setError(null);
     setSuccessMessage(null);
 
+    if (primaryGmailNotice?.type === 'rejected_domain' && primaryGmailNotice.rejectedDomain) {
+      setError(t('errPrimaryGmailOnly', { domain: primaryGmailNotice.rejectedDomain }));
+      return;
+    }
+    if (!isStrictGmailAddress(email)) {
+      setError(t('errPrimaryGmailInvalid'));
+      return;
+    }
+    if (!secondaryEmailValidation.valid) {
+      setError(
+        secondaryEmailValidation.reason === 'same_as_primary'
+          ? t('errSecondaryEmailSameAsPrimary')
+          : secondaryEmailValidation.reason === 'bangla'
+            ? t('errEnglishOnlyField', { field: t('secondaryEmailLabel') })
+            : t('errSecondaryEmailInvalid')
+      );
+      return;
+    }
+
     if (!passwordStrength.isValid) {
       setError(t('errPasswordLength'));
       return;
@@ -846,7 +909,8 @@ export function SignUpForm() {
 
     const englishOnlyFields: Array<{ field: string; value: string }> = [
       { field: t('fullName'), value: name },
-      { field: tAuth('email'), value: email },
+      { field: t('primaryGmailLabel'), value: email },
+      { field: t('secondaryEmailLabel'), value: secondaryEmail },
       { field: t('fatherName'), value: fatherName },
       { field: t('motherName'), value: motherName },
       { field: t('spouseName'), value: maritalStatus === 'single' ? '' : spouseName },
@@ -1030,6 +1094,7 @@ export function SignUpForm() {
         name: name.trim(),
         nameBn: cleanedNameBn,
         email,
+        secondaryEmail: secondaryEmailValidation.normalized,
         password,
         fatherName: fatherName.trim(),
         fatherNameBn: cleanedFatherNameBn,
@@ -1067,6 +1132,7 @@ export function SignUpForm() {
         fundName: constitution?.fundName || undefined,
         registrationDetails: {
           nameBn: cleanedNameBn,
+          secondaryEmail: secondaryEmailValidation.normalized,
           fatherName: fatherName.trim(),
           fatherNameBn: cleanedFatherNameBn,
           motherName: motherName.trim(),
@@ -1107,7 +1173,9 @@ export function SignUpForm() {
       }
       setName('');
       setNameBn('');
-      setEmail('');
+      setGmailUsername('');
+      setPrimaryGmailNotice(null);
+      setSecondaryEmail('');
       setPassword('');
       setConfirmPassword('');
       setFatherName('');
@@ -1495,7 +1563,7 @@ export function SignUpForm() {
                     className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
                       containsLatinLetters(nameBn)
                         ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                        : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                        : 'border-slate-300 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
                   {containsLatinLetters(nameBn) && (
@@ -1506,24 +1574,105 @@ export function SignUpForm() {
                 </div>
 
                 <div>
-                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                    {tAuth('email')} <span className="text-red-500">*</span>
+                  <label
+                    htmlFor="signup-primary-gmail"
+                    className="block text-[13px] sm:text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5"
+                  >
+                    {t('primaryGmailLabel')} <span className="text-red-500">*</span>
+                  </label>
+                  <div
+                    dir="ltr"
+                    className={`flex items-stretch rounded-xl border overflow-hidden bg-white dark:bg-slate-950 focus-within:ring-2 transition-colors ${
+                      primaryGmailNotice?.type === 'rejected_domain' ||
+                      primaryGmailNotice?.type === 'bangla' ||
+                      (gmailUsername.trim().length > 0 && !isStrictGmailAddress(email))
+                        ? 'border-rose-400 dark:border-rose-600 focus-within:ring-rose-500/30 focus-within:border-rose-500'
+                        : isStrictGmailAddress(email)
+                          ? 'border-emerald-400 dark:border-emerald-600 focus-within:ring-emerald-600/30 focus-within:border-emerald-600'
+                          : 'border-slate-300 dark:border-slate-700 focus-within:ring-emerald-600/30 focus-within:border-emerald-600'
+                    }`}
+                  >
+                    <input
+                      id="signup-primary-gmail"
+                      type="text"
+                      inputMode="email"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      required
+                      value={gmailUsername}
+                      onChange={(e) => handlePrimaryGmailChange(e.target.value)}
+                      placeholder={t('primaryGmailUsernamePh')}
+                      aria-label={t('primaryGmailLabel')}
+                      className="flex-1 min-w-0 pl-3.5 pr-2 py-2.5 text-sm font-mono bg-transparent text-slate-900 dark:text-white focus:outline-none"
+                    />
+                    <span
+                      className="px-3 py-2.5 text-sm font-mono font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/50 border-l border-slate-200 dark:border-slate-700 select-none flex items-center shrink-0"
+                      aria-hidden="true"
+                    >
+                      {PRIMARY_GMAIL_SUFFIX}
+                    </span>
+                  </div>
+                  {primaryGmailNotice?.type === 'rejected_domain' &&
+                  primaryGmailNotice.rejectedDomain ? (
+                    <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 leading-snug">
+                      {t('errPrimaryGmailOnly', { domain: primaryGmailNotice.rejectedDomain })}
+                    </p>
+                  ) : primaryGmailNotice?.type === 'bangla' ? (
+                    <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 leading-snug">
+                      {t('errEnglishOnlyHint')}
+                    </p>
+                  ) : primaryGmailNotice?.type === 'at_hint' ? (
+                    <p className="mt-1.5 text-xs font-medium text-amber-700 dark:text-amber-300 leading-snug">
+                      {t('errPrimaryGmailAtHint')}
+                    </p>
+                  ) : gmailUsername.trim().length > 0 && !isStrictGmailAddress(email) ? (
+                    <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 leading-snug">
+                      {t('errPrimaryGmailInvalid')}
+                    </p>
+                  ) : (
+                    <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                      {t('primaryGmailHint')}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="signup-secondary-email"
+                    className="block text-[13px] sm:text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5"
+                  >
+                    {t('secondaryEmailLabel')}
                   </label>
                   <input
+                    id="signup-secondary-email"
                     type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={tAuth('emailPlaceholder')}
-                    className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsBanglaScript(email)
-                        ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                        : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                    dir="ltr"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={secondaryEmail}
+                    onChange={(e) => setSecondaryEmail(e.target.value)}
+                    placeholder={t('secondaryEmailPh')}
+                    className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                      secondaryEmail.trim().length > 0 && !secondaryEmailValidation.valid
+                        ? 'border-rose-400 dark:border-rose-600 focus:ring-rose-500/30 focus:border-rose-500'
+                        : secondaryEmail.trim().length > 0 && secondaryEmailValidation.valid
+                          ? 'border-emerald-400 dark:border-emerald-600 focus:ring-emerald-600/30 focus:border-emerald-600'
+                          : 'border-slate-300 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
-                  {containsBanglaScript(email) && (
-                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                      {t('errEnglishOnlyHint')}
+                  {secondaryEmail.trim().length > 0 && !secondaryEmailValidation.valid ? (
+                    <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 leading-snug">
+                      {secondaryEmailValidation.reason === 'same_as_primary'
+                        ? t('errSecondaryEmailSameAsPrimary')
+                        : secondaryEmailValidation.reason === 'bangla'
+                          ? t('errEnglishOnlyHint')
+                          : t('errSecondaryEmailInvalid')}
+                    </p>
+                  ) : (
+                    <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                      {t('secondaryEmailHint')}
                     </p>
                   )}
                 </div>
@@ -1542,11 +1691,11 @@ export function SignUpForm() {
                         ? 'border-rose-400 dark:border-rose-700 focus-within:ring-rose-500/30 focus-within:border-rose-500'
                         : mobileCheckState?.status === 'listed'
                           ? 'border-emerald-400 dark:border-emerald-700 focus-within:ring-emerald-600/30 focus-within:border-emerald-600'
-                          : 'border-slate-200 dark:border-slate-700 focus-within:ring-emerald-600/30 focus-within:border-emerald-600'
+                          : 'border-slate-300 dark:border-slate-700 focus-within:ring-emerald-600/30 focus-within:border-emerald-600'
                     }`}
                   >
                     <span
-                      className="px-3.5 py-2.5 text-sm font-mono font-semibold text-slate-600 dark:text-slate-300 bg-slate-100/90 dark:bg-slate-800/80 border-r border-slate-200 dark:border-slate-700 select-none flex items-center shrink-0"
+                      className="px-3.5 py-2.5 text-sm font-mono font-semibold text-slate-700 dark:text-slate-200 bg-slate-100/95 dark:bg-slate-800/85 border-r border-slate-300 dark:border-slate-700 select-none flex items-center shrink-0"
                       aria-hidden="true"
                     >
                       +88
@@ -1576,8 +1725,8 @@ export function SignUpForm() {
                               mobile.length === 11 &&
                               mobile.startsWith('01') &&
                               mobileCheckState?.status !== 'invalid'
-                                ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
-                                : 'text-slate-400 dark:text-slate-500'
+                                ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                                : 'text-slate-600 dark:text-slate-400'
                             }`}
                           >
                             {mobile.length}/11

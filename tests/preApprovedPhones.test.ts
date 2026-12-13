@@ -345,7 +345,7 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     const preApprovedRes = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildPayload('listed-applicant@example.com', '+880 1779-341835')),
+      body: JSON.stringify(buildPayload('listed-applicant@gmail.com', '+880 1779-341835')),
     });
     expect(preApprovedRes.status).toBe(201);
     const preApprovedBody = await preApprovedRes.json();
@@ -359,7 +359,7 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     const unlistedRes = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildPayload('unlisted-applicant@example.com', '01811223344')),
+      body: JSON.stringify(buildPayload('unlisted-applicant@gmail.com', '01811223344')),
     });
     expect(unlistedRes.status).toBe(201);
     const unlistedBody = await unlistedRes.json();
@@ -372,20 +372,20 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     const invalidMobileRes = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildPayload('invalid-phone@example.com', '02123456789')),
+      body: JSON.stringify(buildPayload('invalid-phone@gmail.com', '02123456789')),
     });
     expect(invalidMobileRes.status).toBe(400);
 
     const shortMobileRes = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildPayload('short-phone@example.com', '017514794')),
+      body: JSON.stringify(buildPayload('short-phone@gmail.com', '017514794')),
     });
     expect(shortMobileRes.status).toBe(400);
 
     // Confirm vault state has valid encrypted OTP on listed registrant and correct audit actions
     const stateAfter = await loadVaultState({ bypassCache: true });
-    const listedStored = stateAfter.users.find((u) => u.email === 'listed-applicant@example.com');
+    const listedStored = stateAfter.users.find((u) => u.email === 'listed-applicant@gmail.com');
     expect(listedStored?.status).toBe('pending_activation');
     expect(decryptActivationOtpForEmailDelivery(listedStored!)).toMatch(/^\d{6}$/);
     expect(

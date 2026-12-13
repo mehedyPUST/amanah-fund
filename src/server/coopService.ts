@@ -2321,6 +2321,9 @@ export function extractPreviousProfileValues(
   if (requestedChanges.name !== undefined) prev.name = member.name || '';
   if (requestedChanges.nameBn !== undefined) prev.nameBn = regDetails?.nameBn || '';
   if (requestedChanges.email !== undefined) prev.email = member.email || '';
+  if (requestedChanges.secondaryEmail !== undefined) {
+    prev.secondaryEmail = regDetails?.secondaryEmail || '';
+  }
   if (requestedChanges.fatherName !== undefined) prev.fatherName = regDetails?.fatherName || '';
   if (requestedChanges.fatherNameBn !== undefined) prev.fatherNameBn = regDetails?.fatherNameBn || '';
   if (requestedChanges.motherName !== undefined) prev.motherName = regDetails?.motherName || '';

@@ -68,6 +68,7 @@ import {
   isBdAddressComplete,
 } from '../utils/bdLocations.ts';
 import { formatDateTime, isPdfFileUrl } from '../utils/format.ts';
+import { validateOptionalSecondaryEmail } from '../utils/emailValidation.ts';
 import {
   containsBanglaScript,
   containsLatinLetters,
@@ -233,6 +234,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
   const [name, setName] = useState(user.name);
   const [nameBn, setNameBn] = useState('');
   const [email, setEmail] = useState(user.email);
+  const [secondaryEmail, setSecondaryEmail] = useState(user.registrationDetails?.secondaryEmail || '');
   const [mobile, setMobile] = useState('');
   const [fatherName, setFatherName] = useState('');
   const [fatherNameBn, setFatherNameBn] = useState('');
@@ -410,6 +412,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     setName(loaded.name || '');
     setNameBn(reg?.nameBn || '');
     setEmail(loaded.email || '');
+    setSecondaryEmail(reg?.secondaryEmail || '');
     setMobile(reg?.mobile || '');
     setFatherName(reg?.fatherName || '');
     setFatherNameBn(reg?.fatherNameBn || '');
@@ -951,9 +954,22 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       return;
     }
 
+    const secondaryEmailCheck = validateOptionalSecondaryEmail(secondaryEmail, email);
+    if (!secondaryEmailCheck.valid) {
+      setCredError(
+        secondaryEmailCheck.reason === 'same_as_primary'
+          ? t('errSecondaryEmailSameAsPrimary')
+          : secondaryEmailCheck.reason === 'bangla'
+            ? tSignUp('errEnglishOnlyField', { field: t('labelSecondaryEmail') })
+            : t('errSecondaryEmailInvalid')
+      );
+      return;
+    }
+
     const englishOnlyFields: Array<{ field: string; value: string }> = [
       { field: tSignUp('fullName'), value: name },
-      { field: tAuth('email'), value: email },
+      { field: t('labelEmail'), value: email },
+      { field: t('labelSecondaryEmail'), value: secondaryEmail },
       { field: tSignUp('fatherName'), value: fatherName },
       { field: tSignUp('motherName'), value: motherName },
       { field: tSignUp('spouseName'), value: maritalStatus === 'single' ? '' : spouseName },
@@ -1126,6 +1142,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       name: name.trim(),
       nameBn: nameBn.trim(),
       email: email.trim(),
+      secondaryEmail: secondaryEmailCheck.normalized ?? '',
       fatherName: fatherName.trim(),
       fatherNameBn: fatherNameBn.trim(),
       motherName: motherName.trim(),
@@ -1179,6 +1196,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     if ((payload.nameBn || '') !== (savedReg?.nameBn || '').trim()) changedFields.add('nameBn');
     if ((payload.email || '').toLowerCase() !== (profile.email || '').trim().toLowerCase()) {
       changedFields.add('email');
+    }
+    if (
+      (payload.secondaryEmail || '').toLowerCase() !==
+      (savedReg?.secondaryEmail || '').trim().toLowerCase()
+    ) {
+      changedFields.add('secondaryEmail');
     }
     if ((payload.fatherName || '') !== (savedReg?.fatherName || '').trim()) {
       changedFields.add('fatherName');
@@ -1280,6 +1303,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
     const previewRegistrationDetails: UserRegistrationDetails = {
       nameBn: payload.nameBn || undefined,
+      secondaryEmail: payload.secondaryEmail || undefined,
       fatherName: payload.fatherName || undefined,
       fatherNameBn: payload.fatherNameBn || undefined,
       motherName: payload.motherName || undefined,
@@ -1970,7 +1994,21 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       </dd>
                     </div>
                     <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                      <dt className="text-slate-500 dark:text-slate-400">{t('fieldEncryptedMobile')}</dt>
+                      <dt className="text-slate-600 dark:text-slate-400">{t('fieldPrimaryEmail')}</dt>
+                      <dd className="font-mono text-slate-900 dark:text-white text-right break-all">
+                        {profile.email}
+                      </dd>
+                    </div>
+                    {reg?.secondaryEmail && (
+                      <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                        <dt className="text-slate-600 dark:text-slate-400">{t('fieldSecondaryEmail')}</dt>
+                        <dd className="font-mono text-slate-900 dark:text-white text-right break-all">
+                          {reg.secondaryEmail}
+                        </dd>
+                      </div>
+                    )}
+                    <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                      <dt className="text-slate-600 dark:text-slate-400">{t('fieldEncryptedMobile')}</dt>
                       <dd className="font-mono text-slate-900 dark:text-white text-right">
                         {reg?.mobile || profile.phoneMasked || t('notSet')}
                       </dd>
@@ -2530,13 +2568,14 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <div>
                           <label
                             htmlFor="profile-email"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-800 dark:text-slate-200 mb-1"
                           >
-                            {tAuth('email')} <span className="text-red-500">*</span>
+                            {t('labelEmail')} <span className="text-red-500">*</span>
                           </label>
                           <input
                             id="profile-email"
                             type="email"
+                            dir="ltr"
                             required
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
@@ -2544,9 +2583,35 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
                               containsBanglaScript(email)
                                 ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                                : 'border-slate-300 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                             }`}
                           />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="profile-secondary-email"
+                            className="block text-[13px] sm:text-sm font-medium text-slate-800 dark:text-slate-200 mb-1"
+                          >
+                            {t('labelSecondaryEmail')}
+                          </label>
+                          <input
+                            id="profile-secondary-email"
+                            type="email"
+                            dir="ltr"
+                            value={secondaryEmail}
+                            onChange={(e) => setSecondaryEmail(e.target.value)}
+                            placeholder={t('placeholderSecondaryEmail')}
+                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                              secondaryEmail.trim() &&
+                              !validateOptionalSecondaryEmail(secondaryEmail, email).valid
+                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                                : 'border-slate-300 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                            }`}
+                          />
+                          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                            {t('secondaryEmailHint')}
+                          </p>
                         </div>
 
                         <div>

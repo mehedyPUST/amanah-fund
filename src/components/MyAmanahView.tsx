@@ -416,7 +416,7 @@ export function MyAmanahView({
                           ? t('reasonActive')
                           : t('reasonDefault')}
                   </div>
-                  <p className="text-amber-800 dark:text-amber-300 leading-relaxed text-justify">
+                  <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
                     {eligibility.reasons[0]}
                   </p>
                 </div>

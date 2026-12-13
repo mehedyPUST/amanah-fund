@@ -333,6 +333,7 @@ export interface RegisterMemberPayload {
   name: string;
   nameBn?: string;
   email: string;
+  secondaryEmail?: string;
   password: string;
   fatherName: string;
   fatherNameBn?: string;
@@ -880,6 +881,7 @@ export const api = {
   createMember: (payload: {
     name: string;
     email: string;
+    secondaryEmail?: string;
     password: string;
     role: UserRole;
     status: UserStatus;
@@ -902,6 +904,7 @@ export const api = {
       status?: UserStatus;
       name?: string;
       email?: string;
+      secondaryEmail?: string;
       password?: string;
       mobile?: string;
       occupation?: string;

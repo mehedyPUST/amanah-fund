@@ -328,7 +328,7 @@ export function ContributionGoalTracker({
               )}
             </div>
 
-            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed text-justify">
+            <p className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
               {currentMonthSummary.state === 'paid' &&
                 t('verifiedStatusDesc', {
                   paid: formatMoney(currentMonthSummary.approvedAmount, ccy),

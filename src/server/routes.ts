@@ -47,6 +47,12 @@ import type {
   UserStatus,
 } from '../types/coop.ts';
 import { formatBdAddress } from '../utils/bdLocations.ts';
+import {
+  isStrictGmailAddress,
+  isValidEmailSyntax,
+  normalizeEmail,
+  validateOptionalSecondaryEmail,
+} from '../utils/emailValidation.ts';
 import { containsBanglaScript, isValidBanglaName } from '../utils/inputLanguage.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
 import { validateStrongPassword } from '../utils/passwordStrength.ts';
@@ -1019,7 +1025,8 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
   try {
     const name = String(req.body?.name || '').trim();
     const nameBn = String(req.body?.nameBn || '').trim() || undefined;
-    const email = String(req.body?.email || '').trim().toLowerCase();
+    const email = normalizeEmail(req.body?.email);
+    const rawSecondaryEmail = req.body?.secondaryEmail;
     const password = String(req.body?.password || '');
     const fatherName = String(req.body?.fatherName || '').trim();
     const fatherNameBn = String(req.body?.fatherNameBn || '').trim() || undefined;
@@ -1157,6 +1164,28 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       return;
     }
 
+    if (!isStrictGmailAddress(email)) {
+      res.status(400).json({
+        error:
+          'Primary Email must be a valid @gmail.com address. Use Secondary Email (Optional) for other email providers.',
+      });
+      return;
+    }
+
+    const secondaryEmailCheck = validateOptionalSecondaryEmail(rawSecondaryEmail, email);
+    if (!secondaryEmailCheck.valid) {
+      res.status(400).json({
+        error:
+          secondaryEmailCheck.reason === 'bangla'
+            ? 'Secondary Email must be entered in English only.'
+            : secondaryEmailCheck.reason === 'same_as_primary'
+              ? 'Secondary Email must be different from your Primary Gmail address.'
+              : 'Please provide a valid Secondary Email address.',
+      });
+      return;
+    }
+    const secondaryEmail = secondaryEmailCheck.normalized;
+
     if (!nidFrontUrl || !nidBackUrl) {
       res.status(400).json({
         error: 'Both front and back scans of your National ID (NID) (max 2 MB each) are required.',
@@ -1180,6 +1209,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     const englishOnlyChecks: Array<{ label: string; value?: string }> = [
       { label: 'Full Name (English)', value: name },
       { label: 'Email', value: email },
+      { label: 'Secondary Email', value: secondaryEmail },
       { label: "Father's Name (English)", value: fatherName },
       { label: "Mother's Name (English)", value: motherName },
       { label: 'Spouse Name (English)', value: spouseName },
@@ -1252,6 +1282,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       spouseNameBn,
       dateOfBirth,
       referenceMemberName,
+      ...(secondaryEmail ? { secondaryEmail } : {}),
       mobile: canonicalMobile,
       occupation,
       companyOrganization,
@@ -1364,7 +1395,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
             recipientName: admin.name,
             recipientUserId: admin.id,
             subject: `New Member Signup Pending Approval: ${name} (${createdUser.memberCode})`,
-            body: `${name} (${email}, Mobile: ${canonicalMobile}, Ref: ${referenceMemberName}) submitted a cooperative membership application (${createdUser.memberCode}). Inspect their registration details and approve in Admin & Reports before they can sign in.`,
+            body: `${name} (${email}${secondaryEmail ? `, Secondary Email: ${secondaryEmail}` : ''}, Mobile: ${canonicalMobile}, Ref: ${referenceMemberName}) submitted a cooperative membership application (${createdUser.memberCode}). Inspect their registration details and approve in Admin & Reports before they can sign in.`,
             relatedId: createdUser.id,
           });
         });
@@ -2133,7 +2164,9 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
     const hasNameBn = req.body?.nameBn !== undefined;
     const nameBn = hasNameBn ? String(req.body.nameBn || '').trim() : undefined;
     const email =
-      req.body?.email !== undefined ? String(req.body.email).trim().toLowerCase() : undefined;
+      req.body?.email !== undefined ? normalizeEmail(req.body.email) : undefined;
+    const hasSecondaryEmail = req.body?.secondaryEmail !== undefined;
+    const rawSecondaryEmail = hasSecondaryEmail ? req.body.secondaryEmail : undefined;
     const hasFatherName = req.body?.fatherName !== undefined;
     const fatherName = hasFatherName ? String(req.body.fatherName || '').trim() : undefined;
     const hasFatherNameBn = req.body?.fatherNameBn !== undefined;
@@ -2236,9 +2269,29 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
       return;
     }
 
-    if (email !== undefined && (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    if (email !== undefined && !isValidEmailSyntax(email)) {
       res.status(400).json({ error: 'Please provide a valid email address.' });
       return;
+    }
+
+    let secondaryEmail: string | undefined;
+    if (hasSecondaryEmail) {
+      const secondaryCheck = validateOptionalSecondaryEmail(
+        rawSecondaryEmail,
+        email !== undefined ? email : viewer.email
+      );
+      if (!secondaryCheck.valid) {
+        res.status(400).json({
+          error:
+            secondaryCheck.reason === 'bangla'
+              ? 'Secondary Email must be entered in English only.'
+              : secondaryCheck.reason === 'same_as_primary'
+                ? 'Secondary Email must be different from your Primary Email address.'
+                : 'Please provide a valid Secondary Email address.',
+        });
+        return;
+      }
+      secondaryEmail = secondaryCheck.normalized;
     }
 
     if (maritalStatus === 'married' && !spouseName) {
@@ -2263,6 +2316,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
     const englishOnlyChecks: Array<{ label: string; value?: string }> = [
       { label: 'Full Name (English)', value: name },
       { label: 'Email', value: email },
+      { label: 'Secondary Email', value: secondaryEmail },
       { label: "Father's Name (English)", value: fatherName },
       { label: "Mother's Name (English)", value: motherName },
       { label: 'Spouse Name (English)', value: spouseName },
@@ -2366,6 +2420,9 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
         }
         if (email && email !== target.email.toLowerCase()) {
           requestedChanges.email = email;
+        }
+        if (hasSecondaryEmail && normStr(secondaryEmail) !== normStr(regDetails?.secondaryEmail)) {
+          requestedChanges.secondaryEmail = secondaryEmail || '';
         }
         if (mobile !== normStr(regDetails?.mobile)) {
           requestedChanges.mobile = mobile;
@@ -2666,6 +2723,9 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
         referenceMemberName: hasReference
           ? referenceMemberName || existingDetails.referenceMemberName
           : existingDetails.referenceMemberName,
+        secondaryEmail: hasSecondaryEmail
+          ? secondaryEmail || undefined
+          : existingDetails.secondaryEmail,
         mobile,
         occupation: occupation !== undefined ? occupation : existingDetails.occupation,
         companyOrganization:
@@ -2899,6 +2959,10 @@ apiRouter.patch(
               ch.referenceMemberName !== undefined
                 ? ch.referenceMemberName || existingDetails.referenceMemberName
                 : existingDetails.referenceMemberName,
+            secondaryEmail:
+              ch.secondaryEmail !== undefined
+                ? ch.secondaryEmail || undefined
+                : existingDetails.secondaryEmail,
             mobile: ch.mobile ?? existingDetails.mobile,
             occupation: ch.occupation !== undefined ? ch.occupation : existingDetails.occupation,
             companyOrganization:
@@ -6468,7 +6532,9 @@ apiRouter.post(
     try {
       const viewer = req.authUser!;
       const name = String(req.body?.name || '').trim();
-      const email = String(req.body?.email || '').trim().toLowerCase();
+      const email = normalizeEmail(req.body?.email);
+      const hasSecondaryEmail = req.body?.secondaryEmail !== undefined;
+      const rawSecondaryEmail = req.body?.secondaryEmail;
       const password = String(req.body?.password || '');
       const role = (['admin', 'manager', 'member'].includes(String(req.body?.role))
         ? req.body.role
@@ -6493,22 +6559,34 @@ apiRouter.post(
         res.status(400).json({ error: 'Full name is required (at least 2 characters).' });
         return;
       }
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (!isValidEmailSyntax(email)) {
         res.status(400).json({ error: 'A valid email address is required.' });
         return;
       }
+      const secondaryCheck = validateOptionalSecondaryEmail(rawSecondaryEmail, email);
+      if (hasSecondaryEmail && !secondaryCheck.valid) {
+        res.status(400).json({
+          error:
+            secondaryCheck.reason === 'same_as_primary'
+              ? 'Secondary Email must be different from Primary Email.'
+              : 'Please provide a valid Secondary Email address.',
+        });
+        return;
+      }
+      const secondaryEmail = secondaryCheck.normalized;
       if (password.length < 6) {
         res.status(400).json({ error: 'Password must be at least 6 characters.' });
         return;
       }
 
       const hasDetails = Boolean(
-        mobile || occupation || companyOrganization || presentAddress || permanentAddress || nid || dateOfBirth
+        secondaryEmail || mobile || occupation || companyOrganization || presentAddress || permanentAddress || nid || dateOfBirth
       );
       const regDetails: UserRegistrationDetails | undefined = hasDetails
         ? {
             dateOfBirth: dateOfBirth || '',
             referenceMemberName: viewer.name,
+            ...(secondaryEmail ? { secondaryEmail } : {}),
             mobile: mobile || '',
             occupation: occupation || '',
             companyOrganization: companyOrganization || '',
@@ -6593,7 +6671,9 @@ apiRouter.patch(
       const status = req.body?.status as UserStatus | undefined;
       const name = req.body?.name !== undefined ? String(req.body.name).trim() : undefined;
       const email =
-        req.body?.email !== undefined ? String(req.body.email).trim().toLowerCase() : undefined;
+        req.body?.email !== undefined ? normalizeEmail(req.body.email) : undefined;
+      const hasSecondaryEmail = req.body?.secondaryEmail !== undefined;
+      const rawSecondaryEmail = hasSecondaryEmail ? req.body.secondaryEmail : undefined;
       const newPassword =
         req.body?.password !== undefined ? String(req.body.password) : undefined;
       const mobile = req.body?.mobile !== undefined ? String(req.body.mobile).trim() : undefined;
@@ -6622,9 +6702,16 @@ apiRouter.patch(
         res.status(400).json({ error: 'Full name must be at least 2 characters.' });
         return;
       }
-      if (email !== undefined && (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+      if (email !== undefined && !isValidEmailSyntax(email)) {
         res.status(400).json({ error: 'Please provide a valid email address.' });
         return;
+      }
+      if (hasSecondaryEmail) {
+        const preCheck = validateOptionalSecondaryEmail(rawSecondaryEmail, email || '');
+        if (!preCheck.valid && preCheck.reason !== 'same_as_primary') {
+          res.status(400).json({ error: 'Please provide a valid Secondary Email address.' });
+          return;
+        }
       }
       if (newPassword !== undefined && newPassword.length > 0 && newPassword.length < 6) {
         res.status(400).json({ error: 'New password must be at least 6 characters.' });
@@ -6644,6 +6731,14 @@ apiRouter.patch(
         const prevStatus = user.status;
         const prevRole = user.role;
         const changes: Record<string, { from: unknown; to: unknown }> = {};
+
+        const targetPrimaryEmail = email || user.email.toLowerCase();
+        const secondaryCheck = hasSecondaryEmail
+          ? validateOptionalSecondaryEmail(rawSecondaryEmail, targetPrimaryEmail)
+          : null;
+        if (secondaryCheck && !secondaryCheck.valid) {
+          throw new Error('INVALID_SECONDARY_EMAIL');
+        }
 
         if (email && email !== user.email.toLowerCase()) {
           if (draft.users.some((u) => u.id !== id && u.email.toLowerCase() === email)) {
@@ -6675,6 +6770,7 @@ apiRouter.patch(
         }
 
         if (
+          hasSecondaryEmail ||
           mobile !== undefined ||
           occupation !== undefined ||
           companyOrganization !== undefined ||
@@ -6699,6 +6795,16 @@ apiRouter.patch(
               );
             } catch {
               // ignore corrupted envelope
+            }
+          }
+          if (hasSecondaryEmail) {
+            const nextSecondary = secondaryCheck?.normalized;
+            if ((nextSecondary || '') !== (details.secondaryEmail || '')) {
+              changes.secondaryEmail = {
+                from: details.secondaryEmail || '',
+                to: nextSecondary || '',
+              };
+              details.secondaryEmail = nextSecondary;
             }
           }
           if (mobile !== undefined && mobile !== details.mobile) {
@@ -6830,6 +6936,10 @@ apiRouter.patch(
         emailReason,
       });
     } catch (err) {
+      if (err instanceof Error && err.message === 'INVALID_SECONDARY_EMAIL') {
+        res.status(400).json({ error: 'Secondary Email must be valid and different from Primary Email.' });
+        return;
+      }
       if (err instanceof Error && err.message === 'EMAIL_IN_USE') {
         res.status(409).json({ error: 'Another user account already uses that email address.' });
         return;

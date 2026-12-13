@@ -769,11 +769,22 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                       </div>
 
                       <div>
-                        <dt className="text-slate-500 dark:text-slate-400">{t('mobileNumber')}</dt>
+                        <dt className="text-slate-600 dark:text-slate-400">{t('mobileNumber')}</dt>
                         <dd className="mt-1 font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                           {reg.mobile}
                         </dd>
                       </div>
+
+                      {reg.secondaryEmail && (
+                        <div>
+                          <dt className="text-slate-600 dark:text-slate-400">
+                            {t('secondaryEmail')}
+                          </dt>
+                          <dd className="mt-1 font-mono font-semibold text-slate-900 dark:text-white break-all">
+                            {reg.secondaryEmail}
+                          </dd>
+                        </div>
+                      )}
 
                       <div>
                         <dt className="text-slate-500 dark:text-slate-400">{t('dob')}</dt>

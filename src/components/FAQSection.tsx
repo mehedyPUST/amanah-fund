@@ -295,7 +295,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
           >
             {tFaq('heading')}
           </HeadingTag>
-          <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+          <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-relaxed">
             {tFaq('subheading')}
           </p>
         </div>
@@ -315,7 +315,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
             type="button"
             onClick={toggleExpandAll}
             disabled={loading || filteredItems.length === 0}
-            className="px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 hover:bg-slate-50 dark:hover:bg-slate-800 text-[13px] font-medium text-slate-700 dark:text-slate-300 shadow-2xs transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white/95 dark:bg-slate-950/75 hover:bg-slate-50 dark:hover:bg-slate-800 text-[13px] font-medium text-slate-800 dark:text-slate-100 shadow-2xs transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
           >
             {allVisibleExpanded ? tFaq('collapseAll') : tFaq('expandAll')}
           </button>
@@ -667,7 +667,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                       className="overflow-hidden"
                     >
                       <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 dark:border-slate-800/80">
-                        <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed text-justify whitespace-pre-line">
+                        <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
                           {item.answer}
                         </p>
                       </div>

@@ -516,10 +516,16 @@ export async function downloadMembershipApplicationPdf(
   y = drawKeyValueRow(
     margin,
     detailsGridW,
-    [
-      { label: 'Email Address', value: email, mono: true },
-      { label: 'Mobile Number', value: reg.mobile, mono: true },
-    ],
+    reg.secondaryEmail
+      ? [
+          { label: 'Primary Email', value: email, mono: true },
+          { label: 'Secondary Email (Optional)', value: reg.secondaryEmail, mono: true },
+          { label: 'Mobile Number', value: reg.mobile, mono: true },
+        ]
+      : [
+          { label: 'Primary Email', value: email, mono: true },
+          { label: 'Mobile Number', value: reg.mobile, mono: true },
+        ],
     y
   );
   y = drawKeyValueRow(

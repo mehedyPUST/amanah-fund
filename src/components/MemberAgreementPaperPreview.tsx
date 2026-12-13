@@ -341,13 +341,25 @@ export function MemberAgreementPaperPreview({
                   />
                 )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2">
+              <div
+                className={`grid grid-cols-1 ${
+                  reg.secondaryEmail ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                }`}
+              >
                 <PaperCell
-                  label="Email Address"
+                  label="Primary Email"
                   value={email}
                   mono
                   changed={isChanged('email')}
                 />
+                {reg.secondaryEmail && (
+                  <PaperCell
+                    label="Secondary Email (Optional)"
+                    value={reg.secondaryEmail}
+                    mono
+                    changed={isChanged('secondaryEmail')}
+                  />
+                )}
                 <PaperCell
                   label="Mobile Number"
                   value={reg.mobile || '—'}

@@ -181,7 +181,8 @@ export function nomineeInfoToDraft(
 const PROFILE_FIELD_LABELS: Record<string, string> = {
   name: 'Full Name (English)',
   nameBn: 'Full Name (Bangla)',
-  email: 'Email Address',
+  email: 'Primary Email Address',
+  secondaryEmail: 'Secondary Email (Optional)',
   mobile: 'Mobile Number',
   fatherName: "Father's Name (English)",
   fatherNameBn: "Father's Name (Bangla)",
@@ -319,7 +320,12 @@ export function formatProfileChangeEntries(
     }
 
     const text = String(raw).trim();
-    if (!text) continue;
+    if (!text) {
+      if (key === 'secondaryEmail') {
+        entries.push({ key, label, value: 'Cleared' });
+      }
+      continue;
+    }
     entries.push({ key, label, value: text });
   }
 

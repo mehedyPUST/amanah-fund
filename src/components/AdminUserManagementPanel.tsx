@@ -129,6 +129,7 @@ export function AdminUserManagementPanel({
   const [createForm, setCreateForm] = useState({
     name: '',
     email: '',
+    secondaryEmail: '',
     password: '',
     role: 'member' as UserRole,
     status: 'active' as UserStatus,
@@ -145,6 +146,7 @@ export function AdminUserManagementPanel({
   const [editForm, setEditForm] = useState({
     name: '',
     email: '',
+    secondaryEmail: '',
     role: 'member' as UserRole,
     status: 'active' as UserStatus,
     mobile: '',
@@ -187,6 +189,7 @@ export function AdminUserManagementPanel({
     setEditForm({
       name: member.name,
       email: member.email,
+      secondaryEmail: member.registrationDetails?.secondaryEmail || '',
       role: member.role,
       status: member.status,
       mobile: member.registrationDetails?.mobile || '',
@@ -551,6 +554,7 @@ export function AdminUserManagementPanel({
           const res = await api.createMember({
             name: createdName,
             email: createdEmail,
+            secondaryEmail: createForm.secondaryEmail.trim() || undefined,
             password: createForm.password,
             role: createdRole,
             status: createForm.status,
@@ -565,6 +569,7 @@ export function AdminUserManagementPanel({
           setCreateForm({
             name: '',
             email: '',
+            secondaryEmail: '',
             password: '',
             role: 'member',
             status: 'active',
@@ -627,6 +632,7 @@ export function AdminUserManagementPanel({
           const res = await api.updateMember(targetMember.id, {
             name: trimmedName,
             email: trimmedEmail,
+            secondaryEmail: editForm.secondaryEmail.trim(),
             role: editForm.role,
             status: editForm.status,
             mobile: editForm.mobile.trim(),
@@ -1324,9 +1330,25 @@ export function AdminUserManagementPanel({
                   </label>
                   <input
                     type="email"
+                    dir="ltr"
                     required
                     value={createForm.email}
                     onChange={(e) => setCreateForm((p) => ({ ...p, email: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('secondaryEmailLabel')}
+                  </label>
+                  <input
+                    type="email"
+                    dir="ltr"
+                    value={createForm.secondaryEmail}
+                    onChange={(e) =>
+                      setCreateForm((p) => ({ ...p, secondaryEmail: e.target.value }))
+                    }
+                    placeholder={t('secondaryEmailPlaceholder')}
                     className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                   />
                 </div>
@@ -1512,9 +1534,23 @@ export function AdminUserManagementPanel({
                   </label>
                   <input
                     type="email"
+                    dir="ltr"
                     required
                     value={editForm.email}
                     onChange={(e) => setEditForm((p) => ({ ...p, email: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('secondaryEmailLabel')}
+                  </label>
+                  <input
+                    type="email"
+                    dir="ltr"
+                    value={editForm.secondaryEmail}
+                    onChange={(e) => setEditForm((p) => ({ ...p, secondaryEmail: e.target.value }))}
+                    placeholder={t('secondaryEmailPlaceholder')}
                     className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 </div>

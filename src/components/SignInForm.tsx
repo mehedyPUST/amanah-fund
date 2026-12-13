@@ -324,28 +324,28 @@ export function SignInForm() {
                 ? tAuth('signInPage.headingActivation')
                 : tAuth('signInPage.heading')}
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed text-justify max-w-lg">
+            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-lg">
               {activationChallenge
                 ? tAuth('signInPage.subtitleActivation')
                 : tAuth('signInPage.subtitle')}
             </p>
           </div>
 
-          <dl className="divide-y divide-slate-200/75 dark:divide-slate-800 border-t border-b border-slate-200/75 dark:border-slate-800 text-[13px]">
+          <dl className="divide-y divide-slate-200/80 dark:divide-slate-800 border-t border-b border-slate-200/80 dark:border-slate-800 text-[13px]">
             <div className="py-3 flex items-center justify-between gap-4">
-              <dt className="text-slate-500 dark:text-slate-400">{tAuth('signInPage.sessionSecurity')}</dt>
+              <dt className="text-slate-600 dark:text-slate-300">{tAuth('signInPage.sessionSecurity')}</dt>
               <dd className="font-mono font-medium text-slate-900 dark:text-slate-100">
                 {tAuth('signInPage.sessionSecurityVal')}
               </dd>
             </div>
             <div className="py-3 flex items-center justify-between gap-4">
-              <dt className="text-slate-500 dark:text-slate-400">{tAuth('signInPage.fieldCustody')}</dt>
+              <dt className="text-slate-600 dark:text-slate-300">{tAuth('signInPage.fieldCustody')}</dt>
               <dd className="font-mono font-medium text-slate-900 dark:text-slate-100">
                 {tAuth('signInPage.fieldCustodyVal')}
               </dd>
             </div>
             <div className="py-3 flex items-center justify-between gap-4">
-              <dt className="text-slate-500 dark:text-slate-400">{tAuth('signInPage.eligibilityGate')}</dt>
+              <dt className="text-slate-600 dark:text-slate-300">{tAuth('signInPage.eligibilityGate')}</dt>
               <dd className="font-medium text-emerald-700 dark:text-emerald-400">
                 {activationChallenge
                   ? tAuth('signInPage.eligibilityGateActivationVal')
@@ -417,7 +417,7 @@ export function SignInForm() {
                     value={activationMemberId}
                     onChange={(e) => setActivationMemberId(e.target.value.toUpperCase())}
                     placeholder="AC002"
-                    className="w-full px-3.5 py-2.5 text-sm font-mono uppercase tracking-wider text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
+                    className="w-full px-3.5 py-2.5 text-sm font-mono uppercase tracking-wider text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
                   />
                 </div>
 
@@ -441,7 +441,7 @@ export function SignInForm() {
                       setActivationOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
                     }
                     placeholder={tAuth('activation.otpPlaceholder')}
-                    className="w-full px-3.5 py-2.5 text-base font-mono tabular-nums tracking-[0.28em] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
+                    className="w-full px-3.5 py-2.5 text-base font-mono tabular-nums tracking-[0.28em] text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
                   />
                 </div>
 
@@ -474,9 +474,9 @@ export function SignInForm() {
                 </button>
               </form>
 
-              <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex items-start gap-2.5 text-[13px] text-slate-600 dark:text-slate-400">
-                <Mail className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
-                <p className="leading-relaxed text-justify">{tAuth('activation.phoneHelp')}</p>
+              <div className="p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/45 flex items-start gap-2.5 text-[13px] text-slate-700 dark:text-slate-300">
+                <Mail className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="leading-relaxed">{tAuth('activation.phoneHelp')}</p>
               </div>
             </div>
           ) : hasRegisteredPinAccount && !usePasswordMode ? (
@@ -497,7 +497,7 @@ export function SignInForm() {
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                   {tAuth('signInPage.credentialsTitle')}
                 </h2>
-                <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                <p className="text-[13px] text-slate-600 dark:text-slate-300">
                   {tAuth('signInPage.credentialsSub')}
                 </p>
               </div>
@@ -564,7 +564,7 @@ export function SignInForm() {
                       if (error) setError(null);
                     }}
                     placeholder={tAuth('emailPlaceholder')}
-                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
+                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
                   />
                 </div>
 
@@ -597,7 +597,7 @@ export function SignInForm() {
                         if (error) setError(null);
                       }}
                       placeholder={tAuth('passwordPlaceholder')}
-                      className="w-full pl-3.5 pr-11 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
+                      className="w-full pl-3.5 pr-11 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
                     />
                     <button
                       type="button"
@@ -607,7 +607,7 @@ export function SignInForm() {
                           ? tAuth('mobileGate.hidePassword')
                           : tAuth('mobileGate.showPassword')
                       }
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -644,7 +644,7 @@ export function SignInForm() {
             </div>
           )}
 
-          <div className="pt-4 border-t border-slate-200/75 dark:border-slate-800 text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 text-[13px] text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
             <span>{tAuth('signInPage.applyPrompt')}</span>
             <Link
               href="/signup"

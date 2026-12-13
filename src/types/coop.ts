@@ -155,6 +155,7 @@ export interface UserRegistrationDetails {
   spouseNameBn?: string;
   dateOfBirth: string;
   referenceMemberName: string;
+  secondaryEmail?: string;
   mobile: string;
   occupation: string;
   companyOrganization: string;
@@ -650,6 +651,7 @@ export interface ProfileChangePayload {
   name?: string;
   nameBn?: string;
   email?: string;
+  secondaryEmail?: string;
   fatherName?: string;
   fatherNameBn?: string;
   motherName?: string;

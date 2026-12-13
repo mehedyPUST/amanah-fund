@@ -82,7 +82,7 @@ export function Hero({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-stretch">
           <div className="lg:col-span-7 flex flex-col justify-between gap-5 sm:gap-6 py-0.5 sm:py-1">
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-500 dark:text-slate-400 font-medium animate__animated animate__fadeInDown animate__faster">
+              <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-600 dark:text-slate-300 font-medium animate__animated animate__fadeInDown animate__faster">
                 <span className="font-semibold text-emerald-700 dark:text-[#00ED64]">
                   {tHero('kickerTreasury')}
                 </span>
@@ -96,7 +96,7 @@ export function Hero({
                 {tHero('headline')}
               </h1>
 
-              <p className="text-[15px] sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed text-justify max-w-xl animate__animated animate__fadeInUp amanah-stagger-2">
+              <p className="text-[15px] sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed max-w-xl animate__animated animate__fadeInUp amanah-stagger-2">
                 {tHero('subheadline')}
               </p>
             </div>
@@ -125,7 +125,7 @@ export function Hero({
               {!user && (
                 <Link
                   href="/login"
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm font-medium shadow-2xs active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center whitespace-nowrap shrink-0"
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white/95 dark:bg-slate-950/75 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium shadow-2xs active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center whitespace-nowrap shrink-0"
                 >
                   {tNav('signIn')}
                 </Link>
@@ -135,7 +135,7 @@ export function Hero({
                 <button
                   type="button"
                   onClick={() => scrollToSection('notice-board')}
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-2xs active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white/95 dark:bg-slate-950/75 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium text-slate-800 dark:text-slate-100 shadow-2xs active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {tHero('noticeBoard')}
                 </button>
@@ -208,11 +208,11 @@ export function Hero({
               delay={0.03 * idx}
               className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-2 sm:gap-3 transition-all duration-200"
             >
-              <div className="flex items-center justify-between gap-1.5 text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-between gap-1.5 text-xs sm:text-[13px] text-slate-600 dark:text-slate-300">
                 <span className={`font-semibold truncate ${kickerColorClass}`}>
                   {metric.kicker}
                 </span>
-                <span className="font-mono text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+                <span className="font-mono text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
                   {metric.meta}
                 </span>
               </div>
@@ -220,7 +220,7 @@ export function Hero({
                 <div className="font-display font-mono text-lg sm:text-[26px] font-bold tracking-tight tabular-nums text-slate-900 dark:text-white leading-tight">
                   {metric.value}
                 </div>
-                <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 leading-snug sm:leading-relaxed">
+                <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-snug sm:leading-relaxed">
                   {metric.sublabel}
                 </p>
               </div>
@@ -298,7 +298,7 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {tLife('stage1Title')}
               </h3>
-              <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+              <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-relaxed">
                 {tLife('stage1Body')}
               </p>
             </div>
@@ -310,7 +310,7 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {tLife('stage2Title')}
               </h3>
-              <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+              <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-relaxed">
                 {tLife('stage2Body')}
               </p>
             </div>

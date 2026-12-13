@@ -184,7 +184,7 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
             </HeadingTag>
             <p
               key={currentGuide.key}
-              className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify animate__animated animate__fadeIn animate__faster"
+              className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-relaxed animate__animated animate__fadeIn animate__faster"
             >
               {currentGuide.headline}
             </p>
@@ -269,14 +269,14 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
                       <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${iconBoxClass}`}>
                         <Icon className="w-4 h-4" aria-hidden="true" />
                       </div>
-                      <span className="font-mono text-[13px] font-semibold text-slate-400 dark:text-slate-500">
+                      <span className="font-mono text-[13px] font-semibold text-slate-500 dark:text-slate-400">
                         {step.number}
                       </span>
                     </div>
                     <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                       {step.title}
                     </h3>
-                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+                    <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                       {step.summary}
                     </p>
                   </div>
@@ -291,7 +291,7 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
         </AnimatePresence>
 
         <div className="pt-4 border-t border-slate-200/75 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3 text-[13px] text-slate-600 dark:text-slate-400">
+          <div className="flex items-center gap-3 text-[13px] text-slate-700 dark:text-slate-300">
             <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
             <span>
               <strong className="font-semibold text-slate-900 dark:text-white">
@@ -303,7 +303,7 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link
               href="/rules"
-              className="px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="px-4 py-2 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white/95 dark:bg-slate-950/75 text-[13px] font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all whitespace-nowrap"
             >
               {tNav('rules')}
             </Link>

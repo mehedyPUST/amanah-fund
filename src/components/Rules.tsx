@@ -292,7 +292,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
             >
               {tRules('heading')}
             </HeadingTag>
-            <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed text-justify">
+            <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 max-w-3xl leading-relaxed">
               {tRules('subheading')}
             </p>
           </div>
@@ -300,7 +300,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
           {!embedded ? (
             <div className="flex flex-wrap items-center gap-3 shrink-0 self-start sm:self-end">
               <div className="hidden xl:flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 dark:text-slate-400">
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 dark:text-slate-300">
                   <LayoutGrid className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   <span>{tRules('layout')}</span>
                 </span>
@@ -510,7 +510,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                           ? `${rule.code} — ${tRules('hideArticles')}`
                           : `${rule.code} — ${tRules('readArticles', { count: rule.points.length })}`
                       }
-                      className="w-7 h-7 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-950/50 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                      className="w-7 h-7 rounded-lg border border-slate-300/80 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                     >
                       <ChevronDown
                         className={`w-4 h-4 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
@@ -518,7 +518,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                       />
                     </button>
                   </div>
-                  <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+                  <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-relaxed">
                     {rule.summary}
                   </p>
                   <AnimatePresence initial={false}>
@@ -539,7 +539,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                               className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400"
                               aria-hidden="true"
                             />
-                            <span className="text-justify">{pt}</span>
+                            <span>{pt}</span>
                           </li>
                         ))}
                       </motion.ul>

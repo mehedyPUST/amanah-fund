@@ -100,7 +100,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
               {t('heading')}
             </HeadingTag>
           </div>
-          <span className="font-mono text-[13px] text-slate-500 dark:text-slate-400 shrink-0">
+          <span className="font-mono text-[13px] text-slate-600 dark:text-slate-300 shrink-0">
             {t('safeguardsBadge')}
           </span>
         </motion.div>
@@ -121,14 +121,14 @@ export function About({ embedded = false }: { embedded?: boolean }) {
                   <div className={`w-9 h-9 rounded-xl shadow-2xs flex items-center justify-center ${pillar.iconBoxClass}`}>
                     <Icon className="w-4 h-4" aria-hidden="true" />
                   </div>
-                  <span className="font-mono text-[13px] font-semibold text-slate-400 dark:text-slate-500">
+                  <span className="font-mono text-[13px] font-semibold text-slate-500 dark:text-slate-400">
                     {pillar.index}
                   </span>
                 </div>
                 <h3 className="text-base sm:text-[17px] font-semibold text-slate-900 dark:text-white">
                   {pillar.title}
                 </h3>
-                <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed text-justify">
+                <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-relaxed">
                   {pillar.description}
                 </p>
               </MotionCard>
