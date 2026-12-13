@@ -799,7 +799,7 @@ export async function downloadMembershipApplicationPdf(
       doc.setFontSize(7.8);
       doc.setTextColor(15, 23, 42);
       const nomTitle =
-        nominees.length > 1 ? `Nominee #${idx + 1}` : 'Primary Nominee';
+        nominees.length > 1 ? `Nominee #${idx + 1}` : 'Nominee';
       doc.text(nomTitle, margin + 8, cardY + 10.5);
 
       // Share badge on right
@@ -1261,7 +1261,7 @@ export async function downloadMembershipApplicationPdf(
       doc.line(margin, cardY + cardHeaderH, margin + contentWidth, cardY + cardHeaderH);
 
       const nomTitle =
-        nominees.length > 1 ? `B.${idx + 1}. Nominee #${idx + 1}` : 'B. Primary Nominee';
+        nominees.length > 1 ? `B.${idx + 1}. Nominee #${idx + 1}` : 'B. Nominee';
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(15, 23, 42);

@@ -550,7 +550,7 @@ export function MemberAgreementPaperPreview({
                   <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-slate-900">
-                        {nominees.length > 1 ? `Nominee #${idx + 1}` : 'Primary Nominee'}
+                        {nominees.length > 1 ? `Nominee #${idx + 1}` : 'Nominee'}
                       </span>
                       {isChanged('nominees') && (
                         <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[8.5px] font-bold uppercase">
@@ -882,7 +882,7 @@ export function MemberAgreementPaperPreview({
                     <span className="text-[11px] font-bold text-slate-900">
                       {nominees.length > 1
                         ? `B.${idx + 1}. Nominee #${idx + 1}`
-                        : 'B. Primary Nominee'}
+                        : 'B. Nominee'}
                       : {nominee.name} ({normalizeRelationToEnglish(nominee.relation)}) · {docLabel}
                     </span>
                     <span className="text-[10.5px] font-mono font-semibold text-slate-700">

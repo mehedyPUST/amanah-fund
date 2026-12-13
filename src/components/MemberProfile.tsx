@@ -90,6 +90,7 @@ import {
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
+import { BdBankBranchFields } from './BdBankBranchFields.tsx';
 import { MemberAgreementPaperPreview } from './MemberAgreementPaperPreview.tsx';
 import { NomineeDetailsList } from './NomineeDetailsList.tsx';
 import { TeletalkAddressFields } from './TeletalkAddressFields.tsx';
@@ -2863,71 +2864,21 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                          <div>
-                            <label
-                              htmlFor="profile-bank-name"
-                              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
-                            >
-                              {tSignUp('bankNameLabel')}
-                            </label>
-                            <input
-                              id="profile-bank-name"
-                              type="text"
-                              required={Boolean(
-                                profile.registrationDetails?.primaryBankInfo ||
-                                  bankName.trim() ||
-                                  branchName.trim() ||
-                                  accountName.trim() ||
-                                  accountNo.trim()
-                              )}
-                              value={bankName}
-                              onChange={(e) => setBankName(e.target.value)}
-                              placeholder={tSignUp('bankNamePh')}
-                              className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                                containsBanglaScript(bankName)
-                                  ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                  : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                              }`}
-                            />
-                            {containsBanglaScript(bankName) && (
-                              <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                                {tSignUp('errEnglishOnlyHint')}
-                              </p>
+                          <BdBankBranchFields
+                            bankName={bankName}
+                            branchName={branchName}
+                            onBankNameChange={setBankName}
+                            onBranchNameChange={setBranchName}
+                            required={Boolean(
+                              profile.registrationDetails?.primaryBankInfo ||
+                                bankName.trim() ||
+                                branchName.trim() ||
+                                accountName.trim() ||
+                                accountNo.trim()
                             )}
-                          </div>
-
-                          <div>
-                            <label
-                              htmlFor="profile-branch-name"
-                              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
-                            >
-                              {tSignUp('branchNameLabel')}
-                            </label>
-                            <input
-                              id="profile-branch-name"
-                              type="text"
-                              required={Boolean(
-                                profile.registrationDetails?.primaryBankInfo ||
-                                  bankName.trim() ||
-                                  branchName.trim() ||
-                                  accountName.trim() ||
-                                  accountNo.trim()
-                              )}
-                              value={branchName}
-                              onChange={(e) => setBranchName(e.target.value)}
-                              placeholder={tSignUp('branchNamePh')}
-                              className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                                containsBanglaScript(branchName)
-                                  ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                  : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                              }`}
-                            />
-                            {containsBanglaScript(branchName) && (
-                              <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                                {tSignUp('errEnglishOnlyHint')}
-                              </p>
-                            )}
-                          </div>
+                            idPrefix="profile"
+                            compact
+                          />
 
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-1">
