@@ -4584,7 +4584,9 @@ apiRouter.post(
         resourceId: id,
       });
 
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
+      res.json({
+        loan: hydrateLoanForViewer(updatedLoan, viewer),
+      });
     } catch (err) {
       if (err instanceof Error && err.message === 'VOTING_NOT_OPEN') {
         res.status(409).json({ error: 'Voting is not currently open on this loan.' });
@@ -4740,7 +4742,9 @@ apiRouter.patch(
         resourceType: 'loan',
         resourceId: id,
       });
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
+      res.json({
+        loan: hydrateLoanForViewer(updatedLoan, viewer),
+      });
     } catch (err) {
       if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
         res.status(403).json({
