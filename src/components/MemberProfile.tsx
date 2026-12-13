@@ -91,6 +91,7 @@ import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { BdBankBranchFields } from './BdBankBranchFields.tsx';
+import { DateInput } from './DateInput.tsx';
 import { MemberAgreementPaperPreview } from './MemberAgreementPaperPreview.tsx';
 import { NomineeDetailsList } from './NomineeDetailsList.tsx';
 import { TeletalkAddressFields } from './TeletalkAddressFields.tsx';
@@ -2663,12 +2664,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                           >
                             {tSignUp('dob')} <span className="text-red-500">*</span>
                           </label>
-                          <input
+                          <DateInput
                             id="profile-dob"
-                            type="date"
                             required
                             value={dateOfBirth}
-                            onChange={(e) => setDateOfBirth(e.target.value)}
+                            onChange={setDateOfBirth}
                             className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
                           />
                         </div>
@@ -3251,11 +3251,10 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                                   {tSignUp('dob')} <span className="text-red-500">*</span>
                                 </label>
-                                <input
-                                  type="date"
+                                <DateInput
                                   required
                                   value={nominee.dateOfBirth}
-                                  onChange={(e) => updateNomineeField(idx, 'dateOfBirth', e.target.value)}
+                                  onChange={(val) => updateNomineeField(idx, 'dateOfBirth', val)}
                                   className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
                                 />
                               </div>

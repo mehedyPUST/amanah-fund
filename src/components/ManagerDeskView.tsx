@@ -40,6 +40,7 @@ import { formatBillingMonth, formatDateTime, formatMoney, formatShortDate } from
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
+import { DateInput } from './DateInput.tsx';
 import { ManagerCollectionGoalChart } from './ManagerCollectionGoalChart.tsx';
 import { MemberAuditLogWidget } from './MemberAuditLogWidget.tsx';
 import { ProfileChangeDiffPreview } from './ProfileChangeDiffPreview.tsx';
@@ -1503,10 +1504,9 @@ export function ManagerDeskView({
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('targetCloseDateLabel')}
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={pollClosesAt}
-                    onChange={(e) => setPollClosesAt(e.target.value)}
+                    onChange={setPollClosesAt}
                     className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                   />
                 </div>

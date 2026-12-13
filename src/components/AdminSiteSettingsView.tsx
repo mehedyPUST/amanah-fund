@@ -62,6 +62,7 @@ import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { AdminEmailQueueView } from './AdminEmailQueueView.tsx';
 import { AdminEmailTemplatesEditor } from './AdminEmailTemplatesEditor.tsx';
 import { AdminFaqManager } from './AdminFaqManager.tsx';
+import { DateInput } from './DateInput.tsx';
 import { GoogleSheetSyncCard } from './GoogleSheetSyncCard.tsx';
 import { HalalProjectsView } from './HalalProjectsView.tsx';
 import { MobileOverviewIconEditor } from './MobileOverviewIconCustomizer.tsx';
@@ -853,11 +854,10 @@ export function AdminSiteSettingsView({
                     <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelProjectStartDate')}
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       required
                       value={projectStartDate}
-                      onChange={(e) => setProjectStartDate(e.target.value)}
+                      onChange={setProjectStartDate}
                       className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
                     />
                     <p className="mt-1 text-xs leading-snug text-slate-500 dark:text-slate-400">
@@ -869,11 +869,10 @@ export function AdminSiteSettingsView({
                     <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelIntakeDeadline')}
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       required
                       value={membershipIntakeDeadline}
-                      onChange={(e) => setMembershipIntakeDeadline(e.target.value)}
+                      onChange={setMembershipIntakeDeadline}
                       className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
                     />
                   </div>
@@ -882,11 +881,10 @@ export function AdminSiteSettingsView({
                     <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelMaturityDate')}
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       required
                       value={maturityDate}
-                      onChange={(e) => setMaturityDate(e.target.value)}
+                      onChange={setMaturityDate}
                       className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
                     />
                   </div>
@@ -1251,11 +1249,10 @@ export function AdminSiteSettingsView({
                     <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelCycleStartDate')}
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       required
                       value={managerCycleStartDate}
-                      onChange={(e) => setManagerCycleStartDate(e.target.value)}
+                      onChange={setManagerCycleStartDate}
                       className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
                     />
                   </div>

@@ -35,6 +35,7 @@ import type { AuditLogEntry, PublicUser, UserRole } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime, shortHash } from '../utils/format.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
+import { DateInput } from './DateInput.tsx';
 import { MotionCard } from './MotionCard.tsx';
 
 type AuditCategoryFilter =
@@ -1007,25 +1008,23 @@ export function AdminAuditLog({
               ))}
             </select>
 
-            <input
-              type="date"
+            <DateInput
               aria-label={tSys('fromDateLabel')}
               title={tSys('fromDateLabel')}
               value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
+              onChange={(val) => {
+                setDateFrom(val);
                 setVisibleLimit(25);
               }}
               className="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"
             />
 
-            <input
-              type="date"
+            <DateInput
               aria-label={tSys('toDateLabel')}
               title={tSys('toDateLabel')}
               value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
+              onChange={(val) => {
+                setDateTo(val);
                 setVisibleLimit(25);
               }}
               className="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"

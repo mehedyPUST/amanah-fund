@@ -20,6 +20,7 @@ import type { FundConfig, ManagerCycleSchedule, ManagerCycleSlot, PublicUser } f
 import { api } from '../utils/api.ts';
 import { formatShortDate } from '../utils/format.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
+import { DateInput } from './DateInput.tsx';
 import { ManagerRotationTimeline } from './ManagerRotationTimeline.tsx';
 
 interface ManagerCycleViewProps {
@@ -314,11 +315,10 @@ export function ManagerCycleView({
               <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('cycleStartDateLabel')}
               </label>
-              <input
-                type="date"
+              <DateInput
                 required
                 value={cycleStartInput}
-                onChange={(e) => setCycleStartInput(e.target.value)}
+                onChange={setCycleStartInput}
                 className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition-colors"
               />
             </div>
