@@ -364,6 +364,65 @@
         }
       }
     },
+    "applicationChecklist": {
+      "eyebrow": "Membership Application Checklist",
+      "heading": "What you need to fill out the Membership & Agreement form",
+      "subheading": "Keep these personal details, banking info, KYC image scans, and nominee documents ready before starting the 5-step application.",
+      "meta": "5 Sections · English Input · AES-256-GCM Encrypted",
+      "ctaPrimary": "Open Membership Form",
+      "ctaSecondary": "Rules & Charter",
+      "ctaLoggedIn": "Member Portal Active",
+      "compactTitle": "Before You Start — What You Need Ready",
+      "compactSubtitle": "Review the required info, KYC image sizes (max 2 MB), and nominee documents for this 5-step form.",
+      "compactShow": "View Checklist",
+      "compactHide": "Hide Checklist",
+      "tipTitle": "Language & Privacy Note:",
+      "tipBody": "Enter all fields in English (Applicant, Father's, Mother's, Spouse's & Nominee's names also accept Bangla). Portrait photos are exempted for female applicants and female nominees.",
+      "s1Num": "01.",
+      "s1Title": "Personal & Login Details",
+      "s1Summary": "Identity fundamentals and account credentials",
+      "s1Items": [
+        "Active @gmail.com Primary Email (non-Gmail addresses go in Optional Secondary Email)",
+        "Strong 8+ character password (uppercase, lowercase, number & special character)",
+        "11-digit Bangladesh mobile number starting with 01",
+        "Full legal name, Father's & Mother's names (English required; Bangla optional; Spouse if married)",
+        "Date of Birth, Gender, Marital Status & 10/13/17-digit NID number"
+      ],
+      "s2Num": "02.",
+      "s2Title": "Profession, Reference & Bank",
+      "s2Summary": "Employment verification and primary transaction bank",
+      "s2Items": [
+        "Referring active member selected from the cooperative directory",
+        "Occupation title and Company / Organization name",
+        "Primary Transaction Bank: Bank Name, District & Branch, Account Holder Name & Account No.",
+        "Optional social handles: WhatsApp, Facebook, or LinkedIn"
+      ],
+      "s3Num": "03.",
+      "s3Title": "Present & Permanent Address",
+      "s3Summary": "Structured Bangladesh postal location details",
+      "s3Items": [
+        "Division, District & Upazila / Thana for both Present and Permanent addresses",
+        "Post Office name, 4-digit Post Code & Village / House / Road details",
+        "One-click 'Same as Present Address' option if both match"
+      ],
+      "s4Num": "04.",
+      "s4Title": "Applicant KYC Scans & Signature",
+      "s4Summary": "Clear image files ready for verification upload",
+      "s4Items": [
+        "Applicant NID Front & Back scans (PNG, JPG or WEBP, max 2 MB each)",
+        "Passport-size photo (required for male/other; exempted for female applicants)",
+        "Digital Signature image (300 × 80 px — built-in auto-resize tool included)"
+      ],
+      "s5Num": "05.",
+      "s5Title": "Nominee (100%) & Agreement",
+      "s5Summary": "Faraiz/nominee record and constitutional consent",
+      "s5Items": [
+        "Primary Nominee's Name, DOB, Gender, Occupation, Relation & Structured Address",
+        "Nominee NID (Front & Back) or Birth Registration (Front) scan (max 2 MB)",
+        "Nominee photo (optional/exempted if female) & optional nominee mobile",
+        "Checkbox consent to the Digital Membership Agreement (Articles 1–22)"
+      ]
+    },
     "rules": {
       "eyebrow": "Official Constitution & Bylaws · Jan 2027 – Dec 2036 (Rev. Dec 2026)",
       "heading": "Savings, Investment & Interest-Free Loan Fund Group Charter",

@@ -4,6 +4,7 @@ import { Hero, HeroLifecycle } from '../../components/Hero.tsx';
 import { HomeHighlights } from '../../components/HomeHighlights.tsx';
 import { HomeNoticeBoardSection } from '../../components/HomeNoticeBoardSection.tsx';
 import { HowItWorks } from '../../components/HowItWorks.tsx';
+import { MembershipChecklistSection } from '../../components/MembershipChecklistSection.tsx';
 import { prefetchHomePageState } from '../../server/ssrData.ts';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,10 @@ export default async function HomePage() {
 
         <section id="how-it-works" className="scroll-mt-2">
           <HowItWorks embedded />
+        </section>
+
+        <section id="application-checklist" className="scroll-mt-2">
+          <MembershipChecklistSection embedded />
         </section>
 
         <FAQSection embedded />

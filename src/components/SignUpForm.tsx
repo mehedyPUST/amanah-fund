@@ -73,6 +73,7 @@ import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { BdBankBranchFields } from './BdBankBranchFields.tsx';
 import { DateInput } from './DateInput.tsx';
+import { MembershipChecklistSection } from './MembershipChecklistSection.tsx';
 import { TeletalkAddressFields } from './TeletalkAddressFields.tsx';
 
 const OTHER_RELATION_VALUE = '__other__';
@@ -1345,10 +1346,12 @@ export function SignUpForm() {
           </div>
 
           {!successMessage && (
-            <div className="pt-1">
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2.5">
-                {t('sectionsOverviewLabel')}
-              </p>
+            <>
+              <MembershipChecklistSection variant="compact" />
+              <div className="pt-1">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2.5">
+                  {t('sectionsOverviewLabel')}
+                </p>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 {[
                   { id: 'signup-section-1', num: '01', label: t('sec1Nav'), ready: section1Ready },
@@ -1388,6 +1391,7 @@ export function SignUpForm() {
                 ))}
               </div>
             </div>
+            </>
           )}
         </div>
 
