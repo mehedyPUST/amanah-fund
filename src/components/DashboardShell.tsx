@@ -78,7 +78,9 @@ import { PullToRefreshIndicator, usePullToRefresh } from './PullToRefresh.tsx';
 import { ActionModal } from './ActionModal.tsx';
 import { PWAUpdateButton } from './PWAUpdateButton.tsx';
 import { RequestQardHasanModal } from './RequestQardHasanModal.tsx';
+import { DashboardRoleSwitcher } from './SessionRolePicker.tsx';
 import { StatisticsView } from './StatisticsView.tsx';
+import { useToast } from './ToastProvider.tsx';
 import { TransactionHistory } from './TransactionHistory.tsx';
 import { VotingView } from './VotingView.tsx';
 import { translateRoleLabel } from '../i18n/messages.ts';
@@ -94,6 +96,7 @@ import type {
   HalalProject,
   LoanRequest,
   ProfileChangeRequest,
+  UserRole,
 } from '../types/coop.ts';
 import { formatDateTime, formatMoney } from '../utils/format.ts';
 import { getWorkspaceToken } from '../utils/googleWorkspace.ts';
@@ -101,6 +104,7 @@ import { triggerHaptic } from '../utils/haptics.ts';
 import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { getDashboardSectionLabel } from '../utils/navigation.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
+import { normalizeUserRoles } from '../utils/roles.ts';
 
 const EMPTY_CONTRIBUTIONS: Contribution[] = [];
 const EMPTY_LOANS: LoanRequest[] = [];
@@ -352,10 +356,12 @@ export function DashboardShell() {
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('Navigation');
   const tDash = useTranslations('Dashboard');
+  const toast = useToast();
   const {
     user,
     authChecking,
     refreshUser,
+    switchSessionRole,
     logout,
     darkMode,
     toggleDarkMode,
@@ -367,6 +373,7 @@ export function DashboardShell() {
     handleConnectGoogle,
     handleDisconnectGoogle,
   } = useCoopSession();
+  const [switchingRole, setSwitchingRole] = useState(false);
 
   const [activeSection, setActiveSection] = useState<DashboardSectionId>('fund-overview');
   const [navDirection, setNavDirection] = useState(0);
@@ -1159,6 +1166,50 @@ export function DashboardShell() {
       window.removeEventListener('amanah:push-navigate', handlePushNavigate);
     };
   }, [visibleNav, resolveNavDirection]);
+
+  const grantedRoles = useMemo(
+    () => normalizeUserRoles(user?.role, user?.roles),
+    [user?.role, user?.roles]
+  );
+
+  const handleSwitchSessionRole = useCallback(
+    async (nextRole: UserRole) => {
+      if (!user || nextRole === user.role || switchingRole) return;
+      setSwitchingRole(true);
+      try {
+        await switchSessionRole(nextRole);
+        const nextNav =
+          nextRole === 'admin'
+            ? [...ADMIN_PRIMARY_ITEMS, ...ADMIN_NAV_ITEMS]
+            : nextRole === 'manager'
+              ? [...MEMBER_NAV_ITEMS, ...MANAGER_NAV_ITEMS]
+              : MEMBER_NAV_ITEMS;
+        if (
+          activeSectionRef.current !== 'member-profile' &&
+          !nextNav.some((item) => item.id === activeSectionRef.current)
+        ) {
+          setNavDirection(-1);
+          setActiveSection('fund-overview');
+          if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.set('page', 'fund-overview');
+            url.searchParams.delete('memberId');
+            url.searchParams.delete('dm');
+            window.history.replaceState({ page: 'fund-overview' }, '', url);
+          }
+        }
+        setMobileNavOpen(false);
+        toast.success(
+          tCommon('roleSwitchedTo', { role: translateRoleLabel(nextRole, locale) })
+        );
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : tCommon('roleSwitchFailed'));
+      } finally {
+        setSwitchingRole(false);
+      }
+    },
+    [user, switchingRole, switchSessionRole, toast, tCommon, locale]
+  );
 
   async function handleSignOut() {
     if (signingOutRef.current) return;
@@ -1968,6 +2019,16 @@ export function DashboardShell() {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {grantedRoles.length > 1 && (
+            <DashboardRoleSwitcher
+              activeRole={user.role}
+              roles={grantedRoles}
+              switching={switchingRole}
+              onSwitchRole={handleSwitchSessionRole}
+              compact
+            />
+          )}
+
           <Link
             href="/"
             onClick={() => {
@@ -2308,6 +2369,18 @@ export function DashboardShell() {
                   aria-hidden="true"
                 />
               </button>
+
+              {grantedRoles.length > 1 && (
+                <div className="px-0.5 pt-0.5 pb-1 shrink-0">
+                  <DashboardRoleSwitcher
+                    activeRole={user.role}
+                    roles={grantedRoles}
+                    switching={switchingRole}
+                    onSwitchRole={handleSwitchSessionRole}
+                    fullWidth
+                  />
+                </div>
+              )}
 
               <nav
                 className="flex-1 min-h-0 py-0.5 pr-1 -mr-1 overflow-y-auto overscroll-contain scrollbar-subtle"

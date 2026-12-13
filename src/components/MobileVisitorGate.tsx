@@ -18,6 +18,8 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { translateRoleLabel } from '../i18n/messages.ts';
+import type { PublicUser, UserRole } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import {
@@ -28,16 +30,18 @@ import {
 } from '../utils/mobileDeviceAuth.ts';
 import { isMobileBrowseMode, setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { useBodyScrollLock } from '../utils/modalLock.ts';
+import { normalizeUserRoles } from '../utils/roles.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLoadingLogo, AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { MobilePinLoginPanel } from './MobilePinLoginPanel.tsx';
+import { SessionRolePicker } from './SessionRolePicker.tsx';
 
 export function MobileVisitorGate() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, authChecking, setUser } = useCoopSession();
+  const { user, authChecking, setUser, switchSessionRole, locale } = useCoopSession();
   const tAuth = useTranslations('Auth');
   const tCommon = useTranslations('Common');
 
@@ -68,7 +72,56 @@ export function MobileVisitorGate() {
     title: string;
     description: string;
     details: Array<{ label: string; value: string }>;
+    availableRoles?: UserRole[];
+    initialRole?: UserRole;
   } | null>(null);
+  const [selectedSessionRole, setSelectedSessionRole] = useState<UserRole>('member');
+  const [switchingRole, setSwitchingRole] = useState(false);
+
+  function openMobileRoleConfirmation(
+    loggedInUser: PublicUser,
+    custom?: {
+      title?: string;
+      description?: string;
+      details?: Array<{ label: string; value: string }>;
+    }
+  ) {
+    const roles = normalizeUserRoles(loggedInUser.role, loggedInUser.roles);
+    setSelectedSessionRole(loggedInUser.role);
+    setConfirmationModal({
+      title: custom?.title || tAuth('signedInSuccess'),
+      description: custom?.description || tAuth('signedInDesc', { name: loggedInUser.name }),
+      details: custom?.details || [
+        { label: tAuth('memberCodeLabel'), value: loggedInUser.memberCode },
+        { label: tAuth('roleLabel'), value: translateRoleLabel(loggedInUser.role, locale) },
+      ],
+      availableRoles: roles,
+      initialRole: loggedInUser.role,
+    });
+  }
+
+  async function handleConfirmMobileModal() {
+    const modal = confirmationModal;
+    if (!modal) return;
+    if (
+      modal.availableRoles &&
+      modal.availableRoles.length > 1 &&
+      modal.initialRole &&
+      selectedSessionRole !== modal.initialRole
+    ) {
+      setSwitchingRole(true);
+      try {
+        await switchSessionRole(selectedSessionRole);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : tCommon('roleSwitchFailed'));
+        setSwitchingRole(false);
+        return;
+      }
+      setSwitchingRole(false);
+    }
+    setConfirmationModal(null);
+    router.replace('/dashboard');
+  }
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -156,6 +209,9 @@ export function MobileVisitorGate() {
       setSelectedPinAccountId(res.user.id);
       setMobileBrowseMode(false);
       setBrowseMode(false);
+      if (normalizeUserRoles(res.user.role, res.user.roles).length > 1) {
+        openMobileRoleConfirmation(res.user);
+      }
       setUser(res.user);
     } catch (err) {
       triggerHaptic('error');
@@ -198,7 +254,7 @@ export function MobileVisitorGate() {
       setMobileBrowseMode(false);
       setBrowseMode(false);
       setActivationChallenge(null);
-      setConfirmationModal({
+      openMobileRoleConfirmation(res.user, {
         title: tAuth('activation.confirmedTitle'),
         description: tAuth('activation.confirmedDesc', {
           name: res.user.name,
@@ -407,8 +463,14 @@ export function MobileVisitorGate() {
                   <MobilePinLoginPanel
                     compact
                     onSuccess={(loggedInUser) => {
+                      const roles = normalizeUserRoles(loggedInUser.role, loggedInUser.roles);
                       setMobileBrowseMode(false);
                       setBrowseMode(false);
+                      if (roles.length > 1) {
+                        openMobileRoleConfirmation(loggedInUser);
+                        setUser(loggedInUser);
+                        return;
+                      }
                       setUser(loggedInUser);
                       router.replace('/dashboard');
                     }}
@@ -617,11 +679,34 @@ export function MobileVisitorGate() {
         tone="emerald"
         title={confirmationModal?.title || ''}
         description={confirmationModal?.description || ''}
-        details={confirmationModal?.details}
-        confirmLabel={tAuth('openDashboard')}
+        details={
+          confirmationModal?.details.map((item) =>
+            item.label === tAuth('roleLabel') &&
+            confirmationModal.availableRoles &&
+            confirmationModal.availableRoles.length > 1
+              ? { ...item, value: translateRoleLabel(selectedSessionRole, locale) }
+              : item
+          )
+        }
+        busy={switchingRole}
+        customContent={
+          confirmationModal?.availableRoles && confirmationModal.availableRoles.length > 1 ? (
+            <SessionRolePicker
+              roles={confirmationModal.availableRoles}
+              selectedRole={selectedSessionRole}
+              onSelect={setSelectedSessionRole}
+              disabled={switchingRole}
+            />
+          ) : undefined
+        }
+        confirmLabel={
+          confirmationModal?.availableRoles && confirmationModal.availableRoles.length > 1
+            ? tAuth('continueAsRole', { role: translateRoleLabel(selectedSessionRole, locale) })
+            : tAuth('openDashboard')
+        }
+        onConfirm={handleConfirmMobileModal}
         onClose={() => {
-          setConfirmationModal(null);
-          router.replace('/dashboard');
+          void handleConfirmMobileModal();
         }}
       />
     </>

@@ -4,6 +4,11 @@ import jwt from 'jsonwebtoken';
 import type { PublicUser, UserRole } from '../types/coop.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
 import {
+  isUserRole,
+  normalizeUserRoles,
+  resolveEffectiveSessionRole,
+} from '../utils/roles.ts';
+import {
   findActiveUserByIds,
   findRevokedTokenIds,
   revokeSessionTokens,
@@ -40,12 +45,15 @@ export const DEFAULT_NOTIFICATION_PREFERENCES = {
   pushAlerts: true,
 };
 
-export function sanitizeUser(user: StoredUser): PublicUser {
+export function sanitizeUser(user: StoredUser, activeRole?: UserRole): PublicUser {
+  const grantedRoles = normalizeUserRoles(user.role, user.roles);
+  const effectiveRole = resolveEffectiveSessionRole(grantedRoles, activeRole, user.role);
   return {
     id: user.id,
     name: user.name,
     email: user.email,
-    role: user.role,
+    role: effectiveRole,
+    roles: grantedRoles,
     memberCode: user.memberCode,
     status: user.status,
     joinedAt: user.joinedAt,
@@ -62,8 +70,8 @@ export function sanitizeUser(user: StoredUser): PublicUser {
     ...(user.mobileOverviewIcons
       ? {
           mobileOverviewIcons: sanitizeMobileMemberOverviewIcons(user.mobileOverviewIcons, {
-            allowManagerTiles: user.role === 'manager' || user.role === 'admin',
-            allowAdminTiles: user.role === 'admin',
+            allowManagerTiles: effectiveRole === 'manager' || effectiveRole === 'admin',
+            allowAdminTiles: effectiveRole === 'admin',
           }),
         }
       : {}),
@@ -80,12 +88,15 @@ export function computeTokenRevocationId(token: string, decodedJti?: string): st
   return `sha:${digest}`;
 }
 
-export function signAuthToken(user: StoredUser): string {
+export function signAuthToken(user: StoredUser, activeRole?: UserRole): string {
+  const grantedRoles = normalizeUserRoles(user.role, user.roles);
+  const effectiveRole = resolveEffectiveSessionRole(grantedRoles, activeRole, user.role);
   return jwt.sign(
     {
       sub: user.id,
       email: user.email,
-      role: user.role,
+      role: effectiveRole,
+      activeRole: effectiveRole,
     },
     getJwtSecret(),
     { expiresIn: '7d', jwtid: crypto.randomUUID() }
@@ -289,6 +300,7 @@ interface VerifiedSessionCandidate {
   sub: string;
   tokenId: string;
   expiresAt: string;
+  activeRole?: UserRole;
 }
 
 function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCandidate[] {
@@ -304,6 +316,8 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
         jti?: string;
         exp?: number;
         purpose?: string;
+        role?: string;
+        activeRole?: string;
       };
       // Reject non-session challenge tokens (e.g., member activation challenge JWT)
       if (!decoded?.sub || decoded.purpose) continue;
@@ -314,7 +328,12 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
         typeof decoded.exp === 'number' && Number.isFinite(decoded.exp)
           ? new Date(decoded.exp * 1000).toISOString()
           : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      decodedList.push({ sub: decoded.sub, tokenId, expiresAt });
+      const claimRole = isUserRole(decoded.activeRole)
+        ? decoded.activeRole
+        : isUserRole(decoded.role)
+          ? decoded.role
+          : undefined;
+      decodedList.push({ sub: decoded.sub, tokenId, expiresAt, activeRole: claimRole });
     } catch {
       // Try next candidate token (e.g., valid X-Amanah-Session after stale cookie)
     }
@@ -322,19 +341,14 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
   return decodedList;
 }
 
-async function verifyCandidateJwtSub(candidates: string[]): Promise<string[]> {
+async function verifyCandidateJwtSessions(
+  candidates: string[]
+): Promise<VerifiedSessionCandidate[]> {
   const decodedList = decodeValidSessionCandidates(candidates);
   if (decodedList.length === 0) return [];
 
   const revokedIds = await findRevokedTokenIds(decodedList.map((item) => item.tokenId));
-  const subs: string[] = [];
-  for (const item of decodedList) {
-    if (revokedIds.has(item.tokenId)) continue;
-    if (!subs.includes(item.sub)) {
-      subs.push(item.sub);
-    }
-  }
-  return subs;
+  return decodedList.filter((item) => !revokedIds.has(item.tokenId));
 }
 
 /** Revoke all valid session tokens presented on a logout request (cookies, header, and optional body). */
@@ -373,11 +387,14 @@ export async function verifySessionTokensToUser(
     .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
     .map((t) => t.trim());
   if (cleanTokens.length === 0) return null;
-  const validSubs = await verifyCandidateJwtSub(cleanTokens);
-  if (validSubs.length === 0) return null;
+  const validSessions = await verifyCandidateJwtSessions(cleanTokens);
+  if (validSessions.length === 0) return null;
+  const validSubs = Array.from(new Set(validSessions.map((s) => s.sub)));
   try {
     const user = await findActiveUserByIds(validSubs);
-    return user ? sanitizeUser(user) : null;
+    if (!user) return null;
+    const matchedSession = validSessions.find((s) => s.sub === user.id);
+    return sanitizeUser(user, matchedSession?.activeRole);
   } catch {
     return null;
   }
@@ -400,11 +417,12 @@ export async function requireAuth(
     return;
   }
 
-  const validSubs = await verifyCandidateJwtSub(candidates);
-  if (validSubs.length === 0) {
+  const validSessions = await verifyCandidateJwtSessions(candidates);
+  if (validSessions.length === 0) {
     res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
     return;
   }
+  const validSubs = Array.from(new Set(validSessions.map((s) => s.sub)));
 
   let user: StoredUser | null;
   try {
@@ -420,7 +438,8 @@ export async function requireAuth(
     return;
   }
 
-  req.authUser = sanitizeUser(user);
+  const matchedSession = validSessions.find((s) => s.sub === user.id);
+  req.authUser = sanitizeUser(user, matchedSession?.activeRole);
   next();
 }
 
@@ -447,11 +466,13 @@ export async function resolveOptionalAuthUser(
   try {
     const candidates = extractSessionTokenCandidates(req);
     if (candidates.length === 0) return null;
-    const validSubs = await verifyCandidateJwtSub(candidates);
-    if (validSubs.length === 0) return null;
+    const validSessions = await verifyCandidateJwtSessions(candidates);
+    if (validSessions.length === 0) return null;
+    const validSubs = Array.from(new Set(validSessions.map((s) => s.sub)));
     const user = await findActiveUserByIds(validSubs);
     if (!user) return null;
-    const sanitized = sanitizeUser(user);
+    const matchedSession = validSessions.find((s) => s.sub === user.id);
+    const sanitized = sanitizeUser(user, matchedSession?.activeRole);
     req.authUser = sanitized;
     return sanitized;
   } catch {

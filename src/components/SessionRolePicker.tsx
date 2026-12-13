@@ -1,0 +1,265 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import {
+  ArrowLeftRight,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardCheck,
+  Loader2,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { translateRoleLabel } from '../i18n/messages.ts';
+import type { UserRole } from '../types/coop.ts';
+import { normalizeUserRoles } from '../utils/roles.ts';
+import { useCoopSession } from './AppProviders.tsx';
+
+function RoleIcon({ role, className = 'w-4 h-4' }: { role: UserRole; className?: string }) {
+  if (role === 'admin') {
+    return <ShieldCheck className={className} aria-hidden="true" />;
+  }
+  if (role === 'manager') {
+    return <ClipboardCheck className={className} aria-hidden="true" />;
+  }
+  return <User className={className} aria-hidden="true" />;
+}
+
+const ROLE_ICON_TONE: Record<UserRole, string> = {
+  admin:
+    'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-700/50',
+  manager:
+    'bg-amber-500/12 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300 border-amber-200/80 dark:border-amber-700/50',
+  member:
+    'bg-sky-500/12 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300 border-sky-200/80 dark:border-sky-700/50',
+};
+
+export function SessionRolePicker({
+  roles,
+  selectedRole,
+  onSelect,
+  disabled = false,
+}: {
+  roles: UserRole[];
+  selectedRole: UserRole;
+  onSelect: (role: UserRole) => void;
+  disabled?: boolean;
+}) {
+  const { locale } = useCoopSession();
+  const tAuth = useTranslations('Auth');
+  const normalized = normalizeUserRoles(selectedRole, roles);
+
+  return (
+    <div className="space-y-2.5 text-left">
+      <div className="space-y-0.5">
+        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-emerald-700 dark:text-emerald-400">
+          {tAuth('selectSessionRoleTitle')}
+        </p>
+        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          {tAuth('selectSessionRoleHint')}
+        </p>
+      </div>
+
+      <div
+        role="radiogroup"
+        aria-label={tAuth('selectSessionRoleTitle')}
+        className="grid grid-cols-1 gap-2"
+      >
+        {normalized.map((roleOption) => {
+          const isSelected = selectedRole === roleOption;
+          return (
+            <button
+              key={roleOption}
+              type="button"
+              role="radio"
+              aria-checked={isSelected}
+              disabled={disabled}
+              onClick={() => onSelect(roleOption)}
+              className={`w-full text-left rounded-xl border px-3 py-2.5 flex items-center gap-3 transition-all duration-150 cursor-pointer disabled:opacity-60 ${
+                isSelected
+                  ? 'border-emerald-500/80 dark:border-[#00ED64]/65 bg-emerald-50/75 dark:bg-[#00684A]/25 ring-2 ring-emerald-500/20 dark:ring-[#00ED64]/20 shadow-xs'
+                  : 'border-slate-200/90 dark:border-[#163948] bg-slate-50/70 dark:bg-[#00151F]/70 hover:border-emerald-300/80 dark:hover:border-emerald-700/60 hover:bg-white dark:hover:bg-[#02232D]'
+              }`}
+            >
+              <span
+                className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${ROLE_ICON_TONE[roleOption]}`}
+              >
+                <RoleIcon role={roleOption} className="w-4 h-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-semibold text-slate-900 dark:text-white leading-snug">
+                  {translateRoleLabel(roleOption, locale)}
+                </span>
+                <span className="block text-[11.5px] text-slate-600 dark:text-slate-400 leading-snug mt-0.5">
+                  {tAuth(`roleDescriptions.${roleOption}`)}
+                </span>
+              </span>
+              <span className="shrink-0 flex items-center justify-center w-5 h-5">
+                {isSelected ? (
+                  <CheckCircle2
+                    className="w-5 h-5 text-emerald-600 dark:text-[#00ED64]"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <span
+                    className="w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600"
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function DashboardRoleSwitcher({
+  activeRole,
+  roles,
+  onSwitchRole,
+  switching = false,
+  compact = false,
+  fullWidth = false,
+  className = '',
+}: {
+  activeRole: UserRole;
+  roles?: UserRole[];
+  onSwitchRole: (nextRole: UserRole) => void | Promise<void>;
+  switching?: boolean;
+  compact?: boolean;
+  fullWidth?: boolean;
+  className?: string;
+}) {
+  const { locale } = useCoopSession();
+  const tCommon = useTranslations('Common');
+  const tAuth = useTranslations('Auth');
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const grantedRoles = normalizeUserRoles(activeRole, roles);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  if (grantedRoles.length <= 1) return null;
+
+  return (
+    <div ref={rootRef} className={`relative ${fullWidth ? 'w-full' : 'shrink-0'} ${className}`}>
+      <button
+        type="button"
+        disabled={switching}
+        onClick={() => setOpen((prev) => !prev)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`${tCommon('switchRole')} (${translateRoleLabel(activeRole, locale)})`}
+        title={tCommon('switchRole')}
+        className={`${
+          fullWidth ? 'w-full justify-between' : ''
+        } inline-flex items-center gap-1.5 h-9 ${
+          compact ? 'px-2.5' : 'px-3'
+        } rounded-xl border border-emerald-200/90 dark:border-[#00684A]/70 bg-emerald-50/75 dark:bg-[#00684A]/20 text-xs font-semibold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-[#00684A]/35 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap disabled:opacity-60`}
+      >
+        <span className="inline-flex items-center gap-1.5 min-w-0">
+          {switching ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+          ) : (
+            <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          )}
+          <span className="truncate">
+            {switching ? tCommon('switchingRole') : translateRoleLabel(activeRole, locale)}
+          </span>
+        </span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+          aria-hidden="true"
+        />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="menu"
+            aria-label={tCommon('switchRole')}
+            initial={{ opacity: 0, y: 6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.97 }}
+            transition={{ duration: 0.14 }}
+            className={`absolute ${
+              fullWidth ? 'left-0 right-0' : 'right-0 min-w-[230px]'
+            } top-full mt-1.5 z-50 rounded-2xl border border-slate-200/90 dark:border-[#163948] bg-white/98 dark:bg-[#001E2B]/98 backdrop-blur-xl shadow-xl p-1.5 space-y-1`}
+          >
+            <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+              {tCommon('switchRole')}
+            </div>
+            {grantedRoles.map((roleOption) => {
+              const isCurrent = roleOption === activeRole;
+              return (
+                <button
+                  key={roleOption}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={isCurrent}
+                  disabled={switching}
+                  onClick={() => {
+                    setOpen(false);
+                    if (!isCurrent) {
+                      void onSwitchRole(roleOption);
+                    }
+                  }}
+                  className={`w-full text-left rounded-xl px-2.5 py-2 flex items-center gap-2.5 transition-colors cursor-pointer ${
+                    isCurrent
+                      ? 'bg-emerald-50 dark:bg-[#00684A]/30 text-emerald-900 dark:text-emerald-100'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
+                  }`}
+                >
+                  <span
+                    className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${ROLE_ICON_TONE[roleOption]}`}
+                  >
+                    <RoleIcon role={roleOption} className="w-3.5 h-3.5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold leading-snug">
+                      {translateRoleLabel(roleOption, locale)}
+                    </span>
+                    <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-tight truncate">
+                      {tAuth(`roleDescriptions.${roleOption}`)}
+                    </span>
+                  </span>
+                  {isCurrent && (
+                    <Check
+                      className="w-4 h-4 text-emerald-600 dark:text-[#00ED64] shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

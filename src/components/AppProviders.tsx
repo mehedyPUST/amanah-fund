@@ -26,7 +26,7 @@ import {
   type AppLocale,
 } from '../i18n/config.ts';
 import { getMessagesForLocale } from '../i18n/messages.ts';
-import type { PublicUser, ThemePreference } from '../types/coop.ts';
+import type { PublicUser, ThemePreference, UserRole } from '../types/coop.ts';
 import {
   api,
   AUTH_BROADCAST_CHANNEL,
@@ -82,6 +82,7 @@ interface CoopSessionContextValue {
   hasVisitedBefore: boolean;
   setUser: (user: PublicUser | null) => void;
   refreshUser: () => Promise<PublicUser | null>;
+  switchSessionRole: (nextRole: UserRole) => Promise<PublicUser>;
   logout: () => Promise<void>;
   darkMode: boolean;
   toggleDarkMode: () => void;
@@ -508,6 +509,22 @@ export function AppProviders({
     }
     void refreshUser();
   }, [initialUser, queryClient, refreshUser]);
+
+  const switchSessionRole = useCallback(
+    async (nextRole: UserRole): Promise<PublicUser> => {
+      const res = await api.switchRole(nextRole);
+      setUser(res.user);
+      broadcastAuthEvent('login');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.community.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.all }),
+      ]);
+      return res.user;
+    },
+    [setUser, broadcastAuthEvent, queryClient]
+  );
 
   const clearLocalSessionState = useCallback(() => {
     loggedOutClientSideRef.current = true;
@@ -1059,6 +1076,7 @@ export function AppProviders({
       hasVisitedBefore,
       setUser,
       refreshUser,
+      switchSessionRole,
       logout,
       darkMode,
       toggleDarkMode,
@@ -1087,6 +1105,7 @@ export function AppProviders({
       hasVisitedBefore,
       setUser,
       refreshUser,
+      switchSessionRole,
       logout,
       darkMode,
       toggleDarkMode,

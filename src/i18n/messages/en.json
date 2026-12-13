@@ -76,6 +76,11 @@
       "manager": "Manager",
       "admin": "Administrator"
     },
+    "activeRole": "Active Role",
+    "switchRole": "Switch Role",
+    "switchingRole": "Switching role…",
+    "roleSwitchedTo": "Active session switched to {role}",
+    "roleSwitchFailed": "Could not switch session role.",
     "dashboardMenuAria": "Mobile dashboard menu",
     "closeItem": "Close {title}",
     "loadingAppAria": "Loading Amanah",
@@ -647,6 +652,14 @@
     "openDashboard": "Open Dashboard",
     "useEmailPassword": "Sign in with Email & Password",
     "useDevicePin": "Use 4-Digit Quick PIN",
+    "selectSessionRoleTitle": "Select Role for This Session",
+    "selectSessionRoleHint": "Your account holds multiple roles. Pick the role you want to use now — you can switch anytime from the dashboard.",
+    "continueAsRole": "Continue as {role}",
+    "roleDescriptions": {
+      "admin": "System settings, member approvals, and audit trails",
+      "manager": "Contribution verification, loan review, and polls",
+      "member": "Personal savings, Qard Hasan requests, and voting"
+    },
     "activation": {
       "badge": "Account Activation & Final Agreement",
       "title": "Activate Your Amanah Membership",
@@ -2744,6 +2757,10 @@
       "approvedEmailSkipped": "Approved {name} ({code}) and queued in-app welcome notice{reason}.",
       "emailSkippedReason": " (email skipped: {reason})",
       "role": "Role",
+      "assignedRoles": "Assigned Roles",
+      "multiRoleHint": "Select one or more roles. Multi-role users choose their active role at login and can switch anytime in Dashboard.",
+      "selectAtLeastOneRole": "Select at least one cooperative role before saving.",
+      "rolesAssignedCount": "{count} roles assigned",
       "status": "Status",
       "welcomeEmail": "Welcome Email",
       "inAppOnly": "In-App Only",

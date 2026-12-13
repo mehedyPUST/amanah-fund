@@ -25,6 +25,7 @@ import type {
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
+import { ALL_USER_ROLES, normalizeUserRoles, userHasRole } from '../utils/roles.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { StatusText } from './StatusText.tsx';
@@ -93,6 +94,8 @@ export function AdminUserManagementPanel({
 
   const roleLabel = (role: string) =>
     tRoles.has(role) ? tRoles(role) : role;
+  const rolesLabel = (rolesList: readonly UserRole[]) =>
+    rolesList.map((r) => roleLabel(r)).join(' + ');
   const statusLabel = (status: string) =>
     tStatuses.has(status) ? tStatuses(status) : status.replace(/_/g, ' ');
 
@@ -126,12 +129,13 @@ export function AdminUserManagementPanel({
   // Create User modal state
   const [createOpen, setCreateOpen] = useState(false);
   const [createSaving, setCreateSaving] = useState(false);
+  const [createRoleError, setCreateRoleError] = useState<string | null>(null);
   const [createForm, setCreateForm] = useState({
     name: '',
     email: '',
     secondaryEmail: '',
     password: '',
-    role: 'member' as UserRole,
+    roles: ['member'] as UserRole[],
     status: 'active' as UserStatus,
     mobile: '',
     occupation: '',
@@ -143,11 +147,12 @@ export function AdminUserManagementPanel({
   // Edit User modal state
   const [editingMember, setEditingMember] = useState<MemberSummary | null>(null);
   const [editSaving, setEditSaving] = useState(false);
+  const [editRoleError, setEditRoleError] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({
     name: '',
     email: '',
     secondaryEmail: '',
-    role: 'member' as UserRole,
+    roles: ['member'] as UserRole[],
     status: 'active' as UserStatus,
     mobile: '',
     occupation: '',
@@ -165,14 +170,14 @@ export function AdminUserManagementPanel({
         (m) => m.status === 'pending_approval' || m.status === 'pending_activation'
       ).length,
       suspended: members.filter((m) => m.status === 'suspended').length,
-      staff: members.filter((m) => m.role === 'admin' || m.role === 'manager').length,
+      staff: members.filter((m) => userHasRole(m, 'admin') || userHasRole(m, 'manager')).length,
     };
   }, [members]);
 
   const filteredMembers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return members.filter((m) => {
-      if (roleFilter !== 'all' && m.role !== roleFilter) return false;
+      if (roleFilter !== 'all' && !userHasRole(m, roleFilter)) return false;
       if (statusFilter !== 'all' && m.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -186,11 +191,12 @@ export function AdminUserManagementPanel({
 
   function openEditModal(member: MemberSummary) {
     setEditingMember(member);
+    setEditRoleError(null);
     setEditForm({
       name: member.name,
       email: member.email,
       secondaryEmail: member.registrationDetails?.secondaryEmail || '',
-      role: member.role,
+      roles: normalizeUserRoles(member.role, member.roles),
       status: member.status,
       mobile: member.registrationDetails?.mobile || '',
       occupation: member.registrationDetails?.occupation || '',
@@ -318,12 +324,18 @@ export function AdminUserManagementPanel({
 
   function requestQuickRoleOrStatus(
     member: MemberSummary,
-    payload: { role?: UserRole; status?: UserStatus },
+    payload: { role?: UserRole; roles?: UserRole[]; status?: UserStatus },
     successText: string
   ) {
+    const currentRoles = normalizeUserRoles(member.role, member.roles);
+    const nextRoles = payload.roles
+      ? normalizeUserRoles(payload.role ?? payload.roles[0], payload.roles)
+      : payload.role
+        ? [payload.role]
+        : null;
     const isSuspend = payload.status === 'suspended';
-    const actionLabel = payload.role
-      ? t('changeRoleTo', { role: roleLabel(payload.role) })
+    const actionLabel = nextRoles
+      ? t('changeRoleTo', { role: rolesLabel(nextRoles) })
       : payload.status === 'active'
         ? member.status === 'pending_approval'
           ? t('approveMembership')
@@ -332,14 +344,14 @@ export function AdminUserManagementPanel({
 
     setModal({
       mode: 'confirm',
-      tone: isSuspend ? 'red' : payload.role === 'admin' ? 'amber' : 'emerald',
+      tone: isSuspend ? 'red' : nextRoles?.includes('admin') ? 'amber' : 'emerald',
       title: t('confirmTitleQ', { action: actionLabel }),
       description: isSuspend ? t('suspendDesc') : t('updateConfirmDesc'),
       details: [
         { label: t('member'), value: `${member.name} (${member.memberCode})` },
-        { label: t('currentRole'), value: roleLabel(member.role) },
+        { label: t('currentRole'), value: rolesLabel(currentRoles) },
         { label: t('currentStatus'), value: statusLabel(member.status) },
-        ...(payload.role ? [{ label: t('newRole'), value: roleLabel(payload.role) }] : []),
+        ...(nextRoles ? [{ label: t('newRole'), value: rolesLabel(nextRoles) }] : []),
         ...(payload.status
           ? [{ label: t('newStatus'), value: statusLabel(payload.status) }]
           : []),
@@ -372,7 +384,7 @@ export function AdminUserManagementPanel({
               : successText,
             details: [
               { label: t('member'), value: `${member.name} (${member.memberCode})` },
-              ...(payload.role ? [{ label: t('role'), value: roleLabel(payload.role) }] : []),
+              ...(nextRoles ? [{ label: t('assignedRoles'), value: rolesLabel(nextRoles) }] : []),
               ...(payload.status
                 ? [{ label: t('status'), value: statusLabel(payload.status) }]
                 : []),
@@ -402,6 +414,24 @@ export function AdminUserManagementPanel({
     });
   }
 
+  function toggleMemberRoleInDirectory(member: MemberSummary, role: UserRole) {
+    const isSelf = member.id === currentUser.id;
+    const currentRoles = normalizeUserRoles(member.role, member.roles);
+    const has = currentRoles.includes(role);
+    if (isSelf && role === 'admin' && has) return;
+    if (has && currentRoles.length <= 1) return;
+
+    const nextRoles = has
+      ? currentRoles.filter((r) => r !== role)
+      : normalizeUserRoles(member.role, [...currentRoles, role]);
+    const nextPrimaryRole = nextRoles.includes(member.role) ? member.role : nextRoles[0];
+    requestQuickRoleOrStatus(
+      member,
+      { role: nextPrimaryRole, roles: nextRoles },
+      t('updatedRoleMsg', { name: member.name, role: rolesLabel(nextRoles) })
+    );
+  }
+
   function requestDeleteUser(member: MemberSummary) {
     setModal({
       mode: 'confirm',
@@ -411,7 +441,7 @@ export function AdminUserManagementPanel({
       details: [
         { label: t('member'), value: `${member.name} (${member.memberCode})` },
         { label: t('email'), value: member.email },
-        { label: t('role'), value: roleLabel(member.role) },
+        { label: t('assignedRoles'), value: rolesLabel(normalizeUserRoles(member.role, member.roles)) },
       ],
       confirmLabel: t('deleteConfirmBtn'),
       run: async () => {
@@ -533,9 +563,15 @@ export function AdminUserManagementPanel({
 
   function handleCreateUserSubmit(e: FormEvent) {
     e.preventDefault();
+    const createdRoles = normalizeUserRoles(createForm.roles[0], createForm.roles);
+    if (createForm.roles.length === 0) {
+      setCreateRoleError(t('selectAtLeastOneRole'));
+      return;
+    }
+    setCreateRoleError(null);
     const createdName = createForm.name.trim();
     const createdEmail = createForm.email.trim();
-    const createdRole = createForm.role;
+    const createdPrimaryRole = createdRoles[0];
     setModal({
       mode: 'confirm',
       tone: 'emerald',
@@ -544,7 +580,7 @@ export function AdminUserManagementPanel({
       details: [
         { label: t('fullName'), value: createdName },
         { label: t('email'), value: createdEmail },
-        { label: t('role'), value: roleLabel(createdRole) },
+        { label: t('assignedRoles'), value: rolesLabel(createdRoles) },
         { label: t('initialStatus'), value: statusLabel(createForm.status) },
       ],
       confirmLabel: t('createAccountBtn'),
@@ -556,7 +592,8 @@ export function AdminUserManagementPanel({
             email: createdEmail,
             secondaryEmail: createForm.secondaryEmail.trim() || undefined,
             password: createForm.password,
-            role: createdRole,
+            role: createdPrimaryRole,
+            roles: createdRoles,
             status: createForm.status,
             mobile: createForm.mobile.trim() || undefined,
             occupation: createForm.occupation.trim() || undefined,
@@ -571,7 +608,7 @@ export function AdminUserManagementPanel({
             email: '',
             secondaryEmail: '',
             password: '',
-            role: 'member',
+            roles: ['member'],
             status: 'active',
             mobile: '',
             occupation: '',
@@ -584,11 +621,14 @@ export function AdminUserManagementPanel({
             mode: 'notice',
             tone: 'emerald',
             title: t('userCreatedTitle'),
-            description: t('userCreatedDesc', { name: createdName, role: roleLabel(createdRole) }),
+            description: t('userCreatedDesc', {
+              name: createdName,
+              role: rolesLabel(createdRoles),
+            }),
             details: [
               { label: t('name'), value: createdName },
               { label: t('email'), value: createdEmail },
-              { label: t('role'), value: roleLabel(createdRole) },
+              { label: t('assignedRoles'), value: rolesLabel(createdRoles) },
             ],
           });
         } catch (err) {
@@ -608,7 +648,16 @@ export function AdminUserManagementPanel({
   function handleEditUserSubmit(e: FormEvent) {
     e.preventDefault();
     if (!editingMember) return;
+    if (editForm.roles.length === 0) {
+      setEditRoleError(t('selectAtLeastOneRole'));
+      return;
+    }
+    setEditRoleError(null);
     const targetMember = editingMember;
+    const nextRoles = normalizeUserRoles(targetMember.role, editForm.roles);
+    const nextPrimaryRole = nextRoles.includes(targetMember.role)
+      ? targetMember.role
+      : nextRoles[0];
     const trimmedName = editForm.name.trim();
     const trimmedEmail = editForm.email.trim();
     setModal({
@@ -619,7 +668,7 @@ export function AdminUserManagementPanel({
       details: [
         { label: t('member'), value: `${trimmedName} (${targetMember.memberCode})` },
         { label: t('email'), value: trimmedEmail },
-        { label: t('role'), value: roleLabel(editForm.role) },
+        { label: t('assignedRoles'), value: rolesLabel(nextRoles) },
         { label: t('status'), value: statusLabel(editForm.status) },
         ...(editForm.password.trim()
           ? [{ label: t('passwordReset'), value: t('newPasswordApplied') }]
@@ -633,7 +682,8 @@ export function AdminUserManagementPanel({
             name: trimmedName,
             email: trimmedEmail,
             secondaryEmail: editForm.secondaryEmail.trim(),
-            role: editForm.role,
+            role: nextPrimaryRole,
+            roles: nextRoles,
             status: editForm.status,
             mobile: editForm.mobile.trim(),
             occupation: editForm.occupation.trim(),
@@ -947,30 +997,37 @@ export function AdminUserManagementPanel({
 
                 {isAdmin && (
                   <div className="space-y-2 pt-0.5">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        {t('roleAssignment')}
+                        {t('assignedRoles')}
                       </span>
-                      <select
-                        aria-label={t('roleForAria', { name: m.name })}
-                        disabled={isBusy || isSelf}
-                        value={m.role}
-                        onChange={(e) => {
-                          const nextRole = e.target.value as UserRole;
-                          if (nextRole !== m.role) {
-                            requestQuickRoleOrStatus(
-                              m,
-                              { role: nextRole },
-                              t('updatedRoleMsg', { name: m.name, role: roleLabel(nextRole) })
-                            );
-                          }
-                        }}
-                        className="min-h-[38px] px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
-                      >
-                        <option value="member">{tRoles('member')}</option>
-                        <option value="manager">{tRoles('manager')}</option>
-                        <option value="admin">{tRoles('admin')}</option>
-                      </select>
+                      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('roleForAria', { name: m.name })}>
+                        {ALL_USER_ROLES.map((r) => {
+                          const assignedRoles = normalizeUserRoles(m.role, m.roles);
+                          const hasRole = assignedRoles.includes(r);
+                          const locked = isBusy || (isSelf && r === 'admin' && hasRole) || (hasRole && assignedRoles.length <= 1);
+                          return (
+                            <button
+                              key={r}
+                              type="button"
+                              aria-pressed={hasRole}
+                              disabled={locked}
+                              onClick={() => toggleMemberRoleInDirectory(m, r)}
+                              className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
+                                hasRole
+                                  ? r === 'admin'
+                                    ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600'
+                                    : r === 'manager'
+                                      ? 'bg-teal-700 text-white border-teal-700 dark:bg-teal-600 dark:border-teal-600'
+                                      : 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
+                                  : 'bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                              }`}
+                            >
+                              {roleLabel(r)}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1109,28 +1166,44 @@ export function AdminUserManagementPanel({
 
                     <td className="py-3 px-4">
                       {isAdmin ? (
-                        <select
+                        <div
+                          className="flex flex-wrap items-center gap-1"
+                          role="group"
                           aria-label={t('roleForAria', { name: m.name })}
-                          disabled={isBusy || isSelf}
-                          value={m.role}
-                          onChange={(e) => {
-                            const nextRole = e.target.value as UserRole;
-                            if (nextRole !== m.role) {
-                              requestQuickRoleOrStatus(
-                                m,
-                                { role: nextRole },
-                                t('updatedRoleMsg', { name: m.name, role: roleLabel(nextRole) })
-                              );
-                            }
-                          }}
-                          className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
                         >
-                          <option value="member">{tRoles('member')}</option>
-                          <option value="manager">{tRoles('manager')}</option>
-                          <option value="admin">{tRoles('admin')}</option>
-                        </select>
+                          {ALL_USER_ROLES.map((r) => {
+                            const assignedRoles = normalizeUserRoles(m.role, m.roles);
+                            const hasRole = assignedRoles.includes(r);
+                            const locked =
+                              isBusy ||
+                              (isSelf && r === 'admin' && hasRole) ||
+                              (hasRole && assignedRoles.length <= 1);
+                            return (
+                              <button
+                                key={r}
+                                type="button"
+                                aria-pressed={hasRole}
+                                disabled={locked}
+                                onClick={() => toggleMemberRoleInDirectory(m, r)}
+                                className={`px-2 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
+                                  hasRole
+                                    ? r === 'admin'
+                                      ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600'
+                                      : r === 'manager'
+                                        ? 'bg-teal-700 text-white border-teal-700 dark:bg-teal-600 dark:border-teal-600'
+                                        : 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
+                                    : 'bg-white dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-900 dark:hover:text-white'
+                                }`}
+                              >
+                                {roleLabel(r)}
+                              </button>
+                            );
+                          })}
+                        </div>
                       ) : (
-                        <span className="font-medium">{roleLabel(m.role)}</span>
+                        <span className="font-medium">
+                          {rolesLabel(normalizeUserRoles(m.role, m.roles))}
+                        </span>
                       )}
                     </td>
 
@@ -1365,38 +1438,70 @@ export function AdminUserManagementPanel({
                     className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      {t('role')}
+                <div className="sm:col-span-2 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
+                      {t('assignedRoles')}
                     </label>
-                    <select
-                      value={createForm.role}
-                      onChange={(e) =>
-                        setCreateForm((p) => ({ ...p, role: e.target.value as UserRole }))
-                      }
-                      className="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                    >
-                      <option value="member">{tRoles('member')}</option>
-                      <option value="manager">{tRoles('manager')}</option>
-                      <option value="admin">{tRoles('admin')}</option>
-                    </select>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      {t('rolesAssignedCount', { count: createForm.roles.length })}
+                    </span>
                   </div>
-                  <div>
-                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      {t('status')}
-                    </label>
-                    <select
-                      value={createForm.status}
-                      onChange={(e) =>
-                        setCreateForm((p) => ({ ...p, status: e.target.value as UserStatus }))
-                      }
-                      className="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                    >
-                      <option value="active">{t('filterActive')}</option>
-                      <option value="pending_approval">{t('statusPending')}</option>
-                    </select>
+                  <div className="grid grid-cols-3 gap-2">
+                    {ALL_USER_ROLES.map((r) => {
+                      const checked = createForm.roles.includes(r);
+                      return (
+                        <label
+                          key={r}
+                          className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer transition-colors ${
+                            checked
+                              ? 'border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              setCreateRoleError(null);
+                              setCreateForm((p) => {
+                                const exists = p.roles.includes(r);
+                                const nextRoles = exists
+                                  ? p.roles.filter((x) => x !== r)
+                                  : normalizeUserRoles(r, [...p.roles, r]);
+                                return { ...p, roles: nextRoles };
+                              });
+                            }}
+                            className="w-4 h-4 accent-emerald-600 rounded"
+                          />
+                          <span className="truncate">{roleLabel(r)}</span>
+                        </label>
+                      );
+                    })}
                   </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {t('multiRoleHint')}
+                  </p>
+                  {createRoleError && (
+                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">
+                      {createRoleError}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('status')}
+                  </label>
+                  <select
+                    value={createForm.status}
+                    onChange={(e) =>
+                      setCreateForm((p) => ({ ...p, status: e.target.value as UserStatus }))
+                    }
+                    className="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                  >
+                    <option value="active">{t('filterActive')}</option>
+                    <option value="pending_approval">{t('statusPending')}</option>
+                  </select>
                 </div>
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -1554,22 +1659,61 @@ export function AdminUserManagementPanel({
                     className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 </div>
-                <div>
-                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    {t('role')}
-                  </label>
-                  <select
-                    disabled={editingMember.id === currentUser.id}
-                    value={editForm.role}
-                    onChange={(e) =>
-                      setEditForm((p) => ({ ...p, role: e.target.value as UserRole }))
-                    }
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
-                  >
-                    <option value="member">{tRoles('member')}</option>
-                    <option value="manager">{tRoles('manager')}</option>
-                    <option value="admin">{tRoles('admin')}</option>
-                  </select>
+                <div className="sm:col-span-2 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
+                      {t('assignedRoles')}
+                    </label>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      {t('rolesAssignedCount', { count: editForm.roles.length })}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {ALL_USER_ROLES.map((r) => {
+                      const checked = editForm.roles.includes(r);
+                      const selfLockedAdmin =
+                        editingMember.id === currentUser.id && r === 'admin' && checked;
+                      return (
+                        <label
+                          key={r}
+                          className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-medium flex items-center gap-2 transition-colors ${
+                            selfLockedAdmin ? 'opacity-75 cursor-not-allowed' : 'cursor-pointer'
+                          } ${
+                            checked
+                              ? 'border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={selfLockedAdmin}
+                            checked={checked}
+                            onChange={() => {
+                              if (selfLockedAdmin) return;
+                              setEditRoleError(null);
+                              setEditForm((p) => {
+                                const exists = p.roles.includes(r);
+                                const nextRoles = exists
+                                  ? p.roles.filter((x) => x !== r)
+                                  : normalizeUserRoles(r, [...p.roles, r]);
+                                return { ...p, roles: nextRoles };
+                              });
+                            }}
+                            className="w-4 h-4 accent-emerald-600 rounded"
+                          />
+                          <span className="truncate">{roleLabel(r)}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {t('multiRoleHint')}
+                  </p>
+                  {editRoleError && (
+                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">
+                      {editRoleError}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">

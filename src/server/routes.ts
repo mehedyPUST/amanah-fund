@@ -58,6 +58,13 @@ import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.
 import { validateStrongPassword } from '../utils/passwordStrength.ts';
 import { normalizeBdMobile, parseMultipleBdMobiles } from '../utils/phoneWhitelist.ts';
 import {
+  isAdminOnlyUser,
+  isUserRole,
+  normalizeUserRoles,
+  sanitizeRoleArray,
+  userHasRole,
+} from '../utils/roles.ts';
+import {
   buildDigitalAgreementRecord,
   decryptActivationOtpForEmailDelivery,
   decryptAdminActivationView,
@@ -654,7 +661,9 @@ apiRouter.post('/auth/forgot-password', authRateLimiter, async (req, res) => {
         draft.passwordResetRequests.unshift(reqEntry);
       }
 
-      const activeAdmins = draft.users.filter((u) => u.role === 'admin' && u.status === 'active');
+      const activeAdmins = draft.users.filter(
+        (u) => userHasRole(u, 'admin') && u.status === 'active'
+      );
       adminRecipients = activeAdmins.map((a) => a.email).filter(Boolean);
       activeAdmins.forEach((admin) => {
         queueEmailNotification(draft, {
@@ -1350,6 +1359,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
         passwordHash,
         authProvider,
         role: isBootstrapAdmin ? 'admin' : 'member',
+        roles: [isBootstrapAdmin ? 'admin' : 'member'],
         memberCode: nextMemberCode(draft.users),
         status: isBootstrapAdmin ? 'active' : 'pending_approval',
         joinedAt: joinedAtIso,
@@ -1386,7 +1396,9 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
         };
         sanitized = sanitizeUser(createdUser);
       } else if (!isBootstrapAdmin) {
-        const activeAdmins = draft.users.filter((u) => u.role === 'admin' && u.status === 'active');
+        const activeAdmins = draft.users.filter(
+          (u) => userHasRole(u, 'admin') && u.status === 'active'
+        );
         adminEmailsForAlert = activeAdmins.map((a) => a.email).filter(Boolean);
         activeAdmins.forEach((admin) => {
           queueEmailNotification(draft, {
@@ -1571,6 +1583,71 @@ apiRouter.get('/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
   res.json({ user: req.authUser });
 });
 
+apiRouter.post(
+  '/auth/switch-role',
+  requireAuth,
+  authRateLimiter,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const viewer = req.authUser!;
+      const requestedRole = req.body?.role;
+      if (!isUserRole(requestedRole)) {
+        res.status(400).json({ error: 'Select a valid cooperative role (admin, manager, or member).' });
+        return;
+      }
+
+      const state = await loadVaultState();
+      const dbUser = state.users.find((u) => u.id === viewer.id && u.status === 'active');
+      if (!dbUser) {
+        res.status(401).json({ error: 'Account is inactive or not found.' });
+        return;
+      }
+
+      const grantedRoles = normalizeUserRoles(dbUser.role, dbUser.roles);
+      if (!grantedRoles.includes(requestedRole)) {
+        res.status(403).json({
+          error: `Your account does not hold the "${requestedRole}" role.`,
+        });
+        return;
+      }
+
+      const sanitized = sanitizeUser(dbUser, requestedRole);
+      const token = signAuthToken(dbUser, requestedRole);
+      setAuthCookie(req, res, token);
+
+      if (viewer.role !== requestedRole) {
+        await updateVaultState((draft) => {
+          appendAuditLog(draft, {
+            actor: sanitized,
+            action: 'AUTH_ROLE_SWITCHED',
+            resourceType: 'auth',
+            resourceId: sanitized.id,
+            summary: `${sanitized.name} (${sanitized.memberCode}) switched session role from ${viewer.role} to ${requestedRole}`,
+            payload: {
+              previousRole: viewer.role,
+              activeRole: requestedRole,
+              grantedRoles,
+            },
+          });
+          return draft;
+        });
+
+        broadcastRealtimeEvent('audit:updated', {
+          action: 'AUTH_ROLE_SWITCHED',
+          resourceType: 'auth',
+          resourceId: sanitized.id,
+        });
+      }
+
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.json({ user: sanitized, sessionToken: token });
+    } catch (err) {
+      console.error('Switch session role error:', err);
+      res.status(500).json({ error: 'Failed to switch session role.' });
+    }
+  }
+);
+
 apiRouter.post('/auth/2fa/setup', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const viewer = req.authUser!;
@@ -1618,7 +1695,7 @@ apiRouter.post('/auth/2fa/enable', requireAuth, async (req: AuthenticatedRequest
         throw new Error('INVALID_CODE');
       }
       user.totpEnabled = true;
-      updatedUser = sanitizeUser(user);
+      updatedUser = sanitizeUser(user, viewer.role);
       appendAuditLog(draft, {
         actor: updatedUser,
         action: 'TOTP_2FA_ENABLED',
@@ -1667,7 +1744,7 @@ apiRouter.post('/auth/2fa/disable', requireAuth, async (req: AuthenticatedReques
       }
       user.totpEnabled = false;
       user.encryptedTotpSecret = undefined;
-      updatedUser = sanitizeUser(user);
+      updatedUser = sanitizeUser(user, viewer.role);
       appendAuditLog(draft, {
         actor: updatedUser,
         action: 'TOTP_2FA_DISABLED',
@@ -1727,7 +1804,7 @@ apiRouter.post(
         registeredDevice = result.device;
         issuedSecret = result.deviceSecret;
         isUpdate = result.isUpdate;
-        updatedUser = sanitizeUser(user);
+        updatedUser = sanitizeUser(user, viewer.role);
 
         appendAuditLog(draft, {
           actor: updatedUser,
@@ -1792,7 +1869,7 @@ apiRouter.delete('/auth/devices/:deviceId', requireAuth, async (req: Authenticat
         throw new Error('DEVICE_NOT_FOUND');
       }
       removedName = removed.deviceName;
-      updatedUser = sanitizeUser(user);
+      updatedUser = sanitizeUser(user, viewer.role);
       appendAuditLog(draft, {
         actor: updatedUser,
         action: 'MOBILE_DEVICE_REVOKED',
@@ -1992,7 +2069,7 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
       if (parsedThemePreference) {
         target.themePreference = parsedThemePreference;
       }
-      updatedUser = sanitizeUser(target);
+      updatedUser = sanitizeUser(target, viewer.role);
       return draft;
     });
 
@@ -2029,7 +2106,7 @@ apiRouter.get('/profile', requireAuth, async (req: AuthenticatedRequest, res) =>
 
     res.json({
       user: {
-        ...sanitizeUser(storedUser),
+        ...sanitizeUser(storedUser, req.authUser!.role),
         registrationDetails,
       },
     });
@@ -2065,7 +2142,7 @@ apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedReques
       if (target.authProvider === 'google') {
         target.authProvider = 'both';
       }
-      updatedUser = sanitizeUser(target);
+      updatedUser = sanitizeUser(target, viewer.role);
 
       appendAuditLog(draft, {
         actor: updatedUser,
@@ -2600,7 +2677,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
         draft.profileChangeRequests.unshift(createdReq);
 
         const approvers = draft.users.filter(
-          (u) => u.status === 'active' && u.id !== target.id && u.role === 'admin'
+          (u) => u.status === 'active' && u.id !== target.id && userHasRole(u, 'admin')
         );
         approvers.forEach((adminUser) => {
           queueEmailNotification(draft, {
@@ -2614,7 +2691,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
           });
         });
 
-        const sanitized = sanitizeUser(target);
+        const sanitized = sanitizeUser(target, viewer.role);
         currentProfileUser = { ...sanitized, registrationDetails: regDetails };
 
         appendAuditLog(draft, {
@@ -2751,7 +2828,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
 
       target.encryptedRegistrationDetails = encryptSensitiveObject(nextDetails);
 
-      const sanitized = sanitizeUser(target);
+      const sanitized = sanitizeUser(target, viewer.role);
       updatedPublicUser = {
         ...sanitized,
         registrationDetails: nextDetails,
@@ -3345,7 +3422,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       });
 
       const reviewers = draft.users.filter(
-        (u) => (u.role === 'manager' || u.role === 'admin') && u.status === 'active'
+        (u) => (userHasRole(u, 'manager') || userHasRole(u, 'admin')) && u.status === 'active'
       );
       const monthsLabel = billingMonths.join(', ');
       reviewers.forEach((mgr) => {
@@ -3605,7 +3682,12 @@ apiRouter.get('/loans/eligibility', requireAuth, async (req: AuthenticatedReques
   try {
     await syncOverdueInstallments();
     const state = await loadVaultState();
-    const eligibility = evaluateLoanEligibility(state, req.authUser!.id);
+    const eligibility = evaluateLoanEligibility(
+      state,
+      req.authUser!.id,
+      new Date(),
+      req.authUser!.role
+    );
     res.json({ eligibility });
   } catch (err) {
     console.error('Eligibility check error:', err);
@@ -3689,7 +3771,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         throw new Error('UNVERIFIED_MEMBER');
       }
 
-      const eligibility = evaluateLoanEligibility(draft, viewer.id);
+      const eligibility = evaluateLoanEligibility(draft, viewer.id, new Date(), viewer.role);
       if (!eligibility.eligible) {
         const err = new Error('LOAN_INELIGIBLE') as Error & { eligibility?: typeof eligibility };
         err.eligibility = eligibility;
@@ -3718,7 +3800,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       const guarantorThreshold = draft.fundConfig.guarantorThresholdAmount ?? 40000;
       const requiredGuarantors = draft.fundConfig.requiredGuarantorsCount ?? 1;
       const otherActiveMembers = draft.users.filter(
-        (u) => u.status === 'active' && u.role !== 'admin' && u.id !== viewer.id
+        (u) => u.status === 'active' && !isAdminOnlyUser(u) && u.id !== viewer.id
       );
       const needsGuarantor =
         amount > guarantorThreshold && requiredGuarantors > 0 && otherActiveMembers.length > 0;
@@ -3818,7 +3900,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       }
 
       const managersAndAdmins = draft.users.filter(
-        (u) => u.status === 'active' && (u.role === 'manager' || u.role === 'admin')
+        (u) => u.status === 'active' && (userHasRole(u, 'manager') || userHasRole(u, 'admin'))
       );
       managersAndAdmins.forEach((staff) => {
         queueEmailNotification(draft, {
@@ -4084,7 +4166,7 @@ apiRouter.post('/loans/:id/guarantor-respond', requireAuth, async (req: Authenti
         loan.status = 'pending_manager_review';
         movedToVote = true;
         const managers = draft.users.filter(
-          (u) => u.status === 'active' && (u.role === 'manager' || u.role === 'admin')
+          (u) => u.status === 'active' && (userHasRole(u, 'manager') || userHasRole(u, 'admin'))
         );
         managers.forEach((mgr) => {
           queueEmailNotification(draft, {
@@ -4190,7 +4272,7 @@ apiRouter.post(
 
         const overview = buildDashboardOverview(draft, viewer);
         const eligibleVoters = draft.users.filter(
-          (u) => u.status === 'active' && u.role !== 'admin' && u.id !== loan.borrowerId
+          (u) => u.status === 'active' && !isAdminOnlyUser(u) && u.id !== loan.borrowerId
         );
         eligibleVoters.forEach((member) => {
           queueEmailNotification(draft, {
@@ -4986,7 +5068,7 @@ apiRouter.post(
         updatedLoan = loan;
 
         const staff = draft.users.filter(
-          (u) => (u.role === 'manager' || u.role === 'admin') && u.status === 'active'
+          (u) => (userHasRole(u, 'manager') || userHasRole(u, 'admin')) && u.status === 'active'
         );
         staff.forEach((mgr) => {
           queueEmailNotification(draft, {
@@ -5341,7 +5423,7 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
       updatedLoan = loan;
 
       const staff = draft.users.filter(
-        (u) => (u.role === 'admin' || u.role === 'manager') && u.status === 'active'
+        (u) => (userHasRole(u, 'admin') || userHasRole(u, 'manager')) && u.status === 'active'
       );
       staff.forEach((mgr) => {
         queueEmailNotification(draft, {
@@ -6002,6 +6084,7 @@ apiRouter.get('/members/active', requireAuth, async (_req: AuthenticatedRequest,
         name: m.name,
         email: m.email,
         role: m.role,
+        roles: m.roles,
         memberCode: m.memberCode,
         status: m.status,
         joinedAt: m.joinedAt,
@@ -6540,9 +6623,16 @@ apiRouter.post(
       const hasSecondaryEmail = req.body?.secondaryEmail !== undefined;
       const rawSecondaryEmail = req.body?.secondaryEmail;
       const password = String(req.body?.password || '');
-      const role = (['admin', 'manager', 'member'].includes(String(req.body?.role))
-        ? req.body.role
-        : 'member') as UserRole;
+      const hasRolesArray = req.body?.roles !== undefined;
+      const requestedRoles = sanitizeRoleArray(req.body?.roles);
+      if (hasRolesArray && requestedRoles.length === 0) {
+        res.status(400).json({ error: 'Select at least one cooperative role for this user.' });
+        return;
+      }
+      const fallbackRole = (isUserRole(req.body?.role) ? req.body.role : 'member') as UserRole;
+      const assignedRoles =
+        requestedRoles.length > 0 ? requestedRoles : normalizeUserRoles(fallbackRole);
+      const role = assignedRoles.includes(fallbackRole) ? fallbackRole : assignedRoles[0];
       const status = (
         ['active', 'pending_approval', 'pending_activation', 'suspended'].includes(
           String(req.body?.status)
@@ -6615,6 +6705,7 @@ apiRouter.post(
           email,
           passwordHash,
           role,
+          roles: assignedRoles,
           memberCode: nextMemberCode(draft.users),
           status,
           joinedAt: new Date().toISOString(),
@@ -6630,7 +6721,7 @@ apiRouter.post(
             recipientName: newUser.name,
             recipientUserId: newUser.id,
             subject: `Welcome to ${draft.fundConfig.fundName} — Account Provisioned`,
-            body: `Assalamu Alaikum ${newUser.name}, administrator ${viewer.name} created your cooperative account (${newUser.memberCode}) with role "${role}". You can sign in immediately.`,
+            body: `Assalamu Alaikum ${newUser.name}, administrator ${viewer.name} created your cooperative account (${newUser.memberCode}) with role(s): "${assignedRoles.join(', ')}". You can sign in immediately.`,
             relatedId: newUser.id,
           });
         }
@@ -6639,8 +6730,8 @@ apiRouter.post(
           action: 'MEMBER_CREATED_BY_ADMIN',
           resourceType: 'auth',
           resourceId: newUser.id,
-          summary: `${viewer.name} created user ${newUser.name} (${newUser.memberCode}, role: ${role}, status: ${status})`,
-          payload: { targetUserId: newUser.id, email: newUser.email, role, status },
+          summary: `${viewer.name} created user ${newUser.name} (${newUser.memberCode}, roles: ${assignedRoles.join(', ')}, status: ${status})`,
+          payload: { targetUserId: newUser.id, email: newUser.email, role, roles: assignedRoles, status },
         });
         return draft;
       });
@@ -6672,6 +6763,8 @@ apiRouter.patch(
       if (!(await assertStepUpTotp(req, res))) return;
       const { id } = req.params;
       const role = req.body?.role as UserRole | undefined;
+      const hasRolesArray = req.body?.roles !== undefined;
+      const parsedRoles = hasRolesArray ? sanitizeRoleArray(req.body.roles) : undefined;
       const status = req.body?.status as UserStatus | undefined;
       const name = req.body?.name !== undefined ? String(req.body.name).trim() : undefined;
       const email =
@@ -6697,8 +6790,23 @@ apiRouter.patch(
           : undefined;
       const viewer = req.authUser!;
 
+      if (hasRolesArray && (!parsedRoles || parsedRoles.length === 0)) {
+        res.status(400).json({ error: 'Select at least one cooperative role for this user.' });
+        return;
+      }
+
       if (id === viewer.id && status && status !== 'active') {
         res.status(400).json({ error: 'Administrators cannot suspend or lock their own account.' });
+        return;
+      }
+      if (
+        id === viewer.id &&
+        ((parsedRoles && !parsedRoles.includes('admin')) ||
+          (!parsedRoles && role && isUserRole(role) && role !== 'admin' && isAdminOnlyUser(viewer)))
+      ) {
+        res.status(400).json({
+          error: 'Administrators cannot remove their own Administrator role.',
+        });
         return;
       }
 
@@ -6734,6 +6842,7 @@ apiRouter.patch(
         const prevEmail = user.email;
         const prevStatus = user.status;
         const prevRole = user.role;
+        const prevRoles = normalizeUserRoles(user.role, user.roles);
         const changes: Record<string, { from: unknown; to: unknown }> = {};
 
         const targetPrimaryEmail = email || user.email.toLowerCase();
@@ -6760,9 +6869,42 @@ apiRouter.patch(
           changes.password = { from: '[redacted]', to: '[updated]' };
         }
 
-        if (role && ['admin', 'manager', 'member'].includes(role) && role !== prevRole) {
-          changes.role = { from: prevRole, to: role };
+        if (parsedRoles && parsedRoles.length > 0) {
+          const nextPrimaryRole =
+            role && parsedRoles.includes(role)
+              ? role
+              : parsedRoles.includes(user.role)
+                ? user.role
+                : parsedRoles[0];
+          if (JSON.stringify(parsedRoles) !== JSON.stringify(prevRoles)) {
+            changes.roles = { from: prevRoles, to: parsedRoles };
+          }
+          if (nextPrimaryRole !== prevRole) {
+            changes.role = { from: prevRole, to: nextPrimaryRole };
+          }
+          user.roles = parsedRoles;
+          user.role = nextPrimaryRole;
+        } else if (role && isUserRole(role)) {
+          let nextRoles: UserRole[];
+          if (prevRoles.length > 1 && (role === 'manager' || role === 'member')) {
+            nextRoles =
+              role === 'manager'
+                ? normalizeUserRoles('manager', [...prevRoles, 'manager'])
+                : normalizeUserRoles('member', [
+                    ...prevRoles.filter((r) => r !== 'manager'),
+                    'member',
+                  ]);
+          } else {
+            nextRoles = [role];
+          }
+          if (JSON.stringify(nextRoles) !== JSON.stringify(prevRoles)) {
+            changes.roles = { from: prevRoles, to: nextRoles };
+          }
+          if (role !== prevRole) {
+            changes.role = { from: prevRole, to: role };
+          }
           user.role = role;
+          user.roles = nextRoles;
         }
         if (
           status &&
@@ -6871,13 +7013,14 @@ apiRouter.patch(
           action: memberAuditAction,
           resourceType: 'auth',
           resourceId: user.id,
-          summary: `${viewer.name} updated ${user.name} (${user.memberCode}) -> role: ${user.role}, status: ${user.status}`,
+          summary: `${viewer.name} updated ${user.name} (${user.memberCode}) -> roles: ${normalizeUserRoles(user.role, user.roles).join(', ')}, status: ${user.status}`,
           payload: {
             targetUserId: user.id,
             targetMemberCode: user.memberCode,
             targetName: user.name,
             previousRole: prevRole,
             role: user.role,
+            roles: normalizeUserRoles(user.role, user.roles),
             previousStatus: prevStatus,
             status: user.status,
             ...(Object.keys(changes).length > 0 ? { changes } : {}),
@@ -9408,7 +9551,7 @@ apiRouter.get(
             m.memberCode,
             m.name,
             m.email,
-            m.role,
+            normalizeUserRoles(m.role, m.roles).join(' + '),
             m.status,
             m.totalContributed,
             m.loansThisYear,
@@ -10598,7 +10741,7 @@ apiRouter.patch(
       await updateVaultState((draft) => {
         const target = draft.users.find((u) => u.id === userId);
         if (!target) return draft;
-        if (target.role === 'admin') {
+        if (userHasRole(target, 'admin')) {
           throw new Error('CANNOT_MUTE_ADMIN');
         }
         found = true;
@@ -10729,7 +10872,7 @@ apiRouter.post(
         draft.decisionPolls.unshift(poll);
 
         draft.users
-          .filter((u) => u.status === 'active' && u.role !== 'admin')
+          .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))
           .forEach((member) => {
             queueEmailNotification(draft, {
               type: 'decision_vote_requested',
@@ -10890,7 +11033,7 @@ apiRouter.post(
           .join(' · ');
 
         draft.users
-          .filter((u) => u.status === 'active' && u.role !== 'admin')
+          .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))
           .forEach((member) => {
             queueEmailNotification(draft, {
               type: 'decision_vote_requested',

@@ -230,6 +230,19 @@ export function ActionModal({
     e.preventDefault();
     e.stopPropagation();
     if (modeRef.current === 'notice') {
+      const confirmFn = onConfirmRef.current;
+      if (confirmFn) {
+        if (busyRef.current) return;
+        setLocalBusy(true);
+        try {
+          await confirmFn('');
+        } catch (err) {
+          console.error('ActionModal notice onConfirm failed:', err);
+        } finally {
+          setLocalBusy(false);
+        }
+        return;
+      }
       onCloseRef.current();
       return;
     }
@@ -468,7 +481,7 @@ export function ActionModal({
                   </div>
                 )}
 
-                {!isSuccessNotice && customContent ? (
+                {customContent ? (
                   <div className="mt-4">{customContent}</div>
                 ) : null}
 

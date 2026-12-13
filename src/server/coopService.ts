@@ -42,6 +42,7 @@ import {
 } from '../utils/inputLanguage.ts';
 import { computeSha256Hash, decryptSensitiveObject, encryptSensitiveObject } from './crypto.ts';
 import { isNotificationForUser } from '../utils/notificationAlerts.ts';
+import { isAdminOnlyUser, normalizeUserRoles, userHasRole } from '../utils/roles.ts';
 import {
   computeEffectiveMemberStartMonth,
   isContributionOnOrAfterProjectStart,
@@ -188,14 +189,15 @@ export function extractMentionedUsers(
 export function evaluateLoanEligibility(
   state: VaultState,
   userId: string,
-  referenceDate = new Date()
+  referenceDate = new Date(),
+  activeSessionRole?: UserRole
 ): EligibilityCheck {
   const currentYear = referenceDate.getUTCFullYear();
   const maxLoansPerYear = state.fundConfig.maxLoansPerYear;
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const targetUser = state.users.find((u) => u.id === userId);
 
-  if (targetUser?.role === 'admin') {
+  if (isAdminOnlyUser(targetUser) || activeSessionRole === 'admin') {
     return {
       noActiveLoan: true,
       noOverdueInstallments: true,
@@ -206,7 +208,9 @@ export function evaluateLoanEligibility(
       beforeMaturityDate: true,
       eligible: false,
       reasons: [
-        'Administrator accounts govern site settings, member roles, and audits only — Admins do not contribute or borrow Qard Hasan.',
+        activeSessionRole === 'admin' && !isAdminOnlyUser(targetUser)
+          ? 'Switch to your Member or Manager session role to check eligibility or borrow Qard Hasan — Administrator session views govern settings and audits only.'
+          : 'Administrator accounts govern site settings, member roles, and audits only — Admins do not contribute or borrow Qard Hasan.',
       ],
     };
   }
@@ -462,9 +466,9 @@ export function buildDashboardOverview(
   const isProjectMonthActive = currentMonthKey >= projectStartYm;
   const monthlyTarget = state.fundConfig.monthlyContributionAmount || 3000;
 
-  // Contributing members exclude Admin accounts
+  // Contributing members exclude Admin-only accounts (dual-role admins with member/manager remain contributing)
   const contributingActiveMembers = state.users.filter(
-    (u) => u.status === 'active' && u.role !== 'admin'
+    (u) => u.status === 'active' && !isAdminOnlyUser(u)
   );
 
   const thisMonthMemberClearance: MonthClearanceEntry[] = contributingActiveMembers.map((m) => {
@@ -865,7 +869,7 @@ export function buildDashboardOverview(
       nextLoanDeadline,
       nextOverallDeadline,
       totalProfitDistributed,
-      eligibility: evaluateLoanEligibility(state, currentUser.id, now),
+      eligibility: evaluateLoanEligibility(state, currentUser.id, now, currentUser.role),
     },
     monthlySeries,
     leaderboard,
@@ -1108,6 +1112,7 @@ export function buildMemberSummaries(
       name: u.name,
       email: u.email,
       role: u.role,
+      roles: normalizeUserRoles(u.role, u.roles),
       memberCode: u.memberCode,
       status: u.status,
       joinedAt: u.joinedAt,
@@ -1463,7 +1468,7 @@ export function buildGoogleSheetsBlueprint(
       m.memberCode,
       m.name,
       m.email,
-      m.role,
+      normalizeUserRoles(m.role, m.roles).join(' + '),
       m.status,
       m.totalContributed,
       m.loansThisYear,
@@ -1640,11 +1645,11 @@ export function buildManagerCycleSchedule(
     : resolveProjectStartDate(state.fundConfig);
 
   const eligibleMembers = state.users
-    .filter((u) => u.status === 'active' && u.role !== 'admin')
+    .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))
     .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.memberCode.localeCompare(b.memberCode));
 
   const activeDesignatedManagers = eligibleMembers
-    .filter((u) => u.role === 'manager')
+    .filter((u) => userHasRole(u, 'manager'))
     .map((u) => ({
       id: u.id,
       name: u.name,
@@ -2077,9 +2082,9 @@ export function buildMonthlySheetData(
     .filter((m) => m >= projectStartYm || m === month)
     .sort((a, b) => b.localeCompare(a));
 
-  // Contributing active members (non-admin), sorted by memberCode ascending
+  // Contributing active members (non-admin-only), sorted by memberCode ascending
   const activeMembers = state.users
-    .filter((u) => u.status === 'active' && u.role !== 'admin')
+    .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))
     .sort((a, b) => a.memberCode.localeCompare(b.memberCode));
 
   const rows: MonthlySheetMemberRow[] = activeMembers.map((member, index) => {

@@ -365,6 +365,19 @@ export interface RegisterMemberPayload {
 
 export const api = {
   getMe: () => apiRequest<{ user: PublicUser }>('/api/auth/me'),
+  switchRole: async (role: UserRole) => {
+    const res = await apiRequest<{ user: PublicUser; sessionToken?: string }>(
+      '/api/auth/switch-role',
+      {
+        method: 'POST',
+        body: JSON.stringify({ role }),
+      }
+    );
+    if (res.sessionToken) {
+      setClientSessionToken(res.sessionToken);
+    }
+    return res;
+  },
   getProfile: () => apiRequest<{ user: PublicUser }>('/api/profile'),
   updateProfile: (payload: ProfileChangePayload) =>
     apiRequest<{
@@ -884,6 +897,7 @@ export const api = {
     secondaryEmail?: string;
     password: string;
     role: UserRole;
+    roles?: UserRole[];
     status: UserStatus;
     mobile?: string;
     occupation?: string;
@@ -901,6 +915,7 @@ export const api = {
     id: string,
     payload: {
       role?: UserRole;
+      roles?: UserRole[];
       status?: UserStatus;
       name?: string;
       email?: string;

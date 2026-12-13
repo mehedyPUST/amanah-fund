@@ -68,6 +68,7 @@ export interface StoredUser {
   googleUid?: string;
   authProvider?: 'password' | 'google' | 'both';
   role: UserRole;
+  roles?: UserRole[];
   memberCode: string;
   status: UserStatus;
   joinedAt: string;

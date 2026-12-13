@@ -22,6 +22,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import { translateRoleLabel } from '../i18n/messages.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
+import type { PublicUser, UserRole } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import {
   getRegisteredMobileAccounts,
@@ -29,10 +30,12 @@ import {
   setSelectedPinAccountId,
 } from '../utils/mobileDeviceAuth.ts';
 import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
+import { normalizeUserRoles } from '../utils/roles.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { MobilePinLoginPanel } from './MobilePinLoginPanel.tsx';
+import { SessionRolePicker } from './SessionRolePicker.tsx';
 
 interface ActivationChallengeState {
   activationToken: string;
@@ -47,7 +50,7 @@ interface ActivationChallengeState {
 
 export function SignInForm() {
   const router = useRouter();
-  const { user, authChecking, setUser, locale } = useCoopSession();
+  const { user, authChecking, setUser, switchSessionRole, locale } = useCoopSession();
   const tAuth = useTranslations('Auth');
   const tCommon = useTranslations('Common');
 
@@ -91,7 +94,68 @@ export function SignInForm() {
     details?: Array<{ label: string; value: string }>;
     confirmLabel?: string;
     redirectHomeOnClose?: boolean;
+    availableRoles?: UserRole[];
+    initialRole?: UserRole;
   } | null>(null);
+  const [selectedLoginRole, setSelectedLoginRole] = useState<UserRole>('member');
+  const [roleSwitchBusy, setRoleSwitchBusy] = useState(false);
+
+  function openLoginSuccessModal(
+    loggedInUser: PublicUser,
+    custom?: {
+      title?: string;
+      description?: string;
+      details?: Array<{ label: string; value: string }>;
+      confirmLabel?: string;
+    }
+  ) {
+    const mobile = isMobileViewport();
+    const roles = normalizeUserRoles(loggedInUser.role, loggedInUser.roles);
+    setSelectedLoginRole(loggedInUser.role);
+    setNoticeModal({
+      tone: 'emerald',
+      title: custom?.title || tAuth('signedInSuccess'),
+      description: custom?.description || tAuth('signedInDesc', { name: loggedInUser.name }),
+      details: custom?.details || [
+        { label: tAuth('memberCodeLabel'), value: loggedInUser.memberCode },
+        { label: tAuth('roleLabel'), value: translateRoleLabel(loggedInUser.role, locale) },
+      ],
+      confirmLabel:
+        custom?.confirmLabel || (mobile ? tAuth('openDashboard') : tAuth('signInPage.homeLabel')),
+      redirectHomeOnClose: true,
+      availableRoles: roles,
+      initialRole: loggedInUser.role,
+    });
+  }
+
+  async function finalizeLoginNotice() {
+    const modal = noticeModal;
+    if (!modal) return;
+    if (
+      modal.availableRoles &&
+      modal.availableRoles.length > 1 &&
+      modal.initialRole &&
+      selectedLoginRole !== modal.initialRole
+    ) {
+      setRoleSwitchBusy(true);
+      try {
+        await switchSessionRole(selectedLoginRole);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : tCommon('roleSwitchFailed'));
+        setRoleSwitchBusy(false);
+        return;
+      }
+      setRoleSwitchBusy(false);
+    }
+
+    const shouldGoHome = Boolean(modal.redirectHomeOnClose);
+    setNoticeModal(null);
+    if (shouldGoHome) {
+      redirectingRef.current = true;
+      setMobileBrowseMode(false);
+      router.replace(isMobileViewport() ? '/dashboard' : '/');
+    }
+  }
 
   useEffect(() => {
     if (vaultHasMembers === false) {
@@ -144,21 +208,10 @@ export function SignInForm() {
         return;
       }
 
-      const mobile = isMobileViewport();
       setMobileAutoLogoutNotice(null);
       setSelectedPinAccountId(res.user.id);
       setMobileBrowseMode(false);
-      setNoticeModal({
-        tone: 'emerald',
-        title: tAuth('signedInSuccess'),
-        description: tAuth('signedInDesc', { name: res.user.name }),
-        details: [
-          { label: tAuth('memberCodeLabel'), value: res.user.memberCode },
-          { label: tAuth('roleLabel'), value: translateRoleLabel(res.user.role, locale) },
-        ],
-        confirmLabel: mobile ? tAuth('openDashboard') : tAuth('signInPage.homeLabel'),
-        redirectHomeOnClose: true,
-      });
+      openLoginSuccessModal(res.user);
       setUser(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : tAuth('signInPage.signInFailed'));
@@ -202,8 +255,7 @@ export function SignInForm() {
       setSelectedPinAccountId(res.user.id);
       setMobileBrowseMode(false);
       setActivationChallenge(null);
-      setNoticeModal({
-        tone: 'emerald',
+      openLoginSuccessModal(res.user, {
         title: tAuth('activation.confirmedTitle'),
         description: tAuth('activation.confirmedDesc', {
           name: res.user.name,
@@ -222,7 +274,6 @@ export function SignInForm() {
           },
         ],
         confirmLabel: mobile ? tAuth('openDashboard') : tAuth('enterPortal'),
-        redirectHomeOnClose: true,
       });
       setUser(res.user);
     } catch (err) {
@@ -483,8 +534,14 @@ export function SignInForm() {
             <div className="animate__animated animate__fadeInUp animate__faster">
               <MobilePinLoginPanel
                 onSuccess={(loggedInUser) => {
-                  redirectingRef.current = true;
+                  const roles = normalizeUserRoles(loggedInUser.role, loggedInUser.roles);
                   setMobileBrowseMode(false);
+                  if (roles.length > 1) {
+                    openLoginSuccessModal(loggedInUser);
+                    setUser(loggedInUser);
+                    return;
+                  }
+                  redirectingRef.current = true;
                   setUser(loggedInUser);
                   router.replace(isMobileViewport() ? '/dashboard' : '/');
                 }}
@@ -777,18 +834,32 @@ export function SignInForm() {
         tone={noticeModal?.tone || 'emerald'}
         title={noticeModal?.title || ''}
         description={noticeModal?.description || ''}
-        details={noticeModal?.details}
-        confirmLabel={noticeModal?.confirmLabel || tCommon('okGotIt')}
+        details={
+          noticeModal?.details?.map((item) =>
+            item.label === tAuth('roleLabel') && noticeModal.availableRoles && noticeModal.availableRoles.length > 1
+              ? { ...item, value: translateRoleLabel(selectedLoginRole, locale) }
+              : item
+          )
+        }
+        busy={roleSwitchBusy}
+        customContent={
+          noticeModal?.availableRoles && noticeModal.availableRoles.length > 1 ? (
+            <SessionRolePicker
+              roles={noticeModal.availableRoles}
+              selectedRole={selectedLoginRole}
+              onSelect={setSelectedLoginRole}
+              disabled={roleSwitchBusy}
+            />
+          ) : undefined
+        }
+        confirmLabel={
+          noticeModal?.availableRoles && noticeModal.availableRoles.length > 1
+            ? tAuth('continueAsRole', { role: translateRoleLabel(selectedLoginRole, locale) })
+            : noticeModal?.confirmLabel || tCommon('okGotIt')
+        }
+        onConfirm={finalizeLoginNotice}
         onClose={() => {
-          const shouldGoHome = Boolean(noticeModal?.redirectHomeOnClose);
-          if (shouldGoHome) {
-            redirectingRef.current = true;
-            setNoticeModal(null);
-            setMobileBrowseMode(false);
-            router.replace(isMobileViewport() ? '/dashboard' : '/');
-          } else {
-            setNoticeModal(null);
-          }
+          void finalizeLoginNotice();
         }}
       />
     </div>

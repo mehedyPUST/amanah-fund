@@ -189,6 +189,7 @@ export interface PublicUser {
   name: string;
   email: string;
   role: UserRole;
+  roles?: UserRole[];
   memberCode: string;
   status: UserStatus;
   joinedAt: string;
@@ -249,6 +250,7 @@ export interface ActiveMemberDirectoryItem {
   name: string;
   email: string;
   role: UserRole;
+  roles?: UserRole[];
   memberCode: string;
   status: UserStatus;
   joinedAt: string;
