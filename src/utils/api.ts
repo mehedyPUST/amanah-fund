@@ -550,34 +550,6 @@ export const api = {
       }),
     });
   },
-  uploadImage: async (
-    file: File,
-    options?:
-      | string
-      | {
-          name?: string;
-          category?: UploadDocumentCategory;
-          subject?: string;
-        }
-  ): Promise<{ url: string; provider: string; filename?: string }> => {
-    const fileBase64 = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('Failed to read selected image file.'));
-      reader.readAsDataURL(file);
-    });
-    const opts = typeof options === 'string' ? { name: options } : options || {};
-    return apiRequest<{ url: string; provider: string; filename?: string }>('/api/upload', {
-      method: 'POST',
-      body: JSON.stringify({
-        fileBase64,
-        name: opts.name || file.name,
-        category: opts.category,
-        subject: opts.subject,
-        mimeType: file.type || undefined,
-      }),
-    });
-  },
   getConstitution: () => apiRequest<ConstitutionDocumentInfo>('/api/constitution'),
   uploadConstitutionPdf: async (
     file: File,
@@ -1410,12 +1382,6 @@ export const api = {
 
   // Balance Sheet Ledger & Monthly Fund Summary PDF
   getBalanceSheet: (month?: string) =>
-    apiRequest<{ sheet: MonthlySheetData }>(
-      month
-        ? `/api/reports/balance-sheet?month=${encodeURIComponent(month)}`
-        : '/api/reports/balance-sheet'
-    ),
-  getMonthlySheet: (month?: string) =>
     apiRequest<{ sheet: MonthlySheetData }>(
       month
         ? `/api/reports/balance-sheet?month=${encodeURIComponent(month)}`

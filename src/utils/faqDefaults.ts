@@ -2,7 +2,7 @@ import type { AppLocale } from '../i18n/config.ts';
 import type { FaqCategory, FaqItem } from '../types/coop.ts';
 
 export type FaqFilterCategory = 'all' | FaqCategory;
-export type FaqCardHue = 'emerald' | 'violet' | 'teal' | 'amber' | 'sky';
+type FaqCardHue = 'emerald' | 'violet' | 'teal' | 'amber' | 'sky';
 
 export const FAQ_CATEGORIES: Array<{ key: FaqFilterCategory; label: string }> = [
   { key: 'all', label: 'All Questions' },
@@ -21,8 +21,6 @@ export const FAQ_CATEGORY_META: Record<
   loans: { label: 'Qard Hasan', hue: 'amber' },
   governance: { label: 'Governance & Halal', hue: 'violet' },
 };
-
-export const FAQ_CARD_HUE_CYCLE: FaqCardHue[] = ['emerald', 'sky', 'violet', 'amber'];
 
 const DEFAULT_FAQ_SEED: Array<{
   id: string;

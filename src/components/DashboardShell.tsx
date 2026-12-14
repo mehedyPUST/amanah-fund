@@ -2722,11 +2722,9 @@ export function DashboardShell() {
                     loans={loans}
                     eligibility={overview?.personal.eligibility || null}
                     config={overview?.config || null}
-                    availableLiquidity={overview?.treasury.availableLiquidity || 0}
                     user={user}
                     loading={loansLoading || overviewLoading}
                     onOpenLoanModal={() => void openLoanRequestModal()}
-                    onLoanCreated={handleLoanCreatedOptimistic}
                     onRefresh={handleRefreshWithAutoSync}
                     onViewMemberProfile={handleViewMemberProfile}
                   />

@@ -29,7 +29,6 @@
 .amanah-stagger-3 { --animate-delay: 135ms; animation-delay: 135ms; }
 .amanah-stagger-4 { --animate-delay: 180ms; animation-delay: 180ms; }
 .amanah-stagger-5 { --animate-delay: 225ms; animation-delay: 225ms; }
-.amanah-stagger-6 { --animate-delay: 270ms; animation-delay: 270ms; }
 
 @keyframes fadeIn {
   from {
@@ -163,10 +162,6 @@ html.dark {
   .font-mono {
     font-family: var(--font-manrope), var(--font-bangla);
     font-variant-numeric: tabular-nums;
-  }
-
-  .font-serif {
-    font-family: var(--font-manrope), var(--font-bangla);
   }
 
   [lang="bn"],
@@ -621,28 +616,7 @@ html.dark [data-surface='app'] .amanah-card-rose:hover {
   }
 }
 
-/* Flat panel utility with subtle 1-color light gradient and MongoDB Forest Slate dark surface */
-.amanah-panel {
-  border: 1px solid rgba(16, 185, 129, 0.34);
-  background-color: #f8fdfb;
-  background-image: linear-gradient(145deg, rgba(236, 253, 245, 0.78) 0%, rgba(255, 255, 255, 0.97) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 1px 3px -1px rgba(15, 23, 42, 0.06);
-  border-radius: 0.875rem;
-}
-html.dark .amanah-panel {
-  border-color: rgba(0, 237, 100, 0.28);
-  background-color: #02232d;
-  background-image: linear-gradient(145deg, rgba(0, 104, 74, 0.22) 0%, rgba(2, 35, 45, 0.96) 100%);
-  box-shadow: inset 0 1px 0 rgba(0, 237, 100, 0.08), 0 4px 14px -6px rgba(0, 10, 15, 0.6);
-}
-
 /* Mobile MFS iconic grids: dynamically scale tile height, icon size & gap by viewport width */
-.mfs-icon-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(0.45rem, 2vw, 0.75rem);
-}
-
 .mfs-icon-grid-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1050,8 +1024,7 @@ html.dark .scrollbar-subtle::-webkit-scrollbar-thumb:active {
     display: none !important;
   }
 
-  .balance-sheet-printable,
-  .monthly-sheet-printable {
+  .balance-sheet-printable {
     box-shadow: none !important;
     border-color: #cbd5e1 !important;
   }

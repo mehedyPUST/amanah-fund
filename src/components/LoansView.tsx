@@ -38,11 +38,9 @@ interface LoansViewProps {
   loans: LoanRequest[];
   eligibility: EligibilityCheck | null;
   config: FundConfig | null;
-  availableLiquidity: number;
   user: PublicUser;
   loading: boolean;
   onOpenLoanModal?: () => void;
-  onLoanCreated?: (loan: LoanRequest) => void;
   onViewMemberProfile?: (memberId: string) => void;
   onRefresh: () => Promise<void>;
 }
@@ -73,11 +71,9 @@ export function LoansView({
   loans,
   eligibility,
   config,
-  availableLiquidity,
   user,
   loading,
   onOpenLoanModal,
-  onLoanCreated,
   onViewMemberProfile,
   onRefresh,
 }: LoansViewProps) {

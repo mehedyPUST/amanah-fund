@@ -205,7 +205,6 @@ export function SignUpForm() {
   const locale = useLocale() as AppLocale;
   const { user, authChecking, setUser } = useCoopSession();
   const t = useTranslations('Auth.signUpPage');
-  const tAuth = useTranslations('Auth');
   const tCommon = useTranslations('Common');
 
   const referencesQuery = useQuery({
