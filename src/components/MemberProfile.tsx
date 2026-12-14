@@ -88,17 +88,18 @@ import {
   OTHER_RELATION_VALUE,
   type NomineeDraft,
 } from '../utils/profileChanges.ts';
+import { MAX_IDENTITY_DOC_BYTES } from '../utils/imageOptimize.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { BdBankBranchFields } from './BdBankBranchFields.tsx';
 import { DateInput } from './DateInput.tsx';
+import { IdentityDocOptimizerModal } from './IdentityDocOptimizerModal.tsx';
 import { MemberAgreementPaperPreview } from './MemberAgreementPaperPreview.tsx';
 import { NomineeDetailsList } from './NomineeDetailsList.tsx';
 import { TeletalkAddressFields } from './TeletalkAddressFields.tsx';
 import { useToast } from './ToastProvider.tsx';
 
-const MAX_IDENTITY_DOC_BYTES = 2 * 1024 * 1024;
 const ALLOWED_IDENTITY_MIME_TYPES = new Set([
   'image/png',
   'image/jpeg',
@@ -353,6 +354,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     | null
   >(null);
   const [modalBusy, setModalBusy] = useState(false);
+  const [pendingIdentityDocOptimize, setPendingIdentityDocOptimize] = useState<{
+    file: File;
+    documentLabel: string;
+    onApply: (optimizedFile: File) => Promise<void>;
+  } | null>(null);
 
   // Notification & sound preferences
   const [prefs, setPrefs] = useState<NotificationPreferences>(
@@ -821,23 +827,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     }
   }
 
-  async function handleApplicantNidUpload(
+  async function uploadApplicantNidFile(
     side: 'front' | 'back',
-    e: ChangeEvent<HTMLInputElement>
+    file: File,
+    rethrowOnError = false
   ) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    if (!isValidIdentityImageFile(file)) {
-      setCredError(tSignUp('errIdentityImageType'));
-      return;
-    }
-    if (file.size > MAX_IDENTITY_DOC_BYTES) {
-      setCredError(tSignUp('errIdentitySizeTwoMb'));
-      return;
-    }
-
     setCredError(null);
     if (side === 'front') {
       setNidFrontUploading(true);
@@ -857,7 +851,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         setNidBackUrl(res.url);
       }
     } catch (err) {
-      setCredError(err instanceof Error ? err.message : tSignUp('errUploadFailed'));
+      const msg = err instanceof Error ? err.message : tSignUp('errUploadFailed');
+      setCredError(msg);
+      if (rethrowOnError) {
+        throw new Error(msg);
+      }
     } finally {
       if (side === 'front') {
         setNidFrontUploading(false);
@@ -867,8 +865,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     }
   }
 
-  async function handleNomineeIdentityUpload(
-    index: number,
+  async function handleApplicantNidUpload(
     side: 'front' | 'back',
     e: ChangeEvent<HTMLInputElement>
   ) {
@@ -881,10 +878,27 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       return;
     }
     if (file.size > MAX_IDENTITY_DOC_BYTES) {
-      setCredError(tSignUp('errIdentitySizeTwoMb'));
+      setCredError(null);
+      setPendingIdentityDocOptimize({
+        file,
+        documentLabel: side === 'front' ? tSignUp('nidFrontLabel') : tSignUp('nidBackLabel'),
+        onApply: async (optimizedFile) => {
+          await uploadApplicantNidFile(side, optimizedFile, true);
+          setPendingIdentityDocOptimize(null);
+        },
+      });
       return;
     }
 
+    await uploadApplicantNidFile(side, file);
+  }
+
+  async function uploadNomineeIdentityFile(
+    index: number,
+    side: 'front' | 'back',
+    file: File,
+    rethrowOnError = false
+  ) {
     setCredError(null);
     const uploadingField =
       side === 'front' ? 'identityFrontUploading' : 'identityBackUploading';
@@ -907,11 +921,52 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         )
       );
     } catch (err) {
-      setCredError(err instanceof Error ? err.message : tSignUp('errUploadFailed'));
+      const msg = err instanceof Error ? err.message : tSignUp('errUploadFailed');
+      setCredError(msg);
       setNominees((prev) =>
         prev.map((item, i) => (i === index ? { ...item, [uploadingField]: false } : item))
       );
+      if (rethrowOnError) {
+        throw new Error(msg);
+      }
     }
+  }
+
+  async function handleNomineeIdentityUpload(
+    index: number,
+    side: 'front' | 'back',
+    e: ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!isValidIdentityImageFile(file)) {
+      setCredError(tSignUp('errIdentityImageType'));
+      return;
+    }
+    if (file.size > MAX_IDENTITY_DOC_BYTES) {
+      setCredError(null);
+      const isBirthReg = nominees[index]?.identityDocType === 'birth_reg';
+      const docLabel = isBirthReg
+        ? side === 'front'
+          ? tSignUp('birthRegFrontLabel')
+          : tSignUp('birthRegBackLabel')
+        : side === 'front'
+          ? tSignUp('nomineeIdentityFrontLabel')
+          : tSignUp('nomineeIdentityBackLabel');
+      setPendingIdentityDocOptimize({
+        file,
+        documentLabel: docLabel,
+        onApply: async (optimizedFile) => {
+          await uploadNomineeIdentityFile(index, side, optimizedFile, true);
+          setPendingIdentityDocOptimize(null);
+        },
+      });
+      return;
+    }
+
+    await uploadNomineeIdentityFile(index, side, file);
   }
 
   function handleSaveContactInfo(e: FormEvent) {
@@ -4833,6 +4888,19 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         }
         onClose={() => {
           if (!modalBusy) setModal(null);
+        }}
+      />
+
+      <IdentityDocOptimizerModal
+        open={pendingIdentityDocOptimize !== null}
+        file={pendingIdentityDocOptimize?.file ?? null}
+        documentLabel={pendingIdentityDocOptimize?.documentLabel}
+        maxBytes={MAX_IDENTITY_DOC_BYTES}
+        onCancel={() => setPendingIdentityDocOptimize(null)}
+        onConfirm={async (optimizedFile) => {
+          if (pendingIdentityDocOptimize) {
+            await pendingIdentityDocOptimize.onApply(optimizedFile);
+          }
         }}
       />
     </motion.div>

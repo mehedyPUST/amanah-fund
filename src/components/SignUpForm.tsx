@@ -72,6 +72,7 @@ import {
   parsePrimaryGmailInput,
   validateOptionalSecondaryEmail,
 } from '../utils/emailValidation.ts';
+import { MAX_IDENTITY_DOC_BYTES } from '../utils/imageOptimize.ts';
 import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { evaluatePasswordStrength } from '../utils/passwordStrength.ts';
@@ -81,6 +82,7 @@ import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { BdBankBranchFields } from './BdBankBranchFields.tsx';
 import { DateInput } from './DateInput.tsx';
+import { IdentityDocOptimizerModal } from './IdentityDocOptimizerModal.tsx';
 import { MemberAgreementPaperPreview } from './MemberAgreementPaperPreview.tsx';
 import { MembershipChecklistSection } from './MembershipChecklistSection.tsx';
 import { TeletalkAddressFields } from './TeletalkAddressFields.tsx';
@@ -140,7 +142,6 @@ function getLogicalRelationOptions(
   return [];
 }
 
-const MAX_IDENTITY_DOC_BYTES = 2 * 1024 * 1024;
 const ALLOWED_IDENTITY_MIME_TYPES = new Set([
   'image/png',
   'image/jpeg',
@@ -357,6 +358,11 @@ export function SignUpForm() {
   const [submittedApplication, setSubmittedApplication] =
     useState<ApplicationFormPdfInput | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pendingIdentityDocOptimize, setPendingIdentityDocOptimize] = useState<{
+    file: File;
+    documentLabel: string;
+    onApply: (optimizedFile: File) => Promise<void>;
+  } | null>(null);
   const redirectingRef = useRef(false);
   const topCardRef = useRef<HTMLDivElement | null>(null);
 
@@ -749,23 +755,11 @@ export function SignUpForm() {
     }
   }
 
-  async function handleApplicantNidUpload(
+  async function uploadApplicantNidFile(
     side: 'front' | 'back',
-    e: ChangeEvent<HTMLInputElement>
+    file: File,
+    rethrowOnError = false
   ) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    if (!isValidIdentityImageFile(file)) {
-      setError(t('errIdentityImageType'));
-      return;
-    }
-    if (file.size > MAX_IDENTITY_DOC_BYTES) {
-      setError(t('errIdentitySizeTwoMb'));
-      return;
-    }
-
     setError(null);
     if (side === 'front') {
       setNidFrontUploading(true);
@@ -785,7 +779,11 @@ export function SignUpForm() {
         setNidBackUrl(res.url);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errUploadFailed'));
+      const msg = err instanceof Error ? err.message : t('errUploadFailed');
+      setError(msg);
+      if (rethrowOnError) {
+        throw new Error(msg);
+      }
     } finally {
       if (side === 'front') {
         setNidFrontUploading(false);
@@ -795,8 +793,7 @@ export function SignUpForm() {
     }
   }
 
-  async function handleNomineeIdentityUpload(
-    index: number,
+  async function handleApplicantNidUpload(
     side: 'front' | 'back',
     e: ChangeEvent<HTMLInputElement>
   ) {
@@ -809,10 +806,27 @@ export function SignUpForm() {
       return;
     }
     if (file.size > MAX_IDENTITY_DOC_BYTES) {
-      setError(t('errIdentitySizeTwoMb'));
+      setError(null);
+      setPendingIdentityDocOptimize({
+        file,
+        documentLabel: side === 'front' ? t('nidFrontLabel') : t('nidBackLabel'),
+        onApply: async (optimizedFile) => {
+          await uploadApplicantNidFile(side, optimizedFile, true);
+          setPendingIdentityDocOptimize(null);
+        },
+      });
       return;
     }
 
+    await uploadApplicantNidFile(side, file);
+  }
+
+  async function uploadNomineeIdentityFile(
+    index: number,
+    side: 'front' | 'back',
+    file: File,
+    rethrowOnError = false
+  ) {
     setError(null);
     const uploadingField =
       side === 'front' ? 'identityFrontUploading' : 'identityBackUploading';
@@ -835,11 +849,52 @@ export function SignUpForm() {
         )
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errUploadFailed'));
+      const msg = err instanceof Error ? err.message : t('errUploadFailed');
+      setError(msg);
       setNominees((prev) =>
         prev.map((item, i) => (i === index ? { ...item, [uploadingField]: false } : item))
       );
+      if (rethrowOnError) {
+        throw new Error(msg);
+      }
     }
+  }
+
+  async function handleNomineeIdentityUpload(
+    index: number,
+    side: 'front' | 'back',
+    e: ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!isValidIdentityImageFile(file)) {
+      setError(t('errIdentityImageType'));
+      return;
+    }
+    if (file.size > MAX_IDENTITY_DOC_BYTES) {
+      setError(null);
+      const isBirthReg = nominees[index]?.identityDocType === 'birth_reg';
+      const docLabel = isBirthReg
+        ? side === 'front'
+          ? t('birthRegFrontLabel')
+          : t('birthRegBackLabel')
+        : side === 'front'
+          ? t('nomineeIdentityFrontLabel')
+          : t('nomineeIdentityBackLabel');
+      setPendingIdentityDocOptimize({
+        file,
+        documentLabel: docLabel,
+        onApply: async (optimizedFile) => {
+          await uploadNomineeIdentityFile(index, side, optimizedFile, true);
+          setPendingIdentityDocOptimize(null);
+        },
+      });
+      return;
+    }
+
+    await uploadNomineeIdentityFile(index, side, file);
   }
 
   function handlePrimaryGmailChange(rawValue: string) {
@@ -4469,6 +4524,19 @@ export function SignUpForm() {
           </AnimatePresence>,
           document.body
         )}
+
+      <IdentityDocOptimizerModal
+        open={pendingIdentityDocOptimize !== null}
+        file={pendingIdentityDocOptimize?.file ?? null}
+        documentLabel={pendingIdentityDocOptimize?.documentLabel}
+        maxBytes={MAX_IDENTITY_DOC_BYTES}
+        onCancel={() => setPendingIdentityDocOptimize(null)}
+        onConfirm={async (optimizedFile) => {
+          if (pendingIdentityDocOptimize) {
+            await pendingIdentityDocOptimize.onApply(optimizedFile);
+          }
+        }}
+      />
     </div>
   );
 }
