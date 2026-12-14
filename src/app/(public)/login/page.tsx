@@ -7,6 +7,14 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Sign In — Amanah',
+  description: 'Securely sign in to the Amanah Co-op Treasury member dashboard.',
+  alternates: { canonical: '/login' },
+  openGraph: {
+    title: 'Sign In — Amanah',
+    description: 'Securely sign in to the Amanah Co-op Treasury member dashboard.',
+    url: '/login',
+    type: 'website',
+  },
 };
 
 export default async function LoginPage() {

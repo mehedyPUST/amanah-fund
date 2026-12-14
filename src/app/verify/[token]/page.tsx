@@ -8,6 +8,16 @@ export const metadata: Metadata = {
   title: 'Verify Digital Membership Agreement — Amanah',
   description:
     'Verify cooperative membership credentials, joining date, approval date, and active status.',
+  openGraph: {
+    title: 'Verify Digital Membership Agreement — Amanah',
+    description:
+      'Verify cooperative membership credentials, joining date, approval date, and active status.',
+    type: 'website',
+  },
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default async function VerifyAgreementPage({

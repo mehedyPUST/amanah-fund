@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { AppProviders } from '../components/AppProviders.tsx';
 import { normalizeLocale } from '../i18n/config.ts';
 import { getServerSessionUser } from '../server/ssrData.ts';
+import { resolveSiteUrl } from '../utils/siteUrl.ts';
 import 'animate.css/animate.min.css';
 import 'react-loading-skeleton/dist/skeleton.css';
 import './globals.css';
@@ -39,10 +40,21 @@ export const viewport: Viewport = {
   ],
 };
 
+const SITE_URL = resolveSiteUrl();
+const SITE_TITLE = 'Amanah — Qard Hasan & Halal Fund Management';
+const SITE_DESCRIPTION =
+  'Encrypted Savings, Investment and Interest-Free Loan Fund platform (2027–2036) for monthly contributions, 75% member-voted Qard Hasan interest-free loans, and Halal investments.';
+
 export const metadata: Metadata = {
-  title: 'Amanah — Qard Hasan & Halal Fund Management',
-  description:
-    'Encrypted Savings, Investment and Interest-Free Loan Fund platform (2027–2036) for monthly contributions, 75% member-voted Qard Hasan interest-free loans, and Halal investments.',
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: SITE_TITLE,
+    template: '%s',
+  },
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: '/',
+  },
   manifest: '/manifest.webmanifest',
   icons: {
     icon: [
@@ -61,13 +73,30 @@ export const metadata: Metadata = {
     title: 'Amanah',
   },
   openGraph: {
-    title: 'Amanah — Qard Hasan & Halal Fund Management',
-    description:
-      'Encrypted Savings, Investment and Interest-Free Loan Fund platform (2027–2036) for monthly contributions, 75% member-voted Qard Hasan interest-free loans, and Halal investments.',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: '/',
+    siteName: 'Amanah Co-op Treasury',
     type: 'website',
+    locale: 'en_US',
+    images: [
+      {
+        url: '/brand-lockup.png',
+        width: 512,
+        height: 512,
+        alt: 'Amanah Co-op Treasury',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: ['/brand-lockup.png'],
+  },
+  robots: {
+    index: true,
+    follow: true,
   },
 };
 

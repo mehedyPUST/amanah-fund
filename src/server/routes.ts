@@ -56,6 +56,10 @@ import {
   normalizeContributionScheduleEntries,
   resolveMonthlyContributionTarget,
 } from '../utils/contributionSchedule.ts';
+import {
+  buildContentDispositionHeader,
+  buildSemanticDownloadFileName,
+} from '../utils/fileNames.ts';
 import { computeInstallmentDueDate } from '../utils/format.ts';
 import {
   isStrictGmailAddress,
@@ -784,10 +788,20 @@ apiRouter.get('/uploads/:filename', (req, res) => {
     }
 
     if (fs.existsSync(filePath)) {
+      const isSensitiveDoc =
+        /^(member-nid-|member-kyc-|member-signature-|member-signed-agreement-|nominee-identity-|nominee-kyc-|contribution-receipt-|loan-repayment-slip-)/i.test(
+          safeName
+        );
       res.setHeader('Content-Type', expectedContentType);
-      res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+      res.setHeader('Content-Disposition', buildContentDispositionHeader('inline', safeName));
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('X-Download-Options', 'noopen');
+      if (isSensitiveDoc) {
+        res.setHeader('Cache-Control', 'private, max-age=300, must-revalidate');
+        res.setHeader('Vary', 'Cookie');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+      }
       res.send(fs.readFileSync(filePath));
       return;
     }
@@ -10858,7 +10872,9 @@ apiRouter.get(
 
       const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '-');
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+      res.setHeader('Content-Disposition', buildContentDispositionHeader('attachment', safeFilename));
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
       res.send(csv);
     } catch (err) {
       console.error('Report export error:', err);
@@ -12928,7 +12944,9 @@ apiRouter.get('/reports/monthly-pdf/download', requireAuth, async (req: Authenti
     const state = await loadVaultState();
     const { buffer, filename } = generateMonthlyFundSummaryPdfBuffer(state, monthKey);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Disposition', buildContentDispositionHeader('attachment', filename));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
     res.send(buffer);
   } catch (err) {
     console.error('Monthly PDF download error:', err);
@@ -13047,8 +13065,18 @@ apiRouter.get(
         fundConfig: state.fundConfig,
         tabs,
       };
-      res.setHeader('Content-Type', 'application/json');
-      res.setHeader('Content-Disposition', `attachment; filename="amanah-fund-backup-${dateStr}.json"`);
+      const backupFilename = buildSemanticDownloadFileName({
+        category: 'fund-backup',
+        dateStamp: dateStr,
+        ext: 'json',
+      });
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        buildContentDispositionHeader('attachment', backupFilename)
+      );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
       res.send(JSON.stringify(backupPayload, null, 2));
     } catch (err) {
       console.error('Fund JSON backup error:', err);

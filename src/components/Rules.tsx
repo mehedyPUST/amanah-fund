@@ -33,9 +33,9 @@ interface CharterSection {
   points: string[];
 }
 
-const DEFAULT_CONSTITUTION_PDF_URL = '/assets/aistudio/__________Rev._ca01754a.pdf';
+const DEFAULT_CONSTITUTION_PDF_URL = '/documents/amanah-cooperative-constitution.pdf';
 const DEFAULT_CONSTITUTION_PDF_NAME =
-  'savings-investment-loan-fund-constitution-rev-dec-2026.pdf';
+  'amanah-cooperative-constitution.pdf';
 
 const CHARTER_SECTIONS_EN: CharterSection[] = [
   {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { buildSemanticDownloadFileName } from '../utils/fileNames.ts';
 import {
   Activity,
   AlertTriangle,
@@ -628,7 +629,10 @@ export function AdminAuditLog({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `amanah-audit-proof-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = buildSemanticDownloadFileName({
+      category: 'audit-proof',
+      ext: 'json',
+    });
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

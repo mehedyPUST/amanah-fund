@@ -7,6 +7,7 @@ import type {
   LoanRequest,
   PublicUser,
 } from '../types/coop.ts';
+import { buildSemanticDownloadFileName } from './fileNames.ts';
 import { formatBillingMonth, formatDateTime, formatShortDate } from './format.ts';
 
 export interface PdfStatementInput {
@@ -727,7 +728,12 @@ export function downloadContributionAndLoanPdfStatement({
     });
   }
 
-  const dateStamp = new Date().toISOString().slice(0, 10);
-  const fileScope = scope === 'mine' ? user.memberCode.toLowerCase() : 'coop-all';
-  doc.save(`amanah-statement-${fileScope}-${dateStamp}.pdf`);
+  const fileScope = scope === 'mine' ? user.memberCode : 'coop-all';
+  doc.save(
+    buildSemanticDownloadFileName({
+      category: 'statement',
+      scope: fileScope,
+      ext: 'pdf',
+    })
+  );
 }

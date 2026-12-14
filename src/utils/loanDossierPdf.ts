@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { LoanRequest, SignedLoanApplicationDocument } from '../types/coop.ts';
+import { buildSemanticDownloadFileName } from './fileNames.ts';
 import { formatDateOnly, formatDateTime, formatMoney } from './format.ts';
 
 function containsNonAscii(str: string): boolean {
@@ -87,9 +88,12 @@ export function downloadLoanSignedJson(
   const blob = buildLoanSignedDossierJsonBlob(docData);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const fileId = (docData.applicationId || loan.id).replace(/[^a-zA-Z0-9_-]+/g, '-');
   a.href = url;
-  a.download = `${fileId}-signed-dossier.json`;
+  a.download = buildSemanticDownloadFileName({
+    category: 'qard-hasan-dossier',
+    scope: docData.applicationId || loan.id,
+    ext: 'json',
+  });
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -297,6 +301,11 @@ export async function downloadLoanSignedDossierPdf(params: {
     { fontSize: 7.5, color: [100, 116, 139] }
   );
 
-  const fileId = (docData.applicationId || loan.id).replace(/[^a-zA-Z0-9_-]+/g, '-');
-  pdf.save(`${fileId}-signed-dossier.pdf`);
+  pdf.save(
+    buildSemanticDownloadFileName({
+      category: 'qard-hasan-dossier',
+      scope: docData.applicationId || loan.id,
+      ext: 'pdf',
+    })
+  );
 }

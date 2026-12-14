@@ -128,7 +128,7 @@ export function verifyActivationChallengeToken(
   token: string
 ): { sub: string; email: string } | null {
   try {
-    const decoded = jwt.verify(token, getJwtSecret()) as {
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] }) as {
       sub?: string;
       email?: string;
       purpose?: string;
@@ -321,7 +321,7 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
     const token = rawToken.trim();
     if (!token) continue;
     try {
-      const decoded = jwt.verify(token, secret) as {
+      const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] }) as {
         sub?: string;
         jti?: string;
         exp?: number;

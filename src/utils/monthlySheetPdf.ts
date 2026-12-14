@@ -5,6 +5,7 @@ import type {
   MonthlySheetMemberRow,
   PublicUser,
 } from '../types/coop.ts';
+import { buildSemanticDownloadFileName } from './fileNames.ts';
 import { formatDateTime } from './format.ts';
 
 export interface BalanceSheetPdfOptions {
@@ -610,5 +611,11 @@ export function exportBalanceSheetPdf({
     });
   }
 
-  doc.save(`amanah-balance-sheet-${sheet.month}.pdf`);
+  doc.save(
+    buildSemanticDownloadFileName({
+      category: 'balance-sheet',
+      dateStamp: sheet.month,
+      ext: 'pdf',
+    })
+  );
 }

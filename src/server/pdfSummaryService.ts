@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import type { PublicUser } from '../types/coop.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
+import { buildSemanticDownloadFileName } from '../utils/fileNames.ts';
 import {
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
@@ -314,7 +315,11 @@ export function generateMonthlyFundSummaryPdfBuffer(
   const buffer = Buffer.from(arrayBuffer);
   return {
     buffer,
-    filename: `amanah-monthly-summary-${summary.monthKey}.pdf`,
+    filename: buildSemanticDownloadFileName({
+      category: 'monthly-summary',
+      dateStamp: summary.monthKey,
+      ext: 'pdf',
+    }),
     summary,
   };
 }

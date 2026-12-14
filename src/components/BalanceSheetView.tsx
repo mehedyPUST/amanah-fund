@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { buildSemanticDownloadFileName } from '../utils/fileNames.ts';
 import { createPortal } from 'react-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -1428,7 +1429,11 @@ export function BalanceSheetView({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `amanah-balance-sheet-${sheet.month}.csv`;
+    link.download = buildSemanticDownloadFileName({
+      category: 'balance-sheet',
+      dateStamp: sheet.month,
+      ext: 'csv',
+    });
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

@@ -565,7 +565,7 @@ export function MobileDashboardBanner({
                     {!bannerImgFailed && (
                       <div className="w-[122px] sm:w-[160px] h-[74px] sm:h-[86px] overflow-hidden flex items-center justify-center pointer-events-none select-none">
                         <img
-                          src="/assets/aistudio/image_5fd8619d.png"
+                          src="/images/amanah-dashboard-banner.png"
                           alt=""
                           aria-hidden="true"
                           onError={() => setBannerImgFailed(true)}

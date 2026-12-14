@@ -8,6 +8,14 @@ export const metadata: Metadata = {
   title: 'Verify Digital Membership Agreement — Amanah',
   description:
     'Look up and verify an Amanah Cooperative Digital Membership Agreement by Agreement ID or Member ID.',
+  alternates: { canonical: '/verify' },
+  openGraph: {
+    title: 'Verify Digital Membership Agreement — Amanah',
+    description:
+      'Look up and verify an Amanah Cooperative Digital Membership Agreement by Agreement ID or Member ID.',
+    url: '/verify',
+    type: 'website',
+  },
 };
 
 export default async function VerifyIndexPage() {
