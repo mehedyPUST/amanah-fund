@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ArrowRight, Moon, Sun } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { AmanahLogo } from './AmanahLogo.tsx';
@@ -10,11 +11,22 @@ import { setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 
 export function Footer() {
+  const pathname = usePathname();
   const { user, darkMode, toggleDarkMode } = useCoopSession();
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('Navigation');
   const tHero = useTranslations('Public.hero');
   const tFooter = useTranslations('Public.footer');
+
+  const isRegistrationPage =
+    pathname === '/signup-and-agreement' ||
+    pathname === '/signup' ||
+    pathname.startsWith('/signup-and-agreement/') ||
+    pathname.startsWith('/signup/');
+
+  if (isRegistrationPage) {
+    return null;
+  }
 
   const navItems = [
     { href: '/', label: tNav('home') },
