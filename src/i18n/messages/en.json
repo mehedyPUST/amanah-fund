@@ -980,7 +980,7 @@
       "postCode": "Post Code (4 digits)",
       "postCodePh": "e.g. 1209",
       "addressPreview": "Formatted:",
-      "sec4": "04. Identity Documents, Photo, Signature (300×80 px) & Digital Agreement",
+      "sec4": "04. Identity Documents, Photo, Signature",
       "sec4Nav": "Docs & Agreement",
       "sec4Sub": "Applicant NID front & back scans, portrait photo, 300×80 signature, and digital agreement consent.",
       "sec5": "05. Nominee Information",
@@ -5377,5 +5377,3 @@
     "backToHome": "Back to Home"
   }
 }
-
-
