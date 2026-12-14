@@ -165,12 +165,12 @@ export function MobileDashboardShellSkeleton() {
           {[0, 1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="relative flex flex-col items-center justify-center gap-1 px-1.5 pt-1 pb-0.5"
+              className="relative flex flex-col items-center justify-center gap-0.5 px-2 pt-[5px] pb-[4px]"
             >
               {idx === 0 && (
                 <>
-                  <span className="pointer-events-none absolute inset-x-1 top-0 bottom-1 rounded-b-xl bg-gradient-to-b from-emerald-500/12 via-emerald-500/6 to-transparent dark:from-[#00ED64]/14 dark:via-[#00ED64]/6 dark:to-transparent" />
-                  <span className="pointer-events-none absolute top-0 inset-x-2 h-[3px] rounded-b-full bg-gradient-to-r from-emerald-600/45 via-teal-500/45 to-emerald-500/45 dark:from-[#00ED64]/50 dark:via-emerald-400/50 dark:to-teal-400/50" />
+                  <span className="pointer-events-none absolute inset-x-1.5 top-[5px] bottom-[4px] rounded-xl bg-emerald-600/20 dark:bg-[#00684A]/45" />
+                  <span className="pointer-events-none absolute top-0 inset-x-3.5 h-[3px] rounded-b-full bg-emerald-600/55 dark:bg-[#00ED64]/55" />
                 </>
               )}
               <Skeleton width={20} height={20} borderRadius={6} />

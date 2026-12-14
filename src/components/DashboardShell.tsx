@@ -3134,10 +3134,10 @@ export function DashboardShell() {
                 type="button"
                 onClick={() => navigateToPage(tab.target, false)}
                 aria-current={tab.active ? 'page' : undefined}
-                className={`relative min-h-[44px] h-full flex flex-col items-center justify-center gap-1 px-1.5 pt-1 pb-0.5 transition-colors duration-150 cursor-pointer select-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 rounded-b-xl ${
+                className={`relative min-h-[44px] h-full flex flex-col items-center justify-center gap-0.5 px-2 pt-[5px] pb-[4px] rounded-xl transition-colors duration-150 cursor-pointer select-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/70 ${
                   tab.active
-                    ? 'text-emerald-800 dark:text-[#00ED64]'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    ? 'text-white [--amanah-icon-accent:#a7f3d0] dark:[--amanah-icon-accent:#00ED64]'
+                    : 'text-slate-500 dark:text-[#7c92a0] hover:text-slate-700 dark:hover:text-slate-300 [--amanah-icon-accent:currentColor]'
                 }`}
               >
                 {tab.active && (
@@ -3145,7 +3145,7 @@ export function DashboardShell() {
                     layoutId="mobile-footer-active-surface"
                     transition={{ type: 'spring', stiffness: 460, damping: 36 }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-1 top-0 bottom-1 rounded-b-xl bg-gradient-to-b from-emerald-500/16 via-emerald-500/8 to-emerald-500/3 dark:from-[#00ED64]/18 dark:via-[#00ED64]/8 dark:to-[#00ED64]/2 ring-1 ring-inset ring-emerald-500/15 dark:ring-[#00ED64]/20"
+                    className="pointer-events-none absolute inset-x-1.5 top-[5px] bottom-[4px] rounded-xl bg-gradient-to-b from-emerald-600 to-emerald-700 dark:from-[#007a57] dark:to-[#00583e] shadow-[0_4px_12px_-3px_rgba(5,150,105,0.45)] dark:shadow-[0_4px_14px_-3px_rgba(0,237,100,0.28)] dark:ring-1 dark:ring-inset dark:ring-[#00ED64]/35"
                   />
                 )}
                 {tab.active && (
@@ -3153,14 +3153,14 @@ export function DashboardShell() {
                     layoutId="mobile-footer-active-line"
                     transition={{ type: 'spring', stiffness: 460, damping: 36 }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 inset-x-2 h-[3px] rounded-b-full bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500 dark:from-[#00ED64] dark:via-emerald-400 dark:to-teal-400 shadow-[0_2px_8px_rgba(16,185,129,0.45)] dark:shadow-[0_2px_10px_rgba(0,237,100,0.5)]"
+                    className="pointer-events-none absolute top-0 inset-x-3.5 h-[3px] rounded-b-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-emerald-600 dark:from-[#00ED64] dark:via-[#4dff98] dark:to-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.4)] dark:shadow-[0_2px_10px_rgba(0,237,100,0.65)]"
                   />
                 )}
                 <span className="relative z-10 inline-flex items-center justify-center w-6 h-6 transition-transform duration-150">
                   <Icon
-                    strokeWidth={tab.active ? 2.15 : 1.7}
+                    strokeWidth={tab.active ? 2.15 : 1.75}
                     className={`w-[20px] h-[20px] transition-transform duration-150 ${
-                      tab.active ? 'mdb-icon-emerald scale-[1.04]' : ''
+                      tab.active ? 'scale-[1.04]' : ''
                     }`}
                     aria-hidden="true"
                   />
@@ -3177,7 +3177,11 @@ export function DashboardShell() {
                         />
                       )}
                       <span
-                        className={`relative min-w-[16px] h-[16px] px-1 rounded-full font-mono text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-[#001E2B] shadow-xs ${
+                        className={`relative min-w-[16px] h-[16px] px-1 rounded-full font-mono text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 shadow-xs ${
+                          tab.active
+                            ? 'ring-emerald-700 dark:ring-[#00684A]'
+                            : 'ring-white dark:ring-[#001E2B]'
+                        } ${
                           tab.priorityBlink
                             ? 'bg-red-600 dark:bg-red-500 text-white'
                             : 'bg-amber-600 dark:bg-amber-500 text-white dark:text-slate-950'
