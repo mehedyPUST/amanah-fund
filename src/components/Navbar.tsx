@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   BadgeCheck,
@@ -12,7 +11,6 @@ import {
   LogOut,
   Menu,
   Moon,
-  RefreshCw,
   Sun,
   X,
 } from 'lucide-react';
@@ -25,22 +23,19 @@ import { translateRoleLabel } from '../i18n/messages.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import { setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
-import { queryKeys } from '../lib/queryKeys.ts';
 import { PWAUpdateButton } from './PWAUpdateButton.tsx';
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const queryClient = useQueryClient();
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('Navigation');
-  const { user, authChecking, refreshUser, logout, darkMode, toggleDarkMode, locale } = useCoopSession();
+  const { user, authChecking, logout, darkMode, toggleDarkMode, locale } = useCoopSession();
   const [mounted, setMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [drawerTop, setDrawerTop] = useState(68);
   const [failedMenuPhotoUrl, setFailedMenuPhotoUrl] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
   const toggleButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -230,25 +225,6 @@ export function Navbar() {
   function isLinkActive(href: string): boolean {
     if (href === '/') return pathname === '/';
     return pathname === href || pathname.startsWith(`${href}/`);
-  }
-
-  async function handleRefreshPage() {
-    if (refreshing) return;
-    triggerHaptic('selection');
-    setRefreshing(true);
-    try {
-      await Promise.all([
-        refreshUser(),
-        queryClient.invalidateQueries({ queryKey: queryKeys.public.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.auth.bootstrapStatus() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.auth.references() }),
-      ]);
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('amanah:refresh'));
-      }
-    } finally {
-      window.setTimeout(() => setRefreshing(false), 350);
-    }
   }
 
   async function handleSignOut() {
@@ -518,19 +494,6 @@ export function Navbar() {
                 popoverPlacement="bottom"
                 popoverAlign="left"
               />
-
-              <button
-                type="button"
-                onClick={() => void handleRefreshPage()}
-                disabled={refreshing}
-                className="w-full min-h-[44px] py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 text-sm font-medium flex items-center justify-start gap-2 cursor-pointer active:scale-[0.99] transition-all whitespace-nowrap"
-              >
-                <RefreshCw
-                  className={`w-4 h-4 shrink-0 ${refreshing ? 'animate-spin text-emerald-600' : ''}`}
-                  aria-hidden="true"
-                />
-                <span className="truncate">{tCommon('refresh')}</span>
-              </button>
 
               {isAuthenticated ? (
                 <>
