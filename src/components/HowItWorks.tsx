@@ -22,7 +22,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCoopSession } from './AppProviders.tsx';
-import { MotionCard, type CardHue } from './MotionCard.tsx';
 
 type RoleGuideKey = 'member' | 'manager' | 'admin';
 
@@ -162,7 +161,7 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
     <div
       className={`w-full text-slate-900 dark:text-slate-100 ${
         embedded
-          ? 'bg-gradient-to-b from-white/98 to-emerald-50/25 dark:from-[#02232D]/96 dark:to-[#001E2B]/98 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/75 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-6 sm:p-7'
+          ? 'bg-white/95 dark:bg-[#02232D]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-5 sm:p-7'
           : ''
       }`}
     >
@@ -184,7 +183,7 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
             </HeadingTag>
             <p
               key={currentGuide.key}
-              className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-relaxed animate__animated animate__fadeIn animate__faster"
+              className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed animate__animated animate__fadeIn animate__faster"
             >
               {currentGuide.headline}
             </p>
@@ -193,7 +192,7 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
           <div
             role="tablist"
             aria-label={t('selectRoleGuide')}
-            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-950/70 self-start lg:self-auto"
+            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-slate-100/85 dark:bg-[#00151F]/80 self-start lg:self-auto"
           >
             {roleGuides.map((guide) => {
               const selected = guide.key === activeRole;
@@ -207,7 +206,7 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
                   className={`relative px-3.5 py-2 rounded-lg text-[13px] font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                     selected
                       ? 'text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-[#00ED64]'
                   }`}
                 >
                   {selected && (
@@ -232,59 +231,47 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16 }}
-            className="relative grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4"
           >
-            <div
-              aria-hidden="true"
-              className="hidden lg:block pointer-events-none absolute top-1/2 left-[12.5%] right-[12.5%] h-0.5 -translate-y-1/2 bg-gradient-to-r from-emerald-200 via-blue-200 to-purple-200 dark:from-emerald-900/70 dark:via-blue-900/70 dark:to-purple-900/70"
-            />
             {currentGuide.steps.map((step, idx) => {
               const Icon = step.Icon;
-              const stepHue: CardHue = (['emerald', 'sky', 'violet', 'amber'] as const)[idx % 4];
-              const iconBoxClass =
-                stepHue === 'sky'
-                  ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-md shadow-blue-500/20'
-                  : stepHue === 'violet'
-                    ? 'bg-gradient-to-br from-purple-500 to-purple-600 text-white shadow-md shadow-purple-500/20'
-                    : stepHue === 'amber'
-                      ? 'bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/20'
-                      : 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-500/20';
-              const hintColorClass =
-                stepHue === 'sky'
-                  ? 'text-blue-700 dark:text-blue-400'
-                  : stepHue === 'violet'
-                    ? 'text-purple-700 dark:text-purple-400'
-                    : stepHue === 'amber'
-                      ? 'text-amber-700 dark:text-amber-400'
-                      : 'text-emerald-700 dark:text-emerald-400';
+              const isTeal = idx % 2 === 1;
+              const iconBoxClass = isTeal
+                ? 'bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-500/30 text-teal-700 dark:text-teal-300'
+                : 'bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-[#00ED64]/30 text-emerald-700 dark:text-[#00ED64]';
+              const hintColorClass = isTeal
+                ? 'text-teal-700 dark:text-teal-300'
+                : 'text-emerald-700 dark:text-[#00ED64]';
               return (
-                <MotionCard
+                <div
                   key={step.number}
-                  hue={stepHue}
-                  delay={idx * 0.03}
-                  className="backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 p-5 flex flex-col justify-between gap-4 transition-all duration-200"
+                  className={`rounded-xl border border-slate-200/85 dark:border-[#163948] p-5 flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42 ${
+                    embedded
+                      ? 'bg-slate-50/70 dark:bg-[#00151F]/65'
+                      : 'bg-white/95 dark:bg-[#02232D]/94 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.09)]'
+                  }`}
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${iconBoxClass}`}>
                         <Icon className="w-4 h-4" aria-hidden="true" />
                       </div>
-                      <span className="font-mono text-[13px] font-semibold text-slate-500 dark:text-slate-400">
+                      <span className="font-mono text-[13px] font-semibold text-slate-400 dark:text-slate-500">
                         {step.number}
                       </span>
                     </div>
                     <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                       {step.title}
                     </h3>
-                    <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                       {step.summary}
                     </p>
                   </div>
 
-                  <div className={`pt-3 border-t border-slate-200/75 dark:border-slate-800 text-xs font-medium ${hintColorClass}`}>
+                  <div className={`pt-3 border-t border-slate-200/75 dark:border-[#163948] text-xs font-medium ${hintColorClass}`}>
                     {step.actionHint}
                   </div>
-                </MotionCard>
+                </div>
               );
             })}
           </motion.div>

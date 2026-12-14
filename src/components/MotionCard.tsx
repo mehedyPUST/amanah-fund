@@ -10,7 +10,8 @@ export type CardHue =
   | 'sky'
   | 'rose'
   | 'violet'
-  | 'deep-emerald';
+  | 'deep-emerald'
+  | 'slate';
 
 const HUE_DEEP_OVERLAY: Record<CardHue, string> = {
   emerald: 'bg-gradient-to-br from-emerald-500/[0.06] via-emerald-500/[0.02] to-transparent dark:from-[#00ED64]/[0.08] dark:to-transparent',
@@ -20,6 +21,7 @@ const HUE_DEEP_OVERLAY: Record<CardHue, string> = {
   rose: 'bg-gradient-to-br from-rose-500/[0.06] via-rose-500/[0.02] to-transparent dark:from-rose-400/[0.08] dark:to-transparent',
   violet: 'bg-gradient-to-br from-purple-500/[0.06] via-purple-500/[0.02] to-transparent dark:from-purple-400/[0.08] dark:to-transparent',
   'deep-emerald': 'bg-gradient-to-br from-emerald-600/[0.07] via-emerald-500/[0.025] to-transparent dark:from-[#00ED64]/[0.10] dark:to-transparent',
+  slate: 'bg-gradient-to-br from-emerald-500/[0.03] via-slate-500/[0.015] to-transparent dark:from-[#00ED64]/[0.04] dark:to-transparent',
 };
 
 const HUE_SURFACE_CLASS: Record<CardHue, string> = {
@@ -37,6 +39,8 @@ const HUE_SURFACE_CLASS: Record<CardHue, string> = {
     'amanah-card-sky border-blue-200/90 dark:border-blue-500/26 hover:border-blue-400/75 dark:hover:border-blue-400/52',
   rose:
     'amanah-card-rose border-rose-200/90 dark:border-rose-500/26 hover:border-rose-400/75 dark:hover:border-rose-400/52',
+  slate:
+    'bg-white/95 dark:bg-[#02232D]/94 border-slate-200/85 dark:border-[#163948] hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]',
 };
 
 const DEPTH_VARIANTS = {

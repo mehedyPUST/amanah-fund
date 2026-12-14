@@ -21,7 +21,6 @@ import type { FaqCategory, FaqItem } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import {
   createDefaultFaqs,
-  FAQ_CARD_HUE_CYCLE,
   FAQ_CATEGORIES,
   FAQ_CATEGORY_META,
   getLocalizedFaqText,
@@ -669,7 +668,6 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
           {filteredItems.map((item, idx) => {
             const isOpen = Boolean(openIds[item.id]);
             const panelId = `${item.id}-panel`;
-            const hue = FAQ_CARD_HUE_CYCLE[idx % FAQ_CARD_HUE_CYCLE.length];
             const itemNumber = faqNumberMap.get(item.id) || `${String(idx + 1).padStart(2, '0')}.`;
             const localizedFaq = getLocalizedFaqText(item, locale);
 
@@ -677,10 +675,10 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
               <MotionCard
                 as="article"
                 key={item.id}
-                hue={hue}
+                hue="slate"
                 delay={Math.min(idx * 0.025, 0.16)}
                 inView
-                className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl transition-all duration-200"
+                className="backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 rounded-2xl transition-all duration-200"
               >
                 <div className="p-5 flex items-start justify-between gap-2.5">
                   <button

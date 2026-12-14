@@ -26,19 +26,19 @@ export function HomeHighlights() {
       date: tCadence('d2Date'),
       title: tCadence('d2Title'),
       desc: tCadence('d2Desc'),
-      accentClass: 'text-blue-700 dark:text-blue-400',
+      accentClass: 'text-teal-700 dark:text-teal-300',
     },
     {
       date: tCadence('d3Date'),
       title: tCadence('d3Title'),
       desc: tCadence('d3Desc'),
-      accentClass: 'text-purple-700 dark:text-purple-400',
+      accentClass: 'text-emerald-700 dark:text-[#00ED64]',
     },
     {
       date: tCadence('d4Date'),
       title: tCadence('d4Title'),
       desc: tCadence('d4Desc'),
-      accentClass: 'text-amber-700 dark:text-amber-400',
+      accentClass: 'text-slate-700 dark:text-slate-200',
     },
   ];
 
@@ -62,9 +62,9 @@ export function HomeHighlights() {
       description: t('card1Desc'),
       cta: t('card1Cta'),
       Icon: Landmark,
-      hue: 'emerald',
+      hue: 'slate',
       iconBoxClass:
-        'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-500/20',
+        'bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-[#00ED64]/30 text-emerald-700 dark:text-[#00ED64]',
       ctaClass: 'text-emerald-700 dark:text-[#00ED64]',
     },
     {
@@ -75,10 +75,10 @@ export function HomeHighlights() {
       description: t('card2Desc'),
       cta: t('card2Cta'),
       Icon: Compass,
-      hue: 'sky',
+      hue: 'slate',
       iconBoxClass:
-        'bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-md shadow-blue-500/20',
-      ctaClass: 'text-blue-700 dark:text-blue-400',
+        'bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-500/30 text-teal-700 dark:text-teal-300',
+      ctaClass: 'text-teal-700 dark:text-teal-300',
     },
     {
       href: '/rules',
@@ -88,17 +88,17 @@ export function HomeHighlights() {
       description: t('card3Desc'),
       cta: t('card3Cta'),
       Icon: ScrollText,
-      hue: 'violet',
+      hue: 'slate',
       iconBoxClass:
-        'bg-gradient-to-br from-purple-500 to-purple-600 text-white shadow-md shadow-purple-500/20',
-      ctaClass: 'text-purple-700 dark:text-purple-400',
+        'bg-slate-100 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200',
+      ctaClass: 'text-emerald-700 dark:text-[#00ED64]',
     },
   ];
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-8 sm:space-y-10">
       {/* Monthly Constitutional Cadence (Articles 5, 13–16) */}
-      <section className="bg-gradient-to-b from-white/98 to-slate-50/50 dark:from-[#02232D]/96 dark:to-[#001E2B]/98 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/75 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-5 sm:p-7 space-y-5">
+      <section className="bg-white/95 dark:bg-[#02232D]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-5 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-slate-200/75 dark:border-[#163948]">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
@@ -109,12 +109,12 @@ export function HomeHighlights() {
               {tCadence('heading')}
             </h2>
           </div>
-          <span className="font-mono text-xs sm:text-[13px] tabular-nums text-slate-600 dark:text-slate-300 shrink-0">
+          <span className="font-mono text-xs sm:text-[13px] tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
             {tCadence('meta')}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-[#163948] rounded-xl border border-slate-200/80 dark:border-[#163948] bg-white/80 dark:bg-[#00151F]/60">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-[#163948] rounded-xl border border-slate-200/80 dark:border-[#163948] bg-slate-50/60 dark:bg-[#00151F]/60">
           {cadenceDates.map((item) => (
             <div key={item.date} className="p-4 sm:p-5 space-y-2">
               <div className={`font-mono text-xs font-semibold tabular-nums ${item.accentClass}`}>
@@ -123,7 +123,7 @@ export function HomeHighlights() {
               <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white">
                 {item.title}
               </h3>
-              <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
+              <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
                 {item.desc}
               </p>
             </div>
@@ -142,7 +142,7 @@ export function HomeHighlights() {
               {t('heading')}
             </h2>
           </div>
-          <span className="font-mono text-xs sm:text-[13px] tabular-nums text-slate-600 dark:text-slate-300 self-start sm:self-auto">
+          <span className="font-mono text-xs sm:text-[13px] tabular-nums text-slate-500 dark:text-slate-400 self-start sm:self-auto">
             {t('meta')}
           </span>
         </div>
@@ -170,13 +170,13 @@ export function HomeHighlights() {
                   delay={idx * 0.04}
                   inView
                   interactive
-                  className="w-full rounded-2xl backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 p-5 sm:p-6 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-[0_12px_30px_-12px_rgba(15,23,42,0.12)] flex flex-col justify-between gap-5 transition-all duration-200"
+                  className="w-full rounded-2xl backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 p-5 sm:p-6 hover:shadow-[0_12px_30px_-14px_rgba(15,23,42,0.12)] flex flex-col justify-between gap-5 transition-all duration-200"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-9 h-9 rounded-xl shadow-2xs flex items-center justify-center shrink-0 ${item.iconBoxClass}`}
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${item.iconBoxClass}`}
                         >
                           <Icon className="w-4 h-4" aria-hidden="true" />
                         </div>
@@ -184,22 +184,22 @@ export function HomeHighlights() {
                           <h3 className="text-base font-semibold text-slate-900 dark:text-white truncate">
                             {item.label}
                           </h3>
-                          <div className="font-mono text-xs text-slate-600 dark:text-slate-300 truncate">
+                          <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
                             {item.eyebrow}
                           </div>
                         </div>
                       </div>
-                      <span className="font-mono text-[13px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                      <span className="font-mono text-[13px] font-semibold text-slate-400 dark:text-slate-500 shrink-0">
                         {item.index}
                       </span>
                     </div>
-                    <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-xl">
+                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
                       {item.description}
                     </p>
                   </div>
 
                   <div
-                    className={`pt-3 border-t border-slate-200/75 dark:border-slate-800/80 inline-flex items-center justify-between text-xs font-semibold ${item.ctaClass}`}
+                    className={`pt-3 border-t border-slate-200/75 dark:border-[#163948] inline-flex items-center justify-between text-xs font-semibold ${item.ctaClass}`}
                   >
                     <span>{item.cta}</span>
                     <ChevronRight

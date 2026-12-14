@@ -14,7 +14,7 @@ export default async function HomePage() {
 
   return (
     <HydrationBoundary state={dehydratedState}>
-      <div className="space-y-7 sm:space-y-10">
+      <div className="space-y-8 sm:space-y-12">
         <section id="overview" className="scroll-mt-2">
           <Hero includeLifecycle={false} embedded />
         </section>

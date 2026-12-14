@@ -18,7 +18,6 @@ import type { LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useCoopSession } from './AppProviders.tsx';
-import { MotionCard, type CardHue } from './MotionCard.tsx';
 
 interface ChecklistSectionItem {
   key: string;
@@ -27,7 +26,6 @@ interface ChecklistSectionItem {
   summary: string;
   items: string[];
   Icon: LucideIcon;
-  hue: CardHue;
   iconBoxClass: string;
   checkColorClass: string;
   gridSpanClass: string;
@@ -61,9 +59,8 @@ export function MembershipChecklistSection({
       summary: t('s1Summary'),
       items: readItems('s1Items'),
       Icon: UserCheck,
-      hue: 'emerald',
       iconBoxClass:
-        'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-500/20',
+        'bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-[#00ED64]/30 text-emerald-700 dark:text-[#00ED64]',
       checkColorClass: 'text-emerald-600 dark:text-[#00ED64]',
       gridSpanClass: 'lg:col-span-3',
     },
@@ -74,10 +71,9 @@ export function MembershipChecklistSection({
       summary: t('s2Summary'),
       items: readItems('s2Items'),
       Icon: Landmark,
-      hue: 'sky',
       iconBoxClass:
-        'bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-md shadow-blue-500/20',
-      checkColorClass: 'text-blue-600 dark:text-blue-400',
+        'bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-500/30 text-teal-700 dark:text-teal-300',
+      checkColorClass: 'text-emerald-600 dark:text-[#00ED64]',
       gridSpanClass: 'lg:col-span-3',
     },
     {
@@ -87,10 +83,9 @@ export function MembershipChecklistSection({
       summary: t('s3Summary'),
       items: readItems('s3Items'),
       Icon: MapPin,
-      hue: 'teal',
       iconBoxClass:
-        'bg-gradient-to-br from-teal-500 to-teal-600 text-white shadow-md shadow-teal-500/20',
-      checkColorClass: 'text-teal-600 dark:text-teal-400',
+        'bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-[#00ED64]/30 text-emerald-700 dark:text-[#00ED64]',
+      checkColorClass: 'text-emerald-600 dark:text-[#00ED64]',
       gridSpanClass: 'lg:col-span-2',
     },
     {
@@ -100,10 +95,9 @@ export function MembershipChecklistSection({
       summary: t('s4Summary'),
       items: readItems('s4Items'),
       Icon: FileCheck2,
-      hue: 'violet',
       iconBoxClass:
-        'bg-gradient-to-br from-purple-500 to-purple-600 text-white shadow-md shadow-purple-500/20',
-      checkColorClass: 'text-purple-600 dark:text-purple-400',
+        'bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-500/30 text-teal-700 dark:text-teal-300',
+      checkColorClass: 'text-emerald-600 dark:text-[#00ED64]',
       gridSpanClass: 'lg:col-span-2',
     },
     {
@@ -113,10 +107,9 @@ export function MembershipChecklistSection({
       summary: t('s5Summary'),
       items: readItems('s5Items'),
       Icon: Users,
-      hue: 'amber',
       iconBoxClass:
-        'bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/20',
-      checkColorClass: 'text-amber-600 dark:text-amber-400',
+        'bg-slate-100 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200',
+      checkColorClass: 'text-emerald-600 dark:text-[#00ED64]',
       gridSpanClass: 'md:col-span-2 lg:col-span-2',
     },
   ];
@@ -224,7 +217,7 @@ export function MembershipChecklistSection({
     <div
       className={`w-full text-slate-900 dark:text-slate-100 ${
         embedded
-          ? 'bg-gradient-to-b from-white/98 to-emerald-50/25 dark:from-[#02232D]/96 dark:to-[#001E2B]/98 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/75 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-5 sm:p-7'
+          ? 'bg-white/95 dark:bg-[#02232D]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-5 sm:p-7'
           : ''
       }`}
     >
@@ -239,32 +232,33 @@ export function MembershipChecklistSection({
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
               {t('heading')}
             </h2>
-            <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-300 leading-relaxed">
+            <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed">
               {t('subheading')}
             </p>
           </div>
-          <span className="font-mono text-xs sm:text-[13px] tabular-nums text-slate-600 dark:text-slate-300 shrink-0">
+          <span className="font-mono text-xs sm:text-[13px] tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
             {t('meta')}
           </span>
         </div>
 
         {/* 5-Section Asymmetric Checklist Bento Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
-          {sections.map((sec, idx) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-3.5 sm:gap-4">
+          {sections.map((sec) => {
             const Icon = sec.Icon;
             return (
-              <MotionCard
+              <div
                 key={sec.key}
-                hue={sec.hue}
-                delay={idx * 0.03}
-                inView
-                className={`rounded-2xl backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 p-5 flex flex-col justify-between gap-4 transition-all duration-200 ${sec.gridSpanClass}`}
+                className={`rounded-xl border border-slate-200/85 dark:border-[#163948] p-5 flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42 ${
+                  embedded
+                    ? 'bg-slate-50/70 dark:bg-[#00151F]/65'
+                    : 'bg-white/95 dark:bg-[#02232D]/94 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.09)]'
+                } ${sec.gridSpanClass}`}
               >
                 <div className="space-y-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className={`w-9 h-9 rounded-xl shadow-2xs flex items-center justify-center shrink-0 ${sec.iconBoxClass}`}
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${sec.iconBoxClass}`}
                       >
                         <Icon className="w-4 h-4" aria-hidden="true" />
                       </div>
@@ -272,17 +266,17 @@ export function MembershipChecklistSection({
                         <h3 className="text-base font-semibold text-slate-900 dark:text-white leading-snug">
                           {sec.title}
                         </h3>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-snug">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">
                           {sec.summary}
                         </p>
                       </div>
                     </div>
-                    <span className="font-mono text-[13px] font-semibold tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                    <span className="font-mono text-[13px] font-semibold tabular-nums text-slate-400 dark:text-slate-500 shrink-0">
                       {sec.num}
                     </span>
                   </div>
 
-                  <ul className="pt-3 border-t border-slate-200/75 dark:border-slate-800/80 space-y-2">
+                  <ul className="pt-3 border-t border-slate-200/75 dark:border-[#163948] space-y-2">
                     {sec.items.map((item, itemIdx) => (
                       <li
                         key={`${sec.key}-item-${itemIdx}`}
@@ -297,7 +291,7 @@ export function MembershipChecklistSection({
                     ))}
                   </ul>
                 </div>
-              </MotionCard>
+              </div>
             );
           })}
         </div>
