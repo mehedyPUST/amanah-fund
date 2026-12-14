@@ -100,7 +100,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           }}
         />
       </head>
-      <body className="amanah-ambient-canvas text-slate-900 dark:text-slate-100 antialiased selection:bg-emerald-600 selection:text-white">
+      <body
+        suppressHydrationWarning
+        className="amanah-ambient-canvas text-slate-900 dark:text-slate-100 antialiased selection:bg-emerald-600 selection:text-white"
+      >
         <AppProviders
           initialLocale={locale}
           initialUser={initialUser}
