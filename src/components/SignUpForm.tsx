@@ -1458,9 +1458,11 @@ export function SignUpForm() {
     scrollToElement(topCardRef.current);
   }
 
-  function scrollToSection(sectionNum: 1 | 2 | 3 | 4 | 5) {
+  function scrollToSection(sectionNum: 1 | 2 | 3 | 4 | 5 | 6) {
     setTimeout(() => {
-      const targetEl = document.getElementById(`signup-section-${sectionNum}`);
+      const targetId =
+        sectionNum === 6 ? 'signup-section-agreement' : `signup-section-${sectionNum}`;
+      const targetEl = document.getElementById(targetId);
       scrollToElement(targetEl || topCardRef.current);
     }, 45);
   }
@@ -1490,16 +1492,11 @@ export function SignUpForm() {
   }
 
   function handleJumpToSection(target: 1 | 2 | 3 | 4 | 5 | 6) {
-    setError(null);
-    setReviewError(null);
-
-    if (target === 6) {
-      if (reviewMode) return;
-      handleProceedToReview();
-      return;
-    }
-
     if (reviewMode) {
+      if (target === 6) {
+        handleScrollReviewToTop();
+        return;
+      }
       setReviewMode(false);
       if (previewDraft) {
         setEditingFromReview(true);
