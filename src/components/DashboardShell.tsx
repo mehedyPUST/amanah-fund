@@ -2094,16 +2094,6 @@ export function DashboardShell() {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {grantedRoles.length > 1 && (
-            <DashboardRoleSwitcher
-              activeRole={user.role}
-              roles={grantedRoles}
-              switching={switchingRole}
-              onSwitchRole={handleSwitchSessionRole}
-              compact
-            />
-          )}
-
           <Link
             href="/"
             onClick={() => {
@@ -2247,6 +2237,17 @@ export function DashboardShell() {
                 </div>
               </div>
             </button>
+
+            {grantedRoles.length > 1 && (
+              <DashboardRoleSwitcher
+                activeRole={user.role}
+                roles={grantedRoles}
+                switching={switchingRole}
+                onSwitchRole={handleSwitchSessionRole}
+                fullWidth
+                collapsed={sidebarCollapsed}
+              />
+            )}
 
             <button
               type="button"

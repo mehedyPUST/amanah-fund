@@ -135,6 +135,7 @@ export function DashboardRoleSwitcher({
   switching = false,
   compact = false,
   fullWidth = false,
+  collapsed = false,
   className = '',
 }: {
   activeRole: UserRole;
@@ -143,6 +144,7 @@ export function DashboardRoleSwitcher({
   switching?: boolean;
   compact?: boolean;
   fullWidth?: boolean;
+  collapsed?: boolean;
   className?: string;
 }) {
   const { locale } = useCoopSession();
@@ -168,9 +170,10 @@ export function DashboardRoleSwitcher({
     const rect = triggerRef.current.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const width = fullWidth
-      ? Math.max(220, Math.min(rect.width, vw - 24))
-      : Math.min(250, vw - 24);
+    const width =
+      fullWidth && !collapsed
+        ? Math.max(220, Math.min(rect.width, vw - 24))
+        : Math.min(250, vw - 24);
     const rawLeft = fullWidth ? rect.left : rect.right - width;
     const left = Math.max(12, Math.min(rawLeft, vw - width - 12));
 
@@ -185,7 +188,7 @@ export function DashboardRoleSwitcher({
       ...(openUpward ? { bottom: vh - rect.top + 6 } : { top: rect.bottom + 6 }),
       maxHeight: Math.max(160, availableSpace),
     });
-  }, [fullWidth]);
+  }, [collapsed, fullWidth]);
 
   useEffect(() => {
     if (!open || !modalTokenRef.current) return;
@@ -237,24 +240,39 @@ export function DashboardRoleSwitcher({
         title={tCommon('switchRole')}
         className={`${
           fullWidth ? 'w-full justify-between' : ''
-        } inline-flex items-center gap-1.5 h-9 ${
-          compact ? 'px-2.5' : 'px-3'
+        } inline-flex items-center gap-2.5 h-9 ${
+          collapsed ? 'px-3 overflow-hidden' : compact ? 'px-2.5' : 'px-3'
         } rounded-xl border border-emerald-200/90 dark:border-[#00684A]/70 bg-emerald-50/75 dark:bg-[#00684A]/20 text-xs font-semibold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-[#00684A]/35 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap disabled:opacity-60`}
       >
-        <span className="inline-flex items-center gap-1.5 min-w-0">
-          {switching ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
-          ) : (
-            <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          )}
-          <span className="truncate">
+        <span className="inline-flex items-center gap-2 min-w-0 flex-1">
+          <span
+            className={
+              collapsed
+                ? 'w-7 h-7 flex items-center justify-center shrink-0'
+                : 'inline-flex items-center justify-center shrink-0'
+            }
+          >
+            {switching ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+            ) : (
+              <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            )}
+          </span>
+          <span
+            aria-hidden={collapsed || undefined}
+            className={`truncate transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              collapsed
+                ? 'opacity-0 -translate-x-2 pointer-events-none'
+                : 'opacity-100 translate-x-0 delay-75'
+            }`}
+          >
             {switching ? tCommon('switchingRole') : translateRoleLabel(activeRole, locale)}
           </span>
         </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+          className={`w-3.5 h-3.5 shrink-0 transition-[transform,opacity] duration-150 ${
             open ? 'rotate-180' : ''
-          }`}
+          } ${collapsed ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
           aria-hidden="true"
         />
       </button>
