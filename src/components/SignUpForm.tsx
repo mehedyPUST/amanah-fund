@@ -4685,12 +4685,6 @@ export function SignUpForm() {
                       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                       className="p-4 sm:p-6 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/50 space-y-5"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-3">
-                        <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                          {t('primaryNominee')}
-                        </span>
-                      </div>
-
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                       <div>
                         <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
