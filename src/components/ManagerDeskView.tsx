@@ -40,6 +40,7 @@ import { api } from '../utils/api.ts';
 import { formatBillingMonth, formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { DateInput } from './DateInput.tsx';
@@ -996,11 +997,11 @@ export function ManagerDeskView({
                           {t('memberNotePrefix', { note: c.decryptedDetails.notes })}
                         </div>
                       )}
-                      {c.receiptPhotoUrl && (
+                      {toSafeHref(c.receiptPhotoUrl) && (
                         <a
-                          href={c.receiptPhotoUrl}
+                          href={toSafeHref(c.receiptPhotoUrl)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-400 hover:underline font-medium"
                         >
                           <span>{t('inspectReceiptSlip')}</span>
@@ -1399,11 +1400,11 @@ export function ManagerDeskView({
                       <div className="font-mono text-slate-600 dark:text-slate-400">
                         {inst.repaymentChannel?.toUpperCase()} · {inst.repaymentProvider} · Tx #{txNo}
                       </div>
-                      {inst.receiptPhotoUrl && (
+                      {toSafeHref(inst.receiptPhotoUrl) && (
                         <a
-                          href={inst.receiptPhotoUrl}
+                          href={toSafeHref(inst.receiptPhotoUrl)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline font-medium"
                         >
                           <span>{t('viewRepaymentSlip')}</span>

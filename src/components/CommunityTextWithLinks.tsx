@@ -9,6 +9,7 @@ import {
   normalizeCommunityLinkUrl,
   parseTextWithLinks,
 } from '../utils/communityLinks.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 
 function getLinkIcon(kind?: CommunityPostLinkKind) {
   switch (kind) {
@@ -33,11 +34,12 @@ export function FormattedCommunityText({
   const segments = parseTextWithLinks(text);
   return (
     <p className={`whitespace-pre-wrap break-words ${className}`}>
-      {segments.map((seg, idx) =>
-        seg.type === 'link' ? (
+      {segments.map((seg, idx) => {
+        const safeUrl = seg.type === 'link' ? toSafeHref(seg.value, { allowRelative: false }) : undefined;
+        return safeUrl ? (
           <a
             key={`${idx}-${seg.value}`}
-            href={seg.value}
+            href={safeUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="text-emerald-700 dark:text-emerald-400 underline underline-offset-2 hover:text-emerald-800 dark:hover:text-emerald-300 break-all"
@@ -46,8 +48,8 @@ export function FormattedCommunityText({
           </a>
         ) : (
           <span key={idx}>{seg.value}</span>
-        )
-      )}
+        );
+      })}
     </p>
   );
 }
@@ -93,13 +95,15 @@ export function CommunityPostLinksList({
   return (
     <div className="space-y-2">
       {combined.map((item) => {
+        const safeHref = toSafeHref(item.url, { allowRelative: false });
+        if (!safeHref) return null;
         const Icon = getLinkIcon(item.kind);
-        const host = getCommunityLinkHost(item.url);
+        const host = getCommunityLinkHost(safeHref);
         const kindLabel = getKindLabel(item.kind);
         return (
           <a
             key={item.url}
-            href={item.url}
+            href={safeHref}
             target="_blank"
             rel="noopener noreferrer"
             className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 hover:border-emerald-300 dark:hover:border-emerald-700/70 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20 px-3.5 py-2.5 transition-colors"

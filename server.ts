@@ -97,11 +97,17 @@ async function startServer() {
 
   app.use(
     (
-      err: Error & { name?: string },
+      err: Error & { name?: string; type?: string; status?: number },
       req: express.Request,
       res: express.Response,
       nextFn: express.NextFunction
     ) => {
+      if (err instanceof SyntaxError && 'body' in err) {
+        return res.status(400).json({ error: 'Invalid JSON request body.' });
+      }
+      if (err?.type === 'entity.too.large' || err?.status === 413) {
+        return res.status(413).json({ error: 'Request payload exceeds the maximum allowed size.' });
+      }
       if (
         err &&
         (err.name === 'MongooseError' ||

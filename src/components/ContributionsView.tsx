@@ -34,6 +34,7 @@ import {
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { ContributionGoalTracker } from './ContributionGoalTracker.tsx';
 import { MotionCard } from './MotionCard.tsx';
@@ -773,11 +774,11 @@ export function ContributionsView({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          {item.receiptPhotoUrl && (
+                          {toSafeHref(item.receiptPhotoUrl) && (
                             <a
-                              href={item.receiptPhotoUrl}
+                              href={toSafeHref(item.receiptPhotoUrl)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-400 text-xs font-medium"
                             >
                               <span>{isPdfFileUrl(item.receiptPhotoUrl) ? t('pdfSlip') : t('slip')}</span>
@@ -1084,12 +1085,12 @@ export function ContributionsView({
                                         {t('aiVerification', { summary: item.receiptAiSummary })}
                                       </div>
                                     )}
-                                    {item.receiptPhotoUrl && (
+                                    {toSafeHref(item.receiptPhotoUrl) && (
                                       <div className="pt-1 font-sans">
                                         <a
-                                          href={item.receiptPhotoUrl}
+                                          href={toSafeHref(item.receiptPhotoUrl)}
                                           target="_blank"
-                                          rel="noreferrer"
+                                          rel="noopener noreferrer"
                                           className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-400 font-medium hover:underline"
                                         >
                                           <span>
@@ -1242,11 +1243,11 @@ export function ContributionsView({
                           {receiptNotice}
                         </p>
                       )}
-                      {receiptPhotoUrl && (
+                      {toSafeHref(receiptPhotoUrl) && (
                         <a
-                          href={receiptPhotoUrl}
+                          href={toSafeHref(receiptPhotoUrl)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
                         >
                           {isPdfFileUrl(receiptPhotoUrl) ? (

@@ -1,7 +1,5 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
-@import "animate.css";
-@import "react-loading-skeleton/dist/skeleton.css";
 
 @theme inline {
   --font-sans: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);

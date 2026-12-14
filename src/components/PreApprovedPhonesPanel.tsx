@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
+  ChevronDown,
   Loader2,
   Phone,
   Plus,
@@ -39,6 +40,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<PreApprovedPhoneRecord | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   const loadPhones = useCallback(async () => {
     if (!isAdmin) return;
@@ -127,53 +129,90 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-      className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+      className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
     >
-      {/* Header Row */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
+      {/* Header Row (Always visible, acts as expand/collapse summary bar) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+          aria-controls="pre-approved-phones-body"
+          aria-label={t('toggleAria')}
+          className="text-left flex-1 min-w-0 group cursor-pointer focus:outline-none rounded-xl"
+        >
           <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t('eyebrow')}</span>
           </div>
-          <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
+          <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white mt-1 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
             {t('heading', { count: phones.length })}
           </h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
+          <p className="text-xs text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed mt-0.5">
             {t('subtitle')}
           </p>
-        </div>
+        </button>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 w-full lg:w-auto">
-          <div className="relative flex-1 sm:flex-none">
-            <Search
-              className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('searchPlaceholder')}
-              aria-label={t('searchAria')}
-              className="w-full sm:w-56 min-h-[42px] sm:min-h-0 pl-8 pr-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-            />
-          </div>
-
+        <div className="flex items-center justify-end gap-2 shrink-0">
           <button
             type="button"
-            disabled={loading}
-            onClick={() => void loadPhones()}
-            className="min-h-[42px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-950/80 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 transition-colors"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-expanded={expanded}
+            aria-controls="pre-approved-phones-body"
+            className="min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-950/80 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+            <span>{expanded ? t('collapseBtn') : t('expandBtn')}</span>
+            <ChevronDown
+              className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${
+                expanded ? 'rotate-180' : ''
+              }`}
               aria-hidden="true"
             />
-            <span>{t('refreshBtn')}</span>
           </button>
         </div>
       </div>
+
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            id="pre-approved-phones-body"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="pt-5 space-y-5">
+              {/* Search & Refresh Toolbar */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+                <div className="relative flex-1 sm:flex-none">
+                  <Search
+                    className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={t('searchPlaceholder')}
+                    aria-label={t('searchAria')}
+                    className="w-full sm:w-56 min-h-[42px] sm:min-h-0 pl-8 pr-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void loadPhones()}
+                  className="min-h-[42px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-950/80 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>{t('refreshBtn')}</span>
+                </button>
+              </div>
 
       {/* Add Pre-Approved Numbers Form */}
       <form
@@ -286,6 +325,11 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
           </div>
         </div>
       )}
+
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <ActionModal
         open={confirmTarget !== null}

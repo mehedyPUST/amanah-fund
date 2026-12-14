@@ -13,6 +13,7 @@ import {
   interpolateEmailTemplate,
   resolveEmailTemplate,
 } from '../utils/emailTemplates.ts';
+import { stripCrlf } from '../utils/safeUrl.ts';
 
 export interface EmailSendResult {
   sent: boolean;
@@ -258,8 +259,8 @@ export async function deliverEmailDirect(options: {
   bypassAuthCooldown?: boolean;
 }): Promise<EmailSendResult> {
   const recipients = (Array.isArray(options.to) ? options.to : [options.to])
-    .map((e) => e.trim())
-    .filter(Boolean);
+    .map((e) => stripCrlf(e, 320))
+    .filter((e) => Boolean(e) && e.includes('@') && !/[<>]/.test(e));
 
   if (recipients.length === 0) {
     return { sent: false, reason: 'NO_RECIPIENTS' };
@@ -279,17 +280,20 @@ export async function deliverEmailDirect(options: {
     return { sent: false, reason: smtpAuthBlock.reason };
   }
 
+  const safeSubject = stripCrlf(options.subject, 260) || 'Amanah Cooperative Notification';
+  const safeFrom = stripCrlf(client.from, 320);
+
   try {
     const info = await client.transporter.sendMail({
-      from: client.from,
+      from: safeFrom,
       to: recipients.join(', '),
-      subject: options.subject,
+      subject: safeSubject,
       text: options.text,
       html: options.html,
       attachments: options.attachments?.map((a) => ({
-        filename: a.filename,
+        filename: stripCrlf(a.filename, 140) || 'attachment',
         content: a.content,
-        contentType: a.contentType || 'application/octet-stream',
+        contentType: stripCrlf(a.contentType || 'application/octet-stream', 120),
       })),
     });
     smtpAuthBlock = null;

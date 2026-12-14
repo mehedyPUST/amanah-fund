@@ -42,6 +42,7 @@ import type {
 import { api } from '../utils/api.ts';
 import { formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import { ActionModal } from './ActionModal.tsx';
 import {
   CommunityPostLinksList,
@@ -723,7 +724,10 @@ export function MemberPublicProfileView({
                     <span>{t('fieldEmail')}</span>
                   </dt>
                   <dd className="font-mono text-slate-900 dark:text-white truncate max-w-[210px]">
-                    <a href={`mailto:${about.email}`} className="hover:underline">
+                    <a
+                      href={toSafeHref(`mailto:${about.email}`, { allowMailtoTel: true })}
+                      className="hover:underline"
+                    >
                       {about.email}
                     </a>
                   </dd>

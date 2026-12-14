@@ -18,6 +18,7 @@ import {
   normalizeMaritalStatusToEnglish,
   normalizeRelationToEnglish,
 } from '../utils/inputLanguage.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import { AmanahLogo } from './AmanahLogo.tsx';
 
 export interface MemberAgreementPaperPreviewProps {
@@ -836,9 +837,9 @@ export function MemberAgreementPaperPreview({
                               Updated
                             </span>
                           )}
-                          {docSlot.url && (
+                          {toSafeHref(docSlot.url) && (
                             <a
-                              href={docSlot.url}
+                              href={toSafeHref(docSlot.url)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
@@ -917,9 +918,9 @@ export function MemberAgreementPaperPreview({
                             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
                               {docSlot.label}
                             </span>
-                            {docSlot.url && (
+                            {toSafeHref(docSlot.url) && (
                               <a
-                                href={docSlot.url}
+                                href={toSafeHref(docSlot.url)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"

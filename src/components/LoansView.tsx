@@ -35,6 +35,7 @@ import {
   isPdfFileUrl,
 } from '../utils/format.ts';
 import { downloadLoanSignedJson } from '../utils/loanDossierPdf.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { ProviderSelect } from './ProviderSelect.tsx';
 import { RepaymentSchedule } from './RepaymentSchedule.tsx';
@@ -1985,11 +1986,11 @@ export function LoansView({
                           </div>
                         </div>
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          {repayReceiptUrl ? (
+                          {toSafeHref(repayReceiptUrl) ? (
                             <a
-                              href={repayReceiptUrl}
+                              href={toSafeHref(repayReceiptUrl)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-xs text-teal-700 dark:text-teal-400 hover:underline"
                             >
                               <FileImage className="w-3 h-3" aria-hidden="true" />
@@ -2054,11 +2055,11 @@ export function LoansView({
                                       · Tx #{txNumber}
                                     </span>
                                   )}
-                                  {inst.receiptPhotoUrl && (
+                                  {toSafeHref(inst.receiptPhotoUrl) && (
                                     <a
-                                      href={inst.receiptPhotoUrl}
+                                      href={toSafeHref(inst.receiptPhotoUrl)}
                                       target="_blank"
-                                      rel="noreferrer"
+                                      rel="noopener noreferrer"
                                       className="text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-0.5"
                                     >
                                       <span>{isPdfFileUrl(inst.receiptPhotoUrl) ? t('slipPdf') : t('slip')}</span>
@@ -2179,11 +2180,11 @@ export function LoansView({
                                         · Tx #{txNumber}
                                       </span>
                                     )}
-                                    {inst.receiptPhotoUrl && (
+                                    {toSafeHref(inst.receiptPhotoUrl) && (
                                       <a
-                                        href={inst.receiptPhotoUrl}
+                                        href={toSafeHref(inst.receiptPhotoUrl)}
                                         target="_blank"
-                                        rel="noreferrer"
+                                        rel="noopener noreferrer"
                                         className="text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-0.5"
                                       >
                                         <span>{isPdfFileUrl(inst.receiptPhotoUrl) ? t('slipPdf') : t('slip')}</span>

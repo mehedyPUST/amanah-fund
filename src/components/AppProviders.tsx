@@ -983,7 +983,26 @@ export function AppProviders({
 
   const navigateFromPushUrl = useCallback((rawUrl: string) => {
     if (typeof window === 'undefined') return;
-    const targetUrl = rawUrl || '/dashboard?page=notification';
+    const fallbackUrl = '/dashboard?page=notification';
+    let targetUrl = fallbackUrl;
+    const candidate = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    if (candidate) {
+      if (candidate.startsWith('/') && !candidate.startsWith('//')) {
+        targetUrl = candidate;
+      } else {
+        try {
+          const parsed = new URL(candidate);
+          if (
+            (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+            parsed.origin === window.location.origin
+          ) {
+            targetUrl = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+          }
+        } catch {
+          targetUrl = fallbackUrl;
+        }
+      }
+    }
     if (window.location.pathname.startsWith('/dashboard')) {
       window.dispatchEvent(
         new CustomEvent('amanah:push-navigate', { detail: { url: targetUrl } })

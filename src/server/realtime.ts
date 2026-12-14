@@ -59,7 +59,8 @@ export function registerSseClient(userId: string, res: Response): string {
 }
 
 export function broadcastRealtimeEvent(event: string, payload: Record<string, unknown>): void {
-  const serialized = `event: ${event}\ndata: ${JSON.stringify({
+  const safeEvent = String(event || 'message').replace(/[\r\n]+/g, '').trim() || 'message';
+  const serialized = `event: ${safeEvent}\ndata: ${JSON.stringify({
     ...payload,
     timestamp: new Date().toISOString(),
   })}\n\n`;

@@ -234,7 +234,7 @@ export function resolveEmailTemplate(
 
   const subject =
     typeof custom.subject === 'string' && custom.subject.trim()
-      ? custom.subject.trim().slice(0, 220)
+      ? custom.subject.replace(/[\r\n\u0000]/g, ' ').trim().slice(0, 220)
       : def.subject;
   const greeting =
     typeof custom.greeting === 'string' && custom.greeting.trim()
@@ -318,7 +318,7 @@ export function sanitizeSingleEmailTemplateFormat(
   const clean: Partial<EmailTemplateFormat> = {};
 
   if (typeof raw.subject === 'string') {
-    const s = raw.subject.trim().slice(0, 220);
+    const s = raw.subject.replace(/[\r\n\u0000]/g, ' ').trim().slice(0, 220);
     if (s && s !== def.subject) clean.subject = s;
   }
   if (typeof raw.greeting === 'string') {
@@ -352,7 +352,7 @@ export function mergeEmailTemplateCollections(
   const next: EmailTemplateCollection = { ...(existing || {}) };
 
   for (const key of EMAIL_TEMPLATE_KEYS) {
-    if (!(key in rawMap)) continue;
+    if (!Object.prototype.hasOwnProperty.call(rawMap, key)) continue;
     const entry = rawMap[key];
     if (entry === null) {
       delete next[key];

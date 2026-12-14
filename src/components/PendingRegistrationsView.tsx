@@ -27,6 +27,7 @@ import type { MemberSummary, PublicUser } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { downloadMembershipApplicationPdf } from '../utils/applicationFormPdf.ts';
 import { formatDateTime, isPdfFileUrl } from '../utils/format.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { NomineeDetailsList } from './NomineeDetailsList.tsx';
@@ -537,11 +538,11 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                 {/* Applicant Header & Primary Approve / Reject Actions */}
                 <div className="p-3.5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-start gap-4 min-w-0">
-                    {photoUrl && !brokenImages[photoKey] ? (
+                    {toSafeHref(photoUrl) && !brokenImages[photoKey] ? (
                       <a
-                        href={photoUrl}
+                        href={toSafeHref(photoUrl)}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         title={t('openPhotoTitle')}
                         className="w-14 h-14 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 bg-slate-100 dark:bg-slate-800 block"
                       >
@@ -966,9 +967,9 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                                 {t('whatsapp')}: {social.whatsapp}
                               </span>
                             )}
-                            {social?.facebook && (
+                            {toSafeHref(social?.facebook) && (
                               <a
-                                href={social.facebook}
+                                href={toSafeHref(social?.facebook)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
@@ -977,9 +978,9 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                                 <ExternalLink className="w-3 h-3" aria-hidden="true" />
                               </a>
                             )}
-                            {social?.linkedin && (
+                            {toSafeHref(social?.linkedin) && (
                               <a
-                                href={social.linkedin}
+                                href={toSafeHref(social?.linkedin)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline"
@@ -1010,11 +1011,11 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                       <div className="text-slate-500 dark:text-slate-400 font-medium">
                         {t('applicantPhoto')}
                       </div>
-                      {photoUrl && !brokenImages[photoKey] ? (
+                      {toSafeHref(photoUrl) && !brokenImages[photoKey] ? (
                         <a
-                          href={photoUrl}
+                          href={toSafeHref(photoUrl)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="group relative block rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 aspect-[4/3]"
                         >
                           <img
@@ -1072,11 +1073,11 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                               )}
                               <span>{t('downloadApplicationPdf')}</span>
                             </button>
-                            {agreementUrl && !brokenImages[agreementKey] && (
+                            {toSafeHref(agreementUrl) && !brokenImages[agreementKey] && (
                               <a
-                                href={agreementUrl}
+                                href={toSafeHref(agreementUrl)}
                                 target="_blank"
-                                rel="noreferrer"
+                                rel="noopener noreferrer"
                                 className="w-full text-center text-xs font-medium text-slate-600 dark:text-slate-400 hover:underline inline-flex items-center justify-center gap-1"
                               >
                                 <FileText className="w-3 h-3" aria-hidden="true" />
@@ -1103,11 +1104,11 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                           <div className="text-slate-500 dark:text-slate-400 font-medium">
                             {t('nidFront')}
                           </div>
-                          {nidFrontUrl && !brokenImages[nidFrontKey] ? (
+                          {toSafeHref(nidFrontUrl) && !brokenImages[nidFrontKey] ? (
                             <a
-                              href={nidFrontUrl}
+                              href={toSafeHref(nidFrontUrl)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="group relative block rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 aspect-[4/3]"
                             >
                               <img
@@ -1134,11 +1135,11 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                           <div className="text-slate-500 dark:text-slate-400 font-medium">
                             {t('nidBack')}
                           </div>
-                          {nidBackUrl && !brokenImages[nidBackKey] ? (
+                          {toSafeHref(nidBackUrl) && !brokenImages[nidBackKey] ? (
                             <a
-                              href={nidBackUrl}
+                              href={toSafeHref(nidBackUrl)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="group relative block rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 aspect-[4/3]"
                             >
                               <img
@@ -1163,15 +1164,15 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                       </>
                     )}
 
-                    {signatureUrl && !brokenImages[signatureKey] && (
+                    {toSafeHref(signatureUrl) && !brokenImages[signatureKey] && (
                       <div className="col-span-2 space-y-1.5 pt-1">
                         <div className="text-slate-500 dark:text-slate-400 font-medium">
                           {t('applicantSignature')}
                         </div>
                         <a
-                          href={signatureUrl}
+                          href={toSafeHref(signatureUrl)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="group relative flex items-center justify-center rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-white h-[80px] max-w-[300px]"
                         >
                           <img

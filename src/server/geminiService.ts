@@ -38,11 +38,21 @@ export async function verifyPaymentReceiptImage(params: {
   if (match) {
     mimeType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
     data = match[2];
+  } else if (data.startsWith('data:')) {
+    throw new Error('INVALID_RECEIPT_PAYLOAD: Unsupported receipt file format. Upload PNG, JPG, WEBP, GIF, or PDF.');
   }
 
-  if (!data) {
-    throw new Error('Receipt file payload is empty.');
+  const normalizedData = data.replace(/\s+/g, '');
+  if (!normalizedData) {
+    throw new Error('INVALID_RECEIPT_PAYLOAD: Receipt file payload is empty.');
   }
+
+  const decodedBytes = Buffer.from(normalizedData, 'base64');
+  const maxBytes = 8 * 1024 * 1024;
+  if (decodedBytes.length === 0 || decodedBytes.length > maxBytes) {
+    throw new Error('INVALID_RECEIPT_PAYLOAD: Receipt file must be valid and under 8 MB.');
+  }
+  data = decodedBytes.toString('base64');
 
   const ai = getGeminiClient();
 

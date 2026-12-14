@@ -83,6 +83,7 @@ export interface StoredUser {
   totpEnabled?: boolean;
   encryptedTotpSecret?: EncryptedEnvelope;
   registeredDevices?: StoredRegisteredDevice[];
+  tokenVersion?: number;
   notificationPreferences?: NotificationPreferences;
   mobileOverviewIcons?: MobileMemberOverviewIconsConfig | null;
   themePreference?: ThemePreference;

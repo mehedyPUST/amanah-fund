@@ -66,6 +66,7 @@ import {
   containsLatinLetters,
   isValidBanglaName,
 } from '../utils/inputLanguage.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import {
   PRIMARY_GMAIL_SUFFIX,
   isStrictGmailAddress,
@@ -1618,12 +1619,12 @@ export function SignUpForm() {
                 {t('charterBannerDesc')}
               </p>
             </div>
-            {constitution?.constitutionPdfUrl ? (
+            {toSafeHref(constitution?.constitutionPdfUrl) ? (
               <a
-                href={constitution.constitutionPdfUrl}
+                href={toSafeHref(constitution?.constitutionPdfUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
-                download={constitution.constitutionPdfName || 'cooperative-constitution.pdf'}
+                download={constitution?.constitutionPdfName || 'cooperative-constitution.pdf'}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 transition-colors shrink-0 whitespace-nowrap"
               >
                 <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />

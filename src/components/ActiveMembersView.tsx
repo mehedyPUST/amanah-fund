@@ -17,6 +17,7 @@ import { translateRoleLabel } from '../i18n/messages.ts';
 import type { ActiveMemberDirectoryItem, FundConfig, PublicUser, UserRole } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { formatMoney, formatShortDate } from '../utils/format.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import { useCoopSession } from './AppProviders.tsx';
 
 interface ActiveMembersViewProps {
@@ -362,7 +363,7 @@ export function ActiveMembersView({
 
                   <div className="grid grid-cols-1 gap-1.5 text-xs bg-slate-50/75 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-lg p-2.5">
                     <a
-                      href={`mailto:${m.email}`}
+                      href={toSafeHref(`mailto:${m.email}`, { allowMailtoTel: true })}
                       className="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-mono truncate hover:underline"
                     >
                       <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
@@ -370,7 +371,7 @@ export function ActiveMembersView({
                     </a>
                     <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-400">
                       <a
-                        href={`tel:${m.mobile}`}
+                        href={toSafeHref(`tel:${m.mobile}`, { allowMailtoTel: true })}
                         className="flex items-center gap-2 font-mono tabular-nums hover:underline"
                       >
                         <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
@@ -475,7 +476,10 @@ export function ActiveMembersView({
                       <td className="py-3.5 px-4 align-top space-y-1">
                         <div className="flex items-center gap-1.5 text-slate-800 dark:text-slate-200 font-mono">
                           <Mail className="w-3 h-3 text-slate-400 shrink-0" aria-hidden="true" />
-                          <a href={`mailto:${m.email}`} className="hover:underline">
+                          <a
+                            href={toSafeHref(`mailto:${m.email}`, { allowMailtoTel: true })}
+                            className="hover:underline"
+                          >
                             {m.email}
                           </a>
                         </div>

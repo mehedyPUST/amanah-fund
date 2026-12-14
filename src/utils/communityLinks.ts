@@ -99,7 +99,7 @@ export function normalizeCommunityLinkUrl(rawInput: string): URL | null {
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
       return null;
     }
-    if (!parsed.hostname || !parsed.hostname.includes('.')) {
+    if (!parsed.hostname || !parsed.hostname.includes('.') || parsed.username || parsed.password) {
       return null;
     }
     return parsed;

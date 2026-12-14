@@ -28,6 +28,7 @@ import type {
 import { api } from '../utils/api.ts';
 import { formatMoney, formatShortDate } from '../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 
 export interface BalanceSheetMemberModalProps {
   row: MonthlySheetMemberRow | null;
@@ -376,7 +377,7 @@ export function BalanceSheetMemberModal({
                     <dt className="text-slate-500 dark:text-slate-400 shrink-0">Phone</dt>
                     <dd className="flex items-center gap-1.5 min-w-0">
                       <a
-                        href={`tel:${row.mobile}`}
+                        href={toSafeHref(`tel:${row.mobile}`, { allowMailtoTel: true })}
                         className="font-mono tabular-nums font-medium text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors truncate"
                       >
                         {row.mobile || '—'}
@@ -404,7 +405,7 @@ export function BalanceSheetMemberModal({
                     <dt className="text-slate-500 dark:text-slate-400 shrink-0">Email</dt>
                     <dd className="flex items-center gap-1.5 min-w-0">
                       <a
-                        href={`mailto:${row.email}`}
+                        href={toSafeHref(`mailto:${row.email}`, { allowMailtoTel: true })}
                         className="font-mono text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors truncate"
                       >
                         {row.email || '—'}

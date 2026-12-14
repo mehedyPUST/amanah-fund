@@ -20,16 +20,24 @@ export const SESSION_COOKIE_NAME = 'amanah_session';
 
 let warnedJwtSecret = false;
 
-function getJwtSecret(): string {
+declare global {
+  var __amanahEphemeralJwtSecret: string | undefined;
+}
+
+export function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET?.trim();
   if (secret && secret.length >= 16) return secret;
   if (!warnedJwtSecret && process.env.NODE_ENV === 'production') {
     warnedJwtSecret = true;
     console.warn(
-      '[SECURITY] JWT_SECRET is missing or shorter than 16 characters in production! Configure a strong JWT_SECRET environment variable.'
+      '[SECURITY] JWT_SECRET is missing or shorter than 16 characters in production! Using ephemeral per-process runtime secret.'
     );
   }
-  return secret || 'amanah-coop-jwt-dev-secret-2026-change-in-prod';
+  if (secret) return secret;
+  if (!globalThis.__amanahEphemeralJwtSecret) {
+    globalThis.__amanahEphemeralJwtSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return globalThis.__amanahEphemeralJwtSecret;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -97,6 +105,7 @@ export function signAuthToken(user: StoredUser, activeRole?: UserRole): string {
       email: user.email,
       role: effectiveRole,
       activeRole: effectiveRole,
+      tv: user.tokenVersion ?? 0,
     },
     getJwtSecret(),
     { expiresIn: '7d', jwtid: crypto.randomUUID() }
@@ -300,6 +309,7 @@ interface VerifiedSessionCandidate {
   sub: string;
   tokenId: string;
   expiresAt: string;
+  tokenVersion: number;
   activeRole?: UserRole;
 }
 
@@ -318,6 +328,7 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
         purpose?: string;
         role?: string;
         activeRole?: string;
+        tv?: number;
       };
       // Reject non-session challenge tokens (e.g., member activation challenge JWT)
       if (!decoded?.sub || decoded.purpose) continue;
@@ -333,7 +344,17 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
         : isUserRole(decoded.role)
           ? decoded.role
           : undefined;
-      decodedList.push({ sub: decoded.sub, tokenId, expiresAt, activeRole: claimRole });
+      const tokenVersion =
+        typeof decoded.tv === 'number' && Number.isInteger(decoded.tv) && decoded.tv >= 0
+          ? decoded.tv
+          : 0;
+      decodedList.push({
+        sub: decoded.sub,
+        tokenId,
+        expiresAt,
+        tokenVersion,
+        activeRole: claimRole,
+      });
     } catch {
       // Try next candidate token (e.g., valid X-Amanah-Session after stale cookie)
     }
@@ -380,6 +401,16 @@ export async function revokeRequestSessions(
   return decodedList.length;
 }
 
+function findMatchingSessionForUser(
+  validSessions: VerifiedSessionCandidate[],
+  user: StoredUser
+): VerifiedSessionCandidate | undefined {
+  const currentVersion = user.tokenVersion ?? 0;
+  return validSessions.find(
+    (s) => s.sub === user.id && s.tokenVersion === currentVersion
+  );
+}
+
 export async function verifySessionTokensToUser(
   tokens: Array<string | undefined | null>
 ): Promise<PublicUser | null> {
@@ -393,8 +424,9 @@ export async function verifySessionTokensToUser(
   try {
     const user = await findActiveUserByIds(validSubs);
     if (!user) return null;
-    const matchedSession = validSessions.find((s) => s.sub === user.id);
-    return sanitizeUser(user, matchedSession?.activeRole);
+    const matchedSession = findMatchingSessionForUser(validSessions, user);
+    if (!matchedSession) return null;
+    return sanitizeUser(user, matchedSession.activeRole);
   } catch {
     return null;
   }
@@ -438,8 +470,14 @@ export async function requireAuth(
     return;
   }
 
-  const matchedSession = validSessions.find((s) => s.sub === user.id);
-  req.authUser = sanitizeUser(user, matchedSession?.activeRole);
+  const matchedSession = findMatchingSessionForUser(validSessions, user);
+  if (!matchedSession) {
+    res.status(401).json({
+      error: 'Session invalidated after a recent password or security update. Please sign in again.',
+    });
+    return;
+  }
+  req.authUser = sanitizeUser(user, matchedSession.activeRole);
   next();
 }
 
@@ -471,11 +509,89 @@ export async function resolveOptionalAuthUser(
     const validSubs = Array.from(new Set(validSessions.map((s) => s.sub)));
     const user = await findActiveUserByIds(validSubs);
     if (!user) return null;
-    const matchedSession = validSessions.find((s) => s.sub === user.id);
-    const sanitized = sanitizeUser(user, matchedSession?.activeRole);
+    const matchedSession = findMatchingSessionForUser(validSessions, user);
+    if (!matchedSession) return null;
+    const sanitized = sanitizeUser(user, matchedSession.activeRole);
     req.authUser = sanitized;
     return sanitized;
   } catch {
     return null;
   }
+}
+
+export function validateSameOriginRequest(req: Request): boolean {
+  const method = (req.method || 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+    return true;
+  }
+
+  const originHeader = typeof req.headers?.origin === 'string' ? req.headers.origin.trim() : '';
+  const refererHeader =
+    typeof req.headers?.referer === 'string' ? req.headers.referer.trim() : '';
+
+  if (originHeader.toLowerCase() === 'null') {
+    return false;
+  }
+
+  // Browser custom session headers cannot be forged across origins without CORS preflight approval.
+  const customSessionHeader = req.headers?.['x-amanah-session'];
+  const hasExplicitSessionHeader =
+    typeof customSessionHeader === 'string'
+      ? customSessionHeader.trim().length > 0
+      : Array.isArray(customSessionHeader) && Boolean(customSessionHeader[0]?.trim());
+  if (hasExplicitSessionHeader) {
+    return true;
+  }
+
+  const candidateSource = originHeader || refererHeader;
+  if (!candidateSource) {
+    return true;
+  }
+
+  let sourceHost = '';
+  try {
+    sourceHost = new URL(candidateSource).host.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (!sourceHost) return false;
+
+  const allowedHosts = new Set<string>();
+  const addHost = (raw: unknown) => {
+    if (typeof raw !== 'string') return;
+    for (const part of raw.split(',')) {
+      const clean = part.trim().toLowerCase();
+      if (clean) allowedHosts.add(clean);
+    }
+  };
+  addHost(req.headers?.['x-forwarded-host']);
+  addHost(req.headers?.host);
+  for (const envUrl of [
+    process.env.APP_URL,
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.VERCEL_URL,
+  ]) {
+    if (!envUrl) continue;
+    const trimmed = envUrl.trim();
+    if (!trimmed) continue;
+    try {
+      const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+      allowedHosts.add(new URL(normalized).host.toLowerCase());
+    } catch {
+      // ignore malformed URL
+    }
+  }
+
+  if (allowedHosts.size === 0) {
+    return true;
+  }
+  return allowedHosts.has(sourceHost);
+}
+
+export function enforceCsrfProtection(req: Request, res: Response, next: NextFunction): void {
+  if (!validateSameOriginRequest(req)) {
+    res.status(403).json({ error: 'Cross-site request origin rejected.' });
+    return;
+  }
+  next();
 }

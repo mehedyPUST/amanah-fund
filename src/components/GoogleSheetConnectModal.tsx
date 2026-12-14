@@ -35,6 +35,7 @@ import {
   type WorkspaceSessionInfo,
 } from '../utils/googleWorkspace.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { GoogleSignInButton } from './GoogleSignInButton.tsx';
 
@@ -587,9 +588,9 @@ export function GoogleSheetConnectModal({
                               <span>{copiedHost ? 'Copied Domain' : 'Copy Domain'}</span>
                             </button>
                             <a
-                              href={getFirebaseAuthorizedDomainsUrl()}
+                              href={toSafeHref(getFirebaseAuthorizedDomainsUrl())}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors"
                             >
                               <span>
@@ -633,11 +634,11 @@ export function GoogleSheetConnectModal({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        {linkedUrl && (
+                        {toSafeHref(linkedUrl) && (
                           <a
-                            href={linkedUrl}
+                            href={toSafeHref(linkedUrl)}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors whitespace-nowrap"
                           >
                             <span>Open Sheet</span>
@@ -865,15 +866,17 @@ export function GoogleSheetConnectModal({
                                 {candidatePreview.sheets.length === 1 ? '' : 's'} detected
                               </div>
                             </div>
-                            <a
-                              href={candidatePreview.spreadsheetUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0"
-                            >
-                              <span>Open</span>
-                              <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                            </a>
+                            {toSafeHref(candidatePreview.spreadsheetUrl) && (
+                              <a
+                                href={toSafeHref(candidatePreview.spreadsheetUrl)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0"
+                              >
+                                <span>Open</span>
+                                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                              </a>
+                            )}
                           </div>
 
                           <div className="flex flex-wrap gap-1">

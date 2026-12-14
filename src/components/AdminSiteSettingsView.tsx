@@ -48,6 +48,7 @@ import type {
   PublicUser,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import {
   getUtcYearMonth,
   isValidYearMonth,
@@ -1671,7 +1672,7 @@ export function AdminSiteSettingsView({
                       )}
                     </button>
                     <a
-                      href={config.constitutionPdfUrl}
+                      href={toSafeHref(config.constitutionPdfUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="min-h-[40px] sm:min-h-0 justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-300 dark:border-teal-800 bg-white dark:bg-slate-900 text-xs font-medium text-teal-800 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 whitespace-nowrap transition-colors"
@@ -1680,7 +1681,7 @@ export function AdminSiteSettingsView({
                       <span>{t('open')}</span>
                     </a>
                     <a
-                      href={config.constitutionPdfUrl}
+                      href={toSafeHref(config.constitutionPdfUrl)}
                       download={config.constitutionPdfName || 'cooperative-constitution.pdf'}
                       className="min-h-[40px] sm:min-h-0 justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 text-xs font-medium text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 whitespace-nowrap transition-colors"
                     >
@@ -1691,7 +1692,7 @@ export function AdminSiteSettingsView({
                 </div>
 
                 <AnimatePresence>
-                  {showConstitutionPreview && (
+                  {showConstitutionPreview && toSafeHref(config.constitutionPdfUrl) && (
                     <motion.div
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
@@ -1700,7 +1701,7 @@ export function AdminSiteSettingsView({
                       className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950"
                     >
                       <iframe
-                        src={config.constitutionPdfUrl}
+                        src={toSafeHref(config.constitutionPdfUrl)}
                         title={t('iframePreviewTitle')}
                         className="w-full h-72 sm:h-[460px]"
                       />

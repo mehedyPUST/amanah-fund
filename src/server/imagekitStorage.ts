@@ -67,9 +67,10 @@ export const IDENTITY_DOC_CATEGORIES = new Set<UploadDocumentCategory>([
 export const MAX_IDENTITY_DOC_BYTES = 2 * 1024 * 1024;
 
 function hasValidRasterSignature(buffer: Buffer, mimeType: string): boolean {
-  if (buffer.length < 12) return false;
+  if (buffer.length < 6) return false;
   if (mimeType === 'image/png') {
     return (
+      buffer.length >= 8 &&
       buffer[0] === 0x89 &&
       buffer[1] === 0x50 &&
       buffer[2] === 0x4e &&
@@ -81,9 +82,14 @@ function hasValidRasterSignature(buffer: Buffer, mimeType: string): boolean {
   }
   if (mimeType === 'image/webp') {
     return (
+      buffer.length >= 12 &&
       buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
       buffer.subarray(8, 12).toString('ascii') === 'WEBP'
     );
+  }
+  if (mimeType === 'image/gif') {
+    const header = buffer.subarray(0, 6).toString('ascii');
+    return header === 'GIF87a' || header === 'GIF89a';
   }
   return false;
 }
@@ -282,24 +288,32 @@ export function validateAndDecodeUpload(params: {
     );
   }
 
+  if (
+    isIdentityDoc &&
+    mimeType !== 'image/png' &&
+    mimeType !== 'image/jpeg' &&
+    mimeType !== 'image/webp'
+  ) {
+    throw new Error('Identity documents must be uploaded as PNG, JPG, or WEBP images (max 2 MB).');
+  }
+
   const isPdf = mimeType === 'application/pdf';
-  if (isIdentityDoc) {
-    if (mimeType !== 'image/png' && mimeType !== 'image/jpeg' && mimeType !== 'image/webp') {
-      throw new Error('Identity documents must be uploaded as PNG, JPG, or WEBP images (max 2 MB).');
-    }
-    if (!hasValidRasterSignature(buffer, mimeType)) {
-      throw new Error('Invalid image file signature. Please upload a genuine PNG, JPG, or WEBP scan.');
-    }
-  } else if (isPdf) {
+  if (isPdf) {
     const headerSlice = buffer.subarray(0, 1024).toString('latin1');
     if (!headerSlice.includes('%PDF-')) {
       throw new Error('Invalid PDF file signature. Please upload a genuine PDF document.');
+    }
+  } else {
+    if (!hasValidRasterSignature(buffer, mimeType)) {
+      throw new Error(
+        'Invalid image file signature. Please upload a genuine PNG, JPG, WEBP, or GIF image.'
+      );
     }
   }
 
   const filename = buildSemanticFileName({
     category: params.category,
-    subject: params.subject,
+    subject: params.subject?.slice(0, 80),
     rawName: params.rawName,
     ext,
     isPdf,

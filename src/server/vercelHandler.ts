@@ -13,7 +13,29 @@ function getExpressApp(): express.Express {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  app.use((_req, res, nextFn) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    nextFn();
+  });
   app.use('/api', express.json({ limit: '16mb' }), cookieParser(), apiRouter);
+  app.use(
+    (
+      err: Error & { type?: string; status?: number },
+      _req: express.Request,
+      res: express.Response,
+      nextFn: express.NextFunction
+    ) => {
+      if (err instanceof SyntaxError && 'body' in err) {
+        return res.status(400).json({ error: 'Invalid JSON request body.' });
+      }
+      if (err?.type === 'entity.too.large' || err?.status === 413) {
+        return res.status(413).json({ error: 'Request payload exceeds the maximum allowed size.' });
+      }
+      return nextFn(err);
+    }
+  );
   cachedExpressApp = app;
   return app;
 }

@@ -391,11 +391,19 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
-  changePassword: (currentPassword: string, newPassword: string) =>
-    apiRequest<{ ok: boolean; user: PublicUser }>('/api/profile/password', {
-      method: 'POST',
-      body: JSON.stringify({ currentPassword, newPassword }),
-    }),
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    const res = await apiRequest<{ ok: boolean; user: PublicUser; sessionToken?: string }>(
+      '/api/profile/password',
+      {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      }
+    );
+    if (res.sessionToken) {
+      setClientSessionToken(res.sessionToken);
+    }
+    return res;
+  },
   getProfileChangeRequests: () =>
     apiRequest<{ requests: ProfileChangeRequest[] }>('/api/profile/change-requests'),
   reviewProfileChangeRequest: (

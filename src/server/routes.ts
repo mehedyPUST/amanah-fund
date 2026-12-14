@@ -86,6 +86,7 @@ import {
   type AuthenticatedRequest,
   clearAuthCookie,
   DEFAULT_NOTIFICATION_PREFERENCES,
+  enforceCsrfProtection,
   requireAuth,
   requireRole,
   resolveOptionalAuthUser,
@@ -216,6 +217,7 @@ import {
   isValidEmailTemplateKey,
   mergeEmailTemplateCollections,
 } from '../utils/emailTemplates.ts';
+import { normalizeSafeHttpUrl, stripCrlf } from '../utils/safeUrl.ts';
 import {
   dispatchPushForNewNotifications,
   getFirebaseVapidPublicKey,
@@ -405,6 +407,8 @@ apiRouter.use((_req, res, next) => {
   res.setHeader('Expires', '0');
   next();
 });
+
+apiRouter.use(enforceCsrfProtection);
 
 // Real-time Server-Sent Events stream for live voting and treasury synchronization
 apiRouter.get('/events', requireAuth, (req: AuthenticatedRequest, res) => {
@@ -635,10 +639,10 @@ apiRouter.post('/auth/activate-membership', authRateLimiter, async (req, res) =>
 
 apiRouter.post('/auth/forgot-password', authRateLimiter, async (req, res) => {
   try {
-    const email = String(req.body?.email || '').trim().toLowerCase();
+    const email = normalizeEmail(req.body?.email);
     const reason = String(req.body?.reason || '').trim().slice(0, 400);
 
-    if (!email || !email.includes('@')) {
+    if (!email || !isValidEmailSyntax(email)) {
       res.status(400).json({ error: 'Please enter a valid registered email address.' });
       return;
     }
@@ -735,7 +739,6 @@ apiRouter.post('/auth/forgot-password', authRateLimiter, async (req, res) => {
 
     res.json({
       ok: true,
-      queued: Boolean(matchedUser),
       message:
         'If your email matches a registered member account, your password reset request has been forwarded to an administrator. You will receive a temporary password via email once approved.',
     });
@@ -749,14 +752,14 @@ const UPLOADS_DIR = process.env.VERCEL
   ? path.join(os.tmpdir(), 'amanah-data', 'uploads')
   : path.resolve(process.cwd(), 'data', 'uploads');
 
-function contentTypeFromFilename(safeName: string): string {
-  const ext = path.extname(safeName).toLowerCase();
-  if (ext === '.pdf') return 'application/pdf';
-  if (ext === '.png') return 'image/png';
-  if (ext === '.webp') return 'image/webp';
-  if (ext === '.gif') return 'image/gif';
-  return 'image/jpeg';
-}
+const ALLOWED_LOCAL_UPLOAD_TYPES: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+};
 
 apiRouter.get('/uploads/:filename', (req, res) => {
   try {
@@ -766,12 +769,24 @@ apiRouter.get('/uploads/:filename', (req, res) => {
       return;
     }
 
-    const expectedContentType = contentTypeFromFilename(safeName);
-    const filePath = path.join(UPLOADS_DIR, safeName);
+    const ext = path.extname(safeName).toLowerCase();
+    const expectedContentType = ALLOWED_LOCAL_UPLOAD_TYPES[ext];
+    if (!expectedContentType) {
+      res.status(400).json({ error: 'Unsupported uploaded file extension.' });
+      return;
+    }
+
+    const uploadsRoot = path.resolve(UPLOADS_DIR);
+    const filePath = path.resolve(uploadsRoot, safeName);
+    if (!filePath.startsWith(uploadsRoot + path.sep)) {
+      res.status(400).json({ error: 'Invalid file path.' });
+      return;
+    }
 
     if (fs.existsSync(filePath)) {
       res.setHeader('Content-Type', expectedContentType);
       res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       res.send(fs.readFileSync(filePath));
       return;
@@ -800,6 +815,17 @@ const ALLOWED_UPLOAD_CATEGORIES = new Set<UploadDocumentCategory>([
   'document',
 ]);
 
+const PUBLIC_SIGNUP_UPLOAD_CATEGORIES = new Set<UploadDocumentCategory>([
+  'member-kyc-photo',
+  'member-nid-front',
+  'member-nid-back',
+  'member-signature',
+  'member-signed-agreement',
+  'nominee-kyc-photo',
+  'nominee-identity-front',
+  'nominee-identity-back',
+]);
+
 async function handleFileUpload(req: AuthenticatedRequest, res: Response) {
   try {
     const rawData = String(req.body?.fileBase64 || req.body?.imageBase64 || '').trim();
@@ -814,6 +840,14 @@ async function handleFileUpload(req: AuthenticatedRequest, res: Response) {
     if (category === 'cooperative-constitution' && optionalUser?.role !== 'admin') {
       res.status(403).json({
         error: 'Only administrators can upload the official cooperative constitution PDF.',
+      });
+      return;
+    }
+
+    const effectiveCategory: UploadDocumentCategory = category || 'document';
+    if (!optionalUser && !PUBLIC_SIGNUP_UPLOAD_CATEGORIES.has(effectiveCategory)) {
+      res.status(401).json({
+        error: 'Authentication required to upload this document category.',
       });
       return;
     }
@@ -1077,11 +1111,11 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     const rawSpouseNameBn = String(req.body?.spouseNameBn || '').trim();
     const spouseNameBn = maritalStatus === 'single' ? undefined : rawSpouseNameBn || undefined;
     const dateOfBirth = String(req.body?.dateOfBirth || '').trim();
+    const rawReferenceMemberName = String(req.body?.referenceMemberName || '').trim();
     const currentVaultSnapshot = await loadVaultState();
     const isFirstAccountBootstrap = currentVaultSnapshot.users.length === 0;
-    const referenceMemberName =
-      String(req.body?.referenceMemberName || '').trim() ||
-      (isFirstAccountBootstrap ? 'Founding Administrator (Self)' : '');
+    let referenceMemberName =
+      rawReferenceMemberName || (isFirstAccountBootstrap ? 'Founding Administrator (Self)' : '');
     const mobile = String(req.body?.mobile || '').trim();
     const occupation = String(req.body?.occupation || '').trim();
     const companyOrganization = String(req.body?.companyOrganization || '').trim();
@@ -1102,20 +1136,12 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       return hasAny ? cleaned : undefined;
     };
 
-    const normalizeSocialUrl = (raw: unknown): string | undefined => {
-      const val = String(raw || '').trim();
-      if (!val) return undefined;
-      if (/^javascript:/i.test(val) || /^data:/i.test(val)) return undefined;
-      if (/^https?:\/\//i.test(val)) return val;
-      return `https://${val}`;
-    };
-
     const normalizeSocialMedia = (raw: unknown): MemberSocialMedia | undefined => {
       if (!raw || typeof raw !== 'object') return undefined;
       const obj = raw as Record<string, unknown>;
       const whatsapp = String(obj.whatsapp || '').trim() || undefined;
-      const facebook = normalizeSocialUrl(obj.facebook);
-      const linkedin = normalizeSocialUrl(obj.linkedin);
+      const facebook = normalizeSafeHttpUrl(obj.facebook);
+      const linkedin = normalizeSafeHttpUrl(obj.linkedin);
       if (!whatsapp && !facebook && !linkedin) return undefined;
       return { whatsapp, facebook, linkedin };
     };
@@ -1351,6 +1377,12 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
 
       // First account on an empty cooperative becomes the bootstrap administrator.
       const isBootstrapAdmin = draft.users.length === 0;
+      if (!isBootstrapAdmin && !rawReferenceMemberName) {
+        throw new Error('REFERENCE_REQUIRED');
+      }
+      referenceMemberName =
+        rawReferenceMemberName || (isBootstrapAdmin ? 'Founding Administrator (Self)' : '');
+      registrationDetails.referenceMemberName = referenceMemberName;
       const isPreApprovedPhone =
         !isBootstrapAdmin &&
         Boolean(normalizedSubmittedMobile) &&
@@ -1587,6 +1619,10 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       res.status(409).json({ error: 'An account with this email already exists.' });
       return;
     }
+    if (err instanceof Error && err.message === 'REFERENCE_REQUIRED') {
+      res.status(400).json({ error: 'A reference cooperative member name is required.' });
+      return;
+    }
     console.error('Register error:', err);
     res.status(500).json({ error: 'Registration failed.' });
   }
@@ -1690,15 +1726,27 @@ apiRouter.post('/auth/2fa/setup', requireAuth, async (req: AuthenticatedRequest,
 
     await updateVaultState((draft) => {
       const user = draft.users.find((u) => u.id === viewer.id);
-      if (user) {
-        user.encryptedTotpSecret = encryptSensitiveObject({ secret });
-        user.totpEnabled = false;
+      if (!user) {
+        throw new Error('USER_NOT_FOUND');
       }
+      if (user.totpEnabled && user.encryptedTotpSecret) {
+        throw new Error('TWO_FACTOR_ALREADY_ENABLED');
+      }
+      user.encryptedTotpSecret = encryptSensitiveObject({ secret });
+      user.totpEnabled = false;
       return draft;
     });
 
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({ secret, otpAuthUri, qrDataUrl });
   } catch (err) {
+    if (err instanceof Error && err.message === 'TWO_FACTOR_ALREADY_ENABLED') {
+      res.status(409).json({
+        error:
+          'Two-factor authentication is already active. Disable your current 2FA using your authenticator code before setting up a new secret.',
+      });
+      return;
+    }
     console.error('2FA setup error:', err);
     res.status(500).json({ error: 'Failed to initialize two-factor authentication.' });
   }
@@ -2157,6 +2205,7 @@ apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedReques
     }
 
     let updatedUser: ReturnType<typeof sanitizeUser> | null = null;
+    let rotatedSessionToken: string | undefined;
     await updateVaultState((draft) => {
       const target = draft.users.find((u) => u.id === viewer.id);
       if (!target) return draft;
@@ -2168,9 +2217,11 @@ apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedReques
       }
 
       target.passwordHash = bcrypt.hashSync(newPassword, 10);
+      target.tokenVersion = (target.tokenVersion ?? 0) + 1;
       if (target.authProvider === 'google') {
         target.authProvider = 'both';
       }
+      rotatedSessionToken = signAuthToken(target, viewer.role);
       updatedUser = sanitizeUser(target, viewer.role);
 
       appendAuditLog(draft, {
@@ -2190,12 +2241,20 @@ apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedReques
       return;
     }
 
+    if (rotatedSessionToken) {
+      setAuthCookie(req, res, rotatedSessionToken);
+    }
+
     broadcastRealtimeEvent('audit:updated', {
       action: 'MEMBER_PASSWORD_CHANGED',
       resourceType: 'auth',
       resourceId: viewer.id,
     });
-    res.json({ ok: true, user: updatedUser });
+    res.json({
+      ok: true,
+      user: updatedUser,
+      ...(rotatedSessionToken ? { sessionToken: rotatedSessionToken } : {}),
+    });
   } catch (err) {
     if (err instanceof Error && err.message === 'INVALID_CURRENT_PASSWORD') {
       res.status(403).json({ error: 'Current password is incorrect.' });
@@ -2237,20 +2296,12 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
       return Object.values(cleaned).some(Boolean) ? cleaned : undefined;
     };
 
-    const normalizeSocialUrl = (raw: unknown): string | undefined => {
-      const val = String(raw || '').trim();
-      if (!val) return undefined;
-      if (/^javascript:/i.test(val) || /^data:/i.test(val)) return undefined;
-      if (/^https?:\/\//i.test(val)) return val;
-      return `https://${val}`;
-    };
-
     const normalizeSocialMedia = (raw: unknown): MemberSocialMedia | undefined => {
       if (!raw || typeof raw !== 'object') return undefined;
       const obj = raw as Record<string, unknown>;
       const whatsapp = String(obj.whatsapp || '').trim() || undefined;
-      const facebook = normalizeSocialUrl(obj.facebook);
-      const linkedin = normalizeSocialUrl(obj.linkedin);
+      const facebook = normalizeSafeHttpUrl(obj.facebook);
+      const linkedin = normalizeSafeHttpUrl(obj.linkedin);
       if (!whatsapp && !facebook && !linkedin) return undefined;
       return { whatsapp, facebook, linkedin };
     };
@@ -3185,8 +3236,14 @@ apiRouter.post(
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Failed to analyze payment receipt with Gemini AI.';
-      const status = message.includes('GEMINI_API_KEY') ? 503 : 500;
-      res.status(status).json({ error: message });
+      const status = message.startsWith('INVALID_RECEIPT_PAYLOAD:')
+        ? 400
+        : message.includes('GEMINI_API_KEY')
+          ? 503
+          : 500;
+      res.status(status).json({
+        error: message.replace(/^INVALID_RECEIPT_PAYLOAD:\s*/, ''),
+      });
     }
   }
 );
@@ -3382,6 +3439,10 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       res
         .status(400)
         .json({ error: 'Provider/bank name, sender account/number, and TrxID/reference are required.' });
+      return;
+    }
+    if (receiptPhotoUrl && !isSafeUploadedUrl(receiptPhotoUrl)) {
+      res.status(400).json({ error: 'Invalid contribution receipt attachment URL.' });
       return;
     }
 
@@ -5867,6 +5928,10 @@ apiRouter.post(
           .json({ error: 'Payment provider, sender account/number, and reference TrxID are required.' });
         return;
       }
+      if (receiptPhotoUrl && !isSafeUploadedUrl(receiptPhotoUrl)) {
+        res.status(400).json({ error: 'Invalid repayment receipt attachment URL.' });
+        return;
+      }
 
       const viewer = req.authUser!;
       let updatedLoan: LoanRequest | null = null;
@@ -7839,9 +7904,11 @@ apiRouter.patch(
           changes.name = { from: prevName, to: name };
           user.name = name;
         }
+        let shouldInvalidateSessions = false;
         if (newPassword && newPassword.length >= 6) {
           user.passwordHash = bcrypt.hashSync(newPassword, 10);
           changes.password = { from: '[redacted]', to: '[updated]' };
+          shouldInvalidateSessions = true;
         }
 
         if (parsedRoles && parsedRoles.length > 0) {
@@ -7853,6 +7920,9 @@ apiRouter.patch(
                 : parsedRoles[0];
           if (JSON.stringify(parsedRoles) !== JSON.stringify(prevRoles)) {
             changes.roles = { from: prevRoles, to: parsedRoles };
+            if (prevRoles.some((r) => !parsedRoles.includes(r))) {
+              shouldInvalidateSessions = true;
+            }
           }
           if (nextPrimaryRole !== prevRole) {
             changes.role = { from: prevRole, to: nextPrimaryRole };
@@ -7874,6 +7944,9 @@ apiRouter.patch(
           }
           if (JSON.stringify(nextRoles) !== JSON.stringify(prevRoles)) {
             changes.roles = { from: prevRoles, to: nextRoles };
+            if (prevRoles.some((r) => !nextRoles.includes(r))) {
+              shouldInvalidateSessions = true;
+            }
           }
           if (role !== prevRole) {
             changes.role = { from: prevRole, to: role };
@@ -7888,6 +7961,12 @@ apiRouter.patch(
         ) {
           changes.status = { from: prevStatus, to: status };
           user.status = status;
+          if (status !== 'active') {
+            shouldInvalidateSessions = true;
+          }
+        }
+        if (shouldInvalidateSessions) {
+          user.tokenVersion = (user.tokenVersion ?? 0) + 1;
         }
 
         if (
@@ -8246,6 +8325,7 @@ apiRouter.post(
         targetUser = user;
         user.passwordHash = hashed;
         user.authProvider = 'password';
+        user.tokenVersion = (user.tokenVersion ?? 0) + 1;
         return draft;
       });
 
@@ -9026,9 +9106,11 @@ apiRouter.post(
         return;
       }
 
-      const recipientEmail =
-        String(req.body?.recipientEmail || viewer.email || '').trim().toLowerCase();
-      if (!recipientEmail || !recipientEmail.includes('@')) {
+      const recipientEmail = stripCrlf(
+        req.body?.recipientEmail || viewer.email || '',
+        254
+      ).toLowerCase();
+      if (!recipientEmail || !isValidEmailSyntax(recipientEmail)) {
         res.status(400).json({ error: 'Please provide a valid recipient email address.' });
         return;
       }
@@ -9561,8 +9643,12 @@ apiRouter.post(
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
-      const billingMonth =
-        String(req.body?.billingMonth || '').trim() || new Date().toISOString().slice(0, 7);
+      const rawBillingMonth = String(req.body?.billingMonth || '').trim();
+      if (rawBillingMonth && !/^\d{4}-\d{2}$/.test(rawBillingMonth)) {
+        res.status(400).json({ error: 'Billing month must use YYYY-MM format.' });
+        return;
+      }
+      const billingMonth = rawBillingMonth || new Date().toISOString().slice(0, 7);
       let createdCount = 0;
 
       const nextState = await updateVaultState((draft) => {
@@ -9911,7 +9997,8 @@ apiRouter.post(
       const sheets = normalizeSheetTabs(meta);
       const title = meta.properties?.title || 'Untitled Google Sheet';
       const spreadsheetUrl =
-        meta.spreadsheetUrl || `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
+        normalizeSafeHttpUrl(meta.spreadsheetUrl) ||
+        `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit`;
 
       const selectedTab =
         (requestedSheetName && sheets.find((s) => s.title === requestedSheetName)?.title) ||
@@ -10000,7 +10087,8 @@ apiRouter.post(
       const meta = (await metaRes.json()) as GoogleSpreadsheetMetaResponse;
       const resolvedId = meta.spreadsheetId || spreadsheetId;
       const spreadsheetUrl =
-        meta.spreadsheetUrl || `https://docs.google.com/spreadsheets/d/${resolvedId}/edit`;
+        normalizeSafeHttpUrl(meta.spreadsheetUrl) ||
+        `https://docs.google.com/spreadsheets/d/${encodeURIComponent(resolvedId)}/edit`;
       const title = meta.properties?.title || 'Connected Google Sheet';
       const sheets = normalizeSheetTabs(meta);
       const viewer = req.authUser!;
@@ -10202,7 +10290,8 @@ apiRouter.post(
 
         const meta = (await metaRes.json()) as GoogleSpreadsheetMetaResponse;
         spreadsheetUrl =
-          meta.spreadsheetUrl || `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
+          normalizeSafeHttpUrl(meta.spreadsheetUrl) ||
+          `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit`;
         spreadsheetTitle = meta.properties?.title || spreadsheetTitle || 'Connected Google Sheet';
 
         const existingTitles = new Set(
@@ -10385,15 +10474,25 @@ apiRouter.post(
       const errors: string[] = [];
 
       for (const item of targets) {
+        const safeRecipientEmail = stripCrlf(item.recipientEmail, 254).toLowerCase();
+        if (!safeRecipientEmail || !isValidEmailSyntax(safeRecipientEmail) || /[<>]/.test(safeRecipientEmail)) {
+          errors.push(`${safeRecipientEmail || item.id}: Invalid recipient email address.`);
+          continue;
+        }
+        const safeRecipientName = stripCrlf(item.recipientName, 140).replace(/[<>"]/g, '');
+        const safeSubject = stripCrlf(item.subject, 240) || 'Amanah Cooperative Notification';
+        const toHeader = safeRecipientName
+          ? `To: "${safeRecipientName}" <${safeRecipientEmail}>`
+          : `To: ${safeRecipientEmail}`;
         const rawMessage = [
-          `To: ${item.recipientName} <${item.recipientEmail}>`,
-          `Subject: ${item.subject}`,
+          toHeader,
+          `Subject: ${safeSubject}`,
           'MIME-Version: 1.0',
           'Content-Type: text/plain; charset="UTF-8"',
           '',
           item.body,
           '',
-          `— ${state.fundConfig.fundName} Automated Treasury Notification`,
+          `— ${stripCrlf(state.fundConfig.fundName, 140)} Automated Treasury Notification`,
         ].join('\r\n');
 
         const sendRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
@@ -10552,7 +10651,14 @@ apiRouter.get(
   requireRole(['admin', 'manager']),
   async (req: AuthenticatedRequest, res) => {
     try {
-      const type = String(req.query?.type || 'contributions');
+      const rawType = String(req.query?.type || 'contributions').trim().toLowerCase();
+      if (!['contributions', 'loans', 'members', 'audit'].includes(rawType)) {
+        res.status(400).json({
+          error: 'Invalid export type. Allowed types: contributions, loans, members, audit.',
+        });
+        return;
+      }
+      const type = rawType as 'contributions' | 'loans' | 'members' | 'audit';
       const state = await loadVaultState();
       const viewer = req.authUser!;
 
@@ -10766,8 +10872,9 @@ apiRouter.get(
         resourceId: type,
       });
 
+      const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '-');
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
       res.send(csv);
     } catch (err) {
       console.error('Report export error:', err);
@@ -11153,7 +11260,12 @@ apiRouter.post('/community/posts/:id/poll-vote', requireAuth, async (req: Authen
     let updatedPost: CommunityPost | null = null;
     const nextState = await updateVaultState((draft) => {
       const post = draft.communityPosts.find((p) => p.id === id);
-      if (!post || !post.poll || (post.status === 'hidden' && viewer.role !== 'admin')) {
+      if (
+        !post ||
+        !post.poll ||
+        post.status === 'draft' ||
+        (post.status === 'hidden' && viewer.role !== 'admin')
+      ) {
         return draft;
       }
 
@@ -11445,7 +11557,11 @@ apiRouter.post('/community/posts/:id/react', requireAuth, async (req: Authentica
     let updatedPost: CommunityPost | null = null;
     const nextState = await updateVaultState((draft) => {
       const post = draft.communityPosts.find((p) => p.id === id);
-      if (!post || (post.status === 'hidden' && viewer.role !== 'admin')) {
+      if (
+        !post ||
+        post.status === 'draft' ||
+        (post.status === 'hidden' && viewer.role !== 'admin')
+      ) {
         return draft;
       }
 
@@ -11511,7 +11627,11 @@ apiRouter.post(
       let mentionCount = 0;
       const nextState = await updateVaultState((draft) => {
         const post = draft.communityPosts.find((p) => p.id === id);
-        if (!post || (post.status === 'hidden' && viewer.role !== 'admin')) {
+        if (
+          !post ||
+          post.status === 'draft' ||
+          (post.status === 'hidden' && viewer.role !== 'admin')
+        ) {
           return draft;
         }
         if (post.commentsLocked && viewer.role !== 'admin') {
@@ -12198,7 +12318,7 @@ apiRouter.post(
       const title = String(req.body?.title || '').trim();
       const agenda = String(req.body?.agenda || '').trim();
       const scheduledFor = String(req.body?.scheduledFor || '').trim();
-      const locationOrLink = String(req.body?.locationOrLink || '').trim();
+      const locationOrLink = stripCrlf(req.body?.locationOrLink, 320);
 
       if (!title || !scheduledFor || !locationOrLink) {
         res.status(400).json({

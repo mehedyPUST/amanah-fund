@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ExternalLink, Users } from 'lucide-react';
 import type { NomineeInfo } from '../types/coop.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 
 interface NomineeDetailsListProps {
   nominees?: NomineeInfo[];
@@ -40,9 +41,12 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
 
       <div className="space-y-2.5">
         {nominees.map((nominee, idx) => {
-          const hasPhoto = Boolean(nominee.photoUrl) && !brokenImages[`photo-${idx}`];
-          const hasIdFront = Boolean(nominee.identityFrontUrl) && !brokenImages[`idfront-${idx}`];
-          const hasIdBack = Boolean(nominee.identityBackUrl) && !brokenImages[`idback-${idx}`];
+          const safePhotoHref = toSafeHref(nominee.photoUrl);
+          const safeIdFrontHref = toSafeHref(nominee.identityFrontUrl);
+          const safeIdBackHref = toSafeHref(nominee.identityBackUrl);
+          const hasPhoto = Boolean(safePhotoHref) && !brokenImages[`photo-${idx}`];
+          const hasIdFront = Boolean(safeIdFrontHref) && !brokenImages[`idfront-${idx}`];
+          const hasIdBack = Boolean(safeIdBackHref) && !brokenImages[`idback-${idx}`];
           const isBirthReg = nominee.identityDocType === 'birth_reg';
           const docTypeLabel = isBirthReg ? t('docTypeBirthReg') : t('docTypeNid');
 
@@ -126,11 +130,11 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
               <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-slate-500 dark:text-slate-400">{t('photo')}</span>
-                  {hasPhoto ? (
+                  {hasPhoto && safePhotoHref ? (
                     <a
-                      href={nominee.photoUrl}
+                      href={safePhotoHref}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 text-emerald-700 dark:text-emerald-400 hover:underline font-medium"
                     >
                       <img
@@ -162,11 +166,11 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                       <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                         {t('identityFront')}
                       </span>
-                      {hasIdFront ? (
+                      {hasIdFront && safeIdFrontHref ? (
                         <a
-                          href={nominee.identityFrontUrl}
+                          href={safeIdFrontHref}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0"
                         >
                           <img
@@ -192,11 +196,11 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                       <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                         {t('identityBack')}
                       </span>
-                      {hasIdBack ? (
+                      {hasIdBack && safeIdBackHref ? (
                         <a
-                          href={nominee.identityBackUrl}
+                          href={safeIdBackHref}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0"
                         >
                           <img

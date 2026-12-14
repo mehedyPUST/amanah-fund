@@ -35,6 +35,7 @@ import {
   type WorkspaceSessionInfo,
 } from '../utils/googleWorkspace.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import { useCoopSession } from './AppProviders.tsx';
 import { GoogleSignInButton } from './GoogleSignInButton.tsx';
 
@@ -420,7 +421,7 @@ export function GoogleSheetSyncCard({
               <a
                 href={getFirebaseAuthorizedDomainsUrl()}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors"
               >
                 <span>Authorize in Firebase ({getWorkspaceFirebaseProjectId()})</span>
@@ -487,11 +488,11 @@ export function GoogleSheetSyncCard({
                 <>
                   <a
                     href={
-                      config.googleSheetUrl ||
-                      `https://docs.google.com/spreadsheets/d/${config.googleSheetId}/edit`
+                      toSafeHref(config.googleSheetUrl, { allowRelative: false }) ||
+                      `https://docs.google.com/spreadsheets/d/${encodeURIComponent(config.googleSheetId)}/edit`
                     }
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
                   >
                     <span>

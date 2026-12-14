@@ -37,6 +37,7 @@ import {
   computeTokenRevocationId,
   extractSessionToken,
   extractSessionTokenCandidates,
+  getJwtSecret,
   isHttpsRequest,
   requireAuth,
   revokeRequestSessions,
@@ -2659,8 +2660,7 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
     expect(decoded1?.jti).not.toBe(decoded2?.jti);
 
     // Build a legacy JWT (no jti) signed with the same dev/env secret
-    const legacySecret =
-      process.env.JWT_SECRET?.trim() || 'amanah-coop-jwt-dev-secret-2026-change-in-prod';
+    const legacySecret = getJwtSecret();
     const legacyToken = jwt.sign(
       { sub: member.id, email: member.email, role: member.role },
       legacySecret,

@@ -69,6 +69,7 @@ import {
 } from '../utils/bdLocations.ts';
 import { formatDateTime, isPdfFileUrl } from '../utils/format.ts';
 import { validateOptionalSecondaryEmail } from '../utils/emailValidation.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import {
   containsBanglaScript,
   containsLatinLetters,
@@ -1832,11 +1833,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-4 min-w-0">
-            {portraitUrl && !photoBroken ? (
+            {toSafeHref(portraitUrl) && !photoBroken ? (
               <a
-                href={portraitUrl}
+                href={toSafeHref(portraitUrl)}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="w-16 h-16 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0 block"
               >
                 <img
@@ -2070,16 +2071,16 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     </div>
                   </dl>
 
-                  {agreementUrl && !agreementBroken && (
+                  {toSafeHref(agreementUrl) && !agreementBroken && (
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-medium text-slate-700 dark:text-slate-300">
                           {t('signedAgreementTitle')}
                         </span>
                         <a
-                          href={agreementUrl}
+                          href={toSafeHref(agreementUrl)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
                         >
                           <span>{isPdfFileUrl(agreementUrl) ? t('openAgreementPdf') : t('openFullImage')}</span>
@@ -2088,9 +2089,9 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       </div>
                       {isPdfFileUrl(agreementUrl) ? (
                         <a
-                          href={agreementUrl}
+                          href={toSafeHref(agreementUrl)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 flex items-center justify-between gap-3 hover:border-emerald-400 transition-colors"
                         >
                           <div className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
@@ -2128,11 +2129,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         {tCommon('nominees.applicantNidDocsTitle')}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {reg.nidFrontUrl && (
+                        {toSafeHref(reg.nidFrontUrl) && (
                           <a
-                            href={reg.nidFrontUrl}
+                            href={toSafeHref(reg.nidFrontUrl)}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="group rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2 space-y-1.5 hover:border-emerald-400 transition-colors"
                           >
                             <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -2147,11 +2148,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             />
                           </a>
                         )}
-                        {reg.nidBackUrl && (
+                        {toSafeHref(reg.nidBackUrl) && (
                           <a
-                            href={reg.nidBackUrl}
+                            href={toSafeHref(reg.nidBackUrl)}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="group rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2 space-y-1.5 hover:border-emerald-400 transition-colors"
                           >
                             <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -2170,18 +2171,18 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     </div>
                   )}
 
-                  {reg?.signatureUrl && (
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-slate-700 dark:text-slate-300">
-                          {t('signatureTitle')}
-                        </span>
-                        <a
-                          href={reg.signatureUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
-                        >
+                    {toSafeHref(reg?.signatureUrl) && (
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-slate-700 dark:text-slate-300">
+                            {t('signatureTitle')}
+                          </span>
+                          <a
+                            href={toSafeHref(reg?.signatureUrl)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                          >
                           <span>{t('openFullImage')}</span>
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
                         </a>
@@ -2210,9 +2211,9 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             {t('whatsapp')}: {reg.socialMedia.whatsapp}
                           </span>
                         )}
-                        {reg.socialMedia.facebook && (
+                        {toSafeHref(reg.socialMedia.facebook) && (
                           <a
-                            href={reg.socialMedia.facebook}
+                            href={toSafeHref(reg.socialMedia.facebook)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
@@ -2221,9 +2222,9 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             <ExternalLink className="w-3 h-3" aria-hidden="true" />
                           </a>
                         )}
-                        {reg.socialMedia.linkedin && (
+                        {toSafeHref(reg.socialMedia.linkedin) && (
                           <a
-                            href={reg.socialMedia.linkedin}
+                            href={toSafeHref(reg.socialMedia.linkedin)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline"

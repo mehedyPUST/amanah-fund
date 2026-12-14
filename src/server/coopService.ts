@@ -1415,11 +1415,16 @@ export function buildMemberPublicProfile(
 }
 
 export function escapeCsvCell(value: string | number | undefined | null): string {
-  const str = value === undefined || value === null ? '' : String(value);
-  if (/[",\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
+  if (value === undefined || value === null) return '';
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? String(value) : '';
   }
-  return str;
+  const raw = String(value);
+  const safeFormula = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\r\n]/.test(safeFormula)) {
+    return `"${safeFormula.replace(/"/g, '""')}"`;
+  }
+  return safeFormula;
 }
 
 export interface SheetTabBlueprint {

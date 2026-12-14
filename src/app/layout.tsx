@@ -6,6 +6,8 @@ import type { ReactNode } from 'react';
 import { AppProviders } from '../components/AppProviders.tsx';
 import { normalizeLocale } from '../i18n/config.ts';
 import { getServerSessionUser } from '../server/ssrData.ts';
+import 'animate.css/animate.min.css';
+import 'react-loading-skeleton/dist/skeleton.css';
 import './globals.css';
 
 const manrope = Manrope({

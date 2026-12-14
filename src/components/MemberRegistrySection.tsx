@@ -31,6 +31,7 @@ import { downloadMembershipApplicationPdf } from '../utils/applicationFormPdf.ts
 import { formatDateTime, isPdfFileUrl } from '../utils/format.ts';
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { AdminUserManagementPanel } from './AdminUserManagementPanel.tsx';
 import { NomineeDetailsList } from './NomineeDetailsList.tsx';
@@ -486,8 +487,6 @@ export function MemberRegistrySection({
             />
           )}
 
-          {isAdmin && <PreApprovedPhonesPanel user={user} />}
-
           {isAdmin && (
             <AdminUserManagementPanel
               members={members}
@@ -501,6 +500,8 @@ export function MemberRegistrySection({
               }}
             />
           )}
+
+          {isAdmin && <PreApprovedPhonesPanel user={user} />}
       </div>
 
       {/* Admin Inspection Modal: Full Applicant / Member Registration Details */}
@@ -600,11 +601,11 @@ export function MemberRegistrySection({
                         <div className="font-medium text-slate-700 dark:text-slate-300">
                           {t('applicantPhoto')}
                         </div>
-                        {portrait ? (
+                        {toSafeHref(portrait) ? (
                           <a
-                            href={portrait}
+                            href={toSafeHref(portrait)}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="block rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 aspect-[4/3]"
                           >
                             <img
@@ -689,11 +690,11 @@ export function MemberRegistrySection({
                               </span>
                             </button>
                           )}
-                          {reg?.agreementPhotoUrl && (
+                          {toSafeHref(reg?.agreementPhotoUrl) && (
                             <a
-                              href={reg.agreementPhotoUrl}
+                              href={toSafeHref(reg?.agreementPhotoUrl)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="w-full py-1 text-xs font-medium text-slate-600 dark:text-slate-400 hover:underline inline-flex items-center justify-center gap-1"
                             >
                               <FileText className="w-3 h-3" aria-hidden="true" />
@@ -715,11 +716,11 @@ export function MemberRegistrySection({
                           <div className="font-medium text-slate-700 dark:text-slate-300">
                             {t('nidFront')}
                           </div>
-                          {reg.nidFrontUrl ? (
+                          {toSafeHref(reg.nidFrontUrl) ? (
                             <a
-                              href={reg.nidFrontUrl}
+                              href={toSafeHref(reg.nidFrontUrl)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="block rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 aspect-[16/10]"
                             >
                               <img
@@ -740,11 +741,11 @@ export function MemberRegistrySection({
                           <div className="font-medium text-slate-700 dark:text-slate-300">
                             {t('nidBack')}
                           </div>
-                          {reg.nidBackUrl ? (
+                          {toSafeHref(reg.nidBackUrl) ? (
                             <a
-                              href={reg.nidBackUrl}
+                              href={toSafeHref(reg.nidBackUrl)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="block rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 aspect-[16/10]"
                             >
                               <img
@@ -763,15 +764,15 @@ export function MemberRegistrySection({
                       </div>
                     )}
 
-                    {reg?.signatureUrl && (
+                    {toSafeHref(reg?.signatureUrl) && (
                       <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
                         <div className="font-medium text-slate-700 dark:text-slate-300">
                           {t('applicantSignature')}
                         </div>
                         <a
-                          href={reg.signatureUrl}
+                          href={toSafeHref(reg?.signatureUrl)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="flex items-center justify-center rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-white w-[300px] max-w-full h-[80px]"
                         >
                           <img
@@ -972,9 +973,9 @@ export function MemberRegistrySection({
                                   {t('whatsapp')}: {reg.socialMedia.whatsapp}
                                 </span>
                               )}
-                              {reg.socialMedia.facebook && (
+                              {toSafeHref(reg.socialMedia.facebook, { allowRelative: false }) && (
                                 <a
-                                  href={reg.socialMedia.facebook}
+                                  href={toSafeHref(reg.socialMedia.facebook, { allowRelative: false })}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
@@ -983,9 +984,9 @@ export function MemberRegistrySection({
                                   <ExternalLink className="w-3 h-3" aria-hidden="true" />
                                 </a>
                               )}
-                              {reg.socialMedia.linkedin && (
+                              {toSafeHref(reg.socialMedia.linkedin, { allowRelative: false }) && (
                                 <a
-                                  href={reg.socialMedia.linkedin}
+                                  href={toSafeHref(reg.socialMedia.linkedin, { allowRelative: false })}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline"

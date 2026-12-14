@@ -20,6 +20,7 @@ import Skeleton from 'react-loading-skeleton';
 import { queryKeys } from '../lib/queryKeys.ts';
 import { api } from '../utils/api.ts';
 import { formatShortDate } from '../utils/format.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import { useCoopSession } from './AppProviders.tsx';
 import { MotionCard, type CardHue } from './MotionCard.tsx';
 
@@ -431,7 +432,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                     )}
                   </button>
                   <a
-                    href={constitutionUrl}
+                    href={toSafeHref(constitutionUrl) || DEFAULT_CONSTITUTION_PDF_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[13px] font-medium text-slate-800 dark:text-slate-200 shadow-2xs transition-colors whitespace-nowrap"
@@ -440,7 +441,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                     <span>{tRules('openNewTab')}</span>
                   </a>
                   <a
-                    href={constitutionUrl}
+                    href={toSafeHref(constitutionUrl) || DEFAULT_CONSTITUTION_PDF_URL}
                     download={constitutionName}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-[13px] font-semibold shadow-xs shadow-emerald-600/20 transition-all whitespace-nowrap"
                   >
