@@ -60,12 +60,10 @@ import {
   areBdAddressesEqual,
   createEmptyBdAddress,
   formatBdAddress,
-  isBdAddressComplete,
 } from '../utils/bdLocations.ts';
 import {
   containsBanglaScript,
   containsLatinLetters,
-  isValidBanglaName,
 } from '../utils/inputLanguage.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { isoToDdMmYyyy } from '../utils/dateInput.ts';

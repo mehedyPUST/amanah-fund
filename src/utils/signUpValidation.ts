@@ -13,8 +13,6 @@ import { evaluatePasswordStrength } from './passwordStrength.ts';
 import { normalizeBdMobile } from './phoneWhitelist.ts';
 import { normalizeSafeHttpUrl } from './safeUrl.ts';
 
-export type SignUpWizardStep = 1 | 2 | 3 | 4 | 5 | 6;
-
 export interface SignUpStep1Input {
   name: string;
   nameBn: string;

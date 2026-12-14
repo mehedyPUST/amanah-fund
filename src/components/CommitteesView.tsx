@@ -12,7 +12,6 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  Crown,
   History,
   Landmark,
   Pencil,
@@ -20,7 +19,6 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
-  UserCheck,
   Users,
   X,
 } from 'lucide-react';
