@@ -770,10 +770,7 @@ export async function downloadMembershipApplicationPdf(
   // =========================================================================
   // NOMINEE INFORMATION
   // =========================================================================
-  drawSectionBar(
-    `0${nextSectionNumber}`,
-    `NOMINEE INFORMATION (${nominees.length} ${nominees.length === 1 ? 'NOMINEE' : 'NOMINEES'} · 100% SHARE ALLOCATION)`
-  );
+  drawSectionBar(`0${nextSectionNumber}`, 'NOMINEE INFORMATION');
   nextSectionNumber += 1;
 
   if (nominees.length === 0) {
@@ -818,10 +815,10 @@ export async function downloadMembershipApplicationPdf(
       const row3H = Math.max(occLines.length, nidLines.length) * 9 + 3;
       const row4H = mobileLines.length * 9 + 3;
       const row5H = Math.max(12.5, addrLines.length * 9 + 3);
-      const nomHeaderH = 16;
+      const nomTopPad = 14;
       const cardH = Math.max(
-        84 + extraBnH,
-        nomHeaderH + 10 + row1H + row2H + row3H + row4H + row5H + 5
+        74 + extraBnH,
+        nomTopPad + row1H + row2H + row3H + row4H + row5H + 5
       );
       ensureSpace(cardH + 6);
 
@@ -831,32 +828,10 @@ export async function downloadMembershipApplicationPdf(
       doc.setLineWidth(0.65);
       doc.roundedRect(margin, cardY, contentWidth, cardH, 4, 4, 'FD');
 
-      // Nominee card header bar
-      doc.setFillColor(248, 250, 252);
-      doc.roundedRect(margin, cardY, contentWidth, nomHeaderH, 4, 4, 'F');
-      doc.rect(margin, cardY + 10, contentWidth, 6, 'F');
-      doc.setDrawColor(226, 232, 240);
-      doc.line(margin, cardY + nomHeaderH, margin + contentWidth, cardY + nomHeaderH);
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.8);
-      doc.setTextColor(15, 23, 42);
-      const nomTitle = nominees.length > 1 ? `Nominee #${idx + 1}` : 'Nominee';
-      doc.text(nomTitle, margin + nomPadX, cardY + 10.8);
-
-      // Share badge on right
-      const shareText = `${nominee.sharePercentage}% Share`;
-      doc.setFillColor(209, 250, 229);
-      doc.roundedRect(margin + contentWidth - 65, cardY + 2.75, 56, 10.5, 3, 3, 'F');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.9);
-      doc.setTextColor(6, 95, 70);
-      doc.text(shareText, margin + contentWidth - 37, cardY + 10.1, { align: 'center' });
-
       // Nominee details grid
       const colA = margin + nomPadX;
       const colB = colA + nomColW + nomColGap;
-      let ny = cardY + nomHeaderH + 10;
+      let ny = cardY + nomTopPad;
 
       const drawNomFieldLines = (
         fx: number,
@@ -898,9 +873,9 @@ export async function downloadMembershipApplicationPdf(
 
       // Nominee photo box on the right, vertically centered inside card body
       const nPhotoX = margin + contentWidth - nomPhotoW - nomPadX;
-      const bodyTopY = cardY + nomHeaderH;
-      const bodyH = cardH - nomHeaderH;
-      const nPhotoH = Math.min(62, Math.max(50, bodyH - 12));
+      const bodyTopY = cardY;
+      const bodyH = cardH;
+      const nPhotoH = Math.min(62, Math.max(50, bodyH - 14));
       const nPhotoY = bodyTopY + (bodyH - nPhotoH) / 2;
 
       doc.setFillColor(248, 250, 252);
