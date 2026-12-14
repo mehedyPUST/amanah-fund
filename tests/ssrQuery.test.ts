@@ -22,7 +22,6 @@ function makeTestVaultState(): VaultState {
       fundName: 'Amanah Co-op Treasury',
       currency: 'BDT',
       monthlyContributionAmount: 5000,
-      maxLoansPerYear: 3,
       maxLoanAmount: 50000,
       maxInstallmentMonths: 10,
       guarantorThresholdAmount: 40000,

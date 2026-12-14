@@ -21,7 +21,6 @@ function buildBaseFundConfig(): FundConfig {
     fundName: 'Amanah Cooperative Society',
     currency: 'BDT',
     monthlyContributionAmount: 2000,
-    maxLoansPerYear: 3,
     maxLoanAmount: 50000,
     loanSavingsCapPct: 75,
     monthlyDueDay: 10,

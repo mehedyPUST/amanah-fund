@@ -160,7 +160,6 @@ function makeTestVaultState(): VaultState {
       fundName: 'Amanah Shariah Cooperative (VISION-36)',
       currency: 'BDT',
       monthlyContributionAmount: 5000,
-      maxLoansPerYear: 2,
       maxLoanAmount: 50000,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 2,

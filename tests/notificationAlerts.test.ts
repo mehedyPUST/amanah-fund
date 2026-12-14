@@ -84,7 +84,6 @@ function createMinimalVault(user: PublicUser, notifications: EmailNotification[]
       fundName: 'Amanah',
       currency: 'BDT',
       monthlyContributionAmount: 5000,
-      maxLoansPerYear: 3,
       maxLoanAmount: 50000,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 2,

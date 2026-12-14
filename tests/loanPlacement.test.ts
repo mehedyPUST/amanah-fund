@@ -120,7 +120,6 @@ function createTestVault(): VaultState {
       fundName: 'Amanah',
       currency: 'BDT',
       monthlyContributionAmount: 5000,
-      maxLoansPerYear: 3,
       maxLoanAmount: 50000,
       loanSavingsCapPct: 75,
       monthlyDueDay: 10,

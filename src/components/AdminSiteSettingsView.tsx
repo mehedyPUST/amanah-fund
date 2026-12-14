@@ -187,7 +187,6 @@ export function AdminSiteSettingsView({
     MonthlyContributionRateEntry[]
   >(() => normalizeContributionScheduleEntries(config?.monthlyContributionSchedule));
   const [maxLoanAmount, setMaxLoanAmount] = useState(String(config?.maxLoanAmount ?? 50000));
-  const [maxLoansPerYear, setMaxLoansPerYear] = useState(String(config?.maxLoansPerYear ?? 3));
   const [maxInstallmentMonths, setMaxInstallmentMonths] = useState(
     String(config?.maxInstallmentMonths ?? 10)
   );
@@ -268,7 +267,6 @@ export function AdminSiteSettingsView({
     setMonthlyContributionEffectiveMonth(activeYm);
     setMonthlyContributionSchedule(normalizeContributionScheduleEntries(cfg.monthlyContributionSchedule));
     setMaxLoanAmount(String(cfg.maxLoanAmount));
-    setMaxLoansPerYear(String(cfg.maxLoansPerYear));
     setMaxInstallmentMonths(String(cfg.maxInstallmentMonths));
     setLoanSavingsCapPct(String(cfg.loanSavingsCapPct ?? 75));
     setMaxMembersCap(String(cfg.maxMembersCap ?? 20));
@@ -320,7 +318,6 @@ export function AdminSiteSettingsView({
       Number(monthlyContributionAmount) !== savedActiveRate ||
       scheduleChanged ||
       Number(maxLoanAmount) !== config.maxLoanAmount ||
-      Number(maxLoansPerYear) !== config.maxLoansPerYear ||
       Number(maxInstallmentMonths) !== config.maxInstallmentMonths ||
       Number(loanSavingsCapPct) !== (config.loanSavingsCapPct ?? 75) ||
       Number(maxMembersCap) !== (config.maxMembersCap ?? 20) ||
@@ -352,7 +349,6 @@ export function AdminSiteSettingsView({
     monthlyContributionSchedule,
     savedScheduleNormalized,
     maxLoanAmount,
-    maxLoansPerYear,
     maxInstallmentMonths,
     loanSavingsCapPct,
     maxMembersCap,
@@ -487,11 +483,11 @@ export function AdminSiteSettingsView({
             ]
           : []),
         {
-          label: t('detailMaxLoanQuota'),
-          value: t('perYearValue', {
+          label: t('detailMaxLoanCap'),
+          value: t('maxLoanMonthsValue', {
             amount: maxLoanAmount,
             currency,
-            count: maxLoansPerYear,
+            months: maxInstallmentMonths,
           }),
         },
         {
@@ -535,7 +531,6 @@ export function AdminSiteSettingsView({
             : {}),
           monthlyContributionSchedule,
           maxLoanAmount: Number(maxLoanAmount),
-          maxLoansPerYear: Number(maxLoansPerYear),
           maxInstallmentMonths: Number(maxInstallmentMonths),
           loanSavingsCapPct: Number(loanSavingsCapPct),
           maxMembersCap: Number(maxMembersCap),
@@ -1294,35 +1289,19 @@ export function AdminSiteSettingsView({
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        {t('labelLoansPerYear')}
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={12}
-                        required
-                        value={maxLoansPerYear}
-                        onChange={(e) => setMaxLoansPerYear(e.target.value)}
-                        className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        {t('labelMaxMonths')}
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={36}
-                        required
-                        value={maxInstallmentMonths}
-                        onChange={(e) => setMaxInstallmentMonths(e.target.value)}
-                        className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
-                      />
-                    </div>
+                  <div>
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('labelMaxMonths')}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={36}
+                      required
+                      value={maxInstallmentMonths}
+                      onChange={(e) => setMaxInstallmentMonths(e.target.value)}
+                      className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
+                    />
                   </div>
 
                   <div>

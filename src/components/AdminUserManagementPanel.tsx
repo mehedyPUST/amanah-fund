@@ -1028,17 +1028,11 @@ export function AdminUserManagementPanel({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 py-2 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
+                <div className="grid grid-cols-2 gap-2 py-2 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
                   <div className="min-w-0">
                     <div className="text-xs text-slate-500 dark:text-slate-400">{t('savings')}</div>
                     <div className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400 truncate">
                       {formatMoney(m.totalContributed, ccy)}
-                    </div>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">{t('loansPerYr')}</div>
-                    <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                      {m.loansThisYear}/{config?.maxLoansPerYear || 3}
                     </div>
                   </div>
                   <div className="min-w-0">
@@ -1196,7 +1190,6 @@ export function AdminUserManagementPanel({
                 <th className="py-2.5 px-4">{t('colUser')}</th>
                 <th className="py-2.5 px-4">{t('colRole')}</th>
                 <th className="py-2.5 px-4 text-right">{t('colTotalContributed')}</th>
-                <th className="py-2.5 px-4 text-right">{t('colLoansPerYear')}</th>
                 <th className="py-2.5 px-4 text-right">{t('colActiveBalance')}</th>
                 <th className="py-2.5 px-4">{t('colStatus')}</th>
                 {isAdmin && <th className="py-2.5 px-4 text-right">{t('colManageActions')}</th>}
@@ -1263,10 +1256,6 @@ export function AdminUserManagementPanel({
 
                     <td className="py-3 px-4 text-right font-mono tabular-nums font-medium">
                       {formatMoney(m.totalContributed, ccy)}
-                    </td>
-
-                    <td className="py-3 px-4 text-right font-mono tabular-nums">
-                      {m.loansThisYear} / {config?.maxLoansPerYear || 3}
                     </td>
 
                     <td className="py-3 px-4 text-right font-mono tabular-nums">

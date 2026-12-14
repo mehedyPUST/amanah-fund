@@ -178,14 +178,11 @@ export function RequestQardHasanModal({
                 </div>
                 <div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {t('annualQuotaStanding')}
+                    {t('yourBorrowingLimit')}
                   </div>
                   <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                     {effectiveEligibility ? (
-                      t('usedRatio', {
-                        used: effectiveEligibility.loansUsedThisYear,
-                        max: effectiveEligibility.maxLoansPerYear,
-                      })
+                      formatMoney(effectiveEligibility.effectiveMaxLoanAmount ?? 0, ccy)
                     ) : eligibilityError ? (
                       <button
                         type="button"

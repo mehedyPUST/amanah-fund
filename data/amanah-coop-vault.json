@@ -5,7 +5,6 @@
     "fundName": "Amanah — Savings, Investment & Interest-Free Loan Fund Group",
     "currency": "BDT",
     "monthlyContributionAmount": 3000,
-    "maxLoansPerYear": 3,
     "maxLoanAmount": 50000,
     "maxInstallmentMonths": 10,
     "guarantorThresholdAmount": 40000,
@@ -469,10 +468,16 @@
       "expiresAt": "2026-12-21T16:37:21.000Z"
     },
     {
-      "id": "sha:98033c8e83a6b039c01f51f2a15672d685d1b820",
+      "id": "jti:63d4a9bf-0b21-4895-a712-779c50e323df",
       "userId": "u-2",
-      "revokedAt": "2026-12-14T16:37:21.060Z",
-      "expiresAt": "2026-12-14T16:39:21.000Z"
+      "revokedAt": "2026-12-14T16:58:28.488Z",
+      "expiresAt": "2026-12-21T16:58:28.000Z"
+    },
+    {
+      "id": "sha:b674785f2f659ca140c84cb063353f99009ec946",
+      "userId": "u-2",
+      "revokedAt": "2026-12-14T16:58:28.488Z",
+      "expiresAt": "2026-12-14T17:00:28.000Z"
     }
   ],
   "fcmTokens": [],

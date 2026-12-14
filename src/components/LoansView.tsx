@@ -568,13 +568,16 @@ export function LoansView({
   const activeSelectedLoan =
     visibleLoans.find((l) => l.id === selectedLoanId) || visibleLoans[0] || null;
 
-  const currentYear = new Date().getFullYear();
-  const maxLoansPerYear = eligibility?.maxLoansPerYear ?? config?.maxLoansPerYear ?? 3;
-  const usedLoansThisYear = eligibility?.loansUsedThisYear ?? 0;
-  const remainingYearlyQuota = Math.max(0, maxLoansPerYear - usedLoansThisYear);
-  const quotaRemainingPct =
-    maxLoansPerYear > 0
-      ? Math.min(100, Math.round((remainingYearlyQuota / maxLoansPerYear) * 100))
+  const savingsCapPct =
+    typeof config?.loanSavingsCapPct === 'number' && config.loanSavingsCapPct > 0
+      ? config.loanSavingsCapPct
+      : 75;
+  const hardLoanCap = Math.min(config?.maxLoanAmount || 50000, 50000);
+  const memberTotalSavings = eligibility?.memberTotalSavings ?? 0;
+  const effectiveMaxLoanAmount = eligibility?.effectiveMaxLoanAmount ?? 0;
+  const borrowingLimitPct =
+    hardLoanCap > 0
+      ? Math.min(100, Math.round((effectiveMaxLoanAmount / hardLoanCap) * 100))
       : 0;
 
   const myActiveOrPendingLoan =
@@ -1069,7 +1072,7 @@ export function LoansView({
 
       {!isAdmin && (
         <section
-          aria-label={t('quotaSummaryAria')}
+          aria-label={t('borrowingSummaryAria')}
           className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200"
         >
           {!eligibility && loading ? (
@@ -1083,23 +1086,23 @@ export function LoansView({
                 <div className="flex items-baseline justify-between gap-2">
                   <div>
                     <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      {t('remainingYearlyQuota', { year: currentYear })}
+                      {t('borrowingLimitHeading')}
                     </div>
                     <div className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                      {t('remainingOfMax', { remaining: remainingYearlyQuota, max: maxLoansPerYear })}
+                      {formatMoney(effectiveMaxLoanAmount, ccy)}
                     </div>
                   </div>
                   <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                    {t('usedCountShort', { used: usedLoansThisYear })}
+                    {t('capCeilingShort', { cap: formatMoney(hardLoanCap, ccy) })}
                   </span>
                 </div>
 
                 <div
                   role="progressbar"
-                  aria-label={t('remainingYearlyQuota', { year: currentYear })}
-                  aria-valuenow={remainingYearlyQuota}
+                  aria-label={t('borrowingLimitHeading')}
+                  aria-valuenow={effectiveMaxLoanAmount}
                   aria-valuemin={0}
-                  aria-valuemax={maxLoansPerYear}
+                  aria-valuemax={hardLoanCap}
                   className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
                 >
                   <motion.div
@@ -1107,26 +1110,27 @@ export function LoansView({
                     animate={{ scaleX: 1 }}
                     transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                     className={`h-full rounded-full ${
-                      remainingYearlyQuota === 0
+                      effectiveMaxLoanAmount < 100
                         ? 'bg-rose-600'
-                        : remainingYearlyQuota === 1
+                        : borrowingLimitPct < 50
                           ? 'bg-amber-500'
                           : 'bg-emerald-600'
                     }`}
-                    style={{ width: `${quotaRemainingPct}%`, originX: 0 }}
+                    style={{ width: `${borrowingLimitPct}%`, originX: 0 }}
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>
-                    {remainingYearlyQuota > 0
-                      ? remainingYearlyQuota === 1
-                        ? t('slotsAvailableSingle', { count: remainingYearlyQuota })
-                        : t('slotsAvailableMulti', { count: remainingYearlyQuota })
-                      : t('annualLimitReached', { max: maxLoansPerYear })}
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="truncate">
+                    {t('savingsCapRuleDetail', {
+                      pct: savingsCapPct,
+                      savings: formatMoney(memberTotalSavings, ccy),
+                    })}
                   </span>
-                  <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                    {t('pctLeft', { pct: quotaRemainingPct })}
+                  <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
+                    {t('maxMonthsShort', {
+                      months: eligibility?.effectiveMaxInstallmentMonths ?? config?.maxInstallmentMonths ?? 10,
+                    })}
                   </span>
                 </div>
               </div>
@@ -1300,21 +1304,21 @@ export function LoansView({
 
               <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-[#123342]/90 bg-slate-50/75 dark:bg-[#021E2A]/75 hover:border-amber-300 dark:hover:border-amber-500/40 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
                 <div className="flex items-center justify-between gap-1 text-xs">
-                  <span className="text-slate-500 dark:text-slate-400">{t('check2Title')}</span>
+                  <span className="text-slate-500 dark:text-slate-400">{t('check2SavingsTitle')}</span>
                   <span
                     className={
-                      eligibility.quotaAvailable
+                      effectiveMaxLoanAmount >= 100
                         ? 'font-medium text-emerald-700 dark:text-emerald-400'
                         : 'font-medium text-red-700 dark:text-red-400'
                     }
                   >
-                    {eligibility.quotaAvailable ? t('available') : t('exhausted')}
+                    {effectiveMaxLoanAmount >= 100 ? t('available') : t('belowMinimum')}
                   </span>
                 </div>
                 <div className="mt-1.5 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                  {t('loansUsedThisYear', {
-                    used: eligibility.loansUsedThisYear,
-                    max: eligibility.maxLoansPerYear,
+                  {t('savingsCapLimitValue', {
+                    amount: formatMoney(effectiveMaxLoanAmount, ccy),
+                    pct: savingsCapPct,
                   })}
                 </div>
               </div>

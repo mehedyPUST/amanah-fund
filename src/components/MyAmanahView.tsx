@@ -106,7 +106,6 @@ export function MyAmanahView({
   );
 
   const isEligible = eligibility.eligible;
-  const quotaReached = !eligibility.quotaAvailable;
   const hasActiveOrPending = !eligibility.noActiveLoan;
 
   return (
@@ -411,13 +410,9 @@ export function MyAmanahView({
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
                 <div className="space-y-1">
                   <div className="font-semibold">
-                    {quotaReached && hasActiveOrPending
-                      ? t('reasonQuotaAndActive')
-                      : quotaReached
-                        ? t('reasonQuota')
-                        : hasActiveOrPending
-                          ? t('reasonActive')
-                          : t('reasonDefault')}
+                    {hasActiveOrPending
+                      ? t('reasonActive')
+                      : t('reasonDefault')}
                   </div>
                   <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
                     {eligibility.reasons[0]}
@@ -442,18 +437,15 @@ export function MyAmanahView({
                 </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between">
-                <dt className="text-slate-500 dark:text-slate-400">{t('annualQuotaRow')}</dt>
+                <dt className="text-slate-500 dark:text-slate-400">{t('borrowingLimitRow')}</dt>
                 <dd
                   className={`font-mono font-semibold ${
-                    eligibility.quotaAvailable
+                    (eligibility.effectiveMaxLoanAmount ?? 0) >= 100
                       ? 'text-teal-700 dark:text-teal-300'
                       : 'text-rose-700 dark:text-rose-400'
                   }`}
                 >
-                  {t('usedRatio', {
-                    used: eligibility.loansUsedThisYear,
-                    max: eligibility.maxLoansPerYear,
-                  })}
+                  {formatMoney(eligibility.effectiveMaxLoanAmount ?? 0, ccy)}
                 </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between">

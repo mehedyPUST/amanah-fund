@@ -204,8 +204,6 @@ export function evaluateLoanEligibility(
   referenceDate = new Date(),
   activeSessionRole?: UserRole
 ): EligibilityCheck {
-  const currentYear = referenceDate.getUTCFullYear();
-  const maxLoansPerYear = state.fundConfig.maxLoansPerYear;
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const targetUser = state.users.find((u) => u.id === userId);
 
@@ -214,9 +212,6 @@ export function evaluateLoanEligibility(
       noActiveLoan: true,
       noOverdueInstallments: true,
       overdueCount: 0,
-      loansUsedThisYear: 0,
-      maxLoansPerYear,
-      quotaAvailable: false,
       beforeMaturityDate: true,
       eligible: false,
       reasons: [
@@ -228,9 +223,6 @@ export function evaluateLoanEligibility(
   }
 
   const allUserLoans = state.loans.filter((l) => l.borrowerId === userId);
-  const projectUserLoans = allUserLoans.filter((l) =>
-    isLoanOnOrAfterProjectStart(l, projectStartDate)
-  );
   const activeOrPendingLoan = allUserLoans.find((l) =>
     [
       'pending_guarantor',
@@ -253,18 +245,6 @@ export function evaluateLoanEligibility(
     0
   );
   const noOverdueInstallments = overdueCount === 0;
-
-  // Count non-rejected loans requested on or after projectStartDate in the current calendar year
-  const loansUsedThisYear = projectUserLoans.filter((l) => {
-    const reqYear = new Date(l.requestedAt).getUTCFullYear();
-    return (
-      reqYear === currentYear &&
-      l.status !== 'rejected' &&
-      l.status !== 'shura_declined'
-    );
-  }).length;
-
-  const quotaAvailable = loansUsedThisYear < maxLoansPerYear;
 
   const now = referenceDate;
   const maturity = new Date(`${state.fundConfig.maturityDate}T23:59:59.999Z`);
@@ -315,16 +295,6 @@ export function evaluateLoanEligibility(
     passingReasons.push('Zero overdue loan installments.');
   }
 
-  if (!quotaAvailable) {
-    blockingReasons.push(
-      `Annual limit reached: ${loansUsedThisYear} of ${maxLoansPerYear} permitted loans used in ${currentYear}.`
-    );
-  } else {
-    passingReasons.push(
-      `Annual quota available: ${loansUsedThisYear} of ${maxLoansPerYear} loans used in ${currentYear}.`
-    );
-  }
-
   if (!beforeMaturityDate) {
     blockingReasons.push(
       `Fund reached maturity (${state.fundConfig.maturityDate}) and has transitioned to Halal project investment phase.`
@@ -352,9 +322,6 @@ export function evaluateLoanEligibility(
     overdueCount,
     activeLoanId: activeOrPendingLoan?.id,
     returnedLoanId: returnedLoan?.id,
-    loansUsedThisYear,
-    maxLoansPerYear,
-    quotaAvailable,
     beforeMaturityDate,
     memberTotalSavings,
     effectiveMaxLoanAmount,
@@ -362,7 +329,6 @@ export function evaluateLoanEligibility(
     eligible:
       noActiveLoan &&
       noOverdueInstallments &&
-      quotaAvailable &&
       beforeMaturityDate &&
       savingsCapOk,
     reasons,
@@ -1119,7 +1085,6 @@ export function buildMemberSummaries(
   state: VaultState,
   includeRegistrationDetails = false
 ): MemberSummary[] {
-  const currentYear = new Date().getUTCFullYear();
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   return state.users.map((u) => {
     const approvedContribs = state.contributions.filter(
@@ -1132,12 +1097,6 @@ export function buildMemberSummaries(
     const userLoans = state.loans.filter(
       (l) => l.borrowerId === u.id && isLoanOnOrAfterProjectStart(l, projectStartDate)
     );
-    const loansThisYear = userLoans.filter(
-      (l) =>
-        new Date(l.requestedAt).getUTCFullYear() === currentYear &&
-        l.status !== 'rejected' &&
-        l.status !== 'shura_declined'
-    ).length;
     const activeLoanBalance = userLoans
       .filter((l) => l.status === 'active')
       .reduce((s, l) => s + l.remainingBalance, 0);
@@ -1194,7 +1153,6 @@ export function buildMemberSummaries(
       activationCredentials,
       totalContributed,
       approvedContributionsCount: approvedContribs.length,
-      loansThisYear,
       activeLoanBalance,
       hasActiveLoan,
     };
@@ -1519,7 +1477,6 @@ export function buildGoogleSheetsBlueprint(
     ['Project Start Date', projectStartDate, 'Anchor date from which all calculations begin'],
     ['Balance Sheet Period', balanceSheet.month, 'Active monthly sheet period synced'],
     ['Maturity Date', state.fundConfig.maturityDate, 'Pre-specified Halal investment transition date'],
-    ['Max Loans Per Member / Year', state.fundConfig.maxLoansPerYear, 'Admin configurable annual quota'],
     ['Approved Contributions (+)', totalContrib, `${approvedContribs.length} approved deposits`],
     ['Approved Loans Deducted (-)', totalLoansDeducted, `${approvedLoans.length} approved/active/repaid loans`],
     ['Verified Repayments (+)', totalRepaid, 'Installments returned to fund'],
@@ -1537,7 +1494,6 @@ export function buildGoogleSheetsBlueprint(
       'Role',
       'Status',
       'Total Contributed',
-      'Loans Used This Year',
       'Active Loan Balance',
       'Joined At',
     ],
@@ -1548,7 +1504,6 @@ export function buildGoogleSheetsBlueprint(
       normalizeUserRoles(m.role, m.roles).join(' + '),
       m.status,
       m.totalContributed,
-      m.loansThisYear,
       m.activeLoanBalance,
       m.joinedAt,
     ]),

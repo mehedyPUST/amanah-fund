@@ -235,9 +235,6 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
         eligibilitySnapshot: {
           noActiveLoan: true,
           noOverdueInstallments: true,
-          loansUsedThisYear: 0,
-          maxLoansPerYear: 2,
-          quotaAvailable: true,
           beforeMaturityDate: true,
           eligible: true,
           reasons: [],

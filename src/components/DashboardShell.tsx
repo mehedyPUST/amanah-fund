@@ -1329,12 +1329,10 @@ export function DashboardShell() {
 
   const handleLoanCreatedOptimistic = useCallback(
     (createdLoan: LoanRequest) => {
-      let alreadyExisted = false;
       queryClient.setQueryData<{ loans: LoanRequest[] }>(queryKeys.dashboard.loans(), (prev) => {
         const list = prev?.loans ?? [];
         const idx = list.findIndex((l) => l.id === createdLoan.id);
         if (idx >= 0) {
-          alreadyExisted = true;
           const next = [...list];
           next[idx] = createdLoan;
           return { loans: next };
@@ -1353,9 +1351,6 @@ export function DashboardShell() {
               noActiveLoan: false,
               activeLoanId: createdLoan.id,
               returnedLoanId: undefined,
-              loansUsedThisYear: alreadyExisted
-                ? prev.personal.eligibility.loansUsedThisYear || 0
-                : (prev.personal.eligibility.loansUsedThisYear || 0) + 1,
               reasons: [
                 `Existing loan (${createdLoan.applicationId || createdLoan.id}) is currently "${createdLoan.status.replace(/_/g, ' ')}". Only one active or pending Qard Hasan loan is permitted at a time.`,
                 ...(prev.personal.eligibility.reasons || []).filter(

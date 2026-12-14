@@ -241,7 +241,6 @@ export interface PreApprovedPhoneRecord {
 export interface MemberSummary extends PublicUser {
   totalContributed: number;
   approvedContributionsCount: number;
-  loansThisYear: number;
   activeLoanBalance: number;
   hasActiveLoan: boolean;
   activationCredentials?: MemberActivationAdminView;
@@ -301,7 +300,6 @@ export interface FundConfig {
   monthlyContributionAmount: number;
   monthlyContributionEffectiveMonth?: string; // YYYY-MM of latest active/scheduled change
   monthlyContributionSchedule?: MonthlyContributionRateEntry[];
-  maxLoansPerYear: number;
   maxLoanAmount: number;
   maxInstallmentMonths: number;
   guarantorThresholdAmount?: number;
@@ -489,9 +487,6 @@ export interface EligibilityCheck {
   overdueCount?: number;
   activeLoanId?: string;
   returnedLoanId?: string;
-  loansUsedThisYear: number;
-  maxLoansPerYear: number;
-  quotaAvailable: boolean;
   beforeMaturityDate: boolean;
   memberTotalSavings?: number;
   effectiveMaxLoanAmount?: number;

@@ -8451,7 +8451,6 @@ apiRouter.patch(
         }
       }
 
-      const maxLoansPerYear = Number(body.maxLoansPerYear);
       const monthlyContributionAmount = Number(body.monthlyContributionAmount);
       const maxLoanAmount = Number(body.maxLoanAmount);
       const maxInstallmentMonths = Number(body.maxInstallmentMonths);
@@ -8461,13 +8460,6 @@ apiRouter.patch(
       const voteThresholdNumerator = Number(body.voteThresholdNumerator);
       const voteThresholdDenominator = Number(body.voteThresholdDenominator);
 
-      if (
-        body.maxLoansPerYear !== undefined &&
-        (!Number.isInteger(maxLoansPerYear) || maxLoansPerYear < 1 || maxLoansPerYear > 12)
-      ) {
-        res.status(400).json({ error: 'Loans per year limit must be an integer between 1 and 12.' });
-        return;
-      }
       if (
         body.monthlyContributionAmount !== undefined &&
         (!Number.isFinite(monthlyContributionAmount) || monthlyContributionAmount <= 0)
@@ -8745,10 +8737,6 @@ apiRouter.patch(
             cfg.monthlyContributionAmount = resolvedActive;
           }
         }
-        if (body.maxLoansPerYear !== undefined && maxLoansPerYear !== cfg.maxLoansPerYear) {
-          changes.maxLoansPerYear = { from: cfg.maxLoansPerYear, to: maxLoansPerYear };
-          cfg.maxLoansPerYear = maxLoansPerYear;
-        }
         if (body.maxLoanAmount !== undefined && maxLoanAmount !== cfg.maxLoanAmount) {
           changes.maxLoanAmount = { from: cfg.maxLoanAmount, to: maxLoanAmount };
           cfg.maxLoanAmount = maxLoanAmount;
@@ -8985,10 +8973,9 @@ apiRouter.patch(
           action: 'FUND_POLICY_UPDATED',
           resourceType: 'config',
           resourceId: cfg.id,
-          summary: `${viewer.name} updated cooperative policy (start ${cfg.projectStartDate ?? DEFAULT_PROJECT_START_DATE}, max ${cfg.maxLoansPerYear} loans/year, maturity ${cfg.maturityDate}, quorum ${cfg.voteThresholdNumerator}/${cfg.voteThresholdDenominator}, manager cycle ${cfg.managerCycleMonths ?? 3}m)`,
+          summary: `${viewer.name} updated cooperative policy (start ${cfg.projectStartDate ?? DEFAULT_PROJECT_START_DATE}, maturity ${cfg.maturityDate}, quorum ${cfg.voteThresholdNumerator}/${cfg.voteThresholdDenominator}, manager cycle ${cfg.managerCycleMonths ?? 3}m)`,
           payload: {
             projectStartDate: cfg.projectStartDate ?? DEFAULT_PROJECT_START_DATE,
-            maxLoansPerYear: cfg.maxLoansPerYear,
             maturityDate: cfg.maturityDate,
             managerCycleMonths: cfg.managerCycleMonths ?? 3,
             managerCycleStartDate: cfg.managerCycleStartDate ?? '2026-01-01',
@@ -9011,7 +8998,6 @@ apiRouter.patch(
 
       broadcastRealtimeEvent('config:updated', {
         projectStartDate: nextState.fundConfig.projectStartDate,
-        maxLoansPerYear: nextState.fundConfig.maxLoansPerYear,
         maturityDate: nextState.fundConfig.maturityDate,
       });
       broadcastRealtimeEvent('audit:updated', {
@@ -10748,7 +10734,6 @@ apiRouter.get(
             'Role',
             'Status',
             'Total Contributed',
-            'Loans Used This Year',
             'Active Loan Balance',
             'Joined At',
           ],
@@ -10759,7 +10744,6 @@ apiRouter.get(
             normalizeUserRoles(m.role, m.roles).join(' + '),
             m.status,
             m.totalContributed,
-            m.loansThisYear,
             m.activeLoanBalance,
             m.joinedAt,
           ]),

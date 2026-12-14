@@ -319,7 +319,6 @@ export function createEmptyVaultState(): VaultState {
     fundName: 'Amanah — Savings, Investment & Interest-Free Loan Fund Group',
     currency: 'BDT',
     monthlyContributionAmount: 3000,
-    maxLoansPerYear: 3,
     maxLoanAmount: 50000,
     maxInstallmentMonths: 10,
     guarantorThresholdAmount: 40000,
@@ -502,6 +501,9 @@ export function normalizeVaultState(state: VaultState): VaultState {
     }
     if (!state.fundConfig.maxLoanAmount || state.fundConfig.maxLoanAmount <= 0) {
       state.fundConfig.maxLoanAmount = 50000;
+    }
+    if ('maxLoansPerYear' in state.fundConfig) {
+      delete (state.fundConfig as unknown as Record<string, unknown>).maxLoansPerYear;
     }
     if (state.fundConfig.monthlyContributionSchedule !== undefined) {
       const normalizedSchedule = normalizeContributionScheduleEntries(

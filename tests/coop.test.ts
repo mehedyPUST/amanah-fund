@@ -189,7 +189,6 @@ function makeBaseState(): VaultState {
       fundName: 'Amanah',
       currency: 'BDT',
       monthlyContributionAmount: 5000,
-      maxLoansPerYear: 3,
       maxLoanAmount: 75000,
       maxInstallmentMonths: 12,
       guarantorThresholdAmount: 40000,
@@ -529,6 +528,59 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
     const adminElig = evaluateLoanEligibility(state, 'u-1');
     expect(adminElig.eligible).toBe(false);
   });
+
+  it('allows any number of loans over a year when prior loans are repaid and eligibility holds', () => {
+    const state = makeBaseState();
+    const currentYear = new Date().getUTCFullYear();
+    for (let i = 1; i <= 4; i++) {
+      state.loans.push({
+        id: `loan-repaid-${i}`,
+        borrowerId: 'u-2',
+        borrowerName: 'Bilal Hasan',
+        borrowerCode: 'AC-002',
+        amount: 2000,
+        installmentMonths: 1,
+        monthlyInstallment: 2000,
+        purpose: `Repaid emergency loan #${i}`,
+        encryptedSensitiveNotes: encryptSensitiveObject({
+          emergencyContext: 'Settled',
+          disbursementAccount: '01700005678',
+          channel: 'mfs',
+          provider: 'bKash',
+        }),
+        status: 'repaid',
+        eligibilitySnapshot: {
+          noActiveLoan: true,
+          noOverdueInstallments: true,
+          beforeMaturityDate: true,
+          eligible: true,
+          reasons: [],
+        },
+        votes: [],
+        requiredApprovals: 2,
+        totalEligibleVoters: 2,
+        installments: [
+          {
+            installmentNumber: 1,
+            dueDate: `${currentYear}-0${i}-10`,
+            amount: 2000,
+            paidAmount: 2000,
+            status: 'paid',
+            paidAt: `${currentYear}-0${i}-09T10:00:00.000Z`,
+          },
+        ],
+        totalRepaid: 2000,
+        remainingBalance: 0,
+        requestedAt: `${currentYear}-0${i}-01T00:00:00.000Z`,
+        disbursedAt: `${currentYear}-0${i}-02T00:00:00.000Z`,
+        entryHash: `hash-repaid-${i}`,
+      });
+    }
+    const elig = evaluateLoanEligibility(state, 'u-2', new Date(`${currentYear}-06-15T00:00:00.000Z`));
+    expect(elig.eligible).toBe(true);
+    expect(elig.noActiveLoan).toBe(true);
+    expect(elig.noOverdueInstallments).toBe(true);
+  });
 });
 
 describe('Overdue detection scheduler & loan eligibility blocking', () => {
@@ -627,7 +679,7 @@ describe('System Audit Logs immutability & hash chaining', () => {
       resourceId: 'default-config',
       summary: 'Amina Rahman updated cooperative policy',
       payload: {
-        changes: { maxLoansPerYear: { from: 3, to: 4 } },
+        changes: { maxLoanAmount: { from: 50000, to: 60000 } },
       },
     });
 

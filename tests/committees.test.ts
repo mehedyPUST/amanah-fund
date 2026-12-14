@@ -52,7 +52,6 @@ function makeVault(users: StoredUser[]): VaultState {
       fundName: 'Amanah Cooperative',
       currency: 'BDT',
       monthlyContributionAmount: 3000,
-      maxLoansPerYear: 3,
       maxLoanAmount: 50000,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 3,

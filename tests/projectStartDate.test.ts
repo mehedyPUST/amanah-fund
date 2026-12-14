@@ -27,9 +27,6 @@ import {
 const MOCK_ELIGIBILITY: EligibilityCheck = {
   noActiveLoan: true,
   noOverdueInstallments: true,
-  loansUsedThisYear: 0,
-  maxLoansPerYear: 3,
-  quotaAvailable: true,
   beforeMaturityDate: true,
   eligible: true,
   reasons: [],
@@ -43,7 +40,6 @@ function buildFixtureState(projectStartDate: string): VaultState {
     maturityDate: '2036-12-31',
     monthlyContributionAmount: 5000,
     maxLoanAmount: 50000,
-    maxLoansPerYear: 3,
     loanSavingsCapPct: 75,
     managerCycleMonths: 3,
     managerCycleStartDate: undefined,
@@ -357,13 +353,14 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
     expect(overview.monthlySeries).toHaveLength(0);
   });
 
-  it('scopes loan eligibility savings cap & annual quota, member summaries, public profiles, sheets, monthly PDF, and cycle fallback', () => {
+  it('scopes loan eligibility savings cap, member summaries, public profiles, sheets, monthly PDF, and cycle fallback', () => {
     const refDate = new Date('2026-04-25T10:00:00.000Z');
     const marState = buildFixtureState('2026-03-01');
 
-    // Eligibility for mem-2: QH-FEB excluded so loansUsedThisYear is 0, savings from Mar = 5000 -> 75% cap = 3750
+    // Eligibility for mem-2: savings from Mar = 5000 -> 75% cap = 3750, and repaid prior loans do not restrict eligibility
     const eligMar = evaluateLoanEligibility(marState, 'mem-2', refDate);
-    expect(eligMar.loansUsedThisYear).toBe(0);
+    expect(eligMar.eligible).toBe(true);
+    expect(eligMar.noActiveLoan).toBe(true);
     expect(eligMar.memberTotalSavings).toBe(5000);
     expect(eligMar.effectiveMaxLoanAmount).toBe(3750);
 
@@ -373,7 +370,7 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
     const sadiaSummary = summaries.find((m) => m.id === 'mem-2');
     expect(tariqSummary?.totalContributed).toBe(10000);
     expect(sadiaSummary?.totalContributed).toBe(5000);
-    expect(sadiaSummary?.loansThisYear).toBe(0);
+    expect(sadiaSummary?.hasActiveLoan).toBe(false);
 
     const tariqProfile = buildMemberPublicProfile(
       marState,
