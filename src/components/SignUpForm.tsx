@@ -93,7 +93,6 @@ import {
   validateSignUpStep5,
   type SignUpStepValidationResult,
   type SignUpValidationIssue,
-  type SignUpWizardStep,
 } from '../utils/signUpValidation.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
@@ -326,9 +325,9 @@ export function SignUpForm() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [currentStep, setCurrentStep] = useState<SignUpWizardStep>(1);
-  const reviewMode = currentStep === 6;
+  const [reviewMode, setReviewMode] = useState(false);
   const [editingFromReview, setEditingFromReview] = useState(false);
+  const [editReturnPart, setEditReturnPart] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [reviewTab, setReviewTab] = useState<'summary' | 'paper'>('summary');
   const [stepAttempted, setStepAttempted] = useState<Record<number, boolean>>({});
   const [finalWarningConfirmed, setFinalWarningConfirmed] = useState(false);
@@ -1284,20 +1283,42 @@ export function SignUpForm() {
     return issue ? translateValidationIssue(issue) : null;
   }
 
-  function validateAndPrepareSubmission() {
+  const totalRemainingIssues =
+    step1Validation.issues.length +
+    step2Validation.issues.length +
+    step3Validation.issues.length +
+    step4Validation.issues.length +
+    step5Validation.issues.length;
+
+  function validateAndPrepareSubmission(options?: {
+    scrollToFirstError?: boolean;
+  }) {
     setError(null);
     setReviewError(null);
     setSuccessMessage(null);
 
     const stepsToCheck: Array<1 | 2 | 3 | 4 | 5> = [1, 2, 3, 4, 5];
+    const invalidSteps: Array<{
+      stepNum: 1 | 2 | 3 | 4 | 5;
+      validation: SignUpStepValidationResult;
+    }> = [];
+
     for (const stepNum of stepsToCheck) {
       const validation = getStepValidation(stepNum);
       if (!validation.valid) {
-        setStepAttempted((prev) => ({ ...prev, [stepNum]: true }));
-        setCurrentStep(stepNum);
-        setError(translateValidationIssue(validation.firstIssue));
-        return null;
+        invalidSteps.push({ stepNum, validation });
       }
+    }
+
+    if (invalidSteps.length > 0) {
+      setStepAttempted({ 1: true, 2: true, 3: true, 4: true, 5: true });
+      setReviewMode(false);
+      const firstInvalid = invalidSteps[0];
+      setError(translateValidationIssue(firstInvalid.validation.firstIssue));
+      if (options?.scrollToFirstError) {
+        scrollToSection(firstInvalid.stepNum);
+      }
+      return null;
     }
 
     const preparedNominees: NomineeInfo[] = [];
@@ -1437,28 +1458,18 @@ export function SignUpForm() {
     scrollToElement(topCardRef.current);
   }
 
-  function handleNextStep(e?: FormEvent) {
+  function scrollToSection(sectionNum: 1 | 2 | 3 | 4 | 5) {
+    setTimeout(() => {
+      const targetEl = document.getElementById(`signup-section-${sectionNum}`);
+      scrollToElement(targetEl || topCardRef.current);
+    }, 45);
+  }
+
+  function handleProceedToReview(e?: FormEvent) {
     e?.preventDefault();
-    if (currentStep === 6) return;
-    const active = currentStep as 1 | 2 | 3 | 4 | 5;
-    setStepAttempted((prev) => ({ ...prev, [active]: true }));
-    const validation = getStepValidation(active);
-    if (!validation.valid) {
-      setError(translateValidationIssue(validation.firstIssue));
-      setTimeout(() => scrollToElement(topCardRef.current), 20);
-      return;
-    }
-
-    setError(null);
-    if (active < 5) {
-      setCurrentStep((active + 1) as SignUpWizardStep);
-      setTimeout(() => scrollToElement(topCardRef.current), 20);
-      return;
-    }
-
-    const prepared = validateAndPrepareSubmission();
+    if (reviewMode) return;
+    const prepared = validateAndPrepareSubmission({ scrollToFirstError: true });
     if (!prepared) {
-      setTimeout(() => scrollToElement(topCardRef.current), 20);
       return;
     }
     setPreviewDraft(prepared);
@@ -1466,91 +1477,59 @@ export function SignUpForm() {
     setReviewError(null);
     setEditingFromReview(false);
     setReviewTab('summary');
-    setCurrentStep(6);
-    setTimeout(() => scrollToElement(topCardRef.current), 20);
+    setReviewMode(true);
+    setTimeout(() => handleScrollReviewToTop(), 30);
   }
 
-  function handlePreviousStep() {
+  function handleBackToFormFromReview() {
     setError(null);
     setReviewError(null);
-    if (currentStep > 1) {
-      setCurrentStep((currentStep - 1) as SignUpWizardStep);
-      setTimeout(() => scrollToElement(topCardRef.current), 20);
-    }
+    setEditingFromReview(true);
+    setReviewMode(false);
+    setTimeout(() => handleScrollReviewToTop(), 30);
   }
 
-  function handleJumpToStep(targetStep: SignUpWizardStep) {
-    if (targetStep === currentStep) return;
+  function handleJumpToSection(target: 1 | 2 | 3 | 4 | 5 | 6) {
     setError(null);
     setReviewError(null);
 
-    if (targetStep < currentStep) {
-      setCurrentStep(targetStep);
-      setTimeout(() => scrollToElement(topCardRef.current), 20);
+    if (target === 6) {
+      if (reviewMode) return;
+      handleProceedToReview();
       return;
     }
 
-    const maxCheck = Math.min(targetStep - 1, 5);
-    for (let s = 1; s <= maxCheck; s += 1) {
-      const stepNum = s as 1 | 2 | 3 | 4 | 5;
-      const validation = getStepValidation(stepNum);
-      if (!validation.valid) {
-        setStepAttempted((prev) => ({ ...prev, [stepNum]: true }));
-        setCurrentStep(stepNum);
-        setError(translateValidationIssue(validation.firstIssue));
-        setTimeout(() => scrollToElement(topCardRef.current), 20);
-        return;
+    if (reviewMode) {
+      setReviewMode(false);
+      if (previewDraft) {
+        setEditingFromReview(true);
+        setEditReturnPart(target);
       }
     }
-
-    if (targetStep === 6) {
-      const prepared = validateAndPrepareSubmission();
-      if (!prepared) {
-        setTimeout(() => scrollToElement(topCardRef.current), 20);
-        return;
-      }
-      setPreviewDraft(prepared);
-      setFinalWarningConfirmed(false);
-      setReviewError(null);
-      setEditingFromReview(false);
-      setCurrentStep(6);
-      setTimeout(() => scrollToElement(topCardRef.current), 20);
-      return;
-    }
-
-    setCurrentStep(targetStep);
-    setTimeout(() => scrollToElement(topCardRef.current), 20);
+    scrollToSection(target);
   }
 
   function handleEditFromReview(targetStep: 1 | 2 | 3 | 4 | 5) {
     setError(null);
     setReviewError(null);
     setEditingFromReview(true);
-    setCurrentStep(targetStep);
-    setTimeout(() => scrollToElement(topCardRef.current), 20);
+    setEditReturnPart(targetStep);
+    setReviewMode(false);
+    scrollToSection(targetStep);
   }
 
   function handleSaveAndReturnToReview() {
-    if (currentStep === 6) return;
-    const active = currentStep as 1 | 2 | 3 | 4 | 5;
-    setStepAttempted((prev) => ({ ...prev, [active]: true }));
-    const activeValidation = getStepValidation(active);
-    if (!activeValidation.valid) {
-      setError(translateValidationIssue(activeValidation.firstIssue));
-      setTimeout(() => scrollToElement(topCardRef.current), 20);
-      return;
-    }
-    const prepared = validateAndPrepareSubmission();
+    if (reviewMode) return;
+    const prepared = validateAndPrepareSubmission({ scrollToFirstError: true });
     if (!prepared) {
-      setTimeout(() => scrollToElement(topCardRef.current), 20);
       return;
     }
     setPreviewDraft(prepared);
     setFinalWarningConfirmed(false);
     setReviewError(null);
     setEditingFromReview(false);
-    setCurrentStep(6);
-    setTimeout(() => scrollToElement(topCardRef.current), 20);
+    setReviewMode(true);
+    setTimeout(() => handleScrollReviewToTop(), 30);
   }
 
   async function handleFinalSubmit() {
@@ -1558,9 +1537,8 @@ export function SignUpForm() {
       setReviewError(t('errReviewConfirmRequired'));
       return;
     }
-    const prepared = validateAndPrepareSubmission();
+    const prepared = validateAndPrepareSubmission({ scrollToFirstError: true });
     if (!prepared) {
-      setTimeout(() => scrollToElement(topCardRef.current), 20);
       return;
     }
 
@@ -1586,7 +1564,7 @@ export function SignUpForm() {
       setSuccessMessage(msg);
       setBootstrapActivated(Boolean(res.bootstrapAdmin));
       setPreApprovedSubmitted(Boolean(res.preApprovedPhone));
-      setCurrentStep(1);
+      setReviewMode(false);
       setEditingFromReview(false);
       setStepAttempted({});
       setPreviewDraft(null);
@@ -1819,11 +1797,15 @@ export function SignUpForm() {
                   <div className="w-24 h-1.5 rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
-                      style={{ width: `${(currentStep / 6) * 100}%` }}
+                      style={{
+                        width: reviewMode ? '100%' : `${(completedStepsCount / 5) * 100}%`,
+                      }}
                     />
                   </div>
                   <span className="text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
-                    {t('wizardStepBadge', { current: currentStep, total: 6 })}
+                    {reviewMode
+                      ? t('sec6Nav')
+                      : t('continuousProgressBadge', { ready: completedStepsCount })}
                   </span>
                 </div>
               )}
@@ -1881,52 +1863,106 @@ export function SignUpForm() {
                 </div>
                 <ol className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                   {[
-                    { stepNum: 1 as SignUpWizardStep, code: '01', label: t('sec1Nav'), ready: section1Ready },
-                    { stepNum: 2 as SignUpWizardStep, code: '02', label: t('sec2Nav'), ready: section2Ready },
-                    { stepNum: 3 as SignUpWizardStep, code: '03', label: t('sec3Nav'), ready: section3Ready },
-                    { stepNum: 4 as SignUpWizardStep, code: '04', label: t('sec4Nav'), ready: section4Ready },
-                    { stepNum: 5 as SignUpWizardStep, code: '05', label: t('sec5Nav'), ready: section5Ready },
                     {
-                      stepNum: 6 as SignUpWizardStep,
+                      stepNum: 1 as const,
+                      code: '01',
+                      label: t('sec1Nav'),
+                      ready: section1Ready,
+                      hasErrors: Boolean(stepAttempted[1] && !section1Ready),
+                      accentCode: 'text-emerald-700 dark:text-emerald-400',
+                      accentBorder: 'border-l-4 border-l-emerald-500',
+                    },
+                    {
+                      stepNum: 2 as const,
+                      code: '02',
+                      label: t('sec2Nav'),
+                      ready: section2Ready,
+                      hasErrors: Boolean(stepAttempted[2] && !section2Ready),
+                      accentCode: 'text-sky-700 dark:text-sky-400',
+                      accentBorder: 'border-l-4 border-l-sky-500',
+                    },
+                    {
+                      stepNum: 3 as const,
+                      code: '03',
+                      label: t('sec3Nav'),
+                      ready: section3Ready,
+                      hasErrors: Boolean(stepAttempted[3] && !section3Ready),
+                      accentCode: 'text-amber-700 dark:text-amber-400',
+                      accentBorder: 'border-l-4 border-l-amber-500',
+                    },
+                    {
+                      stepNum: 4 as const,
+                      code: '04',
+                      label: t('sec4Nav'),
+                      ready: section4Ready,
+                      hasErrors: Boolean(stepAttempted[4] && !section4Ready),
+                      accentCode: 'text-indigo-700 dark:text-indigo-400',
+                      accentBorder: 'border-l-4 border-l-indigo-500',
+                    },
+                    {
+                      stepNum: 5 as const,
+                      code: '05',
+                      label: t('sec5Nav'),
+                      ready: section5Ready,
+                      hasErrors: Boolean(stepAttempted[5] && !section5Ready),
+                      accentCode: 'text-teal-700 dark:text-teal-400',
+                      accentBorder: 'border-l-4 border-l-teal-500',
+                    },
+                    {
+                      stepNum: 6 as const,
                       code: '06',
                       label: t('sec6Nav'),
                       ready: completedStepsCount === 5 && finalWarningConfirmed,
+                      hasErrors: false,
+                      accentCode: 'text-emerald-700 dark:text-emerald-400',
+                      accentBorder: 'border-l-4 border-l-emerald-600',
                     },
                   ].map((item) => {
-                    const isActive = currentStep === item.stepNum;
+                    const isReviewActive = reviewMode && item.stepNum === 6;
                     return (
                       <li key={item.code}>
                         <button
                           type="button"
                           disabled={submitting}
-                          aria-current={isActive ? 'step' : undefined}
-                          onClick={() => handleJumpToStep(item.stepNum)}
-                          className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 disabled:opacity-60 ${
-                            isActive
+                          aria-current={isReviewActive ? 'step' : undefined}
+                          onClick={() => handleJumpToSection(item.stepNum)}
+                          className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border ${item.accentBorder} text-left transition-all cursor-pointer flex items-center justify-between gap-2 disabled:opacity-60 ${
+                            isReviewActive
                               ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-600 text-white shadow-sm shadow-emerald-900/15'
-                              : item.ready
-                                ? 'border-emerald-300/90 dark:border-emerald-800/80 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 hover:border-emerald-500'
-                                : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-800 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20'
+                              : item.hasErrors
+                                ? 'border-rose-300 dark:border-rose-800 bg-rose-50/75 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200 hover:border-rose-500'
+                                : item.ready
+                                  ? 'border-emerald-300/90 dark:border-emerald-800/80 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 hover:border-emerald-500'
+                                  : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-800 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20'
                           }`}
                         >
                           <div className="min-w-0">
                             <div
                               className={`text-xs font-mono font-bold tabular-nums ${
-                                isActive ? 'text-emerald-100' : 'text-emerald-700 dark:text-emerald-400'
+                                isReviewActive
+                                  ? 'text-emerald-100'
+                                  : item.hasErrors
+                                    ? 'text-rose-700 dark:text-rose-400'
+                                    : item.accentCode
                               }`}
                             >
                               {item.code}
                             </div>
                             <div className="text-[13px] font-semibold truncate">{item.label}</div>
                           </div>
-                          {item.ready && (
+                          {item.ready ? (
                             <CheckCircle2
                               className={`w-4 h-4 shrink-0 ${
-                                isActive ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'
+                                isReviewActive ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'
                               }`}
                               aria-hidden="true"
                             />
-                          )}
+                          ) : item.hasErrors ? (
+                            <AlertCircle
+                              className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400"
+                              aria-hidden="true"
+                            />
+                          ) : null}
                         </button>
                       </li>
                     );
@@ -2716,11 +2752,11 @@ export function SignUpForm() {
                         <button
                           type="button"
                           disabled={submitting}
-                          onClick={handlePreviousStep}
+                          onClick={handleBackToFormFromReview}
                           className="min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 text-slate-800 dark:text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                         >
                           <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span>{t('prevStepBtn')}</span>
+                          <span>{t('backToFormBtn')}</span>
                         </button>
 
                         <button
@@ -2752,16 +2788,16 @@ export function SignUpForm() {
                 </motion.div>
               ) : (
                 <form
-                  onSubmit={handleNextStep}
+                  onSubmit={handleProceedToReview}
                   noValidate
-                  className="space-y-6"
+                  className="space-y-9 sm:space-y-12"
                 >
                 {editingFromReview && (
                   <div className="p-4 rounded-2xl border border-emerald-300/85 dark:border-emerald-800/80 bg-emerald-50/90 dark:bg-emerald-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-2.5 text-[13px] text-emerald-900 dark:text-emerald-200">
                       <Pencil className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                       <p className="leading-relaxed">
-                        {t('editingFromReviewNotice', { step: currentStep })}
+                        {t('editingFromReviewNotice', { step: editReturnPart })}
                       </p>
                     </div>
                     <button
@@ -2776,7 +2812,7 @@ export function SignUpForm() {
                   </div>
                 )}
 
-                {locale === 'bn' && currentStep === 1 && (
+                {locale === 'bn' && (
                   <div className="p-4 rounded-2xl border border-emerald-200/85 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/35 flex items-start gap-3">
                     <Languages
                       className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
@@ -2793,7 +2829,7 @@ export function SignUpForm() {
                   </div>
                 )}
 
-              {isBootstrapSetup && currentStep === 1 && (
+              {isBootstrapSetup && (
                 <div className="p-4 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/85 dark:bg-emerald-950/40 space-y-1">
                   <p className="text-[13px] font-semibold text-emerald-900 dark:text-emerald-200">
                     {t('bootstrapBannerTitle')}
@@ -2816,38 +2852,36 @@ export function SignUpForm() {
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <div className="space-y-1">
                       <p className="font-medium">{error}</p>
-                      {currentStep < 6 &&
-                        stepAttempted[currentStep] &&
-                        getStepValidation(currentStep as 1 | 2 | 3 | 4 | 5).issues.length > 1 && (
-                          <p className="text-xs opacity-90">
-                            {t('stepIncompleteHint', {
-                              count: getStepValidation(currentStep as 1 | 2 | 3 | 4 | 5).issues.length,
-                            })}
-                          </p>
-                        )}
+                      {totalRemainingIssues > 0 && (
+                        <p className="text-xs opacity-90">
+                          {t('stepIncompleteHint', {
+                            count: totalRemainingIssues,
+                          })}
+                        </p>
+                      )}
                     </div>
                   </motion.div>
                 )}
               </AnimatePresence>
 
             {/* Section 1: Personal & Account Information */}
-            {currentStep === 1 && (
-            <motion.div
-              key="wizard-step-1"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18 }}
-            >
             <section
               id="signup-section-1"
-              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
+              className={`scroll-mt-24 rounded-2xl border border-t-4 border-t-emerald-600 dark:border-t-emerald-500 bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl shadow-sm overflow-hidden transition-colors ${
+                stepAttempted[1] && !section1Ready
+                  ? 'border-rose-300 dark:border-rose-800 ring-1 ring-rose-300/70 dark:ring-rose-800/60'
+                  : 'border-slate-200/90 dark:border-slate-800/90'
+              }`}
             >
-              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-3">
+              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/65 dark:bg-emerald-950/35 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-emerald-600/15 dark:bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
                     <UserPlus className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
+                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      {t('partBadge', { num: '01' })}
+                    </div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec1')}
                     </h2>
@@ -2858,12 +2892,17 @@ export function SignUpForm() {
                 </div>
                 <div className="shrink-0">
                   {section1Ready ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">{t('stepCompleted')}</span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-900/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('stepCompleted')}</span>
+                    </span>
+                  ) : stepAttempted[1] ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-xs font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap">
+                      <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('partIssuesBadge', { count: step1Validation.issues.length })}</span>
                     </span>
                   ) : (
-                    <span className="text-xs font-mono font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
+                    <span className="text-xs font-mono font-bold text-emerald-700/75 dark:text-emerald-400/80 tabular-nums">
                       01 / 05
                     </span>
                   )}
@@ -3641,27 +3680,25 @@ export function SignUpForm() {
               </div>
               </div>
             </section>
-            </motion.div>
-            )}
 
             {/* Section 2: Reference, Employment & Bank Info */}
-            {currentStep === 2 && (
-            <motion.div
-              key="wizard-step-2"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18 }}
-            >
             <section
               id="signup-section-2"
-              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
+              className={`scroll-mt-24 rounded-2xl border border-t-4 border-t-sky-600 dark:border-t-sky-500 bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl shadow-sm overflow-hidden transition-colors ${
+                stepAttempted[2] && !section2Ready
+                  ? 'border-rose-300 dark:border-rose-800 ring-1 ring-rose-300/70 dark:ring-rose-800/60'
+                  : 'border-slate-200/90 dark:border-slate-800/90'
+              }`}
             >
-              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-3">
+              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-sky-200/70 dark:border-sky-900/50 bg-sky-50/65 dark:bg-sky-950/35 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-sky-600/15 dark:bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-700 dark:text-sky-300 shrink-0">
                     <Briefcase className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
+                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                      {t('partBadge', { num: '02' })}
+                    </div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec2')}
                     </h2>
@@ -3672,12 +3709,17 @@ export function SignUpForm() {
                 </div>
                 <div className="shrink-0">
                   {section2Ready ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">{t('stepCompleted')}</span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-900/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('stepCompleted')}</span>
+                    </span>
+                  ) : stepAttempted[2] ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-xs font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap">
+                      <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('partIssuesBadge', { count: step2Validation.issues.length })}</span>
                     </span>
                   ) : (
-                    <span className="text-xs font-mono font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
+                    <span className="text-xs font-mono font-bold text-sky-700/75 dark:text-sky-400/80 tabular-nums">
                       02 / 05
                     </span>
                   )}
@@ -4073,27 +4115,25 @@ export function SignUpForm() {
               </div>
               </div>
             </section>
-            </motion.div>
-            )}
 
             {/* Section 3: Teletalk-Style Residential Addresses */}
-            {currentStep === 3 && (
-            <motion.div
-              key="wizard-step-3"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18 }}
-            >
             <section
               id="signup-section-3"
-              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
+              className={`scroll-mt-24 rounded-2xl border border-t-4 border-t-amber-600 dark:border-t-amber-500 bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl shadow-sm overflow-hidden transition-colors ${
+                stepAttempted[3] && !section3Ready
+                  ? 'border-rose-300 dark:border-rose-800 ring-1 ring-rose-300/70 dark:ring-rose-800/60'
+                  : 'border-slate-200/90 dark:border-slate-800/90'
+              }`}
             >
-              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-3">
+              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-amber-200/70 dark:border-amber-900/50 bg-amber-50/65 dark:bg-amber-950/25 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-amber-600/15 dark:bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-700 dark:text-amber-300 shrink-0">
                     <MapPin className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
+                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                      {t('partBadge', { num: '03' })}
+                    </div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec3')}
                     </h2>
@@ -4104,12 +4144,17 @@ export function SignUpForm() {
                 </div>
                 <div className="shrink-0">
                   {section3Ready ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">{t('stepCompleted')}</span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-900/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('stepCompleted')}</span>
+                    </span>
+                  ) : stepAttempted[3] ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-xs font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap">
+                      <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('partIssuesBadge', { count: step3Validation.issues.length })}</span>
                     </span>
                   ) : (
-                    <span className="text-xs font-mono font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
+                    <span className="text-xs font-mono font-bold text-amber-700/75 dark:text-amber-400/80 tabular-nums">
                       03 / 05
                     </span>
                   )}
@@ -4165,27 +4210,25 @@ export function SignUpForm() {
               </div>
               </div>
             </section>
-            </motion.div>
-            )}
 
             {/* Section 4: Identity Documents, Photo & Signature */}
-            {currentStep === 4 && (
-            <motion.div
-              key="wizard-step-4"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18 }}
-            >
             <section
               id="signup-section-4"
-              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
+              className={`scroll-mt-24 rounded-2xl border border-t-4 border-t-indigo-600 dark:border-t-indigo-500 bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl shadow-sm overflow-hidden transition-colors ${
+                stepAttempted[4] && !section4Ready
+                  ? 'border-rose-300 dark:border-rose-800 ring-1 ring-rose-300/70 dark:ring-rose-800/60'
+                  : 'border-slate-200/90 dark:border-slate-800/90'
+              }`}
             >
-              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-3">
+              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-indigo-200/70 dark:border-indigo-900/50 bg-indigo-50/65 dark:bg-indigo-950/35 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-indigo-600/15 dark:bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-700 dark:text-indigo-300 shrink-0">
                     <FileCheck2 className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
+                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                      {t('partBadge', { num: '04' })}
+                    </div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec4')}
                     </h2>
@@ -4196,12 +4239,17 @@ export function SignUpForm() {
                 </div>
                 <div className="shrink-0">
                   {section4Ready ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">{t('stepCompleted')}</span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-900/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('stepCompleted')}</span>
+                    </span>
+                  ) : stepAttempted[4] ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-xs font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap">
+                      <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('partIssuesBadge', { count: step4Validation.issues.length })}</span>
                     </span>
                   ) : (
-                    <span className="text-xs font-mono font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
+                    <span className="text-xs font-mono font-bold text-indigo-700/75 dark:text-indigo-400/80 tabular-nums">
                       04 / 05
                     </span>
                   )}
@@ -4599,28 +4647,25 @@ export function SignUpForm() {
                   )}
                 </div>
               </section>
-            </motion.div>
-            )}
 
-            {/* Section 5: Nominee Information & Digital Agreement */}
-            {currentStep === 5 && (
-            <motion.div
-              key="wizard-step-5"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18 }}
-              className="space-y-6"
-            >
+            {/* Section 5: Nominee Information */}
             <section
               id="signup-section-5"
-              className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
+              className={`scroll-mt-24 rounded-2xl border border-t-4 border-t-teal-600 dark:border-t-teal-500 bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl shadow-sm overflow-hidden transition-colors ${
+                stepAttempted[5] && !section5Ready
+                  ? 'border-rose-300 dark:border-rose-800 ring-1 ring-rose-300/70 dark:ring-rose-800/60'
+                  : 'border-slate-200/90 dark:border-slate-800/90'
+              }`}
             >
-              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-3">
+              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-teal-200/70 dark:border-teal-900/50 bg-teal-50/65 dark:bg-teal-950/35 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-teal-600/15 dark:bg-teal-500/20 border border-teal-500/30 flex items-center justify-center text-teal-700 dark:text-teal-300 shrink-0">
                     <Users className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
+                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                      {t('partBadge', { num: '05' })}
+                    </div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec5')}
                     </h2>
@@ -4631,12 +4676,17 @@ export function SignUpForm() {
                 </div>
                 <div className="shrink-0">
                   {section5Ready ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      <span className="hidden sm:inline">{t('stepCompleted')}</span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-900/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('stepCompleted')}</span>
+                    </span>
+                  ) : stepAttempted[5] ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-xs font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap">
+                      <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('partIssuesBadge', { count: step5Validation.issues.length })}</span>
                     </span>
                   ) : (
-                    <span className="text-xs font-mono font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
+                    <span className="text-xs font-mono font-bold text-teal-700/75 dark:text-teal-400/80 tabular-nums">
                       05 / 05
                     </span>
                   )}
@@ -5334,34 +5384,34 @@ export function SignUpForm() {
 
             {/* Official Digital Membership Agreement Declaration (Required) */}
             <div
-              className={`p-5 sm:p-6 rounded-2xl border bg-emerald-50/55 dark:bg-emerald-950/25 space-y-3 ${
+              id="signup-section-agreement"
+              className={`scroll-mt-24 p-5 sm:p-7 rounded-2xl border-2 bg-emerald-50/70 dark:bg-emerald-950/30 shadow-sm space-y-3.5 ${
                 getActiveStepFieldError(5, 'agreedDigitalAgreement')
                   ? 'border-rose-400 dark:border-rose-700'
-                  : 'border-emerald-200/85 dark:border-emerald-900/60'
+                  : 'border-emerald-400/80 dark:border-emerald-700/80'
               }`}
             >
-              <div className="flex items-start gap-2.5">
-                <FileText
-                  className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-600/15 dark:bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
+                  <FileText className="w-5 h-5" aria-hidden="true" />
+                </div>
                 <div className="space-y-1">
-                  <h3 className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
+                  <h3 className="text-base font-bold text-emerald-950 dark:text-emerald-100">
                     {t('digitalAgreementTitle')}
                   </h3>
-                  <p className="text-[13px] text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
+                  <p className="text-[13px] text-emerald-900/90 dark:text-emerald-300/90 leading-relaxed">
                     {t('digitalAgreementDesc')}
                   </p>
                 </div>
               </div>
-              <label className="flex items-start gap-2.5 pt-2.5 border-t border-emerald-200/70 dark:border-emerald-900/50 cursor-pointer">
+              <label className="flex items-start gap-2.5 pt-3 border-t border-emerald-200/80 dark:border-emerald-900/60 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={agreedDigitalAgreement}
                   onChange={(e) => setAgreedDigitalAgreement(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-600/30 shrink-0 cursor-pointer"
+                  className="mt-0.5 h-4 w-4 rounded border-emerald-500 text-emerald-600 focus:ring-emerald-600/30 shrink-0 cursor-pointer"
                 />
-                <span className="text-[13px] font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
+                <span className="text-[13px] font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
                   {t('digitalAgreementCheckbox')} <span className="text-red-500">*</span>
                 </span>
               </label>
@@ -5371,31 +5421,40 @@ export function SignUpForm() {
                 </p>
               )}
             </div>
-            </motion.div>
-            )}
 
-            {/* Bottom Wizard Navigation Bar (Previous / Progress / Save & Return / Next) */}
-            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl p-4 sm:px-8 sm:py-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center justify-between sm:justify-start gap-3">
-                <button
-                  type="button"
-                  disabled={submitting || currentStep === 1}
-                  onClick={handlePreviousStep}
-                  className="min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed text-slate-800 dark:text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
-                >
-                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                  <span>{t('prevStepBtn')}</span>
-                </button>
-
-                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 hidden sm:inline" aria-hidden="true" />
-                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">
-                    {t('wizardStepBadge', { current: currentStep, total: 6 })}
-                  </span>
-                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+            {/* Bottom Continuous Form Submission Bar */}
+            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl p-5 sm:px-8 sm:py-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+                <div className="inline-flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                   <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
-                    {completedStepsCount} / 5
+                    {t('continuousProgressBadge', { ready: completedStepsCount })}
                   </span>
+                </div>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 hidden sm:inline">·</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { num: 1 as const, ready: section1Ready },
+                    { num: 2 as const, ready: section2Ready },
+                    { num: 3 as const, ready: section3Ready },
+                    { num: 4 as const, ready: section4Ready },
+                    { num: 5 as const, ready: section5Ready },
+                  ].map((part) => (
+                    <button
+                      key={`bottom-part-${part.num}`}
+                      type="button"
+                      onClick={() => scrollToSection(part.num)}
+                      className={`px-2 py-1 rounded-md font-mono font-semibold tabular-nums transition-colors cursor-pointer ${
+                        part.ready
+                          ? 'bg-emerald-100/90 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80'
+                          : stepAttempted[part.num]
+                            ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 hover:bg-rose-200/80'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      0{part.num}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -5433,9 +5492,7 @@ export function SignUpForm() {
                   }
                   className="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm shadow-emerald-900/15 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap"
                 >
-                  <span>
-                    {currentStep === 5 ? t('nextToReviewBtn') : t('nextStepBtn')}
-                  </span>
+                  <span>{t('submitApp')}</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
