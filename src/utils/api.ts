@@ -53,6 +53,7 @@ import type {
   PushTestResponse,
   ReceiptAiExtraction,
   RegisteredDeviceSummary,
+  SignedLoanApplicationDocument,
   StructuredBdAddress,
   UploadDocumentCategory,
   UserRole,
@@ -701,11 +702,56 @@ export const api = {
     provider: string;
     disbursementAccount: string;
     guarantorIds?: string[];
+    authMethod?: 'pin' | 'password' | 'auto';
+    authSecret: string;
   }) =>
     apiRequest<{ loan: LoanRequest }>('/api/loans', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  resubmitLoan: (
+    id: string,
+    payload: {
+      amount: number;
+      installmentMonths: number;
+      purpose: string;
+      emergencyContext?: string;
+      channel: 'bank' | 'mfs';
+      provider: string;
+      disbursementAccount: string;
+      resubmissionNote?: string;
+      authMethod?: 'pin' | 'password' | 'auto';
+      authSecret: string;
+    }
+  ) =>
+    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/resubmit`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  shuraReviewLoan: (
+    id: string,
+    payload: { decision: 'approve' | 'decline'; reason?: string }
+  ) =>
+    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/shura-review`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  accountsDisburseLoan: (
+    id: string,
+    payload: {
+      channel?: 'bank' | 'mfs';
+      provider?: string;
+      transactionNumber: string;
+      receiptPhotoUrl?: string;
+      notes?: string;
+    }
+  ) =>
+    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/accounts-disburse`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getSignedLoanDocument: (id: string) =>
+    apiRequest<{ document: SignedLoanApplicationDocument }>(`/api/loans/${id}/signed-document`),
   withdrawLoan: (id: string) =>
     apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/withdraw`, {
       method: 'POST',

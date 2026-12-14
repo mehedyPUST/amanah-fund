@@ -49,6 +49,8 @@ export function formatShortDate(iso?: string): string {
   });
 }
 
+export const formatDateOnly = formatShortDate;
+
 export function formatDateTime(iso?: string): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -171,8 +173,21 @@ export function escapeCsvCell(value: string | number | undefined): string {
   return str;
 }
 
-export function computeInstallmentDueDate(anchor: Date, monthOffset: number): string {
-  const due = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + monthOffset, 15));
+export function computeInstallmentDueDate(
+  anchor: Date | string,
+  monthOffset: number,
+  dueDay = 10
+): string {
+  const base = anchor instanceof Date ? anchor : new Date(anchor);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+  }).format(base);
+  const [yStr, mStr] = parts.split('-');
+  const year = Number(yStr) || base.getUTCFullYear();
+  const monthIdxZero = (Number(mStr) || base.getUTCMonth() + 1) - 1;
+  const due = new Date(Date.UTC(year, monthIdxZero + monthOffset, dueDay));
   return due.toISOString().slice(0, 10);
 }
 

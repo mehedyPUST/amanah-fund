@@ -59,6 +59,14 @@ const STATUS_META: Record<
     colorClass: 'text-amber-700 dark:text-amber-400',
     Icon: Clock,
   },
+  pending_shura_review: {
+    colorClass: 'text-amber-700 dark:text-amber-400',
+    Icon: ShieldCheck,
+  },
+  shura_declined: {
+    colorClass: 'text-rose-700 dark:text-rose-400',
+    Icon: AlertCircle,
+  },
   pending_vote: {
     colorClass: 'text-amber-700 dark:text-amber-400',
     Icon: Vote,

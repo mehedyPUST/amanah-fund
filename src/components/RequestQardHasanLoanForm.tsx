@@ -7,6 +7,10 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
+  Eye,
+  EyeOff,
+  FileJson,
+  KeyRound,
   Lock,
   RefreshCw,
   ShieldCheck,
@@ -30,6 +34,7 @@ import {
   formatMoney,
   formatShortDate,
 } from '../utils/format.ts';
+import { downloadLoanSignedJson } from '../utils/loanDossierPdf.ts';
 import { ProviderSelect } from './ProviderSelect.tsx';
 import { useToast } from './ToastProvider.tsx';
 
@@ -39,6 +44,7 @@ interface RequestQardHasanLoanFormProps {
   config: FundConfig | null;
   availableLiquidity: number;
   variant?: 'card' | 'modal';
+  resubmitLoan?: LoanRequest | null;
   onClose?: () => void;
   onSubmitted: (loan: LoanRequest) => Promise<void> | void;
 }
@@ -52,12 +58,14 @@ type LoanSubmitPayload = {
   provider: string;
   disbursementAccount: string;
   guarantorIds?: string[];
+  authMethod: 'pin' | 'password';
+  authSecret: string;
 };
 
 /** Inline banner state — no nested ActionModal (nested portals were breaking submit). */
 type FormFeedback =
   | { kind: 'error'; title: string; message: string }
-  | { kind: 'success'; title: string; message: string; loanId: string };
+  | { kind: 'success'; title: string; message: string; loanId: string; loan?: LoanRequest };
 
 export function RequestQardHasanLoanForm({
   user,
@@ -65,6 +73,7 @@ export function RequestQardHasanLoanForm({
   config,
   availableLiquidity,
   variant = 'card',
+  resubmitLoan = null,
   onClose,
   onSubmitted,
 }: RequestQardHasanLoanFormProps) {
@@ -72,7 +81,7 @@ export function RequestQardHasanLoanForm({
   const tLoans = useTranslations('Loans');
   const toast = useToast();
   const ccy = config?.currency || 'BDT';
-  const configMaxLoanAmount = config?.maxLoanAmount || 50000;
+  const configMaxLoanAmount = Math.min(config?.maxLoanAmount || 50000, 50000);
   const configMaxInstallmentMonths = config?.maxInstallmentMonths || 10;
 
   const [localEligibility, setLocalEligibility] = useState<EligibilityCheck | null>(null);
@@ -120,19 +129,33 @@ export function RequestQardHasanLoanForm({
   }, [eligibilityProp, user.role, user.status, eligibilityRetryKey]);
 
   const isVerifiedMember = user.status === 'active';
+  const initialChannel = resubmitLoan?.decryptedSensitiveNotes?.channel || 'mfs';
+  const initialProvider =
+    resubmitLoan?.decryptedSensitiveNotes?.provider ||
+    (initialChannel === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0]);
 
-  const [amount, setAmount] = useState(String(Math.min(20000, maxLoanAmount)));
-  const [installmentMonths, setInstallmentMonths] = useState(
-    String(Math.min(6, maxInstallmentMonths))
+  const [amount, setAmount] = useState(
+    resubmitLoan ? String(resubmitLoan.amount) : String(Math.min(20000, maxLoanAmount))
   );
-  const [purpose, setPurpose] = useState('');
-  const [emergencyContext, setEmergencyContext] = useState('');
+  const [installmentMonths, setInstallmentMonths] = useState(
+    resubmitLoan ? String(resubmitLoan.installmentMonths) : String(Math.min(6, maxInstallmentMonths))
+  );
+  const [purpose, setPurpose] = useState(resubmitLoan?.purpose || '');
+  const [emergencyContext, setEmergencyContext] = useState(
+    resubmitLoan?.decryptedSensitiveNotes?.emergencyContext || ''
+  );
+  const [resubmissionNote, setResubmissionNote] = useState('');
   const [rewritingField, setRewritingField] = useState<'purpose' | 'context' | null>(null);
-  const [channel, setChannel] = useState<'bank' | 'mfs'>('mfs');
-  const [provider, setProvider] = useState<string>(MFS_PROVIDERS[0]);
-  const [disbursementAccount, setDisbursementAccount] = useState('');
+  const [channel, setChannel] = useState<'bank' | 'mfs'>(initialChannel);
+  const [provider, setProvider] = useState<string>(initialProvider);
+  const [disbursementAccount, setDisbursementAccount] = useState(
+    resubmitLoan?.decryptedSensitiveNotes?.disbursementAccount || ''
+  );
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [termsHighlight, setTermsHighlight] = useState(false);
+  const [authMethod, setAuthMethod] = useState<'password' | 'pin'>('password');
+  const [authSecret, setAuthSecret] = useState('');
+  const [showAuthSecret, setShowAuthSecret] = useState(false);
   const [showSchedulePreview, setShowSchedulePreview] = useState(false);
   const [activeMembers, setActiveMembers] = useState<ActiveMemberDirectoryItem[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
@@ -140,19 +163,39 @@ export function RequestQardHasanLoanForm({
   const [membersRetryKey, setMembersRetryKey] = useState(0);
   const [selectedGuarantorIds, setSelectedGuarantorIds] = useState<string[]>([]);
 
-  const amountEditedRef = useRef(false);
-  const monthsEditedRef = useRef(false);
+  const amountEditedRef = useRef(Boolean(resubmitLoan));
+  const monthsEditedRef = useRef(Boolean(resubmitLoan));
   const submittingRef = useRef(false);
 
   useEffect(() => {
-    if (!config) return;
+    if (!resubmitLoan) return;
+    amountEditedRef.current = true;
+    monthsEditedRef.current = true;
+    setAmount(String(resubmitLoan.amount));
+    setInstallmentMonths(String(resubmitLoan.installmentMonths));
+    setPurpose(resubmitLoan.purpose || '');
+    setEmergencyContext(resubmitLoan.decryptedSensitiveNotes?.emergencyContext || '');
+    const ch = resubmitLoan.decryptedSensitiveNotes?.channel || 'mfs';
+    setChannel(ch);
+    setProvider(
+      resubmitLoan.decryptedSensitiveNotes?.provider ||
+        (ch === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0])
+    );
+    setDisbursementAccount(resubmitLoan.decryptedSensitiveNotes?.disbursementAccount || '');
+    setResubmissionNote('');
+    setAgreedToTerms(false);
+  }, [resubmitLoan]);
+
+  useEffect(() => {
+    if (!config || resubmitLoan) return;
+    const cap = Math.min(config.maxLoanAmount || 50000, 50000);
     if (!amountEditedRef.current) {
-      setAmount(String(Math.min(20000, config.maxLoanAmount)));
+      setAmount(String(Math.min(20000, maxLoanAmount || cap)));
     }
     if (!monthsEditedRef.current) {
       setInstallmentMonths(String(Math.min(6, config.maxInstallmentMonths)));
     }
-  }, [config]);
+  }, [config, maxLoanAmount, resubmitLoan]);
 
   const loadMembers = useCallback(() => {
     setMembersRetryKey((k) => k + 1);
@@ -334,6 +377,14 @@ export function RequestQardHasanLoanForm({
       showError(t('commitmentRequiredTitle'), t('commitmentRequiredDesc'));
       return;
     }
+    if (!authSecret.trim()) {
+      showError(t('authRequiredTitle'), t('authRequiredDesc'));
+      return;
+    }
+    if (authMethod === 'pin' && !/^\d{4}$/.test(authSecret.trim())) {
+      showError(t('invalidPinTitle'), t('invalidPinDesc'));
+      return;
+    }
 
     const payload: LoanSubmitPayload = {
       amount: parsedAmount,
@@ -344,28 +395,52 @@ export function RequestQardHasanLoanForm({
       provider: provider.trim() || (channel === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0]),
       disbursementAccount: disbursementAccount.trim(),
       guarantorIds: needsGuarantors ? [...validSelectedGuarantorIds] : undefined,
+      authMethod,
+      authSecret: authSecret.trim(),
     };
 
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      const res = await api.requestLoan(payload);
+      const res = resubmitLoan
+        ? await api.resubmitLoan(resubmitLoan.id, {
+            amount: payload.amount,
+            installmentMonths: payload.installmentMonths,
+            purpose: payload.purpose,
+            emergencyContext: payload.emergencyContext,
+            channel: payload.channel,
+            provider: payload.provider,
+            disbursementAccount: payload.disbursementAccount,
+            resubmissionNote: resubmissionNote.trim() || undefined,
+            authMethod: payload.authMethod,
+            authSecret: payload.authSecret,
+          })
+        : await api.requestLoan(payload);
       const created = res.loan;
+      const appId = created.applicationId || created.id;
       setPurpose('');
       setEmergencyContext('');
       setDisbursementAccount('');
+      setResubmissionNote('');
+      setAuthSecret('');
       setSelectedGuarantorIds([]);
       setAgreedToTerms(false);
       setTermsHighlight(false);
       setShowSchedulePreview(false);
 
+      const feedbackTitle = resubmitLoan
+        ? t('resubmittedTitle', { id: appId })
+        : t('submittedTitle', { id: appId });
+      const feedbackDesc = resubmitLoan ? t('resubmittedDesc') : t('submittedDesc');
+
       setFeedback({
         kind: 'success',
-        title: t('submittedTitle', { id: created.id }),
-        message: t('submittedDesc'),
-        loanId: created.id,
+        title: feedbackTitle,
+        message: feedbackDesc,
+        loanId: appId,
+        loan: created,
       });
-      toast.success(t('submittedTitle', { id: created.id }), t('submittedDesc'));
+      toast.success(feedbackTitle, feedbackDesc);
 
       try {
         await onSubmitted(created);
@@ -373,8 +448,6 @@ export function RequestQardHasanLoanForm({
         console.error('Loan created but dashboard refresh failed:', refreshErr);
       }
 
-      // In the header modal variant, close the parent after a successful placement
-      // so the member lands on the refreshed Qard Hasan list while the toast remains visible.
       if (variant === 'modal' && onClose) {
         window.setTimeout(() => onClose(), 220);
       }
@@ -476,15 +549,51 @@ export function RequestQardHasanLoanForm({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             role="status"
-            className="p-3.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs text-emerald-900 dark:text-emerald-200 space-y-1"
+            className="p-3.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs text-emerald-900 dark:text-emerald-200 space-y-2"
           >
             <div className="font-semibold flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
               <span>{feedback.title}</span>
             </div>
             <p className="text-emerald-800 dark:text-emerald-300 leading-relaxed">{feedback.message}</p>
-            <p className="font-mono text-xs text-emerald-700 dark:text-emerald-400">
-              {t('applicationIdPrefix', { id: feedback.loanId })}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <p className="font-mono text-xs text-emerald-700 dark:text-emerald-400">
+                {t('applicationIdPrefix', { id: feedback.loanId })}
+              </p>
+              {feedback.loan?.signedApplicationJson && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadLoanSignedJson(feedback.loan!, feedback.loan!.signedApplicationJson!)
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <FileJson className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t('downloadSignedJson')}</span>
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+
+        {resubmitLoan?.shuraDeclineSummary && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            role="alert"
+            className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/80 dark:bg-rose-950/30 text-xs text-rose-900 dark:text-rose-200 space-y-1"
+          >
+            <div className="font-semibold flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
+              <span>
+                {t('returnedByShuraTitle', {
+                  name: resubmitLoan.shuraDeclineSummary.declinedByName,
+                })}
+              </span>
+            </div>
+            <p className="text-rose-800 dark:text-rose-300 leading-relaxed">
+              “{resubmitLoan.shuraDeclineSummary.reason}”
             </p>
           </motion.div>
         )}
@@ -916,6 +1025,26 @@ export function RequestQardHasanLoanForm({
           </div>
         )}
 
+        {resubmitLoan && (
+          <div>
+            <label
+              htmlFor={`qard-resubmit-note-${variant}`}
+              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
+            >
+              {t('resubmissionNoteLabel')}
+            </label>
+            <input
+              id={`qard-resubmit-note-${variant}`}
+              type="text"
+              disabled={fieldsLocked}
+              value={resubmissionNote}
+              onChange={(e) => setResubmissionNote(e.target.value)}
+              placeholder={t('resubmissionNotePlaceholder')}
+              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 disabled:opacity-50"
+            />
+          </div>
+        )}
+
         <label
           className={`flex items-start gap-2.5 p-3 rounded-xl border transition-colors cursor-pointer ${
             termsHighlight && !agreedToTerms
@@ -937,6 +1066,80 @@ export function RequestQardHasanLoanForm({
             {t('termsCheckbox', { months: parsedMonths })}
           </span>
         </label>
+
+        {/* Member PIN or Password Digital Signature Verification */}
+        <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-300">
+              <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('signatureVerifyTitle')}</span>
+            </span>
+            <div className="inline-flex rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-0.5">
+              <button
+                type="button"
+                disabled={fieldsLocked}
+                onClick={() => {
+                  setAuthMethod('password');
+                  setAuthSecret('');
+                }}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors ${
+                  authMethod === 'password'
+                    ? 'bg-emerald-700 text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                }`}
+              >
+                {t('usePassword')}
+              </button>
+              <button
+                type="button"
+                disabled={fieldsLocked}
+                onClick={() => {
+                  setAuthMethod('pin');
+                  setAuthSecret('');
+                }}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors ${
+                  authMethod === 'pin'
+                    ? 'bg-emerald-700 text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                }`}
+              >
+                {t('usePin')}
+              </button>
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400">
+            {t('signatureVerifyHint')}
+          </p>
+          <div className="relative">
+            <input
+              id={`qard-auth-secret-${variant}`}
+              type={showAuthSecret ? 'text' : 'password'}
+              inputMode={authMethod === 'pin' ? 'numeric' : 'text'}
+              maxLength={authMethod === 'pin' ? 4 : 128}
+              autoComplete="current-password"
+              required
+              disabled={fieldsLocked}
+              value={authSecret}
+              onChange={(e) =>
+                setAuthSecret(
+                  authMethod === 'pin'
+                    ? e.target.value.replace(/\D/g, '').slice(0, 4)
+                    : e.target.value
+                )
+              }
+              placeholder={authMethod === 'pin' ? '•••• (4-digit PIN)' : t('passwordPlaceholder')}
+              className="w-full pl-3 pr-10 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 disabled:opacity-50"
+            />
+            <button
+              type="button"
+              onClick={() => setShowAuthSecret((v) => !v)}
+              aria-label={showAuthSecret ? t('hideSecret') : t('showSecret')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer p-1"
+            >
+              {showAuthSecret ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
 
         <div className="flex items-center gap-2.5">
           {variant === 'modal' && onClose && (
@@ -961,7 +1164,9 @@ export function RequestQardHasanLoanForm({
                   ? t('encryptingSubmitting')
                   : eligibilityChecking && !eligibility
                     ? t('checkingEligibility')
-                    : t('submitBtn')}
+                    : resubmitLoan
+                      ? t('resubmitBtn')
+                      : t('submitBtn')}
             </span>
           </button>
         </div>

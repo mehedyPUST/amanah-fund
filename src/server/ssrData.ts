@@ -149,7 +149,7 @@ export function buildDashboardBundleFromState(
       contributions: contributionsList.map((c) => hydrateContributionForViewer(c, viewer)),
     },
     loans: {
-      loans: state.loans.map((l) => hydrateLoanForViewer(l, viewer)),
+      loans: state.loans.map((l) => hydrateLoanForViewer(l, viewer, state)),
     },
     halalProjects: {
       projects: state.halalProjects.map((p) => hydrateHalalProjectForViewer(p, viewer)),

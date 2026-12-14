@@ -478,6 +478,7 @@ export interface EligibilityCheck {
   noOverdueInstallments: boolean;
   overdueCount?: number;
   activeLoanId?: string;
+  returnedLoanId?: string;
   loansUsedThisYear: number;
   maxLoansPerYear: number;
   quotaAvailable: boolean;
@@ -489,8 +490,97 @@ export interface EligibilityCheck {
   reasons: string[];
 }
 
+export interface LoanApplicantSignature {
+  signedById: string;
+  signedByName: string;
+  signedByCode: string;
+  authMethod: 'pin' | 'password';
+  signedAt: string;
+  statement: string;
+  signatureHash: string;
+  signatureImageUrl?: string;
+}
+
+export interface ShuraCommitteeReviewEntry {
+  memberId: string;
+  memberName: string;
+  memberCode: string;
+  photoUrl?: string;
+  decision: 'approve' | 'decline';
+  reason?: string;
+  reviewedAt: string;
+  round: number;
+  signatureHash: string;
+}
+
+export interface ShuraDeclineSummary {
+  round: number;
+  declinedById: string;
+  declinedByName: string;
+  declinedByCode: string;
+  reason: string;
+  declinedAt: string;
+}
+
+export interface AccountsDisbursementRecord {
+  disbursedById: string;
+  disbursedByName: string;
+  disbursedByCode?: string;
+  disbursedByRole?: UserRole;
+  disbursedAt: string;
+  channel: 'bank' | 'mfs';
+  provider: string;
+  transactionNumber: string;
+  receiptPhotoUrl?: string;
+  notes?: string;
+  signatureHash: string;
+}
+
+export interface SignedLoanApplicationDocument {
+  schemaVersion: '1.0';
+  applicationId: string;
+  loanId: string;
+  generatedAt: string;
+  status: LoanRequest['status'];
+  applicant: {
+    userId: string;
+    name: string;
+    memberCode: string;
+    email?: string;
+    mobile?: string;
+    signatureUrl?: string;
+  };
+  request: {
+    amount: number;
+    currency: FundConfig['currency'];
+    installmentMonths: number;
+    monthlyInstallment: number;
+    purpose: string;
+    emergencyContext?: string;
+    channel?: 'bank' | 'mfs';
+    provider?: string;
+    disbursementAccountMasked?: string;
+    firstInstallmentDueDate?: string;
+    requestedAt: string;
+  };
+  eligibilitySnapshot: {
+    memberTotalSavings: number;
+    savingsCapPct: number;
+    effectiveMaxLoanAmount: number;
+    capRule: string;
+    noActiveLoan: boolean;
+    eligible: boolean;
+  };
+  applicantSignature: LoanApplicantSignature;
+  shuraReviews: ShuraCommitteeReviewEntry[];
+  shuraRequiredSignatures: number;
+  accountsDisbursement?: AccountsDisbursementRecord;
+  documentSha256: string;
+}
+
 export interface LoanRequest {
   id: string;
+  applicationId?: string;
   borrowerId: string;
   borrowerName: string;
   borrowerCode: string;
@@ -503,6 +593,8 @@ export interface LoanRequest {
   status:
     | 'pending_guarantor'
     | 'pending_manager_review'
+    | 'pending_shura_review'
+    | 'shura_declined'
     | 'pending_vote'
     | 'approved_pending_disbursement'
     | 'active'
@@ -511,6 +603,16 @@ export interface LoanRequest {
   guarantors?: LoanGuarantor[];
   rescheduleRequest?: LoanRescheduleRequest;
   eligibilitySnapshot: EligibilityCheck;
+  applicantSignature?: LoanApplicantSignature;
+  shuraReviewRound?: number;
+  shuraRequiredSignatures?: number;
+  shuraAssignedMembers?: Array<{ memberId: string; memberName: string; memberCode: string }>;
+  shuraReviews?: ShuraCommitteeReviewEntry[];
+  shuraReviewHistory?: ShuraCommitteeReviewEntry[];
+  shuraDeclineSummary?: ShuraDeclineSummary;
+  shuraCompletedAt?: string;
+  accountsDisbursement?: AccountsDisbursementRecord;
+  signedApplicationJson?: SignedLoanApplicationDocument;
   votes: LoanVote[];
   requiredApprovals: number;
   totalEligibleVoters: number;
@@ -734,6 +836,11 @@ export type NotificationType =
   | 'contribution_rejected'
   | 'loan_vote_requested'
   | 'loan_guarantor_requested'
+  | 'loan_shura_review_requested'
+  | 'loan_shura_declined'
+  | 'loan_shura_all_signed'
+  | 'loan_accounts_handover'
+  | 'loan_disbursed_active'
   | 'loan_approved_confirmation'
   | 'loan_rejected_notice'
   | 'loan_repayment_notice'
@@ -882,6 +989,7 @@ export interface DashboardOverview {
     pendingContributionsAmount: number;
     pendingContributionsCount: number;
     pendingLoansReviewCount: number;
+    pendingShuraReviewCount: number;
     pendingVotesCount: number;
     pendingDisbursementsCount: number;
     pendingRepaymentsCount: number;
@@ -937,6 +1045,11 @@ export interface DashboardOverview {
     nextOverallDeadline: string;
     totalProfitDistributed: number;
     eligibility: EligibilityCheck;
+    isShuraMember?: boolean;
+    isAccountsMember?: boolean;
+    isBankHolderMember?: boolean;
+    pendingMyShuraSignatureCount?: number;
+    pendingAccountsDisbursementCount?: number;
   };
   monthlySeries: MonthlyCashflowPoint[];
   leaderboard: LeaderboardEntry[];

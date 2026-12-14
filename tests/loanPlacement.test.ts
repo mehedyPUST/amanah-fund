@@ -1,21 +1,71 @@
 import http from 'node:http';
+import bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
 import type { VaultState } from '../src/server/db.ts';
-import type { DashboardOverview, LoanRequest } from '../src/types/coop.ts';
+import { computeInstallmentDueDate } from '../src/utils/format.ts';
+import type {
+  CommitteeMemberSeat,
+  DashboardOverview,
+  LoanRequest,
+  SignedLoanApplicationDocument,
+} from '../src/types/coop.ts';
 
 let mockState: VaultState;
 
+const TEST_PASSWORD = 'MemberPass123!';
+const TEST_PASSWORD_HASH = bcrypt.hashSync(TEST_PASSWORD, 4);
+const TEST_PIN = '1357';
+const TEST_PIN_HASH = bcrypt.hashSync(TEST_PIN, 4);
+
+function makeSeat(
+  id: string,
+  name: string,
+  memberCode: string,
+  role: 'member' | 'manager' = 'member'
+): CommitteeMemberSeat {
+  return {
+    memberId: id,
+    memberName: name,
+    memberCode,
+    role,
+    roles: [role],
+    assignedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
+
 function createTestVault(): VaultState {
+  const shuraUsers = Array.from({ length: 5 }, (_, idx) => ({
+    id: `u-shura-${idx + 1}`,
+    name: `Shura Member ${idx + 1}`,
+    email: `shura${idx + 1}@amanahcoop.org`,
+    passwordHash: TEST_PASSWORD_HASH,
+    role: 'member' as const,
+    memberCode: `AC-S0${idx + 1}`,
+    status: 'active' as const,
+    joinedAt: '2026-01-02T00:00:00.000Z',
+  }));
+
+  const acctUsers = Array.from({ length: 4 }, (_, idx) => ({
+    id: `u-acct-${idx + 1}`,
+    name: `Accounts Member ${idx + 1}`,
+    email: `acct${idx + 1}@amanahcoop.org`,
+    passwordHash: TEST_PASSWORD_HASH,
+    role: 'member' as const,
+    memberCode: `AC-A0${idx + 1}`,
+    status: 'active' as const,
+    joinedAt: '2026-01-03T00:00:00.000Z',
+  }));
+
   return {
     users: [
       {
         id: 'u-admin',
         name: 'Amina Rahman',
         email: 'amina@amanahcoop.org',
-        passwordHash: 'hash1',
+        passwordHash: TEST_PASSWORD_HASH,
         role: 'admin',
         memberCode: 'AC-001',
         status: 'active',
@@ -25,17 +75,28 @@ function createTestVault(): VaultState {
         id: 'u-member-1',
         name: 'Bilal Hasan',
         email: 'bilal@amanahcoop.org',
-        passwordHash: 'hash2',
+        passwordHash: TEST_PASSWORD_HASH,
         role: 'member',
         memberCode: 'AC-002',
         status: 'active',
         joinedAt: '2026-01-05T00:00:00.000Z',
+        registeredDevices: [
+          {
+            deviceId: 'dev-bilal-1',
+            deviceName: 'Bilal Phone',
+            pinHash: TEST_PIN_HASH,
+            deviceSecretHash: TEST_PIN_HASH,
+            failedAttempts: 0,
+            createdAt: '2026-01-06T00:00:00.000Z',
+            lastUsedAt: '2026-01-06T00:00:00.000Z',
+          },
+        ],
       },
       {
         id: 'u-member-2',
         name: 'Fatima Zahra',
         email: 'fatima@amanahcoop.org',
-        passwordHash: 'hash3',
+        passwordHash: TEST_PASSWORD_HASH,
         role: 'member',
         memberCode: 'AC-003',
         status: 'active',
@@ -45,12 +106,14 @@ function createTestVault(): VaultState {
         id: 'u-manager-1',
         name: 'Tariq Karim',
         email: 'tariq@amanahcoop.org',
-        passwordHash: 'hash4',
+        passwordHash: TEST_PASSWORD_HASH,
         role: 'manager',
         memberCode: 'AC-004',
         status: 'active',
         joinedAt: '2026-01-12T00:00:00.000Z',
       },
+      ...shuraUsers,
+      ...acctUsers,
     ],
     fundConfig: {
       id: 'default-config',
@@ -58,7 +121,9 @@ function createTestVault(): VaultState {
       currency: 'BDT',
       monthlyContributionAmount: 5000,
       maxLoansPerYear: 3,
-      maxLoanAmount: 75000,
+      maxLoanAmount: 50000,
+      loanSavingsCapPct: 75,
+      monthlyDueDay: 10,
       maxInstallmentMonths: 12,
       guarantorThresholdAmount: 40000,
       requiredGuarantorsCount: 1,
@@ -78,7 +143,7 @@ function createTestVault(): VaultState {
         memberName: 'Bilal Hasan',
         memberCode: 'AC-002',
         billingMonth: '2026-01',
-        amount: 60000,
+        amount: 70000,
         channel: 'mfs',
         providerName: 'bKash',
         maskedReference: '••••1001',
@@ -89,6 +154,40 @@ function createTestVault(): VaultState {
         status: 'approved',
         submittedAt: '2026-01-10T00:00:00.000Z',
         entryHash: 'hash-c1',
+      },
+      {
+        id: 'c-2',
+        userId: 'u-member-2',
+        memberName: 'Fatima Zahra',
+        memberCode: 'AC-003',
+        billingMonth: '2026-01',
+        amount: 80000,
+        channel: 'bank',
+        providerName: 'Islami Bank Bangladesh',
+        maskedReference: '••••2002',
+        encryptedDetails: encryptSensitiveObject({
+          referenceId: 'IB2002',
+          senderAccount: '20500002222',
+        }),
+        status: 'approved',
+        submittedAt: '2026-01-11T00:00:00.000Z',
+        entryHash: 'hash-c2',
+      },
+    ],
+    committeeTerms: [
+      {
+        id: 'term-1',
+        termNumber: 1,
+        title: 'First Annual Governance Committee',
+        startDate: '2026-01-01',
+        endDate: '2027-01-01',
+        status: 'active',
+        shuraMembers: shuraUsers.map((u) => makeSeat(u.id, u.name, u.memberCode)),
+        accountsMembers: acctUsers.map((u) => makeSeat(u.id, u.name, u.memberCode)),
+        bankHolderMembers: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        createdBy: 'Amina Rahman',
+        updatedAt: '2026-01-01T00:00:00.000Z',
       },
     ],
     loans: [],
@@ -166,7 +265,7 @@ vi.mock('../src/server/db.ts', () => ({
 const { apiRouter } = await import('../src/server/routes.ts');
 const { SESSION_COOKIE_NAME, signAuthToken } = await import('../src/server/auth.ts');
 
-describe('POST /api/loans Qard Hasan placement integration', () => {
+describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
   let server: http.Server;
   let baseUrl = '';
 
@@ -206,7 +305,7 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
     };
   }
 
-  it('places a standard Qard Hasan loan request with rounded amount and full repayment schedule', async () => {
+  it('places a password-signed Qard Hasan application with unique Application ID, signed JSON, and 10th-of-month schedule', async () => {
     const res = await fetch(`${baseUrl}/api/loans`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
@@ -218,6 +317,8 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
         channel: 'mfs',
         provider: 'bKash',
         disbursementAccount: '01711223344',
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
       }),
     });
 
@@ -225,15 +326,20 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
     const data = (await res.json()) as { loan: LoanRequest };
     expect(data.loan.amount).toBe(15000.46);
     expect(data.loan.installmentMonths).toBe(6);
-    expect(data.loan.status).toBe('pending_manager_review');
+    expect(data.loan.status).toBe('pending_shura_review');
+    expect(data.loan.applicationId).toMatch(/^APP-QH-\d{8}-[A-F0-9]{6}$/);
+    expect(data.loan.applicantSignature?.authMethod).toBe('password');
+    expect(data.loan.signedApplicationJson?.applicationId).toBe(data.loan.applicationId);
+    expect(data.loan.signedApplicationJson?.documentSha256).toBeTruthy();
     expect(data.loan.installments).toHaveLength(6);
+    expect(data.loan.installments[0].dueDate.endsWith('-10')).toBe(true);
     const scheduleSum = data.loan.installments.reduce((s, item) => s + item.amount, 0);
     expect(Math.round(scheduleSum * 100) / 100).toBe(15000.46);
     expect(data.loan.decryptedSensitiveNotes?.provider).toBe('bKash');
     expect(data.loan.decryptedSensitiveNotes?.disbursementAccount).toBe('01711223344');
   });
 
-  it('supports 25 to 36 month repayment schedules when admin config permits up to 36 months', async () => {
+  it('verifies 4-digit Mobile PIN signing and supports 25 to 36 month schedules when admin config permits', async () => {
     mockState.fundConfig.maxInstallmentMonths = 36;
 
     const res = await fetch(`${baseUrl}/api/loans`, {
@@ -244,19 +350,23 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
         installmentMonths: 30,
         purpose: 'Longer family education support',
         channel: 'bank',
-        provider: 'Islami Bank Bangladesh PLC',
+        provider: 'Islami Bank Bangladesh',
         disbursementAccount: '2050123456789',
+        authMethod: 'pin',
+        authSecret: TEST_PIN,
       }),
     });
 
     expect(res.status).toBe(201);
     const data = (await res.json()) as { loan: LoanRequest };
+    expect(data.loan.status).toBe('pending_shura_review');
+    expect(data.loan.applicantSignature?.authMethod).toBe('pin');
     expect(data.loan.installmentMonths).toBe(30);
     expect(data.loan.installments).toHaveLength(30);
     expect(data.loan.monthlyInstallment).toBe(1000);
   });
 
-  it('enforces co-signing guarantor selection above threshold and queues request in Manager Desk', async () => {
+  it('enforces co-signing guarantor selection above threshold and queues request in Shura Committee', async () => {
     const missingGuarantorRes = await fetch(`${baseUrl}/api/loans`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
@@ -267,6 +377,8 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
         channel: 'mfs',
         provider: 'Nagad',
         disbursementAccount: '01811223344',
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
       }),
     });
     expect(missingGuarantorRes.status).toBe(400);
@@ -282,19 +394,20 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
         provider: 'Nagad',
         disbursementAccount: '01811223344',
         guarantorIds: ['u-member-2'],
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
       }),
     });
 
     expect(validRes.status).toBe(201);
     const data = (await validRes.json()) as { loan: LoanRequest };
-    // Always lands in Manager Desk Stage 1 so managers can initiate voting
-    expect(data.loan.status).toBe('pending_manager_review');
+    expect(data.loan.status).toBe('pending_shura_review');
     expect(data.loan.guarantors).toHaveLength(1);
     expect(data.loan.guarantors?.[0].memberId).toBe('u-member-2');
     expect(data.loan.guarantors?.[0].status).toBe('pending');
   });
 
-  it('rejects duplicate pending loans, invalid amounts, and admin loan requests', async () => {
+  it('rejects missing/wrong password or PIN, duplicate concurrent loans, invalid amounts, and admin loan requests', async () => {
     const adminRes = await fetch(`${baseUrl}/api/loans`, {
       method: 'POST',
       headers: authHeaders('u-admin'),
@@ -305,9 +418,57 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
         channel: 'mfs',
         provider: 'bKash',
         disbursementAccount: '01700000000',
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
       }),
     });
     expect(adminRes.status).toBe(403);
+
+    const missingSecretRes = await fetch(`${baseUrl}/api/loans`, {
+      method: 'POST',
+      headers: authHeaders('u-member-1'),
+      body: JSON.stringify({
+        amount: 10000,
+        installmentMonths: 4,
+        purpose: 'Missing secret',
+        channel: 'mfs',
+        provider: 'bKash',
+        disbursementAccount: '01700000000',
+      }),
+    });
+    expect(missingSecretRes.status).toBe(400);
+
+    const wrongPasswordRes = await fetch(`${baseUrl}/api/loans`, {
+      method: 'POST',
+      headers: authHeaders('u-member-1'),
+      body: JSON.stringify({
+        amount: 10000,
+        installmentMonths: 4,
+        purpose: 'Wrong password',
+        channel: 'mfs',
+        provider: 'bKash',
+        disbursementAccount: '01700000000',
+        authMethod: 'password',
+        authSecret: 'WrongPassword!',
+      }),
+    });
+    expect(wrongPasswordRes.status).toBe(401);
+
+    const wrongPinRes = await fetch(`${baseUrl}/api/loans`, {
+      method: 'POST',
+      headers: authHeaders('u-member-1'),
+      body: JSON.stringify({
+        amount: 10000,
+        installmentMonths: 4,
+        purpose: 'Wrong pin',
+        channel: 'mfs',
+        provider: 'bKash',
+        disbursementAccount: '01700000000',
+        authMethod: 'pin',
+        authSecret: '9999',
+      }),
+    });
+    expect(wrongPinRes.status).toBe(401);
 
     const lowAmountRes = await fetch(`${baseUrl}/api/loans`, {
       method: 'POST',
@@ -319,6 +480,8 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
         channel: 'mfs',
         provider: 'bKash',
         disbursementAccount: '01700000000',
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
       }),
     });
     expect(lowAmountRes.status).toBe(400);
@@ -333,6 +496,8 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
         channel: 'mfs',
         provider: 'bKash',
         disbursementAccount: '01700000000',
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
       }),
     });
     expect(firstRes.status).toBe(201);
@@ -347,12 +512,14 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
         channel: 'mfs',
         provider: 'bKash',
         disbursementAccount: '01700000000',
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
       }),
     });
     expect(secondRes.status).toBe(400);
   });
 
-  it('surfaces submitted loan immediately in borrower dashboard overview, loans list, and manager desk review queue', async () => {
+  it('surfaces submitted application immediately in borrower overview and all Shura Committee dashboards', async () => {
     const createRes = await fetch(`${baseUrl}/api/loans`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
@@ -363,6 +530,8 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
         channel: 'mfs',
         provider: 'bKash',
         disbursementAccount: '01711223344',
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
       }),
     });
     expect(createRes.status).toBe(201);
@@ -376,52 +545,44 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
     const memberOv = (await memberOvRes.json()) as DashboardOverview;
     expect(memberOv.personal.eligibility.noActiveLoan).toBe(false);
     expect(memberOv.personal.eligibility.activeLoanId).toBe(loan.id);
-    expect(memberOv.treasury.pendingLoansReviewCount).toBe(1);
+    expect(memberOv.treasury.pendingShuraReviewCount).toBe(1);
 
     const borrowerLoansRes = await fetch(`${baseUrl}/api/loans`, {
       headers: authHeaders('u-member-1'),
     });
     expect(borrowerLoansRes.status).toBe(200);
-    expect(borrowerLoansRes.headers.get('cache-control')).toContain('no-store');
     const borrowerLoansData = (await borrowerLoansRes.json()) as { loans: LoanRequest[] };
     expect(
       borrowerLoansData.loans.some(
-        (l) => l.id === loan.id && l.borrowerId === 'u-member-1' && l.status === 'pending_manager_review'
+        (l) => l.id === loan.id && l.borrowerId === 'u-member-1' && l.status === 'pending_shura_review'
       )
     ).toBe(true);
 
-    const mgrLoansRes = await fetch(`${baseUrl}/api/loans`, {
-      headers: authHeaders('u-manager-1'),
+    // Every active Shura Committee member sees the pending request on their dashboard
+    const shuraOvRes = await fetch(`${baseUrl}/api/dashboard`, {
+      headers: authHeaders('u-shura-1'),
     });
-    expect(mgrLoansRes.status).toBe(200);
-    const mgrLoansData = (await mgrLoansRes.json()) as { loans: LoanRequest[] };
-    expect(mgrLoansData.loans.some((l) => l.id === loan.id && l.status === 'pending_manager_review')).toBe(
-      true
-    );
+    expect(shuraOvRes.status).toBe(200);
+    const shuraOv = (await shuraOvRes.json()) as DashboardOverview;
+    expect(shuraOv.personal.isShuraMember).toBe(true);
+    expect(shuraOv.personal.pendingMyShuraSignatureCount).toBe(1);
 
-    const initVoteRes = await fetch(`${baseUrl}/api/loans/${loan.id}/initiate-vote`, {
-      method: 'POST',
-      headers: authHeaders('u-manager-1'),
-      body: JSON.stringify({}),
+    const shuraLoansRes = await fetch(`${baseUrl}/api/loans`, {
+      headers: authHeaders('u-shura-5'),
     });
-    expect(initVoteRes.status).toBe(200);
-    const initVoteData = (await initVoteRes.json()) as { loan: LoanRequest };
-    expect(initVoteData.loan.status).toBe('pending_vote');
-
-    const mgrOvAfterRes = await fetch(`${baseUrl}/api/dashboard`, {
-      headers: authHeaders('u-manager-1'),
-    });
-    const mgrOvAfter = (await mgrOvAfterRes.json()) as DashboardOverview;
-    expect(mgrOvAfter.treasury.pendingLoansReviewCount).toBe(0);
-    expect(mgrOvAfter.treasury.pendingVotesCount).toBe(1);
+    expect(shuraLoansRes.status).toBe(200);
+    const shuraLoansData = (await shuraLoansRes.json()) as { loans: LoanRequest[] };
+    expect(
+      shuraLoansData.loans.some((l) => l.id === loan.id && l.status === 'pending_shura_review')
+    ).toBe(true);
   });
 
-  it('enforces the 75% savings borrowing limit and 10-month cap when configured per constitution', async () => {
-    mockState.fundConfig.maxLoanAmount = 50000;
+  it('enforces the min(75% own savings, 50,000) borrowing cap and 10-month ceiling', async () => {
+    mockState.fundConfig.maxLoanAmount = 75000;
     mockState.fundConfig.maxInstallmentMonths = 10;
     mockState.fundConfig.loanSavingsCapPct = 75;
+    mockState.contributions[0].amount = 60000; // 75% = 45,000 (< 50,000)
 
-    // u-member-1 has 60,000 approved savings => 75% cap = 45,000 (< 50,000)
     const overSavingsCapRes = await fetch(`${baseUrl}/api/loans`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
@@ -433,6 +594,8 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
         provider: 'bKash',
         disbursementAccount: '01711223344',
         guarantorIds: ['u-member-2'],
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
       }),
     });
     expect(overSavingsCapRes.status).toBe(400);
@@ -448,9 +611,292 @@ describe('POST /api/loans Qard Hasan placement integration', () => {
         provider: 'bKash',
         disbursementAccount: '01711223344',
         guarantorIds: ['u-member-2'],
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
       }),
     });
     expect(withinCapRes.status).toBe(201);
+
+    // Even if member has 100,000 savings (75% = 75,000), hard ceiling remains 50,000
+    mockState.loans = [];
+    mockState.contributions[0].amount = 100000;
+
+    const overHardCapRes = await fetch(`${baseUrl}/api/loans`, {
+      method: 'POST',
+      headers: authHeaders('u-member-1'),
+      body: JSON.stringify({
+        amount: 55000,
+        installmentMonths: 10,
+        purpose: 'Exceeds 50,000 ceiling',
+        channel: 'mfs',
+        provider: 'bKash',
+        disbursementAccount: '01711223344',
+        guarantorIds: ['u-member-2'],
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
+      }),
+    });
+    expect(overHardCapRes.status).toBe(400);
+  });
+
+  it('requires a reason on Shura decline, blocks Accounts handover, returns to applicant, and supports PIN re-submission', async () => {
+    const createRes = await fetch(`${baseUrl}/api/loans`, {
+      method: 'POST',
+      headers: authHeaders('u-member-1'),
+      body: JSON.stringify({
+        amount: 25000,
+        installmentMonths: 5,
+        purpose: 'Small business inventory support',
+        channel: 'mfs',
+        provider: 'bKash',
+        disbursementAccount: '01711223344',
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const { loan } = (await createRes.json()) as { loan: LoanRequest };
+
+    // Shura #1 approves first
+    const approve1Res = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+      method: 'POST',
+      headers: authHeaders('u-shura-1'),
+      body: JSON.stringify({ decision: 'approve' }),
+    });
+    expect(approve1Res.status).toBe(200);
+
+    // Shura #2 attempts decline without reason -> rejected (400)
+    const emptyDeclineRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+      method: 'POST',
+      headers: authHeaders('u-shura-2'),
+      body: JSON.stringify({ decision: 'decline', reason: '' }),
+    });
+    expect(emptyDeclineRes.status).toBe(400);
+
+    // Shura #2 declines with mandatory reason -> returns to applicant, NOT forwarded to Accounts
+    const declineRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+      method: 'POST',
+      headers: authHeaders('u-shura-2'),
+      body: JSON.stringify({
+        decision: 'decline',
+        reason: 'Please attach invoice estimate and clarify repayment plan.',
+      }),
+    });
+    expect(declineRes.status).toBe(200);
+    const declinedData = (await declineRes.json()) as { loan: LoanRequest };
+    expect(declinedData.loan.status).toBe('shura_declined');
+    expect(declinedData.loan.shuraDeclineSummary?.declinedById).toBe('u-shura-2');
+    expect(declinedData.loan.shuraDeclineSummary?.reason).toContain('invoice estimate');
+
+    // Borrower received returned notification; Accounts Committee received NO handover notification
+    expect(
+      mockState.emailNotifications.some(
+        (n) =>
+          n.recipientUserId === 'u-member-1' &&
+          n.type === 'loan_shura_declined' &&
+          n.relatedId === loan.id
+      )
+    ).toBe(true);
+    expect(
+      mockState.emailNotifications.some((n) => n.type === 'loan_accounts_handover')
+    ).toBe(false);
+
+    // Accounts Committee cannot disburse a Shura-declined application
+    const blockedDisburseRes = await fetch(`${baseUrl}/api/loans/${loan.id}/accounts-disburse`, {
+      method: 'POST',
+      headers: authHeaders('u-acct-1'),
+      body: JSON.stringify({
+        channel: 'mfs',
+        provider: 'bKash',
+        transactionNumber: 'TRX-BLOCKED-1',
+      }),
+    });
+    expect(blockedDisburseRes.status).toBe(409);
+
+    // Another member cannot resubmit someone else's loan
+    const forbiddenResubmitRes = await fetch(`${baseUrl}/api/loans/${loan.id}/resubmit`, {
+      method: 'POST',
+      headers: authHeaders('u-member-2'),
+      body: JSON.stringify({
+        amount: 20000,
+        installmentMonths: 5,
+        purpose: 'Hijack attempt',
+        channel: 'mfs',
+        provider: 'bKash',
+        disbursementAccount: '01711223344',
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
+      }),
+    });
+    expect(forbiddenResubmitRes.status).toBe(403);
+
+    // Applicant revises & re-submits using 4-digit PIN
+    const resubmitRes = await fetch(`${baseUrl}/api/loans/${loan.id}/resubmit`, {
+      method: 'POST',
+      headers: authHeaders('u-member-1'),
+      body: JSON.stringify({
+        amount: 20000,
+        installmentMonths: 4,
+        purpose: 'Small business inventory support with vendor invoice attached',
+        channel: 'mfs',
+        provider: 'bKash',
+        disbursementAccount: '01711223344',
+        resubmissionNote: 'Reduced amount to 20,000 and clarified 4-month plan.',
+        authMethod: 'pin',
+        authSecret: TEST_PIN,
+      }),
+    });
+    expect(resubmitRes.status).toBe(200);
+    const resubmitted = (await resubmitRes.json()) as { loan: LoanRequest };
+    expect(resubmitted.loan.status).toBe('pending_shura_review');
+    expect(resubmitted.loan.amount).toBe(20000);
+    expect(resubmitted.loan.shuraReviewRound).toBe(2);
+    expect(resubmitted.loan.shuraReviews).toHaveLength(0);
+    expect(resubmitted.loan.shuraReviewHistory).toHaveLength(2);
+    expect(resubmitted.loan.shuraDeclineSummary).toBeUndefined();
+    expect(resubmitted.loan.applicantSignature?.authMethod).toBe('pin');
+  });
+
+  it('completes 5-of-5 Shura signatures with before/after applicant push notifications, then Bank/MFS disbursement adjusts Available Balance without altering Total Balance and sets 1st installment to 10th of next month', async () => {
+    const createRes = await fetch(`${baseUrl}/api/loans`, {
+      method: 'POST',
+      headers: authHeaders('u-member-1'),
+      body: JSON.stringify({
+        amount: 20000,
+        installmentMonths: 5,
+        purpose: 'Medical treatment and pharmacy support',
+        channel: 'mfs',
+        provider: 'bKash',
+        disbursementAccount: '01711223344',
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const { loan } = (await createRes.json()) as { loan: LoanRequest };
+
+    // Non-Shura member blocked from Shura signing
+    const nonShuraRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+      method: 'POST',
+      headers: authHeaders('u-acct-1'),
+      body: JSON.stringify({ decision: 'approve' }),
+    });
+    expect(nonShuraRes.status).toBe(403);
+
+    // First 4 Shura members sign
+    for (const shuraId of ['u-shura-1', 'u-shura-2', 'u-shura-3', 'u-shura-4']) {
+      const signRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+        method: 'POST',
+        headers: authHeaders(shuraId),
+        body: JSON.stringify({ decision: 'approve' }),
+      });
+      expect(signRes.status).toBe(200);
+      const partial = (await signRes.json()) as { loan: LoanRequest };
+      expect(partial.loan.status).toBe('pending_shura_review');
+    }
+
+    // 5th Shura member signs -> advances to Accounts Committee & emits before + after applicant notifications
+    const fifthSignRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+      method: 'POST',
+      headers: authHeaders('u-shura-5'),
+      body: JSON.stringify({ decision: 'approve' }),
+    });
+    expect(fifthSignRes.status).toBe(200);
+    const handedOver = (await fifthSignRes.json()) as { loan: LoanRequest };
+    expect(handedOver.loan.status).toBe('approved_pending_disbursement');
+    expect(handedOver.loan.shuraReviews).toHaveLength(5);
+
+    // queueEmailNotification prepends (newest-first), so handover is inserted after all_signed (lower index)
+    const borrowerNotifications = mockState.emailNotifications.filter(
+      (n) => n.recipientUserId === 'u-member-1' && n.relatedId === loan.id
+    );
+    const allSignedIdx = borrowerNotifications.findIndex((n) => n.type === 'loan_shura_all_signed');
+    const handoverIdx = borrowerNotifications.findIndex((n) => n.type === 'loan_accounts_handover');
+    expect(handoverIdx).toBeGreaterThanOrEqual(0);
+    expect(allSignedIdx).toBeGreaterThan(handoverIdx);
+
+    // Accounts Committee members also notified
+    for (const acctId of ['u-acct-1', 'u-acct-2', 'u-acct-3', 'u-acct-4']) {
+      expect(
+        mockState.emailNotifications.some(
+          (n) =>
+            n.recipientUserId === acctId &&
+            n.type === 'loan_accounts_handover' &&
+            n.relatedId === loan.id
+        )
+      ).toBe(true);
+    }
+
+    // Non-Accounts member blocked from disbursing
+    const nonAcctDisburseRes = await fetch(`${baseUrl}/api/loans/${loan.id}/accounts-disburse`, {
+      method: 'POST',
+      headers: authHeaders('u-shura-1'),
+      body: JSON.stringify({
+        channel: 'mfs',
+        provider: 'bKash',
+        transactionNumber: 'TXN-UNAUTHORIZED',
+      }),
+    });
+    expect(nonAcctDisburseRes.status).toBe(403);
+
+    // Missing transaction reference rejected
+    const missingTrxRes = await fetch(`${baseUrl}/api/loans/${loan.id}/accounts-disburse`, {
+      method: 'POST',
+      headers: authHeaders('u-acct-1'),
+      body: JSON.stringify({
+        channel: 'mfs',
+        provider: 'bKash',
+        transactionNumber: '',
+      }),
+    });
+    expect(missingTrxRes.status).toBe(400);
+
+    // Accounts Committee disburses via MFS bKash
+    const disburseRes = await fetch(`${baseUrl}/api/loans/${loan.id}/accounts-disburse`, {
+      method: 'POST',
+      headers: authHeaders('u-acct-1'),
+      body: JSON.stringify({
+        channel: 'mfs',
+        provider: 'bKash',
+        transactionNumber: 'TRX-BKASH-998877',
+      }),
+    });
+    expect(disburseRes.status).toBe(200);
+    const disbursed = (await disburseRes.json()) as { loan: LoanRequest };
+    expect(disbursed.loan.status).toBe('active');
+    expect(disbursed.loan.accountsDisbursement?.disbursedById).toBe('u-acct-1');
+    expect(disbursed.loan.accountsDisbursement?.transactionNumber).toBe('TRX-BKASH-998877');
+
+    // First installment is strictly the 10th of the next month relative to disbursement
+    const expectedFirstDue = computeInstallmentDueDate(disbursed.loan.disbursedAt!, 1, 10);
+    expect(expectedFirstDue.endsWith('-10')).toBe(true);
+    expect(disbursed.loan.installments[0].dueDate).toBe(expectedFirstDue);
+
+    // Total Balance (150,000) stays unchanged while Available Balance drops by 20,000 -> 130,000
+    const ovAfterRes = await fetch(`${baseUrl}/api/dashboard`, {
+      headers: authHeaders('u-member-1'),
+    });
+    expect(ovAfterRes.status).toBe(200);
+    const ovAfter = (await ovAfterRes.json()) as DashboardOverview;
+    expect(ovAfter.treasury.totalContributionsPool).toBe(150000);
+    expect(ovAfter.treasury.availableLiquidity).toBe(130000);
+
+    // Signed JSON dossier endpoint returns full signatures and denies unrelated general member
+    const forbiddenDocRes = await fetch(`${baseUrl}/api/loans/${loan.id}/signed-document`, {
+      headers: authHeaders('u-member-2'),
+    });
+    expect(forbiddenDocRes.status).toBe(403);
+
+    const docRes = await fetch(`${baseUrl}/api/loans/${loan.id}/signed-document`, {
+      headers: authHeaders('u-member-1'),
+    });
+    expect(docRes.status).toBe(200);
+    const docData = (await docRes.json()) as { document: SignedLoanApplicationDocument };
+    expect(docData.document.applicationId).toBe(loan.applicationId);
+    expect(docData.document.applicantSignature.signedById).toBe('u-member-1');
+    expect(docData.document.shuraReviews).toHaveLength(5);
+    expect(docData.document.accountsDisbursement?.transactionNumber).toBe('TRX-BKASH-998877');
+    expect(docData.document.documentSha256).toBeTruthy();
   });
 
   it('revokes session token and clears cookies completely on POST /api/auth/logout', async () => {

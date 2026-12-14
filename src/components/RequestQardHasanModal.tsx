@@ -19,6 +19,7 @@ interface RequestQardHasanModalProps {
   eligibility: EligibilityCheck | null;
   config: FundConfig | null;
   availableLiquidity: number;
+  resubmitLoan?: LoanRequest | null;
   onSubmitted: (loan: LoanRequest) => Promise<void> | void;
 }
 
@@ -29,12 +30,13 @@ export function RequestQardHasanModal({
   eligibility: eligibilityProp,
   config,
   availableLiquidity,
+  resubmitLoan = null,
   onSubmitted,
 }: RequestQardHasanModalProps) {
   const t = useTranslations('Loans.modal');
   const tf = useTranslations('Loans.form');
   const ccy = config?.currency || 'BDT';
-  const maxLoanAmount = config?.maxLoanAmount || 50000;
+  const maxLoanAmount = Math.min(config?.maxLoanAmount || 50000, 50000);
   const maxInstallmentMonths = config?.maxInstallmentMonths || 10;
 
   const [mounted, setMounted] = useState(false);
@@ -227,6 +229,7 @@ export function RequestQardHasanModal({
                 config={config}
                 availableLiquidity={availableLiquidity}
                 variant="modal"
+                resubmitLoan={resubmitLoan}
                 onClose={onClose}
                 onSubmitted={onSubmitted}
               />

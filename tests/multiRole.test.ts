@@ -149,6 +149,21 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     });
 
     const state = makeMinimalVault([pureAdmin, dualUser, regularMember]);
+    state.contributions.push({
+      id: 'c-dual-1',
+      userId: dualUser.id,
+      memberName: dualUser.name,
+      memberCode: dualUser.memberCode,
+      billingMonth: '2026-02',
+      amount: 50000,
+      channel: 'mfs',
+      providerName: 'bKash',
+      maskedReference: '••••1234',
+      encryptedDetails: { iv: 'iv', tag: 'tag', ciphertext: 'ct', keyVersion: 'v1' },
+      status: 'approved',
+      submittedAt: '2026-02-05T00:00:00.000Z',
+      entryHash: 'hash-dual-1',
+    });
     const refDate = new Date('2026-06-15T00:00:00.000Z');
 
     // Pure admin can never borrow

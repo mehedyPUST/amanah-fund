@@ -114,6 +114,8 @@ export function OverviewView({
           (l.borrowerId === user.id ||
             (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
           [
+            'pending_shura_review',
+            'shura_declined',
             'pending_guarantor',
             'pending_manager_review',
             'pending_vote',
@@ -181,7 +183,18 @@ export function OverviewView({
         let stageCaption = '';
         let barColor = 'bg-amber-500';
         const deskName = isAdmin ? tNav('governanceDesk') : tNav('managerDesk');
-        if (loan.status === 'pending_guarantor') {
+        if (loan.status === 'pending_shura_review') {
+          const signedCount = (loan.shuraReviews || []).filter((r) => r.decision === 'approve').length;
+          const requiredCount = loan.shuraRequiredSignatures || 5;
+          progressPct = Math.max(20, Math.min(75, 20 + Math.round((signedCount / requiredCount) * 55)));
+          stageCaption = tOv('stageShuraReview', { signed: signedCount, total: requiredCount });
+        } else if (loan.status === 'shura_declined') {
+          progressPct = 25;
+          barColor = 'bg-rose-500';
+          stageCaption = tOv('stageShuraReturned', {
+            reason: loan.shuraDeclineSummary?.reason || tOv('stageShuraReturnedFallback'),
+          });
+        } else if (loan.status === 'pending_guarantor') {
           progressPct = 15;
           const pendingNames = (loan.guarantors || [])
             .filter((g) => g.status === 'pending')
@@ -199,7 +212,7 @@ export function OverviewView({
           stageCaption = tOv('stageVotingOpen', { cast, total: loan.totalEligibleVoters });
         } else if (loan.status === 'approved_pending_disbursement') {
           progressPct = 85;
-          stageCaption = tOv('stageAwaitingDisbursement', { desk: deskName });
+          stageCaption = tOv('stageAwaitingAccountsDisbursement');
           barColor = 'bg-teal-600 dark:bg-teal-500';
         } else if (loan.status === 'active') {
           progressPct =
@@ -288,6 +301,53 @@ export function OverviewView({
           </section>
         );
       })()}
+
+      {/* Shura Committee & Accounts Committee Pending Review Alerts */}
+      {!isAdmin && personal.isShuraMember && (personal.pendingMyShuraSignatureCount || 0) > 0 && (
+        <section className="bg-amber-50/75 dark:bg-amber-950/35 backdrop-blur-md border border-amber-200/80 dark:border-amber-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-0.5">
+              <div className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">
+                {tOv('shuraPendingActionTitle', { count: personal.pendingMyShuraSignatureCount || 0 })}
+              </div>
+              <p className="text-[13px] text-amber-800 dark:text-amber-300">
+                {tOv('shuraPendingActionDesc')}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('quard-hasan')}
+            className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
+          >
+            {t('alerts.openQardHasan')} →
+          </button>
+        </section>
+      )}
+
+      {!isAdmin && personal.isAccountsMember && (personal.pendingAccountsDisbursementCount || 0) > 0 && (
+        <section className="bg-teal-50/75 dark:bg-teal-950/35 backdrop-blur-md border border-teal-200/80 dark:border-teal-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-start gap-3">
+            <HandCoins className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-0.5">
+              <div className="text-[13px] font-semibold text-teal-900 dark:text-teal-200">
+                {tOv('accountsDisburseActionTitle', { count: personal.pendingAccountsDisbursementCount || 0 })}
+              </div>
+              <p className="text-[13px] text-teal-800 dark:text-teal-300">
+                {tOv('accountsDisburseActionDesc')}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('quard-hasan')}
+            className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
+          >
+            {t('alerts.openQardHasan')} →
+          </button>
+        </section>
+      )}
 
       {/* Guarantor Co-Sign Alert */}
       {myGuarantorRequests.length > 0 && (

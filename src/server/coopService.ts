@@ -57,6 +57,11 @@ import {
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
 import { getStorageEngine, type StoredUser, type VaultState } from './db.ts';
+import {
+  buildSignedLoanApplicationJson,
+  canUserViewLoanDossier,
+  getMemberCommitteeAccess,
+} from './loanWorkflowService.ts';
 
 export function queueEmailNotification(
   state: VaultState,
@@ -229,11 +234,13 @@ export function evaluateLoanEligibility(
     [
       'pending_guarantor',
       'pending_manager_review',
+      'pending_shura_review',
       'pending_vote',
       'approved_pending_disbursement',
       'active',
     ].includes(l.status)
   );
+  const returnedLoan = allUserLoans.find((l) => l.status === 'shura_declined');
   const noActiveLoan = !activeOrPendingLoan;
 
   const overdueCount = allUserLoans.reduce(
@@ -249,7 +256,11 @@ export function evaluateLoanEligibility(
   // Count non-rejected loans requested on or after projectStartDate in the current calendar year
   const loansUsedThisYear = projectUserLoans.filter((l) => {
     const reqYear = new Date(l.requestedAt).getUTCFullYear();
-    return reqYear === currentYear && l.status !== 'rejected';
+    return (
+      reqYear === currentYear &&
+      l.status !== 'rejected' &&
+      l.status !== 'shura_declined'
+    );
   }).length;
 
   const quotaAvailable = loansUsedThisYear < maxLoansPerYear;
@@ -267,15 +278,14 @@ export function evaluateLoanEligibility(
     )
     .reduce((sum, c) => sum + c.amount, 0);
 
-  const savingsCapPct = state.fundConfig.loanSavingsCapPct;
-  const savingsBasedCap =
-    typeof savingsCapPct === 'number' && savingsCapPct > 0
-      ? Math.floor((memberTotalSavings * savingsCapPct) / 100)
-      : state.fundConfig.maxLoanAmount;
-  const effectiveMaxLoanAmount = Math.max(
-    0,
-    Math.min(state.fundConfig.maxLoanAmount, savingsBasedCap)
-  );
+  const savingsCapPct =
+    typeof state.fundConfig.loanSavingsCapPct === 'number' && state.fundConfig.loanSavingsCapPct > 0
+      ? state.fundConfig.loanSavingsCapPct
+      : 75;
+  const configuredMax = state.fundConfig.maxLoanAmount > 0 ? state.fundConfig.maxLoanAmount : 50000;
+  const hardCap = Math.min(configuredMax, 50000);
+  const savingsBasedCap = Math.floor((memberTotalSavings * savingsCapPct) / 100);
+  const effectiveMaxLoanAmount = Math.max(0, Math.min(hardCap, savingsBasedCap));
 
   const monthsRemainingUntilMaturity =
     (maturity.getUTCFullYear() - now.getUTCFullYear()) * 12 +
@@ -290,7 +300,7 @@ export function evaluateLoanEligibility(
   const passingReasons: string[] = [];
   if (!noActiveLoan && activeOrPendingLoan) {
     blockingReasons.push(
-      `Existing loan (${activeOrPendingLoan.id}) is currently "${activeOrPendingLoan.status.replace(/_/g, ' ')}". Only one active or pending Qard Hasan loan is permitted at a time.`
+      `Existing loan (${activeOrPendingLoan.applicationId || activeOrPendingLoan.id}) is currently "${activeOrPendingLoan.status.replace(/_/g, ' ')}". Only one active or pending Qard Hasan loan is permitted at a time.`
     );
   } else {
     passingReasons.push('No active or pending Qard Hasan loan.');
@@ -322,27 +332,25 @@ export function evaluateLoanEligibility(
     passingReasons.push(`Qard Hasan lending window active until ${state.fundConfig.maturityDate}.`);
   }
 
-  if (typeof savingsCapPct === 'number' && savingsCapPct > 0) {
-    if (effectiveMaxLoanAmount < 100) {
-      blockingReasons.push(
-        `Approved savings (${memberTotalSavings}) yields ${savingsCapPct}% limit (${effectiveMaxLoanAmount}) below the minimum 100 loan threshold.`
-      );
-    } else {
-      passingReasons.push(
-        `Borrowing limit: up to ${effectiveMaxLoanAmount} (${savingsCapPct}% of approved savings or ${state.fundConfig.maxLoanAmount} cap, whichever is lower).`
-      );
-    }
+  if (effectiveMaxLoanAmount < 100) {
+    blockingReasons.push(
+      `Approved savings (${memberTotalSavings}) yields ${savingsCapPct}% limit (${effectiveMaxLoanAmount}) below the minimum 100 loan threshold.`
+    );
+  } else {
+    passingReasons.push(
+      `Borrowing limit: up to ${effectiveMaxLoanAmount} (${savingsCapPct}% of own savings or ${hardCap.toLocaleString('en-US')} cap, whichever is lower).`
+    );
   }
 
   const reasons = [...blockingReasons, ...passingReasons];
-  const savingsCapOk =
-    !(typeof savingsCapPct === 'number' && savingsCapPct > 0) || effectiveMaxLoanAmount >= 100;
+  const savingsCapOk = effectiveMaxLoanAmount >= 100;
 
   return {
     noActiveLoan,
     noOverdueInstallments,
     overdueCount,
     activeLoanId: activeOrPendingLoan?.id,
+    returnedLoanId: returnedLoan?.id,
     loansUsedThisYear,
     maxLoansPerYear,
     quotaAvailable,
@@ -440,6 +448,9 @@ export function buildDashboardOverview(
 
   const pendingLoansReviewCount = projectLoans.filter(
     (l) => l.status === 'pending_manager_review'
+  ).length;
+  const pendingShuraReviewCount = projectLoans.filter(
+    (l) => l.status === 'pending_shura_review'
   ).length;
   const pendingVotesCount = projectLoans.filter((l) => l.status === 'pending_vote').length;
   const pendingDisbursementsCount = projectLoans.filter(
@@ -814,6 +825,21 @@ export function buildDashboardOverview(
       return b.approvedMonthsCount - a.approvedMonthsCount;
     });
 
+  const committeeAccess = getMemberCommitteeAccess(state, currentUser.id);
+  const pendingMyShuraSignatureCount = committeeAccess.isShuraMember
+    ? projectLoans.filter(
+        (l) =>
+          l.status === 'pending_shura_review' &&
+          l.borrowerId !== currentUser.id &&
+          !(l.shuraReviews || []).some((r) => r.memberId === currentUser.id && r.decision === 'approve')
+      ).length
+    : 0;
+  const pendingAccountsDisbursementCount = committeeAccess.isAccountsMember
+    ? projectLoans.filter(
+        (l) => l.status === 'approved_pending_disbursement' && l.borrowerId !== currentUser.id
+      ).length
+    : 0;
+
   return {
     config: state.fundConfig,
     phase,
@@ -832,6 +858,7 @@ export function buildDashboardOverview(
       pendingContributionsAmount,
       pendingContributionsCount: pendingContributions.length,
       pendingLoansReviewCount,
+      pendingShuraReviewCount,
       pendingVotesCount,
       pendingDisbursementsCount,
       pendingRepaymentsCount,
@@ -876,6 +903,11 @@ export function buildDashboardOverview(
       nextOverallDeadline,
       totalProfitDistributed,
       eligibility: evaluateLoanEligibility(state, currentUser.id, now, currentUser.role),
+      isShuraMember: committeeAccess.isShuraMember,
+      isAccountsMember: committeeAccess.isAccountsMember,
+      isBankHolderMember: committeeAccess.isBankHolderMember,
+      pendingMyShuraSignatureCount,
+      pendingAccountsDisbursementCount,
     },
     monthlySeries,
     leaderboard,
@@ -903,9 +935,14 @@ export function hydrateContributionForViewer(
   }
 }
 
-export function hydrateLoanForViewer(loan: LoanRequest, viewer: PublicUser): LoanRequest {
-  const canDecryptSensitive =
-    viewer.role === 'admin' || viewer.role === 'manager' || viewer.id === loan.borrowerId;
+export function hydrateLoanForViewer(
+  loan: LoanRequest,
+  viewer: PublicUser,
+  state?: VaultState
+): LoanRequest {
+  const canDecryptSensitive = state
+    ? canUserViewLoanDossier(state, viewer, loan)
+    : viewer.role === 'admin' || viewer.role === 'manager' || viewer.id === loan.borrowerId;
 
   let decryptedSensitiveNotes: LoanSensitiveDetails | undefined;
   if (canDecryptSensitive) {
@@ -952,11 +989,23 @@ export function hydrateLoanForViewer(loan: LoanRequest, viewer: PublicUser): Loa
     (loan.voteResultRevealed !== false &&
       loan.status !== 'pending_vote' &&
       loan.status !== 'pending_manager_review' &&
+      loan.status !== 'pending_shura_review' &&
       loan.status !== 'pending_guarantor');
 
   // Before reveal: everyone sees only the number of ballots cast — not the tally.
   // After reveal (or admin audit): show approve/reject counts.
   const showTally = isAdmin || isRevealed;
+
+  const signedApplicationJson = canDecryptSensitive
+    ? loan.signedApplicationJson ||
+      (state
+        ? buildSignedLoanApplicationJson({
+            state,
+            loan,
+            sensitiveNotes: decryptedSensitiveNotes,
+          })
+        : undefined)
+    : undefined;
 
   return {
     ...loan,
@@ -972,6 +1021,7 @@ export function hydrateLoanForViewer(loan: LoanRequest, viewer: PublicUser): Loa
         }))
       : undefined,
     decryptedSensitiveNotes,
+    signedApplicationJson,
     installments: hydratedInstallments,
   };
 }
@@ -1071,7 +1121,10 @@ export function buildMemberSummaries(
       (l) => l.borrowerId === u.id && isLoanOnOrAfterProjectStart(l, projectStartDate)
     );
     const loansThisYear = userLoans.filter(
-      (l) => new Date(l.requestedAt).getUTCFullYear() === currentYear && l.status !== 'rejected'
+      (l) =>
+        new Date(l.requestedAt).getUTCFullYear() === currentYear &&
+        l.status !== 'rejected' &&
+        l.status !== 'shura_declined'
     ).length;
     const activeLoanBalance = userLoans
       .filter((l) => l.status === 'active')
@@ -1080,6 +1133,7 @@ export function buildMemberSummaries(
       [
         'pending_guarantor',
         'pending_manager_review',
+        'pending_shura_review',
         'pending_vote',
         'approved_pending_disbursement',
         'active',

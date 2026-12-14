@@ -125,7 +125,7 @@ export function buildBellAlerts({
     const timestampLabel = formatDateTime(n.createdAt);
     const subjLower = (n.subject || '').toLowerCase();
 
-    if (n.type === 'loan_approved_confirmation') {
+    if (n.type === 'loan_approved_confirmation' || n.type === 'loan_disbursed_active') {
       if (n.relatedId) coveredLoanIds.add(n.relatedId);
       list.push({
         id: `notif-${n.id}`,
@@ -134,10 +134,50 @@ export function buildBellAlerts({
         tone: 'emerald',
         iconKey: 'loan',
         categoryLabel: tNotif('bell.categoryLoan'),
-        title: tNotif('types.loan_approved_confirmation'),
+        title: resolveTypeTitle(n.type, tNotif('types.loan_approved_confirmation')),
         detail: n.subject,
         timestampLabel,
         targetTab: user.role === 'admin' ? 'ballot' : 'quard-hasan',
+      });
+    } else if (n.type === 'loan_shura_review_requested') {
+      list.push({
+        id: `notif-${n.id}`,
+        notificationId: n.id,
+        group: 'governance',
+        tone: 'amber',
+        iconKey: 'loan',
+        categoryLabel: tNotif('bell.categoryLoan'),
+        title: resolveTypeTitle('loan_shura_review_requested', n.subject),
+        detail: n.subject,
+        timestampLabel,
+        targetTab: 'quard-hasan',
+      });
+    } else if (n.type === 'loan_shura_declined') {
+      list.push({
+        id: `notif-${n.id}`,
+        notificationId: n.id,
+        group: 'treasury',
+        tone: 'rose',
+        iconKey: 'alert',
+        categoryLabel: tNotif('bell.categoryLoan'),
+        title: resolveTypeTitle('loan_shura_declined', n.subject),
+        detail: n.subject,
+        timestampLabel,
+        targetTab: 'quard-hasan',
+      });
+    } else if (n.type === 'loan_shura_all_signed' || n.type === 'loan_accounts_handover') {
+      if (n.relatedId) coveredLoanIds.add(n.relatedId);
+      list.push({
+        id: `notif-${n.id}`,
+        notificationId: n.id,
+        group: 'treasury',
+        tone: 'emerald',
+        iconKey: 'loan',
+        categoryLabel: tNotif('bell.categoryLoan'),
+        title: resolveTypeTitle(n.type, n.subject),
+        detail: n.subject,
+        timestampLabel,
+        targetTab: 'quard-hasan',
       });
     } else if (n.type === 'loan_rejected_notice') {
       list.push({

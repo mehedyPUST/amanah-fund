@@ -489,6 +489,15 @@ export function normalizeVaultState(state: VaultState): VaultState {
     if (state.fundConfig.monthlyReportAutoEmail === undefined) {
       state.fundConfig.monthlyReportAutoEmail = true;
     }
+    if (state.fundConfig.loanSavingsCapPct === undefined) {
+      state.fundConfig.loanSavingsCapPct = 75;
+    }
+    if (state.fundConfig.monthlyDueDay === undefined) {
+      state.fundConfig.monthlyDueDay = 10;
+    }
+    if (!state.fundConfig.maxLoanAmount || state.fundConfig.maxLoanAmount <= 0) {
+      state.fundConfig.maxLoanAmount = 50000;
+    }
     if (state.fundConfig.mobileMemberOverviewIcons !== undefined) {
       const cleanIcons = sanitizeMobileMemberOverviewIcons(
         state.fundConfig.mobileMemberOverviewIcons,

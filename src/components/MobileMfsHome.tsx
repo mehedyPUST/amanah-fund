@@ -411,6 +411,8 @@ export function MobileMfsHome({
           (l.borrowerId === user.id ||
             (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
           [
+            'pending_shura_review',
+            'shura_declined',
             'pending_guarantor',
             'pending_manager_review',
             'pending_vote',
@@ -474,7 +476,21 @@ export function MobileMfsHome({
     let progressPct = 20;
     let stageCaption = '';
     let barColor = 'bg-amber-500';
-    if (loan.status === 'pending_guarantor') {
+    if (loan.status === 'pending_shura_review') {
+      const signedCount = (loan.shuraReviews || []).filter((r) => r.decision === 'approve').length;
+      const requiredCount = loan.shuraRequiredSignatures || 5;
+      progressPct = Math.max(20, Math.min(75, 20 + Math.round((signedCount / requiredCount) * 55)));
+      stageCaption = tDash('overviewView.stageShuraReview', {
+        signed: signedCount,
+        total: requiredCount,
+      });
+    } else if (loan.status === 'shura_declined') {
+      progressPct = 25;
+      barColor = 'bg-rose-500';
+      stageCaption = tDash('overviewView.stageShuraReturned', {
+        reason: loan.shuraDeclineSummary?.reason || tDash('overviewView.stageShuraReturnedFallback'),
+      });
+    } else if (loan.status === 'pending_guarantor') {
       progressPct = 15;
       const pendingNames = (loan.guarantors || [])
         .filter((g) => g.status === 'pending')

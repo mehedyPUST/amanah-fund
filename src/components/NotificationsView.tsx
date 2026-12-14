@@ -74,6 +74,11 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   contribution_rejected: 'Contribution Correction Needed',
   loan_vote_requested: 'Qard Hasan Vote Open',
   loan_guarantor_requested: 'Guarantor Co-Sign Request',
+  loan_shura_review_requested: 'Shura Verification Needed',
+  loan_shura_declined: 'Shura Committee Returned Application',
+  loan_shura_all_signed: 'All 5 Shura Signatures Verified',
+  loan_accounts_handover: 'Forwarded to Accounts Committee',
+  loan_disbursed_active: 'Qard Hasan Disbursed & Active',
   loan_approved_confirmation: 'Qard Hasan Approved',
   loan_rejected_notice: 'Qard Hasan Declined',
   loan_repayment_notice: 'Qard Hasan Installment Notice',
@@ -109,6 +114,11 @@ function getNotificationCategory(type: NotificationType): Exclude<CategoryFilter
   }
   if (
     type === 'loan_guarantor_requested' ||
+    type === 'loan_shura_review_requested' ||
+    type === 'loan_shura_declined' ||
+    type === 'loan_shura_all_signed' ||
+    type === 'loan_accounts_handover' ||
+    type === 'loan_disbursed_active' ||
     type === 'loan_approved_confirmation' ||
     type === 'loan_rejected_notice' ||
     type === 'loan_repayment_notice' ||
@@ -1168,6 +1178,11 @@ export function NotificationsView({
                             }
                             if (
                               (group.type === 'loan_guarantor_requested' ||
+                                group.type === 'loan_shura_review_requested' ||
+                                group.type === 'loan_shura_declined' ||
+                                group.type === 'loan_shura_all_signed' ||
+                                group.type === 'loan_accounts_handover' ||
+                                group.type === 'loan_disbursed_active' ||
                                 group.type === 'loan_approved_confirmation' ||
                                 group.type === 'loan_rejected_notice' ||
                                 group.type === 'loan_repayment_notice' ||

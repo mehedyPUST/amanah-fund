@@ -3,12 +3,17 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AlertTriangle,
   CalendarClock,
   Check,
   CheckCircle2,
   ExternalLink,
   FileImage,
+  FileJson,
+  FileText,
+  Landmark,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   ThumbsDown,
@@ -24,13 +29,16 @@ import { api } from '../utils/api.ts';
 import {
   BANK_PROVIDERS,
   MFS_PROVIDERS,
+  computeInstallmentDueDate,
   formatMoney,
   formatShortDate,
   isPdfFileUrl,
 } from '../utils/format.ts';
+import { downloadLoanSignedJson } from '../utils/loanDossierPdf.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { ProviderSelect } from './ProviderSelect.tsx';
 import { RepaymentSchedule } from './RepaymentSchedule.tsx';
+import { SignedLoanDossierModal } from './SignedLoanDossierModal.tsx';
 import { StatusText } from './StatusText.tsx';
 import { useToast } from './ToastProvider.tsx';
 
@@ -40,7 +48,12 @@ interface LoansViewProps {
   config: FundConfig | null;
   user: PublicUser;
   loading: boolean;
+  isShuraMember?: boolean;
+  isAccountsMember?: boolean;
+  availableLiquidity?: number;
+  totalPoolAmount?: number;
   onOpenLoanModal?: () => void;
+  onResubmitLoan?: (loan: LoanRequest) => void;
   onViewMemberProfile?: (memberId: string) => void;
   onRefresh: () => Promise<void>;
 }
@@ -73,7 +86,12 @@ export function LoansView({
   config,
   user,
   loading,
+  isShuraMember = false,
+  isAccountsMember = false,
+  availableLiquidity = 0,
+  totalPoolAmount = 0,
   onOpenLoanModal,
+  onResubmitLoan,
   onViewMemberProfile,
   onRefresh,
 }: LoansViewProps) {
@@ -87,9 +105,19 @@ export function LoansView({
   const [modal, setModal] = useState<LoanActionModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
 
-  const [scope, setScope] = useState<'mine' | 'all'>(isAdmin ? 'all' : 'mine');
+  const [scope, setScope] = useState<'mine' | 'all'>(
+    isAdmin || isShuraMember || isAccountsMember ? 'all' : 'mine'
+  );
   const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
   const [optimisticLoan, setOptimisticLoan] = useState<LoanRequest | null>(null);
+  const [dossierLoan, setDossierLoan] = useState<LoanRequest | null>(null);
+
+  const [disbursingLoanId, setDisbursingLoanId] = useState<string | null>(null);
+  const [disbChannel, setDisbChannel] = useState<'bank' | 'mfs'>('mfs');
+  const [disbProvider, setDisbProvider] = useState<string>(MFS_PROVIDERS[0]);
+  const [disbTrxId, setDisbTrxId] = useState('');
+  const [disbNotes, setDisbNotes] = useState('');
+  const [disbBusy, setDisbBusy] = useState(false);
 
   useEffect(() => {
     if (optimisticLoan && loans.some((l) => l.id === optimisticLoan.id)) {
@@ -425,6 +453,93 @@ export function LoansView({
     });
   }
 
+  function confirmShuraReview(loan: LoanRequest, decision: 'approve' | 'decline') {
+    const appId = loan.applicationId || loan.id;
+    const approvalsSoFar = (loan.shuraReviews || []).filter(
+      (r) => r.decision === 'approve' && r.round === (loan.shuraReviewRound || 1)
+    ).length;
+    const reqSigs = loan.shuraRequiredSignatures || 5;
+
+    setModal({
+      mode: 'confirm',
+      tone: decision === 'approve' ? 'emerald' : 'red',
+      title:
+        decision === 'approve'
+          ? t('shuraApproveTitle', { id: appId })
+          : t('shuraDeclineTitle', { id: appId }),
+      description:
+        decision === 'approve'
+          ? t('shuraApproveDesc', {
+              name: loan.borrowerName,
+              count: approvalsSoFar + 1,
+              total: reqSigs,
+            })
+          : t('shuraDeclineDesc', { name: loan.borrowerName }),
+      details: [
+        { label: t('detailApplication'), value: appId },
+        { label: t('detailBorrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
+        { label: t('detailAmount'), value: formatMoney(loan.amount, ccy) },
+        { label: t('shuraSignaturesLabel'), value: `${approvalsSoFar} / ${reqSigs}` },
+      ],
+      confirmLabel:
+        decision === 'approve' ? t('shuraConfirmSignBtn') : t('shuraConfirmDeclineBtn'),
+      inputLabel: decision === 'decline' ? t('shuraDeclineReasonLabel') : t('shuraOptionalNoteLabel'),
+      inputPlaceholder:
+        decision === 'decline'
+          ? t('shuraDeclineReasonPlaceholder')
+          : t('shuraOptionalNotePlaceholder'),
+      inputRequired: decision === 'decline',
+      inputMultiline: true,
+      run: async (inputValue) => {
+        await api.shuraReviewLoan(loan.id, {
+          decision,
+          reason: inputValue.trim() || undefined,
+        });
+        setModal(null);
+        await onRefresh();
+        toast.success(
+          decision === 'approve' ? t('shuraSignedToastTitle') : t('shuraDeclinedToastTitle'),
+          decision === 'approve'
+            ? t('shuraSignedToastDesc', { id: appId })
+            : t('shuraDeclinedToastDesc', { id: appId })
+        );
+      },
+    });
+  }
+
+  async function submitAccountsDisbursement(e: FormEvent, loan: LoanRequest) {
+    e.preventDefault();
+    if (!disbTrxId.trim() || disbTrxId.trim().length < 3) {
+      toast.error(t('disburseTrxRequiredTitle'), t('disburseTrxRequiredDesc'));
+      return;
+    }
+    setDisbBusy(true);
+    try {
+      const res = await api.accountsDisburseLoan(loan.id, {
+        channel: disbChannel,
+        provider: disbProvider,
+        transactionNumber: disbTrxId.trim(),
+        notes: disbNotes.trim() || undefined,
+      });
+      setDisbursingLoanId(null);
+      setDisbTrxId('');
+      setDisbNotes('');
+      await onRefresh();
+      const firstDue = res.loan.installments[0]?.dueDate || computeInstallmentDueDate(new Date(), 1);
+      toast.success(
+        t('disbursedSuccessTitle', { id: res.loan.applicationId || res.loan.id }),
+        t('disbursedSuccessDesc', { date: formatShortDate(firstDue) })
+      );
+    } catch (err) {
+      toast.error(
+        t('disburseFailedTitle'),
+        err instanceof Error ? err.message : t('disburseFailedDesc')
+      );
+    } finally {
+      setDisbBusy(false);
+    }
+  }
+
   const isBorrowerLoan = (l: LoanRequest) =>
     l.borrowerId === user.id || (Boolean(user.memberCode) && l.borrowerCode === user.memberCode);
 
@@ -433,6 +548,20 @@ export function LoansView({
       l.status === 'pending_guarantor' &&
       l.guarantors?.some((g) => g.memberId === user.id && g.status === 'pending')
   );
+
+  const myReturnedShuraLoans = !isAdmin
+    ? effectiveLoans.filter((l) => isBorrowerLoan(l) && l.status === 'shura_declined')
+    : [];
+
+  const shuraPendingLoans = isShuraMember
+    ? effectiveLoans.filter((l) => l.status === 'pending_shura_review' && l.borrowerId !== user.id)
+    : [];
+
+  const accountsPendingLoans = isAccountsMember
+    ? effectiveLoans.filter(
+        (l) => l.status === 'approved_pending_disbursement' && l.borrowerId !== user.id
+      )
+    : [];
 
   const visibleLoans = scope === 'mine' ? effectiveLoans.filter(isBorrowerLoan) : effectiveLoans;
   const activeSelectedLoan =
@@ -454,6 +583,7 @@ export function LoansView({
         [
           'pending_guarantor',
           'pending_manager_review',
+          'pending_shura_review',
           'pending_vote',
           'approved_pending_disbursement',
           'active',
@@ -477,6 +607,15 @@ export function LoansView({
     if (myActiveOrPendingLoan.status === 'pending_guarantor') {
       loanProgressPct = 15;
       loanProgressCaption = t('progressGuarantor');
+      loanBarColorClass = 'bg-amber-500';
+    } else if (myActiveOrPendingLoan.status === 'pending_shura_review') {
+      const round = myActiveOrPendingLoan.shuraReviewRound || 1;
+      const reqSigs = myActiveOrPendingLoan.shuraRequiredSignatures || 5;
+      const sigs = (myActiveOrPendingLoan.shuraReviews || []).filter(
+        (r) => r.decision === 'approve' && r.round === round
+      ).length;
+      loanProgressPct = Math.min(85, Math.max(15, Math.round((sigs / Math.max(1, reqSigs)) * 80)));
+      loanProgressCaption = t('progressShuraReview', { count: sigs, total: reqSigs });
       loanBarColorClass = 'bg-amber-500';
     } else if (myActiveOrPendingLoan.status === 'pending_manager_review') {
       loanProgressPct = 30;
@@ -538,6 +677,346 @@ export function LoansView({
 
   return (
     <div className="space-y-6">
+      {myReturnedShuraLoans.length > 0 && (
+        <section className="bg-rose-50/90 dark:bg-rose-950/35 backdrop-blur-xl border border-rose-200 dark:border-rose-900/60 rounded-2xl p-5 space-y-3 shadow-sm">
+          <div className="flex items-center gap-2 text-xs font-semibold text-rose-900 dark:text-rose-200">
+            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
+            <span>{t('shuraReturnedBannerTitle')}</span>
+          </div>
+          <div className="space-y-3">
+            {myReturnedShuraLoans.map((loan) => {
+              const appId = loan.applicationId || loan.id;
+              return (
+                <div
+                  key={loan.id}
+                  className="p-4 rounded-xl border border-rose-200/80 dark:border-rose-900/50 bg-white/90 dark:bg-[#021923]/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 text-xs min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-rose-700 dark:text-rose-400">{appId}</span>
+                      <span>·</span>
+                      <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>
+                      <span>·</span>
+                      <span>{loan.purpose}</span>
+                    </div>
+                    {loan.shuraDeclineSummary && (
+                      <p className="text-rose-800 dark:text-rose-300">
+                        <strong>{loan.shuraDeclineSummary.declinedByName}:</strong> “
+                        {loan.shuraDeclineSummary.reason}”
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setDossierLoan(loan)}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('previewDossierBtn')}</span>
+                    </button>
+                    {onResubmitLoan && (
+                      <button
+                        type="button"
+                        onClick={() => onResubmitLoan(loan)}
+                        className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t('reviseResubmitBtn')}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setModal({
+                          mode: 'confirm',
+                          tone: 'amber',
+                          title: t('withdrawTitle'),
+                          description: t('withdrawDesc', { id: appId }),
+                          confirmLabel: t('confirmWithdrawBtn'),
+                          run: async () => {
+                            await api.withdrawLoan(loan.id);
+                            setModal(null);
+                            await onRefresh();
+                            toast.success(t('withdrawnTitle'), t('withdrawnDesc', { id: appId }));
+                          },
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-medium hover:bg-amber-50 dark:hover:bg-amber-950/30 cursor-pointer"
+                    >
+                      {t('withdrawBtn')}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {shuraPendingLoans.length > 0 && (
+        <section className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-amber-300/80 dark:border-amber-900/60 rounded-2xl p-5 space-y-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+              <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+              <span>{t('shuraQueueTitle', { count: shuraPendingLoans.length })}</span>
+            </div>
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+              {t('shuraFiveSignaturesHint')}
+            </span>
+          </div>
+          <div className="space-y-3">
+            {shuraPendingLoans.map((loan) => {
+              const appId = loan.applicationId || loan.id;
+              const round = loan.shuraReviewRound || 1;
+              const reqSigs = loan.shuraRequiredSignatures || 5;
+              const roundReviews = (loan.shuraReviews || []).filter((r) => r.round === round);
+              const approvalsCount = roundReviews.filter((r) => r.decision === 'approve').length;
+              const alreadySigned = roundReviews.some((r) => r.memberId === user.id);
+
+              return (
+                <div
+                  key={loan.id}
+                  className="p-4 rounded-xl border border-slate-200 dark:border-[#123342] bg-slate-50/75 dark:bg-[#01141C]/80 space-y-3"
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="space-y-1 text-xs min-w-0">
+                      <div className="font-semibold text-sm text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                        <span>{loan.borrowerName} ({loan.borrowerCode})</span>
+                        <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                          {formatMoney(loan.amount, ccy)}
+                        </span>
+                        <span className="font-mono text-slate-500 dark:text-slate-400">
+                          · {appId}
+                        </span>
+                      </div>
+                      <p className="text-slate-600 dark:text-slate-300">
+                        {loan.purpose} · {loan.installmentMonths} mo ({formatMoney(loan.monthlyInstallment, ccy)}/mo) · Round {round}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                        <span>
+                          {t('shuraSignaturesProgress', { count: approvalsCount, total: reqSigs })}
+                        </span>
+                        {roundReviews.map((rev) => (
+                          <span
+                            key={rev.memberId}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100/80 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300"
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>{rev.memberName}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setDossierLoan(loan)}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <FileJson className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>{t('previewJsonBtn')}</span>
+                      </button>
+                      {!alreadySigned ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmShuraReview(loan, 'approve')}
+                            className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{t('shuraSignApproveBtn')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmShuraReview(loan, 'decline')}
+                            className="px-3.5 py-1.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>{t('shuraDeclineBtn')}</span>
+                          </button>
+                        </>
+                      ) : (
+                        <span className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 text-xs font-semibold inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>{t('shuraYouSigned')}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {accountsPendingLoans.length > 0 && (
+        <section className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-teal-300/80 dark:border-teal-900/60 rounded-2xl p-5 space-y-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-teal-900 dark:text-teal-200 uppercase tracking-wider">
+              <Landmark className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
+              <span>{t('accountsQueueTitle', { count: accountsPendingLoans.length })}</span>
+            </div>
+            <div className="text-xs font-mono text-slate-600 dark:text-slate-300">
+              {t('accountsLiquidityReadout', {
+                available: formatMoney(availableLiquidity, ccy),
+                total: formatMoney(totalPoolAmount, ccy),
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {accountsPendingLoans.map((loan) => {
+              const appId = loan.applicationId || loan.id;
+              const isOpen = disbursingLoanId === loan.id;
+              const payoutChannel = loan.decryptedSensitiveNotes?.channel || 'mfs';
+              const payoutProvider = loan.decryptedSensitiveNotes?.provider || '-';
+              const payoutAcct = loan.decryptedSensitiveNotes?.disbursementAccount || '—';
+              return (
+                <div
+                  key={loan.id}
+                  className="p-4 rounded-xl border border-slate-200 dark:border-[#123342] bg-slate-50/75 dark:bg-[#01141C]/80 space-y-3"
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="space-y-1 text-xs min-w-0">
+                      <div className="font-semibold text-sm text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                        <span>{loan.borrowerName} ({loan.borrowerCode})</span>
+                        <span className="font-mono text-teal-700 dark:text-teal-400">
+                          {formatMoney(loan.amount, ccy)}
+                        </span>
+                        <span className="font-mono text-slate-500 dark:text-slate-400">
+                          · {appId}
+                        </span>
+                      </div>
+                      <p className="text-slate-600 dark:text-slate-300">
+                        {t('accountsPayoutTarget')}:{' '}
+                        <strong className="font-mono">
+                          {payoutChannel.toUpperCase()} · {payoutProvider} · {payoutAcct}
+                        </strong>
+                      </p>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                        {t('accountsShuraVerifiedBadge', {
+                          count: (loan.shuraReviews || []).filter((r) => r.decision === 'approve').length,
+                        })}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setDossierLoan(loan)}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>{t('previewDossierBtn')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isOpen) {
+                            setDisbursingLoanId(null);
+                          } else {
+                            setDisbursingLoanId(loan.id);
+                            setDisbChannel(payoutChannel);
+                            setDisbProvider(
+                              payoutProvider !== '-'
+                                ? payoutProvider
+                                : payoutChannel === 'mfs'
+                                  ? MFS_PROVIDERS[0]
+                                  : BANK_PROVIDERS[0]
+                            );
+                            setDisbTrxId('');
+                            setDisbNotes('');
+                          }
+                        }}
+                        className="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Landmark className="w-3.5 h-3.5" />
+                        <span>{isOpen ? t('closeFormBtn') : t('accountsDisburseBtn')}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {isOpen && (
+                    <form
+                      onSubmit={(e) => void submitAccountsDisbursement(e, loan)}
+                      className="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"
+                    >
+                      <div>
+                        <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          {t('channelLabel')}
+                        </label>
+                        <select
+                          value={disbChannel}
+                          onChange={(e) => {
+                            const nextCh = e.target.value === 'bank' ? 'bank' : 'mfs';
+                            setDisbChannel(nextCh);
+                            setDisbProvider(
+                              nextCh === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0]
+                            );
+                          }}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        >
+                          <option value="mfs">MFS (bKash / Nagad / Rocket)</option>
+                          <option value="bank">Bank Transfer</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          {t('providerLabel')}
+                        </label>
+                        <ProviderSelect
+                          id={`disb-prov-${loan.id}`}
+                          options={disbChannel === 'mfs' ? MFS_PROVIDERS : BANK_PROVIDERS}
+                          value={disbProvider}
+                          onChange={setDisbProvider}
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                          {t('trxIdLabel')}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={disbTrxId}
+                          onChange={(e) => setDisbTrxId(e.target.value)}
+                          placeholder="TRX-998877"
+                          className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                      <div className="flex items-end">
+                        <button
+                          type="submit"
+                          disabled={disbBusy}
+                          className="w-full py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          {disbBusy ? t('confirmingDisburse') : t('confirmDisburseActivate')}
+                        </button>
+                      </div>
+                      <div className="sm:col-span-2 lg:col-span-4 text-[11px] text-slate-500 dark:text-slate-400">
+                        {t('accountsBalanceEffectHint', {
+                          amount: formatMoney(loan.amount, ccy),
+                          nextAvailable: formatMoney(
+                            Math.max(0, availableLiquidity - loan.amount),
+                            ccy
+                          ),
+                          firstDate: formatShortDate(computeInstallmentDueDate(new Date(), 1)),
+                        })}
+                      </div>
+                    </form>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {myGuarantorRequests.length > 0 && (
         <section className="bg-amber-50/80 dark:bg-amber-950/35 backdrop-blur-xl border border-amber-200/80 dark:border-amber-900/60 ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-5 space-y-3 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]">
           <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
@@ -705,6 +1184,8 @@ export function LoansView({
 
                 {myActiveOrPendingLoan &&
                   (myActiveOrPendingLoan.status === 'pending_manager_review' ||
+                    myActiveOrPendingLoan.status === 'pending_shura_review' ||
+                    myActiveOrPendingLoan.status === 'shura_declined' ||
                     myActiveOrPendingLoan.status === 'pending_guarantor') && (
                     <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1105,8 +1586,12 @@ export function LoansView({
                 <div className="pt-2 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {t('installmentScheduleTitle', { id: activeSelectedLoan.id })}
+                      <h4 className="text-sm font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                        <span>
+                          {t('installmentScheduleTitle', {
+                            id: activeSelectedLoan.applicationId || activeSelectedLoan.id,
+                          })}
+                        </span>
                       </h4>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {t('installmentsAtZero', {
@@ -1118,17 +1603,50 @@ export function LoansView({
                           : ''}
                       </p>
                     </div>
-                    {activeSelectedLoan.disbursementSignature && (
-                      <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono">
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-                        <span>
-                          {t('disbursedBy', { name: activeSelectedLoan.disbursementSignature.signedByName })}
-                          {activeSelectedLoan.disbursementSignature.transactionNumber
-                            ? ` · Tx #${activeSelectedLoan.disbursementSignature.transactionNumber}`
-                            : ''}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(activeSelectedLoan.signedApplicationJson ||
+                        isBorrowerLoan(activeSelectedLoan) ||
+                        isShuraMember ||
+                        isAccountsMember ||
+                        isStaff) && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setDossierLoan(activeSelectedLoan)}
+                            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <span>{t('previewDossierBtn')}</span>
+                          </button>
+                          {activeSelectedLoan.signedApplicationJson && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadLoanSignedJson(
+                                  activeSelectedLoan,
+                                  activeSelectedLoan.signedApplicationJson!
+                                )
+                              }
+                              className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <FileJson className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                              <span>JSON</span>
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {activeSelectedLoan.disbursementSignature && (
+                        <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                          <span>
+                            {t('disbursedBy', { name: activeSelectedLoan.disbursementSignature.signedByName })}
+                            {activeSelectedLoan.disbursementSignature.transactionNumber
+                              ? ` · Tx #${activeSelectedLoan.disbursementSignature.transactionNumber}`
+                              : ''}
+                          </span>
                         </span>
-                      </span>
-                    )}
+                      )}
+                    </div>
                   </div>
 
                   {activeSelectedLoan.status === 'pending_vote' && (() => {
@@ -1779,6 +2297,13 @@ export function LoansView({
         onClose={() => {
           if (!modalBusy) setModal(null);
         }}
+      />
+
+      <SignedLoanDossierModal
+        open={Boolean(dossierLoan)}
+        loan={dossierLoan}
+        fundName={config?.fundName}
+        onClose={() => setDossierLoan(null)}
       />
     </div>
   );

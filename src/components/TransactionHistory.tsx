@@ -10,6 +10,7 @@ import {
   CreditCard,
   Download,
   FileDown,
+  FileText,
   HandCoins,
   History,
   Search,
@@ -35,6 +36,7 @@ import {
 } from '../utils/format.ts';
 import { scrollFilterButtonWithNeighbors } from '../utils/scrollFilterBar.ts';
 import { useCoopSession } from './AppProviders.tsx';
+import { SignedLoanDossierModal } from './SignedLoanDossierModal.tsx';
 import { StatusText } from './StatusText.tsx';
 
 export type TransactionTabTarget = DashboardSectionId;
@@ -111,6 +113,13 @@ export function TransactionHistory({
   const [startMonthIdx, setStartMonthIdx] = useState(0);
   const [endMonthIdx, setEndMonthIdx] = useState(0);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [dossierLoan, setDossierLoan] = useState<LoanRequest | null>(null);
+
+  const loanById = useMemo(() => {
+    const map = new Map<string, LoanRequest>();
+    loans.forEach((l) => map.set(l.id, l));
+    return map;
+  }, [loans]);
 
   const effectiveScope = !compact && isStaff ? (isAdmin ? 'all' : scope) : isAdmin ? 'all' : 'mine';
 
@@ -884,6 +893,16 @@ export function TransactionHistory({
                           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       )}
+                      {row.category === 'loan_disbursement' && row.loanId && loanById.get(row.loanId) && (
+                        <button
+                          type="button"
+                          onClick={() => setDossierLoan(loanById.get(row.loanId!) || null)}
+                          className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-teal-500/40 bg-teal-600/10 hover:bg-teal-600/20 text-teal-800 dark:text-teal-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t('previewSignedDossier')}</span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -915,6 +934,8 @@ export function TransactionHistory({
                       onToggle={() => setExpandedId(isExpanded ? null : row.id)}
                       onNavigate={onNavigate}
                       onViewMemberProfile={onViewMemberProfile}
+                      matchedLoan={row.loanId ? loanById.get(row.loanId) : undefined}
+                      onOpenDossier={(loan) => setDossierLoan(loan)}
                     />
                   );
                 })}
@@ -939,6 +960,13 @@ export function TransactionHistory({
           </button>
         </div>
       )}
+
+      <SignedLoanDossierModal
+        open={Boolean(dossierLoan)}
+        loan={dossierLoan}
+        fundName={config?.fundName}
+        onClose={() => setDossierLoan(null)}
+      />
     </motion.section>
   );
 }
@@ -950,6 +978,8 @@ function FragmentRow({
   onToggle,
   onNavigate,
   onViewMemberProfile,
+  matchedLoan,
+  onOpenDossier,
 }: {
   row: LedgerRow;
   currency: FundConfig['currency'];
@@ -957,6 +987,8 @@ function FragmentRow({
   onToggle: () => void;
   onNavigate?: (tab: TransactionTabTarget) => void;
   onViewMemberProfile?: (memberId: string) => void;
+  matchedLoan?: LoanRequest;
+  onOpenDossier?: (loan: LoanRequest) => void;
 }) {
   const t = useTranslations('Transactions');
   const tCommon = useTranslations('Common');
@@ -1115,6 +1147,16 @@ function FragmentRow({
                 >
                   <span>{t('submitRepayment')}</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+              {row.category === 'loan_disbursement' && matchedLoan && onOpenDossier && (
+                <button
+                  type="button"
+                  onClick={() => onOpenDossier(matchedLoan)}
+                  className="px-3 py-1.5 rounded-xl border border-teal-500/40 bg-teal-600/10 hover:bg-teal-600/20 text-teal-800 dark:text-teal-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-center transition-colors"
+                >
+                  <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t('previewSignedDossier')}</span>
                 </button>
               )}
             </div>

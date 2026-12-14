@@ -95,6 +95,8 @@ export function MyAmanahView({
     (l) =>
       isMyLoan(l) &&
       [
+        'pending_shura_review',
+        'shura_declined',
         'pending_guarantor',
         'pending_manager_review',
         'pending_vote',

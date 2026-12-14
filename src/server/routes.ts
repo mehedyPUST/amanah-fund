@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { type Response, Router } from 'express';
 import QRCode from 'qrcode';
 import type {
+  AccountsDisbursementRecord,
   AiRewriteContext,
   AiRewriteTone,
   CommunityCategory,
@@ -40,6 +41,7 @@ import type {
   ProfitDistributionAllocation,
   ProfitDistributionRecord,
   RegisteredDeviceSummary,
+  ShuraCommitteeReviewEntry,
   StructuredBdAddress,
   UploadDocumentCategory,
   UserRegistrationDetails,
@@ -47,6 +49,7 @@ import type {
   UserStatus,
 } from '../types/coop.ts';
 import { formatBdAddress } from '../utils/bdLocations.ts';
+import { computeInstallmentDueDate } from '../utils/format.ts';
 import {
   isStrictGmailAddress,
   isValidEmailSyntax,
@@ -135,6 +138,16 @@ import {
   type StoredUser,
   updateVaultState,
 } from './db.ts';
+import {
+  buildApplicantSignatureRecord,
+  buildSignedLoanApplicationJson,
+  canUserViewLoanDossier,
+  extractApplicantProfileForDossier,
+  generateUniqueLoanApplicationId,
+  getMemberCommitteeAccess,
+  type SecretAuthMethod,
+  verifyMemberSecretCredential,
+} from './loanWorkflowService.ts';
 import {
   buildEmailTemplatePreview,
   getSmtpAuthCooldownStatus,
@@ -236,12 +249,6 @@ function encodeBase64Url(input: string): string {
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
-}
-
-function computeInstallmentDueDate(anchor: Date | string, monthOffset: number): string {
-  const base = anchor instanceof Date ? anchor : new Date(anchor);
-  const due = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + monthOffset, 15));
-  return due.toISOString().slice(0, 10);
 }
 
 function nextMemberCode(users: StoredUser[]): string {
@@ -3704,7 +3711,7 @@ apiRouter.get('/loans', requireAuth, async (req: AuthenticatedRequest, res) => {
     await syncOverdueInstallments();
     const state = await loadVaultState();
     const viewer = req.authUser!;
-    const loans = state.loans.map((l) => hydrateLoanForViewer(l, viewer));
+    const loans = state.loans.map((l) => hydrateLoanForViewer(l, viewer, state));
     res.json({ loans });
   } catch (err) {
     console.error('List loans error:', err);
@@ -3729,8 +3736,16 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
     const disbursementAccount = String(req.body?.disbursementAccount || '').trim();
     const channel = req.body?.channel === 'mfs' ? 'mfs' : 'bank';
     const provider = String(req.body?.provider || '').trim();
+    const authMethodRaw = String(req.body?.authMethod || '').trim().toLowerCase();
+    const authMethod: SecretAuthMethod =
+      authMethodRaw === 'pin' || authMethodRaw === 'password' ? authMethodRaw : 'auto';
+    const authSecret = String(
+      req.body?.authSecret ?? req.body?.pin ?? req.body?.password ?? ''
+    );
     const requestedGuarantorIds = Array.isArray(req.body?.guarantorIds)
-      ? Array.from(new Set((req.body.guarantorIds as unknown[]).map((g) => String(g || '').trim()).filter(Boolean)))
+      ? Array.from(
+          new Set((req.body.guarantorIds as unknown[]).map((g) => String(g || '').trim()).filter(Boolean))
+        )
       : [];
 
     if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
@@ -3742,19 +3757,27 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       res.status(400).json({ error: 'Minimum Qard Hasan loan amount is 100.' });
       return;
     }
-    // Absolute safety bound (config max is applied later). Accept whole numbers only.
     if (
       !Number.isFinite(installmentMonths) ||
       !Number.isInteger(installmentMonths) ||
       installmentMonths < 1 ||
       installmentMonths > 60
     ) {
-      res.status(400).json({ error: 'Installment duration must be a whole number between 1 and 60 months.' });
+      res.status(400).json({
+        error: 'Installment duration must be a whole number between 1 and 60 months.',
+      });
       return;
     }
     if (!purpose || !disbursementAccount || !provider) {
       res.status(400).json({
         error: 'Loan purpose, payout channel provider, and payout account/number are required.',
+      });
+      return;
+    }
+    if (!authSecret.trim()) {
+      res.status(400).json({
+        error: 'Please enter your account password or 4-digit Mobile PIN to sign and submit.',
+        code: 'AUTH_SECRET_REQUIRED',
       });
       return;
     }
@@ -3766,13 +3789,24 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       provider,
     });
 
-    let createdLoan!: LoanRequest;
+    let createdLoan: LoanRequest | null = null;
+    let authFailure: { status: number; code: string; message: string } | null = null;
     let currency: FundConfig['currency'] = 'BDT';
 
-    await updateVaultState((draft) => {
+    const latestState = await updateVaultState((draft) => {
       const dbUser = draft.users.find((u) => u.id === viewer.id);
       if (!dbUser || dbUser.status !== 'active') {
         throw new Error('UNVERIFIED_MEMBER');
+      }
+
+      const authCheck = verifyMemberSecretCredential(dbUser, authMethod, authSecret);
+      if (!authCheck.ok && 'status' in authCheck) {
+        authFailure = {
+          status: authCheck.status,
+          code: authCheck.code,
+          message: authCheck.message,
+        };
+        return draft;
       }
 
       const eligibility = evaluateLoanEligibility(draft, viewer.id, new Date(), viewer.role);
@@ -3782,19 +3816,19 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         throw err;
       }
 
-      const effectiveMaxLoan = eligibility.effectiveMaxLoanAmount ?? draft.fundConfig.maxLoanAmount;
-      if (amount > draft.fundConfig.maxLoanAmount) {
-        throw new Error(`AMOUNT_EXCEEDS_MAX:${draft.fundConfig.maxLoanAmount}`);
-      }
-      if (
+      const savingsCapPct =
         typeof draft.fundConfig.loanSavingsCapPct === 'number' &&
-        draft.fundConfig.loanSavingsCapPct > 0 &&
-        amount > effectiveMaxLoan
-      ) {
+        draft.fundConfig.loanSavingsCapPct > 0
+          ? draft.fundConfig.loanSavingsCapPct
+          : 75;
+      const hardCap = Math.min(draft.fundConfig.maxLoanAmount || 50000, 50000);
+      const effectiveMaxLoan = eligibility.effectiveMaxLoanAmount ?? hardCap;
+      if (amount > hardCap || amount > effectiveMaxLoan) {
         throw new Error(
-          `AMOUNT_EXCEEDS_SAVINGS_CAP:${effectiveMaxLoan}:${draft.fundConfig.loanSavingsCapPct}`
+          `AMOUNT_EXCEEDS_SAVINGS_CAP:${effectiveMaxLoan}:${savingsCapPct}:${hardCap}`
         );
       }
+
       const effectiveMaxMonths =
         eligibility.effectiveMaxInstallmentMonths ?? draft.fundConfig.maxInstallmentMonths;
       if (installmentMonths > effectiveMaxMonths) {
@@ -3811,7 +3845,6 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
 
       const resolvedGuarantors: LoanGuarantor[] = [];
       if (needsGuarantor) {
-        const neededCount = Math.min(requiredGuarantors, otherActiveMembers.length);
         for (const gid of requestedGuarantorIds) {
           const gUser = otherActiveMembers.find((u) => u.id === gid);
           if (gUser) {
@@ -3823,15 +3856,17 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
             });
           }
         }
-        if (resolvedGuarantors.length < neededCount) {
-          throw new Error(`GUARANTORS_REQUIRED:${neededCount}:${guarantorThreshold}`);
+        if (resolvedGuarantors.length < requiredGuarantors) {
+          throw new Error(`GUARANTORS_REQUIRED:${requiredGuarantors}:${guarantorThreshold}`);
         }
       }
 
       const overview = buildDashboardOverview(draft, viewer);
       const { activeVoters, requiredApprovals } = computeRequiredApprovals(draft);
-      const id = nextLoanId(draft.loans);
-      const requestedAt = new Date().toISOString();
+      const nowDate = new Date();
+      const id = nextLoanId(draft.loans, nowDate.getUTCFullYear());
+      const applicationId = generateUniqueLoanApplicationId(draft.loans, nowDate);
+      const requestedAt = nowDate.toISOString();
       currency = draft.fundConfig.currency;
 
       const baseInstallment = Math.floor((amount / installmentMonths) * 100) / 100;
@@ -3850,12 +3885,26 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         };
       });
 
-      // Always route to Manager Desk (pending_manager_review) so managers can
-      // see and initiate 2/3 voting. Guarantors (if any) are notified in parallel
-      // and remain attached to the loan for transparency — they no longer block
-      // the request from appearing in Stage 1 of Manager Desk.
-      createdLoan = {
+      const profileExtras = extractApplicantProfileForDossier(dbUser);
+      const applicantSignature = buildApplicantSignatureRecord({
+        user: dbUser,
+        applicationId,
+        loanId: id,
+        amount,
+        installmentMonths,
+        authMethod: authCheck.method,
+        signedAt: requestedAt,
+        signatureImageUrl: profileExtras.signatureUrl,
+      });
+
+      const committeeAccess = getMemberCommitteeAccess(draft, viewer.id);
+      const shuraAssignedMembers = committeeAccess.shuraMembers.map((seat) => ({ ...seat }));
+      const shuraRequiredSignatures =
+        shuraAssignedMembers.length > 0 ? Math.min(5, shuraAssignedMembers.length) : 5;
+
+      const draftLoan: LoanRequest = {
         id,
+        applicationId,
         borrowerId: viewer.id,
         borrowerName: viewer.name,
         borrowerCode: viewer.memberCode,
@@ -3864,9 +3913,15 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         monthlyInstallment: Math.round((amount / installmentMonths) * 100) / 100,
         purpose,
         encryptedSensitiveNotes,
-        status: 'pending_manager_review',
+        status: 'pending_shura_review',
         guarantors: resolvedGuarantors.length > 0 ? resolvedGuarantors : undefined,
         eligibilitySnapshot: eligibility,
+        applicantSignature,
+        shuraReviewRound: 1,
+        shuraRequiredSignatures,
+        shuraAssignedMembers,
+        shuraReviews: [],
+        shuraReviewHistory: [],
         votes: [],
         requiredApprovals,
         totalEligibleVoters: activeVoters,
@@ -3877,16 +3932,31 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         requestedAt,
         entryHash: computeSha256Hash({
           id,
+          applicationId,
           borrowerId: viewer.id,
           amount,
           installmentMonths,
           purpose,
+          signatureHash: applicantSignature.signatureHash,
         }),
       };
 
+      draftLoan.signedApplicationJson = buildSignedLoanApplicationJson({
+        state: draft,
+        loan: draftLoan,
+        sensitiveNotes: {
+          emergencyContext: emergencyContext || purpose,
+          disbursementAccount,
+          channel,
+          provider,
+        },
+        nowIso: requestedAt,
+      });
+
+      createdLoan = draftLoan;
       draft.loans.unshift(createdLoan);
 
-      if (needsGuarantor) {
+      if (needsGuarantor && resolvedGuarantors.length > 0) {
         resolvedGuarantors.forEach((g) => {
           const gUser = draft.users.find((u) => u.id === g.memberId);
           if (gUser) {
@@ -3895,29 +3965,34 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
               recipientEmail: gUser.email,
               recipientName: gUser.name,
               recipientUserId: gUser.id,
-              subject: `Guarantor Co-Sign Request: ${viewer.name} (${id})`,
-              body: `${viewer.name} (${viewer.memberCode}) requested a high-value Qard Hasan loan of ${amount} ${currency} (${installmentMonths} months) for "${purpose}" and nominated you as cooperative guarantor. Please review and accept/decline in the Qard Hasan tab. The application is already in Manager Desk for vote initiation.`,
+              subject: `Guarantor Co-Sign Request: ${viewer.name} (${applicationId})`,
+              body: `${viewer.name} (${viewer.memberCode}) requested a Qard Hasan loan of ${amount} ${currency} (${installmentMonths} months) for "${purpose}" and listed you as reference guarantor.`,
               relatedId: id,
             });
           }
         });
       }
 
-      const managersAndAdmins = draft.users.filter(
-        (u) => u.status === 'active' && (userHasRole(u, 'manager') || userHasRole(u, 'admin'))
-      );
-      managersAndAdmins.forEach((staff) => {
+      // Route to all Shura Committee members' dashboards & push notifications
+      const shuraRecipients = shuraAssignedMembers
+        .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
+        .filter((u): u is StoredUser => Boolean(u));
+
+      const fallbackReviewers =
+        shuraRecipients.length > 0
+          ? shuraRecipients
+          : draft.users.filter(
+              (u) => u.status === 'active' && (userHasRole(u, 'manager') || userHasRole(u, 'admin'))
+            );
+
+      fallbackReviewers.forEach((shuraUser) => {
         queueEmailNotification(draft, {
-          type: 'loan_vote_requested',
-          recipientEmail: staff.email,
-          recipientName: staff.name,
-          recipientUserId: staff.id,
-          subject: `New Qard Hasan Application (Initiate Vote Needed): ${viewer.name} (${id})`,
-          body: `${viewer.name} (${viewer.memberCode}) submitted a ${amount} ${currency} Qard Hasan loan application (${installmentMonths} months) for "${purpose}".${
-            needsGuarantor
-              ? ` Guarantor co-signers were also nominated (${resolvedGuarantors.length}).`
-              : ''
-          } Review application details in Manager Desk → Qard Hasan → Stage 1 to initiate the member ballot.`,
+          type: 'loan_shura_review_requested',
+          recipientEmail: shuraUser.email,
+          recipientName: shuraUser.name,
+          recipientUserId: shuraUser.id,
+          subject: `Shura Verification Needed: ${viewer.name} (${applicationId})`,
+          body: `${viewer.name} (${viewer.memberCode}) submitted a signed Qard Hasan application (${applicationId}) for ${amount} ${currency} across ${installmentMonths} months. Please review the signed JSON dossier and sign or decline with reason in Qard Hasan → Shura Committee Queue.`,
           relatedId: id,
         });
       });
@@ -3927,69 +4002,80 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         action: 'LOAN_REQUEST_CREATED',
         resourceType: 'loan',
         resourceId: id,
-        summary: `${viewer.name} submitted a ${amount} Qard Hasan request (${installmentMonths} monthly installments) — queued in Manager Desk for vote initiation`,
+        summary: `${viewer.name} submitted signed Qard Hasan application ${applicationId} (${amount} ${currency}, ${installmentMonths} months) via ${authCheck.method.toUpperCase()} — routed to Shura Committee (${shuraRecipients.length}/5 seats)`,
         payload: {
           loanId: id,
+          applicationId,
           amount,
           installmentMonths,
-          requiredApprovals,
-          totalEligibleVoters: activeVoters,
-          guarantorCount: resolvedGuarantors.length,
+          authMethod: authCheck.method,
+          shuraSeatCount: shuraRecipients.length,
           availableLiquidityAtSubmission: overview.treasury.availableLiquidity,
         },
       });
       return draft;
     });
 
+    if (authFailure) {
+      const failure = authFailure as { status: number; code: string; message: string };
+      res.status(failure.status).json({ error: failure.message, code: failure.code });
+      return;
+    }
+
+    if (!createdLoan) {
+      res.status(500).json({ error: 'Failed to record loan application.' });
+      return;
+    }
+
+    const finalCreatedLoan = createdLoan as LoanRequest;
     {
-      const st = await loadVaultState();
-      const borrower = st.users.find((u) => u.id === viewer.id);
+      const borrower = latestState.users.find((u) => u.id === viewer.id);
       if (borrower?.email) {
         dispatchTransactionEmails([
           {
             to: borrower.email,
             recipientName: borrower.name,
-            fundName: st.fundConfig.fundName,
-            currency: st.fundConfig.currency,
-            eventTitle: 'Qard Hasan Application Submitted',
+            fundName: latestState.fundConfig.fundName,
+            currency: latestState.fundConfig.currency,
+            eventTitle: 'Qard Hasan Application Signed & Submitted',
             transactionType: 'Qard Hasan Loan Request',
-            referenceId: createdLoan.id,
-            amount: createdLoan.amount,
-            statusLabel: 'Pending Manager Review & Ballot',
-            summaryText: `Your interest-free Qard Hasan request (${createdLoan.installmentMonths} monthly installments of ${createdLoan.monthlyInstallment} ${currency}) has been logged for "${purpose}".`,
+            referenceId: finalCreatedLoan.applicationId || finalCreatedLoan.id,
+            amount: finalCreatedLoan.amount,
+            statusLabel: 'Pending Shura Committee Review (0/5 Signatures)',
+            summaryText: `Your Qard Hasan request (${finalCreatedLoan.applicationId}) for ${finalCreatedLoan.installmentMonths} monthly installments of ${finalCreatedLoan.monthlyInstallment} ${currency} has been digitally signed and sent to all Shura Committee members.`,
             details: [
-              { label: 'Installments', value: `${createdLoan.installmentMonths} months` },
+              { label: 'Application ID', value: finalCreatedLoan.applicationId || finalCreatedLoan.id },
+              { label: 'Installments', value: `${finalCreatedLoan.installmentMonths} months` },
               { label: 'Payout Channel', value: `${channel.toUpperCase()} · ${provider}` },
             ],
-            timestampIso: createdLoan.requestedAt,
+            timestampIso: finalCreatedLoan.requestedAt,
           },
         ]);
       }
     }
 
     broadcastRealtimeEvent('loan:created', {
-      loanId: createdLoan.id,
+      loanId: finalCreatedLoan.id,
+      applicationId: finalCreatedLoan.applicationId,
       borrowerId: viewer.id,
       borrowerName: viewer.name,
       borrowerCode: viewer.memberCode,
       amount,
       currency,
-      status: createdLoan.status,
-      requiredApprovals: createdLoan.requiredApprovals,
-      totalEligibleVoters: createdLoan.totalEligibleVoters,
+      status: finalCreatedLoan.status,
       purpose,
     });
     broadcastRealtimeEvent('notification:created', {
-      type: 'loan_vote_requested',
-      loanId: createdLoan.id,
+      type: 'loan_shura_review_requested',
+      loanId: finalCreatedLoan.id,
     });
     broadcastRealtimeEvent('audit:updated', {
       action: 'LOAN_REQUEST_CREATED',
       resourceType: 'loan',
-      resourceId: createdLoan.id,
+      resourceId: finalCreatedLoan.id,
     });
 
-    res.status(201).json({ loan: hydrateLoanForViewer(createdLoan, viewer) });
+    res.status(201).json({ loan: hydrateLoanForViewer(finalCreatedLoan, viewer, latestState) });
   } catch (err) {
     if (err instanceof Error) {
       if (err.message === 'UNVERIFIED_MEMBER') {
@@ -3999,9 +4085,12 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         return;
       }
       if (err.message === 'LOAN_INELIGIBLE') {
-        const eligibility = (err as Error & { eligibility?: ReturnType<typeof evaluateLoanEligibility> }).eligibility;
+        const eligibility = (
+          err as Error & { eligibility?: ReturnType<typeof evaluateLoanEligibility> }
+        ).eligibility;
         res.status(400).json({
-          error: eligibility?.reasons[0] || 'Member is not eligible for a Qard Hasan loan right now.',
+          error:
+            eligibility?.reasons[0] || 'Member is not eligible for a Qard Hasan loan right now.',
           eligibility,
         });
         return;
@@ -4012,9 +4101,9 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         return;
       }
       if (err.message.startsWith('AMOUNT_EXCEEDS_SAVINGS_CAP:')) {
-        const [, cap, pct] = err.message.split(':');
+        const [, cap, pct, hardCap] = err.message.split(':');
         res.status(400).json({
-          error: `Requested amount exceeds your ${pct}% savings borrowing limit (${cap}).`,
+          error: `Requested amount cannot exceed ${cap} (the lower of ${pct}% of your own savings or ${hardCap || 50000}).`,
         });
         return;
       }
@@ -4036,21 +4125,640 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
   }
 });
 
-/** Borrower may withdraw a pending application so they can re-apply later. */
+/** Shura Committee review (5-of-5 signatures advance to Accounts Committee; any decline returns to applicant with mandatory reason). */
+apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const viewer = req.authUser!;
+    const decisionRaw = String(req.body?.decision || '').trim().toLowerCase();
+    const decision: 'approve' | 'decline' | null =
+      decisionRaw === 'approve' ? 'approve' : decisionRaw === 'decline' ? 'decline' : null;
+    const reason = String(req.body?.reason ?? req.body?.note ?? '').trim();
+
+    if (!decision) {
+      res.status(400).json({ error: 'Decision must be "approve" or "decline".' });
+      return;
+    }
+    if (decision === 'decline' && reason.length < 3) {
+      res.status(400).json({
+        error: 'A clear reason or message is mandatory when declining a Qard Hasan application.',
+      });
+      return;
+    }
+
+    let updatedLoan: LoanRequest | null = null;
+    let reachedAllSignatures = false;
+
+    const latestState = await updateVaultState((draft) => {
+      const loan = draft.loans.find((l) => l.id === id);
+      if (!loan) return draft;
+
+      if (viewer.role === 'admin') {
+        throw new Error('ADMIN_CANNOT_SHURA_SIGN');
+      }
+      const access = getMemberCommitteeAccess(draft, viewer.id);
+      if (!access.isShuraMember) {
+        throw new Error('NOT_SHURA_MEMBER');
+      }
+      if (loan.borrowerId === viewer.id) {
+        throw new Error('CANNOT_SELF_REVIEW');
+      }
+      if (loan.status !== 'pending_shura_review') {
+        throw new Error('NOT_PENDING_SHURA_REVIEW');
+      }
+
+      const round = loan.shuraReviewRound || 1;
+      loan.shuraReviews = Array.isArray(loan.shuraReviews) ? loan.shuraReviews : [];
+      loan.shuraReviewHistory = Array.isArray(loan.shuraReviewHistory)
+        ? loan.shuraReviewHistory
+        : [];
+
+      const alreadyReviewedInRound = loan.shuraReviews.some(
+        (r) => r.memberId === viewer.id && r.round === round
+      );
+      if (alreadyReviewedInRound) {
+        throw new Error('ALREADY_REVIEWED_SHURA_ROUND');
+      }
+
+      const reviewedAt = new Date().toISOString();
+      const seat = access.shuraMembers.find((m) => m.memberId === viewer.id);
+      const entry: ShuraCommitteeReviewEntry = {
+        memberId: viewer.id,
+        memberName: viewer.name,
+        memberCode: viewer.memberCode,
+        photoUrl: seat?.photoUrl,
+        decision,
+        ...(reason ? { reason } : {}),
+        reviewedAt,
+        round,
+        signatureHash: computeSha256Hash({
+          kind: 'shura_review',
+          loanId: loan.id,
+          applicationId: loan.applicationId || loan.id,
+          round,
+          memberId: viewer.id,
+          decision,
+          reason: reason || undefined,
+          reviewedAt,
+        }),
+      };
+
+      loan.shuraReviews.push(entry);
+      loan.shuraReviewHistory.push(entry);
+
+      const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+      const appId = loan.applicationId || loan.id;
+      const currency = draft.fundConfig.currency;
+
+      if (decision === 'decline') {
+        loan.status = 'shura_declined';
+        loan.shuraDeclineSummary = {
+          declinedById: viewer.id,
+          declinedByName: viewer.name,
+          declinedByCode: viewer.memberCode,
+          reason,
+          declinedAt: reviewedAt,
+          round,
+        };
+        loan.signedApplicationJson = buildSignedLoanApplicationJson({
+          state: draft,
+          loan,
+          nowIso: reviewedAt,
+        });
+
+        if (borrower) {
+          queueEmailNotification(draft, {
+            type: 'loan_shura_declined',
+            recipientEmail: borrower.email,
+            recipientName: borrower.name,
+            recipientUserId: borrower.id,
+            subject: `Shura Committee Returned Application (${appId})`,
+            body: `Assalamu Alaikum ${borrower.name}, Shura Committee member ${viewer.name} (${viewer.memberCode}) declined your Qard Hasan application (${appId}) with reason: "${reason}". It has NOT been forwarded to the Accounts Committee. You may revise and re-submit it for Shura verification from your Qard Hasan dashboard.`,
+            relatedId: loan.id,
+          });
+        }
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'LOAN_SHURA_DECLINED',
+          resourceType: 'loan',
+          resourceId: loan.id,
+          summary: `Shura member ${viewer.name} declined Qard Hasan application ${appId} (Round ${round}) and returned it to ${loan.borrowerName}: "${reason}"`,
+          payload: {
+            loanId: loan.id,
+            applicationId: appId,
+            round,
+            reason,
+          },
+        });
+      } else {
+        const requiredSignatures = loan.shuraRequiredSignatures || Math.min(5, Math.max(1, access.shuraMembers.length || 5));
+        const approveCount = loan.shuraReviews.filter(
+          (r) => r.decision === 'approve' && r.round === round
+        ).length;
+
+        if (approveCount >= requiredSignatures) {
+          reachedAllSignatures = true;
+
+          // Push notification BEFORE forwarding to Accounts Committee
+          if (borrower) {
+            queueEmailNotification(draft, {
+              type: 'loan_shura_all_signed',
+              recipientEmail: borrower.email,
+              recipientName: borrower.name,
+              recipientUserId: borrower.id,
+              subject: `All ${approveCount} Shura Signatures Verified (${appId})`,
+              body: `Assalamu Alaikum ${borrower.name}, all ${approveCount} Shura Committee members have signed your Qard Hasan application (${appId}). Preparing transfer to the Accounts Committee.`,
+              relatedId: loan.id,
+            });
+          }
+
+          loan.status = 'approved_pending_disbursement';
+          loan.approvedAt = reviewedAt;
+          loan.shuraCompletedAt = reviewedAt;
+          loan.shuraDeclineSummary = undefined;
+          loan.signedApplicationJson = buildSignedLoanApplicationJson({
+            state: draft,
+            loan,
+            nowIso: reviewedAt,
+          });
+
+          // Push notification AFTER forwarding to Accounts Committee
+          if (borrower) {
+            queueEmailNotification(draft, {
+              type: 'loan_accounts_handover',
+              recipientEmail: borrower.email,
+              recipientName: borrower.name,
+              recipientUserId: borrower.id,
+              subject: `Forwarded to Accounts Committee (${appId})`,
+              body: `Assalamu Alaikum ${borrower.name}, your signed Qard Hasan application (${appId}) for ${loan.amount} ${currency} has now been forwarded to the Accounts Committee for Bank/MFS disbursement.`,
+              relatedId: loan.id,
+            });
+          }
+
+          // Notify all Accounts Committee members
+          const accountsUsers = access.accountsMembers
+            .map((seatItem) =>
+              draft.users.find((u) => u.id === seatItem.memberId && u.status === 'active')
+            )
+            .filter((u): u is StoredUser => Boolean(u));
+          const fallbackDisbursers =
+            accountsUsers.length > 0
+              ? accountsUsers
+              : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'manager'));
+
+          fallbackDisbursers.forEach((accUser) => {
+            queueEmailNotification(draft, {
+              type: 'loan_accounts_handover',
+              recipientEmail: accUser.email,
+              recipientName: accUser.name,
+              recipientUserId: accUser.id,
+              subject: `Accounts Disbursement Required: ${loan.borrowerName} (${appId})`,
+              body: `All ${approveCount} Shura Committee members signed ${loan.borrowerName}'s Qard Hasan application (${appId}) for ${loan.amount} ${currency}. Please disburse via Bank or MFS in Qard Hasan → Accounts Committee Disbursement.`,
+              relatedId: loan.id,
+            });
+          });
+
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'LOAN_SHURA_APPROVED_HANDOVER',
+            resourceType: 'loan',
+            resourceId: loan.id,
+            summary: `Shura member ${viewer.name} added signature #${approveCount}/${requiredSignatures} on ${appId} — forwarded to Accounts Committee`,
+            payload: {
+              loanId: loan.id,
+              applicationId: appId,
+              round,
+              approveCount,
+              requiredSignatures,
+            },
+          });
+        } else {
+          loan.signedApplicationJson = buildSignedLoanApplicationJson({
+            state: draft,
+            loan,
+            nowIso: reviewedAt,
+          });
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'LOAN_SHURA_SIGNED',
+            resourceType: 'loan',
+            resourceId: loan.id,
+            summary: `Shura member ${viewer.name} signed Qard Hasan application ${appId} (${approveCount}/${requiredSignatures})`,
+            payload: {
+              loanId: loan.id,
+              applicationId: appId,
+              round,
+              approveCount,
+              requiredSignatures,
+            },
+          });
+        }
+      }
+
+      updatedLoan = loan;
+      return draft;
+    });
+
+    if (!updatedLoan) {
+      res.status(404).json({ error: 'Loan application not found.' });
+      return;
+    }
+
+    const finalLoan = updatedLoan as LoanRequest;
+    broadcastRealtimeEvent('loan:reviewed', {
+      loanId: finalLoan.id,
+      applicationId: finalLoan.applicationId,
+      borrowerId: finalLoan.borrowerId,
+      decision,
+      status: finalLoan.status,
+    });
+    if (decision === 'decline') {
+      broadcastRealtimeEvent('notification:created', {
+        type: 'loan_shura_declined',
+        recipientUserId: finalLoan.borrowerId,
+        loanId: finalLoan.id,
+      });
+    } else if (reachedAllSignatures) {
+      broadcastRealtimeEvent('notification:created', {
+        type: 'loan_accounts_handover',
+        recipientUserId: finalLoan.borrowerId,
+        loanId: finalLoan.id,
+      });
+    }
+    broadcastRealtimeEvent('audit:updated', {
+      action:
+        decision === 'decline'
+          ? 'LOAN_SHURA_DECLINED'
+          : reachedAllSignatures
+            ? 'LOAN_SHURA_APPROVED_HANDOVER'
+            : 'LOAN_SHURA_SIGNED',
+      resourceType: 'loan',
+      resourceId: finalLoan.id,
+    });
+
+    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === 'ADMIN_CANNOT_SHURA_SIGN' || err.message === 'NOT_SHURA_MEMBER') {
+        res.status(403).json({
+          error: 'Only active Shura Committee members can review and sign Qard Hasan applications.',
+        });
+        return;
+      }
+      if (err.message === 'CANNOT_SELF_REVIEW') {
+        res.status(403).json({
+          error: 'Shura Committee members cannot review or sign their own loan application.',
+        });
+        return;
+      }
+      if (err.message === 'NOT_PENDING_SHURA_REVIEW') {
+        res.status(409).json({
+          error: 'This application is not currently awaiting Shura Committee verification.',
+        });
+        return;
+      }
+      if (err.message === 'ALREADY_REVIEWED_SHURA_ROUND') {
+        res.status(409).json({
+          error: 'You have already signed this application in the current review round.',
+        });
+        return;
+      }
+      if (err.message === 'DECLINE_REASON_REQUIRED') {
+        res.status(400).json({
+          error: 'A clear reason or message is mandatory when declining an application.',
+        });
+        return;
+      }
+    }
+    console.error('Shura review error:', err);
+    res.status(500).json({ error: 'Failed to submit Shura Committee decision.' });
+  }
+});
+
+/** Applicant revises & re-submits a Shura-declined application with PIN/password verification. */
+apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const viewer = req.authUser!;
+    const rawAmount = Number(req.body?.amount);
+    const installmentMonths = Number(req.body?.installmentMonths);
+    const purpose = String(req.body?.purpose || '').trim();
+    const emergencyContext = String(req.body?.emergencyContext || '').trim();
+    const disbursementAccount = String(req.body?.disbursementAccount || '').trim();
+    const channel: 'bank' | 'mfs' = req.body?.channel === 'mfs' ? 'mfs' : 'bank';
+    const provider = String(req.body?.provider || '').trim();
+    const resubmissionNote = String(req.body?.resubmissionNote || '').trim();
+    const authMethodRaw = String(req.body?.authMethod || '').trim().toLowerCase();
+    const authMethod: SecretAuthMethod =
+      authMethodRaw === 'pin' || authMethodRaw === 'password' ? authMethodRaw : 'auto';
+    const authSecret = String(
+      req.body?.authSecret ?? req.body?.pin ?? req.body?.password ?? ''
+    );
+
+    if (!Number.isFinite(rawAmount) || rawAmount < 100) {
+      res.status(400).json({ error: 'Loan amount must be at least 100.' });
+      return;
+    }
+    const amount = Math.round(rawAmount * 100) / 100;
+    if (
+      !Number.isFinite(installmentMonths) ||
+      !Number.isInteger(installmentMonths) ||
+      installmentMonths < 1 ||
+      installmentMonths > 60
+    ) {
+      res.status(400).json({
+        error: 'Installment duration must be a whole number between 1 and 60 months.',
+      });
+      return;
+    }
+    if (!purpose || !disbursementAccount || !provider) {
+      res.status(400).json({
+        error: 'Loan purpose, payout provider, and payout account/number are required.',
+      });
+      return;
+    }
+    if (!authSecret.trim()) {
+      res.status(400).json({
+        error: 'Please enter your account password or 4-digit Mobile PIN to re-submit.',
+        code: 'AUTH_SECRET_REQUIRED',
+      });
+      return;
+    }
+
+    let updatedLoan: LoanRequest | null = null;
+    let authFailure: { status: number; code: string; message: string } | null = null;
+
+    const latestState = await updateVaultState((draft) => {
+      const loan = draft.loans.find((l) => l.id === id);
+      if (!loan) throw new Error('LOAN_NOT_FOUND');
+      if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
+      if (loan.status !== 'shura_declined') throw new Error('NOT_SHURA_DECLINED');
+
+      const dbUser = draft.users.find((u) => u.id === viewer.id);
+      if (!dbUser || dbUser.status !== 'active') throw new Error('UNVERIFIED_MEMBER');
+
+      const authCheck = verifyMemberSecretCredential(dbUser, authMethod, authSecret);
+      if (!authCheck.ok && 'status' in authCheck) {
+        authFailure = {
+          status: authCheck.status,
+          code: authCheck.code,
+          message: authCheck.message,
+        };
+        return draft;
+      }
+
+      const eligibility = evaluateLoanEligibility(draft, viewer.id, new Date(), viewer.role);
+      if (!eligibility.eligible) {
+        const err = new Error('LOAN_INELIGIBLE') as Error & { eligibility?: typeof eligibility };
+        err.eligibility = eligibility;
+        throw err;
+      }
+      const savingsCapPct =
+        typeof draft.fundConfig.loanSavingsCapPct === 'number' &&
+        draft.fundConfig.loanSavingsCapPct > 0
+          ? draft.fundConfig.loanSavingsCapPct
+          : 75;
+      const hardCap = Math.min(draft.fundConfig.maxLoanAmount || 50000, 50000);
+      const effectiveMaxLoan = eligibility.effectiveMaxLoanAmount ?? hardCap;
+      if (amount > hardCap || amount > effectiveMaxLoan) {
+        throw new Error(
+          `AMOUNT_EXCEEDS_SAVINGS_CAP:${effectiveMaxLoan}:${savingsCapPct}:${hardCap}`
+        );
+      }
+      const effectiveMaxMonths =
+        eligibility.effectiveMaxInstallmentMonths ?? draft.fundConfig.maxInstallmentMonths;
+      if (installmentMonths > effectiveMaxMonths) {
+        throw new Error(`MONTHS_EXCEED_MAX:${effectiveMaxMonths}`);
+      }
+
+      const nowIso = new Date().toISOString();
+      const baseInstallment = Math.floor((amount / installmentMonths) * 100) / 100;
+      const installments: InstallmentItem[] = Array.from({ length: installmentMonths }, (_, idx) => {
+        const isLast = idx === installmentMonths - 1;
+        const installmentAmount = isLast
+          ? Math.round((amount - baseInstallment * (installmentMonths - 1)) * 100) / 100
+          : baseInstallment;
+        return {
+          installmentNumber: idx + 1,
+          dueDate: computeInstallmentDueDate(nowIso, idx + 1),
+          amount: installmentAmount,
+          paidAmount: 0,
+          status: 'scheduled',
+        };
+      });
+
+      const appId = loan.applicationId || generateUniqueLoanApplicationId(draft.loans, new Date());
+      const profileExtras = extractApplicantProfileForDossier(dbUser);
+      const applicantSignature = buildApplicantSignatureRecord({
+        user: dbUser,
+        applicationId: appId,
+        loanId: loan.id,
+        amount,
+        installmentMonths,
+        authMethod: authCheck.method,
+        signedAt: nowIso,
+        signatureImageUrl: profileExtras.signatureUrl,
+      });
+
+      const nextRound = (loan.shuraReviewRound || 1) + 1;
+      const committeeAccess = getMemberCommitteeAccess(draft, viewer.id);
+      const shuraAssignedMembers = committeeAccess.shuraMembers.map((seat) => ({ ...seat }));
+      const shuraRequiredSignatures =
+        shuraAssignedMembers.length > 0 ? Math.min(5, shuraAssignedMembers.length) : 5;
+
+      const updatedEmergencyContext = resubmissionNote
+        ? `${emergencyContext || purpose} [Applicant Revision Note: ${resubmissionNote}]`
+        : emergencyContext || purpose;
+
+      const sensitivePayload = {
+        emergencyContext: updatedEmergencyContext,
+        disbursementAccount,
+        channel,
+        provider,
+      };
+
+      loan.applicationId = appId;
+      loan.amount = amount;
+      loan.installmentMonths = installmentMonths;
+      loan.monthlyInstallment = Math.round((amount / installmentMonths) * 100) / 100;
+      loan.remainingBalance = amount;
+      loan.purpose = purpose;
+      loan.encryptedSensitiveNotes = encryptSensitiveObject(sensitivePayload);
+      loan.eligibilitySnapshot = eligibility;
+      loan.applicantSignature = applicantSignature;
+      loan.status = 'pending_shura_review';
+      loan.shuraReviewRound = nextRound;
+      loan.shuraRequiredSignatures = shuraRequiredSignatures;
+      loan.shuraAssignedMembers = shuraAssignedMembers;
+      loan.shuraReviews = [];
+      loan.shuraDeclineSummary = undefined;
+      loan.installments = installments;
+      loan.signedApplicationJson = buildSignedLoanApplicationJson({
+        state: draft,
+        loan,
+        sensitiveNotes: sensitivePayload,
+        nowIso,
+      });
+
+      const shuraRecipients = shuraAssignedMembers
+        .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
+        .filter((u): u is StoredUser => Boolean(u));
+      const fallbackReviewers =
+        shuraRecipients.length > 0
+          ? shuraRecipients
+          : draft.users.filter(
+              (u) => u.status === 'active' && (userHasRole(u, 'manager') || userHasRole(u, 'admin'))
+            );
+
+      fallbackReviewers.forEach((shuraUser) => {
+        queueEmailNotification(draft, {
+          type: 'loan_shura_review_requested',
+          recipientEmail: shuraUser.email,
+          recipientName: shuraUser.name,
+          recipientUserId: shuraUser.id,
+          subject: `Re-submitted for Shura Review (Round ${nextRound}): ${viewer.name} (${appId})`,
+          body: `${viewer.name} (${viewer.memberCode}) revised and re-submitted Qard Hasan application ${appId} (${amount} ${draft.fundConfig.currency}).${resubmissionNote ? ` Applicant note: "${resubmissionNote}".` : ''} Please verify and sign in Qard Hasan → Shura Committee Queue.`,
+          relatedId: loan.id,
+        });
+      });
+
+      appendAuditLog(draft, {
+        actor: viewer,
+        action: 'LOAN_RESUBMITTED_TO_SHURA',
+        resourceType: 'loan',
+        resourceId: loan.id,
+        summary: `${viewer.name} re-submitted ${appId} to Shura Committee for verification Round ${nextRound} via ${authCheck.method.toUpperCase()}`,
+        payload: {
+          loanId: loan.id,
+          applicationId: appId,
+          round: nextRound,
+          amount,
+          installmentMonths,
+        },
+      });
+
+      updatedLoan = loan;
+      return draft;
+    });
+
+    if (authFailure) {
+      const failure = authFailure as { status: number; code: string; message: string };
+      res.status(failure.status).json({ error: failure.message, code: failure.code });
+      return;
+    }
+
+    if (!updatedLoan) {
+      res.status(404).json({ error: 'Loan application not found.' });
+      return;
+    }
+
+    const finalLoan = updatedLoan as LoanRequest;
+    broadcastRealtimeEvent('loan:reviewed', {
+      loanId: finalLoan.id,
+      applicationId: finalLoan.applicationId,
+      borrowerId: finalLoan.borrowerId,
+      decision: 'resubmitted',
+      status: finalLoan.status,
+    });
+    broadcastRealtimeEvent('notification:created', {
+      type: 'loan_shura_review_requested',
+      loanId: finalLoan.id,
+    });
+    broadcastRealtimeEvent('audit:updated', {
+      action: 'LOAN_RESUBMITTED_TO_SHURA',
+      resourceType: 'loan',
+      resourceId: finalLoan.id,
+    });
+
+    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === 'LOAN_NOT_FOUND') {
+        res.status(404).json({ error: 'Loan application not found.' });
+        return;
+      }
+      if (err.message === 'NOT_BORROWER') {
+        res.status(403).json({ error: 'Only the applicant can re-submit this application.' });
+        return;
+      }
+      if (err.message === 'NOT_SHURA_DECLINED') {
+        res.status(409).json({
+          error: 'Only applications declined and returned by the Shura Committee can be re-submitted.',
+        });
+        return;
+      }
+      if (err.message === 'LOAN_INELIGIBLE') {
+        const eligibility = (
+          err as Error & { eligibility?: ReturnType<typeof evaluateLoanEligibility> }
+        ).eligibility;
+        res.status(400).json({
+          error: eligibility?.reasons[0] || 'Member is currently ineligible for Qard Hasan.',
+          eligibility,
+        });
+        return;
+      }
+      if (err.message.startsWith('AMOUNT_EXCEEDS_SAVINGS_CAP:')) {
+        const [, cap, pct, hardCap] = err.message.split(':');
+        res.status(400).json({
+          error: `Requested amount cannot exceed ${cap} (the lower of ${pct}% of your own savings or ${hardCap || 50000}).`,
+        });
+        return;
+      }
+      if (err.message.startsWith('MONTHS_EXCEED_MAX:')) {
+        const maxM = err.message.split(':')[1];
+        res.status(400).json({ error: `Installment schedule cannot exceed ${maxM} months.` });
+        return;
+      }
+    }
+    console.error('Resubmit loan error:', err);
+    res.status(500).json({ error: 'Failed to re-submit loan application.' });
+  }
+});
+
+/** Download / preview full signed JSON application dossier with all signatures. */
+apiRouter.get('/loans/:id/signed-document', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const viewer = req.authUser!;
+    const state = await loadVaultState();
+    const loan = state.loans.find((l) => l.id === id);
+    if (!loan) {
+      res.status(404).json({ error: 'Loan application not found.' });
+      return;
+    }
+    if (!canUserViewLoanDossier(state, viewer, loan)) {
+      res.status(403).json({
+        error: 'You do not have permission to view this signed loan application dossier.',
+      });
+      return;
+    }
+    const document =
+      loan.signedApplicationJson || buildSignedLoanApplicationJson({ state, loan });
+    res.json({ document });
+  } catch (err) {
+    console.error('Fetch signed loan document error:', err);
+    res.status(500).json({ error: 'Failed to load signed loan application dossier.' });
+  }
+});
+
+/** Borrower may withdraw a pending or returned application so they can re-apply later. */
 apiRouter.post('/loans/:id/withdraw', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
     let updatedLoan: LoanRequest | null = null;
 
-    await updateVaultState((draft) => {
+    const latestState = await updateVaultState((draft) => {
       const loan = draft.loans.find((l) => l.id === id);
       if (!loan) throw new Error('LOAN_NOT_FOUND');
       if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
       const previousStatus = loan.status;
       if (
         previousStatus !== 'pending_guarantor' &&
-        previousStatus !== 'pending_manager_review'
+        previousStatus !== 'pending_manager_review' &&
+        previousStatus !== 'pending_shura_review' &&
+        previousStatus !== 'shura_declined'
       ) {
         throw new Error('NOT_WITHDRAWABLE');
       }
@@ -4059,7 +4767,12 @@ apiRouter.post('/loans/:id/withdraw', requireAuth, async (req: AuthenticatedRequ
       loan.adminDecision = 'rejected';
       loan.adminReviewedAt = new Date().toISOString();
       loan.adminReviewedBy = viewer.name;
-      loan.adminReviewNote = 'Withdrawn by borrower before manager vote initiation.';
+      loan.adminReviewNote = 'Withdrawn by applicant before disbursement.';
+      loan.signedApplicationJson = buildSignedLoanApplicationJson({
+        state: draft,
+        loan,
+        nowIso: loan.adminReviewedAt,
+      });
       updatedLoan = loan;
 
       appendAuditLog(draft, {
@@ -4067,8 +4780,8 @@ apiRouter.post('/loans/:id/withdraw', requireAuth, async (req: AuthenticatedRequ
         action: 'LOAN_WITHDRAWN_BY_BORROWER',
         resourceType: 'loan',
         resourceId: loan.id,
-        summary: `${viewer.name} withdrew Qard Hasan application ${loan.id} (was ${previousStatus})`,
-        payload: { loanId: loan.id, amount: loan.amount, previousStatus },
+        summary: `${viewer.name} withdrew Qard Hasan application ${loan.applicationId || loan.id} (was ${previousStatus})`,
+        payload: { loanId: loan.id, applicationId: loan.applicationId, amount: loan.amount, previousStatus },
       });
       return draft;
     });
@@ -4088,7 +4801,7 @@ apiRouter.post('/loans/:id/withdraw', requireAuth, async (req: AuthenticatedRequ
       resourceId: (updatedLoan as LoanRequest).id,
     });
 
-    res.json({ loan: hydrateLoanForViewer(updatedLoan as LoanRequest, viewer) });
+    res.json({ loan: hydrateLoanForViewer(updatedLoan as LoanRequest, viewer, latestState) });
   } catch (err) {
     if (err instanceof Error) {
       if (err.message === 'LOAN_NOT_FOUND') {
@@ -4102,7 +4815,7 @@ apiRouter.post('/loans/:id/withdraw', requireAuth, async (req: AuthenticatedRequ
       if (err.message === 'NOT_WITHDRAWABLE') {
         res.status(400).json({
           error:
-            'Only applications still awaiting guarantor response or manager review can be withdrawn.',
+            'Only pending or Shura-returned applications before disbursement can be withdrawn.',
         });
         return;
       }
@@ -4854,160 +5567,262 @@ apiRouter.patch(
   }
 );
 
+async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Response, requireTransactionNumber: boolean) {
+  try {
+    if (!(await assertStepUpTotp(req, res))) return;
+    const { id } = req.params;
+    const viewer = req.authUser!;
+    const transactionNumber = String(req.body?.transactionNumber || '').trim();
+    const channelRaw = req.body?.channel;
+    const overrideChannel = channelRaw === 'bank' || channelRaw === 'mfs' ? channelRaw : undefined;
+    const overrideProvider = String(req.body?.provider || '').trim();
+    const receiptPhotoUrl = String(req.body?.receiptPhotoUrl || '').trim();
+    const notes = String(req.body?.notes || '').trim();
+
+    if (requireTransactionNumber && transactionNumber.length < 3) {
+      res.status(400).json({
+        error: 'A valid Bank/MFS Transaction Number or Reference is required to confirm disbursement.',
+      });
+      return;
+    }
+
+    if (receiptPhotoUrl && !isSafeUploadedUrl(receiptPhotoUrl)) {
+      res.status(400).json({ error: 'Invalid receipt attachment URL.' });
+      return;
+    }
+
+    let updatedLoan: LoanRequest | null = null;
+
+    const latestState = await updateVaultState((draft) => {
+      const loan = draft.loans.find((l) => l.id === id);
+      if (!loan) return draft;
+
+      const access = getMemberCommitteeAccess(draft, viewer.id);
+      const hasSeatedAccountsCommittee = access.accountsMembers.length > 0;
+      if (hasSeatedAccountsCommittee) {
+        if (!access.isAccountsMember) {
+          throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        }
+      } else if (viewer.role !== 'admin' && viewer.role !== 'manager') {
+        throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+      }
+
+      if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
+        throw new Error('CANNOT_SELF_REVIEW');
+      }
+      if (loan.status !== 'approved_pending_disbursement') {
+        throw new Error('NOT_READY_FOR_DISBURSEMENT');
+      }
+
+      const overview = buildDashboardOverview(draft, viewer);
+      if (loan.amount > overview.treasury.availableLiquidity) {
+        throw new Error('INSUFFICIENT_LIQUIDITY');
+      }
+
+      let existingSensitive: {
+        emergencyContext?: string;
+        disbursementAccount?: string;
+        channel?: 'bank' | 'mfs';
+        provider?: string;
+      } = {};
+      try {
+        existingSensitive = decryptSensitiveObject(loan.encryptedSensitiveNotes);
+      } catch {
+        existingSensitive = {};
+      }
+
+      const finalChannel = overrideChannel || existingSensitive.channel || 'bank';
+      const finalProvider = overrideProvider || existingSensitive.provider || 'Bank / MFS Transfer';
+      const signedAt = new Date().toISOString();
+      const signatureHash = computeSha256Hash({
+        disburse: loan.id,
+        applicationId: loan.applicationId || loan.id,
+        amount: loan.amount,
+        signedBy: viewer.id,
+        signedAt,
+        channel: finalChannel,
+        provider: finalProvider,
+        transactionNumber: transactionNumber || undefined,
+      });
+
+      loan.status = 'active';
+      loan.disbursedAt = signedAt;
+      loan.disbursementSignature = {
+        signedById: viewer.id,
+        signedByName: viewer.name,
+        signedByRole: viewer.role,
+        signedAt,
+        signatureHash,
+        ...(transactionNumber ? { transactionNumber } : {}),
+      };
+
+      const accountsDisbursement: AccountsDisbursementRecord = {
+        disbursedById: viewer.id,
+        disbursedByName: viewer.name,
+        disbursedByCode: viewer.memberCode,
+        disbursedByRole: viewer.role,
+        disbursedAt: signedAt,
+        channel: finalChannel,
+        provider: finalProvider,
+        transactionNumber: transactionNumber || loan.id,
+        ...(receiptPhotoUrl ? { receiptPhotoUrl } : {}),
+        ...(notes ? { notes } : {}),
+        signatureHash,
+      };
+      loan.accountsDisbursement = accountsDisbursement;
+
+      loan.installments = loan.installments.map((inst, idx) => ({
+        ...inst,
+        dueDate: computeInstallmentDueDate(signedAt, idx + 1),
+      }));
+
+      loan.signedApplicationJson = buildSignedLoanApplicationJson({
+        state: draft,
+        loan,
+        sensitiveNotes: {
+          emergencyContext: existingSensitive.emergencyContext || loan.purpose,
+          disbursementAccount: existingSensitive.disbursementAccount || '',
+          channel: finalChannel,
+          provider: finalProvider,
+        },
+        nowIso: signedAt,
+      });
+
+      const appId = loan.applicationId || loan.id;
+      const firstDueDate = loan.installments[0]?.dueDate || computeInstallmentDueDate(signedAt, 1);
+      const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+      if (borrower) {
+        queueEmailNotification(draft, {
+          type: 'loan_disbursed_active',
+          recipientEmail: borrower.email,
+          recipientName: borrower.name,
+          recipientUserId: borrower.id,
+          subject: `Qard Hasan Disbursed & Active: ${appId}`,
+          body: `Assalamu Alaikum ${borrower.name}, Accounts Committee member ${viewer.name} completed ${finalChannel.toUpperCase()} (${finalProvider}) disbursement of ${loan.amount} ${draft.fundConfig.currency} for ${appId}.${transactionNumber ? ` TrxID: ${transactionNumber}.` : ''} Your Qard Hasan is now active and your 1st installment due date is ${firstDueDate}.`,
+          relatedId: loan.id,
+        });
+      }
+
+      updatedLoan = loan;
+
+      appendAuditLog(draft, {
+        actor: viewer,
+        action: 'LOAN_DISBURSED',
+        resourceType: 'loan',
+        resourceId: loan.id,
+        summary: `${viewer.name} disbursed ${loan.amount} via ${finalChannel.toUpperCase()} (${finalProvider}) to ${loan.borrowerName} (${appId})${transactionNumber ? ` [Trx #${transactionNumber}]` : ''} — 1st installment ${firstDueDate}`,
+        payload: {
+          loanId: loan.id,
+          applicationId: appId,
+          borrowerId: loan.borrowerId,
+          amount: loan.amount,
+          channel: finalChannel,
+          provider: finalProvider,
+          transactionNumber: transactionNumber || undefined,
+          firstInstallmentDueDate: firstDueDate,
+          signatureHash,
+        },
+      });
+
+      return draft;
+    });
+
+    if (!updatedLoan) {
+      res.status(404).json({ error: 'Loan request not found.' });
+      return;
+    }
+
+    const finalLoan = updatedLoan as LoanRequest;
+    {
+      const borrower = latestState.users.find((u) => u.id === finalLoan.borrowerId);
+      if (borrower?.email) {
+        const firstDue = finalLoan.installments[0]?.dueDate || '';
+        dispatchTransactionEmails([
+          {
+            to: borrower.email,
+            recipientName: borrower.name,
+            fundName: latestState.fundConfig.fundName,
+            currency: latestState.fundConfig.currency,
+            eventTitle: 'Qard Hasan Disbursed & Active',
+            transactionType: 'Loan Disbursement (0% Qard Hasan)',
+            referenceId: finalLoan.applicationId || finalLoan.id,
+            amount: finalLoan.amount,
+            statusLabel: 'Active — Disbursed',
+            summaryText: `${viewer.name} (Accounts Committee) completed treasury disbursement for your Qard Hasan loan (${finalLoan.applicationId || finalLoan.id}). Your ${finalLoan.installmentMonths}-month repayment schedule is now active.`,
+            details: [
+              ...(transactionNumber
+                ? [{ label: 'Transaction Number', value: transactionNumber }]
+                : []),
+              { label: 'First Installment Date', value: firstDue || '10th of next month' },
+              {
+                label: 'Monthly Installment',
+                value: `${finalLoan.monthlyInstallment} ${latestState.fundConfig.currency}`,
+              },
+              { label: 'Disbursed By', value: viewer.name },
+            ],
+            timestampIso: finalLoan.disbursedAt,
+          },
+        ]);
+      }
+    }
+
+    broadcastRealtimeEvent('loan:reviewed', {
+      loanId: id,
+      applicationId: finalLoan.applicationId,
+      borrowerId: finalLoan.borrowerId,
+      decision: 'disbursed',
+    });
+    broadcastRealtimeEvent('notification:created', {
+      type: 'loan_disbursed_active',
+      recipientUserId: finalLoan.borrowerId,
+    });
+    broadcastRealtimeEvent('audit:updated', {
+      action: 'LOAN_DISBURSED',
+      resourceType: 'loan',
+      resourceId: id,
+    });
+
+    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+  } catch (err) {
+    if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
+      res.status(403).json({
+        error: 'Only active Accounts Committee members can execute Bank/MFS disbursement.',
+      });
+      return;
+    }
+    if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
+      res.status(403).json({
+        error: 'Governance rule: Committee members cannot execute disbursement on their own loan.',
+      });
+      return;
+    }
+    if (err instanceof Error && err.message === 'NOT_READY_FOR_DISBURSEMENT') {
+      res.status(409).json({
+        error: 'Application must receive all required Shura Committee signatures before disbursement.',
+      });
+      return;
+    }
+    if (err instanceof Error && err.message === 'INSUFFICIENT_LIQUIDITY') {
+      res.status(400).json({
+        error: 'Insufficient available cooperative liquidity for disbursement.',
+      });
+      return;
+    }
+    console.error('Disbursement error:', err);
+    res.status(500).json({ error: 'Failed to disburse loan.' });
+  }
+}
+
+apiRouter.post(
+  '/loans/:id/accounts-disburse',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => handleLoanDisbursementRequest(req, res, true)
+);
+
 apiRouter.post(
   '/loans/:id/disburse',
   requireAuth,
-  requireRole(['admin', 'manager']),
-  async (req: AuthenticatedRequest, res) => {
-    try {
-      if (!(await assertStepUpTotp(req, res))) return;
-      const { id } = req.params;
-      const viewer = req.authUser!;
-      const transactionNumber = String(req.body?.transactionNumber || '').trim();
-      let updatedLoan: LoanRequest | null = null;
-
-      await updateVaultState((draft) => {
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
-
-        if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
-          throw new Error('CANNOT_SELF_REVIEW');
-        }
-        if (loan.status !== 'approved_pending_disbursement') {
-          throw new Error('NOT_READY_FOR_DISBURSEMENT');
-        }
-
-        const overview = buildDashboardOverview(draft, viewer);
-        if (loan.amount > overview.treasury.availableLiquidity) {
-          throw new Error('INSUFFICIENT_LIQUIDITY');
-        }
-
-        const signedAt = new Date().toISOString();
-        loan.status = 'active';
-        loan.disbursedAt = signedAt;
-        loan.disbursementSignature = {
-          signedById: viewer.id,
-          signedByName: viewer.name,
-          signedByRole: viewer.role,
-          signedAt,
-          signatureHash: computeSha256Hash({
-            disburse: loan.id,
-            amount: loan.amount,
-            signedBy: viewer.id,
-            signedAt,
-            transactionNumber: transactionNumber || undefined,
-          }),
-          ...(transactionNumber ? { transactionNumber } : {}),
-        };
-
-        loan.installments = loan.installments.map((inst, idx) => ({
-          ...inst,
-          dueDate: computeInstallmentDueDate(signedAt, idx + 1),
-        }));
-
-        const borrower = draft.users.find((u) => u.id === loan.borrowerId);
-        if (borrower) {
-          queueEmailNotification(draft, {
-            type: 'loan_approved_confirmation',
-            recipientEmail: borrower.email,
-            recipientName: borrower.name,
-            recipientUserId: borrower.id,
-            subject: `Qard Hasan Disbursed: ${loan.id}`,
-            body: `Assalamu Alaikum ${borrower.name}, ${viewer.name} completed multi-sig treasury disbursement of ${loan.amount} ${draft.fundConfig.currency} for ${loan.id}.${transactionNumber ? ` Transaction Number: ${transactionNumber}.` : ''} Your ${loan.installmentMonths}-month 0% repayment schedule is now active.`,
-            relatedId: loan.id,
-          });
-        }
-
-        updatedLoan = loan;
-
-        appendAuditLog(draft, {
-          actor: viewer,
-          action: 'LOAN_DISBURSED',
-          resourceType: 'loan',
-          resourceId: loan.id,
-          summary: `${viewer.name} executed multi-sig Qard Hasan disbursement of ${loan.amount} to ${loan.borrowerName}${transactionNumber ? ` (Tx #${transactionNumber})` : ''}`,
-          payload: {
-            loanId: loan.id,
-            borrowerId: loan.borrowerId,
-            amount: loan.amount,
-            transactionNumber: transactionNumber || undefined,
-            signatureHash: loan.disbursementSignature.signatureHash,
-          },
-        });
-
-        return draft;
-      });
-
-      if (!updatedLoan) {
-        res.status(404).json({ error: 'Loan request not found.' });
-        return;
-      }
-
-      {
-        const finalLoan = updatedLoan as LoanRequest;
-        const st = await loadVaultState();
-        const borrower = st.users.find((u) => u.id === finalLoan.borrowerId);
-        if (borrower?.email) {
-          dispatchTransactionEmails([
-            {
-              to: borrower.email,
-              recipientName: borrower.name,
-              fundName: st.fundConfig.fundName,
-              currency: st.fundConfig.currency,
-              eventTitle: 'Qard Hasan Disbursed',
-              transactionType: 'Loan Disbursement (0% Qard Hasan)',
-              referenceId: finalLoan.id,
-              amount: finalLoan.amount,
-              statusLabel: 'Active — Disbursed',
-              summaryText: `${viewer.name} completed treasury disbursement for your Qard Hasan loan (${finalLoan.id}). Your ${finalLoan.installmentMonths}-month repayment schedule is now active.`,
-              details: [
-                ...(transactionNumber
-                  ? [{ label: 'Transaction Number', value: transactionNumber }]
-                  : []),
-                { label: 'Monthly Installment', value: `${finalLoan.monthlyInstallment} ${st.fundConfig.currency}` },
-                { label: 'Disbursed By', value: viewer.name },
-              ],
-              timestampIso: finalLoan.disbursedAt,
-            },
-          ]);
-        }
-      }
-
-      broadcastRealtimeEvent('loan:reviewed', {
-        loanId: id,
-        borrowerId: (updatedLoan as LoanRequest).borrowerId,
-        decision: 'disbursed',
-      });
-      broadcastRealtimeEvent('notification:created', {
-        type: 'loan_approved_confirmation',
-        recipientUserId: (updatedLoan as LoanRequest).borrowerId,
-      });
-      broadcastRealtimeEvent('audit:updated', {
-        action: 'LOAN_DISBURSED',
-        resourceType: 'loan',
-        resourceId: id,
-      });
-
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
-    } catch (err) {
-      if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
-        res.status(403).json({
-          error: 'Governance rule: Managers cannot execute disbursement on their own loan.',
-        });
-        return;
-      }
-      if (err instanceof Error && err.message === 'NOT_READY_FOR_DISBURSEMENT') {
-        res.status(409).json({ error: 'Loan must pass member voting before disbursement.' });
-        return;
-      }
-      if (err instanceof Error && err.message === 'INSUFFICIENT_LIQUIDITY') {
-        res.status(400).json({ error: 'Insufficient cooperative treasury liquidity for disbursement.' });
-        return;
-      }
-      console.error('Disbursement error:', err);
-      res.status(500).json({ error: 'Failed to disburse loan.' });
-    }
-  }
+  async (req: AuthenticatedRequest, res) => handleLoanDisbursementRequest(req, res, false)
 );
 
 apiRouter.post(

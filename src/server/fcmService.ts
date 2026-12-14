@@ -304,6 +304,11 @@ export function resolveNotificationTargetUrl(
     case 'decision_vote_requested':
       return '/dashboard?page=ballot';
     case 'loan_guarantor_requested':
+    case 'loan_shura_review_requested':
+    case 'loan_shura_declined':
+    case 'loan_shura_all_signed':
+    case 'loan_accounts_handover':
+    case 'loan_disbursed_active':
     case 'loan_approved_confirmation':
     case 'loan_rejected_notice':
     case 'loan_repayment_notice':

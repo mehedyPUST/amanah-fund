@@ -699,6 +699,7 @@ export function DashboardShell() {
     manualRefreshing || overviewLoading || contributionsLoading || loansLoading;
 
   const [loanModalOpen, setLoanModalOpen] = useState(false);
+  const [resubmitLoanTarget, setResubmitLoanTarget] = useState<LoanRequest | null>(null);
   const [loanGateNotice, setLoanGateNotice] = useState<{
     title: string;
     description: string;
@@ -1000,6 +1001,17 @@ export function DashboardShell() {
 
     setLoanGateChecking(true);
     try {
+      const returnedLoan = loans.find(
+        (l) =>
+          (l.borrowerId === user.id || (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
+          l.status === 'shura_declined'
+      );
+      if (returnedLoan) {
+        setResubmitLoanTarget(returnedLoan);
+        setLoanModalOpen(true);
+        return;
+      }
+
       let eligibility = overview?.personal.eligibility ?? null;
       if (!eligibility) {
         const res = await api.getEligibility();
@@ -1012,7 +1024,9 @@ export function DashboardShell() {
           loans.find(
             (l) =>
               (l.borrowerId === user.id || (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
-              (l.status === 'pending_manager_review' || l.status === 'pending_guarantor')
+              (l.status === 'pending_shura_review' ||
+                l.status === 'pending_manager_review' ||
+                l.status === 'pending_guarantor')
           ) || null;
         const withdrawId =
           pendingLoan?.id ||
@@ -1033,6 +1047,7 @@ export function DashboardShell() {
         });
         return;
       }
+      setResubmitLoanTarget(null);
       setLoanModalOpen(true);
     } catch (err) {
       setLoanGateNotice({
@@ -1257,10 +1272,12 @@ export function DashboardShell() {
 
   const handleLoanCreatedOptimistic = useCallback(
     (createdLoan: LoanRequest) => {
+      let alreadyExisted = false;
       queryClient.setQueryData<{ loans: LoanRequest[] }>(queryKeys.dashboard.loans(), (prev) => {
         const list = prev?.loans ?? [];
         const idx = list.findIndex((l) => l.id === createdLoan.id);
         if (idx >= 0) {
+          alreadyExisted = true;
           const next = [...list];
           next[idx] = createdLoan;
           return { loans: next };
@@ -1278,9 +1295,12 @@ export function DashboardShell() {
               eligible: false,
               noActiveLoan: false,
               activeLoanId: createdLoan.id,
-              loansUsedThisYear: (prev.personal.eligibility.loansUsedThisYear || 0) + 1,
+              returnedLoanId: undefined,
+              loansUsedThisYear: alreadyExisted
+                ? prev.personal.eligibility.loansUsedThisYear || 0
+                : (prev.personal.eligibility.loansUsedThisYear || 0) + 1,
               reasons: [
-                `Existing loan (${createdLoan.id}) is currently "${createdLoan.status.replace(/_/g, ' ')}". Only one active or pending Qard Hasan loan is permitted at a time.`,
+                `Existing loan (${createdLoan.applicationId || createdLoan.id}) is currently "${createdLoan.status.replace(/_/g, ' ')}". Only one active or pending Qard Hasan loan is permitted at a time.`,
                 ...(prev.personal.eligibility.reasons || []).filter(
                   (r) => !r.startsWith('Existing loan') && !r.startsWith('No active')
                 ),
@@ -1289,6 +1309,10 @@ export function DashboardShell() {
           },
           treasury: {
             ...prev.treasury,
+            pendingShuraReviewCount:
+              createdLoan.status === 'pending_shura_review'
+                ? (prev.treasury.pendingShuraReviewCount || 0) + 1
+                : prev.treasury.pendingShuraReviewCount,
             pendingLoansReviewCount:
               createdLoan.status === 'pending_manager_review'
                 ? (prev.treasury.pendingLoansReviewCount || 0) + 1
@@ -2472,7 +2496,12 @@ export function DashboardShell() {
             const loanDecisionAlerts = notifications.filter(
               (n) =>
                 !n.readByRecipient &&
-                (n.type === 'loan_approved_confirmation' || n.type === 'loan_rejected_notice') &&
+                (n.type === 'loan_approved_confirmation' ||
+                  n.type === 'loan_rejected_notice' ||
+                  n.type === 'loan_shura_declined' ||
+                  n.type === 'loan_shura_all_signed' ||
+                  n.type === 'loan_accounts_handover' ||
+                  n.type === 'loan_disbursed_active') &&
                 (n.recipientUserId === user.id ||
                   n.recipientEmail.toLowerCase() === user.email.toLowerCase())
             );
@@ -2481,7 +2510,11 @@ export function DashboardShell() {
             return (
               <div className="space-y-3" aria-live="polite">
                 {loanDecisionAlerts.map((alert) => {
-                  const isApproved = alert.type === 'loan_approved_confirmation';
+                  const isApproved =
+                    alert.type === 'loan_approved_confirmation' ||
+                    alert.type === 'loan_shura_all_signed' ||
+                    alert.type === 'loan_accounts_handover' ||
+                    alert.type === 'loan_disbursed_active';
                   return (
                     <motion.section
                       key={alert.id}
@@ -2515,9 +2548,17 @@ export function DashboardShell() {
                               }`}
                           >
                             <span>
-                              {isApproved
-                                ? tDash('alerts.loanApproved')
-                                : tDash('alerts.loanDeclined')}
+                              {alert.type === 'loan_shura_all_signed'
+                                ? tDash('alerts.loanShuraAllSigned')
+                                : alert.type === 'loan_accounts_handover'
+                                  ? tDash('alerts.loanAccountsHandover')
+                                  : alert.type === 'loan_disbursed_active'
+                                    ? tDash('alerts.loanDisbursedActive')
+                                    : alert.type === 'loan_shura_declined'
+                                      ? tDash('alerts.loanShuraDeclined')
+                                      : isApproved
+                                        ? tDash('alerts.loanApproved')
+                                        : tDash('alerts.loanDeclined')}
                             </span>
                             <span aria-hidden="true" className="opacity-50">
                               ·
@@ -2739,7 +2780,15 @@ export function DashboardShell() {
                     config={overview?.config || null}
                     user={user}
                     loading={loansLoading || overviewLoading}
+                    isShuraMember={Boolean(overview?.personal.isShuraMember)}
+                    isAccountsMember={Boolean(overview?.personal.isAccountsMember)}
+                    availableLiquidity={overview?.treasury.availableLiquidity || 0}
+                    totalPoolAmount={overview?.treasury.totalContributionsPool || 0}
                     onOpenLoanModal={() => void openLoanRequestModal()}
+                    onResubmitLoan={(loan) => {
+                      setResubmitLoanTarget(loan);
+                      setLoanModalOpen(true);
+                    }}
                     onRefresh={handleRefreshWithAutoSync}
                     onViewMemberProfile={handleViewMemberProfile}
                   />
@@ -3191,12 +3240,17 @@ export function DashboardShell() {
       {!isAdmin && (
         <RequestQardHasanModal
           open={loanModalOpen}
-          onClose={() => setLoanModalOpen(false)}
+          onClose={() => {
+            setLoanModalOpen(false);
+            setResubmitLoanTarget(null);
+          }}
           user={user}
           eligibility={overview?.personal.eligibility || null}
           config={overview?.config || null}
           availableLiquidity={overview?.treasury.availableLiquidity || 0}
+          resubmitLoan={resubmitLoanTarget}
           onSubmitted={async (createdLoan) => {
+            setResubmitLoanTarget(null);
             handleLoanCreatedOptimistic(createdLoan);
             navigateToPage('quard-hasan');
             try {
