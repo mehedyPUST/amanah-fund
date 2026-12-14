@@ -878,7 +878,8 @@ export function AppProviders({
     const isDevPreviewHost =
       window.location.hostname === 'localhost' ||
       window.location.hostname === '127.0.0.1' ||
-      window.location.hostname.startsWith('ais-dev-');
+      window.location.hostname.startsWith('ais-dev-') ||
+      window.location.hostname.startsWith('ais-pre-');
 
     navigator.serviceWorker
       .register('/sw.js', { scope: '/', updateViaCache: 'none' })

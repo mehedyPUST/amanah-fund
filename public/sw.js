@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amanah-pwa-v15';
+const CACHE_NAME = 'amanah-pwa-v16';
 const PRIVATE_NAV_PREFIXES = ['/dashboard', '/community', '/login', '/signup-and-agreement', '/signup'];
 const APP_SHELL_URLS = [
   '/manifest.webmanifest',
@@ -17,7 +17,8 @@ const IS_DEV_PREVIEW =
   self.location.hostname === 'localhost' ||
   self.location.hostname === '127.0.0.1' ||
   self.location.hostname === '0.0.0.0' ||
-  self.location.hostname.startsWith('ais-dev-');
+  self.location.hostname.startsWith('ais-dev-') ||
+  self.location.hostname.startsWith('ais-pre-');
 
 self.addEventListener('install', (event) => {
   // Always take over immediately in dev/preview or on initial install so stale caches never linger.
@@ -118,6 +119,13 @@ self.addEventListener('fetch', (event) => {
     const isPrivateNav = PRIVATE_NAV_PREFIXES.some((prefix) => url.pathname.startsWith(prefix));
     event.respondWith(
       fetch(request)
+        .catch(() =>
+          fetch(request.url, {
+            credentials: 'include',
+            redirect: 'follow',
+            cache: 'no-store',
+          })
+        )
         .then((res) => {
           const ct = (res.headers.get('content-type') || '').toLowerCase();
           const cc = (res.headers.get('cache-control') || '').toLowerCase();
