@@ -2879,9 +2879,6 @@ export function SignUpForm() {
                     <UserPlus className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                      {t('partBadge', { num: '01' })}
-                    </div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec1')}
                     </h2>
@@ -3696,9 +3693,6 @@ export function SignUpForm() {
                     <Briefcase className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
-                      {t('partBadge', { num: '02' })}
-                    </div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec2')}
                     </h2>
@@ -4131,9 +4125,6 @@ export function SignUpForm() {
                     <MapPin className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                      {t('partBadge', { num: '03' })}
-                    </div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec3')}
                     </h2>
@@ -4226,9 +4217,6 @@ export function SignUpForm() {
                     <FileCheck2 className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
-                      {t('partBadge', { num: '04' })}
-                    </div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec4')}
                     </h2>
@@ -4663,9 +4651,6 @@ export function SignUpForm() {
                     <Users className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
-                      {t('partBadge', { num: '05' })}
-                    </div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                       {t('sec5')}
                     </h2>
