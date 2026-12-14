@@ -403,6 +403,8 @@ export function DashboardShell() {
   } | null>(null);
   const [portalMounted, setPortalMounted] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileTabTap, setMobileTabTap] = useState<{ id: string; seq: number } | null>(null);
+  const mobileTabTapTimerRef = useRef<number | null>(null);
   const [failedDrawerPhotoUrl, setFailedDrawerPhotoUrl] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const drawerHistoryPushedRef = useRef(false);
@@ -410,6 +412,25 @@ export function DashboardShell() {
   if (!drawerModalTokenRef.current) {
     drawerModalTokenRef.current = Symbol('DashboardMobileDrawer');
   }
+
+  const triggerMobileTabTap = useCallback((id: string) => {
+    setMobileTabTap((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
+    if (mobileTabTapTimerRef.current !== null) {
+      window.clearTimeout(mobileTabTapTimerRef.current);
+    }
+    mobileTabTapTimerRef.current = window.setTimeout(() => {
+      setMobileTabTap(null);
+      mobileTabTapTimerRef.current = null;
+    }, 440);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (mobileTabTapTimerRef.current !== null) {
+        window.clearTimeout(mobileTabTapTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setPortalMounted(true);
@@ -3128,39 +3149,51 @@ export function DashboardShell() {
             ] as const
           ).map((tab) => {
             const Icon = tab.Icon;
+            const isTapActive = mobileTabTap?.id === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => navigateToPage(tab.target, false)}
+                onPointerDown={() => triggerMobileTabTap(tab.id)}
+                onClick={(e) => {
+                  if (e.detail === 0) {
+                    triggerMobileTabTap(tab.id);
+                  }
+                  navigateToPage(tab.target, false);
+                }}
                 aria-current={tab.active ? 'page' : undefined}
-                className={`relative min-h-[44px] h-full flex flex-col items-center justify-center gap-0.5 px-2 pt-[5px] pb-[4px] rounded-xl transition-colors duration-150 cursor-pointer select-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/70 ${
+                className={`relative overflow-hidden min-h-[44px] h-full flex flex-col items-center justify-center gap-1 px-1.5 pt-1.5 pb-1 transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
                   tab.active
-                    ? 'text-white [--amanah-icon-accent:#a7f3d0] dark:[--amanah-icon-accent:#00ED64]'
-                    : 'text-slate-500 dark:text-[#7c92a0] hover:text-slate-700 dark:hover:text-slate-300 [--amanah-icon-accent:currentColor]'
+                    ? 'text-emerald-700 dark:text-[#00ED64] [--amanah-icon-accent:#059669] dark:[--amanah-icon-accent:#00ED64]'
+                    : 'text-slate-500 dark:text-[#7f93a0] hover:text-slate-700 dark:hover:text-slate-300 [--amanah-icon-accent:currentColor]'
                 }`}
               >
-                {tab.active && (
-                  <motion.span
-                    layoutId="mobile-footer-active-surface"
-                    transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-1.5 top-[5px] bottom-[4px] rounded-xl bg-gradient-to-b from-emerald-600 to-emerald-700 dark:from-[#007a57] dark:to-[#00583e] shadow-[0_4px_12px_-3px_rgba(5,150,105,0.45)] dark:shadow-[0_4px_14px_-3px_rgba(0,237,100,0.28)] dark:ring-1 dark:ring-inset dark:ring-[#00ED64]/35"
-                  />
-                )}
+                <AnimatePresence>
+                  {isTapActive && mobileTabTap && (
+                    <motion.span
+                      key={mobileTabTap.seq}
+                      aria-hidden="true"
+                      initial={{ opacity: 0.65, scale: 0.35 }}
+                      animate={{ opacity: 0, scale: 1.45 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+                      className="pointer-events-none absolute inset-0 m-auto w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(5,150,105,0.28)_0%,rgba(5,150,105,0.1)_48%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(0,237,100,0.28)_0%,rgba(0,237,100,0.08)_48%,transparent_72%)]"
+                    />
+                  )}
+                </AnimatePresence>
                 {tab.active && (
                   <motion.span
                     layoutId="mobile-footer-active-line"
                     transition={{ type: 'spring', stiffness: 460, damping: 36 }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 inset-x-3.5 h-[3px] rounded-b-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-emerald-600 dark:from-[#00ED64] dark:via-[#4dff98] dark:to-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.4)] dark:shadow-[0_2px_10px_rgba(0,237,100,0.65)]"
+                    className="pointer-events-none absolute top-0 left-0 right-0 mx-auto w-9 h-[3px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.4)] dark:shadow-[0_1px_8px_rgba(0,237,100,0.6)]"
                   />
                 )}
                 <span className="relative z-10 inline-flex items-center justify-center w-6 h-6 transition-transform duration-150">
                   <Icon
-                    strokeWidth={tab.active ? 2.15 : 1.75}
-                    className={`w-[20px] h-[20px] transition-transform duration-150 ${
-                      tab.active ? 'scale-[1.04]' : ''
+                    strokeWidth={tab.active ? 2.15 : 1.7}
+                    className={`w-[21px] h-[21px] transition-transform duration-150 ${
+                      tab.active ? 'scale-[1.05]' : ''
                     }`}
                     aria-hidden="true"
                   />
@@ -3177,11 +3210,7 @@ export function DashboardShell() {
                         />
                       )}
                       <span
-                        className={`relative min-w-[16px] h-[16px] px-1 rounded-full font-mono text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 shadow-xs ${
-                          tab.active
-                            ? 'ring-emerald-700 dark:ring-[#00684A]'
-                            : 'ring-white dark:ring-[#001E2B]'
-                        } ${
+                        className={`relative min-w-[16px] h-[16px] px-1 rounded-full font-mono text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-[#001E2B] shadow-xs ${
                           tab.priorityBlink
                             ? 'bg-red-600 dark:bg-red-500 text-white'
                             : 'bg-amber-600 dark:bg-amber-500 text-white dark:text-slate-950'
