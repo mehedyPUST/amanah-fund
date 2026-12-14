@@ -67,6 +67,7 @@ import {
   isValidBanglaName,
 } from '../utils/inputLanguage.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
+import { isoToDdMmYyyy } from '../utils/dateInput.ts';
 import {
   PRIMARY_GMAIL_SUFFIX,
   isStrictGmailAddress,
@@ -78,6 +79,21 @@ import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { evaluatePasswordStrength } from '../utils/passwordStrength.ts';
 import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
+import {
+  isValidBankAccountNumber,
+  isValidNidNumber,
+  isValidNomineeIdNumber,
+  isValidOptionalPhoneNumber,
+  isValidOptionalSocialUrl,
+  validateSignUpStep1,
+  validateSignUpStep2,
+  validateSignUpStep3,
+  validateSignUpStep4,
+  validateSignUpStep5,
+  type SignUpStepValidationResult,
+  type SignUpValidationIssue,
+  type SignUpWizardStep,
+} from '../utils/signUpValidation.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
@@ -309,7 +325,11 @@ export function SignUpForm() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [reviewMode, setReviewMode] = useState(false);
+  const [currentStep, setCurrentStep] = useState<SignUpWizardStep>(1);
+  const reviewMode = currentStep === 6;
+  const [editingFromReview, setEditingFromReview] = useState(false);
+  const [reviewTab, setReviewTab] = useState<'summary' | 'paper'>('summary');
+  const [stepAttempted, setStepAttempted] = useState<Record<number, boolean>>({});
   const [finalWarningConfirmed, setFinalWarningConfirmed] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [previewDraft, setPreviewDraft] = useState<{
@@ -431,60 +451,169 @@ export function SignUpForm() {
   const passwordsMatch = Boolean(confirmPassword) && password === confirmPassword;
   const passwordsMismatch = Boolean(confirmPassword) && password !== confirmPassword;
 
-  const section1Ready = Boolean(
-    name.trim() &&
-      isStrictGmailAddress(email) &&
-      secondaryEmailValidation.valid &&
-      mobile.trim() &&
-      passwordStrength.isValid &&
-      passwordsMatch &&
-      fatherName.trim() &&
-      motherName.trim() &&
-      dateOfBirth &&
-      gender &&
-      maritalStatus &&
-      (maritalStatus !== 'married' || spouseName.trim()) &&
-      nid.trim()
-  );
-  const section2Ready = Boolean(
-    (isBootstrapSetup || referenceMemberName.trim()) &&
-      occupation.trim() &&
-      companyOrganization.trim() &&
-      bankName.trim() &&
-      branchName.trim() &&
-      accountName.trim() &&
-      accountNo.trim()
-  );
-  const section3Ready = Boolean(
-    isBdAddressComplete(presentAddressDetails) &&
-      isBdAddressComplete(effectivePermanentAddressDetails)
-  );
-  const section4Ready = Boolean(
-    nidFrontUrl &&
-      nidBackUrl &&
-      (gender === 'female' || photoUrl) &&
-      signatureUrl
-  );
   const primaryNomineeDraft = nominees[0];
-  const section5Ready = Boolean(
-    primaryNomineeDraft &&
-      primaryNomineeDraft.name.trim() &&
-      primaryNomineeDraft.dateOfBirth &&
-      primaryNomineeDraft.gender &&
-      primaryNomineeDraft.occupation.trim() &&
-      (primaryNomineeDraft.relation === OTHER_RELATION_VALUE
-        ? primaryNomineeDraft.customRelation.trim()
-        : primaryNomineeDraft.relation.trim()) &&
-      primaryNomineeDraft.nidOrBirthReg.trim() &&
-      isBdAddressComplete(
-        primaryNomineeDraft.sameAsApplicantPresent
-          ? nomineePresentAddressDetails
-          : primaryNomineeDraft.addressDetails
-      ) &&
-      (primaryNomineeDraft.gender === 'female' || primaryNomineeDraft.photoUrl) &&
-      primaryNomineeDraft.identityFrontUrl &&
-      (primaryNomineeDraft.identityDocType === 'birth_reg' || primaryNomineeDraft.identityBackUrl)
+  const resolvedPrimaryNomineeRelation = primaryNomineeDraft
+    ? primaryNomineeDraft.relation === OTHER_RELATION_VALUE
+      ? primaryNomineeDraft.customRelation.trim()
+      : primaryNomineeDraft.relation.trim()
+    : '';
+  const resolvedPrimaryNomineeAddressDetails = primaryNomineeDraft
+    ? primaryNomineeDraft.sameAsApplicantPresent
+      ? nomineePresentAddressDetails
+      : primaryNomineeDraft.addressDetails
+    : createEmptyBdAddress();
+
+  const step1Validation = useMemo(
+    () =>
+      validateSignUpStep1({
+        name,
+        nameBn,
+        email,
+        primaryGmailNotice,
+        secondaryEmail,
+        mobile,
+        password,
+        confirmPassword,
+        fatherName,
+        fatherNameBn,
+        motherName,
+        motherNameBn,
+        dateOfBirth,
+        gender,
+        maritalStatus,
+        spouseName,
+        spouseNameBn,
+        nid,
+      }),
+    [
+      name,
+      nameBn,
+      email,
+      primaryGmailNotice,
+      secondaryEmail,
+      mobile,
+      password,
+      confirmPassword,
+      fatherName,
+      fatherNameBn,
+      motherName,
+      motherNameBn,
+      dateOfBirth,
+      gender,
+      maritalStatus,
+      spouseName,
+      spouseNameBn,
+      nid,
+    ]
   );
+
+  const step2Validation = useMemo(
+    () =>
+      validateSignUpStep2({
+        isBootstrapSetup,
+        referenceMemberName,
+        occupation,
+        companyOrganization,
+        bankName,
+        branchName,
+        accountName,
+        accountNo,
+        whatsapp,
+        facebook,
+        linkedin,
+      }),
+    [
+      isBootstrapSetup,
+      referenceMemberName,
+      occupation,
+      companyOrganization,
+      bankName,
+      branchName,
+      accountName,
+      accountNo,
+      whatsapp,
+      facebook,
+      linkedin,
+    ]
+  );
+
+  const step3Validation = useMemo(
+    () =>
+      validateSignUpStep3({
+        presentAddressDetails,
+        permanentAddressDetails: effectivePermanentAddressDetails,
+      }),
+    [presentAddressDetails, effectivePermanentAddressDetails]
+  );
+
+  const step4Validation = useMemo(
+    () =>
+      validateSignUpStep4({
+        gender,
+        nidFrontUrl,
+        nidBackUrl,
+        photoUrl,
+        signatureUrl,
+        nidFrontUploading,
+        nidBackUploading,
+        photoUploading,
+        signatureUploading,
+        hasPendingSignature: Boolean(pendingSignature),
+      }),
+    [
+      gender,
+      nidFrontUrl,
+      nidBackUrl,
+      photoUrl,
+      signatureUrl,
+      nidFrontUploading,
+      nidBackUploading,
+      photoUploading,
+      signatureUploading,
+      pendingSignature,
+    ]
+  );
+
+  const step5Validation = useMemo(
+    () =>
+      validateSignUpStep5({
+        nominee: primaryNomineeDraft
+          ? {
+              name: primaryNomineeDraft.name,
+              nameBn: primaryNomineeDraft.nameBn,
+              dateOfBirth: primaryNomineeDraft.dateOfBirth,
+              gender: primaryNomineeDraft.gender,
+              occupation: primaryNomineeDraft.occupation,
+              relation: resolvedPrimaryNomineeRelation,
+              nidOrBirthReg: primaryNomineeDraft.nidOrBirthReg,
+              identityDocType: primaryNomineeDraft.identityDocType,
+              identityFrontUrl: primaryNomineeDraft.identityFrontUrl,
+              identityBackUrl: primaryNomineeDraft.identityBackUrl,
+              mobile: primaryNomineeDraft.mobile,
+              addressDetails: resolvedPrimaryNomineeAddressDetails,
+              photoUrl: primaryNomineeDraft.photoUrl,
+            }
+          : null,
+        agreedDigitalAgreement,
+        nomineePhotoUploading: nominees.some((n) => n.photoUploading),
+        nomineeIdentityUploading: nominees.some(
+          (n) => n.identityFrontUploading || n.identityBackUploading
+        ),
+      }),
+    [
+      primaryNomineeDraft,
+      resolvedPrimaryNomineeRelation,
+      resolvedPrimaryNomineeAddressDetails,
+      agreedDigitalAgreement,
+      nominees,
+    ]
+  );
+
+  const section1Ready = step1Validation.valid;
+  const section2Ready = step2Validation.valid;
+  const section3Ready = step3Validation.valid;
+  const section4Ready = step4Validation.valid;
+  const section5Ready = step5Validation.valid;
 
   const completedStepsCount = [
     section1Ready,
@@ -996,194 +1125,194 @@ export function SignUpForm() {
       });
   }, [mobile]);
 
+  function translateValidationIssue(issue: SignUpValidationIssue | null): string {
+    if (!issue) return t('errSubmitFailed');
+    const prefix = t('primaryNominee');
+    const docTypeLabel =
+      issue.params?.docType === 'birth_reg' ? t('docTypeBirthReg') : t('docTypeNid');
+    switch (issue.code) {
+      case 'english_only':
+        return t('errEnglishOnlyField', {
+          field: t((issue.params?.fieldKey as string) || 'fullName'),
+        });
+      case 'bangla_only':
+        return t('errBanglaNameField', {
+          field: t((issue.params?.fieldKey as string) || 'fullNameBn'),
+        });
+      case 'required_name':
+        return t('errRequiredName');
+      case 'invalid_name_en':
+        return t('errInvalidNameEn');
+      case 'gmail_rejected_domain':
+        return t('errPrimaryGmailOnly', {
+          domain: String(issue.params?.domain || ''),
+        });
+      case 'gmail_invalid':
+        return t('errPrimaryGmailInvalid');
+      case 'secondary_email_same':
+        return t('errSecondaryEmailSameAsPrimary');
+      case 'secondary_email_invalid':
+        return t('errSecondaryEmailInvalid');
+      case 'required_mobile':
+        return t('errRequiredMobile');
+      case 'mobile_must_01':
+        return t('mobileMustStartWith01');
+      case 'mobile_invalid':
+        return t('mobileInvalidFormat');
+      case 'password_weak':
+        return t('errPasswordLength');
+      case 'password_mismatch':
+        return t('errPasswordMismatch');
+      case 'required_father_name':
+        return t('errRequiredFatherName');
+      case 'invalid_father_name':
+        return t('errInvalidFatherName');
+      case 'required_mother_name':
+        return t('errRequiredMotherName');
+      case 'invalid_mother_name':
+        return t('errInvalidMotherName');
+      case 'dob_invalid':
+        return t('errDobInvalid');
+      case 'dob_future':
+        return t('errDobFuture');
+      case 'dob_age_range':
+        return t('errDobAgeRange');
+      case 'required_gender':
+        return t('errRequiredGender');
+      case 'required_marital_status':
+        return t('errRequiredMaritalStatus');
+      case 'spouse_required':
+        return t('errSpouseRequired');
+      case 'invalid_spouse_name':
+        return t('errInvalidSpouseName');
+      case 'required_nid':
+        return t('errRequiredNid');
+      case 'invalid_nid_format':
+        return t('errInvalidNidFormat');
+      case 'required_reference':
+        return t('errRequiredReference');
+      case 'required_occupation':
+        return t('errRequiredOccupation');
+      case 'invalid_occupation':
+        return t('errInvalidOccupation');
+      case 'required_company':
+        return t('errRequiredCompany');
+      case 'bank_info_required':
+        return t('errBankInfoRequired');
+      case 'invalid_account_name':
+        return t('errInvalidAccountName');
+      case 'invalid_account_no':
+        return t('errInvalidAccountNo');
+      case 'invalid_whatsapp':
+        return t('errInvalidWhatsapp');
+      case 'invalid_facebook_url':
+        return t('errInvalidFacebookUrl');
+      case 'invalid_linkedin_url':
+        return t('errInvalidLinkedinUrl');
+      case 'present_address_incomplete':
+        return t('errPresentAddressIncomplete');
+      case 'permanent_address_incomplete':
+        return t('errPermanentAddressIncomplete');
+      case 'uploads_in_progress':
+        return t('errUploadsInProgress');
+      case 'applicant_nid_front_required':
+        return t('errApplicantNidFrontRequired');
+      case 'applicant_nid_back_required':
+        return t('errApplicantNidBackRequired');
+      case 'applicant_photo_required':
+        return t('errPhotoRequired');
+      case 'signature_pending_confirm':
+        return t('errSignaturePendingConfirm');
+      case 'signature_required':
+        return t('errSignatureRequired');
+      case 'nominee_incomplete':
+        return t('errNomineeIncomplete', { prefix });
+      case 'nominee_english_only':
+        return t('errEnglishOnlyField', {
+          field: `${prefix} · ${t((issue.params?.fieldKey as string) || 'nomineeName')}`,
+        });
+      case 'nominee_bangla_only':
+        return t('errBanglaNameField', {
+          field: `${prefix} · ${t((issue.params?.fieldKey as string) || 'nomineeNameBn')}`,
+        });
+      case 'nominee_invalid_name':
+        return t('errNomineeInvalidName', { prefix });
+      case 'nominee_dob_invalid':
+        return t('errNomineeDobInvalid', { prefix });
+      case 'nominee_dob_future':
+        return t('errNomineeDobFuture', { prefix });
+      case 'nominee_invalid_nid':
+        return t('errNomineeInvalidNid', { prefix });
+      case 'nominee_invalid_birth_reg':
+        return t('errNomineeInvalidBirthReg', { prefix });
+      case 'nominee_invalid_mobile':
+        return t('errNomineeInvalidMobile', { prefix });
+      case 'nominee_address_incomplete':
+        return t('errNomineeAddressIncomplete', { prefix });
+      case 'nominee_photo_required':
+        return t('errNomineePhotoRequired', { prefix });
+      case 'nominee_identity_front_required':
+        return t('errNomineeIdentityFrontRequired', { prefix, docType: docTypeLabel });
+      case 'nominee_identity_back_required':
+        return t('errNomineeIdentityBackRequired', { prefix });
+      case 'digital_agreement_required':
+        return t('errDigitalAgreementRequired');
+      default:
+        return t('errSubmitFailed');
+    }
+  }
+
+  function getStepValidation(step: 1 | 2 | 3 | 4 | 5): SignUpStepValidationResult {
+    switch (step) {
+      case 1:
+        return step1Validation;
+      case 2:
+        return step2Validation;
+      case 3:
+        return step3Validation;
+      case 4:
+        return step4Validation;
+      case 5:
+        return step5Validation;
+    }
+  }
+
+  function getActiveStepFieldError(step: 1 | 2 | 3 | 4 | 5, field: string): string | null {
+    if (!stepAttempted[step]) return null;
+    const issue = getStepValidation(step).fieldErrors[field];
+    return issue ? translateValidationIssue(issue) : null;
+  }
+
   function validateAndPrepareSubmission() {
     setError(null);
     setReviewError(null);
     setSuccessMessage(null);
 
-    if (primaryGmailNotice?.type === 'rejected_domain' && primaryGmailNotice.rejectedDomain) {
-      setError(t('errPrimaryGmailOnly', { domain: primaryGmailNotice.rejectedDomain }));
-      return null;
-    }
-    if (!isStrictGmailAddress(email)) {
-      setError(t('errPrimaryGmailInvalid'));
-      return null;
-    }
-    if (!secondaryEmailValidation.valid) {
-      setError(
-        secondaryEmailValidation.reason === 'same_as_primary'
-          ? t('errSecondaryEmailSameAsPrimary')
-          : secondaryEmailValidation.reason === 'bangla'
-            ? t('errEnglishOnlyField', { field: t('secondaryEmailLabel') })
-            : t('errSecondaryEmailInvalid')
-      );
-      return null;
-    }
-
-    if (!passwordStrength.isValid) {
-      setError(t('errPasswordLength'));
-      return null;
-    }
-    if (password !== confirmPassword) {
-      setError(t('errPasswordMismatch'));
-      return null;
-    }
-    if (!mobile.startsWith('01')) {
-      setError(t('mobileMustStartWith01'));
-      return null;
-    }
-    if (!normalizeBdMobile(mobile)) {
-      setError(t('mobileInvalidFormat'));
-      return null;
-    }
-    if (maritalStatus === 'married' && !spouseName.trim()) {
-      setError(t('errSpouseRequired'));
-      return null;
-    }
-    if (!bankName.trim() || !branchName.trim() || !accountName.trim() || !accountNo.trim()) {
-      setError(t('errBankInfoRequired'));
-      return null;
-    }
-
-    const englishOnlyFields: Array<{ field: string; value: string }> = [
-      { field: t('fullName'), value: name },
-      { field: t('primaryGmailLabel'), value: email },
-      { field: t('secondaryEmailLabel'), value: secondaryEmail },
-      { field: t('fatherName'), value: fatherName },
-      { field: t('motherName'), value: motherName },
-      { field: t('spouseName'), value: maritalStatus === 'single' ? '' : spouseName },
-      { field: t('mobile'), value: mobile },
-      { field: t('nid'), value: nid },
-      { field: t('referenceLabel'), value: referenceMemberName },
-      { field: t('occupation'), value: occupation },
-      { field: t('company'), value: companyOrganization },
-      { field: t('whatsappLabel'), value: whatsapp },
-      { field: t('facebookLabel'), value: facebook },
-      { field: t('linkedinLabel'), value: linkedin },
-      { field: t('bankNameLabel'), value: bankName },
-      { field: t('branchNameLabel'), value: branchName },
-      { field: t('accountNameLabel'), value: accountName },
-      { field: t('accountNoLabel'), value: accountNo },
-      { field: t('presentAddress'), value: presentAddress },
-      { field: t('permanentAddress'), value: permanentAddress },
-    ];
-    for (const item of englishOnlyFields) {
-      if (item.value && containsBanglaScript(item.value)) {
-        setError(t('errEnglishOnlyField', { field: item.field }));
+    const stepsToCheck: Array<1 | 2 | 3 | 4 | 5> = [1, 2, 3, 4, 5];
+    for (const stepNum of stepsToCheck) {
+      const validation = getStepValidation(stepNum);
+      if (!validation.valid) {
+        setStepAttempted((prev) => ({ ...prev, [stepNum]: true }));
+        setCurrentStep(stepNum);
+        setError(translateValidationIssue(validation.firstIssue));
         return null;
       }
     }
 
-    const banglaNameFields: Array<{ field: string; value: string }> = [
-      { field: t('fullNameBn'), value: nameBn },
-      { field: t('fatherNameBn'), value: fatherNameBn },
-      { field: t('motherNameBn'), value: motherNameBn },
-      { field: t('spouseNameBn'), value: maritalStatus === 'single' ? '' : spouseNameBn },
-    ];
-    for (const item of banglaNameFields) {
-      if (item.value.trim() && !isValidBanglaName(item.value)) {
-        setError(t('errBanglaNameField', { field: item.field }));
-        return null;
-      }
-    }
-
-    if (!isBdAddressComplete(presentAddressDetails)) {
-      setError(t('errPresentAddressIncomplete'));
-      return null;
-    }
-    if (!isBdAddressComplete(effectivePermanentAddressDetails)) {
-      setError(t('errPermanentAddressIncomplete'));
-      return null;
-    }
-    if (!nidFrontUrl) {
-      setError(t('errApplicantNidFrontRequired'));
-      return null;
-    }
-    if (!nidBackUrl) {
-      setError(t('errApplicantNidBackRequired'));
-      return null;
-    }
-    if (gender !== 'female' && !photoUrl) {
-      setError(t('errPhotoRequired'));
-      return null;
-    }
-    if (!signatureUrl) {
-      setError(t('errSignatureRequired'));
-      return null;
-    }
-
-    const primaryNominee = nominees[0];
     const preparedNominees: NomineeInfo[] = [];
-
-    if (primaryNominee) {
-      const n = primaryNominee;
-      const prefix = t('primaryNominee');
-      const resolvedRelation =
-        n.relation === OTHER_RELATION_VALUE ? n.customRelation.trim() : n.relation.trim();
+    if (primaryNomineeDraft) {
+      const n = primaryNomineeDraft;
       const resolvedAddressDetails = n.sameAsApplicantPresent
         ? nomineePresentAddressDetails
         : n.addressDetails;
       const resolvedAddress = formatBdAddress(resolvedAddressDetails);
-
-      if (
-        !n.name.trim() ||
-        !n.dateOfBirth.trim() ||
-        !n.gender ||
-        !n.occupation.trim() ||
-        !resolvedRelation ||
-        !n.nidOrBirthReg.trim()
-      ) {
-        setError(t('errNomineeIncomplete', { prefix }));
-        return null;
-      }
-
-      if (!isBdAddressComplete(resolvedAddressDetails)) {
-        setError(t('errNomineeAddressIncomplete', { prefix }));
-        return null;
-      }
-
-      const nomineeEnglishChecks: Array<{ field: string; value: string }> = [
-        { field: `${prefix} · ${t('nomineeName')}`, value: n.name },
-        { field: `${prefix} · ${t('occupation')}`, value: n.occupation },
-        { field: `${prefix} · ${t('relation')}`, value: resolvedRelation },
-        { field: `${prefix} · ${t('nidBirthReg')}`, value: n.nidOrBirthReg },
-        { field: `${prefix} · ${t('nomineeMobile')}`, value: n.mobile },
-        { field: `${prefix} · ${t('nomineeAddress')}`, value: resolvedAddress },
-      ];
-      for (const item of nomineeEnglishChecks) {
-        if (item.value && containsBanglaScript(item.value)) {
-          setError(t('errEnglishOnlyField', { field: item.field }));
-          return null;
-        }
-      }
-      if (n.nameBn.trim() && !isValidBanglaName(n.nameBn)) {
-        setError(t('errBanglaNameField', { field: `${prefix} · ${t('nomineeNameBn')}` }));
-        return null;
-      }
-
-      if (n.gender !== 'female' && !n.photoUrl) {
-        setError(t('errNomineePhotoRequired', { prefix }));
-        return null;
-      }
-
-      const nomineeDocLabel =
-        n.identityDocType === 'birth_reg' ? t('docTypeBirthReg') : t('docTypeNid');
-      if (!n.identityFrontUrl) {
-        setError(t('errNomineeIdentityFrontRequired', { prefix, docType: nomineeDocLabel }));
-        return null;
-      }
-      if (n.identityDocType === 'nid' && !n.identityBackUrl) {
-        setError(t('errNomineeIdentityBackRequired', { prefix }));
-        return null;
-      }
-
       preparedNominees.push({
         name: n.name.trim(),
         nameBn: n.nameBn.trim() || undefined,
         dateOfBirth: n.dateOfBirth.trim(),
-        gender: n.gender,
+        gender: n.gender as NomineeGender,
         occupation: n.occupation.trim(),
-        relation: resolvedRelation,
+        relation: resolvedPrimaryNomineeRelation,
         sharePercentage: 100,
         nidOrBirthReg: n.nidOrBirthReg.trim(),
         identityDocType: n.identityDocType,
@@ -1194,11 +1323,6 @@ export function SignUpForm() {
         addressDetails: { ...resolvedAddressDetails },
         photoUrl: n.gender === 'female' ? undefined : n.photoUrl || undefined,
       });
-    }
-
-    if (!agreedDigitalAgreement) {
-      setError(t('errDigitalAgreementRequired'));
-      return null;
     }
 
     const cleanedSocial = {
@@ -1225,6 +1349,7 @@ export function SignUpForm() {
     const resolvedReference =
       referenceMemberName.trim() ||
       (isBootstrapSetup ? 'Founding Administrator (Self)' : '');
+    const canonicalMobile = normalizeBdMobile(mobile) || mobile.trim();
 
     const registrationDetails: UserRegistrationDetails = {
       nameBn: cleanedNameBn,
@@ -1239,7 +1364,7 @@ export function SignUpForm() {
       spouseNameBn: cleanedSpouseBn,
       dateOfBirth,
       referenceMemberName: resolvedReference,
-      mobile,
+      mobile: canonicalMobile,
       occupation: occupation.trim(),
       companyOrganization: companyOrganization.trim(),
       nid: nid.trim(),
@@ -1272,7 +1397,7 @@ export function SignUpForm() {
       spouseNameBn: cleanedSpouseBn,
       dateOfBirth,
       referenceMemberName: resolvedReference,
-      mobile,
+      mobile: canonicalMobile,
       occupation: occupation.trim(),
       companyOrganization: companyOrganization.trim(),
       nid: nid.trim(),
@@ -1302,8 +1427,25 @@ export function SignUpForm() {
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  function handlePreviewRequest(e: FormEvent) {
-    e.preventDefault();
+  function handleNextStep(e?: FormEvent) {
+    e?.preventDefault();
+    if (currentStep === 6) return;
+    const active = currentStep as 1 | 2 | 3 | 4 | 5;
+    setStepAttempted((prev) => ({ ...prev, [active]: true }));
+    const validation = getStepValidation(active);
+    if (!validation.valid) {
+      setError(translateValidationIssue(validation.firstIssue));
+      setTimeout(() => scrollToElement(topCardRef.current), 20);
+      return;
+    }
+
+    setError(null);
+    if (active < 5) {
+      setCurrentStep((active + 1) as SignUpWizardStep);
+      setTimeout(() => scrollToElement(topCardRef.current), 20);
+      return;
+    }
+
     const prepared = validateAndPrepareSubmission();
     if (!prepared) {
       setTimeout(() => scrollToElement(topCardRef.current), 20);
@@ -1312,20 +1454,93 @@ export function SignUpForm() {
     setPreviewDraft(prepared);
     setFinalWarningConfirmed(false);
     setReviewError(null);
-    setReviewMode(true);
+    setEditingFromReview(false);
+    setReviewTab('summary');
+    setCurrentStep(6);
     setTimeout(() => scrollToElement(topCardRef.current), 20);
   }
 
-  function handleBackToEdit(sectionId?: string) {
-    setReviewMode(false);
+  function handlePreviousStep() {
+    setError(null);
     setReviewError(null);
-    setTimeout(() => {
-      if (sectionId) {
-        scrollToElement(document.getElementById(sectionId));
-      } else {
-        scrollToElement(topCardRef.current);
+    if (currentStep > 1) {
+      setCurrentStep((currentStep - 1) as SignUpWizardStep);
+      setTimeout(() => scrollToElement(topCardRef.current), 20);
+    }
+  }
+
+  function handleJumpToStep(targetStep: SignUpWizardStep) {
+    if (targetStep === currentStep) return;
+    setError(null);
+    setReviewError(null);
+
+    if (targetStep < currentStep) {
+      setCurrentStep(targetStep);
+      setTimeout(() => scrollToElement(topCardRef.current), 20);
+      return;
+    }
+
+    const maxCheck = Math.min(targetStep - 1, 5);
+    for (let s = 1; s <= maxCheck; s += 1) {
+      const stepNum = s as 1 | 2 | 3 | 4 | 5;
+      const validation = getStepValidation(stepNum);
+      if (!validation.valid) {
+        setStepAttempted((prev) => ({ ...prev, [stepNum]: true }));
+        setCurrentStep(stepNum);
+        setError(translateValidationIssue(validation.firstIssue));
+        setTimeout(() => scrollToElement(topCardRef.current), 20);
+        return;
       }
-    }, 30);
+    }
+
+    if (targetStep === 6) {
+      const prepared = validateAndPrepareSubmission();
+      if (!prepared) {
+        setTimeout(() => scrollToElement(topCardRef.current), 20);
+        return;
+      }
+      setPreviewDraft(prepared);
+      setFinalWarningConfirmed(false);
+      setReviewError(null);
+      setEditingFromReview(false);
+      setCurrentStep(6);
+      setTimeout(() => scrollToElement(topCardRef.current), 20);
+      return;
+    }
+
+    setCurrentStep(targetStep);
+    setTimeout(() => scrollToElement(topCardRef.current), 20);
+  }
+
+  function handleEditFromReview(targetStep: 1 | 2 | 3 | 4 | 5) {
+    setError(null);
+    setReviewError(null);
+    setEditingFromReview(true);
+    setCurrentStep(targetStep);
+    setTimeout(() => scrollToElement(topCardRef.current), 20);
+  }
+
+  function handleSaveAndReturnToReview() {
+    if (currentStep === 6) return;
+    const active = currentStep as 1 | 2 | 3 | 4 | 5;
+    setStepAttempted((prev) => ({ ...prev, [active]: true }));
+    const activeValidation = getStepValidation(active);
+    if (!activeValidation.valid) {
+      setError(translateValidationIssue(activeValidation.firstIssue));
+      setTimeout(() => scrollToElement(topCardRef.current), 20);
+      return;
+    }
+    const prepared = validateAndPrepareSubmission();
+    if (!prepared) {
+      setTimeout(() => scrollToElement(topCardRef.current), 20);
+      return;
+    }
+    setPreviewDraft(prepared);
+    setFinalWarningConfirmed(false);
+    setReviewError(null);
+    setEditingFromReview(false);
+    setCurrentStep(6);
+    setTimeout(() => scrollToElement(topCardRef.current), 20);
   }
 
   async function handleFinalSubmit() {
@@ -1335,7 +1550,6 @@ export function SignUpForm() {
     }
     const prepared = validateAndPrepareSubmission();
     if (!prepared) {
-      setReviewMode(false);
       setTimeout(() => scrollToElement(topCardRef.current), 20);
       return;
     }
@@ -1362,7 +1576,9 @@ export function SignUpForm() {
       setSuccessMessage(msg);
       setBootstrapActivated(Boolean(res.bootstrapAdmin));
       setPreApprovedSubmitted(Boolean(res.preApprovedPhone));
-      setReviewMode(false);
+      setCurrentStep(1);
+      setEditingFromReview(false);
+      setStepAttempted({});
       setPreviewDraft(null);
       setFinalWarningConfirmed(false);
       if (res.bootstrapAdmin && res.user) {
@@ -1593,11 +1809,11 @@ export function SignUpForm() {
                   <div className="w-24 h-1.5 rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
-                      style={{ width: `${(completedStepsCount / 5) * 100}%` }}
+                      style={{ width: `${(currentStep / 6) * 100}%` }}
                     />
                   </div>
                   <span className="text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
-                    {completedStepsCount} / 5
+                    {t('wizardStepBadge', { current: currentStep, total: 6 })}
                   </span>
                 </div>
               )}
@@ -1641,52 +1857,72 @@ export function SignUpForm() {
             )}
           </div>
 
-          {!successMessage && !reviewMode && (
+          {!successMessage && (
             <>
-              <MembershipChecklistSection variant="compact" />
-              <div className="pt-1">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2.5">
-                  {t('sectionsOverviewLabel')}
-                </p>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                {[
-                  { id: 'signup-section-1', num: '01', label: t('sec1Nav'), ready: section1Ready },
-                  { id: 'signup-section-2', num: '02', label: t('sec2Nav'), ready: section2Ready },
-                  { id: 'signup-section-3', num: '03', label: t('sec3Nav'), ready: section3Ready },
-                  { id: 'signup-section-4', num: '04', label: t('sec4Nav'), ready: section4Ready },
-                  { id: 'signup-section-5', num: '05', label: t('sec5Nav'), ready: section5Ready },
-                ].map((step) => (
-                  <button
-                    key={step.id}
-                    type="button"
-                    onClick={() => {
-                      document.getElementById(step.id)?.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start',
-                      });
-                    }}
-                    className={`px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                      step.ready
-                        ? 'border-emerald-300/90 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
-                        : 'border-slate-200/85 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-800 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                        {step.num}
-                      </div>
-                      <div className="text-[13px] font-semibold truncate">{step.label}</div>
-                    </div>
-                    {step.ready && (
-                      <CheckCircle2
-                        className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
+              {!reviewMode && <MembershipChecklistSection variant="compact" />}
+              <nav aria-label={t('stepNavAria')} className="pt-1">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    {t('sectionsOverviewLabel')}
+                  </p>
+                  <span className="text-xs font-mono font-semibold text-slate-600 dark:text-slate-400 tabular-nums">
+                    {completedStepsCount} / 5 {t('stepCompleted')}
+                  </span>
+                </div>
+                <ol className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  {[
+                    { stepNum: 1 as SignUpWizardStep, code: '01', label: t('sec1Nav'), ready: section1Ready },
+                    { stepNum: 2 as SignUpWizardStep, code: '02', label: t('sec2Nav'), ready: section2Ready },
+                    { stepNum: 3 as SignUpWizardStep, code: '03', label: t('sec3Nav'), ready: section3Ready },
+                    { stepNum: 4 as SignUpWizardStep, code: '04', label: t('sec4Nav'), ready: section4Ready },
+                    { stepNum: 5 as SignUpWizardStep, code: '05', label: t('sec5Nav'), ready: section5Ready },
+                    {
+                      stepNum: 6 as SignUpWizardStep,
+                      code: '06',
+                      label: t('sec6Nav'),
+                      ready: completedStepsCount === 5 && finalWarningConfirmed,
+                    },
+                  ].map((item) => {
+                    const isActive = currentStep === item.stepNum;
+                    return (
+                      <li key={item.code}>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          aria-current={isActive ? 'step' : undefined}
+                          onClick={() => handleJumpToStep(item.stepNum)}
+                          className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 disabled:opacity-60 ${
+                            isActive
+                              ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-600 text-white shadow-sm shadow-emerald-900/15'
+                              : item.ready
+                                ? 'border-emerald-300/90 dark:border-emerald-800/80 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 hover:border-emerald-500'
+                                : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-800 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div
+                              className={`text-xs font-mono font-bold tabular-nums ${
+                                isActive ? 'text-emerald-100' : 'text-emerald-700 dark:text-emerald-400'
+                              }`}
+                            >
+                              {item.code}
+                            </div>
+                            <div className="text-[13px] font-semibold truncate">{item.label}</div>
+                          </div>
+                          {item.ready && (
+                            <CheckCircle2
+                              className={`w-4 h-4 shrink-0 ${
+                                isActive ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'
+                              }`}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </nav>
             </>
           )}
         </div>
@@ -1771,7 +2007,7 @@ export function SignUpForm() {
             </motion.div>
           ) : (
             <>
-              {reviewMode && previewDraft && (
+              {reviewMode && previewDraft ? (
                 <motion.div
                   key="signup-review"
                   initial={{ opacity: 0, y: 8 }}
@@ -1779,7 +2015,7 @@ export function SignUpForm() {
                   transition={{ duration: 0.18 }}
                   className="space-y-5"
                 >
-                  {/* Review Stage Top Control & Admin-Approval Warning Banner */}
+                  {/* Step 6 Review & Edit Header Banner */}
                   <div className="rounded-2xl border border-amber-300/90 dark:border-amber-800/80 bg-amber-50/90 dark:bg-amber-950/35 p-5 sm:p-6 space-y-4 shadow-xs">
                     <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                       <div className="flex items-start gap-3 min-w-0">
@@ -1799,15 +2035,30 @@ export function SignUpForm() {
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => handleBackToEdit()}
-                        className="min-h-[44px] sm:min-h-0 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-2xs active:scale-[0.98] transition-all cursor-pointer shrink-0 whitespace-nowrap"
-                      >
-                        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                        <span>{t('editFormBtn')}</span>
-                      </button>
+                      <div className="inline-flex rounded-xl border border-slate-300/85 dark:border-slate-700 bg-white/95 dark:bg-slate-900/90 p-1 shrink-0 self-start">
+                        <button
+                          type="button"
+                          onClick={() => setReviewTab('summary')}
+                          className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                            reviewTab === 'summary'
+                              ? 'bg-emerald-700 text-white shadow-2xs'
+                              : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {t('reviewTabSummary')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setReviewTab('paper')}
+                          className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                            reviewTab === 'paper'
+                              ? 'bg-emerald-700 text-white shadow-2xs'
+                              : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {t('reviewTabPaper')}
+                        </button>
+                      </div>
                     </div>
 
                     <div className="p-3.5 sm:p-4 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-white/80 dark:bg-slate-950/60 flex items-start gap-2.5 text-[13px] text-amber-950 dark:text-amber-100 leading-relaxed">
@@ -1822,47 +2073,588 @@ export function SignUpForm() {
                         </p>
                       </div>
                     </div>
-
-                    {/* Section-level quick edit links */}
-                    <div className="pt-1 flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        {t('jumpToEditSection')}
-                      </span>
-                      {[
-                        { id: 'signup-section-1', num: '01', label: t('sec1Nav') },
-                        { id: 'signup-section-2', num: '02', label: t('sec2Nav') },
-                        { id: 'signup-section-3', num: '03', label: t('sec3Nav') },
-                        { id: 'signup-section-4', num: '04', label: t('sec4Nav') },
-                        { id: 'signup-section-5', num: '05', label: t('sec5Nav') },
-                      ].map((sec) => (
-                        <button
-                          key={`review-jump-${sec.id}`}
-                          type="button"
-                          disabled={submitting}
-                          onClick={() => handleBackToEdit(sec.id)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-700 bg-white/95 dark:bg-slate-900/90 hover:border-emerald-500 dark:hover:border-emerald-500 text-xs font-medium text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          <Pencil className="w-3 h-3 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                          <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                            {sec.num}
-                          </span>
-                          <span>{sec.label}</span>
-                        </button>
-                      ))}
-                    </div>
                   </div>
 
-                  {/* Full Official Paper & Attachments Preview */}
-                  <MemberAgreementPaperPreview
-                    applicantName={previewDraft.applicantName}
-                    email={previewDraft.email}
-                    fundName={previewDraft.fundName}
-                    registrationDetails={previewDraft.registrationDetails}
-                    statusNote={t('reviewDraftBadge')}
-                    footerRightText={t('reviewDraftBadge')}
-                  />
+                  {reviewTab === 'summary' ? (
+                    <div className="space-y-4">
+                      {/* Summary Card 01: Personal & Account Information */}
+                      <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 shadow-xs overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                              <UserPlus className="w-4 h-4" aria-hidden="true" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                                  {t('sec1')}
+                                </h3>
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{t('reviewSectionReadyBadge')}</span>
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handleEditFromReview(1)}
+                            className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-600 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                            <span>{t('editThisSectionBtn')}</span>
+                          </button>
+                        </div>
+                        <dl className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3.5 text-[13px]">
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('fullName')}</dt>
+                            <dd className="font-semibold text-slate-900 dark:text-white mt-0.5 break-words">
+                              {previewDraft.applicantName}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('fullNameBn')}</dt>
+                            <dd className="font-medium text-slate-800 dark:text-slate-200 mt-0.5 break-words">
+                              {previewDraft.registrationDetails.nameBn || t('fieldNotProvided')}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('primaryGmailLabel')}</dt>
+                            <dd className="font-mono font-medium text-slate-900 dark:text-white mt-0.5 break-all">
+                              {previewDraft.email}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('secondaryEmailLabel')}</dt>
+                            <dd className="font-mono text-slate-800 dark:text-slate-200 mt-0.5 break-all">
+                              {previewDraft.registrationDetails.secondaryEmail || t('fieldNotProvided')}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('mobile')}</dt>
+                            <dd className="font-mono font-semibold text-slate-900 dark:text-white mt-0.5 tabular-nums">
+                              +88{previewDraft.registrationDetails.mobile}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('nid')}</dt>
+                            <dd className="font-mono font-semibold text-slate-900 dark:text-white mt-0.5 tabular-nums">
+                              {previewDraft.registrationDetails.nid}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('fatherName')}</dt>
+                            <dd className="font-medium text-slate-900 dark:text-white mt-0.5 break-words">
+                              {previewDraft.registrationDetails.fatherName}
+                              {previewDraft.registrationDetails.fatherNameBn
+                                ? ` (${previewDraft.registrationDetails.fatherNameBn})`
+                                : ''}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('motherName')}</dt>
+                            <dd className="font-medium text-slate-900 dark:text-white mt-0.5 break-words">
+                              {previewDraft.registrationDetails.motherName}
+                              {previewDraft.registrationDetails.motherNameBn
+                                ? ` (${previewDraft.registrationDetails.motherNameBn})`
+                                : ''}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('dob')}</dt>
+                            <dd className="font-mono font-medium text-slate-900 dark:text-white mt-0.5 tabular-nums">
+                              {isoToDdMmYyyy(previewDraft.registrationDetails.dateOfBirth)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('gender')}</dt>
+                            <dd className="font-medium text-slate-900 dark:text-white mt-0.5">
+                              {previewDraft.registrationDetails.gender
+                                ? t(previewDraft.registrationDetails.gender)
+                                : t('fieldNotProvided')}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('maritalStatus')}</dt>
+                            <dd className="font-medium text-slate-900 dark:text-white mt-0.5">
+                              {previewDraft.registrationDetails.maritalStatus === 'single'
+                                ? t('maritalSingle')
+                                : previewDraft.registrationDetails.maritalStatus === 'married'
+                                  ? t('maritalMarried')
+                                  : previewDraft.registrationDetails.maritalStatus === 'widowed'
+                                    ? t('maritalWidowed')
+                                    : previewDraft.registrationDetails.maritalStatus === 'divorced'
+                                      ? t('maritalDivorced')
+                                      : t('fieldNotProvided')}
+                            </dd>
+                          </div>
+                          {previewDraft.registrationDetails.maritalStatus !== 'single' && (
+                            <div>
+                              <dt className="text-xs text-slate-500 dark:text-slate-400">{t('spouseName')}</dt>
+                              <dd className="font-medium text-slate-900 dark:text-white mt-0.5 break-words">
+                                {previewDraft.registrationDetails.spouseName || t('fieldNotProvided')}
+                                {previewDraft.registrationDetails.spouseNameBn
+                                  ? ` (${previewDraft.registrationDetails.spouseNameBn})`
+                                  : ''}
+                              </dd>
+                            </div>
+                          )}
+                        </dl>
+                      </section>
 
-                  {/* Bottom Final Submit Confirmation & Dual Action Bar */}
+                      {/* Summary Card 02: Reference, Employment & Bank Info */}
+                      <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 shadow-xs overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                              <Briefcase className="w-4 h-4" aria-hidden="true" />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                                {t('sec2')}
+                              </h3>
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{t('reviewSectionReadyBadge')}</span>
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handleEditFromReview(2)}
+                            className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-600 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                            <span>{t('editThisSectionBtn')}</span>
+                          </button>
+                        </div>
+                        <dl className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3.5 text-[13px]">
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('referenceLabel')}</dt>
+                            <dd className="font-medium text-slate-900 dark:text-white mt-0.5 break-words">
+                              {previewDraft.registrationDetails.referenceMemberName}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('occupation')}</dt>
+                            <dd className="font-medium text-slate-900 dark:text-white mt-0.5 break-words">
+                              {previewDraft.registrationDetails.occupation}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('company')}</dt>
+                            <dd className="font-medium text-slate-900 dark:text-white mt-0.5 break-words">
+                              {previewDraft.registrationDetails.companyOrganization}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('bankNameLabel')}</dt>
+                            <dd className="font-semibold text-slate-900 dark:text-white mt-0.5 break-words">
+                              {previewDraft.registrationDetails.primaryBankInfo?.bankName}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('branchNameLabel')}</dt>
+                            <dd className="font-medium text-slate-900 dark:text-white mt-0.5 break-words">
+                              {previewDraft.registrationDetails.primaryBankInfo?.branchName}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('accountNameLabel')}</dt>
+                            <dd className="font-medium text-slate-900 dark:text-white mt-0.5 break-words">
+                              {previewDraft.registrationDetails.primaryBankInfo?.accountName}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('accountNoLabel')}</dt>
+                            <dd className="font-mono font-semibold text-slate-900 dark:text-white mt-0.5 tabular-nums">
+                              {previewDraft.registrationDetails.primaryBankInfo?.accountNo}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('whatsappLabel')}</dt>
+                            <dd className="font-mono text-slate-800 dark:text-slate-200 mt-0.5">
+                              {previewDraft.registrationDetails.socialMedia?.whatsapp || t('fieldNotProvided')}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('facebookLabel')}</dt>
+                            <dd className="mt-0.5 break-all">
+                              {toSafeHref(previewDraft.registrationDetails.socialMedia?.facebook) ? (
+                                <a
+                                  href={toSafeHref(previewDraft.registrationDetails.socialMedia?.facebook)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-emerald-700 dark:text-emerald-400 hover:underline font-medium"
+                                >
+                                  {previewDraft.registrationDetails.socialMedia?.facebook}
+                                </a>
+                              ) : (
+                                <span className="text-slate-700 dark:text-slate-300">
+                                  {previewDraft.registrationDetails.socialMedia?.facebook || t('fieldNotProvided')}
+                                </span>
+                              )}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-slate-500 dark:text-slate-400">{t('linkedinLabel')}</dt>
+                            <dd className="mt-0.5 break-all">
+                              {toSafeHref(previewDraft.registrationDetails.socialMedia?.linkedin) ? (
+                                <a
+                                  href={toSafeHref(previewDraft.registrationDetails.socialMedia?.linkedin)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-emerald-700 dark:text-emerald-400 hover:underline font-medium"
+                                >
+                                  {previewDraft.registrationDetails.socialMedia?.linkedin}
+                                </a>
+                              ) : (
+                                <span className="text-slate-700 dark:text-slate-300">
+                                  {previewDraft.registrationDetails.socialMedia?.linkedin || t('fieldNotProvided')}
+                                </span>
+                              )}
+                            </dd>
+                          </div>
+                        </dl>
+                      </section>
+
+                      {/* Summary Card 03: Residential Addresses */}
+                      <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 shadow-xs overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                              <MapPin className="w-4 h-4" aria-hidden="true" />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                                {t('sec3')}
+                              </h3>
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{t('reviewSectionReadyBadge')}</span>
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handleEditFromReview(3)}
+                            className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-600 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                            <span>{t('editThisSectionBtn')}</span>
+                          </button>
+                        </div>
+                        <dl className="p-5 grid grid-cols-1 md:grid-cols-2 gap-5 text-[13px]">
+                          <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
+                            <dt className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                              {t('presentAddress')}
+                            </dt>
+                            <dd className="font-medium text-slate-900 dark:text-white leading-relaxed break-words">
+                              {previewDraft.registrationDetails.presentAddress}
+                            </dd>
+                          </div>
+                          <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
+                            <dt className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                              {t('permanentAddress')}
+                            </dt>
+                            <dd className="font-medium text-slate-900 dark:text-white leading-relaxed break-words">
+                              {previewDraft.registrationDetails.permanentAddress}
+                            </dd>
+                          </div>
+                        </dl>
+                      </section>
+
+                      {/* Summary Card 04: Identity Documents, Photo & Signature */}
+                      <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 shadow-xs overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                              <FileCheck2 className="w-4 h-4" aria-hidden="true" />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                                {t('sec4')}
+                              </h3>
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{t('reviewSectionReadyBadge')}</span>
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handleEditFromReview(4)}
+                            className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-600 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                            <span>{t('editThisSectionBtn')}</span>
+                          </button>
+                        </div>
+                        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                          <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                            <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                              {t('nidFrontLabel')}
+                            </div>
+                            <img
+                              src={previewDraft.registrationDetails.nidFrontUrl}
+                              alt={t('nidFrontLabel')}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-24 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                            />
+                          </div>
+                          <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                            <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                              {t('nidBackLabel')}
+                            </div>
+                            <img
+                              src={previewDraft.registrationDetails.nidBackUrl}
+                              alt={t('nidBackLabel')}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-24 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                            />
+                          </div>
+                          <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                            <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                              {t('memberPhoto')}
+                            </div>
+                            {previewDraft.registrationDetails.gender === 'female' ? (
+                              <div className="h-24 rounded-lg border border-dashed border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center justify-center px-3 text-center text-xs text-emerald-800 dark:text-emerald-300">
+                                {t('femaleMemberPhotoExempt')}
+                              </div>
+                            ) : (
+                              <img
+                                src={previewDraft.registrationDetails.photoUrl}
+                                alt={t('memberPhoto')}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-24 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                              />
+                            )}
+                          </div>
+                          <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                            <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                              {t('signatureLabel')}
+                            </div>
+                            <div className="h-24 rounded-lg border border-slate-200 dark:border-slate-700 bg-white flex items-center justify-center p-2">
+                              <img
+                                src={previewDraft.registrationDetails.signatureUrl}
+                                alt={t('signatureLabel')}
+                                referrerPolicy="no-referrer"
+                                className="max-w-full max-h-full object-contain"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+
+                      {/* Summary Card 05: Nominee & Digital Agreement */}
+                      <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 shadow-xs overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                              <Users className="w-4 h-4" aria-hidden="true" />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                                {t('sec5')}
+                              </h3>
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{t('reviewSectionReadyBadge')}</span>
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handleEditFromReview(5)}
+                            className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-600 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                            <span>{t('editThisSectionBtn')}</span>
+                          </button>
+                        </div>
+                        {previewDraft.registrationDetails.nominees?.[0] && (
+                          <div className="p-5 space-y-5">
+                            {(() => {
+                              const nom = previewDraft.registrationDetails.nominees![0];
+                              return (
+                                <>
+                                  <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3.5 text-[13px]">
+                                    <div>
+                                      <dt className="text-xs text-slate-500 dark:text-slate-400">
+                                        {t('nomineeName')}
+                                      </dt>
+                                      <dd className="font-semibold text-slate-900 dark:text-white mt-0.5 break-words">
+                                        {nom.name}
+                                        {nom.nameBn ? ` (${nom.nameBn})` : ''}
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt className="text-xs text-slate-500 dark:text-slate-400">{t('dob')}</dt>
+                                      <dd className="font-mono font-medium text-slate-900 dark:text-white mt-0.5 tabular-nums">
+                                        {isoToDdMmYyyy(nom.dateOfBirth)}
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt className="text-xs text-slate-500 dark:text-slate-400">{t('gender')}</dt>
+                                      <dd className="font-medium text-slate-900 dark:text-white mt-0.5">
+                                        {t(nom.gender)}
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt className="text-xs text-slate-500 dark:text-slate-400">{t('relation')}</dt>
+                                      <dd className="font-medium text-slate-900 dark:text-white mt-0.5">
+                                        {nom.relation} · 100%
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt className="text-xs text-slate-500 dark:text-slate-400">
+                                        {t('occupation')}
+                                      </dt>
+                                      <dd className="font-medium text-slate-900 dark:text-white mt-0.5">
+                                        {nom.occupation}
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt className="text-xs text-slate-500 dark:text-slate-400">
+                                        {t('nidBirthReg')}
+                                      </dt>
+                                      <dd className="font-mono font-semibold text-slate-900 dark:text-white mt-0.5 tabular-nums">
+                                        {nom.nidOrBirthReg} (
+                                        {nom.identityDocType === 'birth_reg'
+                                          ? t('docTypeBirthReg')
+                                          : t('docTypeNid')}
+                                        )
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt className="text-xs text-slate-500 dark:text-slate-400">
+                                        {t('nomineeMobile')}
+                                      </dt>
+                                      <dd className="font-mono text-slate-800 dark:text-slate-200 mt-0.5">
+                                        {nom.mobile || t('fieldNotProvided')}
+                                      </dd>
+                                    </div>
+                                    <div className="sm:col-span-2">
+                                      <dt className="text-xs text-slate-500 dark:text-slate-400">
+                                        {t('nomineeAddress')}
+                                      </dt>
+                                      <dd className="font-medium text-slate-900 dark:text-white mt-0.5 break-words">
+                                        {nom.address}
+                                      </dd>
+                                    </div>
+                                  </dl>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-slate-200/75 dark:border-slate-800/75">
+                                    <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                        {nom.identityDocType === 'birth_reg'
+                                          ? t('birthRegFrontLabel')
+                                          : t('nomineeIdentityFrontLabel')}
+                                      </div>
+                                      {nom.identityFrontUrl && (
+                                        <img
+                                          src={nom.identityFrontUrl}
+                                          alt={t('nomineeIdentityFrontLabel')}
+                                          referrerPolicy="no-referrer"
+                                          className="w-full h-24 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                                        />
+                                      )}
+                                    </div>
+                                    <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                        {nom.identityDocType === 'birth_reg'
+                                          ? t('birthRegBackLabel')
+                                          : t('nomineeIdentityBackLabel')}
+                                      </div>
+                                      {nom.identityBackUrl ? (
+                                        <img
+                                          src={nom.identityBackUrl}
+                                          alt={t('nomineeIdentityBackLabel')}
+                                          referrerPolicy="no-referrer"
+                                          className="w-full h-24 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                                        />
+                                      ) : (
+                                        <div className="h-24 rounded-lg border border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-center px-3 text-center text-xs text-slate-500 dark:text-slate-400">
+                                          {t('fieldNotProvided')}
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                        {t('nomineePhoto')}
+                                      </div>
+                                      {nom.gender === 'female' ? (
+                                        <div className="h-24 rounded-lg border border-dashed border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center justify-center px-3 text-center text-xs text-emerald-800 dark:text-emerald-300">
+                                          {t('femalePhotoExempt')}
+                                        </div>
+                                      ) : nom.photoUrl ? (
+                                        <img
+                                          src={nom.photoUrl}
+                                          alt={t('nomineePhoto')}
+                                          referrerPolicy="no-referrer"
+                                          className="w-full h-24 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                                        />
+                                      ) : null}
+                                    </div>
+                                  </div>
+
+                                  <div className="p-3.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/55 dark:bg-emerald-950/25 flex items-center gap-2.5 text-xs font-medium text-emerald-900 dark:text-emerald-200">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                                    <span>{t('digitalAgreementTitle')}</span>
+                                  </div>
+                                </>
+                              );
+                            })()}
+                          </div>
+                        )}
+                      </section>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {t('jumpToEditSection')}
+                        </span>
+                        {[
+                          { stepNum: 1 as const, code: '01', label: t('sec1Nav') },
+                          { stepNum: 2 as const, code: '02', label: t('sec2Nav') },
+                          { stepNum: 3 as const, code: '03', label: t('sec3Nav') },
+                          { stepNum: 4 as const, code: '04', label: t('sec4Nav') },
+                          { stepNum: 5 as const, code: '05', label: t('sec5Nav') },
+                        ].map((sec) => (
+                          <button
+                            key={`review-jump-${sec.stepNum}`}
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handleEditFromReview(sec.stepNum)}
+                            className="px-3 py-1.5 rounded-lg border border-slate-300/90 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-950/80 hover:border-emerald-500 dark:hover:border-emerald-500 text-xs font-medium text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                          >
+                            <Pencil className="w-3 h-3 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                            <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                              {sec.code}
+                            </span>
+                            <span>{sec.label}</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <MemberAgreementPaperPreview
+                        applicantName={previewDraft.applicantName}
+                        email={previewDraft.email}
+                        fundName={previewDraft.fundName}
+                        registrationDetails={previewDraft.registrationDetails}
+                        statusNote={t('reviewDraftBadge')}
+                        footerRightText={t('reviewDraftBadge')}
+                      />
+                    </div>
+                  )}
+
+                  {/* Bottom Final Submit Confirmation & Previous / Final Submit Action Bar */}
                   <div className="rounded-2xl border border-amber-300/90 dark:border-amber-800/80 bg-white/96 dark:bg-slate-900/95 backdrop-blur-xl p-5 sm:p-6 shadow-sm space-y-4">
                     <div className="flex items-start gap-2.5 text-[13px] text-amber-950 dark:text-amber-100">
                       <AlertTriangle
@@ -1913,11 +2705,11 @@ export function SignUpForm() {
                       <button
                         type="button"
                         disabled={submitting}
-                        onClick={() => handleBackToEdit()}
+                        onClick={handlePreviousStep}
                         className="min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 text-slate-800 dark:text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                       >
-                        <Pencil className="w-4 h-4" aria-hidden="true" />
-                        <span>{t('editFormBtn')}</span>
+                        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                        <span>{t('prevStepBtn')}</span>
                       </button>
 
                       <button
@@ -1936,30 +2728,50 @@ export function SignUpForm() {
                     </div>
                   </div>
                 </motion.div>
-              )}
-
-              <form
-                onSubmit={handlePreviewRequest}
-                className={reviewMode ? 'hidden' : 'space-y-6'}
-              >
-              {locale === 'bn' && (
-                <div className="p-4 rounded-2xl border border-emerald-200/85 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/35 flex items-start gap-3">
-                  <Languages
-                    className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <div className="space-y-0.5 text-[13px]">
-                    <p className="font-semibold text-emerald-900 dark:text-emerald-200">
-                      {t('englishInputNoticeTitle')}
-                    </p>
-                    <p className="text-emerald-800 dark:text-emerald-300 leading-relaxed">
-                      {t('englishInputNoticeDesc')}
-                    </p>
+              ) : (
+                <form
+                  onSubmit={handleNextStep}
+                  noValidate
+                  className="space-y-6"
+                >
+                {editingFromReview && (
+                  <div className="p-4 rounded-2xl border border-emerald-300/85 dark:border-emerald-800/80 bg-emerald-50/90 dark:bg-emerald-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 text-[13px] text-emerald-900 dark:text-emerald-200">
+                      <Pencil className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                      <p className="leading-relaxed">
+                        {t('editingFromReviewNotice', { step: currentStep })}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleSaveAndReturnToReview}
+                      className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('saveReturnToReviewBtn')}</span>
+                    </button>
                   </div>
-                </div>
-              )}
+                )}
 
-              {isBootstrapSetup && (
+                {locale === 'bn' && currentStep === 1 && (
+                  <div className="p-4 rounded-2xl border border-emerald-200/85 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/35 flex items-start gap-3">
+                    <Languages
+                      className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <div className="space-y-0.5 text-[13px]">
+                      <p className="font-semibold text-emerald-900 dark:text-emerald-200">
+                        {t('englishInputNoticeTitle')}
+                      </p>
+                      <p className="text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                        {t('englishInputNoticeDesc')}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+              {isBootstrapSetup && currentStep === 1 && (
                 <div className="p-4 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/85 dark:bg-emerald-950/40 space-y-1">
                   <p className="text-[13px] font-semibold text-emerald-900 dark:text-emerald-200">
                     {t('bootstrapBannerTitle')}
@@ -1980,12 +2792,30 @@ export function SignUpForm() {
                     className="p-4 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/45 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
                   >
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>{error}</span>
+                    <div className="space-y-1">
+                      <p className="font-medium">{error}</p>
+                      {currentStep < 6 &&
+                        stepAttempted[currentStep] &&
+                        getStepValidation(currentStep as 1 | 2 | 3 | 4 | 5).issues.length > 1 && (
+                          <p className="text-xs opacity-90">
+                            {t('stepIncompleteHint', {
+                              count: getStepValidation(currentStep as 1 | 2 | 3 | 4 | 5).issues.length,
+                            })}
+                          </p>
+                        )}
+                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>
 
             {/* Section 1: Personal & Account Information */}
+            {currentStep === 1 && (
+            <motion.div
+              key="wizard-step-1"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18 }}
+            >
             <section
               id="signup-section-1"
               className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
@@ -2030,16 +2860,20 @@ export function SignUpForm() {
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t('fullNamePh')}
                     className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsBanglaScript(name)
+                      containsBanglaScript(name) || getActiveStepFieldError(1, 'name')
                         ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                         : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
-                  {containsBanglaScript(name) && (
+                  {containsBanglaScript(name) ? (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
-                  )}
+                  ) : getActiveStepFieldError(1, 'name') ? (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'name')}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -2052,16 +2886,20 @@ export function SignUpForm() {
                     onChange={(e) => setNameBn(e.target.value)}
                     placeholder={t('fullNameBnPh')}
                     className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsLatinLetters(nameBn)
+                      containsLatinLetters(nameBn) || getActiveStepFieldError(1, 'nameBn')
                         ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                         : 'border-slate-300 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
-                  {containsLatinLetters(nameBn) && (
+                  {containsLatinLetters(nameBn) ? (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errBanglaOnlyHint')}
                     </p>
-                  )}
+                  ) : getActiveStepFieldError(1, 'nameBn') ? (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'nameBn')}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -2175,57 +3013,64 @@ export function SignUpForm() {
                   >
                     {t('mobile')} <span className="text-red-500">*</span>
                   </label>
-                  <div
-                    className={`flex items-stretch rounded-xl border overflow-hidden bg-white dark:bg-slate-950 focus-within:ring-2 transition-colors ${
-                      mobileCheckState?.status === 'must_start_01' ||
-                      mobileCheckState?.status === 'invalid'
-                        ? 'border-rose-400 dark:border-rose-700 focus-within:ring-rose-500/30 focus-within:border-rose-500'
-                        : mobileCheckState?.status === 'listed'
-                          ? 'border-emerald-400 dark:border-emerald-700 focus-within:ring-emerald-600/30 focus-within:border-emerald-600'
-                          : 'border-slate-300 dark:border-slate-700 focus-within:ring-emerald-600/30 focus-within:border-emerald-600'
-                    }`}
-                  >
-                    <span
-                      className="px-3.5 py-2.5 text-sm font-mono font-semibold text-slate-700 dark:text-slate-200 bg-slate-100/95 dark:bg-slate-800/85 border-r border-slate-300 dark:border-slate-700 select-none flex items-center shrink-0"
-                      aria-hidden="true"
+                    <div
+                      dir="ltr"
+                      className={`flex items-stretch rounded-xl border overflow-hidden bg-white dark:bg-slate-950 focus-within:ring-2 transition-colors ${
+                        mobileCheckState?.status === 'must_start_01' ||
+                        mobileCheckState?.status === 'invalid' ||
+                        getActiveStepFieldError(1, 'mobile')
+                          ? 'border-rose-400 dark:border-rose-700 focus-within:ring-rose-500/30 focus-within:border-rose-500'
+                          : mobileCheckState?.status === 'listed'
+                            ? 'border-emerald-400 dark:border-emerald-700 focus-within:ring-emerald-600/30 focus-within:border-emerald-600'
+                            : 'border-slate-300 dark:border-slate-700 focus-within:ring-emerald-600/30 focus-within:border-emerald-600'
+                      }`}
                     >
-                      +88
-                    </span>
-                    <div className="relative flex-1 min-w-0 flex items-center">
-                      <input
-                        id="signup-mobile"
-                        type="tel"
-                        inputMode="numeric"
-                        autoComplete="tel-national"
-                        required
-                        value={mobile}
-                        onChange={(e) => handleMobileInputChange(e.target.value)}
-                        placeholder={t('mobilePh')}
-                        aria-label={`+88 ${t('mobile')}`}
-                        className="w-full pl-3.5 pr-16 py-2.5 text-sm font-mono bg-transparent text-slate-900 dark:text-white focus:outline-none"
-                      />
-                      <div className="absolute right-3 flex items-center gap-1.5 pointer-events-none">
-                        {mobileCheckLoading ? (
-                          <Loader2
-                            className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <span
-                            className={`text-xs font-mono tabular-nums ${
-                              mobile.length === 11 &&
-                              mobile.startsWith('01') &&
-                              mobileCheckState?.status !== 'invalid'
-                                ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                                : 'text-slate-600 dark:text-slate-400'
-                            }`}
-                          >
-                            {mobile.length}/11
-                          </span>
-                        )}
+                      <span
+                        className="px-3.5 py-2.5 text-sm font-mono font-semibold text-slate-700 dark:text-slate-200 bg-slate-100/95 dark:bg-slate-800/85 border-r border-slate-300 dark:border-slate-700 select-none flex items-center shrink-0"
+                        aria-hidden="true"
+                      >
+                        +88
+                      </span>
+                      <div className="relative flex-1 min-w-0 flex items-center">
+                        <input
+                          id="signup-mobile"
+                          type="tel"
+                          inputMode="numeric"
+                          autoComplete="tel-national"
+                          required
+                          value={mobile}
+                          onChange={(e) => handleMobileInputChange(e.target.value)}
+                          placeholder={t('mobilePh')}
+                          aria-label={`+88 ${t('mobile')}`}
+                          className="w-full pl-3.5 pr-16 py-2.5 text-sm font-mono bg-transparent text-slate-900 dark:text-white focus:outline-none"
+                        />
+                        <div className="absolute right-3 flex items-center gap-1.5 pointer-events-none">
+                          {mobileCheckLoading ? (
+                            <Loader2
+                              className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <span
+                              className={`text-xs font-mono tabular-nums ${
+                                mobile.length === 11 &&
+                                mobile.startsWith('01') &&
+                                mobileCheckState?.status !== 'invalid'
+                                  ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                                  : 'text-slate-600 dark:text-slate-400'
+                              }`}
+                            >
+                              {mobile.length}/11
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  {getActiveStepFieldError(1, 'mobile') && !mobileCheckState && !mobileCheckLoading && (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'mobile')}
+                    </p>
+                  )}
                   {mobileCheckLoading && (
                     <div className="mt-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
                       <Loader2
@@ -2321,7 +3166,11 @@ export function SignUpForm() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={t('passwordCreatePh')}
-                      className="w-full pl-3.5 pr-10 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                      className={`w-full pl-3.5 pr-10 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                        getActiveStepFieldError(1, 'password')
+                          ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                          : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                      }`}
                     />
                     <button
                       type="button"
@@ -2336,6 +3185,11 @@ export function SignUpForm() {
                       )}
                     </button>
                   </div>
+                  {getActiveStepFieldError(1, 'password') && (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'password')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -2356,7 +3210,7 @@ export function SignUpForm() {
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder={t('confirmPasswordPh')}
                       className={`w-full pl-3.5 pr-10 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                        passwordsMismatch
+                        passwordsMismatch || Boolean(getActiveStepFieldError(1, 'confirmPassword'))
                           ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                           : passwordsMatch
                             ? 'border-emerald-400 dark:border-emerald-700 focus:ring-emerald-600/30 focus:border-emerald-600'
@@ -2382,12 +3236,16 @@ export function SignUpForm() {
                       <span>{t('passwordsMatch')}</span>
                     </p>
                   )}
-                  {passwordsMismatch && (
+                  {passwordsMismatch ? (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400 inline-flex items-center gap-1">
                       <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span>{t('passwordsMismatch')}</span>
                     </p>
-                  )}
+                  ) : getActiveStepFieldError(1, 'confirmPassword') ? (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'confirmPassword')}
+                    </p>
+                  ) : null}
                 </div>
 
                 {/* Live Password Strength Meter & Rules Checklist */}
@@ -2481,16 +3339,20 @@ export function SignUpForm() {
                     onChange={(e) => setFatherName(e.target.value)}
                     placeholder={t('fatherNamePh')}
                     className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsBanglaScript(fatherName)
+                      containsBanglaScript(fatherName) || getActiveStepFieldError(1, 'fatherName')
                         ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                         : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
-                  {containsBanglaScript(fatherName) && (
+                  {containsBanglaScript(fatherName) ? (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
-                  )}
+                  ) : getActiveStepFieldError(1, 'fatherName') ? (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'fatherName')}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -2503,16 +3365,20 @@ export function SignUpForm() {
                     onChange={(e) => setFatherNameBn(e.target.value)}
                     placeholder={t('fatherNameBnPh')}
                     className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsLatinLetters(fatherNameBn)
+                      containsLatinLetters(fatherNameBn) || getActiveStepFieldError(1, 'fatherNameBn')
                         ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                         : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
-                  {containsLatinLetters(fatherNameBn) && (
+                  {containsLatinLetters(fatherNameBn) ? (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errBanglaOnlyHint')}
                     </p>
-                  )}
+                  ) : getActiveStepFieldError(1, 'fatherNameBn') ? (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'fatherNameBn')}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -2526,16 +3392,20 @@ export function SignUpForm() {
                     onChange={(e) => setMotherName(e.target.value)}
                     placeholder={t('motherNamePh')}
                     className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsBanglaScript(motherName)
+                      containsBanglaScript(motherName) || getActiveStepFieldError(1, 'motherName')
                         ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                         : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
-                  {containsBanglaScript(motherName) && (
+                  {containsBanglaScript(motherName) ? (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
-                  )}
+                  ) : getActiveStepFieldError(1, 'motherName') ? (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'motherName')}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -2548,16 +3418,20 @@ export function SignUpForm() {
                     onChange={(e) => setMotherNameBn(e.target.value)}
                     placeholder={t('motherNameBnPh')}
                     className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsLatinLetters(motherNameBn)
+                      containsLatinLetters(motherNameBn) || getActiveStepFieldError(1, 'motherNameBn')
                         ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                         : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
-                  {containsLatinLetters(motherNameBn) && (
+                  {containsLatinLetters(motherNameBn) ? (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errBanglaOnlyHint')}
                     </p>
-                  )}
+                  ) : getActiveStepFieldError(1, 'motherNameBn') ? (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'motherNameBn')}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -2568,8 +3442,17 @@ export function SignUpForm() {
                     required
                     value={dateOfBirth}
                     onChange={setDateOfBirth}
-                    className="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                    className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                      getActiveStepFieldError(1, 'dateOfBirth')
+                        ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                        : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                    }`}
                   />
+                  {getActiveStepFieldError(1, 'dateOfBirth') && (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'dateOfBirth')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -2582,13 +3465,22 @@ export function SignUpForm() {
                     onChange={(e) =>
                       handleApplicantGenderChange(e.target.value as '' | MemberGender)
                     }
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                    className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                      getActiveStepFieldError(1, 'gender')
+                        ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                        : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                    }`}
                   >
                     <option value="">{t('selectGender')}</option>
                     <option value="male">{t('male')}</option>
                     <option value="female">{t('female')}</option>
                     <option value="other">{t('other')}</option>
                   </select>
+                  {getActiveStepFieldError(1, 'gender') && (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'gender')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -2606,7 +3498,11 @@ export function SignUpForm() {
                         setSpouseNameBn('');
                       }
                     }}
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                    className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                      getActiveStepFieldError(1, 'maritalStatus')
+                        ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                        : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                    }`}
                   >
                     <option value="">{t('selectMaritalStatus')}</option>
                     <option value="single">{t('maritalSingle')}</option>
@@ -2614,6 +3510,11 @@ export function SignUpForm() {
                     <option value="widowed">{t('maritalWidowed')}</option>
                     <option value="divorced">{t('maritalDivorced')}</option>
                   </select>
+                  {getActiveStepFieldError(1, 'maritalStatus') && (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'maritalStatus')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -2623,18 +3524,31 @@ export function SignUpForm() {
                   <input
                     type="text"
                     required
+                    inputMode="numeric"
                     value={nid}
                     onChange={(e) => setNid(e.target.value)}
                     placeholder={t('nidPh')}
                     className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsBanglaScript(nid)
+                      containsBanglaScript(nid) ||
+                      getActiveStepFieldError(1, 'nid') ||
+                      (nid.trim().length > 0 && !isValidNidNumber(nid))
                         ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                        : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                        : isValidNidNumber(nid)
+                          ? 'border-emerald-400 dark:border-emerald-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                          : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
-                  {containsBanglaScript(nid) && (
+                  {containsBanglaScript(nid) ? (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
+                    </p>
+                  ) : getActiveStepFieldError(1, 'nid') ? (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(1, 'nid')}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {t('nidFormatHint')}
                     </p>
                   )}
                 </div>
@@ -2659,16 +3573,20 @@ export function SignUpForm() {
                         onChange={(e) => setSpouseName(e.target.value)}
                         placeholder={t('spouseNamePh')}
                         className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                          containsBanglaScript(spouseName)
+                          containsBanglaScript(spouseName) || getActiveStepFieldError(1, 'spouseName')
                             ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                             : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                         }`}
                       />
-                      {containsBanglaScript(spouseName) && (
+                      {containsBanglaScript(spouseName) ? (
                         <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                           {t('errEnglishOnlyHint')}
                         </p>
-                      )}
+                      ) : getActiveStepFieldError(1, 'spouseName') ? (
+                        <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                          {getActiveStepFieldError(1, 'spouseName')}
+                        </p>
+                      ) : null}
                     </div>
 
                     <div>
@@ -2681,24 +3599,37 @@ export function SignUpForm() {
                         onChange={(e) => setSpouseNameBn(e.target.value)}
                         placeholder={t('spouseNameBnPh')}
                         className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                          containsLatinLetters(spouseNameBn)
+                          containsLatinLetters(spouseNameBn) || getActiveStepFieldError(1, 'spouseNameBn')
                             ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                             : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                         }`}
                       />
-                      {containsLatinLetters(spouseNameBn) && (
+                      {containsLatinLetters(spouseNameBn) ? (
                         <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                           {t('errBanglaOnlyHint')}
                         </p>
-                      )}
+                      ) : getActiveStepFieldError(1, 'spouseNameBn') ? (
+                        <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                          {getActiveStepFieldError(1, 'spouseNameBn')}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                 )}
               </div>
               </div>
             </section>
+            </motion.div>
+            )}
 
             {/* Section 2: Reference, Employment & Bank Info */}
+            {currentStep === 2 && (
+            <motion.div
+              key="wizard-step-2"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18 }}
+            >
             <section
               id="signup-section-2"
               className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
@@ -2751,16 +3682,20 @@ export function SignUpForm() {
                     onChange={(e) => setReferenceMemberName(e.target.value)}
                     placeholder={isBootstrapSetup ? t('bootstrapReferencePh') : t('referencePh')}
                     className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsBanglaScript(referenceMemberName)
+                      containsBanglaScript(referenceMemberName) || getActiveStepFieldError(2, 'referenceMemberName')
                         ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                         : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
-                  {containsBanglaScript(referenceMemberName) && (
+                  {containsBanglaScript(referenceMemberName) ? (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
-                  )}
+                  ) : getActiveStepFieldError(2, 'referenceMemberName') ? (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(2, 'referenceMemberName')}
+                    </p>
+                  ) : null}
                   <datalist id="coop-existing-members">
                     {referenceOptions.map((m) => (
                       <option key={m.memberCode} value={m.name}>
@@ -2781,16 +3716,20 @@ export function SignUpForm() {
                     onChange={(e) => setOccupation(e.target.value)}
                     placeholder={t('occupationPh')}
                     className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsBanglaScript(occupation)
+                      containsBanglaScript(occupation) || getActiveStepFieldError(2, 'occupation')
                         ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                         : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
-                  {containsBanglaScript(occupation) && (
+                  {containsBanglaScript(occupation) ? (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
-                  )}
+                  ) : getActiveStepFieldError(2, 'occupation') ? (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(2, 'occupation')}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -2804,16 +3743,20 @@ export function SignUpForm() {
                     onChange={(e) => setCompanyOrganization(e.target.value)}
                     placeholder={t('companyPh')}
                     className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsBanglaScript(companyOrganization)
+                      containsBanglaScript(companyOrganization) || getActiveStepFieldError(2, 'companyOrganization')
                         ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                         : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                     }`}
                   />
-                  {containsBanglaScript(companyOrganization) && (
+                  {containsBanglaScript(companyOrganization) ? (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {t('errEnglishOnlyHint')}
                     </p>
-                  )}
+                  ) : getActiveStepFieldError(2, 'companyOrganization') ? (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(2, 'companyOrganization')}
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
@@ -2846,6 +3789,11 @@ export function SignUpForm() {
                       resetTrigger={bankResetTrigger}
                     />
                   </div>
+                  {(getActiveStepFieldError(2, 'bankName') || getActiveStepFieldError(2, 'branchName')) && (
+                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(2, 'bankName') || getActiveStepFieldError(2, 'branchName')}
+                    </p>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                     <div>
@@ -2874,16 +3822,20 @@ export function SignUpForm() {
                       onChange={(e) => setAccountName(e.target.value)}
                       placeholder={t('accountNamePh')}
                       className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                        containsBanglaScript(accountName)
+                        containsBanglaScript(accountName) || getActiveStepFieldError(2, 'accountName')
                           ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                           : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                       }`}
                     />
-                    {containsBanglaScript(accountName) && (
+                    {containsBanglaScript(accountName) ? (
                       <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                         {t('errEnglishOnlyHint')}
                       </p>
-                    )}
+                    ) : getActiveStepFieldError(2, 'accountName') ? (
+                      <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                        {getActiveStepFieldError(2, 'accountName')}
+                      </p>
+                    ) : null}
                   </div>
 
                   <div>
@@ -2901,14 +3853,26 @@ export function SignUpForm() {
                       onChange={(e) => setAccountNo(e.target.value)}
                       placeholder={t('accountNoPh')}
                       className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                        containsBanglaScript(accountNo)
+                        containsBanglaScript(accountNo) ||
+                        getActiveStepFieldError(2, 'accountNo') ||
+                        (accountNo.trim().length > 0 && !isValidBankAccountNumber(accountNo))
                           ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                          : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                          : isValidBankAccountNumber(accountNo)
+                            ? 'border-emerald-400 dark:border-emerald-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                            : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                       }`}
                     />
-                    {containsBanglaScript(accountNo) && (
+                    {containsBanglaScript(accountNo) ? (
                       <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                         {t('errEnglishOnlyHint')}
+                      </p>
+                    ) : getActiveStepFieldError(2, 'accountNo') ? (
+                      <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                        {getActiveStepFieldError(2, 'accountNo')}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        {t('accountNoHint')}
                       </p>
                     )}
                   </div>
@@ -2921,7 +3885,14 @@ export function SignUpForm() {
                 <button
                   type="button"
                   onClick={() => setShowSocialSection((prev) => !prev)}
-                  aria-expanded={showSocialSection}
+                  aria-expanded={
+                    showSocialSection ||
+                    Boolean(
+                      getActiveStepFieldError(2, 'whatsapp') ||
+                        getActiveStepFieldError(2, 'facebook') ||
+                        getActiveStepFieldError(2, 'linkedin')
+                    )
+                  }
                   className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-900/60 transition-colors"
                 >
                   <div className="flex items-start gap-2.5 min-w-0">
@@ -2953,7 +3924,12 @@ export function SignUpForm() {
                 </button>
 
                 <AnimatePresence initial={false}>
-                  {showSocialSection && (
+                  {(showSocialSection ||
+                    Boolean(
+                      getActiveStepFieldError(2, 'whatsapp') ||
+                        getActiveStepFieldError(2, 'facebook') ||
+                        getActiveStepFieldError(2, 'linkedin')
+                    )) && (
                     <motion.div
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
@@ -2987,16 +3963,22 @@ export function SignUpForm() {
                             onChange={(e) => setWhatsapp(e.target.value)}
                             placeholder={t('whatsappPh')}
                             className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(whatsapp)
+                              containsBanglaScript(whatsapp) ||
+                              getActiveStepFieldError(2, 'whatsapp') ||
+                              (whatsapp.trim().length > 0 && !isValidOptionalPhoneNumber(whatsapp))
                                 ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                                 : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                             }`}
                           />
-                          {containsBanglaScript(whatsapp) && (
+                          {containsBanglaScript(whatsapp) ? (
                             <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                               {t('errEnglishOnlyHint')}
                             </p>
-                          )}
+                          ) : getActiveStepFieldError(2, 'whatsapp') ? (
+                            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                              {getActiveStepFieldError(2, 'whatsapp')}
+                            </p>
+                          ) : null}
                         </div>
 
                         <div>
@@ -3013,16 +3995,22 @@ export function SignUpForm() {
                             onChange={(e) => setFacebook(e.target.value)}
                             placeholder={t('facebookPh')}
                             className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(facebook)
+                              containsBanglaScript(facebook) ||
+                              getActiveStepFieldError(2, 'facebook') ||
+                              (facebook.trim().length > 0 && !isValidOptionalSocialUrl(facebook, 'facebook'))
                                 ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                                 : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                             }`}
                           />
-                          {containsBanglaScript(facebook) && (
+                          {containsBanglaScript(facebook) ? (
                             <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                               {t('errEnglishOnlyHint')}
                             </p>
-                          )}
+                          ) : getActiveStepFieldError(2, 'facebook') ? (
+                            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                              {getActiveStepFieldError(2, 'facebook')}
+                            </p>
+                          ) : null}
                         </div>
 
                         <div>
@@ -3039,16 +4027,22 @@ export function SignUpForm() {
                             onChange={(e) => setLinkedin(e.target.value)}
                             placeholder={t('linkedinPh')}
                             className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(linkedin)
+                              containsBanglaScript(linkedin) ||
+                              getActiveStepFieldError(2, 'linkedin') ||
+                              (linkedin.trim().length > 0 && !isValidOptionalSocialUrl(linkedin, 'linkedin'))
                                 ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                                 : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                             }`}
                           />
-                          {containsBanglaScript(linkedin) && (
+                          {containsBanglaScript(linkedin) ? (
                             <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                               {t('errEnglishOnlyHint')}
                             </p>
-                          )}
+                          ) : getActiveStepFieldError(2, 'linkedin') ? (
+                            <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                              {getActiveStepFieldError(2, 'linkedin')}
+                            </p>
+                          ) : null}
                         </div>
                       </div>
                     </motion.div>
@@ -3057,8 +4051,17 @@ export function SignUpForm() {
               </div>
               </div>
             </section>
+            </motion.div>
+            )}
 
             {/* Section 3: Teletalk-Style Residential Addresses */}
+            {currentStep === 3 && (
+            <motion.div
+              key="wizard-step-3"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18 }}
+            >
             <section
               id="signup-section-3"
               className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
@@ -3092,42 +4095,65 @@ export function SignUpForm() {
               </div>
               <div className="p-5 sm:p-8">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
-                <TeletalkAddressFields
-                  title={t('presentAddress')}
-                  idPrefix="present-addr"
-                  value={presentAddressDetails}
-                  onChange={setPresentAddressDetails}
-                />
+                <div className="space-y-1.5">
+                  <TeletalkAddressFields
+                    title={t('presentAddress')}
+                    idPrefix="present-addr"
+                    value={presentAddressDetails}
+                    onChange={setPresentAddressDetails}
+                  />
+                  {getActiveStepFieldError(3, 'presentAddress') && (
+                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(3, 'presentAddress')}
+                    </p>
+                  )}
+                </div>
 
-                <TeletalkAddressFields
-                  title={t('permanentAddress')}
-                  idPrefix="permanent-addr"
-                  value={effectivePermanentAddressDetails}
-                  onChange={setPermanentAddressDetails}
-                  disabled={sameAsPresent}
-                  headerRight={
-                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={sameAsPresent}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          setSameAsPresent(checked);
-                          if (checked) {
-                            setPermanentAddressDetails({ ...presentAddressDetails });
-                          }
-                        }}
-                        className="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600"
-                      />
-                      <span>{t('sameAsPresent')}</span>
-                    </label>
-                  }
-                />
+                <div className="space-y-1.5">
+                  <TeletalkAddressFields
+                    title={t('permanentAddress')}
+                    idPrefix="permanent-addr"
+                    value={effectivePermanentAddressDetails}
+                    onChange={setPermanentAddressDetails}
+                    disabled={sameAsPresent}
+                    headerRight={
+                      <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={sameAsPresent}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setSameAsPresent(checked);
+                            if (checked) {
+                              setPermanentAddressDetails({ ...presentAddressDetails });
+                            }
+                          }}
+                          className="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600"
+                        />
+                        <span>{t('sameAsPresent')}</span>
+                      </label>
+                    }
+                  />
+                  {getActiveStepFieldError(3, 'permanentAddress') && (
+                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(3, 'permanentAddress')}
+                    </p>
+                  )}
+                </div>
               </div>
               </div>
             </section>
+            </motion.div>
+            )}
 
             {/* Section 4: Identity Documents, Photo & Signature */}
+            {currentStep === 4 && (
+            <motion.div
+              key="wizard-step-4"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18 }}
+            >
             <section
               id="signup-section-4"
               className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
@@ -3174,7 +4200,13 @@ export function SignUpForm() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     {/* NID Front Side */}
-                    <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/75 space-y-2.5 min-w-0">
+                    <div
+                      className={`p-3.5 rounded-xl border bg-white/80 dark:bg-slate-900/75 space-y-2.5 min-w-0 ${
+                        getActiveStepFieldError(4, 'nidFrontUrl')
+                          ? 'border-rose-400 dark:border-rose-700'
+                          : 'border-slate-200/80 dark:border-slate-800/80'
+                      }`}
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                           {t('nidFrontLabel')} <span className="text-red-500">*</span>
@@ -3237,10 +4269,21 @@ export function SignUpForm() {
                           />
                         </label>
                       )}
+                      {getActiveStepFieldError(4, 'nidFrontUrl') && (
+                        <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                          {getActiveStepFieldError(4, 'nidFrontUrl')}
+                        </p>
+                      )}
                     </div>
 
                     {/* NID Back Side */}
-                    <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/75 space-y-2.5 min-w-0">
+                    <div
+                      className={`p-3.5 rounded-xl border bg-white/80 dark:bg-slate-900/75 space-y-2.5 min-w-0 ${
+                        getActiveStepFieldError(4, 'nidBackUrl')
+                          ? 'border-rose-400 dark:border-rose-700'
+                          : 'border-slate-200/80 dark:border-slate-800/80'
+                      }`}
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                           {t('nidBackLabel')} <span className="text-red-500">*</span>
@@ -3303,12 +4346,23 @@ export function SignUpForm() {
                           />
                         </label>
                       )}
+                      {getActiveStepFieldError(4, 'nidBackUrl') && (
+                        <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                          {getActiveStepFieldError(4, 'nidBackUrl')}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
 
                 {/* Member Photo (Not required when female) */}
-                <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/65 dark:bg-slate-950/55 space-y-3">
+                <div
+                  className={`p-4 rounded-2xl border bg-slate-50/65 dark:bg-slate-950/55 space-y-3 ${
+                    getActiveStepFieldError(4, 'photoUrl')
+                      ? 'border-rose-400 dark:border-rose-700'
+                      : 'border-slate-200/80 dark:border-slate-800/80'
+                  }`}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
                       {t('memberPhoto')}{' '}
@@ -3370,10 +4424,21 @@ export function SignUpForm() {
                       />
                     </label>
                   )}
+                  {getActiveStepFieldError(4, 'photoUrl') && (
+                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {getActiveStepFieldError(4, 'photoUrl')}
+                    </p>
+                  )}
                 </div>
 
                 {/* Applicant Signature 300x80 px (Required) */}
-                <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/65 dark:bg-slate-950/55 space-y-3">
+                <div
+                  className={`p-4 rounded-2xl border bg-slate-50/65 dark:bg-slate-950/55 space-y-3 ${
+                    getActiveStepFieldError(4, 'signatureUrl')
+                      ? 'border-rose-400 dark:border-rose-700'
+                      : 'border-slate-200/80 dark:border-slate-800/80'
+                  }`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
                       {t('signatureLabel')} <span className="text-red-500">*</span>
@@ -3497,12 +4562,33 @@ export function SignUpForm() {
                       />
                     </label>
                   )}
+                      {getActiveStepFieldError(4, 'signatureUrl') && (
+                        <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                          {getActiveStepFieldError(4, 'signatureUrl')}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  {getActiveStepFieldError(4, 'uploads') && (
+                    <div className="mt-4 p-3 rounded-xl border border-amber-300/80 dark:border-amber-800/80 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                      <span>{getActiveStepFieldError(4, 'uploads')}</span>
+                    </div>
+                  )}
                 </div>
-              </div>
-              </div>
-            </section>
+              </section>
+            </motion.div>
+            )}
 
-            {/* Section 5: Nominee Information */}
+            {/* Section 5: Nominee Information & Digital Agreement */}
+            {currentStep === 5 && (
+            <motion.div
+              key="wizard-step-5"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18 }}
+              className="space-y-6"
+            >
             <section
               id="signup-section-5"
               className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl shadow-xs overflow-hidden"
@@ -3565,16 +4651,21 @@ export function SignUpForm() {
                           onChange={(e) => updateNomineeField(idx, 'name', e.target.value)}
                           placeholder={t('fullNamePh')}
                           className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                            containsBanglaScript(nominee.name)
+                            containsBanglaScript(nominee.name) ||
+                            getActiveStepFieldError(5, 'nomineeName')
                               ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                               : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                           }`}
                         />
-                        {containsBanglaScript(nominee.name) && (
+                        {containsBanglaScript(nominee.name) ? (
                           <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                             {t('errEnglishOnlyHint')}
                           </p>
-                        )}
+                        ) : getActiveStepFieldError(5, 'nomineeName') ? (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {getActiveStepFieldError(5, 'nomineeName')}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div>
@@ -3587,16 +4678,21 @@ export function SignUpForm() {
                           onChange={(e) => updateNomineeField(idx, 'nameBn', e.target.value)}
                           placeholder={t('nomineeNameBnPh')}
                           className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                            containsLatinLetters(nominee.nameBn)
+                            containsLatinLetters(nominee.nameBn) ||
+                            getActiveStepFieldError(5, 'nomineeNameBn')
                               ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                               : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                           }`}
                         />
-                        {containsLatinLetters(nominee.nameBn) && (
+                        {containsLatinLetters(nominee.nameBn) ? (
                           <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                             {t('errBanglaOnlyHint')}
                           </p>
-                        )}
+                        ) : getActiveStepFieldError(5, 'nomineeNameBn') ? (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {getActiveStepFieldError(5, 'nomineeNameBn')}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div>
@@ -3607,8 +4703,17 @@ export function SignUpForm() {
                           required
                           value={nominee.dateOfBirth}
                           onChange={(val) => updateNomineeField(idx, 'dateOfBirth', val)}
-                          className="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                          className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                            getActiveStepFieldError(5, 'nomineeDateOfBirth')
+                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                          }`}
                         />
+                        {getActiveStepFieldError(5, 'nomineeDateOfBirth') && (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {getActiveStepFieldError(5, 'nomineeDateOfBirth')}
+                          </p>
+                        )}
                       </div>
 
                       <div>
@@ -3621,13 +4726,22 @@ export function SignUpForm() {
                           onChange={(e) =>
                             updateNomineeField(idx, 'gender', e.target.value as '' | NomineeGender)
                           }
-                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                          className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                            getActiveStepFieldError(5, 'nomineeGender')
+                              ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                              : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                          }`}
                         >
                           <option value="">{t('selectGender')}</option>
                           <option value="male">{t('male')}</option>
                           <option value="female">{t('female')}</option>
                           <option value="other">{t('other')}</option>
                         </select>
+                        {getActiveStepFieldError(5, 'nomineeGender') && (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {getActiveStepFieldError(5, 'nomineeGender')}
+                          </p>
+                        )}
                       </div>
 
                       <div>
@@ -3641,16 +4755,21 @@ export function SignUpForm() {
                           onChange={(e) => updateNomineeField(idx, 'occupation', e.target.value)}
                           placeholder={t('nomineeOccupationPh')}
                           className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                            containsBanglaScript(nominee.occupation)
+                            containsBanglaScript(nominee.occupation) ||
+                            getActiveStepFieldError(5, 'nomineeOccupation')
                               ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                               : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                           }`}
                         />
-                        {containsBanglaScript(nominee.occupation) && (
+                        {containsBanglaScript(nominee.occupation) ? (
                           <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                             {t('errEnglishOnlyHint')}
                           </p>
-                        )}
+                        ) : getActiveStepFieldError(5, 'nomineeOccupation') ? (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {getActiveStepFieldError(5, 'nomineeOccupation')}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div>
@@ -3668,7 +4787,11 @@ export function SignUpForm() {
                                 onChange={(e) =>
                                   updateNomineeField(idx, 'relation', e.target.value)
                                 }
-                                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                                className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 disabled:opacity-60 disabled:cursor-not-allowed ${
+                                  getActiveStepFieldError(5, 'nomineeRelation')
+                                    ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                                    : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                                }`}
                               >
                                 <option value="">
                                   {nominee.gender
@@ -3709,6 +4832,11 @@ export function SignUpForm() {
                                   )}
                                 </>
                               )}
+                              {getActiveStepFieldError(5, 'nomineeRelation') && (
+                                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                                  {getActiveStepFieldError(5, 'nomineeRelation')}
+                                </p>
+                              )}
                             </div>
                           );
                         })()}
@@ -3725,16 +4853,28 @@ export function SignUpForm() {
                           onChange={(e) => updateNomineeField(idx, 'nidOrBirthReg', e.target.value)}
                           placeholder={t('nidBirthRegPh')}
                           className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                            containsBanglaScript(nominee.nidOrBirthReg)
+                            containsBanglaScript(nominee.nidOrBirthReg) ||
+                            getActiveStepFieldError(5, 'nomineeNidOrBirthReg') ||
+                            (nominee.nidOrBirthReg.trim().length > 0 &&
+                              !isValidNomineeIdNumber(nominee.nidOrBirthReg, nominee.identityDocType))
                               ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                               : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                           }`}
                         />
-                        {containsBanglaScript(nominee.nidOrBirthReg) && (
+                        {containsBanglaScript(nominee.nidOrBirthReg) ? (
                           <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                             {t('errEnglishOnlyHint')}
                           </p>
-                        )}
+                        ) : getActiveStepFieldError(5, 'nomineeNidOrBirthReg') ? (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {getActiveStepFieldError(5, 'nomineeNidOrBirthReg')}
+                          </p>
+                        ) : nominee.nidOrBirthReg.trim().length > 0 &&
+                          !isValidNomineeIdNumber(nominee.nidOrBirthReg, nominee.identityDocType) ? (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {t('nidFormatHint')}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div>
@@ -3750,21 +4890,28 @@ export function SignUpForm() {
                           onChange={(e) => updateNomineeField(idx, 'mobile', e.target.value)}
                           placeholder={t('nomineeMobilePh')}
                           className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                            containsBanglaScript(nominee.mobile)
+                            containsBanglaScript(nominee.mobile) ||
+                            getActiveStepFieldError(5, 'nomineeMobile') ||
+                            (nominee.mobile.trim().length > 0 &&
+                              !isValidOptionalPhoneNumber(nominee.mobile))
                               ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
                               : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
                           }`}
                         />
-                        {containsBanglaScript(nominee.mobile) && (
+                        {containsBanglaScript(nominee.mobile) ? (
                           <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                             {t('errEnglishOnlyHint')}
                           </p>
-                        )}
+                        ) : getActiveStepFieldError(5, 'nomineeMobile') ? (
+                          <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {getActiveStepFieldError(5, 'nomineeMobile')}
+                          </p>
+                        ) : null}
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-start">
-                      <div className="lg:col-span-2">
+                      <div className="lg:col-span-2 space-y-1.5">
                         <TeletalkAddressFields
                           title={t('nomineeAddress')}
                           idPrefix={`nominee-${idx}-addr`}
@@ -3817,10 +4964,21 @@ export function SignUpForm() {
                             </label>
                           }
                         />
+                        {getActiveStepFieldError(5, 'nomineeAddress') && (
+                          <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {getActiveStepFieldError(5, 'nomineeAddress')}
+                          </p>
+                        )}
                       </div>
 
                       {/* Nominee Photo (Not required when female) */}
-                      <div className="lg:col-span-1 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-slate-900/75 backdrop-blur-sm space-y-2.5">
+                      <div
+                        className={`lg:col-span-1 p-3.5 rounded-2xl border bg-white/75 dark:bg-slate-900/75 backdrop-blur-sm space-y-2.5 ${
+                          getActiveStepFieldError(5, 'nomineePhotoUrl')
+                            ? 'border-rose-400 dark:border-rose-700'
+                            : 'border-slate-200/80 dark:border-slate-800/80'
+                        }`}
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
                             {t('nomineePhoto')}{' '}
@@ -3895,6 +5053,11 @@ export function SignUpForm() {
                             />
                           </label>
                         )}
+                        {getActiveStepFieldError(5, 'nomineePhotoUrl') && (
+                          <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {getActiveStepFieldError(5, 'nomineePhotoUrl')}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -3966,7 +5129,13 @@ export function SignUpForm() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {/* Nominee Identity Front Side (Required for both NID & Birth Reg) */}
-                        <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0">
+                        <div
+                          className={`p-3 rounded-xl border bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0 ${
+                            getActiveStepFieldError(5, 'nomineeIdentityFrontUrl')
+                              ? 'border-rose-400 dark:border-rose-700'
+                              : 'border-slate-200/80 dark:border-slate-800/80'
+                          }`}
+                        >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                               {nominee.identityDocType === 'birth_reg'
@@ -4033,10 +5202,21 @@ export function SignUpForm() {
                               />
                             </label>
                           )}
+                          {getActiveStepFieldError(5, 'nomineeIdentityFrontUrl') && (
+                            <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                              {getActiveStepFieldError(5, 'nomineeIdentityFrontUrl')}
+                            </p>
+                          )}
                         </div>
 
                         {/* Nominee Identity Back Side (Required for NID, Optional for Birth Reg) */}
-                        <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0">
+                        <div
+                          className={`p-3 rounded-xl border bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0 ${
+                            getActiveStepFieldError(5, 'nomineeIdentityBackUrl')
+                              ? 'border-rose-400 dark:border-rose-700'
+                              : 'border-slate-200/80 dark:border-slate-800/80'
+                          }`}
+                        >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                               {nominee.identityDocType === 'birth_reg'
@@ -4109,9 +5289,20 @@ export function SignUpForm() {
                               />
                             </label>
                           )}
+                          {getActiveStepFieldError(5, 'nomineeIdentityBackUrl') && (
+                            <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                              {getActiveStepFieldError(5, 'nomineeIdentityBackUrl')}
+                            </p>
+                          )}
                         </div>
                       </div>
                     </div>
+                    {getActiveStepFieldError(5, 'nomineeUploads') && (
+                      <div className="p-3 rounded-xl border border-amber-300/80 dark:border-amber-800/80 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                        <span>{getActiveStepFieldError(5, 'nomineeUploads')}</span>
+                      </div>
+                    )}
                     </motion.div>
                   ))}
                 </AnimatePresence>
@@ -4120,7 +5311,13 @@ export function SignUpForm() {
             </section>
 
             {/* Official Digital Membership Agreement Declaration (Required) */}
-            <div className="p-5 sm:p-6 rounded-2xl border border-emerald-200/85 dark:border-emerald-900/60 bg-emerald-50/55 dark:bg-emerald-950/25 space-y-3">
+            <div
+              className={`p-5 sm:p-6 rounded-2xl border bg-emerald-50/55 dark:bg-emerald-950/25 space-y-3 ${
+                getActiveStepFieldError(5, 'agreedDigitalAgreement')
+                  ? 'border-rose-400 dark:border-rose-700'
+                  : 'border-emerald-200/85 dark:border-emerald-900/60'
+              }`}
+            >
               <div className="flex items-start gap-2.5">
                 <FileText
                   className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
@@ -4146,39 +5343,85 @@ export function SignUpForm() {
                   {t('digitalAgreementCheckbox')} <span className="text-red-500">*</span>
                 </span>
               </label>
+              {getActiveStepFieldError(5, 'agreedDigitalAgreement') && (
+                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                  {getActiveStepFieldError(5, 'agreedDigitalAgreement')}
+                </p>
+              )}
             </div>
+            </motion.div>
+            )}
 
-            {/* Bottom Submit Action Bar */}
-            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl p-5 sm:px-8 sm:py-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-2.5 text-[13px] text-slate-600 dark:text-slate-400">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>{t('eyebrow')}</span>
-                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-                <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
-                  {completedStepsCount} / 5
-                </span>
+            {/* Bottom Wizard Navigation Bar (Previous / Progress / Save & Return / Next) */}
+            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl p-4 sm:px-8 sm:py-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center justify-between sm:justify-start gap-3">
+                <button
+                  type="button"
+                  disabled={submitting || currentStep === 1}
+                  onClick={handlePreviousStep}
+                  className="min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed text-slate-800 dark:text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                >
+                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                  <span>{t('prevStepBtn')}</span>
+                </button>
+
+                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 hidden sm:inline" aria-hidden="true" />
+                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">
+                    {t('wizardStepBadge', { current: currentStep, total: 6 })}
+                  </span>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+                  <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+                    {completedStepsCount} / 5
+                  </span>
+                </div>
               </div>
-              <button
-                type="submit"
-                disabled={
-                  submitting ||
-                  photoUploading ||
-                  nidFrontUploading ||
-                  nidBackUploading ||
-                  signatureUploading ||
-                  anyNomineePhotoUploading ||
-                  anyNomineeIdentityUploading
-                }
-                className="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm shadow-emerald-900/15 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                <Eye className="w-4 h-4" aria-hidden="true" />
-                <span>{t('submitApp')}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                {editingFromReview && (
+                  <button
+                    type="button"
+                    disabled={
+                      submitting ||
+                      photoUploading ||
+                      nidFrontUploading ||
+                      nidBackUploading ||
+                      signatureUploading ||
+                      anyNomineePhotoUploading ||
+                      anyNomineeIdentityUploading
+                    }
+                    onClick={handleSaveAndReturnToReview}
+                    className="min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl border border-emerald-600/80 dark:border-emerald-500/80 bg-emerald-50/80 dark:bg-emerald-950/35 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/45 disabled:opacity-60 text-emerald-800 dark:text-emerald-200 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                    <span>{t('saveReturnToReviewBtn')}</span>
+                  </button>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={
+                    submitting ||
+                    photoUploading ||
+                    nidFrontUploading ||
+                    nidBackUploading ||
+                    signatureUploading ||
+                    anyNomineePhotoUploading ||
+                    anyNomineeIdentityUploading
+                  }
+                  className="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm shadow-emerald-900/15 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <span>
+                    {currentStep === 5 ? t('nextToReviewBtn') : t('nextStepBtn')}
+                  </span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
-          </form>
+                </form>
+              )}
             </>
-        )}
+          )}
         </AnimatePresence>
       </motion.div>
 
