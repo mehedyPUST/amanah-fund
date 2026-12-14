@@ -1553,12 +1553,23 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     const issuedForResponse = autoIssuedInfo as
       | { otp: string; memberCode: string; issuedAt: string; email: string; name: string }
       | null;
+    const activationToken = issuedForResponse
+      ? signActivationChallengeToken(createdUser)
+      : undefined;
+    const resolvedFundName = nextRegisterState.fundConfig?.fundName || fundNameForAlert;
 
     res.status(201).json({
       pendingApproval: createdUser.status === 'pending_approval',
       pendingActivation: createdUser.status === 'pending_activation',
       preApprovedPhone: Boolean(issuedForResponse),
-      ...(issuedForResponse ? { emailSent: autoEmailSent, emailReason: autoEmailReason } : {}),
+      ...(issuedForResponse
+        ? {
+            emailSent: autoEmailSent,
+            emailReason: autoEmailReason,
+            activationToken,
+            fundName: resolvedFundName,
+          }
+        : {}),
       bootstrapAdmin: isBootstrapAdmin,
       user: sanitized,
       digitalAgreement: savedDigitalAgreement,
@@ -1567,7 +1578,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
         ? 'You are the first member of this cooperative. Your account is the bootstrap administrator and is active immediately.'
         : issuedForResponse
           ? autoEmailSent
-            ? `Your mobile number is listed in our pre-approved database! No manual admin approval was needed — your official Member ID (${issuedForResponse.memberCode}) and 6-digit Activation OTP have been sent to ${issuedForResponse.email}. Go to Sign In to complete activation immediately.`
+            ? `Your mobile number is listed in our pre-approved database! No manual admin approval was needed — your official Member ID (${issuedForResponse.memberCode}) and 6-digit Activation OTP have been sent to ${issuedForResponse.email}. Enter them now to activate immediately, or sign in later to activate.`
             : `Your mobile number is listed in our pre-approved database! No manual admin approval was needed — your official Member ID (${issuedForResponse.memberCode}) and 6-digit Activation OTP have been generated (awaiting activation), though email delivery could not complete right now${autoEmailReason ? ` (${autoEmailReason})` : ''}.`
           : 'Membership application & Digital Agreement saved. After administrator review, your official Member ID and unique 6-digit Activation OTP will be sent to your email so you can sign in and complete activation.',
     });

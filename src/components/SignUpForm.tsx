@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -22,9 +23,11 @@ import {
   Globe,
   ImagePlus,
   Info,
+  KeyRound,
   Landmark,
   Languages,
   Loader2,
+  Mail,
   MapPin,
   Pencil,
   PenTool,
@@ -70,6 +73,7 @@ import {
   validateOptionalSecondaryEmail,
 } from '../utils/emailValidation.ts';
 import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
+import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { evaluatePasswordStrength } from '../utils/passwordStrength.ts';
 import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
 import { ActionModal } from './ActionModal.tsx';
@@ -205,6 +209,7 @@ export function SignUpForm() {
   const locale = useLocale() as AppLocale;
   const { user, authChecking, setUser } = useCoopSession();
   const t = useTranslations('Auth.signUpPage');
+  const tAuth = useTranslations('Auth');
   const tCommon = useTranslations('Common');
 
   const referencesQuery = useQuery({
@@ -316,6 +321,32 @@ export function SignUpForm() {
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [bootstrapActivated, setBootstrapActivated] = useState(false);
   const [preApprovedSubmitted, setPreApprovedSubmitted] = useState(false);
+  const [portalMounted, setPortalMounted] = useState(false);
+  const [activationChallenge, setActivationChallenge] = useState<{
+    activationToken: string;
+    applicantName: string;
+    email: string;
+    fundName: string;
+    emailSent: boolean;
+    emailReason?: string;
+  } | null>(null);
+  const [activationModalOpen, setActivationModalOpen] = useState(false);
+  const [activationMemberId, setActivationMemberId] = useState('');
+  const [activationOtp, setActivationOtp] = useState('');
+  const [activationAgreed, setActivationAgreed] = useState(false);
+  const [activationError, setActivationError] = useState<string | null>(null);
+  const [activating, setActivating] = useState(false);
+  const [activationConfirmed, setActivationConfirmed] = useState<{
+    name: string;
+    email: string;
+    memberCode: string;
+    fundName: string;
+    confirmationEmailSent: boolean;
+  } | null>(null);
+  const activationModalTokenRef = useRef<symbol | null>(null);
+  if (!activationModalTokenRef.current) {
+    activationModalTokenRef.current = Symbol('SignUpActivationModal');
+  }
   const [mobileCheckLoading, setMobileCheckLoading] = useState(false);
   const [mobileCheckState, setMobileCheckState] = useState<{
     status: 'listed' | 'not_listed' | 'must_start_01' | 'invalid' | 'error';
@@ -328,6 +359,41 @@ export function SignUpForm() {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const redirectingRef = useRef(false);
   const topCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setPortalMounted(true);
+  }, []);
+
+  useBodyScrollLock(activationModalOpen);
+
+  const handleCloseActivationModal = useCallback(() => {
+    if (activating) return;
+    setActivationModalOpen(false);
+    if (activationConfirmed) {
+      redirectingRef.current = true;
+      router.replace('/dashboard');
+    }
+  }, [activating, activationConfirmed, router]);
+
+  useEffect(() => {
+    if (!activationModalOpen || typeof window === 'undefined' || !activationModalTokenRef.current) {
+      return;
+    }
+    const token = activationModalTokenRef.current;
+    const unregister = registerTopModal(token);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(token)) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleCloseActivationModal();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      unregister();
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [activationModalOpen, handleCloseActivationModal]);
 
   const effectivePermanentAddressDetails = useMemo(
     () => (sameAsPresent ? presentAddressDetails : permanentAddressDetails),
@@ -1243,10 +1309,34 @@ export function SignUpForm() {
       setReviewMode(false);
       setPreviewDraft(null);
       setFinalWarningConfirmed(false);
-      setSuccessModalOpen(true);
       if (res.bootstrapAdmin && res.user) {
         setMobileBrowseMode(false);
         setUser(res.user);
+        setActivationChallenge(null);
+        setActivationConfirmed(null);
+        setActivationModalOpen(false);
+        setSuccessModalOpen(true);
+      } else if (res.pendingActivation && res.activationToken) {
+        setActivationChallenge({
+          activationToken: res.activationToken,
+          applicantName: res.user?.name || prepared.applicantName,
+          email: res.user?.email || prepared.email,
+          fundName: res.fundName || constitution?.fundName || 'Amanah Cooperative',
+          emailSent: Boolean(res.emailSent),
+          emailReason: res.emailReason,
+        });
+        setActivationMemberId('');
+        setActivationOtp('');
+        setActivationAgreed(false);
+        setActivationError(null);
+        setActivationConfirmed(null);
+        setSuccessModalOpen(false);
+        setActivationModalOpen(true);
+      } else {
+        setActivationChallenge(null);
+        setActivationConfirmed(null);
+        setActivationModalOpen(false);
+        setSuccessModalOpen(true);
       }
       setName('');
       setNameBn('');
@@ -1309,7 +1399,78 @@ export function SignUpForm() {
     }
   }
 
-  if (authChecking || (user && !successModalOpen)) {
+  async function handleActivateFromSignup(e: FormEvent) {
+    e.preventDefault();
+    if (!activationChallenge || activating) return;
+    setActivationError(null);
+
+    const trimmedCode = activationMemberId.trim().toUpperCase();
+    const cleanedOtp = activationOtp.replace(/\D/g, '').trim();
+
+    if (!trimmedCode) {
+      setActivationError(tAuth('activation.errorMemberIdRequired'));
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanedOtp)) {
+      setActivationError(tAuth('activation.errorOtpInvalid'));
+      return;
+    }
+    if (!activationAgreed) {
+      setActivationError(tAuth('activation.errorAgreementRequired'));
+      return;
+    }
+
+    setActivating(true);
+    try {
+      const res = await api.activateMembership({
+        activationToken: activationChallenge.activationToken,
+        memberCode: trimmedCode,
+        otp: cleanedOtp,
+        agreedToTerms: true,
+      });
+
+      setSubmittedApplication((prev) =>
+        prev
+          ? {
+              ...prev,
+              memberCode: res.user.memberCode,
+              status: 'active',
+              registrationDetails: prev.registrationDetails
+                ? {
+                    ...prev.registrationDetails,
+                    digitalAgreement: prev.registrationDetails.digitalAgreement
+                      ? {
+                          ...prev.registrationDetails.digitalAgreement,
+                          activatedAt: res.activatedAt,
+                        }
+                      : undefined,
+                  }
+                : prev.registrationDetails,
+            }
+          : prev
+      );
+      setMobileBrowseMode(false);
+      setUser(res.user);
+      setActivationConfirmed({
+        name: res.user.name,
+        email: res.user.email,
+        memberCode: res.user.memberCode,
+        fundName: activationChallenge.fundName,
+        confirmationEmailSent: res.confirmationEmailSent,
+      });
+      setActivationChallenge(null);
+    } catch (err) {
+      const errObj = err as Error & { code?: string };
+      if (errObj?.code === 'ACTIVATION_SESSION_EXPIRED') {
+        setActivationChallenge(null);
+      }
+      setActivationError(errObj?.message || tAuth('signInPage.activationFailed'));
+    } finally {
+      setActivating(false);
+    }
+  }
+
+  if (authChecking || (user && !successModalOpen && !activationModalOpen)) {
     return (
       <div className="w-full min-w-0">
         <div className="w-full bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 rounded-2xl p-6 sm:p-8 lg:p-10 shadow-xs space-y-8">
@@ -1512,9 +1673,26 @@ export function SignUpForm() {
                     </span>
                   </button>
                 )}
+                {activationChallenge && !activationConfirmed && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivationError(null);
+                      setActivationModalOpen(true);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm shadow-emerald-900/15 cursor-pointer whitespace-nowrap transition-all"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t('activationModalReopenBtn')}</span>
+                  </button>
+                )}
                 <Link
                   href="/login"
-                  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm shadow-emerald-900/15 whitespace-nowrap transition-all"
+                  className={
+                    activationChallenge && !activationConfirmed
+                      ? 'px-4 py-2 rounded-xl border border-emerald-300 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/50 dark:hover:bg-emerald-950/50 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors'
+                      : 'px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm shadow-emerald-900/15 whitespace-nowrap transition-all'
+                  }
                 >
                   <span>{t('goToSignIn')}</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1525,6 +1703,9 @@ export function SignUpForm() {
                     setSuccessMessage(null);
                     setSubmittedApplication(null);
                     setPreApprovedSubmitted(false);
+                    setActivationChallenge(null);
+                    setActivationConfirmed(null);
+                    setActivationModalOpen(false);
                   }}
                   className="px-4 py-2 rounded-xl border border-emerald-300 dark:border-emerald-800 text-xs font-medium text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/50 dark:hover:bg-emerald-950/50 cursor-pointer whitespace-nowrap transition-colors"
                 >
@@ -3987,6 +4168,307 @@ export function SignUpForm() {
           }
         }}
       />
+
+      {portalMounted &&
+        createPortal(
+          <AnimatePresence>
+            {activationModalOpen && (activationChallenge || activationConfirmed) && (
+              <motion.div
+                key="signup-activation-modal-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                onClick={handleCloseActivationModal}
+                className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+              >
+                <motion.div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="signup-activation-modal-title"
+                  initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 10 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-lg max-h-[92dvh] overflow-y-auto scrollbar-subtle rounded-2xl border border-slate-200/90 dark:border-[#163948] bg-white dark:bg-[#001E2B] shadow-2xl p-5 sm:p-6 space-y-5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-[#00684A]/25 border border-emerald-200/80 dark:border-[#00ED64]/30 flex items-center justify-center text-emerald-700 dark:text-[#00ED64] shrink-0">
+                        {activationConfirmed ? (
+                          <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+                        ) : (
+                          <KeyRound className="w-5 h-5" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="space-y-1 min-w-0">
+                        <div className="text-xs font-semibold text-emerald-700 dark:text-[#00ED64]">
+                          {activationConfirmed
+                            ? tAuth('activation.badge')
+                            : t('activationModalBadge')}
+                        </div>
+                        <h2
+                          id="signup-activation-modal-title"
+                          className="text-lg font-bold tracking-tight text-slate-900 dark:text-white"
+                        >
+                          {activationConfirmed
+                            ? tAuth('activation.confirmedTitle')
+                            : t('activationModalTitle')}
+                        </h2>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={activating}
+                      onClick={handleCloseActivationModal}
+                      aria-label={t('activationModalCloseAria')}
+                      className="w-8 h-8 rounded-lg border border-slate-200/85 dark:border-[#163948] bg-white dark:bg-[#02232D] text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50 transition-colors"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {activationConfirmed ? (
+                    <div className="space-y-4">
+                      <p className="text-[13px] sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                        {tAuth('activation.confirmedDesc', {
+                          name: activationConfirmed.name,
+                          fundName: activationConfirmed.fundName,
+                        })}
+                      </p>
+
+                      <dl className="divide-y divide-slate-200/80 dark:divide-[#163948] rounded-xl border border-slate-200/80 dark:border-[#163948] bg-slate-50/75 dark:bg-[#00151F]/70 px-4 text-[13px]">
+                        <div className="py-2.5 flex items-center justify-between gap-3">
+                          <dt className="text-slate-600 dark:text-slate-400">
+                            {tAuth('activation.memberName')}
+                          </dt>
+                          <dd className="font-semibold text-slate-900 dark:text-white text-right">
+                            {activationConfirmed.name}
+                          </dd>
+                        </div>
+                        <div className="py-2.5 flex items-center justify-between gap-3">
+                          <dt className="text-slate-600 dark:text-slate-400">
+                            {tAuth('activation.officialMemberId')}
+                          </dt>
+                          <dd className="font-mono font-bold text-emerald-700 dark:text-[#00ED64] text-right">
+                            {activationConfirmed.memberCode}
+                          </dd>
+                        </div>
+                        <div className="py-2.5 flex items-center justify-between gap-3">
+                          <dt className="text-slate-600 dark:text-slate-400">
+                            {tAuth('activation.accountStatus')}
+                          </dt>
+                          <dd className="font-semibold text-emerald-700 dark:text-emerald-400 text-right">
+                            {tAuth('activation.activeVerified')}
+                          </dd>
+                        </div>
+                        <div className="py-2.5 flex items-center justify-between gap-3">
+                          <dt className="text-slate-600 dark:text-slate-400">
+                            {tAuth('activation.confirmationEmail')}
+                          </dt>
+                          <dd className="text-slate-800 dark:text-slate-200 text-right">
+                            {activationConfirmed.confirmationEmailSent
+                              ? tAuth('activation.emailSentTo', { email: activationConfirmed.email })
+                              : tAuth('activation.emailQueued')}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 pt-1">
+                        {submittedApplication && (
+                          <button
+                            type="button"
+                            disabled={downloadingPdf}
+                            onClick={() => void handleDownloadSubmittedPdf()}
+                            className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap transition-colors"
+                          >
+                            {downloadingPdf ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                            )}
+                            <span>
+                              {downloadingPdf ? t('generatingPdf') : t('downloadApplicationPdf')}
+                            </span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            redirectingRef.current = true;
+                            setActivationModalOpen(false);
+                            router.replace('/dashboard');
+                          }}
+                          className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-emerald-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-all"
+                        >
+                          <span>{t('openDashboardNow')}</span>
+                          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : activationChallenge ? (
+                    <div className="space-y-4">
+                      <p className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                        {activationChallenge.emailSent
+                          ? t('activationModalSentDesc', { email: activationChallenge.email })
+                          : t('activationModalEmailFallbackDesc', {
+                              email: activationChallenge.email,
+                            })}
+                      </p>
+
+                      {!activationChallenge.emailSent && activationChallenge.emailReason && (
+                        <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/35 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                          {activationChallenge.emailReason}
+                        </div>
+                      )}
+
+                      <AnimatePresence>
+                        {activationError && (
+                          <motion.div
+                            role="alert"
+                            initial={{ opacity: 0, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed"
+                          >
+                            {activationError}
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+
+                      <form onSubmit={handleActivateFromSignup} className="space-y-3.5">
+                        <div>
+                          <label
+                            htmlFor="signup-activation-member-id"
+                            className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                          >
+                            {t('activationModalMemberIdLabel')}{' '}
+                            <span className="text-rose-600">*</span>
+                          </label>
+                          <input
+                            id="signup-activation-member-id"
+                            type="text"
+                            required
+                            autoFocus
+                            autoCapitalize="characters"
+                            autoComplete="off"
+                            spellCheck={false}
+                            value={activationMemberId}
+                            onChange={(e) => setActivationMemberId(e.target.value.toUpperCase())}
+                            placeholder={t('activationModalMemberIdPh')}
+                            className="w-full px-3.5 py-2.5 text-sm font-mono uppercase tracking-wider text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="signup-activation-otp"
+                            className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                          >
+                            {tAuth('activation.otpLabel')}{' '}
+                            <span className="text-rose-600">*</span>
+                          </label>
+                          <input
+                            id="signup-activation-otp"
+                            type="text"
+                            inputMode="numeric"
+                            pattern="\d{6}"
+                            maxLength={6}
+                            required
+                            autoComplete="one-time-code"
+                            value={activationOtp}
+                            onChange={(e) =>
+                              setActivationOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
+                            }
+                            placeholder={tAuth('activation.otpPlaceholder')}
+                            className="w-full px-3.5 py-2.5 text-base font-mono tabular-nums tracking-[0.28em] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
+                          />
+                        </div>
+
+                        <label className="flex items-start gap-2.5 p-3 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/25 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={activationAgreed}
+                            onChange={(e) => setActivationAgreed(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-emerald-700 focus:ring-emerald-600"
+                          />
+                          <span className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            <strong className="font-semibold text-slate-900 dark:text-white">
+                              {tAuth('signInPage.finalAgreementTitle')}
+                            </strong>{' '}
+                            {tAuth('signInPage.finalAgreementBody', {
+                              fundName: activationChallenge.fundName,
+                            })}
+                          </span>
+                        </label>
+
+                        <div className="flex flex-col gap-2 pt-1">
+                          <button
+                            type="submit"
+                            disabled={activating}
+                            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:opacity-60 text-white text-sm font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.99] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                          >
+                            {activating ? (
+                              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                            )}
+                            <span>
+                              {activating
+                                ? tAuth('activation.verifying')
+                                : tAuth('activation.submitButton')}
+                            </span>
+                          </button>
+
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                            {submittedApplication && (
+                              <button
+                                type="button"
+                                disabled={downloadingPdf || activating}
+                                onClick={() => void handleDownloadSubmittedPdf()}
+                                className="flex-1 py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap transition-colors"
+                              >
+                                {downloadingPdf ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                                )}
+                                <span>
+                                  {downloadingPdf
+                                    ? t('generatingPdf')
+                                    : t('downloadApplicationPdf')}
+                                </span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={activating}
+                              onClick={handleCloseActivationModal}
+                              className="flex-1 py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-60 whitespace-nowrap transition-colors"
+                            >
+                              {t('activationModalLaterBtn')}
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+
+                      <div className="p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/45 flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+                        <Mail
+                          className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <p className="leading-relaxed">{tAuth('activation.phoneHelp')}</p>
+                      </div>
+                    </div>
+                  ) : null}
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }

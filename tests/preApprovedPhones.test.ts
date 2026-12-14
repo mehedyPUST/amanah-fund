@@ -354,6 +354,8 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     expect(preApprovedBody.pendingActivation).toBe(true);
     expect(preApprovedBody.user.status).toBe('pending_activation');
     expect(preApprovedBody.user.memberCode).toMatch(/^AC\d+/);
+    expect(typeof preApprovedBody.activationToken).toBe('string');
+    expect(preApprovedBody.activationToken.length).toBeGreaterThan(20);
 
     // 2. Unlisted mobile (01811223344) still goes to manual admin approval
     const unlistedRes = await fetch(`${baseUrl}/api/auth/register`, {
@@ -366,6 +368,7 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     expect(unlistedBody.preApprovedPhone).toBe(false);
     expect(unlistedBody.pendingApproval).toBe(true);
     expect(unlistedBody.pendingActivation).toBe(false);
+    expect(unlistedBody.activationToken).toBeUndefined();
     expect(unlistedBody.user.status).toBe('pending_approval');
 
     // 3. Invalid mobile numbers (not starting with 01 or wrong length) are rejected
@@ -387,7 +390,8 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     const stateAfter = await loadVaultState({ bypassCache: true });
     const listedStored = stateAfter.users.find((u) => u.email === 'listed-applicant@gmail.com');
     expect(listedStored?.status).toBe('pending_activation');
-    expect(decryptActivationOtpForEmailDelivery(listedStored!)).toMatch(/^\d{6}$/);
+    const issuedOtp = decryptActivationOtpForEmailDelivery(listedStored!);
+    expect(issuedOtp).toMatch(/^\d{6}$/);
     expect(
       stateAfter.auditLogs.some(
         (log) =>
@@ -395,6 +399,36 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
           log.resourceId === listedStored?.id
       )
     ).toBe(true);
+
+    // 4. If user closes post-registration modal, first login still prompts for Member ID + OTP
+    const firstLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'listed-applicant@gmail.com',
+        password: 'Amanah#Strong2026!',
+      }),
+    });
+    expect(firstLoginRes.status).toBe(200);
+    const firstLoginBody = await firstLoginRes.json();
+    expect(firstLoginBody.activationRequired).toBe(true);
+
+    // 5. Submitting Member ID + OTP with registration activationToken immediately activates account
+    const activateRes = await fetch(`${baseUrl}/api/auth/activate-membership`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        activationToken: preApprovedBody.activationToken,
+        memberCode: preApprovedBody.user.memberCode,
+        otp: issuedOtp,
+        agreedToTerms: true,
+      }),
+    });
+    expect(activateRes.status).toBe(200);
+    const activateBody = await activateRes.json();
+    expect(activateBody.activated).toBe(true);
+    expect(activateBody.user.status).toBe('active');
+    expect(activateBody.user.memberCode).toBe(preApprovedBody.user.memberCode);
   }, 15000);
 });
 

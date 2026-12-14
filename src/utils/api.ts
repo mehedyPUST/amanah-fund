@@ -638,6 +638,8 @@ export const api = {
       preApprovedPhone?: boolean;
       emailSent?: boolean;
       emailReason?: string;
+      activationToken?: string;
+      fundName?: string;
       bootstrapAdmin?: boolean;
       message?: string;
       user: PublicUser;
