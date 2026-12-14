@@ -1099,7 +1099,7 @@
       "replaceFile": "Replace File",
       "uploadAgreement": "Upload Signed Agreement (PDF or Photo)",
       "digitalAgreementTitle": "Official Digital Membership Agreement",
-      "digitalAgreementDesc": "This submitted application form, your 300 × 80 px signature, and uploaded identity documents serve as your official Digital Membership Agreement with Amanah Cooperative. It is stored securely as an encrypted record with a SHA-256 verification digest and includes an Identity Attachments page in the downloadable PDF.",
+      "digitalAgreementDesc": "Your submitted application, digital signature, and identity documents constitute your official membership agreement with Amanah Cooperative. The agreement is securely encrypted, SHA-256 verified, and available as a downloadable PDF with identity attachments for official recordkeeping.",
       "digitalAgreementCheckbox": "I confirm that all information provided is accurate and agree that this signed application form serves as my official Digital Membership Agreement under the Amanah Constitution Charter.",
       "submittingApp": "Submitting Application…",
       "submitApp": "Preview & Review Application",
