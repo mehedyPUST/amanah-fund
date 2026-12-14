@@ -2233,6 +2233,37 @@ export function BalanceSheetView({
                                 };
                       const StatusIcon = statusMeta.Icon;
 
+                      const totalContrib = row.thisMonthSummary.contributionAmount;
+                      const dueQardHasan = row.thisMonthSummary.dueHasanaAmount;
+                      const netAmanahBalance =
+                        typeof row.netAmanahBalance === 'number'
+                          ? row.netAmanahBalance
+                          : round2(totalContrib - dueQardHasan);
+
+                      const contribPaidThisMonth = row.thisMonth.contributionAmount;
+                      const contribDueThisMonth = Math.max(
+                        0,
+                        round2(row.contributionTarget - contribPaidThisMonth)
+                      );
+
+                      const instStatus =
+                        row.thisMonthInstallmentStatus ??
+                        (row.installmentDueThisMonth > 0
+                          ? 'due'
+                          : row.thisMonth.repaidAmount > 0
+                            ? 'paid'
+                            : 'none');
+                      const instPaid = row.thisMonthInstallmentPaid ?? row.thisMonth.repaidAmount ?? 0;
+                      const instDue = row.thisMonthInstallmentDue ?? row.installmentDueThisMonth ?? 0;
+
+                      const overallQardDueCount =
+                        row.overallQardDueMonths ?? (row.installmentDueThisMonth > 0 ? 1 : 0);
+                      const overallContribDueCount =
+                        row.overallContributionDueMonths ??
+                        (row.contributionStatus === 'paid' ? 0 : 1);
+                      const overallContribDueAmt =
+                        row.overallContributionDueAmount ?? contribDueThisMonth;
+
                       return (
                         <article
                           key={row.userId}
@@ -2302,28 +2333,14 @@ export function BalanceSheetView({
                             </div>
                           </div>
 
-                          {/* 3-Column Tabular Metrics */}
+                          {/* Primary Balances: Total Contribution, Due Qard Hasan, Net Amanah Balance */}
                           <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
                             <div className="min-w-0">
                               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                                {shortMonthLabel} {t('colContribution')}
-                              </div>
-                              <div className="font-mono tabular-nums font-bold text-sm text-emerald-700 dark:text-emerald-400 mt-0.5 truncate">
-                                {formatMoney(row.thisMonth.contributionAmount, ccy)}
-                              </div>
-                              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
-                                {row.contributionPendingAmount > 0
-                                  ? `${t('statusPending')}: ${formatMoney(row.contributionPendingAmount, ccy)}`
-                                  : `${t('targetShort')}: ${formatMoney(row.contributionTarget, ccy)}`}
-                              </div>
-                            </div>
-
-                            <div className="min-w-0">
-                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                                {t('colClosingSavings')}
+                                {t('cardTotalContribution')}
                               </div>
                               <div className="font-mono tabular-nums font-bold text-sm text-slate-900 dark:text-slate-50 mt-0.5 truncate">
-                                {formatMoney(row.thisMonthSummary.contributionAmount, ccy)}
+                                {formatMoney(totalContrib, ccy)}
                               </div>
                               <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                                 {t('openingShort')}: {formatMoney(row.previousSummary.contributionAmount, ccy)}
@@ -2332,16 +2349,16 @@ export function BalanceSheetView({
 
                             <div className="min-w-0">
                               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                                {t('colClosingDue')}
+                                {t('cardDueQardHasan')}
                               </div>
                               <div
                                 className={`font-mono tabular-nums font-bold text-sm mt-0.5 truncate ${
-                                  row.thisMonthSummary.dueHasanaAmount > 0
+                                  dueQardHasan > 0
                                     ? 'text-amber-700 dark:text-amber-400'
-                                    : 'text-slate-600 dark:text-slate-400'
+                                    : 'text-emerald-700 dark:text-emerald-400'
                                 }`}
                               >
-                                {formatMoney(row.thisMonthSummary.dueHasanaAmount, ccy)}
+                                {formatMoney(dueQardHasan, ccy)}
                               </div>
                               <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                                 {row.thisMonth.repaidAmount > 0
@@ -2351,16 +2368,165 @@ export function BalanceSheetView({
                                     : t('noneDash')}
                               </div>
                             </div>
+
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                                {t('cardNetAmanahBalance')}
+                              </div>
+                              <div
+                                className={`font-mono tabular-nums font-bold text-sm mt-0.5 truncate ${
+                                  netAmanahBalance > 0
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : netAmanahBalance < 0
+                                      ? 'text-rose-700 dark:text-rose-400'
+                                      : 'text-slate-600 dark:text-slate-400'
+                                }`}
+                              >
+                                {netAmanahBalance < 0
+                                  ? `−${formatMoney(Math.abs(netAmanahBalance), ccy)}`
+                                  : formatMoney(netAmanahBalance, ccy)}
+                              </div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                {t('cardNetFormulaHint')}
+                              </div>
+                            </div>
                           </div>
 
-                          {/* Card Footer: Installment/Qard Note + Inspect Details Button */}
+                          {/* 2x2 Monthly & Overall Status Matrix */}
+                          <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                            {/* This Month Contribution - Due / Paid */}
+                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/80 px-2.5 py-2 min-w-0">
+                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                                {t('cardThisMonthContrib', { month: shortMonthLabel })}
+                              </div>
+                              <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
+                                {row.contributionStatus === 'paid' ? (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">
+                                      {t('statusPaid')} · {formatMoney(contribPaidThisMonth, ccy)}
+                                    </span>
+                                  </span>
+                                ) : row.contributionStatus === 'pending' ? (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400 truncate">
+                                    <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">
+                                      {t('statusPending')} · {formatMoney(row.contributionPendingAmount || row.contributionTarget, ccy)}
+                                    </span>
+                                  </span>
+                                ) : row.contributionStatus === 'partial' ? (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400 truncate">
+                                    <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">
+                                      {t('statusDue')} · {formatMoney(contribDueThisMonth, ccy)}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400 truncate">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">
+                                      {t('statusDue')} · {formatMoney(contribDueThisMonth || row.contributionTarget, ccy)}
+                                    </span>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* This Month Qard Hasan Installment - Due / Paid */}
+                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/80 px-2.5 py-2 min-w-0">
+                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                                {t('cardThisMonthQardInst', { month: shortMonthLabel })}
+                              </div>
+                              <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
+                                {instStatus === 'paid' ? (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">
+                                      {t('statusPaid')}
+                                      {instPaid > 0 ? ` · ${formatMoney(instPaid, ccy)}` : ''}
+                                    </span>
+                                  </span>
+                                ) : instStatus === 'pending' ? (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400 truncate">
+                                    <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">
+                                      {t('statusPending')}
+                                      {instDue > 0 ? ` · ${formatMoney(instDue, ccy)}` : ''}
+                                    </span>
+                                  </span>
+                                ) : instStatus === 'due' || instStatus === 'partial' ? (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400 truncate">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">
+                                      {t('statusDue')}
+                                      {instDue > 0 ? ` · ${formatMoney(instDue, ccy)}` : ''}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span className="font-medium text-slate-500 dark:text-slate-400 truncate">
+                                    {t('noInstallmentThisMonth')}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Overall Contribution - Number of Due or Clear */}
+                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/80 px-2.5 py-2 min-w-0">
+                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                                {t('cardOverallContrib')}
+                              </div>
+                              <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
+                                {overallContribDueCount === 0 ? (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{t('statusClear')}</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400 truncate">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">
+                                      {t('dueCountMonths', { count: overallContribDueCount })}
+                                      {overallContribDueAmt > 0
+                                        ? ` · ${formatMoney(overallContribDueAmt, ccy)}`
+                                        : ''}
+                                    </span>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Overall Qard Hasan - Number of Due or Clear */}
+                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/80 px-2.5 py-2 min-w-0">
+                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                                {t('cardOverallQard')}
+                              </div>
+                              <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
+                                {overallQardDueCount === 0 ? (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{t('statusClear')}</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400 truncate">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">
+                                      {t('dueCountInstallments', { count: overallQardDueCount })}
+                                      {row.installmentDueThisMonth > 0
+                                        ? ` · ${formatMoney(row.installmentDueThisMonth, ccy)}`
+                                        : ''}
+                                    </span>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Card Footer: Target/Qard Note + Inspect Details Button */}
                           <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
                             <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate min-w-0">
-                              {row.installmentDueThisMonth > 0
-                                ? `${t('installmentDueLabel')}: ${formatMoney(row.installmentDueThisMonth, ccy)}`
-                                : row.previousSummary.qardHasanAmount > 0
-                                  ? `${t('prevQardShort')}: ${formatMoney(row.previousSummary.qardHasanAmount, ccy)}`
-                                  : t('showingCardSummary', { month: shortMonthLabel })}
+                              {row.previousSummary.qardHasanAmount > 0
+                                ? `${t('prevQardShort')}: ${formatMoney(row.previousSummary.qardHasanAmount, ccy)}`
+                                : t('showingCardSummary', { month: shortMonthLabel })}
                             </div>
                             <button
                               type="button"

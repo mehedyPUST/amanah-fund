@@ -201,4 +201,143 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     const normalized = normalizeVaultState(state);
     expect(normalized.fundConfig.monthlyContributionSchedule).toHaveLength(2);
   });
+
+  it('computes Balance Sheet member card metrics accurately (installment status, overall due/clear counts, net Amanah balance)', () => {
+    const refJuly = new Date('2026-07-15T10:00:00.000Z');
+    const state = createSixMonthFixture({ omitMonths: ['2026-05'], includeJuly5k: true });
+    const applied = applyMonthlyContributionRateChange(state.fundConfig, {
+      amount: 5000,
+      effectiveFromMonth: '2026-07',
+      actorName: 'System Admin',
+      earliestAnchorMonth: '2026-01',
+      referenceDate: refJuly,
+    });
+    state.fundConfig.monthlyContributionSchedule = applied.schedule;
+    state.fundConfig.monthlyContributionAmount = applied.activeAmount;
+
+    state.loans = [
+      {
+        id: 'loan-1',
+        borrowerId: 'mem-1',
+        borrowerName: 'Tariq Mahmud',
+        borrowerCode: 'AC001',
+        amount: 10000,
+        purpose: 'Medical expense',
+        installmentMonths: 4,
+        monthlyInstallment: 2500,
+        guarantors: [],
+        encryptedSensitiveNotes: encryptSensitiveObject({
+          emergencyContext: 'Medical expense',
+          disbursementAccount: '01700000001',
+          channel: 'mfs',
+          provider: 'bKash',
+        }),
+        eligibilitySnapshot: {
+          noActiveLoan: true,
+          noOverdueInstallments: true,
+          loansUsedThisYear: 0,
+          maxLoansPerYear: 2,
+          quotaAvailable: true,
+          beforeMaturityDate: true,
+          eligible: true,
+          reasons: [],
+        },
+        votes: [],
+        requiredApprovals: 1,
+        totalEligibleVoters: 1,
+        status: 'active',
+        requestedAt: '2026-04-05T10:00:00.000Z',
+        approvedAt: '2026-04-10T10:00:00.000Z',
+        disbursedAt: '2026-04-12T10:00:00.000Z',
+        totalRepaid: 2500,
+        remainingBalance: 7500,
+        entryHash: 'loan-hash-1',
+        installments: [
+          {
+            installmentNumber: 1,
+            dueDate: '2026-05-15',
+            amount: 2500,
+            paidAmount: 2500,
+            status: 'paid',
+            paidAt: '2026-05-14T10:00:00.000Z',
+          },
+          {
+            installmentNumber: 2,
+            dueDate: '2026-06-15',
+            amount: 2500,
+            paidAmount: 0,
+            status: 'overdue',
+          },
+          {
+            installmentNumber: 3,
+            dueDate: '2026-07-15',
+            amount: 2500,
+            paidAmount: 0,
+            status: 'scheduled',
+          },
+          {
+            installmentNumber: 4,
+            dueDate: '2026-08-15',
+            amount: 2500,
+            paidAmount: 0,
+            status: 'scheduled',
+          },
+        ],
+      },
+    ];
+
+    const julySheet = buildMonthlySheetData(state, '2026-07', refJuly);
+    const row = julySheet.rows[0];
+    expect(row).toBeDefined();
+    // 5 * 3000 (Jan-Apr, Jun) + 5000 (Jul) = 20000
+    expect(row.thisMonthSummary.contributionAmount).toBe(20000);
+    expect(row.thisMonthSummary.dueHasanaAmount).toBe(7500);
+    expect(row.netAmanahBalance).toBe(12500);
+    expect(row.contributionStatus).toBe('paid');
+    expect(row.thisMonthInstallmentStatus).toBe('due');
+    expect(row.thisMonthInstallmentDue).toBe(2500);
+    // Only May (3000) is missed across Jan..Jul (Jan..Apr, Jun paid 3000; Jul paid 5000)
+    expect(row.overallContributionDueMonths).toBe(1);
+    expect(row.overallContributionDueAmount).toBe(3000);
+    // June + July installments unpaid as of July
+    expect(row.overallQardDueMonths).toBe(2);
+
+    // If June + July installments are paid and May contribution is also paid -> both Overall fields are Clear (0)
+    state.loans[0].installments[1] = {
+      ...state.loans[0].installments[1],
+      paidAmount: 2500,
+      status: 'paid',
+      paidAt: '2026-06-15T10:00:00.000Z',
+    };
+    state.loans[0].installments[2] = {
+      ...state.loans[0].installments[2],
+      paidAmount: 2500,
+      status: 'paid',
+      paidAt: '2026-07-14T10:00:00.000Z',
+    };
+    state.contributions.push({
+      id: 'c-2026-05',
+      userId: 'mem-1',
+      memberCode: 'AC001',
+      memberName: 'Tariq Mahmud',
+      billingMonth: '2026-05',
+      amount: 3000,
+      channel: 'mfs',
+      providerName: 'bKash',
+      maskedReference: '***005',
+      encryptedDetails: state.contributions[0].encryptedDetails,
+      status: 'approved',
+      submittedAt: '2026-05-10T10:00:00.000Z',
+      entryHash: 'hash-2026-05',
+    });
+
+    const clearedSheet = buildMonthlySheetData(state, '2026-07', refJuly);
+    const clearedRow = clearedSheet.rows[0];
+    expect(clearedRow.thisMonthSummary.contributionAmount).toBe(23000);
+    expect(clearedRow.thisMonthSummary.dueHasanaAmount).toBe(2500);
+    expect(clearedRow.netAmanahBalance).toBe(20500);
+    expect(clearedRow.thisMonthInstallmentStatus).toBe('paid');
+    expect(clearedRow.overallContributionDueMonths).toBe(0);
+    expect(clearedRow.overallQardDueMonths).toBe(0);
+  });
 });

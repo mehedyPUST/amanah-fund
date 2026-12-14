@@ -1412,6 +1412,14 @@ export interface MonthlySheetMemberRow {
   activeLoanId?: string;
   dueHasanaAmount: number;
   installmentDueThisMonth: number;
+  thisMonthInstallmentStatus?: 'paid' | 'due' | 'partial' | 'pending' | 'none';
+  thisMonthInstallmentTarget?: number;
+  thisMonthInstallmentPaid?: number;
+  thisMonthInstallmentDue?: number;
+  overallQardDueMonths?: number;
+  overallContributionDueMonths?: number;
+  overallContributionDueAmount?: number;
+  netAmanahBalance?: number;
   previousSummary: MonthlySheetSummaryMetrics;
   thisMonth: MonthlySheetUserThisMonthMetrics;
   thisMonthSummary: MonthlySheetSummaryMetrics;

@@ -604,22 +604,77 @@ export function BalanceSheetMemberModal({
                   </table>
                 </div>
 
-                {/* Scheduled Installment Strip */}
-                <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-950/40 px-3.5 py-2.5 flex items-center justify-between gap-3">
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    Scheduled Installment Due
-                  </span>
-                  <span
-                    className={`font-mono tabular-nums text-sm font-bold ${
-                      row.installmentDueThisMonth > 0
-                        ? 'text-amber-700 dark:text-amber-400'
-                        : 'text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {row.installmentDueThisMonth > 0
-                      ? formatMoney(row.installmentDueThisMonth, currency)
-                      : 'None'}
-                  </span>
+                {/* Net Balance + Overall Status + Scheduled Installment Strip */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 border border-slate-200/90 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-950/40 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
+                  <div className="px-3.5 py-2.5 flex items-center justify-between sm:block gap-2">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                      {tSheet('cardNetAmanahBalance')}
+                    </span>
+                    {(() => {
+                      const netBalance =
+                        typeof row.netAmanahBalance === 'number'
+                          ? row.netAmanahBalance
+                          : round2(
+                              row.thisMonthSummary.contributionAmount -
+                                row.thisMonthSummary.dueHasanaAmount
+                            );
+                      return (
+                        <span
+                          className={`font-mono tabular-nums text-sm font-bold ${
+                            netBalance > 0
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : netBalance < 0
+                                ? 'text-rose-700 dark:text-rose-400'
+                                : 'text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {netBalance < 0
+                            ? `−${formatMoney(Math.abs(netBalance), currency)}`
+                            : formatMoney(netBalance, currency)}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                  <div className="px-3.5 py-2.5 flex items-center justify-between sm:block gap-2">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                      {tSheet('cardOverallContrib')}
+                    </span>
+                    <span
+                      className={`text-sm font-bold ${
+                        (row.overallContributionDueMonths ?? 0) === 0
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-rose-700 dark:text-rose-400'
+                      }`}
+                    >
+                      {(row.overallContributionDueMonths ?? 0) === 0
+                        ? tSheet('statusClear')
+                        : tSheet('dueCountMonths', {
+                            count: row.overallContributionDueMonths ?? 0,
+                          })}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2.5 flex items-center justify-between sm:block gap-2">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                      {tSheet('cardOverallQard')}
+                    </span>
+                    <span
+                      className={`font-mono tabular-nums text-sm font-bold ${
+                        (row.overallQardDueMonths ?? 0) === 0
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-amber-700 dark:text-amber-400'
+                      }`}
+                    >
+                      {(row.overallQardDueMonths ?? 0) === 0
+                        ? tSheet('statusClear')
+                        : `${tSheet('dueCountInstallments', {
+                            count: row.overallQardDueMonths ?? 0,
+                          })}${
+                            row.installmentDueThisMonth > 0
+                              ? ` (${formatMoney(row.installmentDueThisMonth, currency)})`
+                              : ''
+                          }`}
+                    </span>
+                  </div>
                 </div>
               </section>
 

@@ -2196,6 +2196,27 @@ export function buildMonthlySheetData(
       contributionStatus = 'pending';
     }
 
+    let overallContributionDueMonths = 0;
+    let overallContributionDueAmount = 0;
+    const effectiveStartYm = computeEffectiveMemberStartMonth(
+      member.joinedAt,
+      projectStartYm,
+      month
+    );
+    if (effectiveStartYm <= month) {
+      const billingMonths = listBillingMonthsBetween(effectiveStartYm, month);
+      for (const ym of billingMonths) {
+        const ymTarget = resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate);
+        const ymPaid = memberApprovedContribs
+          .filter((c) => c.billingMonth === ym)
+          .reduce((sum, c) => sum + c.amount, 0);
+        if (ymPaid < ymTarget) {
+          overallContributionDueMonths += 1;
+          overallContributionDueAmount += round2(ymTarget - ymPaid);
+        }
+      }
+    }
+
     // Loans for this member disbursed on or before `month`
     const memberLoansUpToMonth = disbursedLoans.filter((l) => {
       if (l.borrowerId !== member.id) return false;
@@ -2210,6 +2231,11 @@ export function buildMonthlySheetData(
     let thisMonthRepaid = 0;
     let totalDueAsOfMonth = 0;
     let installmentDueThisMonth = 0;
+    let thisMonthInstTarget = 0;
+    let thisMonthInstPaid = 0;
+    let thisMonthInstUnpaid = 0;
+    let thisMonthInstPending = false;
+    let overallQardDueMonths = 0;
 
     for (const loan of memberLoansUpToMonth) {
       const lm = getLoanMonth(loan);
@@ -2243,8 +2269,32 @@ export function buildMonthlySheetData(
 
       for (const inst of loan.installments || []) {
         const dueYm = (inst.dueDate || '').slice(0, 7);
-        if (dueYm && dueYm <= month && inst.status !== 'paid') {
-          installmentDueThisMonth += Math.max(0, (inst.amount || 0) - (inst.paidAmount || 0));
+        const paidMonth = getInstallmentPaidMonth(inst, loan);
+        const isPaidByMonth = inst.status === 'paid' && (!paidMonth || paidMonth <= month);
+        const partialPaid =
+          !isPaidByMonth && (inst.paidAmount || 0) > 0 && (!paidMonth || paidMonth <= month)
+            ? inst.paidAmount || 0
+            : 0;
+        const remainingForInst = isPaidByMonth
+          ? 0
+          : Math.max(0, round2((inst.amount || 0) - partialPaid));
+
+        if (dueYm && dueYm <= month && !isPaidByMonth) {
+          installmentDueThisMonth += remainingForInst;
+          overallQardDueMonths += 1;
+        }
+
+        if (dueYm === month) {
+          thisMonthInstTarget += inst.amount || 0;
+          if (isPaidByMonth) {
+            thisMonthInstPaid += inst.paidAmount || inst.amount || 0;
+          } else {
+            thisMonthInstUnpaid += remainingForInst;
+            thisMonthInstPaid += partialPaid;
+            if (inst.status === 'pending_verification') {
+              thisMonthInstPending = true;
+            }
+          }
         }
       }
     }
@@ -2265,6 +2315,37 @@ export function buildMonthlySheetData(
     const dueChangeRounded = round2(closingDueRounded - prevDueRounded);
     const repaidRounded = round2(thisMonthRepaid);
 
+    let thisMonthInstallmentStatus: NonNullable<
+      MonthlySheetMemberRow['thisMonthInstallmentStatus']
+    > = 'none';
+    let finalInstTarget = round2(thisMonthInstTarget);
+    let finalInstPaid = round2(thisMonthInstPaid);
+    let finalInstDue = round2(thisMonthInstUnpaid);
+
+    if (thisMonthInstTarget > 0) {
+      if (thisMonthInstUnpaid <= 0.005) {
+        thisMonthInstallmentStatus = 'paid';
+      } else if (thisMonthInstPending) {
+        thisMonthInstallmentStatus = 'pending';
+      } else if (thisMonthInstPaid > 0) {
+        thisMonthInstallmentStatus = 'partial';
+      } else {
+        thisMonthInstallmentStatus = 'due';
+      }
+    } else if (installmentDueThisMonth > 0) {
+      thisMonthInstallmentStatus = 'due';
+      finalInstTarget = round2(installmentDueThisMonth);
+      finalInstDue = round2(installmentDueThisMonth);
+      finalInstPaid = repaidRounded;
+    } else if (repaidRounded > 0) {
+      thisMonthInstallmentStatus = 'paid';
+      finalInstTarget = repaidRounded;
+      finalInstPaid = repaidRounded;
+      finalInstDue = 0;
+    }
+
+    const netAmanahBalance = round2(closingContribRounded - closingDueRounded);
+
     return {
       serialNo: index + 1,
       userId: member.id,
@@ -2283,6 +2364,14 @@ export function buildMonthlySheetData(
       activeLoanId: activeLoanForMonth?.id,
       dueHasanaAmount: closingDueRounded,
       installmentDueThisMonth: round2(installmentDueThisMonth),
+      thisMonthInstallmentStatus,
+      thisMonthInstallmentTarget: finalInstTarget,
+      thisMonthInstallmentPaid: finalInstPaid,
+      thisMonthInstallmentDue: finalInstDue,
+      overallQardDueMonths,
+      overallContributionDueMonths,
+      overallContributionDueAmount: round2(overallContributionDueAmount),
+      netAmanahBalance,
       previousSummary: {
         contributionAmount: prevContribRounded,
         qardHasanAmount: prevQardRounded,
