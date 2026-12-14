@@ -168,7 +168,7 @@ export function MobileDashboardShellSkeleton() {
               className="relative flex flex-col items-center justify-center gap-1 px-1.5 pt-1.5 pb-1"
             >
               {idx === 0 && (
-                <span className="pointer-events-none absolute top-0 left-0 right-0 mx-auto w-9 h-[3px] rounded-b-full bg-emerald-600/55 dark:bg-[#00ED64]/55" />
+                <span className="pointer-events-none absolute top-0 inset-x-0 h-[3px] rounded-t-full bg-emerald-600/55 dark:bg-[#00ED64]/55" />
               )}
               <Skeleton width={21} height={21} borderRadius={6} />
               <Skeleton width={46} height={9} />

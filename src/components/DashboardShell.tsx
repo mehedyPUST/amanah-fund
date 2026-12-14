@@ -3186,7 +3186,7 @@ export function DashboardShell() {
                     layoutId="mobile-footer-active-line"
                     transition={{ type: 'spring', stiffness: 460, damping: 36 }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-0 right-0 mx-auto w-9 h-[3px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.4)] dark:shadow-[0_1px_8px_rgba(0,237,100,0.6)]"
+                    className="pointer-events-none absolute top-0 inset-x-0 h-[3px] rounded-t-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.4)] dark:shadow-[0_1px_8px_rgba(0,237,100,0.6)]"
                   />
                 )}
                 <span className="relative z-10 inline-flex items-center justify-center w-6 h-6 transition-transform duration-150">
