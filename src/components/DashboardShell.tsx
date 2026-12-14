@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -104,6 +105,7 @@ import { formatDateTime, formatMoney } from '../utils/format.ts';
 import { getWorkspaceToken } from '../utils/googleWorkspace.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
+import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { getDashboardSectionLabel } from '../utils/navigation.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { normalizeUserRoles } from '../utils/roles.ts';
@@ -399,10 +401,21 @@ export function DashboardShell() {
     focus?: 'monthly-contribution';
     key: number;
   } | null>(null);
+  const [portalMounted, setPortalMounted] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [failedDrawerPhotoUrl, setFailedDrawerPhotoUrl] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const drawerHistoryPushedRef = useRef(false);
+  const drawerModalTokenRef = useRef<symbol | null>(null);
+  if (!drawerModalTokenRef.current) {
+    drawerModalTokenRef.current = Symbol('DashboardMobileDrawer');
+  }
+
+  useEffect(() => {
+    setPortalMounted(true);
+  }, []);
+
+  useBodyScrollLock(mobileNavOpen);
 
   useEffect(() => {
     try {
@@ -447,6 +460,24 @@ export function DashboardShell() {
       window.history.back();
     }
   }, []);
+
+  useEffect(() => {
+    if (!mobileNavOpen || !drawerModalTokenRef.current) return;
+    const token = drawerModalTokenRef.current;
+    const unregister = registerTopModal(token);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(token)) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMobileDrawer();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      unregister();
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [mobileNavOpen, closeMobileDrawer]);
 
   // Allow mobile users to open the hamburger menu by sliding left-to-right (and close right-to-left)
   useEffect(() => {
@@ -1222,6 +1253,10 @@ export function DashboardShell() {
           }
         }
         setMobileNavOpen(false);
+        if (drawerHistoryPushedRef.current && typeof window !== 'undefined') {
+          drawerHistoryPushedRef.current = false;
+          window.history.back();
+        }
         toast.success(
           tCommon('roleSwitchedTo', { role: translateRoleLabel(nextRole, locale) })
         );
@@ -2020,7 +2055,7 @@ export function DashboardShell() {
       </div>
 
       {/* GRID 2 */}
-      <header className="lg:col-start-2 lg:row-start-1 h-[54px] sm:h-[56px] lg:h-[60px] shrink-0 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-200/85 dark:border-slate-800/85 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4 z-[45] min-w-0">
+      <header className="lg:col-start-2 lg:row-start-1 h-[54px] sm:h-[56px] lg:h-[60px] shrink-0 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-200/85 dark:border-slate-800/85 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -2333,26 +2368,31 @@ export function DashboardShell() {
       </div>
 
       {/* Mobile Floating Navigation Drawer (matches homepage glassmorphic emerald menu card) */}
-      <AnimatePresence>
-        {mobileNavOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16 }}
-              className="fixed inset-0 bg-slate-950/25 dark:bg-slate-950/45 backdrop-blur-xs"
-              onClick={closeMobileDrawer}
-              aria-hidden="true"
-            />
-            <motion.aside
-              initial={{ opacity: 0, x: -24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -24 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              aria-label={tCommon('dashboardMenuAria')}
-              className="fixed left-2 top-[60px] sm:top-[64px] w-[72vw] max-w-[300px] max-h-[calc(100dvh-70px)] sm:max-h-[calc(100dvh-76px)] z-10 amanah-card-emerald backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 p-2.5 flex flex-col gap-1.5 shadow-2xl"
-            >
+      {portalMounted &&
+        createPortal(
+          <AnimatePresence>
+            {mobileNavOpen && (
+              <motion.div
+                key="dashboard-mobile-drawer-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="fixed inset-0 z-40 lg:hidden bg-slate-950/25 dark:bg-slate-950/45 backdrop-blur-xs"
+                onClick={closeMobileDrawer}
+                aria-hidden="true"
+              />
+            )}
+            {mobileNavOpen && (
+              <motion.aside
+                key="dashboard-mobile-drawer"
+                initial={{ opacity: 0, x: -24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -24 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                aria-label={tCommon('dashboardMenuAria')}
+                className="fixed left-2 top-[60px] sm:top-[64px] w-[72vw] max-w-[300px] max-h-[calc(100dvh-70px)] sm:max-h-[calc(100dvh-76px)] z-[50] lg:hidden amanah-card-emerald backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 p-2.5 flex flex-col gap-1.5 shadow-2xl"
+              >
               {/* Compact User Profile Header */}
               <button
                 type="button"
@@ -2477,9 +2517,10 @@ export function DashboardShell() {
                 </div>
               </div>
             </motion.aside>
-          </div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
 
       {/* GRID 4: Multi-Page Dashboard Content */}
       <main

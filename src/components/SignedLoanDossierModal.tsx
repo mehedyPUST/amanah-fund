@@ -55,12 +55,18 @@ export function SignedLoanDossierModal({
   useBodyScrollLock(open);
 
   useEffect(() => {
-    if (!open || !loan) return;
+    if (!open || !loan) {
+      setFetchedDoc(null);
+      setLoading(false);
+      return;
+    }
     setTab('preview');
     if (loan.signedApplicationJson) {
       setFetchedDoc(loan.signedApplicationJson);
+      setLoading(false);
       return;
     }
+    setFetchedDoc(null);
     let cancelled = false;
     setLoading(true);
     api
@@ -90,10 +96,10 @@ export function SignedLoanDossierModal({
         onClose();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       unregister();
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [open, onClose]);
 
@@ -120,7 +126,7 @@ export function SignedLoanDossierModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-[1300] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+          className="fixed inset-0 z-[75] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           onClick={onClose}
         >
           <motion.div

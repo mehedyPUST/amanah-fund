@@ -77,7 +77,7 @@ export function ProviderSelect({
     const unregister = registerTopModal(token);
     updateCoords();
 
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: PointerEvent) => {
       const target = e.target as Node;
       const inTrigger = containerRef.current?.contains(target);
       const inDropdown = dropdownRef.current?.contains(target);
@@ -87,22 +87,23 @@ export function ProviderSelect({
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isTopModal(token)) {
+        e.preventDefault();
         e.stopPropagation();
         setOpen(false);
       }
     };
     const handleReposition = () => updateCoords();
 
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEsc);
+    document.addEventListener('pointerdown', handleClickOutside, true);
+    window.addEventListener('keydown', handleEsc, true);
     window.addEventListener('resize', handleReposition);
     window.addEventListener('scroll', handleReposition, true);
     window.setTimeout(() => searchRef.current?.focus(), 30);
 
     return () => {
       unregister();
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEsc);
+      document.removeEventListener('pointerdown', handleClickOutside, true);
+      window.removeEventListener('keydown', handleEsc, true);
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
     };
@@ -158,7 +159,7 @@ export function ProviderSelect({
                   ...(coords.top !== undefined ? { top: coords.top } : {}),
                   ...(coords.bottom !== undefined ? { bottom: coords.bottom } : {}),
                 }}
-                className="z-[65] rounded-xl border border-slate-200/85 dark:border-slate-700/85 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-[0_16px_40px_-14px_rgba(15,23,42,0.2)] overflow-hidden"
+                className="z-[115] rounded-xl border border-slate-200/85 dark:border-slate-700/85 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-[0_16px_40px_-14px_rgba(15,23,42,0.2)] overflow-hidden"
               >
                 <div className="p-2 border-b border-slate-100 dark:border-slate-800 relative">
                   <Search

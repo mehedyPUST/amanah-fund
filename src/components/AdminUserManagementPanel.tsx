@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckCircle2,
@@ -26,6 +27,7 @@ import type {
 import { api } from '../utils/api.ts';
 import { formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
 import { ALL_USER_ROLES, normalizeUserRoles, userHasRole } from '../utils/roles.ts';
+import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { StatusText } from './StatusText.tsx';
@@ -148,6 +150,58 @@ export function AdminUserManagementPanel({
   const [editingMember, setEditingMember] = useState<MemberSummary | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editRoleError, setEditRoleError] = useState<string | null>(null);
+  const [portalMounted, setPortalMounted] = useState(false);
+  const createModalTokenRef = useRef<symbol | null>(null);
+  if (!createModalTokenRef.current) {
+    createModalTokenRef.current = Symbol('AdminCreateUserModal');
+  }
+  const editModalTokenRef = useRef<symbol | null>(null);
+  if (!editModalTokenRef.current) {
+    editModalTokenRef.current = Symbol('AdminEditUserModal');
+  }
+
+  useEffect(() => {
+    setPortalMounted(true);
+  }, []);
+
+  useBodyScrollLock(createOpen);
+  useBodyScrollLock(Boolean(editingMember));
+
+  useEffect(() => {
+    if (!createOpen || !createModalTokenRef.current) return;
+    const token = createModalTokenRef.current;
+    const unregister = registerTopModal(token);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(token) && !createSaving) {
+        e.preventDefault();
+        e.stopPropagation();
+        setCreateOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      unregister();
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [createOpen, createSaving]);
+
+  useEffect(() => {
+    if (!editingMember || !editModalTokenRef.current) return;
+    const token = editModalTokenRef.current;
+    const unregister = registerTopModal(token);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(token) && !editSaving) {
+        e.preventDefault();
+        e.stopPropagation();
+        setEditingMember(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      unregister();
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [editingMember, editSaving]);
   const [editForm, setEditForm] = useState({
     name: '',
     email: '',
@@ -1346,24 +1400,30 @@ export function AdminUserManagementPanel({
       )}
 
       {/* Modal: Add New User */}
-      <AnimatePresence>
-      {createOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="admin-create-user-title"
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 8 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="bg-white/96 dark:bg-slate-900/96 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/80 dark:ring-white/10 rounded-2xl max-w-xl w-full max-h-[92dvh] overflow-y-auto shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)]"
-          >
+      {portalMounted &&
+        createPortal(
+          <AnimatePresence>
+            {createOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => {
+                  if (!createSaving) setCreateOpen(false);
+                }}
+                className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="admin-create-user-title"
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.97, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.97, y: 8 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="bg-white/96 dark:bg-slate-900/96 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/80 dark:ring-white/10 rounded-2xl max-w-xl w-full max-h-[92dvh] overflow-y-auto shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)]"
+                >
             <div className="sticky top-0 z-10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h4
@@ -1576,27 +1636,35 @@ export function AdminUserManagementPanel({
           </motion.div>
         </motion.div>
       )}
-      </AnimatePresence>
+          </AnimatePresence>,
+          document.body
+        )}
 
       {/* Modal: Edit Existing User */}
-      <AnimatePresence>
-      {editingMember && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="admin-edit-user-title"
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 8 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="bg-white/96 dark:bg-slate-900/96 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/80 dark:ring-white/10 rounded-2xl max-w-xl w-full max-h-[92dvh] overflow-y-auto shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)]"
-          >
+      {portalMounted &&
+        createPortal(
+          <AnimatePresence>
+            {editingMember && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => {
+                  if (!editSaving) setEditingMember(null);
+                }}
+                className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="admin-edit-user-title"
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.97, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.97, y: 8 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="bg-white/96 dark:bg-slate-900/96 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/80 dark:ring-white/10 rounded-2xl max-w-xl w-full max-h-[92dvh] overflow-y-auto shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)]"
+                >
             <div className="sticky top-0 z-10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <h4
@@ -1833,7 +1901,9 @@ export function AdminUserManagementPanel({
           </motion.div>
         </motion.div>
       )}
-      </AnimatePresence>
+          </AnimatePresence>,
+          document.body
+        )}
       <ActionModal
         open={modal !== null}
         mode={modal?.mode || 'notice'}

@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Download, ExternalLink, Smartphone, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
+import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { usePWAInstall } from '../utils/usePWAInstall.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
@@ -23,11 +24,35 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
   const [installedNoticeOpen, setInstalledNoticeOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [currentHref, setCurrentHref] = useState('/');
+  const modalTokenRef = useRef<symbol | null>(null);
+  if (!modalTokenRef.current) {
+    modalTokenRef.current = Symbol('PWAInstallGuideModal');
+  }
 
   useEffect(() => {
     setMounted(true);
     setCurrentHref(window.location.href || '/');
   }, []);
+
+  useBodyScrollLock(guideMode !== null);
+
+  useEffect(() => {
+    if (guideMode === null || !modalTokenRef.current) return;
+    const token = modalTokenRef.current;
+    const unregister = registerTopModal(token);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(token)) {
+        e.preventDefault();
+        e.stopPropagation();
+        setGuideMode(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      unregister();
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [guideMode]);
 
   if (isInstalled || !canInstall) return null;
 
@@ -77,7 +102,7 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
           <AnimatePresence>
             {guideMode !== null && (
               <div
-                className="fixed inset-0 z-[75] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+                className="fixed inset-0 z-[85] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="pwa-install-guide-title"

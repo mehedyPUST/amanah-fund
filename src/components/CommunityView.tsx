@@ -59,6 +59,7 @@ import {
   normalizeCommunityLinkUrl,
 } from '../utils/communityLinks.ts';
 import { formatDateTime } from '../utils/format.ts';
+import { isTopModal, registerTopModal } from '../utils/modalLock.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { scrollFilterButtonWithNeighbors } from '../utils/scrollFilterBar.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
@@ -441,22 +442,34 @@ export function CommunityView({
     [user.name]
   );
 
+  const postMenuTokenRef = useRef<symbol | null>(null);
+  if (!postMenuTokenRef.current) {
+    postMenuTokenRef.current = Symbol('CommunityPostMenu');
+  }
+
   useEffect(() => {
-    if (!openMenuPostId) return;
-    const handlePointerDown = (e: MouseEvent) => {
+    if (!openMenuPostId || !postMenuTokenRef.current) return;
+    const token = postMenuTokenRef.current;
+    const unregister = registerTopModal(token);
+    const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target?.closest(`[data-post-menu="${openMenuPostId}"]`)) {
         setOpenMenuPostId(null);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenMenuPostId(null);
+      if (e.key === 'Escape' && isTopModal(token)) {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpenMenuPostId(null);
+      }
     };
-    window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('pointerdown', handlePointerDown, true);
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
+      unregister();
+      window.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [openMenuPostId]);
 
@@ -1488,7 +1501,7 @@ export function CommunityView({
       {/* Facebook-style 2-Column Timeline Body */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Sticky Sidebar: Intro & Verified Members Grid */}
-        <aside className="lg:col-span-4 2xl:col-span-3 min-w-0 lg:sticky lg:top-20 space-y-4 order-2 lg:order-1">
+        <aside className="lg:col-span-4 2xl:col-span-3 min-w-0 lg:sticky lg:top-3 space-y-4 order-2 lg:order-1">
           {/* Intro Card */}
           <div className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
@@ -2219,7 +2232,9 @@ export function CommunityView({
                 return (
                   <article
                     key={post.id}
-                    className={`backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200 ${
+                    className={`relative ${
+                      isMenuOpen ? 'z-30' : 'z-0'
+                    } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200 ${
                       post.status === 'hidden'
                         ? 'border-amber-300/80 dark:border-amber-800/80 bg-amber-50/75 dark:bg-amber-950/25'
                         : post.isPinned

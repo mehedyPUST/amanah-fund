@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
@@ -33,7 +34,7 @@ import {
   areMobileOverviewConfigsEqual,
   resolveMemberMobileOverviewIcons,
 } from '../utils/mobileOverviewTiles.ts';
-import { useBodyScrollLock } from '../utils/modalLock.ts';
+import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { useCoopSession } from './AppProviders.tsx';
 import type { ManagerDeskTab } from './ManagerDeskView.tsx';
 import { MobileDashboardBanner } from './MobileDashboardBanner.tsx';
@@ -110,22 +111,43 @@ function MobileBottomSheet({
 }) {
   const tCommon = useTranslations('Common');
   const dragControls = useDragControls();
+  const [mounted, setMounted] = useState(false);
+  const modalTokenRef = useRef<symbol | null>(null);
+  if (!modalTokenRef.current) {
+    modalTokenRef.current = Symbol('MobileBottomSheet');
+  }
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   useBodyScrollLock(open);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !modalTokenRef.current) return;
+    const token = modalTokenRef.current;
+    const unregister = registerTopModal(token);
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && isTopModal(token)) {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      unregister();
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
   }, [open, onClose]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end"
+          className="fixed inset-0 z-[70] lg:hidden flex flex-col justify-end"
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -210,7 +232,8 @@ function MobileBottomSheet({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 

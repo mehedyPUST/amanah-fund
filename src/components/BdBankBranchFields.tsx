@@ -214,7 +214,7 @@ export function BdBankBranchFields({
     const unregister = registerTopModal(token);
     updateBankCoords();
 
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: PointerEvent) => {
       const target = e.target as Node;
       if (
         !bankTriggerRef.current?.contains(target) &&
@@ -225,21 +225,22 @@ export function BdBankBranchFields({
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isTopModal(token)) {
+        e.preventDefault();
         e.stopPropagation();
         setBankOpen(false);
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEsc);
+    document.addEventListener('pointerdown', handleClickOutside, true);
+    window.addEventListener('keydown', handleEsc, true);
     window.addEventListener('resize', updateBankCoords);
     window.addEventListener('scroll', updateBankCoords, true);
     window.setTimeout(() => bankSearchRef.current?.focus(), 30);
 
     return () => {
       unregister();
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEsc);
+      document.removeEventListener('pointerdown', handleClickOutside, true);
+      window.removeEventListener('keydown', handleEsc, true);
       window.removeEventListener('resize', updateBankCoords);
       window.removeEventListener('scroll', updateBankCoords, true);
     };
@@ -251,7 +252,7 @@ export function BdBankBranchFields({
     const unregister = registerTopModal(token);
     updateDistrictCoords();
 
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: PointerEvent) => {
       const target = e.target as Node;
       if (
         !districtTriggerRef.current?.contains(target) &&
@@ -262,21 +263,22 @@ export function BdBankBranchFields({
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isTopModal(token)) {
+        e.preventDefault();
         e.stopPropagation();
         setDistrictOpen(false);
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEsc);
+    document.addEventListener('pointerdown', handleClickOutside, true);
+    window.addEventListener('keydown', handleEsc, true);
     window.addEventListener('resize', updateDistrictCoords);
     window.addEventListener('scroll', updateDistrictCoords, true);
     window.setTimeout(() => districtSearchRef.current?.focus(), 30);
 
     return () => {
       unregister();
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEsc);
+      document.removeEventListener('pointerdown', handleClickOutside, true);
+      window.removeEventListener('keydown', handleEsc, true);
       window.removeEventListener('resize', updateDistrictCoords);
       window.removeEventListener('scroll', updateDistrictCoords, true);
     };
@@ -288,7 +290,7 @@ export function BdBankBranchFields({
     const unregister = registerTopModal(token);
     updateBranchCoords();
 
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: PointerEvent) => {
       const target = e.target as Node;
       if (
         !branchTriggerRef.current?.contains(target) &&
@@ -299,21 +301,22 @@ export function BdBankBranchFields({
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isTopModal(token)) {
+        e.preventDefault();
         e.stopPropagation();
         setBranchOpen(false);
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEsc);
+    document.addEventListener('pointerdown', handleClickOutside, true);
+    window.addEventListener('keydown', handleEsc, true);
     window.addEventListener('resize', updateBranchCoords);
     window.addEventListener('scroll', updateBranchCoords, true);
     window.setTimeout(() => branchSearchRef.current?.focus(), 30);
 
     return () => {
       unregister();
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEsc);
+      document.removeEventListener('pointerdown', handleClickOutside, true);
+      window.removeEventListener('keydown', handleEsc, true);
       window.removeEventListener('resize', updateBranchCoords);
       window.removeEventListener('scroll', updateBranchCoords, true);
     };
@@ -709,7 +712,7 @@ export function BdBankBranchFields({
                   ...(bankCoords.top !== undefined ? { top: bankCoords.top } : {}),
                   ...(bankCoords.bottom !== undefined ? { bottom: bankCoords.bottom } : {}),
                 }}
-                className="z-[65] rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl shadow-[0_16px_40px_-14px_rgba(15,23,42,0.22)] overflow-hidden"
+                className="z-[115] rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl shadow-[0_16px_40px_-14px_rgba(15,23,42,0.22)] overflow-hidden"
               >
                 <div className="p-2 border-b border-slate-100 dark:border-slate-800 relative">
                   <Search
@@ -820,7 +823,7 @@ export function BdBankBranchFields({
                     ? { bottom: districtCoords.bottom }
                     : {}),
                 }}
-                className="z-[65] rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl shadow-[0_16px_40px_-14px_rgba(15,23,42,0.22)] overflow-hidden"
+                className="z-[115] rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl shadow-[0_16px_40px_-14px_rgba(15,23,42,0.22)] overflow-hidden"
               >
                 <div className="p-2 border-b border-slate-100 dark:border-slate-800 relative">
                   <Search
@@ -937,7 +940,7 @@ export function BdBankBranchFields({
                   ...(branchCoords.top !== undefined ? { top: branchCoords.top } : {}),
                   ...(branchCoords.bottom !== undefined ? { bottom: branchCoords.bottom } : {}),
                 }}
-                className="z-[65] rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl shadow-[0_16px_40px_-14px_rgba(15,23,42,0.22)] overflow-hidden"
+                className="z-[115] rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl shadow-[0_16px_40px_-14px_rgba(15,23,42,0.22)] overflow-hidden"
               >
                 <div className="p-2 border-b border-slate-100 dark:border-slate-800 relative">
                   <Search

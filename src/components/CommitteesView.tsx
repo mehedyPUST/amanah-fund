@@ -1064,7 +1064,10 @@ function CommitteeEditorModal({
   const tCommon = useTranslations('Common');
   const [mounted, setMounted] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
-  const modalTokenRef = useRef<symbol>(Symbol('committee-editor-modal'));
+  const modalTokenRef = useRef<symbol | null>(null);
+  if (!modalTokenRef.current) {
+    modalTokenRef.current = Symbol('committee-editor-modal');
+  }
 
   useEffect(() => {
     setMounted(true);
@@ -1073,17 +1076,19 @@ function CommitteeEditorModal({
   useBodyScrollLock(open);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !modalTokenRef.current) return;
     const token = modalTokenRef.current;
     const unregister = registerTopModal(token);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isTopModal(token) && !saving) {
+        e.preventDefault();
+        e.stopPropagation();
         onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
       unregister();
     };
   }, [open, saving, onClose]);
@@ -1121,7 +1126,7 @@ function CommitteeEditorModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+          className="fixed inset-0 z-[70] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           onClick={(e) => {
             if (e.target === e.currentTarget && !saving) onClose();
           }}

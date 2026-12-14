@@ -145,8 +145,8 @@ export function GoogleSheetConnectModal({
       event.preventDefault();
       onClose();
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [open, actionModal, confirmBusy, syncing, onClose]);
 
   const loadBlueprint = useCallback(async () => {
@@ -470,7 +470,7 @@ export function GoogleSheetConnectModal({
             onClick={() => {
               if (!actionModal && !confirmBusy && !syncing) onClose();
             }}
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto"
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto"
           >
             <motion.div
               role="dialog"

@@ -295,7 +295,7 @@ export function MobileVisitorGate() {
         <div
           aria-live="polite"
           aria-label={tAuth('mobileGate.checkingSessionAria')}
-          className="lg:hidden fixed inset-0 z-50 amanah-ambient-canvas flex flex-col items-center justify-center p-6 text-center"
+          className="lg:hidden fixed inset-0 z-[55] amanah-ambient-canvas flex flex-col items-center justify-center p-6 text-center"
         >
           <AmanahLoadingLogo variant="mark" size="md" decorative className="mb-3" />
           <div className="font-display font-bold text-base text-slate-900 dark:text-white">
@@ -322,7 +322,7 @@ export function MobileVisitorGate() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="mobile-visitor-gate-title"
-            className="lg:hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
+            className="lg:hidden fixed inset-0 z-[55] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 12 }}

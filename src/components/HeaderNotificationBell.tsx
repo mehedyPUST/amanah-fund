@@ -371,7 +371,7 @@ export function HeaderNotificationBell({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.14 }}
-                className="fixed inset-0 z-[60]"
+                className="fixed inset-0 z-[80]"
                 data-no-drawer-swipe="true"
               >
                 {/* Full-viewport blocking backdrop disabling all content underneath */}
@@ -397,7 +397,7 @@ export function HeaderNotificationBell({
                   aria-modal="true"
                   aria-label={tNotif('panelAria')}
                   onClick={(e) => e.stopPropagation()}
-                  className="fixed inset-x-3 sm:inset-x-auto top-[60px] sm:top-[var(--notif-modal-top,68px)] sm:right-[var(--notif-modal-right,20px)] sm:w-[420px] max-h-[min(560px,calc(100dvh-76px))] flex flex-col rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.72)] z-[61] overflow-hidden focus:outline-none"
+                  className="fixed inset-x-3 sm:inset-x-auto top-[60px] sm:top-[var(--notif-modal-top,68px)] sm:right-[var(--notif-modal-right,20px)] sm:w-[420px] max-h-[min(560px,calc(100dvh-76px))] flex flex-col rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.72)] z-[81] overflow-hidden focus:outline-none"
                 >
               {/* Header */}
               <div className="px-4 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800/90 shrink-0 space-y-3">

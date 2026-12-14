@@ -1131,7 +1131,7 @@ export function ContributionsView({
           <AnimatePresence>
             {depositModalOpen && (
               <div
-                className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+                className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="submit-capital-deposit-modal-title"

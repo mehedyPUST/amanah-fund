@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -30,6 +31,7 @@ import {
   setSelectedPinAccountId,
 } from '../utils/mobileDeviceAuth.ts';
 import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
+import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { normalizeUserRoles } from '../utils/roles.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
@@ -74,6 +76,35 @@ export function SignInForm() {
   const [forgotReason, setForgotReason] = useState('');
   const [forgotSubmitting, setForgotSubmitting] = useState(false);
   const [forgotError, setForgotError] = useState<string | null>(null);
+  const [portalMounted, setPortalMounted] = useState(false);
+  const forgotModalTokenRef = useRef<symbol | null>(null);
+  if (!forgotModalTokenRef.current) {
+    forgotModalTokenRef.current = Symbol('ForgotPasswordModal');
+  }
+
+  useEffect(() => {
+    setPortalMounted(true);
+  }, []);
+
+  useBodyScrollLock(forgotOpen);
+
+  useEffect(() => {
+    if (!forgotOpen || !forgotModalTokenRef.current) return;
+    const token = forgotModalTokenRef.current;
+    const unregister = registerTopModal(token);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(token) && !forgotSubmitting) {
+        e.preventDefault();
+        e.stopPropagation();
+        setForgotOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      unregister();
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [forgotOpen, forgotSubmitting]);
 
   const bootstrapQuery = useQuery({
     queryKey: queryKeys.auth.bootstrapStatus(),
@@ -714,119 +745,125 @@ export function SignInForm() {
         </div>
       </motion.div>
 
-      <AnimatePresence>
-        {forgotOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="forgot-password-modal-title"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.16 }}
-              className="w-full max-w-md rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/96 dark:bg-slate-900/96 backdrop-blur-xl ring-1 ring-inset ring-white/80 dark:ring-white/10 p-6 shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)] space-y-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                    <KeyRound className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h2
-                      id="forgot-password-modal-title"
-                      className="text-base font-semibold text-slate-900 dark:text-white"
+      {portalMounted &&
+        createPortal(
+          <AnimatePresence>
+            {forgotOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => !forgotSubmitting && setForgotOpen(false)}
+                className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="forgot-password-modal-title"
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                  transition={{ duration: 0.16 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/96 dark:bg-slate-900/96 backdrop-blur-xl ring-1 ring-inset ring-white/80 dark:ring-white/10 p-6 shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)] space-y-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <KeyRound className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <h2
+                          id="forgot-password-modal-title"
+                          className="text-base font-semibold text-slate-900 dark:text-white"
+                        >
+                          {tAuth('forgot.title')}
+                        </h2>
+                        <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {tAuth('forgot.subtitle')}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => !forgotSubmitting && setForgotOpen(false)}
+                      aria-label={tCommon('closeDialog')}
+                      className="p-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
                     >
-                      {tAuth('forgot.title')}
-                    </h2>
-                    <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {tAuth('forgot.subtitle')}
-                    </p>
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => !forgotSubmitting && setForgotOpen(false)}
-                  aria-label={tCommon('closeDialog')}
-                  className="p-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
 
-              {forgotError && (
-                <div
-                  role="alert"
-                  className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300 animate__animated animate__headShake animate__faster"
-                >
-                  {forgotError}
-                </div>
-              )}
+                  {forgotError && (
+                    <div
+                      role="alert"
+                      className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300 animate__animated animate__headShake animate__faster"
+                    >
+                      {forgotError}
+                    </div>
+                  )}
 
-              <form onSubmit={handleForgotSubmit} className="space-y-3.5 text-[13px]">
-                <div>
-                  <label
-                    htmlFor="forgot-email"
-                    className="block font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-                  >
-                    {tAuth('forgot.registeredEmail')} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    id="forgot-email"
-                    type="email"
-                    required
-                    value={forgotEmail}
-                    onChange={(e) => setForgotEmail(e.target.value)}
-                    placeholder={tAuth('emailPlaceholder')}
-                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                  />
-                </div>
+                  <form onSubmit={handleForgotSubmit} className="space-y-3.5 text-[13px]">
+                    <div>
+                      <label
+                        htmlFor="forgot-email"
+                        className="block font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                      >
+                        {tAuth('forgot.registeredEmail')} <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        id="forgot-email"
+                        type="email"
+                        required
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                        placeholder={tAuth('emailPlaceholder')}
+                        className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                      />
+                    </div>
 
-                <div>
-                  <label
-                    htmlFor="forgot-reason"
-                    className="block font-medium text-slate-700 dark:text-slate-300 mb-1"
-                  >
-                    {tAuth('forgot.reasonLabel')}
-                  </label>
-                  <textarea
-                    id="forgot-reason"
-                    rows={2}
-                    maxLength={400}
-                    value={forgotReason}
-                    onChange={(e) => setForgotReason(e.target.value)}
-                    placeholder={tAuth('forgot.reasonPlaceholder')}
-                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                  />
-                </div>
+                    <div>
+                      <label
+                        htmlFor="forgot-reason"
+                        className="block font-medium text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        {tAuth('forgot.reasonLabel')}
+                      </label>
+                      <textarea
+                        id="forgot-reason"
+                        rows={2}
+                        maxLength={400}
+                        value={forgotReason}
+                        onChange={(e) => setForgotReason(e.target.value)}
+                        placeholder={tAuth('forgot.reasonPlaceholder')}
+                        className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                      />
+                    </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    disabled={forgotSubmitting}
-                    onClick={() => setForgotOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50 transition-colors"
-                  >
-                    {tCommon('cancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={forgotSubmitting}
-                    className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all cursor-pointer"
-                  >
-                    {forgotSubmitting ? tAuth('forgot.submitting') : tAuth('forgot.submit')}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </motion.div>
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <button
+                        type="button"
+                        disabled={forgotSubmitting}
+                        onClick={() => setForgotOpen(false)}
+                        className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50 transition-colors"
+                      >
+                        {tCommon('cancel')}
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={forgotSubmitting}
+                        className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all cursor-pointer"
+                      >
+                        {forgotSubmitting ? tAuth('forgot.submitting') : tAuth('forgot.submit')}
+                      </button>
+                    </div>
+                  </form>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
 
       <ActionModal
         open={noticeModal !== null}

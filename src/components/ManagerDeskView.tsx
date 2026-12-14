@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import {
@@ -38,6 +39,7 @@ import type {
 import { api } from '../utils/api.ts';
 import { formatBillingMonth, formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
+import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { DateInput } from './DateInput.tsx';
@@ -2122,11 +2124,42 @@ function LoanApprovedPostModal({
 }) {
   const t = useTranslations('ManagerDesk');
   const tCommon = useTranslations('Common');
+  const [mounted, setMounted] = useState(false);
   const [title, setTitle] = useState(initialTitle);
   const [content, setContent] = useState(initialContent);
+  const modalTokenRef = useRef<symbol | null>(null);
+  if (!modalTokenRef.current) {
+    modalTokenRef.current = Symbol('LoanApprovedPostModal');
+  }
 
-  return (
-    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 sm:p-6">
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useBodyScrollLock(true);
+
+  useEffect(() => {
+    const token = modalTokenRef.current;
+    if (!token) return;
+    const unregister = registerTopModal(token);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(token) && !busy) {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      unregister();
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [busy, onClose]);
+
+  if (!mounted) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-3 sm:p-6">
       <div
         className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"
         onClick={() => {
@@ -2220,6 +2253,7 @@ function LoanApprovedPostModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

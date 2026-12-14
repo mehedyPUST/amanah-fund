@@ -277,7 +277,7 @@ export function ActionModal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="action-modal-title"

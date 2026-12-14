@@ -245,7 +245,7 @@ export function BalanceSheetMemberModal({
     <AnimatePresence>
       {row && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 z-[75] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="balance-sheet-member-modal-title"

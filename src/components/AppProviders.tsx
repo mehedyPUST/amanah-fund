@@ -39,6 +39,11 @@ import {
 } from '../utils/api.ts';
 import { setMobileBrowseMode } from '../utils/mobileSession.ts';
 import {
+  isTopModal,
+  registerTopModal,
+  useBodyScrollLock,
+} from '../utils/modalLock.ts';
+import {
   setMobileAutoLogoutNotice,
   setMobileBackgroundHiddenAt,
   syncLocalAccountsWithServerUser,
@@ -253,6 +258,12 @@ export function AppProviders({
   const [totpPrompt, setTotpPrompt] = useState<{ message: string } | null>(null);
   const [totpCodeInput, setTotpCodeInput] = useState('');
   const totpResolverRef = useRef<((code: string | null) => void) | null>(null);
+  const totpModalTokenRef = useRef<symbol | null>(null);
+  if (!totpModalTokenRef.current) {
+    totpModalTokenRef.current = Symbol('TotpChallengeModal');
+  }
+
+  useBodyScrollLock(Boolean(totpPrompt));
 
   useEffect(() => {
     registerTotpChallengeHandler((message: string) => {
@@ -277,12 +288,30 @@ export function AppProviders({
     resolve?.(clean);
   };
 
-  const cancelTotpPrompt = () => {
+  const cancelTotpPrompt = useCallback(() => {
     const resolve = totpResolverRef.current;
     totpResolverRef.current = null;
     setTotpPrompt(null);
     resolve?.(null);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!totpPrompt || !totpModalTokenRef.current) return;
+    const token = totpModalTokenRef.current;
+    const unregister = registerTopModal(token);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(token)) {
+        e.preventDefault();
+        e.stopPropagation();
+        cancelTotpPrompt();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      unregister();
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [totpPrompt, cancelTotpPrompt]);
 
   useEffect(() => {
     try {
@@ -1159,7 +1188,7 @@ export function AppProviders({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -10, scale: 0.96 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                    className="fixed top-4 right-4 left-4 sm:left-auto sm:w-[360px] z-[95] rounded-xl border border-emerald-200/90 dark:border-[#00ED64]/35 bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-md shadow-xl p-3.5"
+                    className="fixed top-4 right-4 left-4 sm:left-auto sm:w-[360px] z-[140] rounded-xl border border-emerald-200/90 dark:border-[#00ED64]/35 bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-md shadow-xl p-3.5"
                     role="status"
                     aria-live="polite"
                   >
@@ -1206,13 +1235,18 @@ export function AppProviders({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.16 }}
-                    className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={activeMessages.Auth.totp.title}
+                    onClick={cancelTotpPrompt}
+                    className="fixed inset-0 z-[105] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
                   >
                     <motion.div
                       initial={{ opacity: 0, scale: 0.96, y: 8 }}
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.96, y: 8 }}
                       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      onClick={(e) => e.stopPropagation()}
                       className="w-full max-w-sm rounded-xl border border-teal-200/80 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B]/96 backdrop-blur-md p-5 shadow-xl"
                     >
                       <div className="flex items-start justify-between gap-3">

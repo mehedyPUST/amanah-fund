@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { translateRoleLabel } from '../i18n/messages.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import { setMobileBrowseMode } from '../utils/mobileSession.ts';
+import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
 import { PWAUpdateButton } from './PWAUpdateButton.tsx';
 
@@ -33,23 +35,50 @@ export function Navbar() {
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('Navigation');
   const { user, authChecking, refreshUser, logout, darkMode, toggleDarkMode, locale } = useCoopSession();
+  const [mounted, setMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [drawerTop, setDrawerTop] = useState(68);
   const [failedMenuPhotoUrl, setFailedMenuPhotoUrl] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
   const toggleButtonRef = useRef<HTMLButtonElement | null>(null);
+  const drawerModalTokenRef = useRef<symbol | null>(null);
+  if (!drawerModalTokenRef.current) {
+    drawerModalTokenRef.current = Symbol('PublicNavbarMobileDrawer');
+  }
 
   const isAuthenticated = !authChecking && Boolean(user);
 
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useBodyScrollLock(mobileOpen);
+
   // Close mobile drawer when clicking outside (including header blank space) or pressing Escape
   useEffect(() => {
-    if (!mobileOpen || typeof document === 'undefined') return;
+    if (!mobileOpen || typeof document === 'undefined' || !drawerModalTokenRef.current) return;
+    const token = drawerModalTokenRef.current;
+    const unregister = registerTopModal(token);
+
+    const updateDrawerTop = () => {
+      const rect = headerRef.current?.getBoundingClientRect();
+      if (rect) {
+        setDrawerTop(Math.max(58, Math.round(rect.bottom + 8)));
+      }
+    };
+    updateDrawerTop();
 
     const handlePointerDownOutside = (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (!target) return;
-      if (drawerRef.current?.contains(target) || toggleButtonRef.current?.contains(target)) {
+      if (
+        drawerRef.current?.contains(target) ||
+        toggleButtonRef.current?.contains(target) ||
+        (target instanceof Element && Boolean(target.closest('[data-portal-popover="true"]')))
+      ) {
         return;
       }
       triggerHaptic('drawer');
@@ -57,17 +86,22 @@ export function Navbar() {
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && isTopModal(token)) {
+        event.preventDefault();
+        event.stopPropagation();
         triggerHaptic('drawer');
         setMobileOpen(false);
       }
     };
 
     document.addEventListener('pointerdown', handlePointerDownOutside, true);
-    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('resize', updateDrawerTop);
     return () => {
+      unregister();
       document.removeEventListener('pointerdown', handlePointerDownOutside, true);
-      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('resize', updateDrawerTop);
     };
   }, [mobileOpen]);
 
@@ -236,8 +270,8 @@ export function Navbar() {
   }
 
   return (
-    <header className="relative shrink-0 z-40 w-full">
-      <div className="relative z-50 w-full min-h-[54px] sm:min-h-[58px] bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-[#163948] shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-12px_rgba(0,10,15,0.68)] px-3.5 sm:px-6 lg:px-7 py-2 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-2 sm:gap-4 animate__animated animate__fadeInDown animate__faster">
+    <header ref={headerRef} className="relative shrink-0 z-40 w-full">
+      <div className="relative z-[45] w-full min-h-[54px] sm:min-h-[58px] bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-[#163948] shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-12px_rgba(0,10,15,0.68)] px-3.5 sm:px-6 lg:px-7 py-2 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-2 sm:gap-4 animate__animated animate__fadeInDown animate__faster">
         {/* Mobile Left Hamburger Toggle */}
         <button
           ref={toggleButtonRef}
@@ -374,32 +408,38 @@ export function Navbar() {
         </div>
       </div>
 
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            key="mobile-nav-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={() => {
-              triggerHaptic('drawer');
-              setMobileOpen(false);
-            }}
-            aria-hidden="true"
-            className="md:hidden fixed inset-0 z-40 bg-slate-950/20 dark:bg-slate-950/45 backdrop-blur-xs"
-          />
-        )}
-        {mobileOpen && (
-          <motion.div
-            key="mobile-nav-drawer"
-            ref={drawerRef}
-            initial={{ opacity: 0, x: -24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -24 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="md:hidden absolute left-0 top-[62px] sm:top-[64px] w-[68vw] max-w-[300px] max-h-[calc(100dvh-76px)] overflow-y-auto z-50 amanah-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-2xl"
-          >
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {mobileOpen && (
+              <motion.div
+                key="mobile-nav-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                onClick={() => {
+                  triggerHaptic('drawer');
+                  setMobileOpen(false);
+                }}
+                aria-hidden="true"
+                className="md:hidden fixed inset-0 z-40 bg-slate-950/20 dark:bg-slate-950/45 backdrop-blur-xs"
+              />
+            )}
+            {mobileOpen && (
+              <motion.div
+                key="mobile-nav-drawer"
+                ref={drawerRef}
+                initial={{ opacity: 0, x: -24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -24 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                style={{
+                  top: drawerTop,
+                  maxHeight: `calc(100dvh - ${drawerTop + 12}px)`,
+                }}
+                className="md:hidden fixed left-2 sm:left-3.5 w-[68vw] max-w-[300px] overflow-y-auto z-[50] amanah-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-2xl"
+              >
             {isAuthenticated && user && (
               <Link
                 href="/dashboard"
@@ -562,7 +602,9 @@ export function Navbar() {
             </div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+    )}
     </header>
   );
 }
