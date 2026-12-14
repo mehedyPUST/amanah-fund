@@ -25,7 +25,7 @@ import type {
   UserStatus,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
-import { formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
+import { formatDateTime, formatShortDate } from '../utils/format.ts';
 import { ALL_USER_ROLES, normalizeUserRoles, userHasRole } from '../utils/roles.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { useTranslations } from 'next-intl';
@@ -81,7 +81,6 @@ function suggestNextAmanahMemberId(list: MemberSummary[]): string {
 export function AdminUserManagementPanel({
   members,
   currentUser,
-  config,
   loading,
   onMembersUpdated,
   onInspectMember,
@@ -92,7 +91,6 @@ export function AdminUserManagementPanel({
   const tRoles = useTranslations('Common.roles');
   const tStatuses = useTranslations('Status');
   const isAdmin = currentUser.role === 'admin';
-  const ccy = config?.currency || 'BDT';
 
   const roleLabel = (role: string) =>
     tRoles.has(role) ? tRoles(role) : role;
@@ -1028,21 +1026,6 @@ export function AdminUserManagementPanel({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 py-2 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
-                  <div className="min-w-0">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">{t('savings')}</div>
-                    <div className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400 truncate">
-                      {formatMoney(m.totalContributed, ccy)}
-                    </div>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">{t('loanBal')}</div>
-                    <div className="font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400 truncate">
-                      {formatMoney(m.activeLoanBalance, ccy)}
-                    </div>
-                  </div>
-                </div>
-
                 {isAdmin && (
                   <div className="space-y-2 pt-0.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1189,8 +1172,6 @@ export function AdminUserManagementPanel({
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <th className="py-2.5 px-4">{t('colUser')}</th>
                 <th className="py-2.5 px-4">{t('colRole')}</th>
-                <th className="py-2.5 px-4 text-right">{t('colTotalContributed')}</th>
-                <th className="py-2.5 px-4 text-right">{t('colActiveBalance')}</th>
                 <th className="py-2.5 px-4">{t('colStatus')}</th>
                 {isAdmin && <th className="py-2.5 px-4 text-right">{t('colManageActions')}</th>}
               </tr>
@@ -1252,14 +1233,6 @@ export function AdminUserManagementPanel({
                           {rolesLabel(normalizeUserRoles(m.role, m.roles))}
                         </span>
                       )}
-                    </td>
-
-                    <td className="py-3 px-4 text-right font-mono tabular-nums font-medium">
-                      {formatMoney(m.totalContributed, ccy)}
-                    </td>
-
-                    <td className="py-3 px-4 text-right font-mono tabular-nums">
-                      {formatMoney(m.activeLoanBalance, ccy)}
                     </td>
 
                     <td className="py-3 px-4">
