@@ -150,7 +150,7 @@ self.addEventListener('fetch', (event) => {
   <meta name="theme-color" content="#059669" />
   <title>Amanah — Offline</title>
   <style>
-    body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f8fafc;color:#0f172a;font-family:system-ui,-apple-system,sans-serif;text-align:center}
+    body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f8fafc;color:#0f172a;font-family:"Manrope","Anek Bangla";text-align:center}
     @media (prefers-color-scheme:dark){body{background:#020617;color:#f1f5f9}.card{background:#0f172a;border-color:#1e293b}.sub{color:#94a3b8}}
     .card{max-width:360px;width:100%;padding:28px 24px;border-radius:20px;background:#fff;border:1px solid #e2e8f0;box-shadow:0 12px 32px rgba(2,6,23,.08)}
     .logo{width:88px;height:88px;border-radius:20px;display:block;margin:0 auto 16px;background:#047857;box-shadow:0 8px 20px rgba(4,120,87,.25)}

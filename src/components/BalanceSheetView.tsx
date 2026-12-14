@@ -1929,7 +1929,7 @@ export function BalanceSheetView({
           {activeCellInfo.ref}
         </div>
         <div className="w-7 sm:w-9 shrink-0 h-full border-r border-slate-200/80 dark:border-slate-800 flex items-center justify-center select-none">
-          <span className="font-serif italic font-bold text-xs sm:text-sm text-teal-600 dark:text-teal-400">
+          <span className="font-display italic font-bold text-xs sm:text-sm text-teal-600 dark:text-teal-400">
             fx
           </span>
         </div>

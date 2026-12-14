@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Anek_Bangla, Baloo_Da_2, Inter, JetBrains_Mono } from 'next/font/google';
+import { Anek_Bangla, Baloo_Da_2, Manrope } from 'next/font/google';
 import { cookies } from 'next/headers';
 import { getLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
@@ -8,17 +8,10 @@ import { normalizeLocale } from '../i18n/config.ts';
 import { getServerSessionUser } from '../server/ssrData.ts';
 import './globals.css';
 
-const inter = Inter({
+const manrope = Manrope({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-mono',
+  variable: '--font-manrope',
   display: 'swap',
 });
 
@@ -96,7 +89,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html
       lang={locale}
       suppressHydrationWarning
-      className={`${inter.variable} ${jetbrainsMono.variable} ${anekBangla.variable} ${balooDa2.variable}${initialTheme === 'dark' ? ' dark' : ''}`}
+      className={`${manrope.variable} ${anekBangla.variable} ${balooDa2.variable}${initialTheme === 'dark' ? ' dark' : ''}`}
     >
       <head>
         <script

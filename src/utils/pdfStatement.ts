@@ -184,12 +184,12 @@ function printBanglaStatementViaIframe({
   <title>${escapeHtml(fundName)} - ${escapeHtml(statementTitle)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Baloo+Da+2:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&family=Baloo+Da+2:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     @page { size: A4 portrait; margin: 16mm; }
     * { box-sizing: border-box; }
     body {
-      font-family: "Anek Bangla", "Inter", system-ui, sans-serif;
+      font-family: "Manrope", "Anek Bangla";
       color: #0f172a;
       margin: 0;
       padding: 0;
@@ -206,9 +206,9 @@ function printBanglaStatementViaIframe({
       margin-bottom: 12px;
       gap: 12px;
     }
-    .fund-name { font-family: "Baloo Da 2", "Anek Bangla", "Inter", system-ui, sans-serif; font-size: 18px; font-weight: 700; color: #0f172a; margin: 0; }
+    .fund-name { font-family: "Manrope", "Baloo Da 2", "Anek Bangla"; font-size: 18px; font-weight: 700; color: #0f172a; margin: 0; }
     .shariah-tag { font-size: 10px; font-weight: 600; color: #059669; text-align: right; }
-    .doc-title { font-family: "Baloo Da 2", "Anek Bangla", "Inter", system-ui, sans-serif; font-size: 14px; font-weight: 700; color: #334155; margin: 0 0 12px 0; }
+    .doc-title { font-family: "Manrope", "Baloo Da 2", "Anek Bangla"; font-size: 14px; font-weight: 700; color: #334155; margin: 0 0 12px 0; }
     .meta {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -263,7 +263,7 @@ function printBanglaStatementViaIframe({
       color: #64748b;
     }
     .num { text-align: right; white-space: nowrap; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .mono { font-family: "Manrope", "Anek Bangla"; font-variant-numeric: tabular-nums; }
     .empty { color: #64748b; font-size: 11px; margin: 4px 0 14px 0; }
     .footer {
       margin-top: 20px;

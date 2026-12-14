@@ -450,13 +450,13 @@ export function buildTransactionSummaryEmailPayload(
       (row) => `
       <tr>
         <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:12px;">${escapeHtml(row.label)}</td>
-        <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:12px;font-weight:600;text-align:right;font-family:monospace;">${escapeHtml(row.value)}</td>
+        <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:12px;font-weight:600;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(row.value)}</td>
       </tr>`
     )
     .join('');
 
   const html = `
-  <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+  <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(input.fundName)}</div>
       <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">${escapeHtml(input.eventTitle)}</h2>
@@ -524,7 +524,7 @@ export function buildTempPasswordEmailPayload(options: {
   ].join('\n');
 
   const html = `
-  <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+  <div style="font-family:'Manrope','Anek Bangla';max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(options.fundName)}</div>
       <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Temporary Password Issued</h2>
@@ -534,7 +534,7 @@ export function buildTempPasswordEmailPayload(options: {
       <p style="margin:0 0 16px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
       <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:14px 16px;margin-bottom:16px;">
         <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.05em;">Temporary Password</div>
-        <div style="font-family:monospace;font-size:18px;font-weight:700;color:#064e3b;margin-top:4px;letter-spacing:0.05em;">${escapeHtml(options.tempPassword)}</div>
+        <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:18px;font-weight:700;color:#064e3b;margin-top:4px;letter-spacing:0.05em;">${escapeHtml(options.tempPassword)}</div>
       </div>
       ${
         rendered.footerNote
@@ -593,7 +593,7 @@ export function buildPasswordResetAdminAlertEmailPayload(options: {
     .join('\n');
 
   const html = `
-  <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+  <div style="font-family:'Manrope','Anek Bangla';max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;opacity:0.9;">${escapeHtml(options.fundName)}</div>
       <h2 style="margin:4px 0 0;font-size:17px;">Password Reset Request Received</h2>
@@ -681,7 +681,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
   ].join('\n');
 
   const html = `
-  <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+  <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(options.fundName)}</div>
       <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Monthly Fund Summary · ${escapeHtml(options.monthKey)}</h2>
@@ -690,10 +690,10 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
       <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
       <p style="margin:0 0 16px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
       <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;">
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Amanah Height (Total Raised)</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:monospace;">${escapeHtml(amanahHeightText)}</td></tr>
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Current Available Balance</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:monospace;">${escapeHtml(currentBalanceText)}</td></tr>
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Active Qard Hasan Total</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:monospace;">${escapeHtml(activeLoanTotalText)}</td></tr>
-        <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Month Collected (${escapeHtml(options.monthKey)})</td><td style="padding:8px 12px;font-size:12px;font-weight:700;text-align:right;font-family:monospace;">${escapeHtml(monthlyCollectedText)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Amanah Height (Total Raised)</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(amanahHeightText)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Current Available Balance</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(currentBalanceText)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Active Qard Hasan Total</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(activeLoanTotalText)}</td></tr>
+        <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Month Collected (${escapeHtml(options.monthKey)})</td><td style="padding:8px 12px;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(monthlyCollectedText)}</td></tr>
       </table>
       ${
         rendered.footerNote
@@ -851,7 +851,7 @@ export function buildRegistrationPendingAdminEmailPayload(options: {
   ].join('\n');
 
   const html = `
-  <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+  <div style="font-family:'Manrope','Anek Bangla';max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;opacity:0.9;">${escapeHtml(options.fundName)}</div>
       <h2 style="margin:4px 0 0;font-size:17px;">New Registration Pending Approval</h2>
@@ -861,7 +861,7 @@ export function buildRegistrationPendingAdminEmailPayload(options: {
       <p style="margin:0 0 14px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
       <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;margin-bottom:14px;">
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Email</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;">${escapeHtml(options.applicantEmail)}</td></tr>
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Mobile</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;font-family:monospace;">${escapeHtml(options.mobile)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Mobile</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(options.mobile)}</td></tr>
         <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Reference</td><td style="padding:8px 12px;font-size:12px;font-weight:600;text-align:right;">${escapeHtml(options.referenceMemberName)}</td></tr>
       </table>
       ${
@@ -920,7 +920,7 @@ export function buildRegistrationApprovedEmailPayload(options: {
   ].join('\n');
 
   const html = `
-  <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+  <div style="font-family:'Manrope','Anek Bangla';max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(options.fundName)}</div>
       <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Membership Approved — Welcome</h2>
@@ -930,7 +930,7 @@ export function buildRegistrationApprovedEmailPayload(options: {
       <p style="margin:0 0 14px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
       <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 16px;margin-bottom:14px;">
         <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.05em;">Assigned Member Code</div>
-        <div style="font-family:monospace;font-size:18px;font-weight:700;color:#064e3b;margin-top:4px;">${escapeHtml(options.memberCode)}</div>
+        <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:18px;font-weight:700;color:#064e3b;margin-top:4px;">${escapeHtml(options.memberCode)}</div>
       </div>
       ${
         rendered.footerNote
@@ -986,7 +986,7 @@ export function buildMemberActivationCodesEmailPayload(options: {
   ].join('\n');
 
   const html = `
-  <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+  <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(options.fundName)}</div>
       <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Membership Approved — Activation Required</h2>
@@ -1001,13 +1001,13 @@ export function buildMemberActivationCodesEmailPayload(options: {
         <tr>
           <td style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 16px;">
             <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.05em;">Official Member ID</div>
-            <div style="font-family:monospace;font-size:20px;font-weight:700;color:#064e3b;margin-top:4px;letter-spacing:0.04em;">${escapeHtml(options.memberCode)}</div>
+            <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;color:#064e3b;margin-top:4px;letter-spacing:0.04em;">${escapeHtml(options.memberCode)}</div>
           </td>
         </tr>
         <tr>
           <td style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px 16px;">
             <div style="font-size:11px;color:#1e40af;text-transform:uppercase;letter-spacing:0.05em;">Unique 6-Digit Activation OTP</div>
-            <div style="font-family:monospace;font-size:24px;font-weight:700;color:#1e3a8a;margin-top:4px;letter-spacing:0.22em;">${escapeHtml(options.otp)}</div>
+            <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:24px;font-weight:700;color:#1e3a8a;margin-top:4px;letter-spacing:0.22em;">${escapeHtml(options.otp)}</div>
           </td>
         </tr>
       </table>
@@ -1078,7 +1078,7 @@ export function buildMembershipActivatedConfirmationEmailPayload(options: {
   ].join('\n');
 
   const html = `
-  <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+  <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(options.fundName)}</div>
       <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Final Membership Confirmation — Welcome to Amanah</h2>
@@ -1090,10 +1090,10 @@ export function buildMembershipActivatedConfirmationEmailPayload(options: {
       </p>
       <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;margin-bottom:16px;">
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Member Name</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;color:#0f172a;">${escapeHtml(options.memberName)}</td></tr>
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Official Member ID</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;text-align:right;font-family:monospace;color:#065f46;">${escapeHtml(options.memberCode)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Official Member ID</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;color:#065f46;">${escapeHtml(options.memberCode)}</td></tr>
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Membership Status</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;color:#059669;">Active &amp; Verified</td></tr>
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Final Agreement</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;color:#0f172a;">Confirmed via OTP</td></tr>
-        <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Activated At (UTC)</td><td style="padding:8px 12px;font-size:12px;font-weight:600;text-align:right;font-family:monospace;color:#0f172a;">${escapeHtml(options.activatedAtIso)}</td></tr>
+        <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Activated At (UTC)</td><td style="padding:8px 12px;font-size:12px;font-weight:600;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;color:#0f172a;">${escapeHtml(options.activatedAtIso)}</td></tr>
       </table>
       ${
         rendered.footerNote

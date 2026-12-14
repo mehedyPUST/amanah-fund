@@ -3,6 +3,15 @@
 @import "animate.css";
 @import "react-loading-skeleton/dist/skeleton.css";
 
+@theme inline {
+  --font-sans: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);
+  --font-serif: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);
+  --font-mono: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);
+  --font-display: var(--font-manrope), var(--font-bangla-display), var(--font-bangla);
+  --default-font-family: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);
+  --default-mono-font-family: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);
+}
+
 :root {
   color-scheme: light;
   --animate-duration: 0.34s;
@@ -129,20 +138,35 @@ html.dark {
     overscroll-behavior-y: contain;
   }
 
+  html,
+  body,
+  button,
+  input,
+  select,
+  textarea,
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-manrope), var(--font-bangla);
+  }
+
   body {
-    font-family: var(--font-sans), var(--font-bangla), system-ui, -apple-system, sans-serif;
     text-rendering: optimizeLegibility;
   }
 
-  h1, h2, h3, h4, .font-display {
-    font-family: var(--font-sans), var(--font-bangla-display), var(--font-bangla), system-ui, -apple-system, sans-serif;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  h1, h2, h3, h4, h5, h6, .font-display {
+    font-family: var(--font-manrope), var(--font-bangla-display), var(--font-bangla);
     letter-spacing: -0.018em;
   }
 
   .font-mono {
-    font-family: var(--font-mono), var(--font-bangla), ui-monospace, SFMono-Regular, monospace;
+    font-family: var(--font-manrope), var(--font-bangla);
     font-variant-numeric: tabular-nums;
+  }
+
+  .font-serif {
+    font-family: var(--font-manrope), var(--font-bangla);
   }
 
   [lang="bn"],
@@ -150,22 +174,28 @@ html.dark {
   [lang="bn"] button,
   [lang="bn"] input,
   [lang="bn"] select,
-  [lang="bn"] textarea {
-    font-family: var(--font-bangla), var(--font-sans), system-ui, -apple-system, sans-serif;
+  [lang="bn"] textarea,
+  [lang="bn"] code,
+  [lang="bn"] kbd,
+  [lang="bn"] pre,
+  [lang="bn"] samp {
+    font-family: var(--font-manrope), var(--font-bangla);
   }
 
   [lang="bn"] h1,
   [lang="bn"] h2,
   [lang="bn"] h3,
   [lang="bn"] h4,
+  [lang="bn"] h5,
+  [lang="bn"] h6,
   [lang="bn"] .font-display {
-    font-family: var(--font-bangla-display), var(--font-bangla), var(--font-sans), system-ui, -apple-system, sans-serif;
-    font-feature-settings: normal;
+    font-family: var(--font-manrope), var(--font-bangla-display), var(--font-bangla);
     letter-spacing: normal;
   }
 
   [lang="bn"] .font-mono {
-    font-family: var(--font-mono), var(--font-bangla), ui-monospace, SFMono-Regular, monospace;
+    font-family: var(--font-manrope), var(--font-bangla);
+    font-variant-numeric: tabular-nums;
   }
 
   html[lang="bn"] body {
