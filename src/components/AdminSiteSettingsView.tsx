@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   BellRing,
   Briefcase,
+  Calendar,
   CheckCircle2,
   ClipboardCheck,
   Database,
@@ -43,10 +44,18 @@ import type {
   HalalProject,
   LoanRequest,
   MobileMemberOverviewIconsConfig,
+  MonthlyContributionRateEntry,
   PublicUser,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
-import { formatDateTime, formatShortDate } from '../utils/format.ts';
+import {
+  getUtcYearMonth,
+  isValidYearMonth,
+  normalizeContributionScheduleEntries,
+  resolveMonthlyContributionTarget,
+  shiftYearMonth,
+} from '../utils/contributionSchedule.ts';
+import { formatBillingMonth, formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
 import type { WorkspaceSessionInfo } from '../utils/googleWorkspace.ts';
 import {
   areMobileOverviewConfigsEqual,
@@ -83,7 +92,7 @@ interface AdminSiteSettingsViewProps {
   onDisconnectGoogle: () => Promise<void>;
   onRefresh: () => Promise<void>;
   onNavigateSection?: (section: DashboardSectionId) => void;
-  requestedTab?: { tab: SettingsTabId; key: number } | null;
+  requestedTab?: { tab: SettingsTabId; focus?: 'monthly-contribution'; key: number } | null;
 }
 
 type SettingsModalState =
@@ -137,10 +146,19 @@ export function AdminSiteSettingsView({
   const ccy = config?.currency || 'BDT';
 
   const [activeTab, setActiveTab] = useState<SettingsTabId>('policy');
+  const monthlyGroupRef = useRef<HTMLDivElement | null>(null);
+  const monthlyRateInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (requestedTab?.tab) {
       setActiveTab(requestedTab.tab);
+      if (requestedTab.tab === 'policy' && requestedTab.focus === 'monthly-contribution') {
+        const timer = window.setTimeout(() => {
+          monthlyGroupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          monthlyRateInputRef.current?.focus();
+        }, 120);
+        return () => window.clearTimeout(timer);
+      }
     }
   }, [requestedTab]);
 
@@ -156,9 +174,17 @@ export function AdminSiteSettingsView({
   const [membershipIntakeDeadline, setMembershipIntakeDeadline] = useState(
     config?.membershipIntakeDeadline || '2027-07-31'
   );
+  const currentMonthYm = useMemo(() => getUtcYearMonth(), []);
+  const nextMonthYm = useMemo(() => shiftYearMonth(currentMonthYm, 1), [currentMonthYm]);
   const [monthlyContributionAmount, setMonthlyContributionAmount] = useState(
     String(config?.monthlyContributionAmount ?? 3000)
   );
+  const [monthlyContributionEffectiveMonth, setMonthlyContributionEffectiveMonth] = useState(
+    () => getUtcYearMonth()
+  );
+  const [monthlyContributionSchedule, setMonthlyContributionSchedule] = useState<
+    MonthlyContributionRateEntry[]
+  >(() => normalizeContributionScheduleEntries(config?.monthlyContributionSchedule));
   const [maxLoanAmount, setMaxLoanAmount] = useState(String(config?.maxLoanAmount ?? 50000));
   const [maxLoansPerYear, setMaxLoansPerYear] = useState(String(config?.maxLoansPerYear ?? 3));
   const [maxInstallmentMonths, setMaxInstallmentMonths] = useState(
@@ -230,12 +256,16 @@ export function AdminSiteSettingsView({
   tRef.current = t;
 
   const syncFormFromConfig = useCallback((cfg: FundConfig) => {
+    const activeYm = getUtcYearMonth();
+    const resolvedCurrentRate = resolveMonthlyContributionTarget(cfg, activeYm);
     setFundName(cfg.fundName || tRef.current('defaultFundName'));
     setCurrency(cfg.currency);
     setProjectStartDate(resolveProjectStartDate(cfg));
     setMaturityDate(cfg.maturityDate);
     setMembershipIntakeDeadline(cfg.membershipIntakeDeadline || '2027-07-31');
-    setMonthlyContributionAmount(String(cfg.monthlyContributionAmount));
+    setMonthlyContributionAmount(String(resolvedCurrentRate));
+    setMonthlyContributionEffectiveMonth(activeYm);
+    setMonthlyContributionSchedule(normalizeContributionScheduleEntries(cfg.monthlyContributionSchedule));
     setMaxLoanAmount(String(cfg.maxLoanAmount));
     setMaxLoansPerYear(String(cfg.maxLoansPerYear));
     setMaxInstallmentMonths(String(cfg.maxInstallmentMonths));
@@ -270,15 +300,24 @@ export function AdminSiteSettingsView({
     await systemStatusQuery.refetch();
   }, [isAdmin, systemStatusQuery]);
 
+  const savedScheduleNormalized = useMemo(
+    () => normalizeContributionScheduleEntries(config?.monthlyContributionSchedule),
+    [config?.monthlyContributionSchedule]
+  );
+
   const isDirty = useMemo(() => {
     if (!config) return false;
+    const savedActiveRate = resolveMonthlyContributionTarget(config, currentMonthYm);
+    const scheduleChanged =
+      JSON.stringify(monthlyContributionSchedule) !== JSON.stringify(savedScheduleNormalized);
     return (
       fundName.trim() !== (config.fundName || '').trim() ||
       currency !== config.currency ||
       projectStartDate !== resolveProjectStartDate(config) ||
       maturityDate !== config.maturityDate ||
       membershipIntakeDeadline !== (config.membershipIntakeDeadline || '2027-07-31') ||
-      Number(monthlyContributionAmount) !== config.monthlyContributionAmount ||
+      Number(monthlyContributionAmount) !== savedActiveRate ||
+      scheduleChanged ||
       Number(maxLoanAmount) !== config.maxLoanAmount ||
       Number(maxLoansPerYear) !== config.maxLoansPerYear ||
       Number(maxInstallmentMonths) !== config.maxInstallmentMonths ||
@@ -302,12 +341,15 @@ export function AdminSiteSettingsView({
     );
   }, [
     config,
+    currentMonthYm,
     fundName,
     currency,
     projectStartDate,
     maturityDate,
     membershipIntakeDeadline,
     monthlyContributionAmount,
+    monthlyContributionSchedule,
+    savedScheduleNormalized,
     maxLoanAmount,
     maxLoansPerYear,
     maxInstallmentMonths,
@@ -399,6 +441,25 @@ export function AdminSiteSettingsView({
       return;
     }
 
+    const nextMonthlyNum = Number(monthlyContributionAmount);
+    if (!Number.isFinite(nextMonthlyNum) || nextMonthlyNum < 100) {
+      setModal({
+        mode: 'notice',
+        tone: 'red',
+        title: t('invalidMonthlyRateTitle'),
+        description: t('invalidMonthlyRateDesc'),
+      });
+      return;
+    }
+
+    const effectiveYmClean = isValidYearMonth(monthlyContributionEffectiveMonth)
+      ? monthlyContributionEffectiveMonth.trim()
+      : currentMonthYm;
+    const savedRateAtCurrent = config
+      ? resolveMonthlyContributionTarget(config, currentMonthYm)
+      : 3000;
+    const rateWasEdited = nextMonthlyNum !== savedRateAtCurrent;
+
     setModal({
       mode: 'confirm',
       tone: 'emerald',
@@ -406,7 +467,24 @@ export function AdminSiteSettingsView({
       description: t('confirmPolicyDesc'),
       details: [
         { label: t('detailCoopName'), value: fundName.trim() },
-        { label: t('detailCurrencyTarget'), value: `${monthlyContributionAmount} ${currency}` },
+        {
+          label: t('detailCurrencyTarget'),
+          value: rateWasEdited
+            ? `${monthlyContributionAmount} ${currency} (${t('effectiveFromBadge', {
+                month: formatBillingMonth(effectiveYmClean),
+              })})`
+            : `${monthlyContributionAmount} ${currency}`,
+        },
+        ...(rateWasEdited
+          ? [
+              {
+                label: t('detailHistoricalProtection'),
+                value: t('historicalProtectionDetail', {
+                  month: formatBillingMonth(effectiveYmClean),
+                }),
+              },
+            ]
+          : []),
         {
           label: t('detailMaxLoanQuota'),
           value: t('perYearValue', {
@@ -450,7 +528,11 @@ export function AdminSiteSettingsView({
           projectStartDate,
           maturityDate,
           membershipIntakeDeadline,
-          monthlyContributionAmount: Number(monthlyContributionAmount),
+          monthlyContributionAmount: nextMonthlyNum,
+          ...(rateWasEdited
+            ? { monthlyContributionEffectiveMonth: effectiveYmClean }
+            : {}),
+          monthlyContributionSchedule,
           maxLoanAmount: Number(maxLoanAmount),
           maxLoansPerYear: Number(maxLoansPerYear),
           maxInstallmentMonths: Number(maxInstallmentMonths),
@@ -966,25 +1048,68 @@ export function AdminSiteSettingsView({
               </div>
 
               {/* Group 2: Monthly Contributions & Reporting Schedule */}
-              <div className="space-y-3">
+              <div ref={monthlyGroupRef} className="space-y-3.5 scroll-mt-24">
                 <div className="border-b border-slate-100 dark:border-slate-800 pb-2">
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                     {t('group2Title')}
                   </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {t('group2Desc')}
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                   <div>
                     <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelMonthlyTarget', { currency: ccy })}
                     </label>
                     <input
+                      ref={monthlyRateInputRef}
                       type="number"
                       min={100}
                       required
                       value={monthlyContributionAmount}
                       onChange={(e) => setMonthlyContributionAmount(e.target.value)}
-                      className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
+                      className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
+                        {t('labelEffectiveFromMonth')}
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setMonthlyContributionEffectiveMonth(currentMonthYm)}
+                          className={`px-1.5 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                            monthlyContributionEffectiveMonth === currentMonthYm
+                              ? 'bg-emerald-700 text-white dark:bg-emerald-600'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          {t('presetThisMonth')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMonthlyContributionEffectiveMonth(nextMonthYm)}
+                          className={`px-1.5 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                            monthlyContributionEffectiveMonth === nextMonthYm
+                              ? 'bg-emerald-700 text-white dark:bg-emerald-600'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          {t('presetNextMonth')}
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="month"
+                      value={monthlyContributionEffectiveMonth}
+                      onChange={(e) => setMonthlyContributionEffectiveMonth(e.target.value)}
+                      aria-label={t('labelEffectiveFromMonth')}
+                      className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                     />
                   </div>
 
@@ -1017,6 +1142,117 @@ export function AdminSiteSettingsView({
                     />
                   </div>
                 </div>
+
+                {/* Non-retroactive protection notice + Schedule history */}
+                {(() => {
+                  const activeSavedRate = config
+                    ? resolveMonthlyContributionTarget(config, currentMonthYm)
+                    : 3000;
+                  const typedRateNum = Number(monthlyContributionAmount);
+                  const hasRateDraft = Number.isFinite(typedRateNum) && typedRateNum > 0 && typedRateNum !== activeSavedRate;
+                  const effYm = isValidYearMonth(monthlyContributionEffectiveMonth)
+                    ? monthlyContributionEffectiveMonth
+                    : currentMonthYm;
+                  return (
+                    <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/45 dark:bg-emerald-950/25 p-3 space-y-2.5 text-xs">
+                      <div className="flex items-start gap-2 text-emerald-900 dark:text-emerald-200">
+                        <Calendar className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="font-semibold">
+                            {hasRateDraft
+                              ? t('rateChangePreviewTitle', {
+                                  from: formatMoney(activeSavedRate, ccy),
+                                  to: formatMoney(typedRateNum, ccy),
+                                  month: formatBillingMonth(effYm),
+                                })
+                              : t('historicalProtectionTitle')}
+                          </div>
+                          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                            {t('historicalProtectionBody', {
+                              month: formatBillingMonth(effYm),
+                              prevRate: formatMoney(activeSavedRate, ccy),
+                            })}
+                          </p>
+                        </div>
+                      </div>
+
+                      {monthlyContributionSchedule.length > 0 && (
+                        <div className="pt-2 border-t border-emerald-200/70 dark:border-emerald-900/50 space-y-1.5">
+                          <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            {t('rateScheduleHeading')}
+                          </div>
+                          <div className="divide-y divide-emerald-200/50 dark:divide-emerald-900/40">
+                            {monthlyContributionSchedule.map((entry, idx) => {
+                              const isFuture = entry.effectiveFromMonth > currentMonthYm;
+                              const isCurrentActive =
+                                !isFuture &&
+                                !monthlyContributionSchedule.some(
+                                  (other) =>
+                                    other.effectiveFromMonth > entry.effectiveFromMonth &&
+                                    other.effectiveFromMonth <= currentMonthYm
+                                );
+                              const statusText = isFuture
+                                ? t('rateTierScheduled')
+                                : isCurrentActive
+                                  ? t('rateTierActive')
+                                  : t('rateTierHistorical');
+                              return (
+                                <div
+                                  key={entry.effectiveFromMonth}
+                                  className="py-1.5 flex flex-wrap items-center justify-between gap-2"
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
+                                      {formatBillingMonth(entry.effectiveFromMonth)} →
+                                    </span>
+                                    <span className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-300">
+                                      {formatMoney(entry.amount, ccy)}
+                                    </span>
+                                    <span
+                                      className={`text-xs font-medium ${
+                                        isFuture
+                                          ? 'text-amber-700 dark:text-amber-300'
+                                          : isCurrentActive
+                                            ? 'text-emerald-700 dark:text-emerald-400'
+                                            : 'text-slate-500 dark:text-slate-400'
+                                      }`}
+                                    >
+                                      · {statusText}
+                                    </span>
+                                  </div>
+                                  {monthlyContributionSchedule.length > 1 && idx > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const remaining = monthlyContributionSchedule.filter(
+                                          (item) =>
+                                            item.effectiveFromMonth !== entry.effectiveFromMonth
+                                        );
+                                        setMonthlyContributionSchedule(remaining);
+                                        const nextActive = resolveMonthlyContributionTarget(
+                                          {
+                                            monthlyContributionAmount:
+                                              remaining[0]?.amount ?? activeSavedRate,
+                                            monthlyContributionSchedule: remaining,
+                                          },
+                                          currentMonthYm
+                                        );
+                                        setMonthlyContributionAmount(String(nextActive));
+                                      }}
+                                      className="text-xs font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer whitespace-nowrap"
+                                    >
+                                      {t('removeScheduleTier')}
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="p-3 rounded-xl border border-slate-200/85 dark:border-slate-800/85 bg-white/55 dark:bg-slate-950/45 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                   <label className="inline-flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200 cursor-pointer">

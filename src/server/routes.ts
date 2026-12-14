@@ -49,6 +49,13 @@ import type {
   UserStatus,
 } from '../types/coop.ts';
 import { formatBdAddress } from '../utils/bdLocations.ts';
+import {
+  applyMonthlyContributionRateChange,
+  getUtcYearMonth,
+  isValidYearMonth,
+  normalizeContributionScheduleEntries,
+  resolveMonthlyContributionTarget,
+} from '../utils/contributionSchedule.ts';
 import { computeInstallmentDueDate } from '../utils/format.ts';
 import {
   isStrictGmailAddress,
@@ -6914,7 +6921,7 @@ apiRouter.get('/members/active', requireAuth, async (_req: AuthenticatedRequest,
         presentAddress: m.registrationDetails?.presentAddress || undefined,
         totalContributed: m.totalContributed,
         approvedContributionsCount: m.approvedContributionsCount,
-        monthlyTarget: state.fundConfig.monthlyContributionAmount,
+        monthlyTarget: resolveMonthlyContributionTarget(state.fundConfig),
       }))
       .sort((a, b) => a.memberCode.localeCompare(b.memberCode));
 
@@ -8327,6 +8334,7 @@ apiRouter.patch(
       const viewer = req.authUser!;
       const body = req.body as Partial<Omit<FundConfig, 'mobileMemberOverviewIcons'>> & {
         mobileMemberOverviewIcons?: MobileMemberOverviewIconsConfig | null;
+        monthlyContributionNote?: string;
       };
 
       const hasMobileMemberIconsField = Object.prototype.hasOwnProperty.call(
@@ -8375,6 +8383,38 @@ apiRouter.patch(
       ) {
         res.status(400).json({ error: 'Monthly contribution amount must be greater than zero.' });
         return;
+      }
+      if (
+        body.monthlyContributionEffectiveMonth !== undefined &&
+        body.monthlyContributionEffectiveMonth !== '' &&
+        !isValidYearMonth(body.monthlyContributionEffectiveMonth)
+      ) {
+        res.status(400).json({
+          error: 'Monthly contribution effective month must be a valid YYYY-MM month.',
+        });
+        return;
+      }
+      if (body.monthlyContributionSchedule !== undefined) {
+        if (!Array.isArray(body.monthlyContributionSchedule)) {
+          res.status(400).json({
+            error: 'Monthly contribution schedule must be an array.',
+          });
+          return;
+        }
+        for (const entry of body.monthlyContributionSchedule) {
+          const entryAmt = Number(entry?.amount);
+          if (
+            !entry ||
+            !isValidYearMonth(entry.effectiveFromMonth) ||
+            !Number.isFinite(entryAmt) ||
+            entryAmt <= 0
+          ) {
+            res.status(400).json({
+              error: 'Each monthly contribution schedule entry must include a valid YYYY-MM month and positive amount.',
+            });
+            return;
+          }
+        }
       }
       if (
         body.maxLoanAmount !== undefined &&
@@ -8519,15 +8559,100 @@ apiRouter.patch(
           changes.currency = { from: cfg.currency, to: body.currency };
           cfg.currency = body.currency;
         }
-        if (
-          body.monthlyContributionAmount !== undefined &&
-          monthlyContributionAmount !== cfg.monthlyContributionAmount
-        ) {
-          changes.monthlyContributionAmount = {
-            from: cfg.monthlyContributionAmount,
-            to: monthlyContributionAmount,
-          };
-          cfg.monthlyContributionAmount = monthlyContributionAmount;
+        const currentMonthYm = getUtcYearMonth();
+        const prevSchedule = normalizeContributionScheduleEntries(cfg.monthlyContributionSchedule);
+        const prevEffectiveRate = resolveMonthlyContributionTarget(cfg, currentMonthYm);
+        const prevEffectiveMonth = cfg.monthlyContributionEffectiveMonth;
+
+        if (Array.isArray(body.monthlyContributionSchedule)) {
+          const incomingSchedule = normalizeContributionScheduleEntries(
+            body.monthlyContributionSchedule
+          );
+          if (JSON.stringify(prevSchedule) !== JSON.stringify(incomingSchedule)) {
+            changes.monthlyContributionSchedule = {
+              from: prevSchedule,
+              to: incomingSchedule,
+            };
+          }
+          if (incomingSchedule.length > 0) {
+            cfg.monthlyContributionSchedule = incomingSchedule;
+          } else {
+            delete cfg.monthlyContributionSchedule;
+          }
+        }
+
+        if (body.monthlyContributionAmount !== undefined) {
+          const requestedEffectiveMonth = isValidYearMonth(body.monthlyContributionEffectiveMonth)
+            ? body.monthlyContributionEffectiveMonth.trim()
+            : currentMonthYm;
+          const targetBeforeForRequestedMonth = resolveMonthlyContributionTarget(
+            cfg,
+            requestedEffectiveMonth
+          );
+          const hasExplicitEffectiveMonth = isValidYearMonth(
+            body.monthlyContributionEffectiveMonth
+          );
+          const rateChanged =
+            monthlyContributionAmount !== targetBeforeForRequestedMonth ||
+            monthlyContributionAmount !== cfg.monthlyContributionAmount ||
+            (hasExplicitEffectiveMonth &&
+              requestedEffectiveMonth !== cfg.monthlyContributionEffectiveMonth &&
+              monthlyContributionAmount !== targetBeforeForRequestedMonth);
+
+          if (rateChanged || (hasExplicitEffectiveMonth && prevSchedule.length === 0 && monthlyContributionAmount !== cfg.monthlyContributionAmount)) {
+            const projectStartYm = (
+              isValidIsoDateYmd(body.projectStartDate)
+                ? body.projectStartDate
+                : cfg.projectStartDate || DEFAULT_PROJECT_START_DATE
+            ).slice(0, 7);
+            const earliestContribYm = draft.contributions
+              .map((c) => c.billingMonth)
+              .filter((ym) => isValidYearMonth(ym) && ym >= projectStartYm)
+              .sort((a, b) => a.localeCompare(b))[0];
+            const applied = applyMonthlyContributionRateChange(cfg, {
+              amount: monthlyContributionAmount,
+              effectiveFromMonth: requestedEffectiveMonth,
+              actorName: viewer.name,
+              earliestAnchorMonth: earliestContribYm,
+              note:
+                typeof body.monthlyContributionNote === 'string'
+                  ? body.monthlyContributionNote
+                  : undefined,
+            });
+            cfg.monthlyContributionSchedule = applied.schedule;
+            cfg.monthlyContributionEffectiveMonth = applied.effectiveFromMonth;
+            cfg.monthlyContributionAmount = applied.activeAmount;
+            changes.monthlyContributionAmount = {
+              from: prevEffectiveRate,
+              to: applied.activeAmount,
+            };
+            changes.monthlyContributionEffectiveMonth = {
+              from: prevEffectiveMonth,
+              to: applied.effectiveFromMonth,
+            };
+            changes.monthlyContributionSchedule = {
+              from: prevSchedule,
+              to: applied.schedule,
+            };
+          } else if (Array.isArray(body.monthlyContributionSchedule)) {
+            const resolvedActive = resolveMonthlyContributionTarget(cfg, currentMonthYm);
+            if (resolvedActive !== cfg.monthlyContributionAmount) {
+              changes.monthlyContributionAmount = {
+                from: cfg.monthlyContributionAmount,
+                to: resolvedActive,
+              };
+              cfg.monthlyContributionAmount = resolvedActive;
+            }
+          }
+        } else if (Array.isArray(body.monthlyContributionSchedule)) {
+          const resolvedActive = resolveMonthlyContributionTarget(cfg, currentMonthYm);
+          if (resolvedActive !== cfg.monthlyContributionAmount) {
+            changes.monthlyContributionAmount = {
+              from: cfg.monthlyContributionAmount,
+              to: resolvedActive,
+            };
+            cfg.monthlyContributionAmount = resolvedActive;
+          }
         }
         if (body.maxLoansPerYear !== undefined && maxLoansPerYear !== cfg.maxLoansPerYear) {
           changes.maxLoansPerYear = { from: cfg.maxLoansPerYear, to: maxLoansPerYear };
@@ -8779,6 +8904,8 @@ apiRouter.patch(
             voteThresholdNumerator: cfg.voteThresholdNumerator,
             voteThresholdDenominator: cfg.voteThresholdDenominator,
             monthlyContributionAmount: cfg.monthlyContributionAmount,
+            monthlyContributionEffectiveMonth: cfg.monthlyContributionEffectiveMonth,
+            monthlyContributionSchedule: cfg.monthlyContributionSchedule,
             maxLoanAmount: cfg.maxLoanAmount,
             guarantorThresholdAmount: cfg.guarantorThresholdAmount,
             requiredGuarantorsCount: cfg.requiredGuarantorsCount,
@@ -9439,13 +9566,17 @@ apiRouter.post(
               c.status !== 'rejected'
           );
           if (!alreadyPaidOrPending) {
+            const targetAmountForMonth = resolveMonthlyContributionTarget(
+              draft.fundConfig,
+              billingMonth
+            );
             queueEmailNotification(draft, {
               type: 'monthly_contribution_reminder',
               recipientEmail: member.email,
               recipientName: member.name,
               recipientUserId: member.id,
-              subject: `Monthly Contribution Reminder (${billingMonth}) — ${draft.fundConfig.monthlyContributionAmount} ${draft.fundConfig.currency}`,
-              body: `Assalamu Alaikum ${member.name}, your monthly cooperative contribution of ${draft.fundConfig.monthlyContributionAmount} ${draft.fundConfig.currency} for ${billingMonth} is due. Please transfer via Bank or MFS and submit your TrxID in the Contributions tab for manager verification.`,
+              subject: `Monthly Contribution Reminder (${billingMonth}) — ${targetAmountForMonth} ${draft.fundConfig.currency}`,
+              body: `Assalamu Alaikum ${member.name}, your monthly cooperative contribution of ${targetAmountForMonth} ${draft.fundConfig.currency} for ${billingMonth} is due. Please transfer via Bank or MFS and submit your TrxID in the Contributions tab for manager verification.`,
               relatedId: billingMonth,
             });
             createdCount += 1;

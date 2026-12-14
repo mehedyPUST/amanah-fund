@@ -7,6 +7,7 @@ import type {
   LoanRequest,
   PublicUser,
 } from '../types/coop.ts';
+import { resolveMonthlyContributionTarget } from './contributionSchedule.ts';
 import { formatBillingMonth, formatDateTime, formatMoney } from './format.ts';
 
 export type AlertTone = 'emerald' | 'amber' | 'rose' | 'red' | 'sky' | 'slate';
@@ -481,7 +482,7 @@ export function buildBellAlerts({
     );
 
     if (!hasReminderNotif && !hasApprovedOrPendingCurrentMonth) {
-      const targetAmount = overview?.config.monthlyContributionAmount || 3000;
+      const targetAmount = resolveMonthlyContributionTarget(overview?.config, currentMonth);
       list.push({
         id: `due-contrib-${currentMonth}`,
         group: 'treasury',

@@ -29,6 +29,7 @@ import {
   shortHash,
 } from '../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
+import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import {
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
@@ -146,13 +147,21 @@ export function ContributionsView({
     return unique.slice(0, 12);
   }, [advanceMode, billingMonth, advanceMonths]);
 
-  const [amount, setAmount] = useState(String(config?.monthlyContributionAmount || 3000));
+  const expectedAmountForSelection = useMemo(() => {
+    if (!config) return 3000 * effectiveBillingMonths.length;
+    return effectiveBillingMonths.reduce(
+      (sum, ym) => sum + resolveMonthlyContributionTarget(config, ym),
+      0
+    );
+  }, [config, effectiveBillingMonths]);
+
+  const [amount, setAmount] = useState(String(resolveMonthlyContributionTarget(config, currentMonth)));
   const amountEditedRef = useRef(false);
   useEffect(() => {
     if (config && !amountEditedRef.current) {
-      setAmount(String(config.monthlyContributionAmount * effectiveBillingMonths.length));
+      setAmount(String(expectedAmountForSelection));
     }
-  }, [config, effectiveBillingMonths.length]);
+  }, [config, expectedAmountForSelection]);
 
   const [channel, setChannel] = useState<'bank' | 'mfs'>('mfs');
   const [providerName, setProviderName] = useState<string>(MFS_PROVIDERS[0]);

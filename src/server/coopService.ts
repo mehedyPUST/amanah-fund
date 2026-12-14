@@ -49,6 +49,7 @@ import {
 import { computeSha256Hash, decryptSensitiveObject, encryptSensitiveObject } from './crypto.ts';
 import { isNotificationForUser } from '../utils/notificationAlerts.ts';
 import { isAdminOnlyUser, normalizeUserRoles, userHasRole } from '../utils/roles.ts';
+import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import {
   computeEffectiveMemberStartMonth,
   isContributionOnOrAfterProjectStart,
@@ -481,7 +482,11 @@ export function buildDashboardOverview(
   const now = referenceDate;
   const currentMonthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
   const isProjectMonthActive = currentMonthKey >= projectStartYm;
-  const monthlyTarget = state.fundConfig.monthlyContributionAmount || 3000;
+  const monthlyTarget = resolveMonthlyContributionTarget(
+    state.fundConfig,
+    currentMonthKey,
+    referenceDate
+  );
 
   // Contributing members exclude Admin-only accounts (dual-role admins with member/manager remain contributing)
   const contributingActiveMembers = state.users.filter(
@@ -536,7 +541,10 @@ export function buildDashboardOverview(
       effectiveStartYm <= currentMonthKey
         ? listBillingMonthsBetween(effectiveStartYm, currentMonthKey)
         : [];
-    const expected = months.length * monthlyTarget;
+    const expected = months.reduce(
+      (sum, ym) => sum + resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate),
+      0
+    );
     cumulativeExpectedTarget += expected;
     const paidForWindow = approvedContributions
       .filter((c) => c.userId === m.id && months.includes(c.billingMonth))
@@ -629,12 +637,13 @@ export function buildDashboardOverview(
         ? listBillingMonthsBetween(effectiveStartYm, currentMonthKey)
         : [];
     months.forEach((ym) => {
+      const monthTarget = resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate);
       const paidForMonth = personalApproved
         .filter((c) => c.billingMonth === ym)
         .reduce((s, c) => s + c.amount, 0);
-      if (paidForMonth < monthlyTarget) {
+      if (paidForMonth < monthTarget) {
         dueContributionMonths += 1;
-        dueContributionAmount += monthlyTarget - paidForMonth;
+        dueContributionAmount += monthTarget - paidForMonth;
       }
     });
   }
@@ -841,7 +850,10 @@ export function buildDashboardOverview(
     : 0;
 
   return {
-    config: state.fundConfig,
+    config: {
+      ...state.fundConfig,
+      monthlyContributionAmount: monthlyTarget,
+    },
     phase,
     daysUntilMaturity,
     treasury: {
@@ -1381,7 +1393,7 @@ export function buildMemberPublicProfile(
     },
     fundSummary: {
       currency: state.fundConfig.currency,
-      monthlyTarget: state.fundConfig.monthlyContributionAmount,
+      monthlyTarget: resolveMonthlyContributionTarget(state.fundConfig),
       totalContributed,
       approvedContributionsCount: memberApproved.length,
       pendingContributionsCount: memberPending.length,
@@ -2065,7 +2077,7 @@ export function buildMonthlySheetData(
   const previousMonth = shiftYm(month, -1);
   const nextMonth = shiftYm(month, 1);
 
-  const monthlyTarget = state.fundConfig.monthlyContributionAmount || 3000;
+  const monthlyTarget = resolveMonthlyContributionTarget(state.fundConfig, month, referenceDate);
   const scopedContributions = state.contributions.filter((c) =>
     isContributionOnOrAfterProjectStart(c, projectStartDate)
   );

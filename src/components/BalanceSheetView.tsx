@@ -25,6 +25,7 @@ import {
   Printer,
   RefreshCw,
   Repeat,
+  Search,
   Sheet,
   ShieldAlert,
   Sigma,
@@ -247,7 +248,9 @@ export function BalanceSheetView({
   const [activeTab, setActiveTab] = useState<WorkbookTab>('balance-sheet');
   const [displayMode, setDisplayMode] = useState<'sheet' | 'summary'>('sheet');
   const [freezeIdentityCols, setFreezeIdentityCols] = useState(true);
-  const [mobileViewMode, setMobileViewMode] = useState<'sheet' | 'cards'>('sheet');
+  const [mobileViewMode, setMobileViewMode] = useState<'sheet' | 'cards'>('cards');
+  const [mobileCardSearch, setMobileCardSearch] = useState('');
+  const [mobileCardFilter, setMobileCardFilter] = useState<'all' | 'paid' | 'due' | 'qard'>('all');
   const [sortField, setSortField] = useState<SortField>('serialNo');
   const [sortDir, setSortDir] = useState<SortDirection>('asc');
   const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null);
@@ -351,6 +354,9 @@ export function BalanceSheetView({
       setCssLandscapeFallback(false);
       return;
     }
+
+    setMobileViewMode('sheet');
+    setDisplayMode('sheet');
 
     const doc = document as Document & {
       webkitFullscreenElement?: Element | null;
@@ -718,6 +724,31 @@ export function BalanceSheetView({
     });
     return sorted;
   }, [rows, sortField, sortDir]);
+
+  const mobileCardRows = useMemo(() => {
+    const q = mobileCardSearch.trim().toLowerCase();
+    return filteredRows.filter((row) => {
+      if (mobileCardFilter === 'paid' && row.contributionStatus !== 'paid') return false;
+      if (mobileCardFilter === 'due' && row.contributionStatus === 'paid') return false;
+      if (
+        mobileCardFilter === 'qard' &&
+        !row.hasQardHasan &&
+        row.thisMonthSummary.qardHasanAmount <= 0 &&
+        row.thisMonth.repaidAmount <= 0
+      ) {
+        return false;
+      }
+      if (q) {
+        return (
+          row.name.toLowerCase().includes(q) ||
+          row.memberCode.toLowerCase().includes(q) ||
+          row.mobile.toLowerCase().includes(q) ||
+          row.email.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [filteredRows, mobileCardFilter, mobileCardSearch]);
 
   const inspectedMemberIndex = useMemo(() => {
     if (!inspectedMemberId) return -1;
@@ -1658,15 +1689,30 @@ export function BalanceSheetView({
                   </button>
                 </div>
 
-                {/* Mobile Sheet / Cards / Summary Switch */}
+                {/* Mobile Cards / Sheet / Summary Switch */}
                 <div className="inline-flex md:hidden items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDisplayMode('sheet');
+                      setMobileViewMode('cards');
+                    }}
+                    className={`h-8 px-2.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                      displayMode === 'sheet' && mobileViewMode === 'cards'
+                        ? 'bg-emerald-600 text-white'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t('viewToggleCards')}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
                       setDisplayMode('sheet');
                       setMobileViewMode('sheet');
                     }}
-                    className={`h-8 px-2 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                    className={`h-8 px-2.5 text-xs font-semibold inline-flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 cursor-pointer whitespace-nowrap ${
                       displayMode === 'sheet' && mobileViewMode === 'sheet'
                         ? 'bg-emerald-600 text-white'
                         : 'text-slate-600 dark:text-slate-300'
@@ -1677,30 +1723,15 @@ export function BalanceSheetView({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setDisplayMode('sheet');
-                      setMobileViewMode('cards');
-                    }}
-                    className={`h-8 px-2 text-xs font-semibold inline-flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 cursor-pointer ${
-                      displayMode === 'sheet' && mobileViewMode === 'cards'
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    <Columns3 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t('viewToggleCards')}</span>
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setDisplayMode('summary')}
-                    className={`h-8 px-2 text-xs font-semibold inline-flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 cursor-pointer ${
+                    className={`h-8 px-2.5 text-xs font-semibold inline-flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 cursor-pointer whitespace-nowrap ${
                       displayMode === 'summary'
                         ? 'bg-emerald-600 text-white'
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Summary</span>
+                    <Sigma className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t('viewToggleSummary')}</span>
                   </button>
                 </div>
               </>
@@ -2062,46 +2093,167 @@ export function BalanceSheetView({
 
         {activeTab === 'balance-sheet' && displayMode === 'sheet' && (
           <>
-            {/* Mobile Cards Fallback (Only when mobile user explicitly toggles Cards) */}
+            {/* Mobile Member Card View (Default on mobile viewports < md) */}
             {mobileViewMode === 'cards' && (
               <div
-                className={`md:hidden divide-y divide-slate-200 dark:divide-slate-800 ${
+                className={`md:hidden bg-slate-50/75 dark:bg-slate-900/40 ${
                   isFullScreen ? 'flex-1 min-h-0 overflow-y-auto' : ''
                 }`}
               >
-                {filteredRows.length === 0 ? (
-                  <div className="p-8 text-center">
-                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                      {t('emptyTitle')}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {t('emptyDesc')}
-                    </p>
+                {/* Compact Period Totals Strip + Search + Status Filter */}
+                <div className="p-3 space-y-2.5 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-950/90">
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                        {shortMonthLabel} {t('mobileCardsCollected')}
+                      </div>
+                      <div className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400 truncate">
+                        {formatMoney(sheet.thisMonthOnly.contributionAmount, ccy)}
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                        {collectionRatePct}% · {filterCounts.paid}/{rows.length}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                        {t('colClosingSavings')}
+                      </div>
+                      <div className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 truncate">
+                        {formatMoney(sheet.thisMonthSummary.contributionAmount, ccy)}
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                        {t('mobileCardsTargetPerMember', { amount: formatMoney(monthlyTarget, ccy) })}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                        {t('colClosingDue')}
+                      </div>
+                      <div className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400 truncate">
+                        {formatMoney(sheet.thisMonthSummary.dueHasanaAmount, ccy)}
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                        {t('repaidShort', { amount: formatMoney(sheet.thisMonthRepaidAmount, ccy) })}
+                      </div>
+                    </div>
                   </div>
-                ) : (
-                  filteredRows.map((row, idx) => {
-                    const isSelfRow = Boolean(user?.id && row.userId === user.id);
-                    return (
-                      <div
-                        key={row.userId}
-                        className={`p-3.5 space-y-2.5 ${
-                          idx % 2 === 1
-                            ? 'bg-sky-50/65 dark:bg-slate-900/75'
-                            : 'bg-white dark:bg-slate-950'
+
+                  {/* Mobile Search */}
+                  <div className="relative">
+                    <Search
+                      className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={mobileCardSearch}
+                      onChange={(e) => setMobileCardSearch(e.target.value)}
+                      placeholder={t('searchPlaceholder')}
+                      aria-label={t('searchAria')}
+                      className="w-full min-h-[40px] pl-8 pr-8 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    />
+                    {mobileCardSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setMobileCardSearch('')}
+                        aria-label={t('clearSearchAria')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Mobile Status Filter Bar */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    {(
+                      [
+                        { id: 'all', label: t('filterAll', { count: filterCounts.all }) },
+                        { id: 'paid', label: t('filterPaid', { count: filterCounts.paid }) },
+                        { id: 'due', label: t('filterDue', { count: filterCounts.due }) },
+                        {
+                          id: 'qard',
+                          label: t('filterQardHasan', { count: filterCounts.qardHasan }),
+                        },
+                      ] as const
+                    ).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setMobileCardFilter(item.id)}
+                        className={`min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          mobileCardFilter === item.id
+                            ? 'bg-emerald-700 dark:bg-emerald-600 text-white border-emerald-700 dark:border-emerald-600'
+                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="relative group/avatar shrink-0">
-                              {onViewMemberProfile ? (
-                                <>
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Member Cards List */}
+                <div className="p-3 space-y-3">
+                  {mobileCardRows.length === 0 ? (
+                    <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 p-8 text-center">
+                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                        {t('emptyTitle')}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        {t('emptyDesc')}
+                      </p>
+                    </div>
+                  ) : (
+                    mobileCardRows.map((row) => {
+                      const isSelfRow = Boolean(user?.id && row.userId === user.id);
+                      const statusMeta =
+                        row.contributionStatus === 'paid'
+                          ? {
+                              label: t('statusPaid'),
+                              cls: 'text-emerald-700 dark:text-emerald-400',
+                              Icon: CheckCircle2,
+                            }
+                          : row.contributionStatus === 'partial'
+                            ? {
+                                label: t('statusPartial'),
+                                cls: 'text-amber-700 dark:text-amber-400',
+                                Icon: Clock,
+                              }
+                            : row.contributionStatus === 'pending'
+                              ? {
+                                  label: t('statusPending'),
+                                  cls: 'text-amber-700 dark:text-amber-400',
+                                  Icon: Clock,
+                                }
+                              : {
+                                  label: t('statusDue'),
+                                  cls: 'text-rose-700 dark:text-rose-400',
+                                  Icon: AlertCircle,
+                                };
+                      const StatusIcon = statusMeta.Icon;
+
+                      return (
+                        <article
+                          key={row.userId}
+                          className={`rounded-2xl border p-3.5 space-y-3 shadow-[0_2px_10px_-6px_rgba(15,23,42,0.08)] transition-colors ${
+                            isSelfRow
+                              ? 'border-emerald-300/90 dark:border-emerald-700/70 bg-emerald-50/35 dark:bg-emerald-950/20'
+                              : 'border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950'
+                          }`}
+                        >
+                          {/* Header: Avatar + Name + Code + Clean Typographic Status */}
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="shrink-0">
+                                {onViewMemberProfile ? (
                                   <button
                                     type="button"
                                     onClick={() => {
                                       exitFullScreen();
                                       onViewMemberProfile(row.userId);
                                     }}
-                                    aria-label={`${showMemberNameCol ? row.name : row.memberCode} — ${t('clickToVisitProfile')}`}
+                                    aria-label={`${row.name} — ${t('clickToVisitProfile')}`}
                                     className="block rounded-full cursor-pointer hover:ring-2 hover:ring-emerald-500/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 transition-shadow"
                                   >
                                     <SheetMemberAvatar
@@ -2111,116 +2263,119 @@ export function BalanceSheetView({
                                       size="md"
                                     />
                                   </button>
-                                  <div
-                                    role="tooltip"
-                                    className="hidden md:block pointer-events-none absolute left-full ml-2 top-1/2 -translate-y-1/2 z-50 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium whitespace-nowrap shadow-md opacity-0 group-hover/avatar:opacity-100 group-focus-within/avatar:opacity-100 transition-opacity duration-150"
-                                  >
-                                    <span
-                                      aria-hidden="true"
-                                      className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-slate-900 dark:bg-slate-100"
-                                    />
-                                    {t('clickToVisitProfile')}
-                                  </div>
-                                </>
-                              ) : (
-                                <div
-                                  aria-label={showMemberNameCol ? row.name : row.memberCode}
-                                  className="rounded-full"
-                                >
+                                ) : (
                                   <SheetMemberAvatar
                                     key={row.photoUrl || 'init'}
                                     name={row.name}
                                     photoUrl={row.photoUrl}
                                     size="md"
                                   />
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setInspectedMemberId(row.userId)}
+                                className="min-w-0 text-left cursor-pointer group/name"
+                              >
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-sm font-bold text-slate-900 dark:text-slate-50 group-hover/name:text-emerald-700 dark:group-hover/name:text-emerald-400 truncate">
+                                    {row.serialNo}. {row.name}
+                                  </span>
+                                  {isSelfRow && (
+                                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                                      · {t('youBadge')}
+                                    </span>
+                                  )}
                                 </div>
-                              )}
+                                <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                                  {row.memberCode}
+                                  {row.mobile && row.mobile !== '—' ? ` · ${row.mobile}` : ''}
+                                </div>
+                              </button>
+                            </div>
+
+                            <div
+                              className={`inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap shrink-0 pt-0.5 ${statusMeta.cls}`}
+                            >
+                              <StatusIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>{statusMeta.label}</span>
+                            </div>
+                          </div>
+
+                          {/* 3-Column Tabular Metrics */}
+                          <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                                {shortMonthLabel} {t('colContribution')}
+                              </div>
+                              <div className="font-mono tabular-nums font-bold text-sm text-emerald-700 dark:text-emerald-400 mt-0.5 truncate">
+                                {formatMoney(row.thisMonth.contributionAmount, ccy)}
+                              </div>
+                              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                                {row.contributionPendingAmount > 0
+                                  ? `${t('statusPending')}: ${formatMoney(row.contributionPendingAmount, ccy)}`
+                                  : `${t('targetShort')}: ${formatMoney(row.contributionTarget, ccy)}`}
+                              </div>
+                            </div>
+
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                                {t('colClosingSavings')}
+                              </div>
+                              <div className="font-mono tabular-nums font-bold text-sm text-slate-900 dark:text-slate-50 mt-0.5 truncate">
+                                {formatMoney(row.thisMonthSummary.contributionAmount, ccy)}
+                              </div>
+                              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                                {t('openingShort')}: {formatMoney(row.previousSummary.contributionAmount, ccy)}
+                              </div>
+                            </div>
+
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                                {t('colClosingDue')}
+                              </div>
+                              <div
+                                className={`font-mono tabular-nums font-bold text-sm mt-0.5 truncate ${
+                                  row.thisMonthSummary.dueHasanaAmount > 0
+                                    ? 'text-amber-700 dark:text-amber-400'
+                                    : 'text-slate-600 dark:text-slate-400'
+                                }`}
+                              >
+                                {formatMoney(row.thisMonthSummary.dueHasanaAmount, ccy)}
+                              </div>
+                              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                                {row.thisMonth.repaidAmount > 0
+                                  ? t('repaidShort', { amount: formatMoney(row.thisMonth.repaidAmount, ccy) })
+                                  : row.thisMonth.qardHasanAmount > 0
+                                    ? `${t('drawnShort')}: ${formatMoney(row.thisMonth.qardHasanAmount, ccy)}`
+                                    : t('noneDash')}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Card Footer: Installment/Qard Note + Inspect Details Button */}
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                            <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate min-w-0">
+                              {row.installmentDueThisMonth > 0
+                                ? `${t('installmentDueLabel')}: ${formatMoney(row.installmentDueThisMonth, ccy)}`
+                                : row.previousSummary.qardHasanAmount > 0
+                                  ? `${t('prevQardShort')}: ${formatMoney(row.previousSummary.qardHasanAmount, ccy)}`
+                                  : t('showingCardSummary', { month: shortMonthLabel })}
                             </div>
                             <button
                               type="button"
                               onClick={() => setInspectedMemberId(row.userId)}
-                              className="min-w-0 text-left cursor-pointer group/name"
+                              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-xs font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                             >
-                              {showMemberNameCol ? (
-                                <>
-                                  <div className="text-sm font-semibold text-slate-900 dark:text-slate-50 group-hover/name:text-emerald-700 dark:group-hover/name:text-emerald-400 truncate">
-                                    {idx + 1}. {row.name}
-                                  </div>
-                                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
-                                    {row.memberCode}
-                                  </div>
-                                </>
-                              ) : (
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-sm font-mono font-semibold text-slate-900 dark:text-slate-50 group-hover/name:text-emerald-700 dark:group-hover/name:text-emerald-400 truncate">
-                                    {idx + 1}. {row.memberCode}
-                                  </span>
-                                  {isSelfRow && (
-                                    <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 shrink-0">
-                                      You
-                                    </span>
-                                  )}
-                                </div>
-                              )}
+                              <span>{t('inspectDetailsBtn')}</span>
+                              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
                           </div>
-                          {renderStatusIndicator(row.contributionStatus)}
-                        </div>
-
-                        <div className="grid grid-cols-2 text-xs border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50/60 dark:bg-slate-900/50">
-                          <div className="p-2 border-r border-b border-slate-200 dark:border-slate-800">
-                            <div className="text-slate-500 dark:text-slate-400">
-                              Prev. Cumul. Contrib
-                            </div>
-                            <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                              {formatMoney(row.previousSummary.contributionAmount, ccy)}
-                            </div>
-                          </div>
-                          <div className="p-2 border-b border-slate-200 dark:border-slate-800">
-                            <div className="text-slate-500 dark:text-slate-400">
-                              Prev. Cumul. Qard Hasan
-                            </div>
-                            <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                              {formatMoney(row.previousSummary.qardHasanAmount, ccy)}
-                            </div>
-                          </div>
-                          <div className="p-2 border-r border-b border-slate-200 dark:border-slate-800">
-                            <div className="text-slate-500 dark:text-slate-400">
-                              Curr. Month Contrib
-                            </div>
-                            <div className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                              {formatMoney(row.thisMonth.contributionAmount, ccy)}
-                            </div>
-                          </div>
-                          <div className="p-2 border-b border-slate-200 dark:border-slate-800">
-                            <div className="text-slate-500 dark:text-slate-400">
-                              Curr. Refund Qard Hasan
-                            </div>
-                            <div className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                              {formatMoney(row.thisMonth.repaidAmount, ccy)}
-                            </div>
-                          </div>
-                          <div className="p-2 border-r border-slate-200 dark:border-slate-800">
-                            <div className="text-slate-500 dark:text-slate-400">
-                              Closing Contrib
-                            </div>
-                            <div className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-50 mt-0.5">
-                              {formatMoney(row.thisMonthSummary.contributionAmount, ccy)}
-                            </div>
-                          </div>
-                          <div className="p-2">
-                            <div className="text-slate-500 dark:text-slate-400">
-                              Closing Qard Due
-                            </div>
-                            <div className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400 mt-0.5">
-                              {formatMoney(row.thisMonthSummary.dueHasanaAmount, ccy)}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
+                        </article>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             )}
 

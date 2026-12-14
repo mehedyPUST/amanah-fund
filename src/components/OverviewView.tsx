@@ -37,6 +37,7 @@ interface OverviewViewProps {
   loading: boolean;
   onNavigate: (section: DashboardSectionId) => void;
   onOpenManagerDeskTab?: (tab: ManagerDeskTab) => void;
+  onOpenMonthlyRateSettings?: () => void;
   onViewMemberProfile?: (userId: string) => void;
 }
 
@@ -47,6 +48,7 @@ export function OverviewView({
   loading,
   onNavigate,
   onOpenManagerDeskTab,
+  onOpenMonthlyRateSettings,
   onViewMemberProfile,
 }: OverviewViewProps) {
   const t = useTranslations('Dashboard');
@@ -810,6 +812,23 @@ export function OverviewView({
                 {tOv('platformOversightTitle')}
               </h3>
               <dl className="divide-y divide-slate-200/75 dark:divide-slate-800 text-[13px] pt-1">
+                <div className="py-2.5 flex items-center justify-between gap-2">
+                  <dt className="text-slate-600 dark:text-slate-300">{tOv('monthlyRateLabel')}</dt>
+                  <dd className="flex items-center gap-2 font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                    <span>{formatMoney(overview.config.monthlyContributionAmount, overview.config.currency || 'BDT')}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenMonthlyRateSettings
+                          ? onOpenMonthlyRateSettings()
+                          : onNavigate('site-settings')
+                      }
+                      className="font-sans text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer whitespace-nowrap"
+                    >
+                      {tOv('changeRateBtn')}
+                    </button>
+                  </dd>
+                </div>
                 <div className="py-2.5 flex items-center justify-between">
                   <dt className="text-slate-600 dark:text-slate-300">{t('sheets.pendingProfileEdits')}</dt>
                   <dd className="font-mono font-semibold text-slate-900 dark:text-white">

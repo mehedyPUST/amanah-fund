@@ -396,6 +396,7 @@ export function DashboardShell() {
   } | null>(null);
   const [settingsTabRequest, setSettingsTabRequest] = useState<{
     tab: SettingsTabId;
+    focus?: 'monthly-contribution';
     key: number;
   } | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -2752,6 +2753,14 @@ export function DashboardShell() {
                       loading={overviewLoading}
                       onNavigate={(sec) => navigateToPage(sec, false)}
                       onOpenManagerDeskTab={openManagerDeskTab}
+                      onOpenMonthlyRateSettings={() => {
+                        setSettingsTabRequest({
+                          tab: 'policy',
+                          focus: 'monthly-contribution',
+                          key: Date.now(),
+                        });
+                        navigateToPage('site-settings', false);
+                      }}
                       onViewMemberProfile={handleViewMemberProfile}
                     />
                   </div>

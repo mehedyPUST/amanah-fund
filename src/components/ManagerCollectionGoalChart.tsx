@@ -20,6 +20,7 @@ import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
 import { useCoopSession } from './AppProviders.tsx';
 import type { Contribution, DashboardOverview, FundConfig } from '../types/coop.ts';
+import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import { formatBillingMonth, formatMoney } from '../utils/format.ts';
 
 interface ManagerCollectionGoalChartProps {
@@ -143,14 +144,14 @@ export function ManagerCollectionGoalChart({
     fill: darkMode ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.05)',
   };
 
+  const contributingMemberCount = Math.max(1, treasury?.contributingMembersCount || 1);
   const monthlyTarget = useMemo(() => {
     if (treasury?.thisMonthContributionTarget && treasury.thisMonthContributionTarget > 0) {
       return treasury.thisMonthContributionTarget;
     }
-    const perMember = config?.monthlyContributionAmount || 3000;
-    const memberCount = Math.max(1, treasury?.contributingMembersCount || 1);
-    return perMember * memberCount;
-  }, [treasury, config]);
+    const perMember = resolveMonthlyContributionTarget(config, treasury?.thisMonthKey);
+    return perMember * contributingMemberCount;
+  }, [treasury, config, contributingMemberCount]);
 
   const series = useMemo<MonthlyGoalPoint[]>(() => {
     const bucketMap = new Map<string, { approved: number; pending: number }>();
@@ -180,23 +181,25 @@ export function ManagerCollectionGoalChart({
 
     return sortedMonths.map((month) => {
       const b = bucketMap.get(month)!;
+      const monthTargetGoal =
+        resolveMonthlyContributionTarget(config, month) * contributingMemberCount;
       runningCollected += b.approved;
-      runningTarget += monthlyTarget;
+      runningTarget += monthTargetGoal;
       const attainmentPct =
-        monthlyTarget > 0 ? Math.round((b.approved / monthlyTarget) * 100) : 0;
+        monthTargetGoal > 0 ? Math.round((b.approved / monthTargetGoal) * 100) : 0;
 
       return {
         month,
         monthLabel: formatBillingMonth(month),
         approvedCollected: b.approved,
         pendingReview: b.pending,
-        targetGoal: monthlyTarget,
+        targetGoal: monthTargetGoal,
         cumulativeCollected: runningCollected,
         cumulativeTarget: runningTarget,
         attainmentPct,
       };
     });
-  }, [contributions, monthlyTarget, treasury?.thisMonthKey]);
+  }, [contributions, config, contributingMemberCount, treasury?.thisMonthKey]);
 
   const visibleSeries = useMemo(() => {
     if (range === '6m') return series.slice(-6);

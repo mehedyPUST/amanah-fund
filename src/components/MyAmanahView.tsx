@@ -21,6 +21,7 @@ import type {
   LoanRequest,
   PublicUser,
 } from '../types/coop.ts';
+import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import { formatBillingMonth, formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
 import { StatusText } from './StatusText.tsx';
 
@@ -238,7 +239,7 @@ export function MyAmanahView({
             {personal.dueContributionMonths > 0
               ? t('unpaidMonthsTarget', {
                   months: personal.dueContributionMonths,
-                  amount: formatMoney(overview.config.monthlyContributionAmount, ccy),
+                  amount: formatMoney(resolveMonthlyContributionTarget(overview.config), ccy),
                 })
               : t('clearedCurrentMonth')}
           </div>

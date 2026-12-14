@@ -28,6 +28,10 @@ import type {
   UserRole,
   UserStatus,
 } from '../types/coop.ts';
+import {
+  isValidYearMonth,
+  normalizeContributionScheduleEntries,
+} from '../utils/contributionSchedule.ts';
 import { createDefaultFaqs, sortFaqItems } from '../utils/faqDefaults.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
 import {
@@ -497,6 +501,22 @@ export function normalizeVaultState(state: VaultState): VaultState {
     }
     if (!state.fundConfig.maxLoanAmount || state.fundConfig.maxLoanAmount <= 0) {
       state.fundConfig.maxLoanAmount = 50000;
+    }
+    if (state.fundConfig.monthlyContributionSchedule !== undefined) {
+      const normalizedSchedule = normalizeContributionScheduleEntries(
+        state.fundConfig.monthlyContributionSchedule
+      );
+      if (normalizedSchedule.length > 0) {
+        state.fundConfig.monthlyContributionSchedule = normalizedSchedule;
+      } else {
+        delete state.fundConfig.monthlyContributionSchedule;
+      }
+    }
+    if (
+      state.fundConfig.monthlyContributionEffectiveMonth !== undefined &&
+      !isValidYearMonth(state.fundConfig.monthlyContributionEffectiveMonth)
+    ) {
+      delete state.fundConfig.monthlyContributionEffectiveMonth;
     }
     if (state.fundConfig.mobileMemberOverviewIcons !== undefined) {
       const cleanIcons = sanitizeMobileMemberOverviewIcons(

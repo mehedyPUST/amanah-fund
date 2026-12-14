@@ -286,11 +286,21 @@ export type EmailTemplateCollection = Partial<
   Record<EmailTemplateKey, Partial<EmailTemplateFormat>>
 >;
 
+export interface MonthlyContributionRateEntry {
+  effectiveFromMonth: string; // YYYY-MM (inclusive)
+  amount: number;
+  updatedAt?: string;
+  updatedBy?: string;
+  note?: string;
+}
+
 export interface FundConfig {
   id: string;
   fundName: string;
   currency: 'BDT' | 'USD' | 'MYR' | 'GBP';
   monthlyContributionAmount: number;
+  monthlyContributionEffectiveMonth?: string; // YYYY-MM of latest active/scheduled change
+  monthlyContributionSchedule?: MonthlyContributionRateEntry[];
   maxLoansPerYear: number;
   maxLoanAmount: number;
   maxInstallmentMonths: number;

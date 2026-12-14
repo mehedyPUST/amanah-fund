@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { PublicUser } from '../types/coop.ts';
+import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import {
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
@@ -94,7 +95,7 @@ export function buildMonthlyFundSummaryData(
   const collected = approvedForMonth.reduce((sum, c) => sum + c.amount, 0);
   const target =
     targetMonth >= projectStartDate.slice(0, 7)
-      ? contributingMembers.length * state.fundConfig.monthlyContributionAmount
+      ? contributingMembers.length * resolveMonthlyContributionTarget(state.fundConfig, targetMonth)
       : 0;
 
   const activeLoans = (overview.treasury.activeBorrowers || []).map((item) => ({

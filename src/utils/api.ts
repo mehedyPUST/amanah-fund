@@ -1025,6 +1025,7 @@ export const api = {
         | Partial<Record<EmailTemplateKey, Partial<EmailTemplateFormat> | null>>
         | null;
       mobileMemberOverviewIcons?: MobileMemberOverviewIconsConfig | null;
+      monthlyContributionNote?: string;
     }
   ) =>
     apiRequest<{ config: FundConfig }>('/api/admin/config', {
