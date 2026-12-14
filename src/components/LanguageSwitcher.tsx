@@ -53,7 +53,14 @@ export function LanguageSwitcher({
             : 'border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-emerald-300 dark:hover:border-emerald-700 hover:text-emerald-700 dark:hover:text-emerald-300'
         } ${className}`}
       >
-        <Languages className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+        <Languages
+          className={`w-3.5 h-3.5 shrink-0 ${
+            surface === 'inverted'
+              ? 'text-emerald-100'
+              : 'text-emerald-600 dark:text-emerald-400'
+          }`}
+          aria-hidden="true"
+        />
         <span lang={nextLocale === 'bn' ? 'bn' : 'en'}>
           {nextLocale === 'bn' ? 'বাংলা' : 'EN'}
         </span>

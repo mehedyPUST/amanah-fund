@@ -896,7 +896,7 @@ export function OverviewView({
                   if (isStaff && onOpenManagerDeskTab) {
                     onOpenManagerDeskTab('qard-hasan');
                   } else {
-                    onNavigate(isStaff ? 'manager-desk' : 'ballot');
+                    onNavigate(isStaff ? 'manager-desk' : 'quard-hasan');
                   }
                 }}
                 className="group amanah-card-sky rounded-xl border text-left p-4 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2 animate__animated animate__fadeInUp amanah-stagger-4 hover:-translate-y-0.5"

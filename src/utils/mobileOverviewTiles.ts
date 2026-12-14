@@ -324,6 +324,35 @@ const MANAGER_EXTRA_TILES: readonly MobileMemberTileId[] = [
   'member-registry',
 ];
 
+export function filterMobileTileCatalog(options?: {
+  allowManagerTiles?: boolean;
+  allowAdminTiles?: boolean;
+}): MobileMemberTileMeta[] {
+  const allowManagerTiles = Boolean(options?.allowManagerTiles);
+  const allowAdminTiles = Boolean(options?.allowAdminTiles);
+  return MOBILE_MEMBER_TILE_CATALOG.filter((item) => {
+    if (allowAdminTiles) {
+      return !item.memberOnly && (allowManagerTiles || !item.managerOnly);
+    }
+    if (item.adminOnly) return false;
+    return allowManagerTiles ? true : !item.managerOnly;
+  });
+}
+
+export function shouldShowManagerTileBadge(
+  meta: Pick<MobileMemberTileMeta, 'id' | 'managerOnly'>,
+  options?: { allowAdminTiles?: boolean }
+): boolean {
+  if (!meta.managerOnly) return false;
+  if (
+    options?.allowAdminTiles &&
+    (meta.id === 'member-registry' || meta.id === 'manager-desk')
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function sanitizeMobileMemberOverviewIcons(
   raw: unknown,
   options?: { allowManagerTiles?: boolean; allowAdminTiles?: boolean }

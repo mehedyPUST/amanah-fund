@@ -140,7 +140,7 @@ async function renderBanglaNameImage(text?: string): Promise<LoadedPdfImage | nu
       ]);
     }
 
-    const fontSpec = '600 28px "Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", system-ui, sans-serif';
+    const fontSpec = '600 28px "Anek Bangla", "Baloo Da 2", "Inter", system-ui, sans-serif';
     const measureCanvas = document.createElement('canvas');
     const measureCtx = measureCanvas.getContext('2d');
     if (!measureCtx) return null;

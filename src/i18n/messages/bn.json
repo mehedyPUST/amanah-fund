@@ -5465,6 +5465,8 @@
     "summaryCounts": "মূল সেবা {services}টি · আরও {more}টি · উপলব্ধ {hidden}টি",
     "searchPlaceholder": "সকল উপলব্ধ আইকন খুঁজুন…",
     "searchAria": "মোবাইল ওভারভিউ আইকন খুঁজুন",
+    "sectionsAria": "ড্যাশবোর্ড আইকন বিভাগসমূহ",
+    "clearSearch": "খোঁজা মুছুন",
     "noSearchMatches": "\"{query}\"-এর সাথে মিলে এমন কোনো আইকন নেই।",
     "livePreview": "লাইভ ৪-কলাম প্রিভিউ",
     "tabAvailable": "উপলব্ধ",

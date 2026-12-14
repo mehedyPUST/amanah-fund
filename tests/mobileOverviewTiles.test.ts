@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import enMessages from '../src/i18n/messages/en.json' with { type: 'json' };
+import bnMessages from '../src/i18n/messages/bn.json' with { type: 'json' };
 import {
   areMobileOverviewConfigsEqual,
   DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS,
   DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS,
+  filterMobileTileCatalog,
   MOBILE_MEMBER_TILE_CATALOG,
   resolveMemberMobileOverviewIcons,
   sanitizeMobileMemberOverviewIcons,
+  shouldShowManagerTileBadge,
 } from '../src/utils/mobileOverviewTiles.ts';
 
 describe('mobileOverviewTiles sanitization & resolution', () => {
@@ -206,5 +210,45 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
       services: ['site-settings', 'member-registry', 'manager-desk'],
       more: ['site-activity', 'voting'],
     });
+  });
+
+  it('filters catalog accurately per role and suppresses misleading Manager badge for Admin governance tiles', () => {
+    const memberIds = filterMobileTileCatalog({ allowManagerTiles: false, allowAdminTiles: false }).map(
+      (i) => i.id
+    );
+    expect(memberIds).toContain('pay-monthly-contribution');
+    expect(memberIds).not.toContain('manager-desk');
+    expect(memberIds).not.toContain('site-settings');
+
+    const adminIds = filterMobileTileCatalog({ allowManagerTiles: true, allowAdminTiles: true }).map(
+      (i) => i.id
+    );
+    expect(adminIds).toContain('site-settings');
+    expect(adminIds).toContain('manager-desk');
+    expect(adminIds).not.toContain('pay-monthly-contribution');
+    expect(adminIds).not.toContain('request-loan');
+
+    expect(
+      shouldShowManagerTileBadge({ id: 'member-registry', managerOnly: true }, { allowAdminTiles: true })
+    ).toBe(false);
+    expect(
+      shouldShowManagerTileBadge({ id: 'manager-desk', managerOnly: true }, { allowAdminTiles: true })
+    ).toBe(false);
+    expect(
+      shouldShowManagerTileBadge(
+        { id: 'manager-contributions', managerOnly: true },
+        { allowAdminTiles: true }
+      )
+    ).toBe(true);
+    expect(
+      shouldShowManagerTileBadge({ id: 'manager-desk', managerOnly: true }, { allowAdminTiles: false })
+    ).toBe(true);
+  });
+
+  it('maintains MobileIconEditor translation key parity between en and bn', () => {
+    const enKeys = Object.keys(enMessages.MobileIconEditor).sort();
+    const bnKeys = Object.keys(bnMessages.MobileIconEditor).sort();
+    expect(enKeys).toEqual(bnKeys);
+    expect(enKeys).toContain('clearSearch');
   });
 });

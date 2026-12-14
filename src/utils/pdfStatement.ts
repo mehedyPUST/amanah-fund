@@ -184,12 +184,12 @@ function printBanglaStatementViaIframe({
   <title>${escapeHtml(fundName)} - ${escapeHtml(statementTitle)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Baloo+Da+2:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     @page { size: A4 portrait; margin: 16mm; }
     * { box-sizing: border-box; }
     body {
-      font-family: "Anek Bangla", "Noto Sans Bengali", system-ui, sans-serif;
+      font-family: "Anek Bangla", "Inter", system-ui, sans-serif;
       color: #0f172a;
       margin: 0;
       padding: 0;
@@ -206,9 +206,9 @@ function printBanglaStatementViaIframe({
       margin-bottom: 12px;
       gap: 12px;
     }
-    .fund-name { font-size: 18px; font-weight: 700; color: #0f172a; margin: 0; }
+    .fund-name { font-family: "Baloo Da 2", "Anek Bangla", "Inter", system-ui, sans-serif; font-size: 18px; font-weight: 700; color: #0f172a; margin: 0; }
     .shariah-tag { font-size: 10px; font-weight: 600; color: #059669; text-align: right; }
-    .doc-title { font-size: 14px; font-weight: 700; color: #334155; margin: 0 0 12px 0; }
+    .doc-title { font-family: "Baloo Da 2", "Anek Bangla", "Inter", system-ui, sans-serif; font-size: 14px; font-weight: 700; color: #334155; margin: 0 0 12px 0; }
     .meta {
       display: grid;
       grid-template-columns: 1fr 1fr;

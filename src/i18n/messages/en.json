@@ -5465,6 +5465,8 @@
     "summaryCounts": "{services} Services · {more} More · {hidden} Available",
     "searchPlaceholder": "Search all available icons…",
     "searchAria": "Search available overview icons",
+    "sectionsAria": "Dashboard icon sections",
+    "clearSearch": "Clear search",
     "noSearchMatches": "No icons match \"{query}\".",
     "livePreview": "Live 4-Column Preview",
     "tabAvailable": "Available",

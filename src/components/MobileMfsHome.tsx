@@ -1173,7 +1173,7 @@ export function MobileMfsHome({
                 >
                   <div className="mfs-icon-grid-4 pt-1">
                     {functionalPageTiles.map((tile) => (
-                      <MfsGridTileButton key={tile.id} tile={tile} compact singleLine />
+                      <MfsGridTileButton key={tile.id} tile={tile} compact />
                     ))}
                   </div>
                 </motion.div>
@@ -1538,7 +1538,7 @@ export function MobileMfsHome({
             onClick={() => {
               setActiveSheet(null);
               if (isStaff && onOpenManagerDeskTab) onOpenManagerDeskTab('qard-hasan');
-              else onNavigate(isStaff ? 'manager-desk' : 'ballot');
+              else onNavigate(isStaff ? 'manager-desk' : 'quard-hasan');
             }}
             className="w-full min-h-[68px] p-3.5 rounded-xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 flex items-center justify-between gap-3 text-left cursor-pointer"
           >

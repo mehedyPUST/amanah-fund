@@ -21,6 +21,7 @@ import type { AuditLogEntry } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime, shortHash } from '../utils/format.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
+import { useCoopSession } from './AppProviders.tsx';
 
 type MemberAuditFilter = 'all' | 'contributions' | 'loans' | 'repayments' | 'members';
 
@@ -185,6 +186,8 @@ function classifyAction(
 }
 
 export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidgetProps) {
+  const { user } = useCoopSession();
+  const canViewAuditLogs = user?.role === 'admin' || user?.role === 'manager';
   const t = useTranslations('Admin.auditWidget');
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [chainValid, setChainValid] = useState(true);
@@ -199,6 +202,10 @@ export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidg
   tRef.current = t;
 
   const loadLogs = useCallback(async (silent = false) => {
+    if (!canViewAuditLogs) {
+      if (!silent) setLoading(false);
+      return;
+    }
     if (!silent) setLoading(true);
     setError(null);
     try {
@@ -212,9 +219,13 @@ export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidg
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [canViewAuditLogs]);
 
   useEffect(() => {
+    if (!canViewAuditLogs) {
+      setLoading(false);
+      return;
+    }
     void loadLogs(false);
 
     const scheduleSync = () => {
@@ -241,7 +252,7 @@ export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidg
       if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
       unsubscribe();
     };
-  }, [loadLogs]);
+  }, [canViewAuditLogs, loadLogs]);
 
   const memberActivityLogs = useMemo(() => {
     return logs.filter(
