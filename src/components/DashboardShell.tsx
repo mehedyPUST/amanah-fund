@@ -3161,8 +3161,9 @@ export function DashboardShell() {
                   }
                   navigateToPage(tab.target, false);
                 }}
+                aria-label={tab.badge > 0 ? `${tab.label} (${tab.badge})` : tab.label}
                 aria-current={tab.active ? 'page' : undefined}
-                className={`relative overflow-hidden min-h-[44px] h-full flex flex-col items-center justify-center gap-1 px-1.5 pt-1.5 pb-1 transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
+                className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
                   tab.active
                     ? 'text-emerald-700 dark:text-[#00ED64] [--amanah-icon-accent:#059669] dark:[--amanah-icon-accent:#00ED64]'
                     : 'text-slate-500 dark:text-[#7f93a0] hover:text-slate-700 dark:hover:text-slate-300 [--amanah-icon-accent:currentColor]'
@@ -3181,52 +3182,54 @@ export function DashboardShell() {
                     />
                   )}
                 </AnimatePresence>
-                {tab.active && (
-                  <motion.span
-                    layoutId="mobile-footer-active-line"
-                    transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-0 inset-x-0 h-[3px] rounded-t-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.4)] dark:shadow-[0_1px_8px_rgba(0,237,100,0.6)]"
-                  />
-                )}
-                <span className="relative z-10 inline-flex items-center justify-center w-6 h-6 transition-transform duration-150">
-                  <Icon
-                    strokeWidth={tab.active ? 2.15 : 1.7}
-                    className={`w-[21px] h-[21px] transition-transform duration-150 ${
-                      tab.active ? 'scale-[1.05]' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                  {tab.badge > 0 && (
-                    <span className="absolute -top-1 -right-2 flex items-center justify-center">
-                      {tab.id === 'notification' && (
-                        <span
-                          aria-hidden="true"
-                          className={`absolute inset-0 rounded-full pointer-events-none ${
-                            tab.priorityBlink
-                              ? 'bg-red-500 amanah-blink-ring-urgent'
-                              : 'bg-amber-500 amanah-blink-ring'
-                          }`}
-                        />
-                      )}
-                      <span
-                        className={`relative min-w-[16px] h-[16px] px-1 rounded-full font-mono text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-[#001E2B] shadow-xs ${
-                          tab.priorityBlink
-                            ? 'bg-red-600 dark:bg-red-500 text-white'
-                            : 'bg-amber-600 dark:bg-amber-500 text-white dark:text-slate-950'
-                        }`}
-                      >
-                        {tab.badge > 99 ? '99+' : tab.badge}
-                      </span>
-                    </span>
+                <span className="relative z-10 h-full max-w-full inline-flex flex-col items-center justify-center gap-1 pt-1.5 pb-1">
+                  {tab.active && (
+                    <motion.span
+                      layoutId="mobile-footer-active-line"
+                      transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-0 inset-x-0 h-[3px] rounded-t-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.4)] dark:shadow-[0_1px_8px_rgba(0,237,100,0.6)]"
+                    />
                   )}
-                </span>
-                <span
-                  className={`relative z-10 max-w-full truncate text-[11px] leading-tight tracking-tight whitespace-nowrap ${
-                    tab.active ? 'font-semibold' : 'font-medium'
-                  }`}
-                >
-                  {tab.label}
+                  <span className="relative inline-flex items-center justify-center w-6 h-6 transition-transform duration-150">
+                    <Icon
+                      strokeWidth={tab.active ? 2.15 : 1.7}
+                      className={`w-[21px] h-[21px] transition-transform duration-150 ${
+                        tab.active ? 'scale-[1.05]' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {tab.badge > 0 && (
+                      <span className="absolute -top-1 -right-2 flex items-center justify-center">
+                        {tab.id === 'notification' && (
+                          <span
+                            aria-hidden="true"
+                            className={`absolute inset-0 rounded-full pointer-events-none ${
+                              tab.priorityBlink
+                                ? 'bg-red-500 amanah-blink-ring-urgent'
+                                : 'bg-amber-500 amanah-blink-ring'
+                            }`}
+                          />
+                        )}
+                        <span
+                          className={`relative min-w-[16px] h-[16px] px-1 rounded-full font-mono text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-[#001E2B] shadow-xs ${
+                            tab.priorityBlink
+                              ? 'bg-red-600 dark:bg-red-500 text-white'
+                              : 'bg-amber-600 dark:bg-amber-500 text-white dark:text-slate-950'
+                          }`}
+                        >
+                          {tab.badge > 99 ? '99+' : tab.badge}
+                        </span>
+                      </span>
+                    )}
+                  </span>
+                  <span
+                    className={`max-w-full truncate text-[11px] leading-tight tracking-tight whitespace-nowrap ${
+                      tab.active ? 'font-semibold' : 'font-medium'
+                    }`}
+                  >
+                    {tab.label}
+                  </span>
                 </span>
               </button>
             );
