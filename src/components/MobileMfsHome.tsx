@@ -632,6 +632,9 @@ export function MobileMfsHome({
     'manager-cycle': makeTile('manager-cycle', tNav('managerCycle'), () =>
       onNavigate('manager-cycle')
     ),
+    committees: makeTile('committees', tNav('committees'), () =>
+      onNavigate('committees')
+    ),
     voting: makeTile('voting', tNav('voting'), () => onNavigate('ballot'), {
       badge: pendingBadgeCount('ballot'),
     }),

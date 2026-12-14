@@ -135,6 +135,19 @@ export function ManagerCycleIcon({ strokeWidth = 1.7, ...props }: TileIconProps)
   );
 }
 
+export function CommitteesIcon({ strokeWidth = 1.7, ...props }: TileIconProps) {
+  return (
+    <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>
+      <path d="M12 3.25v4.25" className="amanah-icon-accent-stroke" />
+      <rect x="8.5" y="2.75" width="7" height="4" rx="1.25" className="amanah-icon-duotone-strong" />
+      <path d="M5.5 12V9.5h13V12M12 9.5V12" />
+      <rect x="2.75" y="12.25" width="5" height="6.5" rx="1.25" className="amanah-icon-duotone" />
+      <rect x="9.5" y="12.25" width="5" height="6.5" rx="1.25" className="amanah-icon-duotone" />
+      <rect x="16.25" y="12.25" width="5" height="6.5" rx="1.25" className="amanah-icon-duotone" />
+    </svg>
+  );
+}
+
 export function VotingIcon({ strokeWidth = 1.7, ...props }: TileIconProps) {
   return (
     <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>

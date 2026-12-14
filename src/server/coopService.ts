@@ -1,10 +1,16 @@
-import type {
-  ActiveBorrowerSummary,
-  AuditLogEntry,
-  CommunityPost,
-  Contribution,
-  ContributionSensitiveDetails,
-  DashboardOverview,
+import {
+  COMMITTEE_SEAT_LIMITS,
+  type ActiveBorrowerSummary,
+  type AuditLogEntry,
+  type CommitteeEligibleMember,
+  type CommitteeKey,
+  type CommitteeMemberSeat,
+  type CommitteesOverviewPayload,
+  type CommitteeTerm,
+  type CommunityPost,
+  type Contribution,
+  type ContributionSensitiveDetails,
+  type DashboardOverview,
   DecisionPoll,
   EligibilityCheck,
   EmailNotification,
@@ -2555,8 +2561,489 @@ export function verifyDigitalAgreementByToken(
   return null;
 }
 
+export function calculateCommitteeEndDate(startDateYmd: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDateYmd)) {
+    throw new Error('Start date must use YYYY-MM-DD format.');
+  }
+  const anniversary = addUtcMonthsKeepingDay(startDateYmd, 12);
+  const endObj = new Date(anniversary.getTime() - 24 * 60 * 60 * 1000);
+  return endObj.toISOString().slice(0, 10);
+}
 
+function addUtcDaysYmd(ymd: string, days: number): string {
+  const base = Date.parse(`${ymd}T00:00:00Z`);
+  if (!Number.isFinite(base)) {
+    return new Date().toISOString().slice(0, 10);
+  }
+  return new Date(base + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
 
+function toCommitteeEligibleMember(u: StoredUser): CommitteeEligibleMember {
+  const roles = normalizeUserRoles(u.role, u.roles);
+  return {
+    id: u.id,
+    name: u.name,
+    memberCode: u.memberCode,
+    role: roles[0] || u.role,
+    roles,
+    ...(u.photoUrl ? { photoUrl: u.photoUrl } : {}),
+    joinedAt: u.joinedAt,
+  };
+}
 
+function resolveCommitteeSeats(
+  state: VaultState,
+  memberIdsRaw: unknown,
+  key: CommitteeKey,
+  nowIso: string,
+  previousSeats: CommitteeMemberSeat[] = []
+): CommitteeMemberSeat[] {
+  if (memberIdsRaw === undefined || memberIdsRaw === null) {
+    return [];
+  }
+  if (!Array.isArray(memberIdsRaw)) {
+    throw new Error(`Invalid member list provided for ${key}.`);
+  }
 
+  const limit = COMMITTEE_SEAT_LIMITS[key];
+  const cleanedIds = memberIdsRaw
+    .map((id) => (typeof id === 'string' ? id.trim() : ''))
+    .filter(Boolean);
 
+  if (cleanedIds.length > limit) {
+    throw new Error(
+      `Seat limit exceeded for ${key}: maximum ${limit} general members allowed.`
+    );
+  }
+
+  const seen = new Set<string>();
+  for (const id of cleanedIds) {
+    if (seen.has(id)) {
+      throw new Error(`Duplicate member selected in ${key} committee.`);
+    }
+    seen.add(id);
+  }
+
+  const prevAssignedAtById = new Map(previousSeats.map((s) => [s.memberId, s.assignedAt]));
+  const userById = new Map((state.users || []).map((u) => [u.id, u]));
+
+  const seats: CommitteeMemberSeat[] = [];
+  for (const memberId of cleanedIds) {
+    const user = userById.get(memberId);
+    if (!user || user.status !== 'active') {
+      throw new Error(`Selected member (${memberId}) is not an active account.`);
+    }
+    if (!userHasRole(user, 'member')) {
+      throw new Error(
+        `${user.name} must hold the General Member role to serve on a cooperative committee.`
+      );
+    }
+    const roles = normalizeUserRoles(user.role, user.roles);
+    seats.push({
+      memberId: user.id,
+      memberName: user.name,
+      memberCode: user.memberCode,
+      ...(user.photoUrl ? { photoUrl: user.photoUrl } : {}),
+      role: user.role,
+      roles,
+      assignedAt: prevAssignedAtById.get(user.id) || nowIso,
+    });
+  }
+  return seats;
+}
+
+function hydrateActiveTermSnapshots(state: VaultState, term: CommitteeTerm): CommitteeTerm {
+  const userById = new Map((state.users || []).map((u) => [u.id, u]));
+  const refreshSeat = (seat: CommitteeMemberSeat): CommitteeMemberSeat => {
+    const liveUser = userById.get(seat.memberId);
+    if (!liveUser) return seat;
+    return {
+      ...seat,
+      memberName: liveUser.name,
+      memberCode: liveUser.memberCode,
+      photoUrl: liveUser.photoUrl,
+      role: liveUser.role,
+      roles: normalizeUserRoles(liveUser.role, liveUser.roles),
+    };
+  };
+
+  return {
+    ...term,
+    shuraMembers: (term.shuraMembers || []).map(refreshSeat),
+    accountsMembers: (term.accountsMembers || []).map(refreshSeat),
+    bankHolderMembers: (term.bankHolderMembers || []).map(refreshSeat),
+  };
+}
+
+export function buildCommitteesOverview(
+  state: VaultState,
+  referenceDate = new Date()
+): CommitteesOverviewPayload {
+  const activeUsers = (state.users || [])
+    .filter((u) => u.status === 'active')
+    .sort((a, b) => a.memberCode.localeCompare(b.memberCode) || a.name.localeCompare(b.name));
+
+  const eligibleMembers = activeUsers
+    .filter((u) => userHasRole(u, 'member'))
+    .map(toCommitteeEligibleMember);
+
+  const siteAdmins = activeUsers
+    .filter((u) => userHasRole(u, 'admin'))
+    .map(toCommitteeEligibleMember);
+
+  const activeManagers = activeUsers
+    .filter((u) => userHasRole(u, 'manager'))
+    .map(toCommitteeEligibleMember);
+
+  const terms = [...(state.committeeTerms || [])].sort(
+    (a, b) =>
+      (b.termNumber || 0) - (a.termNumber || 0) ||
+      (b.startDate || '').localeCompare(a.startDate || '') ||
+      (b.createdAt || '').localeCompare(a.createdAt || '')
+  );
+
+  const rawActive = terms.find((t) => t.status === 'active') || null;
+  const activeTerm = rawActive ? hydrateActiveTermSnapshots(state, rawActive) : null;
+  const historyTerms = terms.filter((t) => t.status === 'archived');
+
+  const todayYmd = referenceDate.toISOString().slice(0, 10);
+  let isActiveTermExpired = false;
+  let daysRemaining: number | null = null;
+  if (activeTerm && /^\d{4}-\d{2}-\d{2}$/.test(activeTerm.endDate)) {
+    isActiveTermExpired = todayYmd > activeTerm.endDate;
+    const todayMs = Date.parse(`${todayYmd}T00:00:00Z`);
+    const endMs = Date.parse(`${activeTerm.endDate}T00:00:00Z`);
+    if (Number.isFinite(todayMs) && Number.isFinite(endMs)) {
+      daysRemaining = Math.ceil((endMs - todayMs) / (24 * 60 * 60 * 1000));
+    }
+  }
+
+  return {
+    activeTerm,
+    historyTerms,
+    eligibleMembers,
+    orgSummary: {
+      siteAdmins,
+      activeManagers,
+      generalMembersCount: eligibleMembers.length,
+    },
+    seatLimits: { ...COMMITTEE_SEAT_LIMITS },
+    termLengthYears: 1,
+    isActiveTermExpired,
+    daysRemaining,
+  };
+}
+
+export interface CommitteeTermMutationInput {
+  title?: string;
+  startDate?: string;
+  endDate?: string;
+  notes?: string;
+  shuraMemberIds?: string[];
+  accountsMemberIds?: string[];
+  bankHolderMemberIds?: string[];
+  archivePrevious?: boolean;
+}
+
+export function createCommitteeTermInState(
+  state: VaultState,
+  actor: PublicUser,
+  input: CommitteeTermMutationInput,
+  now = new Date()
+): CommitteeTerm {
+  state.committeeTerms = Array.isArray(state.committeeTerms) ? state.committeeTerms : [];
+  const nowIso = now.toISOString();
+  const activeTerms = state.committeeTerms.filter((t) => t.status === 'active');
+
+  if (activeTerms.length > 0 && !input.archivePrevious) {
+    throw new Error('An active committee term already exists. Archive and renew it instead.');
+  }
+
+  const startDate =
+    typeof input.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.startDate.trim())
+      ? input.startDate.trim()
+      : nowIso.slice(0, 10);
+  const endDate =
+    typeof input.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim())
+      ? input.endDate.trim()
+      : calculateCommitteeEndDate(startDate);
+
+  if (endDate < startDate) {
+    throw new Error('End date cannot be earlier than start date.');
+  }
+
+  const maxTermNumber = state.committeeTerms.reduce(
+    (max, term) => Math.max(max, Number(term.termNumber) || 0),
+    0
+  );
+  const nextTermNumber = maxTermNumber + 1;
+  const title =
+    typeof input.title === 'string' && input.title.trim()
+      ? input.title.trim().slice(0, 120)
+      : `Committee Term #${nextTermNumber} (${startDate.slice(0, 4)}–${endDate.slice(0, 4)})`;
+
+  const shuraMembers = resolveCommitteeSeats(state, input.shuraMemberIds, 'shura', nowIso);
+  const accountsMembers = resolveCommitteeSeats(state, input.accountsMemberIds, 'accounts', nowIso);
+  const bankHolderMembers = resolveCommitteeSeats(
+    state,
+    input.bankHolderMemberIds,
+    'bank_holders',
+    nowIso
+  );
+
+  if (activeTerms.length > 0 && input.archivePrevious) {
+    for (const prev of activeTerms) {
+      prev.status = 'archived';
+      prev.archivedAt = nowIso;
+      prev.archivedBy = actor.name;
+      prev.updatedAt = nowIso;
+      prev.updatedBy = actor.name;
+    }
+  }
+
+  const created: CommitteeTerm = {
+    id: `cmterm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    termNumber: nextTermNumber,
+    title,
+    startDate,
+    endDate,
+    status: 'active',
+    shuraMembers,
+    accountsMembers,
+    bankHolderMembers,
+    ...(typeof input.notes === 'string' && input.notes.trim()
+      ? { notes: input.notes.trim().slice(0, 600) }
+      : {}),
+    createdAt: nowIso,
+    createdBy: actor.name,
+    updatedAt: nowIso,
+    updatedBy: actor.name,
+  };
+
+  state.committeeTerms.unshift(created);
+  appendAuditLog(state, {
+    actor,
+    action: 'COMMITTEE_TERM_CREATED',
+    resourceType: 'committee',
+    resourceId: created.id,
+    summary: `${actor.name} formed ${created.title} (${created.startDate} to ${created.endDate}): Shura ${shuraMembers.length}/5, Accounts ${accountsMembers.length}/4, Bank Holders ${bankHolderMembers.length}/3`,
+    payload: {
+      termNumber: created.termNumber,
+      title: created.title,
+      startDate: created.startDate,
+      endDate: created.endDate,
+      shuraMemberIds: shuraMembers.map((m) => m.memberId),
+      accountsMemberIds: accountsMembers.map((m) => m.memberId),
+      bankHolderMemberIds: bankHolderMembers.map((m) => m.memberId),
+    },
+  });
+
+  return created;
+}
+
+export function updateCommitteeTermInState(
+  state: VaultState,
+  actor: PublicUser,
+  termId: string,
+  input: CommitteeTermMutationInput,
+  now = new Date()
+): CommitteeTerm {
+  state.committeeTerms = Array.isArray(state.committeeTerms) ? state.committeeTerms : [];
+  const target = state.committeeTerms.find((t) => t.id === termId);
+  if (!target) {
+    throw new Error('Committee term not found.');
+  }
+  if (target.status !== 'active') {
+    throw new Error('Archived committee history records cannot be modified.');
+  }
+
+  const nowIso = now.toISOString();
+  const nextStartDate =
+    input.startDate !== undefined
+      ? /^\d{4}-\d{2}-\d{2}$/.test(input.startDate.trim())
+        ? input.startDate.trim()
+        : (() => {
+            throw new Error('Start date must use YYYY-MM-DD format.');
+          })()
+      : target.startDate;
+  const nextEndDate =
+    input.endDate !== undefined
+      ? /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim())
+        ? input.endDate.trim()
+        : (() => {
+            throw new Error('End date must use YYYY-MM-DD format.');
+          })()
+      : target.endDate;
+
+  if (nextEndDate < nextStartDate) {
+    throw new Error('End date cannot be earlier than start date.');
+  }
+
+  if (input.shuraMemberIds !== undefined) {
+    target.shuraMembers = resolveCommitteeSeats(
+      state,
+      input.shuraMemberIds,
+      'shura',
+      nowIso,
+      target.shuraMembers
+    );
+  }
+  if (input.accountsMemberIds !== undefined) {
+    target.accountsMembers = resolveCommitteeSeats(
+      state,
+      input.accountsMemberIds,
+      'accounts',
+      nowIso,
+      target.accountsMembers
+    );
+  }
+  if (input.bankHolderMemberIds !== undefined) {
+    target.bankHolderMembers = resolveCommitteeSeats(
+      state,
+      input.bankHolderMemberIds,
+      'bank_holders',
+      nowIso,
+      target.bankHolderMembers
+    );
+  }
+  if (typeof input.title === 'string' && input.title.trim()) {
+    target.title = input.title.trim().slice(0, 120);
+  }
+  if (input.notes !== undefined) {
+    const trimmedNotes = typeof input.notes === 'string' ? input.notes.trim().slice(0, 600) : '';
+    if (trimmedNotes) {
+      target.notes = trimmedNotes;
+    } else {
+      delete target.notes;
+    }
+  }
+  target.startDate = nextStartDate;
+  target.endDate = nextEndDate;
+  target.updatedAt = nowIso;
+  target.updatedBy = actor.name;
+
+  appendAuditLog(state, {
+    actor,
+    action: 'COMMITTEE_TERM_UPDATED',
+    resourceType: 'committee',
+    resourceId: target.id,
+    summary: `${actor.name} updated ${target.title} (${target.startDate} to ${target.endDate}): Shura ${target.shuraMembers.length}/5, Accounts ${target.accountsMembers.length}/4, Bank Holders ${target.bankHolderMembers.length}/3`,
+    payload: {
+      termNumber: target.termNumber,
+      title: target.title,
+      startDate: target.startDate,
+      endDate: target.endDate,
+      shuraMemberIds: target.shuraMembers.map((m) => m.memberId),
+      accountsMemberIds: target.accountsMembers.map((m) => m.memberId),
+      bankHolderMemberIds: target.bankHolderMembers.map((m) => m.memberId),
+    },
+  });
+
+  return target;
+}
+
+export function archiveAndRenewCommitteeTermInState(
+  state: VaultState,
+  actor: PublicUser,
+  termId: string,
+  input: CommitteeTermMutationInput = {},
+  now = new Date()
+): { archivedTerm: CommitteeTerm; newTerm: CommitteeTerm } {
+  state.committeeTerms = Array.isArray(state.committeeTerms) ? state.committeeTerms : [];
+  const target = state.committeeTerms.find((t) => t.id === termId);
+  if (!target) {
+    throw new Error('Committee term not found.');
+  }
+  if (target.status !== 'active') {
+    throw new Error('Only the active committee term can be archived and renewed.');
+  }
+
+  const nowIso = now.toISOString();
+  const defaultNextStart = /^\d{4}-\d{2}-\d{2}$/.test(target.endDate)
+    ? addUtcDaysYmd(target.endDate, 1)
+    : nowIso.slice(0, 10);
+
+  const nextStartDate =
+    typeof input.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.startDate.trim())
+      ? input.startDate.trim()
+      : defaultNextStart;
+  const nextEndDate =
+    typeof input.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim())
+      ? input.endDate.trim()
+      : calculateCommitteeEndDate(nextStartDate);
+
+  if (nextEndDate < nextStartDate) {
+    throw new Error('New term end date cannot be earlier than start date.');
+  }
+
+  const maxTermNumber = state.committeeTerms.reduce(
+    (max, term) => Math.max(max, Number(term.termNumber) || 0),
+    0
+  );
+  const nextTermNumber = maxTermNumber + 1;
+  const nextTitle =
+    typeof input.title === 'string' && input.title.trim()
+      ? input.title.trim().slice(0, 120)
+      : `Committee Term #${nextTermNumber} (${nextStartDate.slice(0, 4)}–${nextEndDate.slice(0, 4)})`;
+
+  const shuraMembers = resolveCommitteeSeats(state, input.shuraMemberIds, 'shura', nowIso);
+  const accountsMembers = resolveCommitteeSeats(state, input.accountsMemberIds, 'accounts', nowIso);
+  const bankHolderMembers = resolveCommitteeSeats(
+    state,
+    input.bankHolderMemberIds,
+    'bank_holders',
+    nowIso
+  );
+
+  // Archive target and any stray active terms cleanly into history
+  for (const active of state.committeeTerms) {
+    if (active.status === 'active') {
+      active.status = 'archived';
+      active.archivedAt = nowIso;
+      active.archivedBy = actor.name;
+      active.updatedAt = nowIso;
+      active.updatedBy = actor.name;
+    }
+  }
+
+  const newTerm: CommitteeTerm = {
+    id: `cmterm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    termNumber: nextTermNumber,
+    title: nextTitle,
+    startDate: nextStartDate,
+    endDate: nextEndDate,
+    status: 'active',
+    shuraMembers,
+    accountsMembers,
+    bankHolderMembers,
+    ...(typeof input.notes === 'string' && input.notes.trim()
+      ? { notes: input.notes.trim().slice(0, 600) }
+      : {}),
+    createdAt: nowIso,
+    createdBy: actor.name,
+    updatedAt: nowIso,
+    updatedBy: actor.name,
+  };
+
+  state.committeeTerms.unshift(newTerm);
+  appendAuditLog(state, {
+    actor,
+    action: 'COMMITTEE_TERM_RENEWED',
+    resourceType: 'committee',
+    resourceId: newTerm.id,
+    summary: `${actor.name} archived ${target.title} to history and formed ${newTerm.title} (${newTerm.startDate} to ${newTerm.endDate})`,
+    payload: {
+      archivedTermId: target.id,
+      archivedTermNumber: target.termNumber,
+      newTermId: newTerm.id,
+      newTermNumber: newTerm.termNumber,
+      startDate: newTerm.startDate,
+      endDate: newTerm.endDate,
+      shuraMemberIds: shuraMembers.map((m) => m.memberId),
+      accountsMemberIds: accountsMembers.map((m) => m.memberId),
+      bankHolderMemberIds: bankHolderMembers.map((m) => m.memberId),
+    },
+  });
+
+  return { archivedTerm: target, newTerm };
+}

@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
   HandCoins,
   Home,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -46,6 +47,7 @@ import { AdminAuditLog } from './AdminAuditLog.tsx';
 import { AdminSiteSettingsView, type SettingsTabId } from './AdminSiteSettingsView.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
+import { CommitteesView } from './CommitteesView.tsx';
 import { CommunityView } from './CommunityView.tsx';
 import { ContributionsView } from './ContributionsView.tsx';
 import { MobileDashboardShellSkeleton } from './DashboardSkeletons.tsx';
@@ -135,6 +137,7 @@ const MEMBER_NAV_ITEMS: NavItemConfig[] = [
   { id: 'ballot', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'community', label: 'Community', Icon: MessagesSquare, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
+  { id: 'committees', label: 'Committees', Icon: Landmark, group: 'cooperativeShura', iconColor: 'emerald' },
   { id: 'manager-cycle', label: 'Manager Cycle', Icon: CalendarSync, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'statistics', label: 'Statistics', Icon: ChartColumn, group: 'cooperativeShura', iconColor: 'emerald' },
   { id: 'notification', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
@@ -154,6 +157,7 @@ const ADMIN_PRIMARY_ITEMS: NavItemConfig[] = [
   { id: 'ballot', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'community', label: 'Community', Icon: MessagesSquare, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
+  { id: 'committees', label: 'Committees', Icon: Landmark, group: 'cooperativeShura', iconColor: 'emerald' },
   { id: 'manager-cycle', label: 'Manager Cycle', Icon: CalendarSync, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'notification', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
   { id: 'my-profile', label: 'Profile', Icon: CircleUserRound, group: 'accountApp', iconColor: 'slate' },
@@ -176,6 +180,7 @@ const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> 
   ballot: 'amber',
   community: 'sky',
   members: 'sky',
+  committees: 'emerald',
   'manager-cycle': 'amber',
   statistics: 'emerald',
   'manager-desk': 'amber',
@@ -229,6 +234,7 @@ const SECTION_TONE_MAP: Record<DashboardSectionId, SectionAccentTone> = {
   ballot: 'amber',
   notification: 'amber',
   'manager-cycle': 'amber',
+  committees: 'emerald',
   'manager-desk': 'amber',
   'my-profile': 'emerald',
   members: 'emerald',
@@ -872,6 +878,7 @@ export function DashboardShell() {
       'notification:created': handleNotificationAlert,
       'email-queue:updated': handleSyncAll,
       'members:updated': handleSyncAll,
+      'committee:updated': () => invalidateDashboardKeys([queryKeys.members.committees()]),
       'sheet:synced': handleSyncAll,
     });
   }, [activeUserId, queryClient]);
@@ -1851,6 +1858,14 @@ export function DashboardShell() {
         iconColor: 'sky' as NavIconColor,
         active: activeSection === 'members',
         onClick: () => navigateToPage('members', true),
+      },
+      {
+        id: 'committees',
+        label: tNav('committees'),
+        Icon: Landmark,
+        iconColor: 'emerald' as NavIconColor,
+        active: activeSection === 'committees',
+        onClick: () => navigateToPage('committees', true),
       },
       {
         id: 'manager-cycle',
@@ -2846,6 +2861,17 @@ export function DashboardShell() {
                     config={overview?.config || null}
                     onViewMemberProfile={handleViewMemberProfile}
                     onOpenConfig={isAdmin ? () => navigateToPage('site-settings', false) : undefined}
+                    onRefresh={handleRefreshWithAutoSync}
+                  />
+                </section>
+              )}
+
+              {activeSection === 'committees' && (
+                <section id="committees" className="space-y-4 pb-8">
+                  <CommitteesView
+                    user={user}
+                    onViewMemberProfile={handleViewMemberProfile}
+                    onOpenManagerCycle={() => navigateToPage('manager-cycle', false)}
                     onRefresh={handleRefreshWithAutoSync}
                   />
                 </section>

@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vitest';
+import {
+  archiveAndRenewCommitteeTermInState,
+  buildCommitteesOverview,
+  calculateCommitteeEndDate,
+  createCommitteeTermInState,
+  updateCommitteeTermInState,
+} from '../src/server/coopService.ts';
+import type { StoredUser, VaultState } from '../src/server/db.ts';
+import type { PublicUser } from '../src/types/coop.ts';
+
+function makeUser(overrides: Partial<StoredUser> = {}): StoredUser {
+  return {
+    id: 'usr-1',
+    name: 'General Member One',
+    email: 'member1@example.com',
+    passwordHash: 'hash',
+    role: 'member',
+    roles: ['member'],
+    memberCode: 'AC001',
+    status: 'active',
+    joinedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function makeActor(): PublicUser {
+  return {
+    id: 'usr-admin',
+    name: 'Site Admin',
+    email: 'admin@example.com',
+    role: 'admin',
+    roles: ['admin', 'member'],
+    memberCode: 'AC000',
+    status: 'active',
+    joinedAt: '2026-01-01T00:00:00.000Z',
+    notificationPreferences: {
+      inAppAlerts: true,
+      emailBallots: true,
+      emailRepayments: true,
+      emailCommunity: true,
+      soundEnabled: false,
+    },
+  };
+}
+
+function makeVault(users: StoredUser[]): VaultState {
+  return {
+    users,
+    fundConfig: {
+      id: 'default-config',
+      fundName: 'Amanah Cooperative',
+      currency: 'BDT',
+      monthlyContributionAmount: 3000,
+      maxLoansPerYear: 3,
+      maxLoanAmount: 50000,
+      maxInstallmentMonths: 10,
+      voteThresholdNumerator: 3,
+      voteThresholdDenominator: 4,
+      maturityDate: '2036-12-31',
+      projectStartDate: '2026-01-01',
+      halalInvestmentThesis: 'Halal cooperative fund',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      updatedBy: 'System',
+    },
+    contributions: [],
+    loans: [],
+    halalProjects: [],
+    emailNotifications: [],
+    auditLogs: [],
+    communityPosts: [],
+    committeeTerms: [],
+  };
+}
+
+describe('Organizational structure & 1-year committees', () => {
+  it('computes exact 1-year committee end dates', () => {
+    expect(calculateCommitteeEndDate('2026-01-01')).toBe('2026-12-31');
+    expect(calculateCommitteeEndDate('2026-05-15')).toBe('2027-05-14');
+  });
+
+  it('enforces General Member eligibility and seat caps (Shura 5, Accounts 4, Bank Holders 3)', () => {
+    const pureAdmin = makeUser({
+      id: 'pure-admin',
+      name: 'Pure Site Admin',
+      role: 'admin',
+      roles: ['admin'],
+      memberCode: 'AC000',
+    });
+    const dualManagerMember = makeUser({
+      id: 'mgr-1',
+      name: 'Manager Member',
+      role: 'manager',
+      roles: ['manager', 'member'],
+      memberCode: 'AC001',
+    });
+    const dualAdminMember = makeUser({
+      id: 'adm-mem',
+      name: 'Admin Plus Member',
+      role: 'admin',
+      roles: ['admin', 'member'],
+      memberCode: 'AC002',
+    });
+    const generalMembers = Array.from({ length: 6 }, (_, idx) =>
+      makeUser({
+        id: `mem-${idx + 3}`,
+        name: `Member ${idx + 3}`,
+        memberCode: `AC00${idx + 3}`,
+      })
+    );
+
+    const state = makeVault([pureAdmin, dualManagerMember, dualAdminMember, ...generalMembers]);
+    const actor = makeActor();
+
+    // Pure admin without General Member role cannot sit on a committee
+    expect(() =>
+      createCommitteeTermInState(state, actor, {
+        startDate: '2026-01-01',
+        shuraMemberIds: ['pure-admin'],
+      })
+    ).toThrow(/General Member/i);
+
+    // Seat limits enforced: Shura max 5, Accounts max 4, Bank Holders max 3
+    expect(() =>
+      createCommitteeTermInState(state, actor, {
+        startDate: '2026-01-01',
+        shuraMemberIds: ['mem-3', 'mem-4', 'mem-5', 'mem-6', 'mem-7', 'mem-8'],
+      })
+    ).toThrow(/maximum 5/i);
+
+    expect(() =>
+      createCommitteeTermInState(state, actor, {
+        startDate: '2026-01-01',
+        accountsMemberIds: ['mem-3', 'mem-4', 'mem-5', 'mem-6', 'mem-7'],
+      })
+    ).toThrow(/maximum 4/i);
+
+    expect(() =>
+      createCommitteeTermInState(state, actor, {
+        startDate: '2026-01-01',
+        bankHolderMemberIds: ['mem-3', 'mem-4', 'mem-5', 'mem-6'],
+      })
+    ).toThrow(/maximum 3/i);
+
+    // Duplicate member inside same committee rejected
+    expect(() =>
+      createCommitteeTermInState(state, actor, {
+        startDate: '2026-01-01',
+        shuraMemberIds: ['mem-3', 'mem-3'],
+      })
+    ).toThrow(/Duplicate/i);
+
+    // Valid formation with 5 Shura, 4 Accounts, 3 Bank Holders (including dual-role General Members)
+    const created = createCommitteeTermInState(state, actor, {
+      title: 'Year 1 Committee',
+      startDate: '2026-01-01',
+      shuraMemberIds: ['mgr-1', 'adm-mem', 'mem-3', 'mem-4', 'mem-5'],
+      accountsMemberIds: ['mem-3', 'mem-4', 'mem-6', 'mem-7'],
+      bankHolderMemberIds: ['mem-5', 'mem-6', 'mem-8'],
+    });
+
+    expect(created.termNumber).toBe(1);
+    expect(created.endDate).toBe('2026-12-31');
+    expect(created.shuraMembers).toHaveLength(5);
+    expect(created.accountsMembers).toHaveLength(4);
+    expect(created.bankHolderMembers).toHaveLength(3);
+  });
+
+  it('archives completed 1-year committees into History when forming a new committee', () => {
+    const members = Array.from({ length: 8 }, (_, idx) =>
+      makeUser({
+        id: `m-${idx + 1}`,
+        name: `Member ${idx + 1}`,
+        memberCode: `AC00${idx + 1}`,
+      })
+    );
+    const state = makeVault(members);
+    const actor = makeActor();
+
+    const term1 = createCommitteeTermInState(
+      state,
+      actor,
+      {
+        title: 'Term #1 (2026)',
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
+        shuraMemberIds: ['m-1', 'm-2', 'm-3', 'm-4', 'm-5'],
+        accountsMemberIds: ['m-2', 'm-3', 'm-4', 'm-6'],
+        bankHolderMemberIds: ['m-1', 'm-7', 'm-8'],
+      },
+      new Date('2026-01-01T00:00:00.000Z')
+    );
+
+    // Before expiry
+    const midYearOverview = buildCommitteesOverview(state, new Date('2026-06-15T00:00:00.000Z'));
+    expect(midYearOverview.activeTerm?.id).toBe(term1.id);
+    expect(midYearOverview.historyTerms).toHaveLength(0);
+    expect(midYearOverview.isActiveTermExpired).toBe(false);
+
+    // After 1 year completes
+    const yearEndOverview = buildCommitteesOverview(state, new Date('2027-01-02T00:00:00.000Z'));
+    expect(yearEndOverview.isActiveTermExpired).toBe(true);
+
+    // Archive Term 1 and start Term 2
+    const { archivedTerm, newTerm } = archiveAndRenewCommitteeTermInState(
+      state,
+      actor,
+      term1.id,
+      {
+        shuraMemberIds: ['m-4', 'm-5', 'm-6', 'm-7', 'm-8'],
+        accountsMemberIds: ['m-1', 'm-5', 'm-7', 'm-8'],
+        bankHolderMemberIds: ['m-2', 'm-3', 'm-4'],
+      },
+      new Date('2027-01-02T00:00:00.000Z')
+    );
+
+    expect(archivedTerm.status).toBe('archived');
+    expect(archivedTerm.archivedBy).toBe(actor.name);
+    expect(newTerm.termNumber).toBe(2);
+    expect(newTerm.startDate).toBe('2027-01-01');
+    expect(newTerm.endDate).toBe('2027-12-31');
+
+    // Archived history cannot be edited
+    expect(() =>
+      updateCommitteeTermInState(state, actor, archivedTerm.id, { title: 'Tampered' })
+    ).toThrow(/Archived/i);
+
+    const postRenewal = buildCommitteesOverview(state, new Date('2027-02-01T00:00:00.000Z'));
+    expect(postRenewal.activeTerm?.id).toBe(newTerm.id);
+    expect(postRenewal.historyTerms).toHaveLength(1);
+    expect(postRenewal.historyTerms[0].id).toBe(term1.id);
+    expect(postRenewal.historyTerms[0].shuraMembers.map((m) => m.memberId)).toEqual([
+      'm-1',
+      'm-2',
+      'm-3',
+      'm-4',
+      'm-5',
+    ]);
+  });
+});

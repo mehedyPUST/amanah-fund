@@ -89,6 +89,8 @@ import {
 import {
   appendAuditLog,
   applyOverdueChecksToState,
+  archiveAndRenewCommitteeTermInState,
+  buildCommitteesOverview,
   buildDashboardOverview,
   buildGoogleSheetsBlueprint,
   buildManagerCycleSchedule,
@@ -96,8 +98,10 @@ import {
   buildMemberSummaries,
   buildMonthlySheetData,
   computeRequiredApprovals,
+  createCommitteeTermInState,
   escapeCsvCell,
   evaluateLoanEligibility,
+  updateCommitteeTermInState,
   extractGoogleSpreadsheetId,
   extractMentionedUsers,
   extractPreviousProfileValues,
@@ -6138,6 +6142,144 @@ apiRouter.get('/manager-cycle', requireAuth, async (_req: AuthenticatedRequest, 
     res.status(500).json({ error: 'Failed to build manager rotation schedule.' });
   }
 });
+
+apiRouter.get('/committees', requireAuth, async (_req: AuthenticatedRequest, res) => {
+  try {
+    const state = await loadVaultState();
+    const committees = buildCommitteesOverview(state);
+    res.json({ committees });
+  } catch (err) {
+    console.error('Committees overview error:', err);
+    res.status(500).json({ error: 'Failed to load organizational committees.' });
+  }
+});
+
+apiRouter.post(
+  '/admin/committees',
+  requireAuth,
+  requireRole(['admin']),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const body = (req.body || {}) as {
+        title?: string;
+        startDate?: string;
+        endDate?: string;
+        notes?: string;
+        shuraMemberIds?: string[];
+        accountsMemberIds?: string[];
+        bankHolderMemberIds?: string[];
+        archivePrevious?: boolean;
+      };
+      const viewer = req.authUser!;
+      let createdId = '';
+
+      const nextState = await updateVaultState((draft) => {
+        const created = createCommitteeTermInState(draft, viewer, body);
+        createdId = created.id;
+        return draft;
+      });
+
+      broadcastRealtimeEvent('committee:updated', { termId: createdId, action: 'created' });
+      broadcastRealtimeEvent('audit:updated', { action: 'COMMITTEE_TERM_CREATED' });
+      res.status(201).json({ committees: buildCommitteesOverview(nextState) });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to create committee term.';
+      const status =
+        /already exists/i.test(message)
+          ? 409
+          : /limit|duplicate|general member|format|earlier|invalid|active account/i.test(message)
+            ? 400
+            : 500;
+      res.status(status).json({ error: message });
+    }
+  }
+);
+
+apiRouter.patch(
+  '/admin/committees/:id',
+  requireAuth,
+  requireRole(['admin']),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const id = String(req.params.id || '');
+      const body = (req.body || {}) as {
+        title?: string;
+        startDate?: string;
+        endDate?: string;
+        notes?: string;
+        shuraMemberIds?: string[];
+        accountsMemberIds?: string[];
+        bankHolderMemberIds?: string[];
+      };
+      const viewer = req.authUser!;
+
+      const nextState = await updateVaultState((draft) => {
+        updateCommitteeTermInState(draft, viewer, id, body);
+        return draft;
+      });
+
+      broadcastRealtimeEvent('committee:updated', { termId: id, action: 'updated' });
+      broadcastRealtimeEvent('audit:updated', { action: 'COMMITTEE_TERM_UPDATED' });
+      res.json({ committees: buildCommitteesOverview(nextState) });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to update committee term.';
+      const status = /not found/i.test(message)
+        ? 404
+        : /archived|limit|duplicate|general member|format|earlier|invalid|active account/i.test(
+              message
+            )
+          ? 400
+          : 500;
+      res.status(status).json({ error: message });
+    }
+  }
+);
+
+apiRouter.post(
+  '/admin/committees/:id/renew',
+  requireAuth,
+  requireRole(['admin']),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const id = String(req.params.id || '');
+      const body = (req.body || {}) as {
+        title?: string;
+        startDate?: string;
+        endDate?: string;
+        notes?: string;
+        shuraMemberIds?: string[];
+        accountsMemberIds?: string[];
+        bankHolderMemberIds?: string[];
+      };
+      const viewer = req.authUser!;
+      let newTermId = '';
+
+      const nextState = await updateVaultState((draft) => {
+        const result = archiveAndRenewCommitteeTermInState(draft, viewer, id, body);
+        newTermId = result.newTerm.id;
+        return draft;
+      });
+
+      broadcastRealtimeEvent('committee:updated', {
+        archivedTermId: id,
+        newTermId,
+        action: 'renewed',
+      });
+      broadcastRealtimeEvent('audit:updated', { action: 'COMMITTEE_TERM_RENEWED' });
+      res.status(201).json({ committees: buildCommitteesOverview(nextState) });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to renew 1-year committee.';
+      const status = /not found/i.test(message)
+        ? 404
+        : /active|limit|duplicate|general member|format|earlier|invalid|active account/i.test(
+              message
+            )
+          ? 400
+          : 500;
+      res.status(status).json({ error: message });
+    }
+  }
+);
 
 apiRouter.get(
   '/admin/registrations/pending',

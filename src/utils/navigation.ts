@@ -43,6 +43,8 @@ export function getDashboardSectionLabel(
       return nav.balanceSheet || nav.monthlySheet;
     case 'manager-cycle':
       return nav.managerCycle;
+    case 'committees':
+      return nav.committees;
     case 'my-profile':
       return nav.profile;
     case 'member-profile':

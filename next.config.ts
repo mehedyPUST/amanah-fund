@@ -5,6 +5,7 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: [
+    '*.asia-east1.run.app',
     '*.asia-northeast1.run.app',
     '*.run.app',
     'localhost',

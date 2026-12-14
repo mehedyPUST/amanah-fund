@@ -2,13 +2,6 @@ import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import express from 'express';
 import next from 'next';
-import { initDatabase } from './src/server/db.ts';
-import { processDueEmailQueue } from './src/server/emailQueueService.ts';
-import {
-  apiRouter,
-  runMonthlyPdfSummaryJobIfDue,
-  syncOverdueInstallments,
-} from './src/server/routes.ts';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -20,38 +13,55 @@ async function startServer() {
   const nextApp = next({ dev, hostname: '0.0.0.0', port });
   const handle = nextApp.getRequestHandler();
 
-  await nextApp.prepare();
-  await initDatabase();
-  void syncOverdueInstallments().catch((err) => {
-    console.warn('[Scheduler] Initial overdue installment scan failed:', err);
-  });
-  void runMonthlyPdfSummaryJobIfDue().catch((err) => {
-    console.warn('[Scheduler] Initial monthly PDF email check failed:', err);
-  });
+  let readyError: Error | null = null;
+  let isReady = false;
+  let mountedApiRouter: express.Router | null = null;
 
-  const overdueTimer = setInterval(() => {
-    syncOverdueInstallments().catch((err) => {
-      console.warn('[Scheduler] Periodic overdue scan error:', err);
-    });
-    runMonthlyPdfSummaryJobIfDue().catch((err) => {
-      console.warn('[Scheduler] Periodic monthly PDF email error:', err);
-    });
-  }, 15 * 60 * 1000);
-  overdueTimer.unref();
+  const readyPromise = Promise.all([
+    nextApp.prepare(),
+    import('./src/server/db.ts').then(({ initDatabase }) => initDatabase()),
+    import('./src/server/routes.ts'),
+    import('./src/server/emailQueueService.ts'),
+  ])
+    .then(([, , routesMod, emailMod]) => {
+      mountedApiRouter = routesMod.apiRouter;
+      isReady = true;
 
-  const initialEmailRetryTimer = setTimeout(() => {
-    processDueEmailQueue().catch((err) => {
-      console.warn('[EmailQueue] Startup retry sweep error:', err);
-    });
-  }, 15 * 1000);
-  initialEmailRetryTimer.unref();
+      void routesMod.syncOverdueInstallments().catch((err) => {
+        console.warn('[Scheduler] Initial overdue installment scan failed:', err);
+      });
+      void routesMod.runMonthlyPdfSummaryJobIfDue().catch((err) => {
+        console.warn('[Scheduler] Initial monthly PDF email check failed:', err);
+      });
 
-  const emailQueueTimer = setInterval(() => {
-    processDueEmailQueue().catch((err) => {
-      console.warn('[EmailQueue] Periodic retry sweep error:', err);
+      const overdueTimer = setInterval(() => {
+        routesMod.syncOverdueInstallments().catch((err) => {
+          console.warn('[Scheduler] Periodic overdue scan error:', err);
+        });
+        routesMod.runMonthlyPdfSummaryJobIfDue().catch((err) => {
+          console.warn('[Scheduler] Periodic monthly PDF email error:', err);
+        });
+      }, 15 * 60 * 1000);
+      overdueTimer.unref();
+
+      const initialEmailRetryTimer = setTimeout(() => {
+        emailMod.processDueEmailQueue().catch((err) => {
+          console.warn('[EmailQueue] Startup retry sweep error:', err);
+        });
+      }, 15 * 1000);
+      initialEmailRetryTimer.unref();
+
+      const emailQueueTimer = setInterval(() => {
+        emailMod.processDueEmailQueue().catch((err) => {
+          console.warn('[EmailQueue] Periodic retry sweep error:', err);
+        });
+      }, 60 * 1000);
+      emailQueueTimer.unref();
+    })
+    .catch((err) => {
+      readyError = err instanceof Error ? err : new Error(String(err));
+      console.error('Failed to initialize server dependencies:', readyError);
     });
-  }, 60 * 1000);
-  emailQueueTimer.unref();
 
   const app = express();
   app.set('trust proxy', 1);
@@ -64,8 +74,26 @@ async function startServer() {
     nextFn();
   });
 
+  app.get('/api/health', (_req, res) => {
+    if (readyError) {
+      return res.status(500).json({ ok: false, status: 'error' });
+    }
+    return res.status(200).json({ ok: true, status: isReady ? 'ready' : 'warming' });
+  });
+
   // Mount Express API routes (JSON + Cookies + SSE) before Next.js request handler
-  app.use('/api', express.json({ limit: '16mb' }), cookieParser(), apiRouter);
+  app.use(
+    '/api',
+    express.json({ limit: '16mb' }),
+    cookieParser(),
+    async (req, res, nextFn) => {
+      await readyPromise;
+      if (readyError || !mountedApiRouter) {
+        return res.status(503).json({ error: 'Server is still initializing. Please retry shortly.' });
+      }
+      return mountedApiRouter(req, res, nextFn);
+    }
+  );
 
   app.use(
     (
@@ -97,7 +125,11 @@ async function startServer() {
   });
 
   // Delegate all Next.js App Router pages, assets, and RSC requests to Next.js
-  app.all(/.*/, (req, res) => {
+  app.all(/.*/, async (req, res) => {
+    await readyPromise;
+    if (readyError) {
+      return res.status(503).send('Server initialization failed. Please check server logs.');
+    }
     return handle(req, res);
   });
 

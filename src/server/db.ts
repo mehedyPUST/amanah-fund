@@ -4,6 +4,7 @@ import path from 'node:path';
 import { MongoClient, type Db } from 'mongodb';
 import type {
   AuditLogEntry,
+  CommitteeTerm,
   CommunityPost,
   Contribution,
   CoopMeeting,
@@ -113,6 +114,7 @@ export interface VaultState {
   usedActivationOtps?: UsedActivationOtpRecord[];
   revokedTokens?: RevokedTokenRecord[];
   fcmTokens?: FcmDeviceTokenRecord[];
+  committeeTerms?: CommitteeTerm[];
 }
 
 const VAULT_DIR = process.env.VERCEL
@@ -358,6 +360,7 @@ export function createEmptyVaultState(): VaultState {
     usedActivationOtps: [],
     revokedTokens: [],
     fcmTokens: [],
+    committeeTerms: [],
   };
 }
 
@@ -419,6 +422,7 @@ export function normalizeVaultState(state: VaultState): VaultState {
     ? state.usedActivationOtps
     : [];
   state.fcmTokens = Array.isArray(state.fcmTokens) ? state.fcmTokens : [];
+  state.committeeTerms = Array.isArray(state.committeeTerms) ? state.committeeTerms : [];
   const nowMs = Date.now();
   state.revokedTokens = Array.isArray(state.revokedTokens)
     ? state.revokedTokens.filter((entry) => {
@@ -737,6 +741,8 @@ export async function initDatabase(): Promise<StorageEngine> {
             db.collection('fcmTokens').createIndex({ id: 1 }, { unique: true }),
             db.collection('fcmTokens').createIndex({ userId: 1 }),
             db.collection('fcmTokens').createIndex({ token: 1 }),
+            db.collection('committeeTerms').createIndex({ id: 1 }, { unique: true }),
+            db.collection('committeeTerms').createIndex({ status: 1, termNumber: -1 }),
           ]);
 
           // Upgrade untouched system-seeded FAQs from prior schema versions so both English and Bangla
@@ -828,6 +834,7 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     preApprovedPhones,
     usedActivationOtps,
     fcmTokens,
+    committeeTerms,
   ] = await Promise.all([
     mongoDb.collection<StoredUser>('users').find({}, { projection: { _id: 0 } }).toArray(),
     mongoDb.collection<FundConfig>('fundConfig').findOne({ id: 'default-config' }, { projection: { _id: 0 } }),
@@ -847,6 +854,7 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     mongoDb.collection<PreApprovedPhoneRecord>('preApprovedPhones').find({}, { projection: { _id: 0 } }).sort({ addedAt: -1 }).toArray(),
     mongoDb.collection<UsedActivationOtpRecord>('usedActivationOtps').find({}, { projection: { _id: 0 } }).toArray(),
     mongoDb.collection<FcmDeviceTokenRecord>('fcmTokens').find({}, { projection: { _id: 0 } }).toArray(),
+    mongoDb.collection<CommitteeTerm>('committeeTerms').find({}, { projection: { _id: 0 } }).sort({ termNumber: -1, createdAt: -1 }).toArray(),
   ]);
 
   return normalizeVaultState({
@@ -868,6 +876,7 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     preApprovedPhones,
     usedActivationOtps,
     fcmTokens,
+    committeeTerms,
   });
 }
 
@@ -1208,6 +1217,12 @@ export async function updateVaultState(
           'fcmTokens',
           current.fcmTokens || [],
           next.fcmTokens || []
+        ),
+        syncCollectionById(
+          mongoDb,
+          'committeeTerms',
+          current.committeeTerms || [],
+          next.committeeTerms || []
         ),
       ]);
       hydrateReadCachesFromState(next);

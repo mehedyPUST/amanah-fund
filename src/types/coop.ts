@@ -18,6 +18,7 @@ export type DashboardSectionId =
   | 'site-settings'
   | 'member-profile'
   | 'manager-cycle'
+  | 'committees'
   | 'members'
   | 'balance-sheet';
 
@@ -48,6 +49,7 @@ export type MobileMemberTileId =
   | 'transaction-history'
   | 'statistics'
   | 'manager-cycle'
+  | 'committees'
   | 'voting'
   | 'charter'
   | 'how-it-works'
@@ -829,7 +831,8 @@ export interface AuditLogEntry {
     | 'report'
     | 'notification'
     | 'workspace_sync'
-    | 'community';
+    | 'community'
+    | 'committee';
   resourceId: string;
   summary: string;
   encryptedPayload: EncryptedEnvelope;
@@ -1310,4 +1313,68 @@ export interface MonthlySheetData {
   rows: MonthlySheetMemberRow[];
 }
 
+export type CommitteeKey = 'shura' | 'accounts' | 'bank_holders';
+
+export const COMMITTEE_SEAT_LIMITS: Record<CommitteeKey, number> = {
+  shura: 5,
+  accounts: 4,
+  bank_holders: 3,
+};
+
+export interface CommitteeMemberSeat {
+  memberId: string;
+  memberName: string;
+  memberCode: string;
+  photoUrl?: string;
+  role: UserRole;
+  roles?: UserRole[];
+  assignedAt: string;
+  note?: string;
+}
+
+export interface CommitteeTerm {
+  id: string;
+  termNumber: number;
+  title: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  status: 'active' | 'archived';
+  shuraMembers: CommitteeMemberSeat[];
+  accountsMembers: CommitteeMemberSeat[];
+  bankHolderMembers: CommitteeMemberSeat[];
+  notes?: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string;
+  updatedBy?: string;
+  archivedAt?: string;
+  archivedBy?: string;
+}
+
+export interface CommitteeEligibleMember {
+  id: string;
+  name: string;
+  memberCode: string;
+  role: UserRole;
+  roles: UserRole[];
+  photoUrl?: string;
+  joinedAt: string;
+}
+
+export interface OrgStructureSummary {
+  siteAdmins: CommitteeEligibleMember[];
+  activeManagers: CommitteeEligibleMember[];
+  generalMembersCount: number;
+}
+
+export interface CommitteesOverviewPayload {
+  activeTerm: CommitteeTerm | null;
+  historyTerms: CommitteeTerm[];
+  eligibleMembers: CommitteeEligibleMember[];
+  orgSummary: OrgStructureSummary;
+  seatLimits: Record<CommitteeKey, number>;
+  termLengthYears: number;
+  isActiveTermExpired: boolean;
+  daysRemaining: number | null;
+}
 

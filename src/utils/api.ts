@@ -5,6 +5,7 @@ import type {
   AiRewriteTone,
   AiSpamCheckResult,
   AuditLogEntry,
+  CommitteesOverviewPayload,
   CommunityCategory,
   CommunityPost,
   CommunityPostLink,
@@ -835,6 +836,60 @@ export const api = {
       `/api/members/${encodeURIComponent(memberId)}/profile`
     ),
   getManagerCycle: () => apiRequest<{ schedule: ManagerCycleSchedule }>('/api/manager-cycle'),
+  getCommittees: () =>
+    apiRequest<{ committees: CommitteesOverviewPayload }>('/api/committees'),
+  createCommitteeTerm: (payload: {
+    title?: string;
+    startDate?: string;
+    endDate?: string;
+    notes?: string;
+    shuraMemberIds?: string[];
+    accountsMemberIds?: string[];
+    bankHolderMemberIds?: string[];
+    archivePrevious?: boolean;
+  }) =>
+    apiRequest<{ committees: CommitteesOverviewPayload }>('/api/admin/committees', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateCommitteeTerm: (
+    id: string,
+    payload: {
+      title?: string;
+      startDate?: string;
+      endDate?: string;
+      notes?: string;
+      shuraMemberIds?: string[];
+      accountsMemberIds?: string[];
+      bankHolderMemberIds?: string[];
+    }
+  ) =>
+    apiRequest<{ committees: CommitteesOverviewPayload }>(
+      `/api/admin/committees/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    ),
+  renewCommitteeTerm: (
+    id: string,
+    payload?: {
+      title?: string;
+      startDate?: string;
+      endDate?: string;
+      notes?: string;
+      shuraMemberIds?: string[];
+      accountsMemberIds?: string[];
+      bankHolderMemberIds?: string[];
+    }
+  ) =>
+    apiRequest<{ committees: CommitteesOverviewPayload }>(
+      `/api/admin/committees/${encodeURIComponent(id)}/renew`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      }
+    ),
   getPendingRegistrations: () =>
     apiRequest<{ registrations: MemberSummary[]; suggestedNextMemberCode?: string }>(
       '/api/admin/registrations/pending'
