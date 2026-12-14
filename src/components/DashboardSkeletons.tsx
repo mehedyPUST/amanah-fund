@@ -160,17 +160,20 @@ export function MobileDashboardShellSkeleton() {
       </main>
 
       {/* Sticky Mobile Footer Nav Skeleton */}
-      <nav className="shrink-0 bg-white/95 dark:bg-slate-900/94 backdrop-blur-xl border-t border-slate-200/85 dark:border-slate-800/85 pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-4 h-[60px] items-stretch">
+      <nav className="shrink-0 bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-xl border-t border-slate-200/85 dark:border-[#163948] pb-[env(safe-area-inset-bottom)]">
+        <div className="grid grid-cols-4 h-[60px] items-stretch px-1">
           {[0, 1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="relative flex flex-col items-center justify-center gap-1 px-1"
+              className="relative flex flex-col items-center justify-center gap-1 px-1.5 pt-1 pb-0.5"
             >
               {idx === 0 && (
-                <span className="pointer-events-none absolute top-0 left-4 right-4 h-[2.5px] bg-gradient-to-r from-emerald-600/40 via-teal-500/40 to-emerald-500/40 dark:from-emerald-400/45 dark:via-teal-400/45 dark:to-emerald-400/45" />
+                <>
+                  <span className="pointer-events-none absolute inset-x-1 top-0 bottom-1 rounded-b-xl bg-gradient-to-b from-emerald-500/12 via-emerald-500/6 to-transparent dark:from-[#00ED64]/14 dark:via-[#00ED64]/6 dark:to-transparent" />
+                  <span className="pointer-events-none absolute top-0 inset-x-2 h-[3px] rounded-b-full bg-gradient-to-r from-emerald-600/45 via-teal-500/45 to-emerald-500/45 dark:from-[#00ED64]/50 dark:via-emerald-400/50 dark:to-teal-400/50" />
+                </>
               )}
-              <Skeleton width={22} height={22} borderRadius={6} />
+              <Skeleton width={20} height={20} borderRadius={6} />
               <Skeleton width={46} height={9} />
             </div>
           ))}
