@@ -28,7 +28,17 @@ export function PublicScrollViewport({ children }: { children: ReactNode }) {
     onRefresh: handlePublicRefresh,
   });
 
+  const isRegistrationPage =
+    pathname === '/signup-and-agreement' ||
+    pathname === '/signup' ||
+    pathname.startsWith('/signup-and-agreement/') ||
+    pathname.startsWith('/signup/');
+
   const updateBackToTopVisibility = useCallback(() => {
+    if (isRegistrationPage) {
+      setShowBackToTop(false);
+      return;
+    }
     const el = scrollRef.current;
     if (!el) return;
     const heroEl = document.getElementById('overview');
@@ -40,7 +50,7 @@ export function PublicScrollViewport({ children }: { children: ReactNode }) {
       return;
     }
     setShowBackToTop(el.scrollTop > 380);
-  }, []);
+  }, [isRegistrationPage]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -85,6 +95,7 @@ export function PublicScrollViewport({ children }: { children: ReactNode }) {
     <div className="relative min-w-0 min-h-0 w-full flex-1 flex flex-col overflow-hidden">
       <div
         ref={scrollRef}
+        data-public-scroll-container="true"
         className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scrollbar-subtle pr-0.5 sm:pr-1.5 py-1 sm:py-1.5"
       >
         <PullToRefreshIndicator {...pullToRefresh} />
@@ -97,7 +108,7 @@ export function PublicScrollViewport({ children }: { children: ReactNode }) {
       </div>
 
       <AnimatePresence>
-        {showBackToTop && (
+        {!isRegistrationPage && showBackToTop && (
           <motion.button
             type="button"
             onClick={scrollToTop}
