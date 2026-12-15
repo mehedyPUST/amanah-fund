@@ -283,6 +283,23 @@ export type EmailTemplateCollection = Partial<
   Record<EmailTemplateKey, Partial<EmailTemplateFormat>>
 >;
 
+export type ContributionRateReviewDecision = 'kept' | 'changed';
+
+export interface ContributionRateReviewRecord {
+  id: string;
+  cycleMonth: string; // YYYY-MM checkpoint (every N months from project start)
+  periodStartMonth: string; // YYYY-MM
+  periodEndMonth: string; // YYYY-MM
+  decision: ContributionRateReviewDecision;
+  previousAmount: number;
+  newAmount: number;
+  effectiveFromMonth: string; // YYYY-MM
+  reviewedAt: string; // ISO timestamp
+  reviewedById: string;
+  reviewedByName: string;
+  note?: string;
+}
+
 export interface MonthlyContributionRateEntry {
   effectiveFromMonth: string; // YYYY-MM (inclusive)
   amount: number;
@@ -298,6 +315,11 @@ export interface FundConfig {
   monthlyContributionAmount: number;
   monthlyContributionEffectiveMonth?: string; // YYYY-MM of latest active/scheduled change
   monthlyContributionSchedule?: MonthlyContributionRateEntry[];
+  contributionReviewIntervalMonths?: number; // Default 6 months
+  contributionRateReviews?: ContributionRateReviewRecord[];
+  lastContributionRateReviewAt?: string;
+  lastContributionRateReviewMonth?: string;
+  lastContributionRateReviewOutcome?: ContributionRateReviewDecision;
   maxLoanAmount: number;
   maxInstallmentMonths: number;
   guarantorThresholdAmount?: number;

@@ -7,6 +7,8 @@ import { buildMonthlyFundSummaryData } from '../src/server/pdfSummaryService.ts'
 import type { Contribution } from '../src/types/coop.ts';
 import {
   applyMonthlyContributionRateChange,
+  computeContributionRateReviewStatus,
+  normalizeContributionRateReviews,
   resolveMonthlyContributionTarget,
 } from '../src/utils/contributionSchedule.ts';
 
@@ -337,4 +339,136 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     expect(clearedRow.overallContributionDueMonths).toBe(0);
     expect(clearedRow.overallQardDueMonths).toBe(0);
   });
+
+  it('tracks 6-month contribution rate reviews whether kept unchanged or updated non-retroactively', () => {
+    const state = createSixMonthFixture();
+    // Before projectStartDate (2027-01-01): upcoming -> first review Jun 2027
+    const futureConfig = {
+      ...state.fundConfig,
+      projectStartDate: '2027-01-01',
+    };
+    const preStart = computeContributionRateReviewStatus(
+      futureConfig,
+      new Date('2026-12-15T10:00:00.000Z')
+    );
+    expect(preStart.status).toBe('upcoming');
+    expect(preStart.isDue).toBe(false);
+    expect(preStart.nextReviewMonth).toBe('2027-06');
+
+    // Month 5 (May 2026) when start is Jan 2026: upcoming Jun 2026
+    const mayStatus = computeContributionRateReviewStatus(
+      state.fundConfig,
+      new Date('2026-05-15T10:00:00.000Z')
+    );
+    expect(mayStatus.status).toBe('upcoming');
+    expect(mayStatus.isDue).toBe(false);
+    expect(mayStatus.activeCycleMonth).toBe('2026-06');
+    expect(mayStatus.nextReviewMonth).toBe('2026-06');
+
+    // Month 6 (June 2026): review becomes due
+    const juneDue = computeContributionRateReviewStatus(
+      state.fundConfig,
+      new Date('2026-06-15T10:00:00.000Z')
+    );
+    expect(juneDue.status).toBe('due');
+    expect(juneDue.isDue).toBe(true);
+    expect(juneDue.periodStartMonth).toBe('2026-01');
+    expect(juneDue.periodEndMonth).toBe('2026-06');
+
+    // Outcome A: 6-month review decides to KEEP current rate unchanged (3000)
+    state.fundConfig.contributionRateReviews = [
+      {
+        id: 'rev-2026-06',
+        cycleMonth: '2026-06',
+        periodStartMonth: '2026-01',
+        periodEndMonth: '2026-06',
+        decision: 'kept',
+        previousAmount: 3000,
+        newAmount: 3000,
+        effectiveFromMonth: '2026-06',
+        reviewedAt: '2026-06-18T12:00:00.000Z',
+        reviewedById: 'admin-1',
+        reviewedByName: 'System Admin',
+        note: 'June policy review: rate kept unchanged.',
+      },
+    ];
+    state.fundConfig.lastContributionRateReviewMonth = '2026-06';
+    state.fundConfig.lastContributionRateReviewOutcome = 'kept';
+
+    const juneAfterKept = computeContributionRateReviewStatus(
+      state.fundConfig,
+      new Date('2026-06-20T10:00:00.000Z')
+    );
+    expect(juneAfterKept.status).toBe('reviewed');
+    expect(juneAfterKept.isDue).toBe(false);
+    expect(juneAfterKept.nextReviewMonth).toBe('2026-12');
+    expect(juneAfterKept.currentCycleReview?.decision).toBe('kept');
+    expect(resolveMonthlyContributionTarget(state.fundConfig, '2026-07')).toBe(3000);
+
+    // Month 12 (Dec 2026): second 6-month review becomes due
+    const decDue = computeContributionRateReviewStatus(
+      state.fundConfig,
+      new Date('2026-12-15T10:00:00.000Z')
+    );
+    expect(decDue.status).toBe('due');
+    expect(decDue.isDue).toBe(true);
+    expect(decDue.activeCycleMonth).toBe('2026-12');
+    expect(decDue.periodStartMonth).toBe('2026-07');
+    expect(decDue.periodEndMonth).toBe('2026-12');
+
+    // Outcome B: Dec 2026 review updates rate from 3000 to 4000 starting Jan 2027 (non-retroactive)
+    const applied = applyMonthlyContributionRateChange(state.fundConfig, {
+      amount: 4000,
+      effectiveFromMonth: '2027-01',
+      actorName: 'System Admin',
+      referenceDate: new Date('2026-12-18T10:00:00.000Z'),
+    });
+    state.fundConfig.monthlyContributionSchedule = applied.schedule;
+    state.fundConfig.monthlyContributionAmount = applied.activeAmount;
+    state.fundConfig.contributionRateReviews.push({
+      id: 'rev-2026-12',
+      cycleMonth: '2026-12',
+      periodStartMonth: '2026-07',
+      periodEndMonth: '2026-12',
+      decision: 'changed',
+      previousAmount: 3000,
+      newAmount: 4000,
+      effectiveFromMonth: '2027-01',
+      reviewedAt: '2026-12-18T12:00:00.000Z',
+      reviewedById: 'admin-1',
+      reviewedByName: 'System Admin',
+    });
+    state.fundConfig.lastContributionRateReviewMonth = '2026-12';
+    state.fundConfig.lastContributionRateReviewOutcome = 'changed';
+
+    const decAfterChanged = computeContributionRateReviewStatus(
+      state.fundConfig,
+      new Date('2026-12-20T10:00:00.000Z')
+    );
+    expect(decAfterChanged.status).toBe('reviewed');
+    expect(decAfterChanged.isDue).toBe(false);
+    expect(decAfterChanged.nextReviewMonth).toBe('2027-06');
+    expect(resolveMonthlyContributionTarget(state.fundConfig, '2026-12')).toBe(3000);
+    expect(resolveMonthlyContributionTarget(state.fundConfig, '2027-01')).toBe(4000);
+
+    // Sanitizing invalid review records preserves only valid ones
+    const cleaned = normalizeContributionRateReviews([
+      ...state.fundConfig.contributionRateReviews,
+      {
+        id: 'bad',
+        cycleMonth: 'invalid',
+        periodStartMonth: '2026-01',
+        periodEndMonth: '2026-06',
+        decision: 'kept',
+        previousAmount: -10,
+        newAmount: 0,
+        effectiveFromMonth: '2026-06',
+        reviewedAt: '2026-06-01T00:00:00.000Z',
+        reviewedById: 'x',
+        reviewedByName: 'Bad',
+      },
+    ]);
+    expect(cleaned).toHaveLength(2);
+  });
 });
+

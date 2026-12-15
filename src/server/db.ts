@@ -30,6 +30,7 @@ import type {
 } from '../types/coop.ts';
 import {
   isValidYearMonth,
+  normalizeContributionRateReviews,
   normalizeContributionScheduleEntries,
 } from '../utils/contributionSchedule.ts';
 import { sortFaqItems } from '../utils/faqDefaults.ts';
@@ -495,6 +496,37 @@ export function normalizeVaultState(state: VaultState): VaultState {
       !isValidYearMonth(state.fundConfig.monthlyContributionEffectiveMonth)
     ) {
       delete state.fundConfig.monthlyContributionEffectiveMonth;
+    }
+    if (state.fundConfig.contributionReviewIntervalMonths !== undefined) {
+      const interval = Number(state.fundConfig.contributionReviewIntervalMonths);
+      if (Number.isInteger(interval) && interval >= 1 && interval <= 24) {
+        state.fundConfig.contributionReviewIntervalMonths = interval;
+      } else {
+        delete state.fundConfig.contributionReviewIntervalMonths;
+      }
+    }
+    if (state.fundConfig.contributionRateReviews !== undefined) {
+      const normalizedReviews = normalizeContributionRateReviews(
+        state.fundConfig.contributionRateReviews
+      );
+      if (normalizedReviews.length > 0) {
+        state.fundConfig.contributionRateReviews = normalizedReviews;
+      } else {
+        delete state.fundConfig.contributionRateReviews;
+      }
+    }
+    if (
+      state.fundConfig.lastContributionRateReviewMonth !== undefined &&
+      !isValidYearMonth(state.fundConfig.lastContributionRateReviewMonth)
+    ) {
+      delete state.fundConfig.lastContributionRateReviewMonth;
+    }
+    if (
+      state.fundConfig.lastContributionRateReviewOutcome !== undefined &&
+      state.fundConfig.lastContributionRateReviewOutcome !== 'kept' &&
+      state.fundConfig.lastContributionRateReviewOutcome !== 'changed'
+    ) {
+      delete state.fundConfig.lastContributionRateReviewOutcome;
     }
     if (state.fundConfig.mobileMemberOverviewIcons !== undefined) {
       const cleanIcons = sanitizeMobileMemberOverviewIcons(

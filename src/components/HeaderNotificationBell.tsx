@@ -55,6 +55,7 @@ interface HeaderNotificationBellProps {
   onNavigate: (tab: DashboardSectionId) => void;
   onOpenManagerDeskTab?: (tab: ManagerDeskTab) => void;
   onOpenContributionMonth: (billingMonth: string) => void;
+  onOpenMonthlyRateSettings?: () => void;
   onMarkRead: (notificationId: string) => Promise<void>;
   onOpenChange?: (open: boolean) => void;
 }
@@ -111,6 +112,7 @@ export function HeaderNotificationBell({
   onNavigate,
   onOpenManagerDeskTab,
   onOpenContributionMonth,
+  onOpenMonthlyRateSettings,
   onMarkRead,
   onOpenChange,
 }: HeaderNotificationBellProps) {
@@ -280,6 +282,12 @@ export function HeaderNotificationBell({
       onOpenManagerDeskTab(alert.managerDeskTab);
     } else if (alert.targetTab === 'monthly-contribution' && alert.billingMonth) {
       onOpenContributionMonth(alert.billingMonth);
+    } else if (
+      alert.targetTab === 'site-settings' &&
+      alert.settingsFocus === 'monthly-contribution' &&
+      onOpenMonthlyRateSettings
+    ) {
+      onOpenMonthlyRateSettings();
     } else {
       onNavigate(alert.targetTab);
     }

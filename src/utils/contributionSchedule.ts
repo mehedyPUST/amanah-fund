@@ -1,5 +1,6 @@
 import type {
   Contribution,
+  ContributionRateReviewRecord,
   FundConfig,
   MonthlyContributionRateEntry,
   PublicUser,
@@ -29,6 +30,13 @@ export function shiftYearMonth(ym: string, deltaMonths: number): string {
   const [y, m] = ym.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1 + deltaMonths, 1));
   return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+export function monthsBetweenYearMonths(fromYm: string, toYm: string): number {
+  if (!isValidYearMonth(fromYm) || !isValidYearMonth(toYm)) return 0;
+  const [y1, m1] = fromYm.split('-').map(Number);
+  const [y2, m2] = toYm.split('-').map(Number);
+  return (y2 - y1) * 12 + (m2 - m1);
 }
 
 /**
@@ -470,4 +478,201 @@ export function computeAnnualContributionGoalSummary({
     paceDelta,
   };
 }
+
+export const DEFAULT_CONTRIBUTION_REVIEW_INTERVAL_MONTHS = 6;
+
+export function resolveContributionReviewIntervalMonths(
+  config?: Pick<FundConfig, 'contributionReviewIntervalMonths'> | null
+): number {
+  const raw = Number(config?.contributionReviewIntervalMonths);
+  if (Number.isInteger(raw) && raw >= 1 && raw <= 24) {
+    return raw;
+  }
+  return DEFAULT_CONTRIBUTION_REVIEW_INTERVAL_MONTHS;
+}
+
+/**
+ * Sanitizes, deduplicates by cycleMonth (keeping the latest reviewedAt),
+ * and sorts contribution rate review records chronologically ascending.
+ */
+export function normalizeContributionRateReviews(
+  reviews: ContributionRateReviewRecord[] | undefined | null
+): ContributionRateReviewRecord[] {
+  if (!Array.isArray(reviews) || reviews.length === 0) return [];
+  const byCycle = new Map<string, ContributionRateReviewRecord>();
+  for (const raw of reviews) {
+    if (!raw || typeof raw !== 'object') continue;
+    if (!isValidYearMonth(raw.cycleMonth)) continue;
+    const decision = raw.decision === 'changed' ? 'changed' : raw.decision === 'kept' ? 'kept' : null;
+    if (!decision) continue;
+    const prevAmt = round2(Number(raw.previousAmount));
+    const nextAmt = round2(Number(raw.newAmount));
+    if (!Number.isFinite(prevAmt) || prevAmt <= 0 || !Number.isFinite(nextAmt) || nextAmt <= 0) {
+      continue;
+    }
+    const cycleMonth = raw.cycleMonth.trim();
+    const periodStartMonth = isValidYearMonth(raw.periodStartMonth)
+      ? raw.periodStartMonth.trim()
+      : shiftYearMonth(cycleMonth, -(DEFAULT_CONTRIBUTION_REVIEW_INTERVAL_MONTHS - 1));
+    const periodEndMonth = isValidYearMonth(raw.periodEndMonth)
+      ? raw.periodEndMonth.trim()
+      : cycleMonth;
+    const effectiveFromMonth = isValidYearMonth(raw.effectiveFromMonth)
+      ? raw.effectiveFromMonth.trim()
+      : cycleMonth;
+    const reviewedAt =
+      typeof raw.reviewedAt === 'string' && !Number.isNaN(Date.parse(raw.reviewedAt))
+        ? raw.reviewedAt.trim()
+        : new Date(0).toISOString();
+    const candidate: ContributionRateReviewRecord = {
+      id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `rate-rev-${cycleMonth}`,
+      cycleMonth,
+      periodStartMonth,
+      periodEndMonth,
+      decision,
+      previousAmount: prevAmt,
+      newAmount: decision === 'kept' ? prevAmt : nextAmt,
+      effectiveFromMonth,
+      reviewedAt,
+      reviewedById: typeof raw.reviewedById === 'string' ? raw.reviewedById.trim() : '',
+      reviewedByName:
+        typeof raw.reviewedByName === 'string' && raw.reviewedByName.trim()
+          ? raw.reviewedByName.trim()
+          : 'Admin',
+      ...(typeof raw.note === 'string' && raw.note.trim()
+        ? { note: raw.note.trim().slice(0, 500) }
+        : {}),
+    };
+    const existing = byCycle.get(cycleMonth);
+    if (!existing || candidate.reviewedAt >= existing.reviewedAt) {
+      byCycle.set(cycleMonth, candidate);
+    }
+  }
+  return Array.from(byCycle.values()).sort((a, b) => a.cycleMonth.localeCompare(b.cycleMonth));
+}
+
+export interface ContributionRateReviewStatus {
+  intervalMonths: number;
+  projectStartYm: string;
+  currentMonthYm: string;
+  currentMonthlyRate: number;
+  status: 'upcoming' | 'due' | 'reviewed';
+  isDue: boolean;
+  activeCycleMonth: string;
+  periodStartMonth: string;
+  periodEndMonth: string;
+  nextReviewMonth: string;
+  currentCycleReview: ContributionRateReviewRecord | null;
+  lastReview: ContributionRateReviewRecord | null;
+  reviews: ContributionRateReviewRecord[];
+}
+
+/**
+ * Computes whether the periodic (default every 6 months) monthly contribution rate review
+ * is upcoming, currently due, or completed (either kept unchanged or updated) for the active checkpoint.
+ *
+ * Cycle checkpoints start at `projectStartYm + (intervalMonths - 1)` and repeat every `intervalMonths`:
+ * e.g. Jan 2026 start -> Jun 2026 (2026-06), Dec 2026 (2026-12), Jun 2027 (2027-06), ...
+ */
+export function computeContributionRateReviewStatus(
+  config?: FundConfig | null,
+  referenceDate: Date = new Date()
+): ContributionRateReviewStatus {
+  const intervalMonths = resolveContributionReviewIntervalMonths(config);
+  const projectStartYm = resolveProjectStartMonth(config);
+  const currentMonthYm = getDhakaCurrentYearMonth(referenceDate).monthKey;
+  const currentMonthlyRate = resolveMonthlyContributionTarget(config, currentMonthYm, referenceDate);
+  const reviews = normalizeContributionRateReviews(config?.contributionRateReviews);
+  const reviewsNewestFirst = reviews.slice().sort((a, b) => b.cycleMonth.localeCompare(a.cycleMonth));
+  const lastReview = reviewsNewestFirst[0] ?? null;
+
+  const firstReviewMonth = shiftYearMonth(projectStartYm, intervalMonths - 1);
+  const diffFromStart = monthsBetweenYearMonths(projectStartYm, currentMonthYm);
+  const reachedCyclesMinusOne =
+    currentMonthYm < projectStartYm
+      ? -1
+      : Math.floor((diffFromStart + 1) / intervalMonths) - 1;
+
+  if (reachedCyclesMinusOne < 0) {
+    const preCycleReview =
+      reviews.find((r) => r.cycleMonth === firstReviewMonth) ??
+      (isValidYearMonth(config?.lastContributionRateReviewMonth) &&
+      config!.lastContributionRateReviewMonth! >= firstReviewMonth
+        ? lastReview
+        : null);
+    const hasCompletedFirst = Boolean(
+      reviews.some((r) => r.cycleMonth >= firstReviewMonth) ||
+        (isValidYearMonth(config?.lastContributionRateReviewMonth) &&
+          config!.lastContributionRateReviewMonth! >= firstReviewMonth)
+    );
+    return {
+      intervalMonths,
+      projectStartYm,
+      currentMonthYm,
+      currentMonthlyRate,
+      status: hasCompletedFirst ? 'reviewed' : 'upcoming',
+      isDue: false,
+      activeCycleMonth: firstReviewMonth,
+      periodStartMonth: projectStartYm,
+      periodEndMonth: firstReviewMonth,
+      nextReviewMonth: hasCompletedFirst
+        ? shiftYearMonth(firstReviewMonth, intervalMonths)
+        : firstReviewMonth,
+      currentCycleReview: preCycleReview,
+      lastReview,
+      reviews: reviewsNewestFirst,
+    };
+  }
+
+  const activeCycleMonth = shiftYearMonth(
+    projectStartYm,
+    reachedCyclesMinusOne * intervalMonths + (intervalMonths - 1)
+  );
+  const periodStartMonth = shiftYearMonth(activeCycleMonth, -(intervalMonths - 1));
+  const periodEndMonth = activeCycleMonth;
+
+  const exactReview = reviews.find((r) => r.cycleMonth === activeCycleMonth) ?? null;
+  const reviewedAtOrAfterCycle =
+    Boolean(exactReview) ||
+    reviews.some((r) => r.cycleMonth >= activeCycleMonth) ||
+    Boolean(
+      isValidYearMonth(config?.lastContributionRateReviewMonth) &&
+        config!.lastContributionRateReviewMonth! >= activeCycleMonth
+    );
+
+  if (reviewedAtOrAfterCycle) {
+    return {
+      intervalMonths,
+      projectStartYm,
+      currentMonthYm,
+      currentMonthlyRate,
+      status: 'reviewed',
+      isDue: false,
+      activeCycleMonth,
+      periodStartMonth,
+      periodEndMonth,
+      nextReviewMonth: shiftYearMonth(activeCycleMonth, intervalMonths),
+      currentCycleReview: exactReview ?? lastReview,
+      lastReview,
+      reviews: reviewsNewestFirst,
+    };
+  }
+
+  return {
+    intervalMonths,
+    projectStartYm,
+    currentMonthYm,
+    currentMonthlyRate,
+    status: 'due',
+    isDue: true,
+    activeCycleMonth,
+    periodStartMonth,
+    periodEndMonth,
+    nextReviewMonth: activeCycleMonth,
+    currentCycleReview: null,
+    lastReview,
+    reviews: reviewsNewestFirst,
+  };
+}
+
 

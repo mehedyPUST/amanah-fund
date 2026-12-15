@@ -214,4 +214,62 @@ describe('Notification bell alerts & unread count alignment', () => {
 
     expect(alerts.some((a) => a.id.startsWith('due-contrib-'))).toBe(false);
   });
+
+  it('emits an admin bell alert when a 6-month contribution rate review is due and clears after review', () => {
+    const admin = createMember({
+      id: 'adm-review',
+      role: 'admin',
+      email: 'admin@example.com',
+      joinedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const state = createMinimalVault(admin, []);
+    state.fundConfig.projectStartDate = '2026-01-01';
+    const decNow = new Date('2026-12-15T10:00:00.000Z');
+
+    const overviewDue = buildDashboardOverview(state, admin, decNow);
+    const alertsDue = buildBellAlerts({
+      user: admin,
+      userUnread: [],
+      overview: overviewDue,
+      contributions: [],
+      loans: [],
+      tNotif: mockTranslate,
+      now: decNow,
+    });
+    const reviewAlert = alertsDue.find((a) => a.id === 'admin-contrib-review-2026-12');
+    expect(reviewAlert).toBeDefined();
+    expect(reviewAlert?.targetTab).toBe('site-settings');
+    expect(reviewAlert?.settingsFocus).toBe('monthly-contribution');
+
+    // Recording a "kept" review clears the due alert
+    state.fundConfig.contributionRateReviews = [
+      {
+        id: 'rev-dec',
+        cycleMonth: '2026-12',
+        periodStartMonth: '2026-07',
+        periodEndMonth: '2026-12',
+        decision: 'kept',
+        previousAmount: 5000,
+        newAmount: 5000,
+        effectiveFromMonth: '2026-12',
+        reviewedAt: '2026-12-15T11:00:00.000Z',
+        reviewedById: admin.id,
+        reviewedByName: admin.name,
+      },
+    ];
+    state.fundConfig.lastContributionRateReviewMonth = '2026-12';
+    state.fundConfig.lastContributionRateReviewOutcome = 'kept';
+
+    const overviewReviewed = buildDashboardOverview(state, admin, decNow);
+    const alertsAfter = buildBellAlerts({
+      user: admin,
+      userUnread: [],
+      overview: overviewReviewed,
+      contributions: [],
+      loans: [],
+      tNotif: mockTranslate,
+      now: decNow,
+    });
+    expect(alertsAfter.some((a) => a.id.startsWith('admin-contrib-review-'))).toBe(false);
+  });
 });

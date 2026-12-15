@@ -2157,6 +2157,14 @@ export function DashboardShell() {
                 setPreselectedBillingMonth(month);
                 navigateToPage('monthly-contribution', false, true, true);
               }}
+              onOpenMonthlyRateSettings={() => {
+                setSettingsTabRequest({
+                  tab: 'policy',
+                  focus: 'monthly-contribution',
+                  key: Date.now(),
+                });
+                navigateToPage('site-settings', false);
+              }}
               onMarkRead={handleDismissLoanDecisionAlert}
               onOpenChange={(open) => {
                 setNotificationModalOpen(open);

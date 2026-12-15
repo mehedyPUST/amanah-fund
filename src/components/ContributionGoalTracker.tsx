@@ -22,7 +22,10 @@ import {
   round2,
   shortHash,
 } from '../utils/format.ts';
-import { computeAnnualContributionGoalSummary } from '../utils/contributionSchedule.ts';
+import {
+  computeAnnualContributionGoalSummary,
+  computeContributionRateReviewStatus,
+} from '../utils/contributionSchedule.ts';
 import { isContributionOnOrAfterProjectStart } from '../utils/projectDates.ts';
 import { StatusText } from './StatusText.tsx';
 
@@ -118,6 +121,11 @@ export function ContributionGoalTracker({
     isCurrentMonthBeforeStart,
     activeMonthsCount,
   } = trackerData;
+
+  const rateReviewStatus = useMemo(
+    () => computeContributionRateReviewStatus(config),
+    [config]
+  );
 
   const currentMonthSummary = useMemo(() => {
     const entries = contributions
@@ -346,6 +354,34 @@ export function ContributionGoalTracker({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <span>
+          {rateReviewStatus.isDue
+            ? t('rateReviewBannerDue', {
+                months: rateReviewStatus.intervalMonths,
+                cycle: formatBillingMonth(rateReviewStatus.activeCycleMonth),
+              })
+            : t('rateReviewBannerNext', {
+                months: rateReviewStatus.intervalMonths,
+                nextMonth: formatBillingMonth(rateReviewStatus.nextReviewMonth),
+              })}
+        </span>
+        {rateReviewStatus.lastReview && (
+          <span className="font-mono tabular-nums">
+            {rateReviewStatus.lastReview.decision === 'changed'
+              ? t('rateReviewBannerLastChanged', {
+                  cycle: formatBillingMonth(rateReviewStatus.lastReview.cycleMonth),
+                  from: formatMoney(rateReviewStatus.lastReview.previousAmount, ccy),
+                  to: formatMoney(rateReviewStatus.lastReview.newAmount, ccy),
+                  effective: formatBillingMonth(rateReviewStatus.lastReview.effectiveFromMonth),
+                })
+              : t('rateReviewBannerLastKept', {
+                  cycle: formatBillingMonth(rateReviewStatus.lastReview.cycleMonth),
+                  amount: formatMoney(rateReviewStatus.lastReview.previousAmount, ccy),
+                })}
+          </span>
+        )}
+      </div>
 
       {/* 4-Column Annual Goal Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">

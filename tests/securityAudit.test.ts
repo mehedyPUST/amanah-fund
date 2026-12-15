@@ -613,5 +613,87 @@ describe('Security Hardening Regression Suite', () => {
     expect(toSafeHref('mailto:invalid email\r\nBcc:evil', { allowMailtoTel: true })).toBeUndefined();
     expect(toSafeHref('tel:+880 1711 000000', { allowMailtoTel: true })).toBe('tel:+8801711000000');
     expect(toSafeHref('javascript:alert(1)', { allowMailtoTel: true })).toBeUndefined();
+
+    // 5. 6-Month Contribution Rate Review endpoint enforces Admin role, validation, and non-retroactive updates
+    const memberReviewRes = await fetch(`${baseUrl}/api/admin/contribution-review`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-amanah-session': memberToken,
+      },
+      body: JSON.stringify({ decision: 'kept', cycleMonth: '2026-06' }),
+    });
+    expect(memberReviewRes.status).toBe(403);
+
+    const sameRateChangeRes = await fetch(`${baseUrl}/api/admin/contribution-review`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-amanah-session': adminToken,
+      },
+      body: JSON.stringify({
+        decision: 'changed',
+        cycleMonth: '2026-06',
+        newAmount: 2000,
+        effectiveFromMonth: '2026-07',
+      }),
+    });
+    expect(sameRateChangeRes.status).toBe(400);
+
+    const keepReviewRes = await fetch(`${baseUrl}/api/admin/contribution-review`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-amanah-session': adminToken,
+      },
+      body: JSON.stringify({
+        decision: 'kept',
+        cycleMonth: '2026-06',
+        note: 'June policy review kept rate at 2000.',
+        notifyMembers: false,
+      }),
+    });
+    expect(keepReviewRes.status).toBe(200);
+    const keepBody = (await keepReviewRes.json()) as {
+      config: FundConfig;
+      review: { decision: string; previousAmount: number; newAmount: number };
+    };
+    expect(keepBody.review.decision).toBe('kept');
+    expect(keepBody.review.previousAmount).toBe(2000);
+    expect(keepBody.review.newAmount).toBe(2000);
+    expect(keepBody.config.monthlyContributionAmount).toBe(2000);
+    expect(keepBody.config.lastContributionRateReviewOutcome).toBe('kept');
+
+    const changeReviewRes = await fetch(`${baseUrl}/api/admin/contribution-review`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-amanah-session': adminToken,
+      },
+      body: JSON.stringify({
+        decision: 'changed',
+        cycleMonth: '2026-12',
+        newAmount: 3500,
+        effectiveFromMonth: '2027-01',
+        note: 'December policy review adjusted rate for 2027.',
+        notifyMembers: true,
+      }),
+    });
+    expect(changeReviewRes.status).toBe(200);
+    const changeBody = (await changeReviewRes.json()) as {
+      config: FundConfig;
+      review: { decision: string; previousAmount: number; newAmount: number; effectiveFromMonth: string };
+    };
+    expect(changeBody.review.decision).toBe('changed');
+    expect(changeBody.review.newAmount).toBe(3500);
+    expect(changeBody.review.effectiveFromMonth).toBe('2027-01');
+    expect(changeBody.config.contributionRateReviews).toHaveLength(2);
+    expect(changeBody.config.monthlyContributionSchedule?.some((s) => s.amount === 3500 && s.effectiveFromMonth === '2027-01')).toBe(true);
+    expect(
+      mockState.auditLogs.some((log) => log.action === 'CONTRIBUTION_RATE_REVIEWED')
+    ).toBe(true);
+    expect(
+      mockState.emailNotifications.some((n) => n.type === 'cooperative_notice' && n.recipientUserId === member.id)
+    ).toBe(true);
   });
 });

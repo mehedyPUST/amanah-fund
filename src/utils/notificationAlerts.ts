@@ -7,7 +7,10 @@ import type {
   LoanRequest,
   PublicUser,
 } from '../types/coop.ts';
-import { resolveMonthlyContributionTarget } from './contributionSchedule.ts';
+import {
+  computeContributionRateReviewStatus,
+  resolveMonthlyContributionTarget,
+} from './contributionSchedule.ts';
 import { formatBillingMonth, formatDateTime, formatMoney, getDhakaCurrentYearMonth } from './format.ts';
 import { computeEffectiveMemberStartMonth, resolveProjectStartMonth } from './projectDates.ts';
 
@@ -38,6 +41,7 @@ export interface BellAlertItem {
   targetTab: DashboardSectionId;
   managerDeskTab?: ManagerDeskTab;
   billingMonth?: string;
+  settingsFocus?: 'monthly-contribution';
 }
 
 export function isMeetingOrNoticeBoardNotification(
@@ -556,6 +560,29 @@ export function buildBellAlerts({
       targetTab: 'manager-desk',
       managerDeskTab: 'contributions',
     });
+  }
+
+  if (user.role === 'admin' && overview?.config) {
+    const rateReviewStatus = computeContributionRateReviewStatus(overview.config, now);
+    if (rateReviewStatus.isDue) {
+      list.push({
+        id: `admin-contrib-review-${rateReviewStatus.activeCycleMonth}`,
+        group: 'governance',
+        tone: 'amber',
+        iconKey: 'contribution',
+        categoryLabel: tNotif('bell.categoryContribution'),
+        title: tNotif('bell.contribReviewDueTitle'),
+        detail: tNotif('bell.contribReviewDueDetail', {
+          month: formatBillingMonth(rateReviewStatus.activeCycleMonth),
+          amount: formatMoney(rateReviewStatus.currentMonthlyRate, ccy),
+        }),
+        timestampLabel: tNotif('bell.contribReviewWindow', {
+          months: rateReviewStatus.intervalMonths,
+        }),
+        targetTab: 'site-settings',
+        settingsFocus: 'monthly-contribution',
+      });
+    }
   }
 
   return list;

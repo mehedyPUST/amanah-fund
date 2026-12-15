@@ -15,6 +15,8 @@ import type {
   CommunityPost,
   CommunityReactionType,
   Contribution,
+  ContributionRateReviewDecision,
+  ContributionRateReviewRecord,
   CoopMeeting,
   CoopNotice,
   DecisionPoll,
@@ -51,9 +53,13 @@ import type {
 import { formatBdAddress } from '../utils/bdLocations.ts';
 import {
   applyMonthlyContributionRateChange,
+  computeContributionRateReviewStatus,
   isValidYearMonth,
+  normalizeContributionRateReviews,
   normalizeContributionScheduleEntries,
+  resolveContributionReviewIntervalMonths,
   resolveMonthlyContributionTarget,
+  shiftYearMonth,
 } from '../utils/contributionSchedule.ts';
 import {
   buildContentDispositionHeader,
@@ -61,6 +67,7 @@ import {
 } from '../utils/fileNames.ts';
 import {
   computeInstallmentDueDate,
+  formatBillingMonth,
   getDhakaCurrentYearMonth,
   getDhakaTodayYmd,
   round2,
@@ -8549,6 +8556,15 @@ apiRouter.patch(
           }
         }
       }
+      if (body.contributionReviewIntervalMonths !== undefined) {
+        const interval = Number(body.contributionReviewIntervalMonths);
+        if (!Number.isInteger(interval) || interval < 1 || interval > 24) {
+          res.status(400).json({
+            error: 'Contribution review interval must be an integer between 1 and 24 months.',
+          });
+          return;
+        }
+      }
       if (
         body.maxLoanAmount !== undefined &&
         (!Number.isFinite(maxLoanAmount) || maxLoanAmount <= 0)
@@ -8763,6 +8779,17 @@ apiRouter.patch(
             };
             cfg.monthlyContributionAmount = resolvedActive;
           }
+        }
+        if (body.contributionReviewIntervalMonths !== undefined) {
+          const nextInterval = Number(body.contributionReviewIntervalMonths);
+          const prevInterval = resolveContributionReviewIntervalMonths(cfg);
+          if (nextInterval !== prevInterval) {
+            changes.contributionReviewIntervalMonths = {
+              from: prevInterval,
+              to: nextInterval,
+            };
+          }
+          cfg.contributionReviewIntervalMonths = nextInterval;
         }
         if (body.maxLoanAmount !== undefined && maxLoanAmount !== cfg.maxLoanAmount) {
           changes.maxLoanAmount = { from: cfg.maxLoanAmount, to: maxLoanAmount };
@@ -9014,6 +9041,213 @@ apiRouter.patch(
     } catch (err) {
       console.error('Update config error:', err);
       res.status(500).json({ error: 'Failed to update fund configuration.' });
+    }
+  }
+);
+
+apiRouter.post(
+  '/admin/contribution-review',
+  requireAuth,
+  requireRole(['admin']),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      if (!(await assertStepUpTotp(req, res))) return;
+      const viewer = req.authUser!;
+      const body = (req.body || {}) as {
+        decision?: unknown;
+        cycleMonth?: unknown;
+        newAmount?: unknown;
+        effectiveFromMonth?: unknown;
+        note?: unknown;
+        notifyMembers?: unknown;
+      };
+
+      const rawDecision = String(body.decision || '').trim();
+      if (rawDecision !== 'kept' && rawDecision !== 'changed') {
+        res.status(400).json({ error: 'Decision must be either "kept" or "changed".' });
+        return;
+      }
+      const decision: ContributionRateReviewDecision = rawDecision;
+
+      if (body.cycleMonth !== undefined && body.cycleMonth !== '' && !isValidYearMonth(body.cycleMonth)) {
+        res.status(400).json({ error: 'Review cycle month must use YYYY-MM format.' });
+        return;
+      }
+      if (
+        body.effectiveFromMonth !== undefined &&
+        body.effectiveFromMonth !== '' &&
+        !isValidYearMonth(body.effectiveFromMonth)
+      ) {
+        res.status(400).json({ error: 'Effective month must use YYYY-MM format.' });
+        return;
+      }
+
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const currentMonthYm = getDhakaCurrentYearMonth(now).monthKey;
+      const cleanNote =
+        typeof body.note === 'string' && body.note.trim() ? body.note.trim().slice(0, 500) : undefined;
+      const notifyMembers = Boolean(body.notifyMembers);
+
+      const currentCfg = await loadFundConfigOnly();
+      const reviewStatus = computeContributionRateReviewStatus(currentCfg, now);
+      const cycleMonth = isValidYearMonth(body.cycleMonth)
+        ? body.cycleMonth.trim()
+        : reviewStatus.activeCycleMonth;
+      const effectiveFromMonth = isValidYearMonth(body.effectiveFromMonth)
+        ? body.effectiveFromMonth.trim()
+        : currentMonthYm;
+
+      const previousAmount = resolveMonthlyContributionTarget(currentCfg, currentMonthYm, now);
+      let validatedNewAmount = previousAmount;
+
+      if (decision === 'changed') {
+        const parsedAmount = round2(Number(body.newAmount));
+        if (!Number.isFinite(parsedAmount) || parsedAmount < 100 || parsedAmount > 10_000_000) {
+          res.status(400).json({
+            error: 'New monthly contribution amount must be between 100 and 10,000,000.',
+          });
+          return;
+        }
+        const baselineAtEffective = resolveMonthlyContributionTarget(
+          currentCfg,
+          effectiveFromMonth,
+          now
+        );
+        if (parsedAmount === baselineAtEffective) {
+          res.status(400).json({
+            error:
+              'New rate matches the existing rate for that month. Choose "Keep Unchanged" or enter a different amount.',
+          });
+          return;
+        }
+        validatedNewAmount = parsedAmount;
+      }
+
+      let recordedReview: ContributionRateReviewRecord | null = null;
+
+      const nextState = await updateVaultState((draft) => {
+        const cfg = draft.fundConfig;
+        const intervalMonths = resolveContributionReviewIntervalMonths(cfg);
+        const periodStartMonth = shiftYearMonth(cycleMonth, -(intervalMonths - 1));
+        const periodEndMonth = cycleMonth;
+        const prevRateForMonth = resolveMonthlyContributionTarget(cfg, currentMonthYm, now);
+
+        if (decision === 'changed') {
+          const projectStartYm = (cfg.projectStartDate || DEFAULT_PROJECT_START_DATE).slice(0, 7);
+          const earliestContribYm = draft.contributions
+            .map((c) => c.billingMonth)
+            .filter((ym) => isValidYearMonth(ym) && ym >= projectStartYm)
+            .sort((a, b) => a.localeCompare(b))[0];
+          const applied = applyMonthlyContributionRateChange(cfg, {
+            amount: validatedNewAmount,
+            effectiveFromMonth,
+            actorName: viewer.name,
+            earliestAnchorMonth: earliestContribYm,
+            referenceDate: now,
+            note: cleanNote || `${intervalMonths}-month contribution rate review`,
+          });
+          cfg.monthlyContributionSchedule = applied.schedule;
+          cfg.monthlyContributionEffectiveMonth = applied.effectiveFromMonth;
+          cfg.monthlyContributionAmount = applied.activeAmount;
+        }
+
+        const reviewEntry: ContributionRateReviewRecord = {
+          id: `rate-rev-${cycleMonth}-${Date.now()}`,
+          cycleMonth,
+          periodStartMonth,
+          periodEndMonth,
+          decision,
+          previousAmount: prevRateForMonth,
+          newAmount: decision === 'kept' ? prevRateForMonth : validatedNewAmount,
+          effectiveFromMonth: decision === 'kept' ? cycleMonth : effectiveFromMonth,
+          reviewedAt: nowIso,
+          reviewedById: viewer.id,
+          reviewedByName: viewer.name,
+          ...(cleanNote ? { note: cleanNote } : {}),
+        };
+
+        const existingReviews = normalizeContributionRateReviews(cfg.contributionRateReviews).filter(
+          (r) => r.cycleMonth !== cycleMonth
+        );
+        cfg.contributionRateReviews = normalizeContributionRateReviews([
+          ...existingReviews,
+          reviewEntry,
+        ]);
+        cfg.lastContributionRateReviewAt = nowIso;
+        cfg.lastContributionRateReviewMonth = cycleMonth;
+        cfg.lastContributionRateReviewOutcome = decision;
+        cfg.updatedAt = nowIso;
+        cfg.updatedBy = viewer.name;
+        recordedReview = reviewEntry;
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'CONTRIBUTION_RATE_REVIEWED',
+          resourceType: 'config',
+          resourceId: cfg.id,
+          summary:
+            decision === 'kept'
+              ? `${viewer.name} completed ${intervalMonths}-month contribution review (${cycleMonth}): kept monthly rate unchanged at ${prevRateForMonth} ${cfg.currency}`
+              : `${viewer.name} completed ${intervalMonths}-month contribution review (${cycleMonth}): updated monthly rate from ${prevRateForMonth} to ${validatedNewAmount} ${cfg.currency} effective ${effectiveFromMonth}`,
+          payload: {
+            review: reviewEntry,
+            intervalMonths,
+            notifyMembers,
+          },
+        });
+
+        if (notifyMembers) {
+          const cycleLabel = formatBillingMonth(cycleMonth);
+          const effLabel = formatBillingMonth(effectiveFromMonth);
+          const subject =
+            decision === 'kept'
+              ? `${intervalMonths}-Month Contribution Review (${cycleLabel}): Rate Unchanged`
+              : `${intervalMonths}-Month Contribution Review (${cycleLabel}): Rate Updated from ${effLabel}`;
+          const body =
+            decision === 'kept'
+              ? `Assalamu Alaikum, following the ${intervalMonths}-month contribution review for ${cycleLabel}, the monthly contribution rate remains unchanged at ${prevRateForMonth} ${cfg.currency}.${cleanNote ? ` Note: ${cleanNote}` : ''}`
+              : `Assalamu Alaikum, following the ${intervalMonths}-month contribution review for ${cycleLabel}, the monthly contribution target has been updated from ${prevRateForMonth} to ${validatedNewAmount} ${cfg.currency} starting ${effLabel}. Months before ${effLabel} remain unchanged at their prior rate.${cleanNote ? ` Note: ${cleanNote}` : ''}`;
+
+          draft.users
+            .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))
+            .forEach((member) => {
+              queueEmailNotification(draft, {
+                type: 'cooperative_notice',
+                recipientEmail: member.email,
+                recipientName: member.name,
+                recipientUserId: member.id,
+                subject,
+                body,
+                relatedId: reviewEntry.id,
+              });
+            });
+        }
+
+        return draft;
+      });
+
+      broadcastRealtimeEvent('config:updated', {
+        monthlyContributionAmount: nextState.fundConfig.monthlyContributionAmount,
+        lastContributionRateReviewMonth: cycleMonth,
+        lastContributionRateReviewOutcome: decision,
+      });
+      broadcastRealtimeEvent('audit:updated', {
+        action: 'CONTRIBUTION_RATE_REVIEWED',
+        resourceType: 'config',
+        resourceId: nextState.fundConfig.id,
+      });
+      if (notifyMembers) {
+        broadcastRealtimeEvent('notification:created', { type: 'cooperative_notice' });
+      }
+
+      res.json({
+        config: nextState.fundConfig,
+        review: recordedReview,
+      });
+    } catch (err) {
+      console.error('Contribution rate review error:', err);
+      res.status(500).json({ error: 'Failed to record monthly contribution review.' });
     }
   }
 );

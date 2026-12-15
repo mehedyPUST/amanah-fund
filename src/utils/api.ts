@@ -12,6 +12,8 @@ import type {
   CommunityReactionType,
   ConstitutionDocumentInfo,
   Contribution,
+  ContributionRateReviewDecision,
+  ContributionRateReviewRecord,
   CoopMeeting,
   CoopNotice,
   DashboardOverview,
@@ -1040,6 +1042,21 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+  recordContributionRateReview: (payload: {
+    decision: ContributionRateReviewDecision;
+    cycleMonth?: string;
+    newAmount?: number;
+    effectiveFromMonth?: string;
+    note?: string;
+    notifyMembers?: boolean;
+  }) =>
+    apiRequest<{ config: FundConfig; review: ContributionRateReviewRecord }>(
+      '/api/admin/contribution-review',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
   getAdminSystemStatus: () =>
     apiRequest<AdminSystemStatus>('/api/admin/system-status'),
   sendTestTemplateEmail: (payload: {

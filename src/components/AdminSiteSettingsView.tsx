@@ -50,8 +50,10 @@ import type {
 import { api } from '../utils/api.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import {
+  computeContributionRateReviewStatus,
   isValidYearMonth,
   normalizeContributionScheduleEntries,
+  resolveContributionReviewIntervalMonths,
   resolveMonthlyContributionTarget,
   shiftYearMonth,
 } from '../utils/contributionSchedule.ts';
@@ -191,6 +193,18 @@ export function AdminSiteSettingsView({
   const [monthlyContributionSchedule, setMonthlyContributionSchedule] = useState<
     MonthlyContributionRateEntry[]
   >(() => normalizeContributionScheduleEntries(config?.monthlyContributionSchedule));
+  const [contributionReviewIntervalMonths, setContributionReviewIntervalMonths] = useState(
+    String(resolveContributionReviewIntervalMonths(config))
+  );
+  const [reviewDecisionMode, setReviewDecisionMode] = useState<'kept' | 'changed'>('kept');
+  const [reviewDraftAmount, setReviewDraftAmount] = useState(
+    String(config?.monthlyContributionAmount ?? 3000)
+  );
+  const [reviewDraftEffectiveMonth, setReviewDraftEffectiveMonth] = useState(
+    () => getDhakaCurrentYearMonth().monthKey
+  );
+  const [reviewDraftNote, setReviewDraftNote] = useState('');
+  const [reviewNotifyMembers, setReviewNotifyMembers] = useState(true);
   const [maxLoanAmount, setMaxLoanAmount] = useState(String(config?.maxLoanAmount ?? 50000));
   const [maxInstallmentMonths, setMaxInstallmentMonths] = useState(
     String(config?.maxInstallmentMonths ?? 10)
@@ -265,6 +279,9 @@ export function AdminSiteSettingsView({
     setMonthlyContributionAmount(String(resolvedCurrentRate));
     setMonthlyContributionEffectiveMonth(activeYm);
     setMonthlyContributionSchedule(normalizeContributionScheduleEntries(cfg.monthlyContributionSchedule));
+    setContributionReviewIntervalMonths(String(resolveContributionReviewIntervalMonths(cfg)));
+    setReviewDraftAmount(String(resolvedCurrentRate));
+    setReviewDraftEffectiveMonth(activeYm);
     setMaxLoanAmount(String(cfg.maxLoanAmount));
     setMaxInstallmentMonths(String(cfg.maxInstallmentMonths));
     setLoanSavingsCapPct(String(cfg.loanSavingsCapPct ?? 75));
@@ -314,6 +331,7 @@ export function AdminSiteSettingsView({
       membershipIntakeDeadline !== (config.membershipIntakeDeadline || '2027-07-31') ||
       Number(monthlyContributionAmount) !== savedActiveRate ||
       scheduleChanged ||
+      Number(contributionReviewIntervalMonths) !== resolveContributionReviewIntervalMonths(config) ||
       Number(maxLoanAmount) !== config.maxLoanAmount ||
       Number(maxInstallmentMonths) !== config.maxInstallmentMonths ||
       Number(loanSavingsCapPct) !== (config.loanSavingsCapPct ?? 75) ||
@@ -343,6 +361,7 @@ export function AdminSiteSettingsView({
     monthlyContributionAmount,
     monthlyContributionSchedule,
     savedScheduleNormalized,
+    contributionReviewIntervalMonths,
     maxLoanAmount,
     maxInstallmentMonths,
     loanSavingsCapPct,
@@ -431,6 +450,17 @@ export function AdminSiteSettingsView({
       return;
     }
 
+    const reviewIntervalNum = Math.floor(Number(contributionReviewIntervalMonths));
+    if (!Number.isInteger(reviewIntervalNum) || reviewIntervalNum < 1 || reviewIntervalNum > 24) {
+      setModal({
+        mode: 'notice',
+        tone: 'red',
+        title: t('invalidReviewIntervalTitle'),
+        description: t('invalidReviewIntervalDesc'),
+      });
+      return;
+    }
+
     const effectiveYmClean = isValidYearMonth(monthlyContributionEffectiveMonth)
       ? monthlyContributionEffectiveMonth.trim()
       : currentMonthYm;
@@ -511,6 +541,7 @@ export function AdminSiteSettingsView({
             ? { monthlyContributionEffectiveMonth: effectiveYmClean }
             : {}),
           monthlyContributionSchedule,
+          contributionReviewIntervalMonths: reviewIntervalNum,
           maxLoanAmount: Number(maxLoanAmount),
           maxInstallmentMonths: Number(maxInstallmentMonths),
           loanSavingsCapPct: Number(loanSavingsCapPct),
@@ -534,6 +565,160 @@ export function AdminSiteSettingsView({
             name: fundName.trim(),
             num: quorumNum,
             den: quorumDen,
+          })
+        );
+      },
+    });
+  }
+
+  const rateReviewStatus = useMemo(
+    () => computeContributionRateReviewStatus(config),
+    [config]
+  );
+
+  function handleRecordRateReview() {
+    const activeRate = rateReviewStatus.currentMonthlyRate;
+    const effYmClean = isValidYearMonth(reviewDraftEffectiveMonth)
+      ? reviewDraftEffectiveMonth.trim()
+      : currentMonthYm;
+    const targetCycleMonth = rateReviewStatus.activeCycleMonth;
+    const cleanNote = reviewDraftNote.trim() || undefined;
+
+    if (reviewDecisionMode === 'changed') {
+      const nextAmt = Number(reviewDraftAmount);
+      if (!Number.isFinite(nextAmt) || nextAmt < 100 || nextAmt > 10_000_000) {
+        setModal({
+          mode: 'notice',
+          tone: 'red',
+          title: t('invalidMonthlyRateTitle'),
+          description: t('invalidMonthlyRateDesc'),
+        });
+        return;
+      }
+      const baselineAtEffective = config
+        ? resolveMonthlyContributionTarget(config, effYmClean)
+        : activeRate;
+      if (Math.round(nextAmt * 100) / 100 === baselineAtEffective) {
+        setModal({
+          mode: 'notice',
+          tone: 'amber',
+          title: t('rateReviewSameAmountTitle'),
+          description: t('rateReviewSameAmountDesc'),
+        });
+        return;
+      }
+
+      setModal({
+        mode: 'confirm',
+        tone: 'emerald',
+        title: t('rateReviewConfirmChangeTitle', {
+          month: formatBillingMonth(targetCycleMonth),
+        }),
+        description: t('rateReviewConfirmChangeDesc', {
+          from: formatMoney(activeRate, ccy),
+          to: formatMoney(nextAmt, ccy),
+          effectiveMonth: formatBillingMonth(effYmClean),
+        }),
+        details: [
+          {
+            label: t('rateReviewDetailCycle'),
+            value: `${formatBillingMonth(rateReviewStatus.periodStartMonth)} – ${formatBillingMonth(rateReviewStatus.periodEndMonth)}`,
+          },
+          {
+            label: t('rateReviewDetailDecision'),
+            value: t('rateReviewOutcomeChangedValue', {
+              from: formatMoney(activeRate, ccy),
+              to: formatMoney(nextAmt, ccy),
+            }),
+          },
+          {
+            label: t('labelEffectiveFromMonth'),
+            value: formatBillingMonth(effYmClean),
+          },
+          {
+            label: t('detailHistoricalProtection'),
+            value: t('historicalProtectionDetail', {
+              month: formatBillingMonth(effYmClean),
+            }),
+          },
+          {
+            label: t('rateReviewDetailNotify'),
+            value: reviewNotifyMembers ? t('enabled') : t('disabled'),
+          },
+        ],
+        confirmLabel: t('rateReviewConfirmBtn'),
+        run: async () => {
+          await api.recordContributionRateReview({
+            decision: 'changed',
+            cycleMonth: targetCycleMonth,
+            newAmount: nextAmt,
+            effectiveFromMonth: effYmClean,
+            note: cleanNote,
+            notifyMembers: reviewNotifyMembers,
+          });
+          setReviewDraftNote('');
+          setModal(null);
+          await Promise.all([onRefresh(), fetchSystemStatus()]);
+          toast.success(
+            t('rateReviewRecordedTitle'),
+            t('rateReviewRecordedChangedDesc', {
+              month: formatBillingMonth(targetCycleMonth),
+              amount: formatMoney(nextAmt, ccy),
+              effectiveMonth: formatBillingMonth(effYmClean),
+            })
+          );
+        },
+      });
+      return;
+    }
+
+    setModal({
+      mode: 'confirm',
+      tone: 'emerald',
+      title: t('rateReviewConfirmKeepTitle', {
+        month: formatBillingMonth(targetCycleMonth),
+      }),
+      description: t('rateReviewConfirmKeepDesc', {
+        amount: formatMoney(activeRate, ccy),
+      }),
+      details: [
+        {
+          label: t('rateReviewDetailCycle'),
+          value: `${formatBillingMonth(rateReviewStatus.periodStartMonth)} – ${formatBillingMonth(rateReviewStatus.periodEndMonth)}`,
+        },
+        {
+          label: t('rateReviewDetailDecision'),
+          value: t('rateReviewOutcomeKeptValue', {
+            amount: formatMoney(activeRate, ccy),
+          }),
+        },
+        {
+          label: t('rateReviewDetailNext'),
+          value: formatBillingMonth(
+            shiftYearMonth(targetCycleMonth, rateReviewStatus.intervalMonths)
+          ),
+        },
+        {
+          label: t('rateReviewDetailNotify'),
+          value: reviewNotifyMembers ? t('enabled') : t('disabled'),
+        },
+      ],
+      confirmLabel: t('rateReviewConfirmBtn'),
+      run: async () => {
+        await api.recordContributionRateReview({
+          decision: 'kept',
+          cycleMonth: targetCycleMonth,
+          note: cleanNote,
+          notifyMembers: reviewNotifyMembers,
+        });
+        setReviewDraftNote('');
+        setModal(null);
+        await Promise.all([onRefresh(), fetchSystemStatus()]);
+        toast.success(
+          t('rateReviewRecordedTitle'),
+          t('rateReviewRecordedKeptDesc', {
+            month: formatBillingMonth(targetCycleMonth),
+            amount: formatMoney(activeRate, ccy),
           })
         );
       },
@@ -1032,7 +1217,7 @@ export function AdminSiteSettingsView({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
                   <div>
                     <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelMonthlyTarget', { currency: ccy })}
@@ -1113,6 +1298,21 @@ export function AdminSiteSettingsView({
                       value={lateFeeAmount}
                       onChange={(e) => setLateFeeAmount(e.target.value)}
                       className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('labelReviewIntervalMonths')}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={24}
+                      required
+                      value={contributionReviewIntervalMonths}
+                      onChange={(e) => setContributionReviewIntervalMonths(e.target.value)}
+                      className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                     />
                   </div>
                 </div>
@@ -1227,6 +1427,213 @@ export function AdminSiteSettingsView({
                     </div>
                   );
                 })()}
+
+                {/* Periodic (6-Month) Contribution Rate Review — Keep Unchanged or Update */}
+                <div className="pt-3.5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="text-[13px] font-semibold text-slate-900 dark:text-white">
+                          {t('rateReviewHeading', { months: rateReviewStatus.intervalMonths })}
+                        </h4>
+                        <span
+                          className={`text-xs font-semibold ${
+                            rateReviewStatus.status === 'due'
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : rateReviewStatus.status === 'reviewed'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-teal-700 dark:text-teal-400'
+                          }`}
+                        >
+                          ·{' '}
+                          {rateReviewStatus.status === 'due'
+                            ? t('rateReviewStatusDue', {
+                                month: formatBillingMonth(rateReviewStatus.activeCycleMonth),
+                              })
+                            : rateReviewStatus.status === 'reviewed'
+                              ? rateReviewStatus.currentCycleReview?.decision === 'changed'
+                                ? t('rateReviewStatusReviewedChanged', {
+                                    month: formatBillingMonth(rateReviewStatus.activeCycleMonth),
+                                    amount: formatMoney(
+                                      rateReviewStatus.currentCycleReview.newAmount,
+                                      ccy
+                                    ),
+                                  })
+                                : t('rateReviewStatusReviewedKept', {
+                                    month: formatBillingMonth(rateReviewStatus.activeCycleMonth),
+                                    amount: formatMoney(rateReviewStatus.currentMonthlyRate, ccy),
+                                  })
+                              : t('rateReviewStatusUpcoming', {
+                                  month: formatBillingMonth(rateReviewStatus.nextReviewMonth),
+                                })}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {t('rateReviewSubline', {
+                          start: formatBillingMonth(rateReviewStatus.periodStartMonth),
+                          end: formatBillingMonth(rateReviewStatus.periodEndMonth),
+                          next: formatBillingMonth(rateReviewStatus.nextReviewMonth),
+                        })}
+                      </p>
+                    </div>
+
+                    <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-950/60 self-start">
+                      <button
+                        type="button"
+                        onClick={() => setReviewDecisionMode('kept')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          reviewDecisionMode === 'kept'
+                            ? 'bg-emerald-700 text-white dark:bg-emerald-600'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {t('rateReviewOptionKeep', {
+                          amount: formatMoney(rateReviewStatus.currentMonthlyRate, ccy),
+                        })}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReviewDecisionMode('changed')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          reviewDecisionMode === 'changed'
+                            ? 'bg-emerald-700 text-white dark:bg-emerald-600'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {t('rateReviewOptionChange')}
+                      </button>
+                    </div>
+                  </div>
+
+                  {reviewDecisionMode === 'changed' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                          {t('rateReviewNewRateLabel', { currency: ccy })}
+                        </label>
+                        <input
+                          type="number"
+                          min={100}
+                          value={reviewDraftAmount}
+                          onChange={(e) => setReviewDraftAmount(e.target.value)}
+                          className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                            {t('labelEffectiveFromMonth')}
+                          </label>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setReviewDraftEffectiveMonth(currentMonthYm)}
+                              className={`px-1.5 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer ${
+                                reviewDraftEffectiveMonth === currentMonthYm
+                                  ? 'bg-emerald-700 text-white dark:bg-emerald-600'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {t('presetThisMonth')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setReviewDraftEffectiveMonth(nextMonthYm)}
+                              className={`px-1.5 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer ${
+                                reviewDraftEffectiveMonth === nextMonthYm
+                                  ? 'bg-emerald-700 text-white dark:bg-emerald-600'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {t('presetNextMonth')}
+                            </button>
+                          </div>
+                        </div>
+                        <input
+                          type="month"
+                          value={reviewDraftEffectiveMonth}
+                          onChange={(e) => setReviewDraftEffectiveMonth(e.target.value)}
+                          className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <input
+                      type="text"
+                      maxLength={500}
+                      value={reviewDraftNote}
+                      onChange={(e) => setReviewDraftNote(e.target.value)}
+                      placeholder={t('rateReviewNotePlaceholder')}
+                      aria-label={t('rateReviewNoteLabel')}
+                      className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    />
+                    <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={reviewNotifyMembers}
+                        onChange={(e) => setReviewNotifyMembers(e.target.checked)}
+                        className="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600"
+                      />
+                      <span>{t('rateReviewNotifyCheckbox')}</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleRecordRateReview}
+                      className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {reviewDecisionMode === 'kept'
+                        ? t('rateReviewRecordKeepBtn')
+                        : t('rateReviewRecordChangeBtn')}
+                    </button>
+                  </div>
+
+                  {rateReviewStatus.reviews.length > 0 && (
+                    <div className="pt-2 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                      {rateReviewStatus.reviews.map((rev) => (
+                        <div
+                          key={rev.id}
+                          className="py-2 flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                                {formatBillingMonth(rev.cycleMonth)}
+                              </span>
+                              <span
+                                className={`font-semibold ${
+                                  rev.decision === 'changed'
+                                    ? 'text-teal-700 dark:text-teal-400'
+                                    : 'text-emerald-700 dark:text-emerald-400'
+                                }`}
+                              >
+                                {rev.decision === 'changed'
+                                  ? t('rateReviewHistoryChanged', {
+                                      from: formatMoney(rev.previousAmount, ccy),
+                                      to: formatMoney(rev.newAmount, ccy),
+                                      effective: formatBillingMonth(rev.effectiveFromMonth),
+                                    })
+                                  : t('rateReviewHistoryKept', {
+                                      amount: formatMoney(rev.previousAmount, ccy),
+                                    })}
+                              </span>
+                            </div>
+                            {rev.note && (
+                              <p className="text-slate-500 dark:text-slate-400 truncate max-w-xl">
+                                {rev.note}
+                              </p>
+                            )}
+                          </div>
+                          <span className="font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                            {rev.reviewedByName} · {formatShortDate(rev.reviewedAt)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                   <label className="inline-flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200 cursor-pointer">

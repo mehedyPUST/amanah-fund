@@ -22,7 +22,8 @@ import type {
   LoanRequest,
   PublicUser,
 } from '../types/coop.ts';
-import { formatMoney, formatShortDate } from '../utils/format.ts';
+import { computeContributionRateReviewStatus } from '../utils/contributionSchedule.ts';
+import { formatBillingMonth, formatMoney, formatShortDate } from '../utils/format.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
 import type { ManagerDeskTab } from './ManagerDeskView.tsx';
 import { MotionCard } from './MotionCard.tsx';
@@ -829,6 +830,50 @@ export function OverviewView({
                     </button>
                   </dd>
                 </div>
+                {(() => {
+                  const reviewStatus = computeContributionRateReviewStatus(overview.config);
+                  return (
+                    <div className="py-2.5 flex items-center justify-between gap-2">
+                      <dt className="text-slate-600 dark:text-slate-300">
+                        {tOv('rateReviewCycleLabel', { months: reviewStatus.intervalMonths })}
+                      </dt>
+                      <dd className="flex items-center gap-2 font-mono tabular-nums text-xs font-semibold">
+                        <span
+                          className={
+                            reviewStatus.isDue
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : reviewStatus.status === 'reviewed'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-slate-700 dark:text-slate-200'
+                          }
+                        >
+                          {reviewStatus.isDue
+                            ? tOv('rateReviewDueShort', {
+                                month: formatBillingMonth(reviewStatus.activeCycleMonth),
+                              })
+                            : reviewStatus.status === 'reviewed'
+                              ? tOv('rateReviewNextShort', {
+                                  month: formatBillingMonth(reviewStatus.nextReviewMonth),
+                                })
+                              : tOv('rateReviewNextShort', {
+                                  month: formatBillingMonth(reviewStatus.nextReviewMonth),
+                                })}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenMonthlyRateSettings
+                              ? onOpenMonthlyRateSettings()
+                              : onNavigate('site-settings')
+                          }
+                          className="font-sans text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer whitespace-nowrap"
+                        >
+                          {reviewStatus.isDue ? tOv('reviewNowBtn') : tOv('manageBtn')}
+                        </button>
+                      </dd>
+                    </div>
+                  );
+                })()}
                 <div className="py-2.5 flex items-center justify-between">
                   <dt className="text-slate-600 dark:text-slate-300">{t('sheets.pendingProfileEdits')}</dt>
                   <dd className="font-mono font-semibold text-slate-900 dark:text-white">
