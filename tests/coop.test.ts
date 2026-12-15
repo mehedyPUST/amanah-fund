@@ -120,7 +120,7 @@ import {
   sanitizeEmailHeaderColor,
 } from '../src/utils/emailTemplates.ts';
 import { BANK_PROVIDERS } from '../src/utils/format.ts';
-import { createDefaultFaqs, sortFaqItems } from '../src/utils/faqDefaults.ts';
+import { sortFaqItems } from '../src/utils/faqDefaults.ts';
 import {
   areBdAddressesEqual,
   hydrateStructuredBdAddress,
@@ -1470,20 +1470,39 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
   });
 });
 
-describe('FAQ Defaults & Sorting', () => {
-  it('seeds 10 default charter FAQs in ascending sortOrder and preserves sort stability', () => {
-    const defaults = createDefaultFaqs('2026-11-16T00:00:00.000Z');
-    expect(defaults).toHaveLength(10);
-    expect(defaults[0].id).toBe('faq-kyc-application');
-    expect(defaults[9].id).toBe('faq-exit-transfer');
-
-    const shuffled = [defaults[5], defaults[1], defaults[0]];
-    const sorted = sortFaqItems(shuffled);
-    expect(sorted.map((f) => f.id)).toEqual([
-      'faq-kyc-application',
-      'faq-member-cap',
-      'faq-qard-hasan-limits',
-    ]);
+describe('FAQ Sorting', () => {
+  it('sorts FAQs in ascending sortOrder and preserves createdAt tiebreak stability', () => {
+    const items = [
+      {
+        id: 'faq-c',
+        category: 'loans' as const,
+        articleRef: 'Article 09',
+        question: 'Loan terms?',
+        answer: 'Zero percent Qard Hasan.',
+        sortOrder: 6,
+        createdAt: '2026-11-16T00:00:00.000Z',
+      },
+      {
+        id: 'faq-b',
+        category: 'membership' as const,
+        articleRef: 'Article 04',
+        question: 'Member cap?',
+        answer: 'Max 20 members.',
+        sortOrder: 2,
+        createdAt: '2026-11-16T00:00:00.000Z',
+      },
+      {
+        id: 'faq-a',
+        category: 'membership' as const,
+        articleRef: 'Article 03',
+        question: 'How to apply?',
+        answer: 'Submit KYC application.',
+        sortOrder: 1,
+        createdAt: '2026-11-16T00:00:00.000Z',
+      },
+    ];
+    const sorted = sortFaqItems(items);
+    expect(sorted.map((f) => f.id)).toEqual(['faq-a', 'faq-b', 'faq-c']);
   });
 });
 

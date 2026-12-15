@@ -1,46 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FaqItem } from '../src/types/coop.ts';
-import {
-  createDefaultFaqs,
-  enrichFaqDefaults,
-  getLocalizedFaqText,
-  sortFaqItems,
-} from '../src/utils/faqDefaults.ts';
+import { getLocalizedFaqText, sortFaqItems } from '../src/utils/faqDefaults.ts';
 
-describe('FAQ bilingual localization', () => {
-  it('includes non-empty Bangla question, answer, and articleRef for every default FAQ seed', () => {
-    const defaults = createDefaultFaqs();
-    expect(defaults.length).toBeGreaterThanOrEqual(10);
-
-    for (const item of defaults) {
-      expect(item.question.trim().length).toBeGreaterThan(10);
-      expect(item.answer.trim().length).toBeGreaterThan(20);
-      expect(item.questionBn?.trim().length).toBeGreaterThan(10);
-      expect(item.answerBn?.trim().length).toBeGreaterThan(20);
-      expect(item.articleRefBn?.trim().length).toBeGreaterThan(2);
-    }
-  });
-
-  it('enriches legacy seeded FAQ objects missing Bangla fields via sortFaqItems and enrichFaqDefaults', () => {
-    const legacyItem: FaqItem = {
-      id: 'faq-qard-hasan-limits',
-      category: 'loans',
-      articleRef: 'Article 09',
-      question: 'How much Qard Hasan financing can I borrow and can I hold multiple loans?',
-      answer: 'Every Qard Hasan loan carries strictly 0% interest.',
-      sortOrder: 6,
-      createdAt: '2026-01-01T00:00:00.000Z',
-    };
-
-    const enriched = enrichFaqDefaults(legacyItem);
-    expect(enriched.questionBn).toBeTruthy();
-    expect(enriched.answerBn).toBeTruthy();
-    expect(enriched.articleRefBn).toBe('ধারা ০৯');
-
-    const sorted = sortFaqItems([legacyItem]);
-    expect(sorted[0]?.answerBn).toContain('০%');
-  });
-
+describe('FAQ bilingual localization & sorting', () => {
   it('returns Bangla fields when locale is bn and preserves custom admin edits', () => {
     const customItem: FaqItem = {
       id: 'faq-custom-1',
@@ -82,5 +44,39 @@ describe('FAQ bilingual localization', () => {
       answer: 'Custom policy answer here.',
       articleRef: 'Charter Policy',
     });
+  });
+
+  it('sorts FAQ items by sortOrder ascending with createdAt tiebreaker', () => {
+    const items: FaqItem[] = [
+      {
+        id: 'faq-3',
+        category: 'loans',
+        articleRef: 'Art 9',
+        question: 'Third',
+        answer: 'Third answer',
+        sortOrder: 3,
+        createdAt: '2026-01-03T00:00:00.000Z',
+      },
+      {
+        id: 'faq-1',
+        category: 'membership',
+        articleRef: 'Art 3',
+        question: 'First',
+        answer: 'First answer',
+        sortOrder: 1,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'faq-2',
+        category: 'fund',
+        articleRef: 'Art 5',
+        question: 'Second',
+        answer: 'Second answer',
+        sortOrder: 2,
+        createdAt: '2026-01-02T00:00:00.000Z',
+      },
+    ];
+
+    expect(sortFaqItems(items).map((f) => f.id)).toEqual(['faq-1', 'faq-2', 'faq-3']);
   });
 });

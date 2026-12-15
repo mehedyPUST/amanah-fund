@@ -20,7 +20,6 @@ import { queryKeys } from '../lib/queryKeys.ts';
 import type { FaqCategory, FaqItem } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import {
-  createDefaultFaqs,
   FAQ_CATEGORIES,
   FAQ_CATEGORY_META,
   getLocalizedFaqText,
@@ -66,11 +65,8 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
     if (Array.isArray(raw)) {
       return sortFaqItems(raw);
     }
-    if (faqsQuery.isError) {
-      return createDefaultFaqs();
-    }
     return [];
-  }, [faqsQuery.data, faqsQuery.isError]);
+  }, [faqsQuery.data]);
 
   const loading = faqsQuery.isPending && faqs.length === 0;
   const loadError =

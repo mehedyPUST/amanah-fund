@@ -32,12 +32,9 @@ import {
   isValidYearMonth,
   normalizeContributionScheduleEntries,
 } from '../utils/contributionSchedule.ts';
-import { createDefaultFaqs, sortFaqItems } from '../utils/faqDefaults.ts';
+import { sortFaqItems } from '../utils/faqDefaults.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
-import {
-  createDefaultPreApprovedPhones,
-  normalizeBdMobile,
-} from '../utils/phoneWhitelist.ts';
+import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
 import { DEFAULT_PROJECT_START_DATE, isValidIsoDateYmd } from '../utils/projectDates.ts';
 
 export interface StoredRegisteredDevice {
@@ -336,8 +333,6 @@ export function createEmptyVaultState(): VaultState {
     managerCycleMonths: 12,
     managerCycleStartDate: '2027-01-01',
     monthlyReportAutoEmail: true,
-    faqsSeeded: true,
-    preApprovedPhonesSeeded: true,
     halalInvestmentThesis:
       'VISION-36 (Jan 2027 – Dec 2036): Deploy accumulated Halal capital with 75% member approval into 1 land share per member share, Islamic schools across at least 3 districts, residential housing societies in City Corporations, and Maktab institutions in northern and hill-tract districts as capacity permits.',
     updatedAt: now,
@@ -359,8 +354,8 @@ export function createEmptyVaultState(): VaultState {
     profileChangeRequests: [],
     passwordResetRequests: [],
     emailQueue: [],
-    faqs: createDefaultFaqs(now),
-    preApprovedPhones: createDefaultPreApprovedPhones(now),
+    faqs: [],
+    preApprovedPhones: [],
     usedActivationOtps: [],
     revokedTokens: [],
     fcmTokens: [],
@@ -435,24 +430,9 @@ export function normalizeVaultState(state: VaultState): VaultState {
         return Number.isFinite(expMs) && expMs > nowMs;
       })
     : [];
-  if (!Array.isArray(state.faqs)) {
-    state.faqs = createDefaultFaqs();
-    if (state.fundConfig) {
-      state.fundConfig.faqsSeeded = true;
-    }
-  } else {
-    state.faqs = sortFaqItems(state.faqs);
-  }
-  if (
-    !Array.isArray(state.preApprovedPhones) ||
-    (state.fundConfig &&
-      !state.fundConfig.preApprovedPhonesSeeded &&
-      state.preApprovedPhones.length === 0)
-  ) {
-    state.preApprovedPhones = createDefaultPreApprovedPhones();
-    if (state.fundConfig) {
-      state.fundConfig.preApprovedPhonesSeeded = true;
-    }
+  state.faqs = Array.isArray(state.faqs) ? sortFaqItems(state.faqs) : [];
+  if (!Array.isArray(state.preApprovedPhones)) {
+    state.preApprovedPhones = [];
   } else {
     const seenPhones = new Set<string>();
     const cleanPhones: PreApprovedPhoneRecord[] = [];
@@ -470,9 +450,6 @@ export function normalizeVaultState(state: VaultState): VaultState {
       });
     }
     state.preApprovedPhones = cleanPhones;
-    if (state.fundConfig && !state.fundConfig.preApprovedPhonesSeeded) {
-      state.fundConfig.preApprovedPhonesSeeded = true;
-    }
   }
   if (state.fundConfig) {
     if (state.fundConfig.guarantorThresholdAmount === undefined) {
@@ -583,10 +560,8 @@ function readLocalVault(): VaultState {
   const raw = fs.readFileSync(VAULT_FILE, 'utf8');
   const parsed = JSON.parse(raw) as VaultState;
   const { changed } = purgeOrphanRecords(parsed);
-  const needsPreApprovedSeed =
-    !Array.isArray(parsed.preApprovedPhones) || !parsed.fundConfig?.preApprovedPhonesSeeded;
   runtime.memoryState = normalizeVaultState(parsed);
-  if (changed || needsPreApprovedSeed) {
+  if (changed) {
     fs.writeFileSync(VAULT_FILE, JSON.stringify(runtime.memoryState, null, 2), 'utf8');
   }
   return structuredClone(runtime.memoryState);
@@ -652,90 +627,11 @@ export async function initDatabase(): Promise<StorageEngine> {
         if (!existingConfig) {
           const empty = createEmptyVaultState();
           await db.collection('fundConfig').insertOne(empty.fundConfig);
-          if (empty.faqs && empty.faqs.length > 0) {
-            const faqsCount = await db.collection('faqs').countDocuments({});
-            if (faqsCount === 0) {
-              await db.collection('faqs').insertMany(empty.faqs);
-            }
-          }
-          if (empty.preApprovedPhones && empty.preApprovedPhones.length > 0) {
-            const phonesCount = await db.collection('preApprovedPhones').countDocuments({});
-            if (phonesCount === 0) {
-              await db.collection('preApprovedPhones').insertMany(empty.preApprovedPhones);
-            }
-          }
-        } else {
-          if (!existingConfig.faqsSeeded) {
-            const faqsCount = await db.collection('faqs').countDocuments({});
-            if (faqsCount === 0) {
-              await db.collection('faqs').insertMany(createDefaultFaqs());
-            }
-            await db
-              .collection('fundConfig')
-              .updateOne({ id: 'default-config' }, { $set: { faqsSeeded: true } });
-          }
-          if (!existingConfig.preApprovedPhonesSeeded) {
-            const phonesCount = await db.collection('preApprovedPhones').countDocuments({});
-            if (phonesCount === 0) {
-              await db.collection('preApprovedPhones').insertMany(createDefaultPreApprovedPhones());
-            }
-            await Promise.allSettled([
-              db.collection('preApprovedPhones').createIndex({ id: 1 }, { unique: true }),
-              db.collection('preApprovedPhones').createIndex({ phone: 1 }, { unique: true }),
-            ]);
-            await db
-              .collection('fundConfig')
-              .updateOne({ id: 'default-config' }, { $set: { preApprovedPhonesSeeded: true } });
-          }
         }
 
-        // Run one-time legacy demo cleanup & index creation only once per database
-        // rather than repeating 37 MongoDB round-trips on every serverless cold start.
+        // Run one-time index creation once per database
+        // rather than repeating MongoDB round-trips on every serverless cold start.
         if (existingConfig?.schemaInitVersion !== SCHEMA_INIT_VERSION) {
-          const DEMO_EMAILS = [
-            'admin@amanahcoop.org',
-            'nadia@amanahcoop.org',
-            'imran@amanahcoop.org',
-            'fatima@amanahcoop.org',
-            'yusuf@amanahcoop.org',
-            'ayesha@amanahcoop.org',
-            'bilal@amanahcoop.org',
-          ];
-          const DEMO_USER_IDS = [
-            'usr-admin-1',
-            'usr-mgr-1',
-            'usr-mem-1',
-            'usr-mem-2',
-            'usr-mem-3',
-            'usr-mem-4',
-            'usr-pending-1',
-          ];
-          await Promise.allSettled([
-            db.collection('users').deleteMany({
-              $or: [
-                { email: { $in: DEMO_EMAILS } },
-                { id: { $in: DEMO_USER_IDS } },
-              ],
-            }),
-            db.collection('contributions').deleteMany({
-              userId: { $in: DEMO_USER_IDS },
-            }),
-            db.collection('loans').deleteMany({
-              borrowerId: { $in: DEMO_USER_IDS },
-            }),
-            db.collection('emailNotifications').deleteMany({
-              $or: [
-                { recipientEmail: { $in: DEMO_EMAILS } },
-                { recipientUserId: { $in: DEMO_USER_IDS } },
-              ],
-            }),
-            db.collection('auditLogs').deleteMany({
-              actorId: { $in: DEMO_USER_IDS },
-            }),
-            db.collection('halalProjects').deleteMany({
-              id: { $in: ['halal-proj-1', 'halal-proj-2', 'halal-proj-3'] },
-            }),
-          ]);
           // No demo users or sample content are inserted. First signup becomes admin.
           await Promise.allSettled([
             db.collection('users').createIndex({ id: 1 }, { unique: true }),
@@ -776,19 +672,6 @@ export async function initDatabase(): Promise<StorageEngine> {
             db.collection('committeeTerms').createIndex({ id: 1 }, { unique: true }),
             db.collection('committeeTerms').createIndex({ status: 1, termNumber: -1 }),
           ]);
-
-          // Upgrade untouched system-seeded FAQs from prior schema versions so both English and Bangla
-          // match the revised Dec 12, 2026 Constitution (never overwrites admin-edited FAQs).
-          const currentFaqs = await db.collection<FaqItem>('faqs').find({}).toArray();
-          const allSystemSeeded =
-            currentFaqs.length > 0 &&
-            currentFaqs.every((entry) => !entry.updatedBy || entry.updatedBy === 'System');
-          if (allSystemSeeded) {
-            const refreshedDefaults = createDefaultFaqs('2026-12-12T00:00:00.000Z');
-            await db.collection('faqs').deleteMany({});
-            await db.collection('faqs').insertMany(refreshedDefaults);
-            runtime.faqsCache = null;
-          }
 
           await db
             .collection('fundConfig')

@@ -12725,7 +12725,6 @@ apiRouter.post(
         createdFaq = faq;
         draft.faqs.push(faq);
         draft.faqs = sortFaqItems(draft.faqs);
-        draft.fundConfig.faqsSeeded = true;
         sortedFaqs = draft.faqs;
 
         appendAuditLog(draft, {
@@ -12833,7 +12832,6 @@ apiRouter.patch(
         target.updatedBy = viewer.name;
 
         draft.faqs = sortFaqItems(draft.faqs);
-        draft.fundConfig.faqsSeeded = true;
         updatedFaq = { ...target };
         sortedFaqs = draft.faqs;
 
@@ -12881,7 +12879,6 @@ apiRouter.delete(
         const [deleted] = draft.faqs.splice(idx, 1);
         removed = deleted;
         draft.faqs = sortFaqItems(draft.faqs);
-        draft.fundConfig.faqsSeeded = true;
         sortedFaqs = draft.faqs;
 
         appendAuditLog(draft, {

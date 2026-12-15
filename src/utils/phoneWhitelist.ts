@@ -1,26 +1,3 @@
-import type { PreApprovedPhoneRecord } from '../types/coop.ts';
-
-export const DEFAULT_PREAPPROVED_PHONES: readonly string[] = [
-  '01779341835',
-  '01342186862',
-  '01743287474',
-  '01946698489',
-  '01521730893',
-  '01722869654',
-  '01711429643',
-  '01784917942',
-  '01749151825',
-  '01515693746',
-  '01933563492',
-  '01755159997',
-  '01516548775',
-  '01674191971',
-  '01771119817',
-  '01521260952',
-  '01768452335',
-  '01751479474',
-] as const;
-
 const BD_MOBILE_REGEX = /^01[3-9]\d{8}$/;
 
 /**
@@ -82,15 +59,4 @@ export function parseMultipleBdMobiles(raw: string): {
   }
 
   return { valid, invalid };
-}
-
-export function createDefaultPreApprovedPhones(nowIso?: string): PreApprovedPhoneRecord[] {
-  const timestamp = nowIso || new Date().toISOString();
-  return DEFAULT_PREAPPROVED_PHONES.map((phone) => ({
-    id: `prephone-seed-${phone}`,
-    phone,
-    label: 'Initial Pre-Approved Registry',
-    addedByName: 'System',
-    addedAt: timestamp,
-  }));
 }

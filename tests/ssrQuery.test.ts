@@ -12,7 +12,6 @@ import {
   buildNoticesFromState,
   buildReferencesFromState,
 } from '../src/server/ssrData.ts';
-import { createDefaultFaqs } from '../src/utils/faqDefaults.ts';
 
 function makeTestVaultState(): VaultState {
   return {
@@ -43,7 +42,17 @@ function makeTestVaultState(): VaultState {
     meetings: [],
     notices: [],
     profileChangeRequests: [],
-    faqs: createDefaultFaqs(),
+    faqs: [
+      {
+        id: 'faq-ssr-1',
+        category: 'membership',
+        articleRef: 'Article 03',
+        question: 'How is membership approved?',
+        answer: 'Applications are reviewed by the administrator.',
+        sortOrder: 1,
+        createdAt: '2027-01-01T00:00:00.000Z',
+      },
+    ],
   };
 }
 

@@ -330,8 +330,6 @@ export interface FundConfig {
   monthlyReportAutoEmail?: boolean;
   emailTemplates?: EmailTemplateCollection;
   mobileMemberOverviewIcons?: MobileMemberOverviewIconsConfig;
-  faqsSeeded?: boolean;
-  preApprovedPhonesSeeded?: boolean;
   updatedAt: string;
   updatedBy: string;
 }

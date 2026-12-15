@@ -12,42 +12,15 @@ import { createEmptyVaultState, loadVaultState, normalizeVaultState, updateVault
 import { apiRouter } from '../src/server/routes.ts';
 import type { PublicUser } from '../src/types/coop.ts';
 import {
-  DEFAULT_PREAPPROVED_PHONES,
   isValidBdMobile,
   normalizeBdMobile,
   parseMultipleBdMobiles,
 } from '../src/utils/phoneWhitelist.ts';
 
-const EXPECTED_SEEDED_NUMBERS = [
-  '01779341835',
-  '01342186862',
-  '01743287474',
-  '01946698489',
-  '01521730893',
-  '01722869654',
-  '01711429643',
-  '01784917942',
-  '01749151825',
-  '01515693746',
-  '01933563492',
-  '01755159997',
-  '01516548775',
-  '01674191971',
-  '01771119817',
-  '01521260952',
-  '01768452335',
-  '01751479474',
-];
-
 describe('Pre-approved phone whitelist & normalization', () => {
-  it('seeds all 18 requested Bangladeshi mobile numbers and validates formats', () => {
-    expect(DEFAULT_PREAPPROVED_PHONES).toHaveLength(18);
-    expect([...DEFAULT_PREAPPROVED_PHONES]).toEqual(EXPECTED_SEEDED_NUMBERS);
-    for (const num of DEFAULT_PREAPPROVED_PHONES) {
-      expect(isValidBdMobile(num)).toBe(true);
-      expect(normalizeBdMobile(num)).toBe(num);
-    }
-
+  it('validates and normalizes Bangladeshi mobile formats cleanly', () => {
+    expect(isValidBdMobile('01779341835')).toBe(true);
+    expect(isValidBdMobile('01812345678')).toBe(true);
     expect(normalizeBdMobile('+880 1779-341835')).toBe('01779341835');
     expect(normalizeBdMobile('8801779341835')).toBe('01779341835');
     expect(normalizeBdMobile('008801779341835')).toBe('01779341835');
@@ -61,25 +34,17 @@ describe('Pre-approved phone whitelist & normalization', () => {
     expect(parsed.invalid).toEqual(['invalid99']);
   });
 
-  it('seeds defaults on empty/legacy vault states without overwriting deliberate admin clearing', () => {
+  it('starts with an empty preApprovedPhones list without auto-seeding', () => {
     const empty = createEmptyVaultState();
-    expect(empty.fundConfig.preApprovedPhonesSeeded).toBe(true);
-    expect(empty.preApprovedPhones?.map((p) => p.phone)).toEqual(EXPECTED_SEEDED_NUMBERS);
+    expect(empty.preApprovedPhones).toEqual([]);
+    expect(empty.faqs).toEqual([]);
 
-    // Legacy vault missing preApprovedPhones gets seeded once
     const legacy = createEmptyVaultState();
     delete legacy.preApprovedPhones;
-    delete legacy.fundConfig.preApprovedPhonesSeeded;
+    delete legacy.faqs;
     const migrated = normalizeVaultState(legacy);
-    expect(migrated.fundConfig.preApprovedPhonesSeeded).toBe(true);
-    expect(migrated.preApprovedPhones?.length).toBe(18);
-
-    // Deliberately cleared list (when flag already true) is preserved empty
-    const adminCleared = createEmptyVaultState();
-    adminCleared.preApprovedPhones = [];
-    adminCleared.fundConfig.preApprovedPhonesSeeded = true;
-    const keptCleared = normalizeVaultState(adminCleared);
-    expect(keptCleared.preApprovedPhones).toEqual([]);
+    expect(migrated.preApprovedPhones).toEqual([]);
+    expect(migrated.faqs).toEqual([]);
   });
 
   it('auto-issues Member ID and unique 6-digit OTP for pre-approved registrants and completes activation', () => {
@@ -140,13 +105,14 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
   let adminToken = '';
   let memberToken = '';
   let restoreSnapshot: string | null = null;
+  const adminManagedPhone = '01779341835';
   const addedTestPhone = '01888776655';
 
   beforeAll(async () => {
     const initial = await loadVaultState({ bypassCache: true });
     restoreSnapshot = JSON.stringify(initial);
 
-    // Ensure test admin & regular member exist in vault
+    // Ensure test admin & regular member exist in vault, with one admin-added pre-approved phone
     await updateVaultState((draft) => {
       const adminUser = {
         id: 'test-adm-phone',
@@ -172,6 +138,15 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
         ...draft.users.filter((u) => u.id !== adminUser.id && u.id !== regularUser.id),
         adminUser,
         regularUser,
+      ];
+      draft.preApprovedPhones = [
+        {
+          id: `prephone-test-${adminManagedPhone}`,
+          phone: adminManagedPhone,
+          label: 'Test Admin Batch',
+          addedByName: 'Test Admin',
+          addedAt: new Date().toISOString(),
+        },
       ];
       adminToken = signAuthToken(adminUser);
       memberToken = signAuthToken(regularUser);
@@ -255,7 +230,7 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     });
     expect(listRes.status).toBe(200);
     const listData = await listRes.json();
-    expect(listData.phones.some((p: { phone: string }) => p.phone === '01779341835')).toBe(true);
+    expect(listData.phones.some((p: { phone: string }) => p.phone === adminManagedPhone)).toBe(true);
 
     // Add new number via admin API
     const addRes = await fetch(`${baseUrl}/api/admin/preapproved-phones`, {
@@ -431,4 +406,3 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     expect(activateBody.user.memberCode).toBe(preApprovedBody.user.memberCode);
   }, 15000);
 });
-
