@@ -63,7 +63,7 @@ import { MemberRegistrySection } from './MemberRegistrySection.tsx';
 import { BalanceSheetView } from './BalanceSheetView.tsx';
 import { MobileMfsHome } from './MobileMfsHome.tsx';
 import {
-  CommunityIcon,
+  BalanceSheetIcon,
   HomeTabIcon,
   MyAmanahIcon,
   NotificationBellIcon,
@@ -3123,12 +3123,12 @@ export function DashboardShell() {
                     priorityBlink: false,
                   },
               {
-                id: 'community',
-                label: tNav('community'),
-                Icon: CommunityIcon,
-                target: 'community' as DashboardSectionId,
-                active: activeSection === 'community',
-                badge: pendingBadgeCount('community'),
+                id: 'balance-sheet',
+                label: tNav('balanceSheet'),
+                Icon: BalanceSheetIcon,
+                target: 'balance-sheet' as DashboardSectionId,
+                active: activeSection === 'balance-sheet',
+                badge: 0,
                 priorityBlink: false,
               },
               {

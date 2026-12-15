@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: [
     '*.asia-east1.run.app',
     '*.asia-northeast1.run.app',
+    '*.asia-southeast1.run.app',
     '*.run.app',
     'localhost',
   ],
