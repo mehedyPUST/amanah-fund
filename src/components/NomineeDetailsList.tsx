@@ -28,18 +28,18 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
   const totalShare = nominees.reduce((sum, n) => sum + Number(n.sharePercentage || 0), 0);
 
   return (
-    <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+    <div className="space-y-3 pt-5 border-t border-slate-200/80 dark:border-slate-800">
       <div className="flex items-center justify-between gap-2">
         <div className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-slate-200">
           <Users className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
           <span>{t('heading', { count: nominees.length })}</span>
         </div>
-        <span className="text-xs font-mono text-teal-700 dark:text-teal-400">
+        <span className="text-xs font-mono tabular-nums text-teal-700 dark:text-teal-400">
           {t('totalShare', { percent: totalShare })}
         </span>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {nominees.map((nominee, idx) => {
           const safePhotoHref = toSafeHref(nominee.photoUrl);
           const safeIdFrontHref = toSafeHref(nominee.identityFrontUrl);
@@ -53,9 +53,9 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
           return (
             <div
               key={`${nominee.name}-${idx}`}
-              className="rounded-xl bg-slate-50/80 dark:bg-slate-950/55 p-3.5 space-y-3 text-[13px]"
+              className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/45 p-4 space-y-3.5 text-[13px]"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-2.5">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <span className="font-semibold text-slate-900 dark:text-white">
                     {nominees.length > 1 ? t('nomineeNumber', { number: idx + 1 }) : ''}

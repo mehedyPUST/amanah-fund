@@ -1728,10 +1728,33 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
   const StatusIcon = statusMeta.Icon;
 
+  const expandableCardClass = (expanded: boolean) =>
+    `bg-white dark:bg-slate-900/95 border rounded-2xl shadow-xs transition-colors duration-150 ${
+      expanded
+        ? 'border-slate-300/95 dark:border-slate-700'
+        : 'border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+    }`;
+
+  const expandableHeaderBtnClass = (expanded: boolean) =>
+    `w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left cursor-pointer transition-colors ${
+      expanded
+        ? 'rounded-t-2xl hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
+        : 'rounded-2xl hover:bg-slate-50/70 dark:hover:bg-slate-800/35'
+    }`;
+
+  const fieldLabelClass =
+    'block text-xs sm:text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5';
+  const fieldInputBase =
+    'w-full min-h-[42px] px-3.5 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-colors';
+  const fieldInputNormal = `${fieldInputBase} border-slate-200 dark:border-slate-700 focus:ring-emerald-600/20 focus:border-emerald-600`;
+  const fieldInputError = `${fieldInputBase} border-rose-400 dark:border-rose-700 focus:ring-rose-500/25 focus:border-rose-500`;
+  const subPanelClass =
+    'rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/45 p-4 sm:p-5';
+
   if (loading) {
     return (
       <div className="space-y-6">
-        <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+        <section className="amanah-card-emerald border rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-4">
             <Skeleton width={64} height={64} borderRadius={12} />
             <div className="space-y-1.5">
@@ -1741,7 +1764,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
           </div>
           <Skeleton height={56} />
         </section>
-        <section className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+        <section className="bg-white dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-6">
           <Skeleton height={240} />
         </section>
       </div>
@@ -1756,7 +1779,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       className="space-y-6"
     >
       {/* Membership Status & Identity Summary */}
-      <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+      <section className="amanah-card-emerald border rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-4 min-w-0">
             {toSafeHref(portraitUrl) && !photoBroken ? (
@@ -1788,12 +1811,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white truncate">
                 {profile.name}
               </h2>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400 font-mono tabular-nums">
                 <span>{profile.memberCode}</span>
                 <span aria-hidden="true">·</span>
                 <span className="capitalize font-sans">{translateRoleLabel(profile.role, locale)}</span>
                 <span aria-hidden="true">·</span>
-                <span>{t('joinedPrefix', { date: formatDateTime(profile.joinedAt) })}</span>
+                <span className="font-sans">{t('joinedPrefix', { date: formatDateTime(profile.joinedAt) })}</span>
               </div>
             </div>
           </div>
@@ -1801,7 +1824,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
           <button
             type="button"
             onClick={() => void loadProfile()}
-            className="w-full md:w-auto justify-center min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-stretch md:self-center cursor-pointer transition-all duration-150 active:scale-[0.98]"
+            className="w-full md:w-auto justify-center min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-stretch md:self-center cursor-pointer transition-all duration-150 active:scale-[0.98]"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t('refreshProfile')}</span>
@@ -1809,7 +1832,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         </div>
 
         {/* Current Membership Status Strip */}
-        <div className={`p-3.5 sm:p-4 rounded-xl flex items-start gap-3 ${statusMeta.boxClass}`}>
+        <div className={`p-3.5 sm:p-4 rounded-xl border flex items-start gap-3 ${statusMeta.boxClass}`}>
           <StatusIcon className={`w-5 h-5 shrink-0 mt-0.5 ${statusMeta.toneClass}`} aria-hidden="true" />
           <div className="space-y-0.5 min-w-0">
             <div className={`text-xs font-semibold ${statusMeta.toneClass}`}>
@@ -1828,35 +1851,41 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       {/* Registration KYC Details (Read-Only) + Editable Contact Info */}
       <div className="grid grid-cols-1 gap-6">
         {/* Read-Only Registration Details */}
-        <section className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+        <section className={expandableCardClass(expandedTopics.credentials)}>
           <button
             type="button"
             onClick={() => toggleTopic('credentials')}
             aria-expanded={expandedTopics.credentials}
-            className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+            className={expandableHeaderBtnClass(expandedTopics.credentials)}
           >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
-                <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{profile.memberCode}</span>
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/45 border border-teal-200/80 dark:border-teal-900/60 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0">
+                <FileText className="w-4.5 h-4.5" aria-hidden="true" />
               </div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">
-                {t('credentialsTitle')}
-              </h3>
+              <div className="min-w-0">
+                <div className="text-xs font-mono font-medium text-teal-700 dark:text-teal-400 truncate">
+                  {profile.memberCode}
+                </div>
+                <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white mt-0.5">
+                  {t('credentialsTitle')}
+                </h3>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className={`text-xs font-semibold inline-flex items-center gap-1 ${statusMeta.toneClass}`}>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className={`text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${statusMeta.toneClass}`}>
                 <StatusIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">{statusMeta.shortLabel}</span>
               </span>
-              <ChevronDown
-                aria-hidden="true"
-                className={`w-4 h-4 transition-transform duration-200 ${
-                  expandedTopics.credentials
-                    ? 'rotate-180 text-teal-600 dark:text-teal-400'
-                    : 'text-slate-400 dark:text-slate-500'
-                }`}
-              />
+              <span className="w-8 h-8 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/80 flex items-center justify-center">
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    expandedTopics.credentials
+                      ? 'rotate-180 text-teal-600 dark:text-teal-400'
+                      : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                />
+              </span>
             </div>
           </button>
 
@@ -1869,48 +1898,61 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                 transition={{ duration: 0.2 }}
                 className="overflow-hidden"
               >
-                <div className="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800/80 space-y-5">
-                  <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-[13px]">
-                    <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                      <dt className="text-slate-500 dark:text-slate-400">{t('fieldStatus')}</dt>
-                      <dd className={`font-semibold inline-flex items-center gap-1.5 text-right ${statusMeta.toneClass}`}>
+                <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-5 border-t border-slate-200/80 dark:border-slate-800 space-y-6">
+                  {/* Structured Multi-Column KYC Specification Grid */}
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+                    <div className="min-w-0">
+                      <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {t('fieldStatus')}
+                      </dt>
+                      <dd className={`mt-1 text-sm font-semibold inline-flex items-center gap-1.5 ${statusMeta.toneClass}`}>
                         <StatusIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         <span>{statusMeta.label}</span>
                       </dd>
                     </div>
-                    <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                      <dt className="text-slate-500 dark:text-slate-400">{t('fieldMemberCode')}</dt>
-                      <dd className="font-mono font-semibold text-slate-900 dark:text-white text-right">
+                    <div className="min-w-0">
+                      <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {t('fieldMemberCode')}
+                      </dt>
+                      <dd className="mt-1 text-sm font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
                         {profile.memberCode}
                       </dd>
                     </div>
-                    <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                      <dt className="text-slate-500 dark:text-slate-400">{t('fieldNid')}</dt>
-                      <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white text-right break-all">
+                    <div className="min-w-0">
+                      <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {t('fieldNid')}
+                      </dt>
+                      <dd className="mt-1 text-sm font-mono font-semibold tabular-nums text-slate-900 dark:text-white break-all">
                         {reg?.nid || t('nidNotProvided')}
                       </dd>
                     </div>
-                    <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                      <dt className="text-slate-500 dark:text-slate-400">{t('fieldDob')}</dt>
-                      <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white text-right">
+                    <div className="min-w-0">
+                      <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {t('fieldDob')}
+                      </dt>
+                      <dd className="mt-1 text-sm font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                         {reg?.dateOfBirth || t('notProvided')}
                       </dd>
                     </div>
                     {reg?.nameBn && (
-                      <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                        <dt className="text-slate-500 dark:text-slate-400">নাম (বাংলা)</dt>
-                        <dd className="font-semibold text-slate-900 dark:text-white text-right">
+                      <div className="min-w-0">
+                        <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          নাম (বাংলা)
+                        </dt>
+                        <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
                           {reg.nameBn}
                         </dd>
                       </div>
                     )}
                     {reg?.fatherName && (
-                      <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                        <dt className="text-slate-500 dark:text-slate-400">{t('fieldFatherName')}</dt>
-                        <dd className="font-semibold text-slate-900 dark:text-white text-right">
+                      <div className="min-w-0">
+                        <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {t('fieldFatherName')}
+                        </dt>
+                        <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
                           <div>{reg.fatherName}</div>
                           {reg.fatherNameBn && (
-                            <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
+                            <div className="text-xs font-normal text-slate-600 dark:text-slate-300 mt-0.5">
                               {reg.fatherNameBn}
                             </div>
                           )}
@@ -1918,12 +1960,14 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       </div>
                     )}
                     {reg?.motherName && (
-                      <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                        <dt className="text-slate-500 dark:text-slate-400">{t('fieldMotherName')}</dt>
-                        <dd className="font-semibold text-slate-900 dark:text-white text-right">
+                      <div className="min-w-0">
+                        <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {t('fieldMotherName')}
+                        </dt>
+                        <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
                           <div>{reg.motherName}</div>
                           {reg.motherNameBn && (
-                            <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
+                            <div className="text-xs font-normal text-slate-600 dark:text-slate-300 mt-0.5">
                               {reg.motherNameBn}
                             </div>
                           )}
@@ -1931,9 +1975,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       </div>
                     )}
                     {reg?.gender && (
-                      <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                        <dt className="text-slate-500 dark:text-slate-400">{t('fieldGender')}</dt>
-                        <dd className="font-semibold text-slate-900 dark:text-white text-right">
+                      <div className="min-w-0">
+                        <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {t('fieldGender')}
+                        </dt>
+                        <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
                           {reg.gender === 'male'
                             ? t('genderMale')
                             : reg.gender === 'female'
@@ -1943,9 +1989,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       </div>
                     )}
                     {reg?.maritalStatus && (
-                      <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                        <dt className="text-slate-500 dark:text-slate-400">{t('fieldMaritalStatus')}</dt>
-                        <dd className="font-semibold text-slate-900 dark:text-white text-right">
+                      <div className="min-w-0">
+                        <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {t('fieldMaritalStatus')}
+                        </dt>
+                        <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
                           {reg.maritalStatus === 'single'
                             ? t('maritalSingle')
                             : reg.maritalStatus === 'married'
@@ -1957,184 +2005,117 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       </div>
                     )}
                     {(reg?.spouseName || reg?.spouseNameBn) && (
-                      <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                        <dt className="text-slate-500 dark:text-slate-400">{t('fieldSpouseName')}</dt>
-                        <dd className="font-semibold text-slate-900 dark:text-white text-right">
+                      <div className="min-w-0">
+                        <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {t('fieldSpouseName')}
+                        </dt>
+                        <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
                           {reg.spouseName && <div>{reg.spouseName}</div>}
                           {reg.spouseNameBn && (
-                            <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
+                            <div className="text-xs font-normal text-slate-600 dark:text-slate-300 mt-0.5">
                               {reg.spouseNameBn}
                             </div>
                           )}
                         </dd>
                       </div>
                     )}
-                    <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                      <dt className="text-slate-500 dark:text-slate-400">{t('fieldReferenceMember')}</dt>
-                      <dd className="font-semibold text-slate-900 dark:text-white text-right">
+                    <div className="min-w-0">
+                      <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {t('fieldReferenceMember')}
+                      </dt>
+                      <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
                         {reg?.referenceMemberName || t('referenceBootstrap')}
                       </dd>
                     </div>
-                    <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                      <dt className="text-slate-600 dark:text-slate-400">{t('fieldPrimaryEmail')}</dt>
-                      <dd className="font-mono text-slate-900 dark:text-white text-right break-all">
+                    <div className="min-w-0">
+                      <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {t('fieldPrimaryEmail')}
+                      </dt>
+                      <dd className="mt-1 text-sm font-mono text-slate-900 dark:text-white break-all">
                         {profile.email}
                       </dd>
                     </div>
                     {reg?.secondaryEmail && (
-                      <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                        <dt className="text-slate-600 dark:text-slate-400">{t('fieldSecondaryEmail')}</dt>
-                        <dd className="font-mono text-slate-900 dark:text-white text-right break-all">
+                      <div className="min-w-0">
+                        <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {t('fieldSecondaryEmail')}
+                        </dt>
+                        <dd className="mt-1 text-sm font-mono text-slate-900 dark:text-white break-all">
                           {reg.secondaryEmail}
                         </dd>
                       </div>
                     )}
-                    <div className="py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                      <dt className="text-slate-600 dark:text-slate-400">{t('fieldEncryptedMobile')}</dt>
-                      <dd className="font-mono text-slate-900 dark:text-white text-right">
+                    <div className="min-w-0">
+                      <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {t('fieldEncryptedMobile')}
+                      </dt>
+                      <dd className="mt-1 text-sm font-mono tabular-nums text-slate-900 dark:text-white">
                         {reg?.mobile || profile.phoneMasked || t('notSet')}
                       </dd>
                     </div>
                   </dl>
 
-                  {toSafeHref(agreementUrl) && !agreementBroken && (
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-slate-700 dark:text-slate-300">
-                          {t('signedAgreementTitle')}
-                        </span>
-                        <a
-                          href={toSafeHref(agreementUrl)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
-                        >
-                          <span>{isPdfFileUrl(agreementUrl) ? t('openAgreementPdf') : t('openFullImage')}</span>
-                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
+                  {reg?.primaryBankInfo &&
+                    (reg.primaryBankInfo.bankName ||
+                      reg.primaryBankInfo.branchName ||
+                      reg.primaryBankInfo.accountName ||
+                      reg.primaryBankInfo.accountNo) && (
+                    <div className="pt-5 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+                      <div className="text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                        <Landmark className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        <span>{t('primaryBankInfoTitle')}</span>
                       </div>
-                      {isPdfFileUrl(agreementUrl) ? (
-                        <a
-                          href={toSafeHref(agreementUrl)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-xl bg-slate-50/85 dark:bg-slate-950/70 p-3.5 flex items-center justify-between gap-3 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-colors"
-                        >
-                          <div className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
-                            <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                              <FileText className="w-4 h-4" aria-hidden="true" />
-                            </div>
-                            <div>
-                              <div className="font-semibold text-slate-900 dark:text-white">
-                                {t('signedAgreementPdfCardTitle')}
-                              </div>
-                              <div className="text-xs text-slate-500 dark:text-slate-400">
-                                {t('storedOnImageKit')}
-                              </div>
-                            </div>
-                          </div>
-                          <ExternalLink className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-                        </a>
-                      ) : (
-                        <div className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 aspect-[16/10]">
-                          <img
-                            src={agreementUrl}
-                            alt={t('signedAgreementAlt', { name: profile.name })}
-                            referrerPolicy="no-referrer"
-                            onError={() => setAgreementBroken(true)}
-                            className="w-full h-full object-cover"
-                          />
+                      <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/45 p-4">
+                        <div>
+                          <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                            {t('bankName')}
+                          </dt>
+                          <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+                            {reg.primaryBankInfo.bankName || '—'}
+                          </dd>
                         </div>
-                      )}
-                    </div>
-                  )}
-
-                  {(reg?.nidFrontUrl || reg?.nidBackUrl) && (
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                      <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                        {tCommon('nominees.applicantNidDocsTitle')}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {toSafeHref(reg.nidFrontUrl) && (
-                          <a
-                            href={toSafeHref(reg.nidFrontUrl)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group rounded-lg bg-slate-50/85 dark:bg-slate-950/70 p-2 space-y-1.5 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-colors"
-                          >
-                            <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
-                              <span>{tCommon('nominees.applicantNidFront')}</span>
-                              <ExternalLink className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />
-                            </div>
-                            <img
-                              src={reg.nidFrontUrl}
-                              alt={tCommon('nominees.applicantNidFront')}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-24 rounded object-cover border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
-                            />
-                          </a>
-                        )}
-                        {toSafeHref(reg.nidBackUrl) && (
-                          <a
-                            href={toSafeHref(reg.nidBackUrl)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group rounded-lg bg-slate-50/85 dark:bg-slate-950/70 p-2 space-y-1.5 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-colors"
-                          >
-                            <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
-                              <span>{tCommon('nominees.applicantNidBack')}</span>
-                              <ExternalLink className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />
-                            </div>
-                            <img
-                              src={reg.nidBackUrl}
-                              alt={tCommon('nominees.applicantNidBack')}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-24 rounded object-cover border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
-                            />
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                    {toSafeHref(reg?.signatureUrl) && (
-                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-slate-700 dark:text-slate-300">
-                            {t('signatureTitle')}
-                          </span>
-                          <a
-                            href={toSafeHref(reg?.signatureUrl)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
-                          >
-                          <span>{t('openFullImage')}</span>
-                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
-                      </div>
-                      <div className="w-[300px] max-w-full h-[80px] rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-white flex items-center justify-center">
-                        <img
-                          src={reg.signatureUrl}
-                          alt={t('signatureAlt', { name: profile.name })}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
+                        <div>
+                          <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                            {t('branchName')}
+                          </dt>
+                          <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+                            {reg.primaryBankInfo.branchName || '—'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                            {t('accountName')}
+                          </dt>
+                          <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+                            {reg.primaryBankInfo.accountName || '—'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                            {t('accountNo')}
+                          </dt>
+                          <dd className="mt-1 text-sm font-mono tabular-nums font-semibold text-slate-900 dark:text-white break-all">
+                            {reg.primaryBankInfo.accountNo || '—'}
+                          </dd>
+                        </div>
+                      </dl>
                     </div>
                   )}
 
                   {(reg?.socialMedia?.whatsapp ||
                     reg?.socialMedia?.facebook ||
                     reg?.socialMedia?.linkedin) && (
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
-                      <div className="font-medium text-slate-700 dark:text-slate-300">
+                    <div className="pt-5 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+                      <div className="text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-slate-200">
                         {t('socialProfilesTitle')}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
                         {reg.socialMedia.whatsapp && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 font-mono text-xs font-medium text-emerald-800 dark:text-emerald-300">
-                            {t('whatsapp')}: {reg.socialMedia.whatsapp}
+                          <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                            <span className="font-sans text-slate-500 dark:text-slate-400 mr-1.5">
+                              {t('whatsapp')}:
+                            </span>
+                            {reg.socialMedia.whatsapp}
                           </span>
                         )}
                         {toSafeHref(reg.socialMedia.facebook) && (
@@ -2142,7 +2123,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             href={toSafeHref(reg.socialMedia.facebook)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
+                            className="inline-flex items-center gap-1 font-medium text-teal-700 dark:text-teal-400 hover:underline"
                           >
                             <span>{t('facebook')}</span>
                             <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -2153,7 +2134,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             href={toSafeHref(reg.socialMedia.linkedin)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline"
+                            className="inline-flex items-center gap-1 font-medium text-sky-700 dark:text-sky-400 hover:underline"
                           >
                             <span>{t('linkedin')}</span>
                             <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -2163,58 +2144,155 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     </div>
                   )}
 
-                  {reg?.primaryBankInfo &&
-                    (reg.primaryBankInfo.bankName ||
-                      reg.primaryBankInfo.branchName ||
-                      reg.primaryBankInfo.accountName ||
-                      reg.primaryBankInfo.accountNo) && (
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
-                      <div className="font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                        <Landmark className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                        <span>{t('primaryBankInfoTitle')}</span>
-                      </div>
-                      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl bg-slate-50/85 dark:bg-slate-950/55 p-3">
-                        <div>
-                          <dt className="text-xs text-slate-500 dark:text-slate-400">{t('bankName')}</dt>
-                          <dd className="font-semibold text-slate-900 dark:text-white">
-                            {reg.primaryBankInfo.bankName || '—'}
-                          </dd>
+                  {((toSafeHref(agreementUrl) && !agreementBroken) ||
+                    reg?.nidFrontUrl ||
+                    reg?.nidBackUrl ||
+                    toSafeHref(reg?.signatureUrl)) && (
+                    <div className="pt-5 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      {toSafeHref(agreementUrl) && !agreementBroken && (
+                        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/45 p-4 space-y-3">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">
+                              {t('signedAgreementTitle')}
+                            </span>
+                            <a
+                              href={toSafeHref(agreementUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 font-medium shrink-0"
+                            >
+                              <span>
+                                {isPdfFileUrl(agreementUrl) ? t('openAgreementPdf') : t('openFullImage')}
+                              </span>
+                              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                            </a>
+                          </div>
+                          {isPdfFileUrl(agreementUrl) ? (
+                            <a
+                              href={toSafeHref(agreementUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 flex items-center justify-between gap-3 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors"
+                            >
+                              <div className="flex items-center gap-3 text-xs text-slate-700 dark:text-slate-300 min-w-0">
+                                <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                  <FileText className="w-4 h-4" aria-hidden="true" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-slate-900 dark:text-white truncate">
+                                    {t('signedAgreementPdfCardTitle')}
+                                  </div>
+                                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                    {t('storedOnImageKit')}
+                                  </div>
+                                </div>
+                              </div>
+                              <ExternalLink className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                            </a>
+                          ) : (
+                            <div className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 h-36">
+                              <img
+                                src={agreementUrl}
+                                alt={t('signedAgreementAlt', { name: profile.name })}
+                                referrerPolicy="no-referrer"
+                                onError={() => setAgreementBroken(true)}
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+                          )}
                         </div>
-                        <div>
-                          <dt className="text-xs text-slate-500 dark:text-slate-400">{t('branchName')}</dt>
-                          <dd className="font-semibold text-slate-900 dark:text-white">
-                            {reg.primaryBankInfo.branchName || '—'}
-                          </dd>
+                      )}
+
+                      {toSafeHref(reg?.signatureUrl) && (
+                        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/45 p-4 space-y-3">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">
+                              {t('signatureTitle')}
+                            </span>
+                            <a
+                              href={toSafeHref(reg?.signatureUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 font-medium shrink-0"
+                            >
+                              <span>{t('openFullImage')}</span>
+                              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                            </a>
+                          </div>
+                          <div className="w-[300px] max-w-full h-[80px] rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-white flex items-center justify-center p-1">
+                            <img
+                              src={reg.signatureUrl}
+                              alt={t('signatureAlt', { name: profile.name })}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain"
+                            />
+                          </div>
                         </div>
-                        <div>
-                          <dt className="text-xs text-slate-500 dark:text-slate-400">{t('accountName')}</dt>
-                          <dd className="font-semibold text-slate-900 dark:text-white">
-                            {reg.primaryBankInfo.accountName || '—'}
-                          </dd>
+                      )}
+
+                      {(reg?.nidFrontUrl || reg?.nidBackUrl) && (
+                        <div className="lg:col-span-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/45 p-4 space-y-3">
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                            {tCommon('nominees.applicantNidDocsTitle')}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            {toSafeHref(reg.nidFrontUrl) && (
+                              <a
+                                href={toSafeHref(reg.nidFrontUrl)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="group rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 space-y-2 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors"
+                              >
+                                <div className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
+                                  <span>{tCommon('nominees.applicantNidFront')}</span>
+                                  <ExternalLink className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />
+                                </div>
+                                <img
+                                  src={reg.nidFrontUrl}
+                                  alt={tCommon('nominees.applicantNidFront')}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-32 rounded object-cover border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950"
+                                />
+                              </a>
+                            )}
+                            {toSafeHref(reg.nidBackUrl) && (
+                              <a
+                                href={toSafeHref(reg.nidBackUrl)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="group rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 space-y-2 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors"
+                              >
+                                <div className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
+                                  <span>{tCommon('nominees.applicantNidBack')}</span>
+                                  <ExternalLink className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />
+                                </div>
+                                <img
+                                  src={reg.nidBackUrl}
+                                  alt={tCommon('nominees.applicantNidBack')}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-32 rounded object-cover border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950"
+                                />
+                              </a>
+                            )}
+                          </div>
                         </div>
-                        <div>
-                          <dt className="text-xs text-slate-500 dark:text-slate-400">{t('accountNo')}</dt>
-                          <dd className="font-mono font-semibold text-slate-900 dark:text-white break-all">
-                            {reg.primaryBankInfo.accountNo || '—'}
-                          </dd>
-                        </div>
-                      </dl>
+                      )}
                     </div>
                   )}
 
                   {reg?.nominees && reg.nominees.length > 0 && (
-                    <NomineeDetailsList nominees={reg.nominees} compact />
+                    <NomineeDetailsList nominees={reg.nominees} />
                   )}
 
                   {reg && (
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-                      <div className="p-3.5 rounded-xl bg-emerald-50/55 dark:bg-emerald-950/25 space-y-2.5">
+                    <div className="pt-5 border-t border-slate-200/80 dark:border-slate-800">
+                      <div className="p-4 sm:p-5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/45 dark:bg-emerald-950/25 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                          <div className="flex items-center gap-2 text-xs sm:text-[13px] font-semibold text-emerald-900 dark:text-emerald-200">
                             <AmanahLogo size="xs" variant="mark" decorative className="w-5 h-5 rounded-md" />
                             <span>{t('digitalAgreementTitle')}</span>
                           </div>
-                          <span className="text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                          <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400">
                             {t('encryptedJsonBadge')}
                           </span>
                         </div>
@@ -2258,40 +2336,43 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
                           return (
                             <>
-                              <div className="flex items-start justify-between gap-3">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                 <div className="flex-1 min-w-0">
                                   {reg.digitalAgreement ? (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                                    <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                                       <div>
-                                        <span className="text-slate-500 dark:text-slate-400">
-                                          {t('agreementIdLabel')}:{' '}
-                                        </span>
-                                        <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                                        <dt className="text-slate-500 dark:text-slate-400">
+                                          {t('agreementIdLabel')}
+                                        </dt>
+                                        <dd className="mt-0.5 font-mono font-semibold text-slate-900 dark:text-white">
                                           {reg.digitalAgreement.agreementId}
-                                        </span>
+                                        </dd>
                                       </div>
                                       <div>
-                                        <span className="text-slate-500 dark:text-slate-400">
-                                          {t('agreementSignedLabel')}:{' '}
-                                        </span>
-                                        <span className="font-mono">
+                                        <dt className="text-slate-500 dark:text-slate-400">
+                                          {t('agreementSignedLabel')}
+                                        </dt>
+                                        <dd className="mt-0.5 font-mono tabular-nums text-slate-800 dark:text-slate-200">
                                           {formatDateTime(reg.digitalAgreement.signedAt)}
-                                        </span>
+                                        </dd>
                                       </div>
                                       {reg.digitalAgreement.activatedAt && (
                                         <div>
-                                          <span className="text-slate-500 dark:text-slate-400">
-                                            {t('agreementActivatedLabel')}:{' '}
-                                          </span>
-                                          <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                                          <dt className="text-slate-500 dark:text-slate-400">
+                                            {t('agreementActivatedLabel')}
+                                          </dt>
+                                          <dd className="mt-0.5 font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                                             {formatDateTime(reg.digitalAgreement.activatedAt)}
-                                          </span>
+                                          </dd>
                                         </div>
                                       )}
-                                      <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
-                                        SHA-256: {reg.digitalAgreement.sha256Hash.slice(0, 16).toUpperCase()}…
+                                      <div className="min-w-0">
+                                        <dt className="text-slate-500 dark:text-slate-400">SHA-256</dt>
+                                        <dd className="mt-0.5 font-mono text-slate-700 dark:text-slate-300 truncate">
+                                          {reg.digitalAgreement.sha256Hash.slice(0, 16).toUpperCase()}…
+                                        </dd>
                                       </div>
-                                    </div>
+                                    </dl>
                                   ) : (
                                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                                       {t('digitalAgreementDesc')}
@@ -2311,11 +2392,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 />
                               </div>
 
-                              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2 pt-1">
+                              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-3 border-t border-emerald-200/60 dark:border-emerald-900/50">
                                 <button
                                   type="button"
                                   onClick={openAgreementPaperPreview}
-                                  className="w-full sm:w-auto justify-center min-h-[42px] sm:min-h-0 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                                  className="w-full sm:w-auto justify-center min-h-[42px] px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
                                 >
                                   <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                                   <span>{t('previewDigitalAgreement')}</span>
@@ -2341,7 +2422,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                       setDownloadingAppPdf(false);
                                     }
                                   }}
-                                  className="w-full sm:w-auto justify-center min-h-[42px] sm:min-h-0 px-3.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-800/80 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55 transition-colors"
+                                  className="w-full sm:w-auto justify-center min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55 transition-colors whitespace-nowrap"
                                 >
                                   {downloadingAppPdf ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -2366,34 +2447,40 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         </section>
 
         {/* Editable Member Credentials Form (Matches User Registration Form without Password) */}
-        <section className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+        <section className={expandableCardClass(expandedTopics.contact)}>
           <button
             type="button"
             onClick={() => toggleTopic('contact')}
             aria-expanded={expandedTopics.contact}
-            className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+            className={expandableHeaderBtnClass(expandedTopics.contact)}
           >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
-                <UserIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{profile.email}</span>
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/45 border border-teal-200/80 dark:border-teal-900/60 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0">
+                <UserIcon className="w-4.5 h-4.5" aria-hidden="true" />
               </div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">
-                {t('updateContactTitle')}
-              </h3>
+              <div className="min-w-0">
+                <div className="text-xs font-mono font-medium text-teal-700 dark:text-teal-400 truncate">
+                  {profile.email}
+                </div>
+                <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white mt-0.5">
+                  {t('updateContactTitle')}
+                </h3>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
               {changeRequests.some((r) => r.status === 'pending') && (
-                <Clock className="w-4 h-4 text-amber-500" aria-hidden="true" />
+                <Clock className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
               )}
-              <ChevronDown
-                aria-hidden="true"
-                className={`w-4 h-4 transition-transform duration-200 ${
-                  expandedTopics.contact
-                    ? 'rotate-180 text-teal-600 dark:text-teal-400'
-                    : 'text-slate-400 dark:text-slate-500'
-                }`}
-              />
+              <span className="w-8 h-8 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/80 flex items-center justify-center">
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    expandedTopics.contact
+                      ? 'rotate-180 text-teal-600 dark:text-teal-400'
+                      : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                />
+              </span>
             </div>
           </button>
 
@@ -2406,15 +2493,15 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                 transition={{ duration: 0.2 }}
                 className="overflow-hidden"
               >
-                <div className="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800/80 space-y-4">
+                <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-5 border-t border-slate-200/80 dark:border-slate-800 space-y-6">
                   {user.role !== 'admin' && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       {t('editsRequireApproval')}
                     </p>
                   )}
 
                   {locale === 'bn' && (
-                    <div className="p-3 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/30 flex items-start gap-2.5">
+                    <div className="p-3.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 flex items-start gap-2.5">
                       <Languages
                         className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -2438,13 +2525,13 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         .map((item) => item.label)
                         .join(', ');
                       return (
-                        <div className="p-3.5 rounded-xl bg-amber-50/85 dark:bg-amber-950/35 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
+                        <div className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/35 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
                           <Clock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                           <div className="space-y-0.5">
                             <div className="font-semibold">
                               {t('pendingUpdateTitle', { date: formatDateTime(pendingReq.requestedAt) })}
                             </div>
-                            <p>
+                            <p className="leading-relaxed">
                               {t('pendingUpdateDesc', {
                                 fields: fieldLabels || Object.keys(pendingReq.requestedChanges).join(', '),
                               })}
@@ -2455,7 +2542,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     }
                     if (latestReq && latestReq.status === 'rejected') {
                       return (
-                        <div className="p-3.5 rounded-xl bg-red-50/85 dark:bg-red-950/35 text-xs text-red-800 dark:text-red-300 flex items-start gap-2.5">
+                        <div className="p-3.5 rounded-xl border border-red-200/80 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/35 text-xs text-red-800 dark:text-red-300 flex items-start gap-2.5">
                           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                           <div className="space-y-0.5">
                             <div className="font-semibold">
@@ -2464,7 +2551,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               })}
                             </div>
                             {latestReq.reviewNote && (
-                              <p>{t('declineNote', { note: latestReq.reviewNote })}</p>
+                              <p className="leading-relaxed">{t('declineNote', { note: latestReq.reviewNote })}</p>
                             )}
                           </div>
                         </div>
@@ -2480,7 +2567,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
                         role="alert"
-                        className="p-3 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300 leading-relaxed"
+                        className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300 leading-relaxed"
                       >
                         {credError}
                       </motion.div>
@@ -2489,16 +2576,13 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
                   <form onSubmit={handleSaveContactInfo} className="space-y-6">
                     {/* 01. Personal & Account Information (without password) */}
-                    <div className="space-y-3.5">
-                      <h4 className="text-[13px] sm:text-sm font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
+                    <div className="space-y-4">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         {tSignUp('sec1')}
                       </h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         <div>
-                          <label
-                            htmlFor="profile-name"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-name" className={fieldLabelClass}>
                             {tSignUp('fullName')} <span className="text-red-500">*</span>
                           </label>
                           <input
@@ -2508,11 +2592,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder={tSignUp('fullNamePh')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(name)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={containsBanglaScript(name) ? fieldInputError : fieldInputNormal}
                           />
                           {containsBanglaScript(name) && (
                             <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
@@ -2522,10 +2602,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-name-bn"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-name-bn" className={fieldLabelClass}>
                             {tSignUp('fullNameBn')}
                           </label>
                           <input
@@ -2534,11 +2611,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={nameBn}
                             onChange={(e) => setNameBn(e.target.value)}
                             placeholder={tSignUp('fullNameBnPh')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsLatinLetters(nameBn)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={containsLatinLetters(nameBn) ? fieldInputError : fieldInputNormal}
                           />
                           {containsLatinLetters(nameBn) && (
                             <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
@@ -2548,10 +2621,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-email"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-800 dark:text-slate-200 mb-1"
-                          >
+                          <label htmlFor="profile-email" className={fieldLabelClass}>
                             {t('labelEmail')} <span className="text-red-500">*</span>
                           </label>
                           <input
@@ -2562,19 +2632,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder={tAuth('emailPlaceholder')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(email)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-300 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={`${containsBanglaScript(email) ? fieldInputError : fieldInputNormal} font-mono`}
                           />
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-secondary-email"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-800 dark:text-slate-200 mb-1"
-                          >
+                          <label htmlFor="profile-secondary-email" className={fieldLabelClass}>
                             {t('labelSecondaryEmail')}
                           </label>
                           <input
@@ -2584,23 +2647,20 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={secondaryEmail}
                             onChange={(e) => setSecondaryEmail(e.target.value)}
                             placeholder={t('placeholderSecondaryEmail')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                            className={`${
                               secondaryEmail.trim() &&
                               !validateOptionalSecondaryEmail(secondaryEmail, email).valid
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-300 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                                ? fieldInputError
+                                : fieldInputNormal
+                            } font-mono`}
                           />
-                          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                             {t('secondaryEmailHint')}
                           </p>
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-mobile"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-mobile" className={fieldLabelClass}>
                             {tSignUp('mobile')} <span className="text-red-500">*</span>
                           </label>
                           <input
@@ -2610,19 +2670,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={mobile}
                             onChange={(e) => setMobile(e.target.value)}
                             placeholder={tSignUp('mobilePh')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono tabular-nums rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(mobile)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={`${containsBanglaScript(mobile) ? fieldInputError : fieldInputNormal} font-mono tabular-nums`}
                           />
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-father-name"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-father-name" className={fieldLabelClass}>
                             {tSignUp('fatherName')} <span className="text-red-500">*</span>
                           </label>
                           <input
@@ -2632,19 +2685,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={fatherName}
                             onChange={(e) => setFatherName(e.target.value)}
                             placeholder={tSignUp('fatherNamePh')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(fatherName)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={containsBanglaScript(fatherName) ? fieldInputError : fieldInputNormal}
                           />
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-father-name-bn"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-father-name-bn" className={fieldLabelClass}>
                             {tSignUp('fatherNameBn')}
                           </label>
                           <input
@@ -2653,19 +2699,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={fatherNameBn}
                             onChange={(e) => setFatherNameBn(e.target.value)}
                             placeholder={tSignUp('fatherNameBnPh')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsLatinLetters(fatherNameBn)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={containsLatinLetters(fatherNameBn) ? fieldInputError : fieldInputNormal}
                           />
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-mother-name"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-mother-name" className={fieldLabelClass}>
                             {tSignUp('motherName')} <span className="text-red-500">*</span>
                           </label>
                           <input
@@ -2675,19 +2714,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={motherName}
                             onChange={(e) => setMotherName(e.target.value)}
                             placeholder={tSignUp('motherNamePh')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(motherName)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={containsBanglaScript(motherName) ? fieldInputError : fieldInputNormal}
                           />
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-mother-name-bn"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-mother-name-bn" className={fieldLabelClass}>
                             {tSignUp('motherNameBn')}
                           </label>
                           <input
@@ -2696,19 +2728,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={motherNameBn}
                             onChange={(e) => setMotherNameBn(e.target.value)}
                             placeholder={tSignUp('motherNameBnPh')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsLatinLetters(motherNameBn)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={containsLatinLetters(motherNameBn) ? fieldInputError : fieldInputNormal}
                           />
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-dob"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-dob" className={fieldLabelClass}>
                             {tSignUp('dob')} <span className="text-red-500">*</span>
                           </label>
                           <DateInput
@@ -2716,15 +2741,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             required
                             value={dateOfBirth}
                             onChange={setDateOfBirth}
-                            className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                            className={`${fieldInputNormal} font-mono tabular-nums`}
                           />
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-gender"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-gender" className={fieldLabelClass}>
                             {tSignUp('gender')} <span className="text-red-500">*</span>
                           </label>
                           <select
@@ -2734,7 +2756,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             onChange={(e) =>
                               handleApplicantGenderChange(e.target.value as '' | MemberGender)
                             }
-                            className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                            className={fieldInputNormal}
                           >
                             <option value="">{tSignUp('selectGender')}</option>
                             <option value="male">{tSignUp('male')}</option>
@@ -2744,10 +2766,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-marital-status"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-marital-status" className={fieldLabelClass}>
                             {tSignUp('maritalStatus')} <span className="text-red-500">*</span>
                           </label>
                           <select
@@ -2762,7 +2781,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 setSpouseNameBn('');
                               }
                             }}
-                            className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                            className={fieldInputNormal}
                           >
                             <option value="">{tSignUp('selectMaritalStatus')}</option>
                             <option value="single">{tSignUp('maritalSingle')}</option>
@@ -2773,10 +2792,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-nid"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-nid" className={fieldLabelClass}>
                             {tSignUp('nid')} <span className="text-red-500">*</span>
                           </label>
                           <input
@@ -2786,21 +2802,14 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={nid}
                             onChange={(e) => setNid(e.target.value)}
                             placeholder={tSignUp('nidPh')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(nid)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={`${containsBanglaScript(nid) ? fieldInputError : fieldInputNormal} font-mono tabular-nums`}
                           />
                         </div>
 
                         {maritalStatus && maritalStatus !== 'single' && (
                           <>
                             <div>
-                              <label
-                                htmlFor="profile-spouse-name"
-                                className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                              >
+                              <label htmlFor="profile-spouse-name" className={fieldLabelClass}>
                                 {tSignUp('spouseName')}{' '}
                                 {maritalStatus === 'married' ? (
                                   <span className="text-red-500">*</span>
@@ -2817,19 +2826,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 value={spouseName}
                                 onChange={(e) => setSpouseName(e.target.value)}
                                 placeholder={tSignUp('spouseNamePh')}
-                                className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                                  containsBanglaScript(spouseName)
-                                    ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                    : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                                }`}
+                                className={containsBanglaScript(spouseName) ? fieldInputError : fieldInputNormal}
                               />
                             </div>
 
                             <div>
-                              <label
-                                htmlFor="profile-spouse-name-bn"
-                                className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                              >
+                              <label htmlFor="profile-spouse-name-bn" className={fieldLabelClass}>
                                 {tSignUp('spouseNameBn')}
                               </label>
                               <input
@@ -2838,11 +2840,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 value={spouseNameBn}
                                 onChange={(e) => setSpouseNameBn(e.target.value)}
                                 placeholder={tSignUp('spouseNameBnPh')}
-                                className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                                  containsLatinLetters(spouseNameBn)
-                                    ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                    : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                                }`}
+                                className={containsLatinLetters(spouseNameBn) ? fieldInputError : fieldInputNormal}
                               />
                             </div>
                           </>
@@ -2851,16 +2849,13 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     </div>
 
                     {/* 02. Reference & Employment + Social Media */}
-                    <div className="space-y-3.5 pt-4 border-t border-slate-200/70 dark:border-slate-800/80">
-                      <h4 className="text-[13px] sm:text-sm font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
+                    <div className="space-y-4 pt-6 border-t border-slate-200/80 dark:border-slate-800">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         {tSignUp('sec2')}
                       </h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
-                          <label
-                            htmlFor="profile-reference"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-reference" className={fieldLabelClass}>
                             {tSignUp('referenceLabel')}
                           </label>
                           <input
@@ -2870,11 +2865,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={referenceMemberName}
                             onChange={(e) => setReferenceMemberName(e.target.value)}
                             placeholder={tSignUp('referencePh')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(referenceMemberName)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={containsBanglaScript(referenceMemberName) ? fieldInputError : fieldInputNormal}
                           />
                           <datalist id="profile-existing-members">
                             {referenceOptions.map((m) => (
@@ -2886,10 +2877,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-occupation"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-occupation" className={fieldLabelClass}>
                             {tSignUp('occupation')} <span className="text-red-500">*</span>
                           </label>
                           <input
@@ -2899,19 +2887,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={occupation}
                             onChange={(e) => setOccupation(e.target.value)}
                             placeholder={tSignUp('occupationPh')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(occupation)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={containsBanglaScript(occupation) ? fieldInputError : fieldInputNormal}
                           />
                         </div>
 
                         <div>
-                          <label
-                            htmlFor="profile-company"
-                            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                          >
+                          <label htmlFor="profile-company" className={fieldLabelClass}>
                             {tSignUp('company')} <span className="text-red-500">*</span>
                           </label>
                           <input
@@ -2921,16 +2902,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={companyOrganization}
                             onChange={(e) => setCompanyOrganization(e.target.value)}
                             placeholder={tSignUp('companyPh')}
-                            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                              containsBanglaScript(companyOrganization)
-                                ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                            }`}
+                            className={containsBanglaScript(companyOrganization) ? fieldInputError : fieldInputNormal}
                           />
                         </div>
                       </div>
 
-                      <div className="rounded-xl bg-slate-50/75 dark:bg-slate-950/50 p-3.5 space-y-3">
+                      <div className={`${subPanelClass} space-y-4`}>
                         <div className="flex items-start gap-2.5 min-w-0">
                           <Landmark
                             className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
@@ -2950,8 +2927,8 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                           </div>
                         </div>
 
-                        <div className="space-y-3.5">
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                        <div className="space-y-4">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <BdBankBranchFields
                               bankName={bankName}
                               branchName={branchName}
@@ -2969,93 +2946,82 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             />
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                            <div className="flex items-center justify-between gap-2 mb-1">
-                              <label
-                                htmlFor="profile-account-name"
-                                className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
-                              >
-                                {tSignUp('accountNameLabel')}
-                              </label>
-                              {name.trim() && (
-                                <button
-                                  type="button"
-                                  onClick={() => setAccountName(name.trim())}
-                                  className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                              <div className="flex items-center justify-between gap-2 mb-1.5">
+                                <label
+                                  htmlFor="profile-account-name"
+                                  className="block text-xs sm:text-[13px] font-medium text-slate-700 dark:text-slate-300"
                                 >
-                                  {tSignUp('sameAsFullName')}
-                                </button>
+                                  {tSignUp('accountNameLabel')}
+                                </label>
+                                {name.trim() && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setAccountName(name.trim())}
+                                    className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                  >
+                                    {tSignUp('sameAsFullName')}
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                id="profile-account-name"
+                                type="text"
+                                required={Boolean(
+                                  profile.registrationDetails?.primaryBankInfo ||
+                                    bankName.trim() ||
+                                    branchName.trim() ||
+                                    accountName.trim() ||
+                                    accountNo.trim()
+                                )}
+                                value={accountName}
+                                onChange={(e) => setAccountName(e.target.value)}
+                                placeholder={tSignUp('accountNamePh')}
+                                className={containsBanglaScript(accountName) ? fieldInputError : fieldInputNormal}
+                              />
+                              {containsBanglaScript(accountName) && (
+                                <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                                  {tSignUp('errEnglishOnlyHint')}
+                                </p>
                               )}
                             </div>
-                            <input
-                              id="profile-account-name"
-                              type="text"
-                              required={Boolean(
-                                profile.registrationDetails?.primaryBankInfo ||
-                                  bankName.trim() ||
-                                  branchName.trim() ||
-                                  accountName.trim() ||
-                                  accountNo.trim()
-                              )}
-                              value={accountName}
-                              onChange={(e) => setAccountName(e.target.value)}
-                              placeholder={tSignUp('accountNamePh')}
-                              className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                                containsBanglaScript(accountName)
-                                  ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                  : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                              }`}
-                            />
-                            {containsBanglaScript(accountName) && (
-                              <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                                {tSignUp('errEnglishOnlyHint')}
-                              </p>
-                            )}
-                          </div>
 
-                          <div>
-                            <label
-                              htmlFor="profile-account-no"
-                              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                            >
-                              {tSignUp('accountNoLabel')}
-                            </label>
-                            <input
-                              id="profile-account-no"
-                              type="text"
-                              required={Boolean(
-                                profile.registrationDetails?.primaryBankInfo ||
-                                  bankName.trim() ||
-                                  branchName.trim() ||
-                                  accountName.trim() ||
-                                  accountNo.trim()
+                            <div>
+                              <label htmlFor="profile-account-no" className={fieldLabelClass}>
+                                {tSignUp('accountNoLabel')}
+                              </label>
+                              <input
+                                id="profile-account-no"
+                                type="text"
+                                required={Boolean(
+                                  profile.registrationDetails?.primaryBankInfo ||
+                                    bankName.trim() ||
+                                    branchName.trim() ||
+                                    accountName.trim() ||
+                                    accountNo.trim()
+                                )}
+                                value={accountNo}
+                                onChange={(e) => setAccountNo(e.target.value)}
+                                placeholder={tSignUp('accountNoPh')}
+                                className={`${containsBanglaScript(accountNo) ? fieldInputError : fieldInputNormal} font-mono tabular-nums`}
+                              />
+                              {containsBanglaScript(accountNo) && (
+                                <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                                  {tSignUp('errEnglishOnlyHint')}
+                                </p>
                               )}
-                              value={accountNo}
-                              onChange={(e) => setAccountNo(e.target.value)}
-                              placeholder={tSignUp('accountNoPh')}
-                              className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-lg border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                                containsBanglaScript(accountNo)
-                                  ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                                  : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                              }`}
-                            />
-                            {containsBanglaScript(accountNo) && (
-                              <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                                {tSignUp('errEnglishOnlyHint')}
-                              </p>
-                            )}
+                            </div>
                           </div>
-                        </div>
                         </div>
                       </div>
 
-                      <div className="rounded-xl bg-slate-50/75 dark:bg-slate-950/50 overflow-hidden">
+                      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/45 overflow-hidden">
                         <button
                           type="button"
                           onClick={() => setShowSocialSection((prev) => !prev)}
                           aria-expanded={showSocialSection}
-                          className="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-900/60 transition-colors"
+                          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-900/60 transition-colors"
                         >
                           <div className="flex items-start gap-2.5 min-w-0">
                             <Globe
@@ -3094,12 +3060,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               transition={{ duration: 0.2 }}
                               className="overflow-hidden"
                             >
-                              <div className="px-3.5 pb-3.5 pt-3 border-t border-slate-200/70 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                              <div className="px-4 pb-4 pt-3.5 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div>
-                                  <div className="flex items-center justify-between gap-2 mb-1">
+                                  <div className="flex items-center justify-between gap-2 mb-1.5">
                                     <label
                                       htmlFor="profile-whatsapp"
-                                      className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
+                                      className="block text-xs sm:text-[13px] font-medium text-slate-700 dark:text-slate-300"
                                     >
                                       {tSignUp('whatsappLabel')}
                                     </label>
@@ -3119,15 +3085,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                     value={whatsapp}
                                     onChange={(e) => setWhatsapp(e.target.value)}
                                     placeholder={tSignUp('whatsappPh')}
-                                    className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                                    className={`${fieldInputNormal} font-mono tabular-nums`}
                                   />
                                 </div>
 
                                 <div>
-                                  <label
-                                    htmlFor="profile-facebook"
-                                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                                  >
+                                  <label htmlFor="profile-facebook" className={fieldLabelClass}>
                                     {tSignUp('facebookLabel')}
                                   </label>
                                   <input
@@ -3136,15 +3099,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                     value={facebook}
                                     onChange={(e) => setFacebook(e.target.value)}
                                     placeholder={tSignUp('facebookPh')}
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                                    className={fieldInputNormal}
                                   />
                                 </div>
 
                                 <div>
-                                  <label
-                                    htmlFor="profile-linkedin"
-                                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                                  >
+                                  <label htmlFor="profile-linkedin" className={fieldLabelClass}>
                                     {tSignUp('linkedinLabel')}
                                   </label>
                                   <input
@@ -3153,7 +3113,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                     value={linkedin}
                                     onChange={(e) => setLinkedin(e.target.value)}
                                     placeholder={tSignUp('linkedinPh')}
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                                    className={fieldInputNormal}
                                   />
                                 </div>
                               </div>
@@ -3164,11 +3124,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     </div>
 
                     {/* 03. Residential Addresses (Teletalk-style) */}
-                    <div className="space-y-3.5 pt-4 border-t border-slate-200/70 dark:border-slate-800/80">
-                      <h4 className="text-[13px] sm:text-sm font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
+                    <div className="space-y-4 pt-6 border-t border-slate-200/80 dark:border-slate-800">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         {tSignUp('sec3')}
                       </h4>
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <TeletalkAddressFields
                           title={tSignUp('presentAddress')}
                           idPrefix="profile-present-addr"
@@ -3203,28 +3163,28 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     </div>
 
                     {/* 04. Nominee Information */}
-                    <div className="space-y-3.5 pt-4 border-t border-slate-200/70 dark:border-slate-800/80">
+                    <div className="space-y-4 pt-6 border-t border-slate-200/80 dark:border-slate-800">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div>
                           <div className="flex items-center gap-1.5">
                             <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                            <h4 className="text-[13px] sm:text-sm font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
+                            <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                               {t('sec4NomineeInfo')}
                             </h4>
                           </div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                             {t('sec4NomineeSub')}
                           </p>
                         </div>
                       </div>
 
-                      <div className="space-y-3.5">
+                      <div className="space-y-4">
                         {nominees.slice(0, 1).map((nominee, idx) => (
                           <div
                             key={nominee.id}
-                            className="p-3.5 sm:p-4 rounded-xl bg-slate-50/75 dark:bg-slate-950/50 space-y-3.5"
+                            className={`${subPanelClass} space-y-4`}
                           >
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-3">
                               <div className="flex items-center gap-2">
                                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                                   {tSignUp('primaryNominee')}
@@ -3235,9 +3195,9 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                               <div>
-                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className={fieldLabelClass}>
                                   {tSignUp('nomineeName')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -3246,12 +3206,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   value={nominee.name}
                                   onChange={(e) => updateNomineeField(idx, 'name', e.target.value)}
                                   placeholder={tSignUp('fullNamePh')}
-                                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                                  className={fieldInputNormal}
                                 />
                               </div>
 
                               <div>
-                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className={fieldLabelClass}>
                                   {tSignUp('nomineeNameBn')}
                                 </label>
                                 <input
@@ -3259,24 +3219,24 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   value={nominee.nameBn}
                                   onChange={(e) => updateNomineeField(idx, 'nameBn', e.target.value)}
                                   placeholder={tSignUp('nomineeNameBnPh')}
-                                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                                  className={fieldInputNormal}
                                 />
                               </div>
 
                               <div>
-                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className={fieldLabelClass}>
                                   {tSignUp('dob')} <span className="text-red-500">*</span>
                                 </label>
                                 <DateInput
                                   required
                                   value={nominee.dateOfBirth}
                                   onChange={(val) => updateNomineeField(idx, 'dateOfBirth', val)}
-                                  className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                                  className={`${fieldInputNormal} font-mono tabular-nums`}
                                 />
                               </div>
 
                               <div>
-                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className={fieldLabelClass}>
                                   {tSignUp('gender')} <span className="text-red-500">*</span>
                                 </label>
                                 <select
@@ -3285,7 +3245,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   onChange={(e) =>
                                     updateNomineeField(idx, 'gender', e.target.value as '' | NomineeGender)
                                   }
-                                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                                  className={fieldInputNormal}
                                 >
                                   <option value="">{tSignUp('selectGender')}</option>
                                   <option value="male">{tSignUp('male')}</option>
@@ -3295,7 +3255,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div>
-                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className={fieldLabelClass}>
                                   {tSignUp('occupation')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -3304,12 +3264,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   value={nominee.occupation}
                                   onChange={(e) => updateNomineeField(idx, 'occupation', e.target.value)}
                                   placeholder={tSignUp('nomineeOccupationPh')}
-                                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                                  className={fieldInputNormal}
                                 />
                               </div>
 
                               <div>
-                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className={fieldLabelClass}>
                                   {tSignUp('relation')} <span className="text-red-500">*</span>
                                 </label>
                                 {(() => {
@@ -3323,7 +3283,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                         onChange={(e) =>
                                           updateNomineeField(idx, 'relation', e.target.value)
                                         }
-                                        className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 disabled:opacity-60"
+                                        className={`${fieldInputNormal} disabled:opacity-60`}
                                       >
                                         <option value="">
                                           {nominee.gender
@@ -3350,7 +3310,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                             updateNomineeField(idx, 'customRelation', e.target.value)
                                           }
                                           placeholder={tSignUp('customRelationPh')}
-                                          className="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                                          className={fieldInputNormal}
                                         />
                                       )}
                                     </div>
@@ -3359,7 +3319,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div>
-                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className={fieldLabelClass}>
                                   {tSignUp('nidBirthReg')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -3370,12 +3330,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                     updateNomineeField(idx, 'nidOrBirthReg', e.target.value)
                                   }
                                   placeholder={tSignUp('nidBirthRegPh')}
-                                  className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                                  className={`${fieldInputNormal} font-mono tabular-nums`}
                                 />
                               </div>
 
                               <div>
-                                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className={fieldLabelClass}>
                                   {tSignUp('nomineeMobile')}{' '}
                                   <span className="text-slate-500 dark:text-slate-400 font-normal">
                                     {tSignUp('ifAvailable')}
@@ -3386,12 +3346,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   value={nominee.mobile}
                                   onChange={(e) => updateNomineeField(idx, 'mobile', e.target.value)}
                                   placeholder={tSignUp('nomineeMobilePh')}
-                                  className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                                  className={`${fieldInputNormal} font-mono tabular-nums`}
                                 />
                               </div>
                             </div>
 
-                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 items-start">
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
                               <div className="lg:col-span-2">
                                 <TeletalkAddressFields
                                   title={tSignUp('nomineeAddress')}
@@ -3447,7 +3407,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 />
                               </div>
 
-                              <div className="lg:col-span-1 p-3 rounded-xl bg-white/75 dark:bg-slate-900/60 space-y-2">
+                              <div className="lg:col-span-1 p-3.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 min-w-0">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
                                     {tSignUp('nomineePhoto')}{' '}
@@ -3468,7 +3428,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 </div>
 
                                 {nominee.gender === 'female' ? (
-                                  <div className="py-2.5 px-3 rounded-lg border border-dashed border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 text-xs text-emerald-800 dark:text-emerald-300 text-center">
+                                  <div className="py-3 px-3 rounded-lg border border-dashed border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 text-xs text-emerald-800 dark:text-emerald-300 text-center">
                                     {tSignUp('femalePhotoExempt')}
                                   </div>
                                 ) : nominee.photoUrl ? (
@@ -3526,7 +3486,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             </div>
 
                             {/* Nominee Identity Document (NID Front & Back / Birth Registration, max 2 MB) */}
-                            <div className="pt-3 border-t border-slate-200/70 dark:border-slate-800/70 space-y-3 min-w-0">
+                            <div className="pt-3.5 border-t border-slate-200/80 dark:border-slate-800 space-y-3 min-w-0">
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div className="space-y-0.5 min-w-0">
                                   <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 block">
@@ -3540,7 +3500,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 <div
                                   role="group"
                                   aria-label={tSignUp('nomineeIdentityTypeLabel')}
-                                  className="inline-grid grid-cols-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-950/70 p-0.5 shrink-0 max-w-full"
+                                  className="inline-grid grid-cols-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 shrink-0 max-w-full"
                                 >
                                   <button
                                     type="button"
@@ -3576,10 +3536,10 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div
-                                className={`p-2.5 rounded-lg flex items-start gap-2 text-xs ${
+                                className={`p-3 rounded-lg border flex items-start gap-2 text-xs ${
                                   nominee.gender === 'female'
-                                    ? 'bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
-                                    : 'bg-white/75 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300'
+                                    ? 'border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200'
+                                    : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
                                 }`}
                               >
                                 <Info
@@ -3598,8 +3558,8 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 </div>
                               </div>
 
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div className="p-2.5 rounded-lg bg-white/75 dark:bg-slate-900/60 space-y-2 min-w-0">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div className="p-3.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 min-w-0">
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                                       {nominee.identityDocType === 'birth_reg'
@@ -3679,7 +3639,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   )}
                                 </div>
 
-                                <div className="p-2.5 rounded-lg bg-white/75 dark:bg-slate-900/60 space-y-2 min-w-0">
+                                <div className="p-3.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 min-w-0">
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                                       {nominee.identityDocType === 'birth_reg'
@@ -3772,13 +3732,13 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     </div>
 
                     {/* 05. Identity Documents, Photo & Signature (300x80 px) */}
-                    <div className="space-y-3.5 pt-4 border-t border-slate-200/70 dark:border-slate-800/80">
-                      <h4 className="text-[13px] sm:text-sm font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
+                    <div className="space-y-4 pt-6 border-t border-slate-200/80 dark:border-slate-800">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         {t('sec5IdentityMedia')}
                       </h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {/* Applicant NID Front & Back Side Scans (Mandatory, Max 2 MB each) */}
-                        <div className="sm:col-span-2 p-3.5 rounded-xl bg-slate-50/75 dark:bg-slate-950/50 space-y-3 min-w-0">
+                        <div className={`sm:col-span-2 ${subPanelClass} space-y-3.5 min-w-0`}>
                           <div className="space-y-0.5">
                             <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 block">
                               {tSignUp('applicantNidSectionTitle')} <span className="text-red-500">*</span>
@@ -3788,9 +3748,9 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             </p>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             {/* NID Front */}
-                            <div className="p-3 rounded-lg bg-white/80 dark:bg-slate-900/65 space-y-2 min-w-0">
+                            <div className="p-3.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 min-w-0">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                                   {tSignUp('nidFrontLabel')} <span className="text-red-500">*</span>
@@ -3860,7 +3820,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             </div>
 
                             {/* NID Back */}
-                            <div className="p-3 rounded-lg bg-white/80 dark:bg-slate-900/65 space-y-2 min-w-0">
+                            <div className="p-3.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 min-w-0">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                                   {tSignUp('nidBackLabel')} <span className="text-red-500">*</span>
@@ -3932,7 +3892,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
 
                         {/* Member Photo (Not required when female) */}
-                        <div className="p-3.5 rounded-xl bg-slate-50/75 dark:bg-slate-950/50 space-y-2.5">
+                        <div className={`${subPanelClass} space-y-2.5`}>
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
                               {tSignUp('memberPhoto')}{' '}
@@ -3997,7 +3957,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
 
                         {/* Signature 300x80 px */}
-                        <div className="p-3.5 rounded-xl bg-slate-50/75 dark:bg-slate-950/50 space-y-2.5">
+                        <div className={`${subPanelClass} space-y-2.5`}>
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
                               {tSignUp('signatureLabel')} <span className="text-red-500">*</span>
@@ -4122,13 +4082,13 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       </div>
                     </div>
 
-                    <div className="pt-2 grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-end gap-2.5 [&>button]:justify-center [&>button]:min-h-[44px] sm:[&>button]:min-h-0">
+                    <div className="pt-5 border-t border-slate-200/80 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
                       <button
                         type="button"
                         onClick={() => {
                           populateForm(profile);
                         }}
-                        className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+                        className="w-full sm:w-auto justify-center min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap inline-flex items-center"
                       >
                         {t('resetChanges')}
                       </button>
@@ -4144,7 +4104,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                           anyNomineePhotoUploading ||
                           anyNomineeIdentityUploading
                         }
-                        className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium shadow-sm shadow-emerald-700/20 hover:shadow-md inline-flex items-center gap-1.5 transition-all duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                        className="w-full sm:w-auto justify-center min-h-[42px] px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium shadow-xs inline-flex items-center gap-1.5 transition-all duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap"
                       >
                         <Save className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{saving ? t('savingProfile') : t('saveContactInfo')}</span>
@@ -4159,30 +4119,36 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       </div>
 
       {/* Instant Password Change (No Approval Needed) */}
-      <section className="amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+      <section className={expandableCardClass(expandedTopics.password)}>
         <button
           type="button"
           onClick={() => toggleTopic('password')}
           aria-expanded={expandedTopics.password}
-          className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+          className={expandableHeaderBtnClass(expandedTopics.password)}
         >
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs font-medium text-amber-700 dark:text-amber-400">
-              <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t('passwordEyebrow')}</span>
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/55 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <Lock className="w-4.5 h-4.5" aria-hidden="true" />
             </div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">
-              {t('passwordHeading')}
-            </h3>
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                {t('passwordEyebrow')}
+              </div>
+              <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white mt-0.5">
+                {t('passwordHeading')}
+              </h3>
+            </div>
           </div>
-          <ChevronDown
-            aria-hidden="true"
-            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-              expandedTopics.password
-                ? 'rotate-180 text-amber-600 dark:text-amber-400'
-                : 'text-slate-400 dark:text-slate-500'
-            }`}
-          />
+          <span className="w-8 h-8 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/80 flex items-center justify-center shrink-0">
+            <ChevronDown
+              aria-hidden="true"
+              className={`w-4 h-4 transition-transform duration-200 ${
+                expandedTopics.password
+                  ? 'rotate-180 text-amber-600 dark:text-amber-400'
+                  : 'text-slate-400 dark:text-slate-500'
+              }`}
+            />
+          </span>
         </button>
 
         <AnimatePresence initial={false}>
@@ -4194,71 +4160,65 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <form
-                onSubmit={handlePasswordChange}
-                className="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
-              >
-                <div>
-                  <label
-                    htmlFor="current-password"
-                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                  >
-                    {t('labelCurrentPassword')}
-                  </label>
-                  <input
-                    id="current-password"
-                    type="password"
-                    required
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder={t('placeholderCurrentPassword')}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="new-password"
-                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                  >
-                    {t('labelNewPassword')}
-                  </label>
-                  <input
-                    id="new-password"
-                    type="password"
-                    required
-                    minLength={8}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder={t('placeholderNewPassword')}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="confirm-password"
-                    className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                  >
-                    {t('labelConfirmPassword')}
-                  </label>
-                  <input
-                    id="confirm-password"
-                    type="password"
-                    required
-                    minLength={8}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder={t('placeholderConfirmPassword')}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={passwordBusy}
-                  className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap"
-                >
-                  {passwordBusy ? t('updatingPassword') : t('updatePasswordNow')}
-                </button>
-              </form>
+              <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-5 border-t border-slate-200/80 dark:border-slate-800">
+                <form onSubmit={handlePasswordChange} className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label htmlFor="current-password" className={fieldLabelClass}>
+                        {t('labelCurrentPassword')}
+                      </label>
+                      <input
+                        id="current-password"
+                        type="password"
+                        required
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder={t('placeholderCurrentPassword')}
+                        className={fieldInputNormal}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="new-password" className={fieldLabelClass}>
+                        {t('labelNewPassword')}
+                      </label>
+                      <input
+                        id="new-password"
+                        type="password"
+                        required
+                        minLength={8}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder={t('placeholderNewPassword')}
+                        className={fieldInputNormal}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="confirm-password" className={fieldLabelClass}>
+                        {t('labelConfirmPassword')}
+                      </label>
+                      <input
+                        id="confirm-password"
+                        type="password"
+                        required
+                        minLength={8}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder={t('placeholderConfirmPassword')}
+                        className={fieldInputNormal}
+                      />
+                    </div>
+                  </div>
+                  <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
+                    <button
+                      type="submit"
+                      disabled={passwordBusy}
+                      className="w-full sm:w-auto justify-center min-h-[42px] px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium shadow-xs active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center"
+                    >
+                      {passwordBusy ? t('updatingPassword') : t('updatePasswordNow')}
+                    </button>
+                  </div>
+                </form>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -4271,25 +4231,29 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
           ? devices.find((d) => d.deviceId === localDeviceId) || null
           : null;
         return (
-          <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+          <section className={expandableCardClass(expandedTopics.mobilePin)}>
             <button
               type="button"
               onClick={() => toggleTopic('mobilePin')}
               aria-expanded={expandedTopics.mobilePin}
-              className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+              className={expandableHeaderBtnClass(expandedTopics.mobilePin)}
             >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{t('mobileEyebrow')}</span>
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200/80 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Smartphone className="w-4.5 h-4.5" aria-hidden="true" />
                 </div>
-                <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">
-                  {t('mobileHeading')}
-                </h3>
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                    {t('mobileEyebrow')}
+                  </div>
+                  <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white mt-0.5">
+                    {t('mobileHeading')}
+                  </h3>
+                </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 shrink-0">
                 <span
-                  className={`text-xs font-mono font-semibold ${
+                  className={`text-xs font-mono tabular-nums font-semibold ${
                     thisDeviceEntry
                       ? 'text-emerald-700 dark:text-emerald-400'
                       : 'text-slate-500 dark:text-slate-400'
@@ -4299,14 +4263,16 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     ? t('thisDeviceActiveBadge')
                     : t('registeredCountBadge', { count: devices.length })}
                 </span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className={`w-4 h-4 transition-transform duration-200 ${
-                    expandedTopics.mobilePin
-                      ? 'rotate-180 text-emerald-600 dark:text-emerald-400'
-                      : 'text-slate-400 dark:text-slate-500'
-                  }`}
-                />
+                <span className="w-8 h-8 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/80 flex items-center justify-center">
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`w-4 h-4 transition-transform duration-200 ${
+                      expandedTopics.mobilePin
+                        ? 'rotate-180 text-emerald-600 dark:text-emerald-400'
+                        : 'text-slate-400 dark:text-slate-500'
+                    }`}
+                  />
+                </span>
               </div>
             </button>
 
@@ -4319,114 +4285,111 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                   transition={{ duration: 0.2 }}
                   className="overflow-hidden"
                 >
-                  <div className="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800/80 space-y-4">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-5 border-t border-slate-200/80 dark:border-slate-800 space-y-5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       {t('mobileSubheading')}
                     </p>
 
-                    <form
-                      onSubmit={handleRegisterMobileDevice}
-                      className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
-                    >
-                      <div>
-                        <label
-                          htmlFor="mobile-device-label"
-                          className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                        >
-                          {t('labelDeviceLabel')}
-                        </label>
-                        <input
-                          id="mobile-device-label"
-                          type="text"
-                          maxLength={60}
-                          value={deviceNameInput}
-                          onChange={(e) => setDeviceNameInput(e.target.value)}
-                          placeholder={t('placeholderDeviceLabel')}
-                          className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                        />
+                    <form onSubmit={handleRegisterMobileDevice} className="space-y-4">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                          <label htmlFor="mobile-device-label" className={fieldLabelClass}>
+                            {t('labelDeviceLabel')}
+                          </label>
+                          <input
+                            id="mobile-device-label"
+                            type="text"
+                            maxLength={60}
+                            value={deviceNameInput}
+                            onChange={(e) => setDeviceNameInput(e.target.value)}
+                            placeholder={t('placeholderDeviceLabel')}
+                            className={fieldInputNormal}
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="mobile-device-pin" className={fieldLabelClass}>
+                            {thisDeviceEntry ? t('labelNewPin') : t('labelPin')}
+                          </label>
+                          <input
+                            id="mobile-device-pin"
+                            type="password"
+                            inputMode="numeric"
+                            pattern="\d{4}"
+                            maxLength={4}
+                            required
+                            value={devicePin}
+                            onChange={(e) => setDevicePin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                            placeholder="••••"
+                            className={`${fieldInputNormal} font-mono tracking-widest tabular-nums`}
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="mobile-device-pin-confirm" className={fieldLabelClass}>
+                            {t('labelConfirmPin')}
+                          </label>
+                          <input
+                            id="mobile-device-pin-confirm"
+                            type="password"
+                            inputMode="numeric"
+                            pattern="\d{4}"
+                            maxLength={4}
+                            required
+                            value={devicePinConfirm}
+                            onChange={(e) =>
+                              setDevicePinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))
+                            }
+                            placeholder="••••"
+                            className={`${fieldInputNormal} font-mono tracking-widest tabular-nums`}
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <label
-                          htmlFor="mobile-device-pin"
-                          className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="submit"
+                          disabled={devicePinBusy}
+                          className="w-full sm:w-auto justify-center min-h-[42px] px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium shadow-xs active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center"
                         >
-                          {thisDeviceEntry ? t('labelNewPin') : t('labelPin')}
-                        </label>
-                        <input
-                          id="mobile-device-pin"
-                          type="password"
-                          inputMode="numeric"
-                          pattern="\d{4}"
-                          maxLength={4}
-                          required
-                          value={devicePin}
-                          onChange={(e) => setDevicePin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                          placeholder="••••"
-                          className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono tracking-widest rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                        />
+                          {devicePinBusy
+                            ? t('savingPin')
+                            : thisDeviceEntry
+                              ? t('confirmUpdatePinBtn')
+                              : t('confirmRegisterDeviceBtn')}
+                        </button>
                       </div>
-                      <div>
-                        <label
-                          htmlFor="mobile-device-pin-confirm"
-                          className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-                        >
-                          {t('labelConfirmPin')}
-                        </label>
-                        <input
-                          id="mobile-device-pin-confirm"
-                          type="password"
-                          inputMode="numeric"
-                          pattern="\d{4}"
-                          maxLength={4}
-                          required
-                          value={devicePinConfirm}
-                          onChange={(e) =>
-                            setDevicePinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))
-                          }
-                          placeholder="••••"
-                          className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono tracking-widest rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                        />
-                      </div>
-                      <button
-                        type="submit"
-                        disabled={devicePinBusy}
-                        className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap"
-                      >
-                        {devicePinBusy
-                          ? t('savingPin')
-                          : thisDeviceEntry
-                            ? t('confirmUpdatePinBtn')
-                            : t('confirmRegisterDeviceBtn')}
-                      </button>
                     </form>
 
                     {devices.length > 0 && (
-                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                      <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5 text-xs">
                         {devices.map((dev) => {
                           const isCurrent = dev.deviceId === localDeviceId;
                           return (
                             <div
                               key={dev.deviceId}
-                              className="py-2.5 flex items-center justify-between gap-3"
+                              className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/45 px-4 py-3 flex items-center justify-between gap-3"
                             >
-                              <div className="min-w-0">
-                                <div className="font-medium text-slate-900 dark:text-white flex items-center gap-2">
-                                  <span className="truncate">{dev.deviceName}</span>
-                                  {isCurrent && (
-                                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
-                                      {t('thisDeviceTag')}
-                                    </span>
-                                  )}
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0">
+                                  <Smartphone className="w-4 h-4" aria-hidden="true" />
                                 </div>
-                                <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                                  {t('lastUsed', { date: formatDateTime(dev.lastUsedAt) })}
+                                <div className="min-w-0">
+                                  <div className="font-medium text-slate-900 dark:text-white flex items-center gap-2">
+                                    <span className="truncate">{dev.deviceName}</span>
+                                    {isCurrent && (
+                                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                                        {t('thisDeviceTag')}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-0.5">
+                                    {t('lastUsed', { date: formatDateTime(dev.lastUsedAt) })}
+                                  </div>
                                 </div>
                               </div>
                               <button
                                 type="button"
                                 disabled={devicePinBusy}
                                 onClick={() => handleRevokeMobileDevice(dev.deviceId, dev.deviceName)}
-                                className="min-h-[36px] px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
+                                className="min-h-[36px] px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
                               >
                                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>{tCommon('remove')}</span>
@@ -4446,25 +4409,29 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
       {/* Step-Up Two-Factor Authentication & Alert Preferences */}
       <div className="grid grid-cols-1 gap-6">
-        <section className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+        <section className={expandableCardClass(expandedTopics.totp)}>
           <button
             type="button"
             onClick={() => toggleTopic('totp')}
             aria-expanded={expandedTopics.totp}
-            className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+            className={expandableHeaderBtnClass(expandedTopics.totp)}
           >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
-                <KeyRound className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t('totpEyebrow')}</span>
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/45 border border-teal-200/80 dark:border-teal-900/60 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0">
+                <KeyRound className="w-4.5 h-4.5" aria-hidden="true" />
               </div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">
-                {t('totpHeading')}
-              </h3>
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-teal-700 dark:text-teal-400">
+                  {t('totpEyebrow')}
+                </div>
+                <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white mt-0.5">
+                  {t('totpHeading')}
+                </h3>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
               <span
-                className={`text-xs font-mono font-semibold ${
+                className={`text-xs font-mono tabular-nums font-semibold ${
                   profile.totpEnabled
                     ? 'text-emerald-700 dark:text-emerald-400'
                     : 'text-slate-500 dark:text-slate-400'
@@ -4472,14 +4439,16 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
               >
                 {profile.totpEnabled ? t('totpEnabledBadge') : t('totpOffBadge')}
               </span>
-              <ChevronDown
-                aria-hidden="true"
-                className={`w-4 h-4 transition-transform duration-200 ${
-                  expandedTopics.totp
-                    ? 'rotate-180 text-teal-600 dark:text-teal-400'
-                    : 'text-slate-400 dark:text-slate-500'
-                }`}
-              />
+              <span className="w-8 h-8 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/80 flex items-center justify-center">
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    expandedTopics.totp
+                      ? 'rotate-180 text-teal-600 dark:text-teal-400'
+                      : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                />
+              </span>
             </div>
           </button>
 
@@ -4492,7 +4461,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                 transition={{ duration: 0.2 }}
                 className="overflow-hidden"
               >
-                <div className="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800/80">
+                <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-5 border-t border-slate-200/80 dark:border-slate-800">
                   <AnimatePresence mode="wait" initial={false}>
                     {profile.totpEnabled ? (
                       <motion.form
@@ -4502,13 +4471,13 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.2 }}
                         onSubmit={handleDisable2fa}
-                        className="space-y-3 pt-1"
+                        className="space-y-4"
                       >
-                        <div className="p-3 rounded-lg bg-emerald-50/75 dark:bg-emerald-950/30 flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-300">
+                        <div className="p-3.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/75 dark:bg-emerald-950/30 flex items-center gap-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
                           <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                           <span>{t('totpActiveNotice')}</span>
                         </div>
-                        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                           <input
                             type="text"
                             inputMode="numeric"
@@ -4518,31 +4487,43 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={totpCodeInput}
                             onChange={(e) => setTotpCodeInput(e.target.value)}
                             placeholder={t('placeholder6Digit')}
-                            className="w-full sm:w-40 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono tracking-widest rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            className={`${fieldInputNormal} sm:w-44 font-mono tracking-widest tabular-nums`}
                           />
                           <button
                             type="submit"
                             disabled={totpBusy}
-                            className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                            className="w-full sm:w-auto justify-center min-h-[42px] px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-medium cursor-pointer disabled:opacity-50 inline-flex items-center whitespace-nowrap transition-colors"
                           >
                             {totpBusy ? t('disabling2fa') : t('confirmDisable2faBtn')}
                           </button>
                         </div>
                       </motion.form>
                     ) : !totpSetupData ? (
-                      <motion.button
+                      <motion.div
                         key="totp-start"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        type="button"
-                        disabled={totpBusy}
-                        onClick={() => void handleStart2faSetup()}
-                        className="w-full sm:w-auto justify-center min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium shadow-xs cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                        className={`${subPanelClass} flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4`}
                       >
-                        <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{totpBusy ? t('generatingSecret') : t('enable2faBtn')}</span>
-                      </motion.button>
+                        <div className="space-y-1 min-w-0">
+                          <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {t('totpHeading')}
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                            {t('totpEyebrow')} · {t('totpOffBadge')}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={totpBusy}
+                          onClick={() => void handleStart2faSetup()}
+                          className="w-full sm:w-auto justify-center min-h-[42px] px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium shadow-xs cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{totpBusy ? t('generatingSecret') : t('enable2faBtn')}</span>
+                        </button>
+                      </motion.div>
                     ) : (
                       <motion.form
                         key="totp-verify"
@@ -4551,26 +4532,26 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.22 }}
                         onSubmit={handleEnable2fa}
-                        className="space-y-4 pt-1"
+                        className={`${subPanelClass} space-y-4`}
                       >
-                        <div className="flex flex-col sm:flex-row items-start gap-4 p-3.5 rounded-xl bg-emerald-50/55 dark:bg-emerald-950/25">
+                        <div className="flex flex-col sm:flex-row items-start gap-5">
                           <img
                             src={totpSetupData.qrDataUrl}
                             alt={t('qrAlt')}
                             referrerPolicy="no-referrer"
-                            className="w-32 h-32 rounded-lg border border-slate-200 dark:border-slate-700 bg-white p-1 shrink-0"
+                            className="w-32 h-32 rounded-lg border border-slate-200 dark:border-slate-700 bg-white p-1.5 shrink-0"
                           />
-                          <div className="space-y-2 text-xs min-w-0">
+                          <div className="space-y-2.5 text-xs min-w-0">
                             <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
                               {t('qrInstructions')}
                             </p>
-                            <div className="font-mono text-xs px-2.5 py-1.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white break-all select-all">
+                            <div className="font-mono text-xs px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white break-all select-all">
                               {totpSetupData.secret}
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
+                        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center gap-3">
                           <input
                             type="text"
                             inputMode="numeric"
@@ -4580,12 +4561,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={totpCodeInput}
                             onChange={(e) => setTotpCodeInput(e.target.value)}
                             placeholder={t('placeholderEnter6Digit')}
-                            className="w-full sm:w-44 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono tracking-widest rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            className={`${fieldInputNormal} sm:w-44 font-mono tracking-widest tabular-nums`}
                           />
                           <button
                             type="submit"
                             disabled={totpBusy}
-                            className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer disabled:opacity-50"
+                            className="w-full sm:w-auto justify-center min-h-[42px] px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium shadow-xs active:scale-[0.98] transition-all duration-150 cursor-pointer disabled:opacity-50 inline-flex items-center whitespace-nowrap"
                           >
                             {totpBusy ? t('verifying2fa') : t('verifyActivate2fa')}
                           </button>
@@ -4595,7 +4576,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               setTotpSetupData(null);
                               setTotpCodeInput('');
                             }}
-                            className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                            className="w-full sm:w-auto justify-center min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors inline-flex items-center whitespace-nowrap"
                           >
                             {tCommon('cancel')}
                           </button>
@@ -4609,36 +4590,42 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
           </AnimatePresence>
         </section>
 
-        <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+        <section className={expandableCardClass(expandedTopics.alerts)}>
           <button
             type="button"
             onClick={() => toggleTopic('alerts')}
             aria-expanded={expandedTopics.alerts}
-            className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+            className={expandableHeaderBtnClass(expandedTopics.alerts)}
           >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t('alertsEyebrow')}</span>
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200/80 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Bell className="w-4.5 h-4.5" aria-hidden="true" />
               </div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">
-                {t('alertsHeading')}
-              </h3>
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  {t('alertsEyebrow')}
+                </div>
+                <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white mt-0.5">
+                  {t('alertsHeading')}
+                </h3>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
               {prefsBusy && (
                 <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                   {tCommon('saving')}
                 </span>
               )}
-              <ChevronDown
-                aria-hidden="true"
-                className={`w-4 h-4 transition-transform duration-200 ${
-                  expandedTopics.alerts
-                    ? 'rotate-180 text-emerald-600 dark:text-emerald-400'
-                    : 'text-slate-400 dark:text-slate-500'
-                }`}
-              />
+              <span className="w-8 h-8 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/80 flex items-center justify-center">
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    expandedTopics.alerts
+                      ? 'rotate-180 text-emerald-600 dark:text-emerald-400'
+                      : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                />
+              </span>
             </div>
           </button>
 
@@ -4651,12 +4638,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                 transition={{ duration: 0.2 }}
                 className="overflow-hidden"
               >
-                <div className="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800/80 space-y-3">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-5 border-t border-slate-200/80 dark:border-slate-800 space-y-4">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {t('alertsSubheading')}
                   </p>
 
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-[13px]">
+                  <div className="divide-y divide-slate-200/70 dark:divide-slate-800 text-xs sm:text-[13px]">
                     {(
                       [
                         {
@@ -4693,22 +4680,30 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     ).map((row) => (
                       <label
                         key={row.key}
-                        className="py-3 min-h-[44px] flex items-center justify-between gap-4 cursor-pointer"
+                        className="py-3.5 px-3 -mx-3 rounded-xl hover:bg-slate-50/80 dark:hover:bg-slate-800/40 flex items-center justify-between gap-4 cursor-pointer transition-colors"
                       >
                         <div className="min-w-0">
                           <div className="font-medium text-slate-900 dark:text-white">{row.title}</div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">{row.desc}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                            {row.desc}
+                          </div>
                         </div>
-                        <input
-                          type="checkbox"
-                          checked={
-                            row.key === 'pushAlerts'
-                              ? prefs.pushAlerts !== false
-                              : Boolean(prefs[row.key])
-                          }
-                          onChange={() => void handleTogglePref(row.key)}
-                          className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600 shrink-0"
-                        />
+                        <span className="relative inline-flex items-center shrink-0">
+                          <input
+                            type="checkbox"
+                            checked={
+                              row.key === 'pushAlerts'
+                                ? prefs.pushAlerts !== false
+                                : Boolean(prefs[row.key])
+                            }
+                            onChange={() => void handleTogglePref(row.key)}
+                            className="sr-only peer"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="relative inline-flex h-6 w-11 shrink-0 rounded-full border border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 transition-colors peer-checked:bg-emerald-600 peer-checked:border-emerald-600 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-600/30 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:h-4.5 after:w-4.5 after:rounded-full after:bg-white after:shadow-xs after:transition-transform peer-checked:after:translate-x-5"
+                          />
+                        </span>
                       </label>
                     ))}
                   </div>

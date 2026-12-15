@@ -49,8 +49,8 @@ export function TeletalkAddressFields({
   const postOfficeHasBn = containsBanglaScript(value.postOffice);
 
   const baseInputClass =
-    'w-full px-3 py-2 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 transition-colors disabled:opacity-65 disabled:cursor-not-allowed';
-  const inputClass = `${baseInputClass} border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600`;
+    'w-full min-h-[42px] px-3.5 py-2 text-sm rounded-lg border bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-colors disabled:opacity-65 disabled:cursor-not-allowed';
+  const inputClass = `${baseInputClass} border-slate-200 dark:border-slate-700 focus:ring-emerald-600/20 focus:border-emerald-600`;
   const getTextInputClass = (invalid: boolean) =>
     invalid
       ? `${baseInputClass} border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500`
@@ -84,8 +84,8 @@ export function TeletalkAddressFields({
   }
 
   return (
-    <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50/75 dark:bg-slate-950/50 space-y-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-2.5">
+    <div className="p-4 sm:p-5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/45 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-3">
         <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-100">
           <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
           <span>{title}</span>
