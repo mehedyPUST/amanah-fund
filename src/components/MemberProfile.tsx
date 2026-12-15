@@ -2297,7 +2297,9 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                     {t('signedAgreementPdfCardTitle')}
                                   </div>
                                   <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                                    {t('storedOnImageKit')}
+                                    {agreementUrl.toLowerCase().includes('imagekit.io')
+                                      ? t('storedOnImageKit')
+                                      : t('storedInVault')}
                                   </div>
                                 </div>
                               </div>

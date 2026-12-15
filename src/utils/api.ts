@@ -34,6 +34,7 @@ import type {
   HalalProject,
   LoanRequest,
   MaritalStatus,
+  MediaSyncReport,
   MemberGender,
   MemberPrimaryBankInfo,
   MemberPublicProfile,
@@ -535,31 +536,132 @@ export const api = {
     originalName?: string;
     category?: UploadDocumentCategory;
   }> => {
+    const opts = typeof options === 'string' ? { name: options } : options || {};
+    const DIRECT_IMAGEKIT_THRESHOLD_BYTES = 2.5 * 1024 * 1024;
+
+    const tryDirectImageKitUpload = async (throwOnError = false) => {
+      const auth = await apiRequest<{
+        available: boolean;
+        uploadUrl?: string;
+        publicKey?: string;
+        folder?: string;
+        fileName?: string;
+        token?: string;
+        expire?: number;
+        signature?: string;
+        category?: UploadDocumentCategory;
+      }>('/api/upload/imagekit-auth', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: opts.name || file.name,
+          category: opts.category,
+          subject: opts.subject,
+          mimeType: file.type || undefined,
+        }),
+      });
+
+      if (
+        !auth.available ||
+        !auth.uploadUrl ||
+        !auth.publicKey ||
+        !auth.folder ||
+        !auth.fileName ||
+        !auth.token ||
+        !auth.expire ||
+        !auth.signature
+      ) {
+        return null;
+      }
+
+      const form = new FormData();
+      form.append('file', file);
+      form.append('fileName', auth.fileName);
+      form.append('folder', auth.folder);
+      form.append('publicKey', auth.publicKey);
+      form.append('token', auth.token);
+      form.append('expire', String(auth.expire));
+      form.append('signature', auth.signature);
+      form.append('useUniqueFileName', 'false');
+
+      const ikRes = await fetch(auth.uploadUrl, {
+        method: 'POST',
+        body: form,
+      });
+
+      if (!ikRes.ok) {
+        const ikText = await ikRes.text().catch(() => '');
+        if (throwOnError) {
+          throw new Error(`ImageKit.io direct upload failed (${ikRes.status}): ${ikText.slice(0, 160)}`);
+        }
+        return null;
+      }
+
+      const ikJson = (await ikRes.json()) as {
+        fileId?: string;
+        url?: string;
+        name?: string;
+        filePath?: string;
+      };
+      if (!ikJson.url) {
+        if (throwOnError) {
+          throw new Error('ImageKit.io direct upload did not return a file URL.');
+        }
+        return null;
+      }
+
+      return {
+        url: ikJson.url,
+        provider: 'imagekit',
+        fileId: ikJson.fileId || undefined,
+        mimeType: file.type || undefined,
+        filename: auth.fileName,
+        originalName: opts.name || file.name,
+        category: auth.category || opts.category,
+      };
+    };
+
+    if (file.size > DIRECT_IMAGEKIT_THRESHOLD_BYTES) {
+      try {
+        const direct = await tryDirectImageKitUpload(false);
+        if (direct) return direct;
+      } catch {
+        // Fall through to standard server proxy upload
+      }
+    }
+
     const fileBase64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ''));
       reader.onerror = () => reject(new Error('Failed to read selected file.'));
       reader.readAsDataURL(file);
     });
-    const opts = typeof options === 'string' ? { name: options } : options || {};
-    return apiRequest<{
-      url: string;
-      provider: string;
-      fileId?: string;
-      mimeType?: string;
-      filename?: string;
-      originalName?: string;
-      category?: UploadDocumentCategory;
-    }>('/api/upload', {
-      method: 'POST',
-      body: JSON.stringify({
-        fileBase64,
-        name: opts.name || file.name,
-        category: opts.category,
-        subject: opts.subject,
-        mimeType: file.type || undefined,
-      }),
-    });
+
+    try {
+      return await apiRequest<{
+        url: string;
+        provider: string;
+        fileId?: string;
+        mimeType?: string;
+        filename?: string;
+        originalName?: string;
+        category?: UploadDocumentCategory;
+      }>('/api/upload', {
+        method: 'POST',
+        body: JSON.stringify({
+          fileBase64,
+          name: opts.name || file.name,
+          category: opts.category,
+          subject: opts.subject,
+          mimeType: file.type || undefined,
+        }),
+      });
+    } catch (err) {
+      if ((err as { status?: number })?.status === 413) {
+        const direct = await tryDirectImageKitUpload(true);
+        if (direct) return direct;
+      }
+      throw err;
+    }
   },
   getConstitution: () => apiRequest<ConstitutionDocumentInfo>('/api/constitution'),
   uploadConstitutionPdf: async (
@@ -571,25 +673,67 @@ export const api = {
     constitutionPdfName: string;
     provider: string;
   }> => {
+    const DIRECT_IMAGEKIT_THRESHOLD_BYTES = 2.5 * 1024 * 1024;
+    const resolvedTitle = title?.trim() || file.name;
+
+    const uploadViaDirectImageKit = async () => {
+      const uploaded = await api.uploadFile(file, {
+        name: file.name,
+        category: 'cooperative-constitution',
+        subject: resolvedTitle,
+      });
+      if (uploaded.provider !== 'imagekit' || !uploaded.url) {
+        return null;
+      }
+      return apiRequest<{
+        config: FundConfig;
+        constitutionPdfUrl: string;
+        constitutionPdfName: string;
+        provider: string;
+      }>('/api/admin/constitution', {
+        method: 'POST',
+        body: JSON.stringify({
+          constitutionPdfUrl: uploaded.url,
+          constitutionPdfName: uploaded.filename || file.name,
+          constitutionPdfFileId: uploaded.fileId || undefined,
+          name: file.name,
+          title: resolvedTitle,
+        }),
+      });
+    };
+
+    if (file.size > DIRECT_IMAGEKIT_THRESHOLD_BYTES) {
+      const directResult = await uploadViaDirectImageKit().catch(() => null);
+      if (directResult) return directResult;
+    }
+
     const fileBase64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ''));
       reader.onerror = () => reject(new Error('Failed to read selected PDF file.'));
       reader.readAsDataURL(file);
     });
-    return apiRequest<{
-      config: FundConfig;
-      constitutionPdfUrl: string;
-      constitutionPdfName: string;
-      provider: string;
-    }>('/api/admin/constitution', {
-      method: 'POST',
-      body: JSON.stringify({
-        fileBase64,
-        name: file.name,
-        title: title?.trim() || file.name,
-      }),
-    });
+    try {
+      return await apiRequest<{
+        config: FundConfig;
+        constitutionPdfUrl: string;
+        constitutionPdfName: string;
+        provider: string;
+      }>('/api/admin/constitution', {
+        method: 'POST',
+        body: JSON.stringify({
+          fileBase64,
+          name: file.name,
+          title: resolvedTitle,
+        }),
+      });
+    } catch (err) {
+      if ((err as { status?: number })?.status === 413) {
+        const directResult = await uploadViaDirectImageKit();
+        if (directResult) return directResult;
+      }
+      throw err;
+    }
   },
   removeConstitutionPdf: () =>
     apiRequest<{ config: FundConfig }>('/api/admin/constitution', {
@@ -1059,6 +1203,11 @@ export const api = {
     ),
   getAdminSystemStatus: () =>
     apiRequest<AdminSystemStatus>('/api/admin/system-status'),
+  syncImageKitMedia: (payload?: { purgeOrphans?: boolean }) =>
+    apiRequest<MediaSyncReport>('/api/admin/media/sync', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
   sendTestTemplateEmail: (payload: {
     templateKey: EmailTemplateKey;
     template?: Partial<EmailTemplateFormat>;

@@ -263,6 +263,7 @@ export function AdminSiteSettingsView({
   const systemStatus = systemStatusQuery.data ?? null;
   const loadingStatus = systemStatusQuery.isFetching;
 
+  const [syncingMedia, setSyncingMedia] = useState(false);
   const [modal, setModal] = useState<SettingsModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
 
@@ -313,6 +314,94 @@ export function AdminSiteSettingsView({
     if (!isAdmin) return;
     await systemStatusQuery.refetch();
   }, [isAdmin, systemStatusQuery]);
+
+  const handleSyncMedia = useCallback(async () => {
+    if (!isAdmin || syncingMedia) return;
+    setSyncingMedia(true);
+    try {
+      const report = await api.syncImageKitMedia({ purgeOrphans: false });
+      await Promise.all([systemStatusQuery.refetch(), onRefresh()]);
+      const details: ActionModalDetailItem[] = [
+        { label: t('mediaSyncDetailStatus'), value: report.imageKitStatus.toUpperCase() },
+        {
+          label: t('mediaSyncDetailRefs'),
+          value: t('mediaSyncDetailRefsValue', {
+            total: report.totalReferences,
+            imagekit: report.imagekitReferences,
+            local: report.localVaultReferences,
+            imgbb: report.imgbbReferences,
+          }),
+        },
+        { label: t('mediaSyncDetailMigrated'), value: String(report.migratedLocalCount) },
+        { label: t('mediaSyncDetailPhotoDrift'), value: String(report.repairedPhotoDriftCount) },
+        { label: t('mediaSyncDetailRemoteFiles'), value: String(report.imagekitFilesCount) },
+        { label: t('mediaSyncDetailOrphans'), value: String(report.orphanedFilesCount) },
+      ];
+      if (report.missingLocalCount > 0) {
+        details.push({
+          label: t('mediaSyncDetailMissingLocal'),
+          value: String(report.missingLocalCount),
+        });
+      }
+
+      if (report.orphanedFilesCount > 0 && report.imageKitStatus === 'connected') {
+        setModal({
+          mode: 'confirm',
+          tone: 'amber',
+          title: t('mediaSyncReportTitle'),
+          description: t('mediaSyncOrphansConfirmDesc', { orphans: report.orphanedFilesCount }),
+          details,
+          confirmLabel: t('mediaSyncPurgeOrphansBtn', { count: report.orphanedFilesCount }),
+          run: async () => {
+            const purgeReport = await api.syncImageKitMedia({ purgeOrphans: true });
+            await Promise.all([systemStatusQuery.refetch(), onRefresh()]);
+            toast.success(t('mediaSyncToastSuccess'));
+            setModal({
+              mode: 'notice',
+              tone: 'emerald',
+              title: t('mediaSyncReportTitle'),
+              description: t('mediaSyncReportDesc'),
+              details: [
+                { label: t('mediaSyncDetailStatus'), value: purgeReport.imageKitStatus.toUpperCase() },
+                {
+                  label: t('mediaSyncDetailRefs'),
+                  value: t('mediaSyncDetailRefsValue', {
+                    total: purgeReport.totalReferences,
+                    imagekit: purgeReport.imagekitReferences,
+                    local: purgeReport.localVaultReferences,
+                    imgbb: purgeReport.imgbbReferences,
+                  }),
+                },
+                { label: t('mediaSyncDetailMigrated'), value: String(purgeReport.migratedLocalCount) },
+                { label: t('mediaSyncDetailPhotoDrift'), value: String(purgeReport.repairedPhotoDriftCount) },
+                { label: t('mediaSyncDetailRemoteFiles'), value: String(purgeReport.imagekitFilesCount) },
+                { label: t('mediaSyncDetailPurged'), value: String(purgeReport.purgedOrphansCount) },
+                { label: t('mediaSyncDetailOrphans'), value: String(purgeReport.orphanedFilesCount) },
+              ],
+            });
+          },
+        });
+      } else {
+        toast.success(t('mediaSyncToastSuccess'));
+        setModal({
+          mode: 'notice',
+          tone: report.imageKitStatus === 'connected' ? 'emerald' : 'amber',
+          title: t('mediaSyncReportTitle'),
+          description: report.imageKitError || t('mediaSyncReportDesc'),
+          details,
+        });
+      }
+    } catch (err) {
+      setModal({
+        mode: 'notice',
+        tone: 'red',
+        title: t('actionFailed'),
+        description: err instanceof Error ? err.message : t('unexpectedError'),
+      });
+    } finally {
+      setSyncingMedia(false);
+    }
+  }, [isAdmin, onRefresh, syncingMedia, systemStatusQuery, t, toast]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -2341,29 +2430,102 @@ export function AdminSiteSettingsView({
                 </div>
 
                 {/* Media Storage */}
-                <div className="p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/60 dark:bg-slate-950/55 shadow-xs space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1.5">
-                      <HardDrive className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
-                      <span>{t('cardMediaTitle')}</span>
-                    </span>
-                    <span className="px-1.5 py-0.5 rounded text-xs font-mono bg-teal-500/10 text-teal-700 dark:text-teal-300">
-                      {systemStatus.mediaStorage.provider.toUpperCase()}
-                    </span>
-                  </div>
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {systemStatus.mediaStorage.provider === 'imagekit'
-                      ? t('mediaImageKit')
-                      : systemStatus.mediaStorage.provider === 'imgbb'
-                        ? t('mediaImgbb')
-                        : t('mediaLocal')}
-                  </div>
-                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                    {systemStatus.mediaStorage.folder
-                      ? t('mediaFolder', { folder: systemStatus.mediaStorage.folder })
-                      : t('mediaFolderUnset')}
-                  </div>
-                </div>
+                {(() => {
+                  const media = systemStatus.mediaStorage;
+                  const ikStatus = media.imageKitStatus;
+                  const badgeClass =
+                    ikStatus === 'connected'
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : ikStatus === 'auth_failed' || ikStatus === 'unreachable'
+                        ? 'bg-red-500/10 text-red-700 dark:text-red-300'
+                        : ikStatus === 'partial_config' || media.provider === 'local_vault'
+                          ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                          : 'bg-teal-500/10 text-teal-700 dark:text-teal-300';
+                  const badgeLabel =
+                    ikStatus === 'connected'
+                      ? t('mediaStatusConnected')
+                      : ikStatus === 'auth_failed'
+                        ? t('mediaStatusAuthFailed')
+                        : ikStatus === 'partial_config'
+                          ? t('mediaStatusPartialConfig')
+                          : ikStatus === 'unreachable'
+                            ? t('mediaStatusUnreachable')
+                            : media.provider.toUpperCase();
+                  return (
+                    <div className="p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/60 dark:bg-slate-950/55 shadow-xs space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1.5">
+                          <HardDrive className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                          <span>{t('cardMediaTitle')}</span>
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded text-xs font-mono ${badgeClass}`}>
+                          {badgeLabel}
+                        </span>
+                      </div>
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                        {media.provider === 'imagekit'
+                          ? t('mediaImageKit')
+                          : media.provider === 'imgbb'
+                            ? t('mediaImgbb')
+                            : t('mediaLocal')}
+                      </div>
+                      {(ikStatus === 'auth_failed' || ikStatus === 'unreachable') && (
+                        <div className="text-[11px] leading-snug text-red-600 dark:text-red-400">
+                          {media.imageKitError || t('mediaAuthFailedHint')}
+                        </div>
+                      )}
+                      {ikStatus === 'partial_config' && (
+                        <div className="text-[11px] leading-snug text-amber-700 dark:text-amber-300">
+                          {t('mediaPartialConfigHint')}
+                        </div>
+                      )}
+                      {media.endpointMismatch && (
+                        <div className="text-[11px] leading-snug text-amber-700 dark:text-amber-300">
+                          {t('mediaEndpointMismatchHint', {
+                            expected: media.detectedEndpointOrigin || '',
+                          })}
+                        </div>
+                      )}
+                      {ikStatus === 'connected' && (media.mediaAudit?.localVaultCount || 0) > 0 && (
+                        <div className="text-[11px] leading-snug text-amber-700 dark:text-amber-300">
+                          {t('mediaLocalPendingSyncHint', {
+                            count: media.mediaAudit?.localVaultCount || 0,
+                          })}
+                        </div>
+                      )}
+                      {media.mediaAudit && (
+                        <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                          {t('mediaAuditCounts', {
+                            imagekit: media.mediaAudit.imagekitCount,
+                            local: media.mediaAudit.localVaultCount,
+                            imgbb: media.mediaAudit.imgbbCount,
+                          })}
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                          {media.folder
+                            ? t('mediaFolder', { folder: media.folder })
+                            : t('mediaFolderUnset')}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleSyncMedia}
+                          disabled={syncingMedia}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-teal-200 dark:border-teal-800/80 bg-teal-50/70 dark:bg-teal-950/40 text-[11px] font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-100/80 dark:hover:bg-teal-900/50 disabled:opacity-50 shrink-0 transition-colors"
+                        >
+                          <RefreshCw
+                            className={`w-3 h-3 ${syncingMedia ? 'animate-spin' : ''}`}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {syncingMedia ? t('mediaSyncingButton') : t('mediaSyncButton')}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Gemini Receipt AI */}
                 <div className="p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/60 dark:bg-slate-950/55 shadow-xs space-y-1">

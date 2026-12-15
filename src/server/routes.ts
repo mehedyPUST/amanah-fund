@@ -30,6 +30,7 @@ import type {
   LoanRequest,
   LoanVote,
   MaritalStatus,
+  MediaSyncReport,
   MemberGender,
   MemberPrimaryBankInfo,
   MemberSocialMedia,
@@ -161,6 +162,7 @@ import {
   loadVaultState,
   registerVaultNotificationsCommitHook,
   type StoredUser,
+  type VaultState,
   updateVaultState,
 } from './db.ts';
 import {
@@ -208,7 +210,15 @@ import {
 } from './groqService.ts';
 import { createRateLimiter } from './rateLimit.ts';
 import {
+  IDENTITY_DOC_CATEGORIES,
+  checkImageKitHealth,
+  createImageKitClientUploadAuth,
+  deleteImageKitFile,
+  deleteImageKitFilesBatch,
   getImageKitConfig,
+  getImageKitEnvDiagnostics,
+  isImageKitUrl,
+  listImageKitFilesInFolder,
   uploadToImageKit,
   validateAndDecodeUpload,
 } from './imagekitStorage.ts';
@@ -853,6 +863,201 @@ const PUBLIC_SIGNUP_UPLOAD_CATEGORIES = new Set<UploadDocumentCategory>([
   'nominee-identity-back',
 ]);
 
+function normalizeMediaUrlKey(raw?: string | null): string {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  if (val.startsWith('/api/uploads/')) return val.split('?')[0];
+  try {
+    const parsed = new URL(val);
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString();
+  } catch {
+    return val.split('?')[0];
+  }
+}
+
+function collectRegistrationMediaUrls(
+  reg?: Partial<UserRegistrationDetails> | null,
+  extraPhotoUrl?: string
+): string[] {
+  const urls: string[] = [];
+  const push = (val?: string | null) => {
+    const trimmed = String(val || '').trim();
+    if (trimmed) urls.push(trimmed);
+  };
+  push(extraPhotoUrl);
+  if (reg) {
+    push(reg.photoUrl);
+    push(reg.nidFrontUrl);
+    push(reg.nidBackUrl);
+    push(reg.signatureUrl);
+    push(reg.agreementPhotoUrl);
+    if (Array.isArray(reg.nominees)) {
+      for (const n of reg.nominees) {
+        push(n?.photoUrl);
+        push(n?.identityFrontUrl);
+        push(n?.identityBackUrl);
+      }
+    }
+  }
+  return Array.from(new Set(urls));
+}
+
+function collectProfileChangeMediaUrls(ch?: ProfileChangePayload | null): string[] {
+  if (!ch) return [];
+  const urls: string[] = [];
+  const push = (val?: string | null) => {
+    const trimmed = String(val || '').trim();
+    if (trimmed) urls.push(trimmed);
+  };
+  push(ch.photoUrl);
+  push(ch.nidFrontUrl);
+  push(ch.nidBackUrl);
+  push(ch.signatureUrl);
+  if (Array.isArray(ch.nominees)) {
+    for (const n of ch.nominees) {
+      push(n?.photoUrl);
+      push(n?.identityFrontUrl);
+      push(n?.identityBackUrl);
+    }
+  }
+  return Array.from(new Set(urls));
+}
+
+function collectVaultMediaUrls(state: VaultState): {
+  rawUrls: string[];
+  normalizedKeys: Set<string>;
+} {
+  const rawSet = new Set<string>();
+  const keySet = new Set<string>();
+  const add = (val?: string | null) => {
+    const trimmed = String(val || '').trim();
+    if (!trimmed) return;
+    rawSet.add(trimmed);
+    const key = normalizeMediaUrlKey(trimmed);
+    if (key) keySet.add(key);
+  };
+
+  add(state.fundConfig?.constitutionPdfUrl);
+
+  for (const u of state.users || []) {
+    add(u.photoUrl);
+    if (u.encryptedRegistrationDetails) {
+      try {
+        const reg = decryptSensitiveObject<UserRegistrationDetails>(u.encryptedRegistrationDetails);
+        for (const url of collectRegistrationMediaUrls(reg)) {
+          add(url);
+        }
+      } catch {
+        // skip corrupted envelope
+      }
+    }
+  }
+
+  for (const reqItem of state.profileChangeRequests || []) {
+    if (reqItem.status === 'pending') {
+      for (const url of collectProfileChangeMediaUrls(reqItem.requestedChanges)) {
+        add(url);
+      }
+    }
+  }
+
+  for (const c of state.contributions || []) {
+    add(c.receiptPhotoUrl);
+  }
+
+  for (const l of state.loans || []) {
+    add(l.accountsDisbursement?.receiptPhotoUrl);
+    for (const inst of l.installments || []) {
+      add(inst.receiptPhotoUrl);
+    }
+  }
+
+  return { rawUrls: Array.from(rawSet), normalizedKeys: keySet };
+}
+
+function summarizeVaultMediaUrls(state: VaultState, configuredEndpoint?: string) {
+  const { rawUrls } = collectVaultMediaUrls(state);
+  let imagekitCount = 0;
+  let localVaultCount = 0;
+  let imgbbCount = 0;
+
+  for (const url of rawUrls) {
+    if (url.startsWith('/api/uploads/')) {
+      localVaultCount += 1;
+    } else if (isImageKitUrl(url, configuredEndpoint)) {
+      imagekitCount += 1;
+    } else if (url.includes('ibb.co')) {
+      imgbbCount += 1;
+    }
+  }
+
+  return {
+    totalReferences: rawUrls.length,
+    imagekitCount,
+    localVaultCount,
+    imgbbCount,
+  };
+}
+
+async function cleanupOrphanedMediaAssets(
+  candidates: Array<{ url?: string | null; fileId?: string | null }>,
+  latestState: VaultState
+): Promise<void> {
+  if (candidates.length === 0) return;
+  const { normalizedKeys } = collectVaultMediaUrls(latestState);
+  const cfg = getImageKitConfig();
+
+  const seen = new Set<string>();
+  const tasks: Array<Promise<unknown>> = [];
+
+  for (const item of candidates) {
+    const rawUrl = String(item.url || '').trim();
+    const rawFileId = String(item.fileId || '').trim();
+    if (!rawUrl && !rawFileId) continue;
+
+    const key = normalizeMediaUrlKey(rawUrl);
+    if (key && normalizedKeys.has(key)) continue;
+
+    const dedupeKey = `${rawFileId}|${key}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    if (rawUrl.startsWith('/api/uploads/')) {
+      const safeName = path.basename(rawUrl);
+      if (safeName && /^[a-zA-Z0-9._-]+$/.test(safeName)) {
+        const uploadsRoot = path.resolve(UPLOADS_DIR);
+        const filePath = path.resolve(uploadsRoot, safeName);
+        if (filePath.startsWith(uploadsRoot + path.sep) && fs.existsSync(filePath)) {
+          try {
+            fs.unlinkSync(filePath);
+          } catch {
+            // ignore local disk cleanup failure
+          }
+        }
+      }
+      continue;
+    }
+
+    if (cfg && (rawFileId || isImageKitUrl(rawUrl, cfg.urlEndpoint))) {
+      tasks.push(
+        deleteImageKitFile({
+          fileId: rawFileId || undefined,
+          url: rawUrl || undefined,
+          config: cfg,
+        }).catch((err) => {
+          console.warn('[ImageKit] Best-effort media cleanup failed:', err);
+        })
+      );
+    }
+  }
+
+  if (tasks.length > 0) {
+    await Promise.allSettled(tasks);
+  }
+}
+
 async function handleFileUpload(req: AuthenticatedRequest, res: Response) {
   try {
     const rawData = String(req.body?.fileBase64 || req.body?.imageBase64 || '').trim();
@@ -987,6 +1192,88 @@ async function handleFileUpload(req: AuthenticatedRequest, res: Response) {
     });
   }
 }
+
+apiRouter.post('/upload/imagekit-auth', uploadRateLimiter, async (req: AuthenticatedRequest, res) => {
+  try {
+    const rawCategory = String(req.body?.category || '').trim() as UploadDocumentCategory;
+    const category: UploadDocumentCategory = ALLOWED_UPLOAD_CATEGORIES.has(rawCategory)
+      ? rawCategory
+      : 'document';
+
+    const optionalUser = await resolveOptionalAuthUser(req);
+    if (category === 'cooperative-constitution' && optionalUser?.role !== 'admin') {
+      res.status(403).json({
+        error: 'Only administrators can upload the official cooperative constitution PDF.',
+      });
+      return;
+    }
+    if (!optionalUser && !PUBLIC_SIGNUP_UPLOAD_CATEGORIES.has(category)) {
+      res.status(401).json({
+        error: 'Authentication required to upload this document category.',
+      });
+      return;
+    }
+
+    const cfg = getImageKitConfig();
+    if (!cfg || !cfg.publicKey) {
+      res.json({ available: false });
+      return;
+    }
+
+    const rawMime = String(req.body?.mimeType || '').trim().toLowerCase();
+    const rawName = String(req.body?.name || 'member-upload').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const explicitSubject = String(req.body?.subject || '').trim();
+    const subject =
+      explicitSubject ||
+      (optionalUser ? `${optionalUser.memberCode}-${optionalUser.name}` : undefined);
+
+    const extFromMime: Record<string, string> = {
+      'application/pdf': 'pdf',
+      'image/png': 'png',
+      'image/jpeg': 'jpg',
+      'image/jpg': 'jpg',
+      'image/webp': 'webp',
+      'image/gif': 'gif',
+    };
+    const ext =
+      extFromMime[rawMime] ||
+      (/\.pdf$/i.test(rawName)
+        ? 'pdf'
+        : /\.png$/i.test(rawName)
+          ? 'png'
+          : /\.webp$/i.test(rawName)
+            ? 'webp'
+            : /\.gif$/i.test(rawName)
+              ? 'gif'
+              : 'jpg');
+    const isPdf = ext === 'pdf';
+
+    if (IDENTITY_DOC_CATEGORIES.has(category) && !['png', 'jpg', 'webp'].includes(ext)) {
+      res.status(400).json({
+        error: 'Identity documents must be uploaded as PNG, JPG, or WEBP images (max 2 MB).',
+      });
+      return;
+    }
+
+    const auth = createImageKitClientUploadAuth({
+      category,
+      subject,
+      rawName,
+      ext,
+      isPdf,
+      config: cfg,
+    });
+
+    res.json({
+      available: true,
+      ...auth,
+      category,
+    });
+  } catch (err) {
+    console.error('ImageKit auth signature error:', err);
+    res.status(500).json({ error: 'Failed to prepare ImageKit.io upload authorization.' });
+  }
+});
 
 apiRouter.post('/upload', uploadRateLimiter, handleFileUpload);
 apiRouter.post('/upload/imgbb', uploadRateLimiter, handleFileUpload);
@@ -1275,6 +1562,16 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     if (!isSafeUploadedUrl(nidFrontUrl) || !isSafeUploadedUrl(nidBackUrl)) {
       res.status(400).json({
         error: 'Invalid National ID (NID) document attachment URL.',
+      });
+      return;
+    }
+    if (
+      (photoUrl && !isSafeUploadedUrl(photoUrl)) ||
+      (signatureUrl && !isSafeUploadedUrl(signatureUrl)) ||
+      (agreementPhotoUrl && !isSafeUploadedUrl(agreementPhotoUrl))
+    ) {
+      res.status(400).json({
+        error: 'Invalid uploaded KYC document or portrait URL.',
       });
       return;
     }
@@ -2440,6 +2737,10 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
       res.status(400).json({ error: 'Invalid National ID (NID) document attachment URL.' });
       return;
     }
+    if ((photoUrl && !isSafeUploadedUrl(photoUrl)) || (signatureUrl && !isSafeUploadedUrl(signatureUrl))) {
+      res.status(400).json({ error: 'Invalid uploaded profile photo or signature URL.' });
+      return;
+    }
 
     if (!mobile || !presentAddress || !permanentAddress) {
       res.status(400).json({
@@ -2569,8 +2870,9 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
       let currentProfileUser: (ReturnType<typeof sanitizeUser> & {
         registrationDetails?: UserRegistrationDetails;
       }) | null = null;
+      const supersededPendingUrls: string[] = [];
 
-      await updateVaultState((draft) => {
+      const nextPendingState = await updateVaultState((draft) => {
         const target = draft.users.find((u) => u.id === viewer.id);
         if (!target) return draft;
 
@@ -2767,6 +3069,11 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
           : [];
 
         // Replace any older pending request from the same user so queue stays tidy
+        for (const oldReq of draft.profileChangeRequests) {
+          if (oldReq.userId === target.id && oldReq.status === 'pending') {
+            supersededPendingUrls.push(...collectProfileChangeMediaUrls(oldReq.requestedChanges));
+          }
+        }
         draft.profileChangeRequests = draft.profileChangeRequests.filter(
           (r) => !(r.userId === target.id && r.status === 'pending')
         );
@@ -2818,6 +3125,13 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
         return;
       }
 
+      if (supersededPendingUrls.length > 0) {
+        void cleanupOrphanedMediaAssets(
+          supersededPendingUrls.map((url) => ({ url })),
+          nextPendingState
+        );
+      }
+
       broadcastRealtimeEvent('profile:updated', { requestId: createdReq.id });
       broadcastRealtimeEvent('notification:created', { type: 'profile_update_requested' });
       res.status(202).json({
@@ -2832,10 +3146,13 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
     let updatedPublicUser: (ReturnType<typeof sanitizeUser> & {
       registrationDetails?: UserRegistrationDetails;
     }) | null = null;
+    const replacedAdminUrls: string[] = [];
 
-    await updateVaultState((draft) => {
+    const nextDirectState = await updateVaultState((draft) => {
       const target = draft.users.find((u) => u.id === viewer.id);
       if (!target) return draft;
+
+      const prevTopPhoto = target.photoUrl;
 
       if (email && email !== target.email.toLowerCase()) {
         const duplicate = draft.users.some(
@@ -2877,6 +3194,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
           // fallback to baseline object if decryption fails
         }
       }
+      replacedAdminUrls.push(...collectRegistrationMediaUrls(existingDetails, prevTopPhoto));
 
       if (hasPhotoUrl && !photoUrl && (gender ?? existingDetails.gender) === 'female') {
         target.photoUrl = undefined;
@@ -2963,6 +3281,13 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
       return;
     }
 
+    if (replacedAdminUrls.length > 0) {
+      void cleanupOrphanedMediaAssets(
+        replacedAdminUrls.map((url) => ({ url })),
+        nextDirectState
+      );
+    }
+
     broadcastRealtimeEvent('members:updated', { userId: viewer.id });
     broadcastRealtimeEvent('audit:updated', {
       action: 'MEMBER_PROFILE_UPDATED',
@@ -3010,7 +3335,8 @@ apiRouter.patch(
       }
 
       let reviewedReq: ProfileChangeRequest | null = null;
-      await updateVaultState((draft) => {
+      const orphanCandidateUrls: string[] = [];
+      const nextReviewState = await updateVaultState((draft) => {
         draft.profileChangeRequests = Array.isArray(draft.profileChangeRequests)
           ? draft.profileChangeRequests
           : [];
@@ -3032,7 +3358,12 @@ apiRouter.patch(
         targetReq.reviewedAt = reviewedAt;
         targetReq.reviewNote = reviewNote || undefined;
 
+        if (decision === 'rejected') {
+          orphanCandidateUrls.push(...collectProfileChangeMediaUrls(targetReq.requestedChanges));
+        }
+
         if (decision === 'approved') {
+          const prevMemberPhoto = member.photoUrl;
           const ch = targetReq.requestedChanges;
           if (ch.email && ch.email !== member.email.toLowerCase()) {
             const duplicate = draft.users.some(
@@ -3073,6 +3404,9 @@ apiRouter.patch(
               // ignore
             }
           }
+          orphanCandidateUrls.push(
+            ...collectRegistrationMediaUrls(existingDetails, prevMemberPhoto)
+          );
 
           if (ch.photoUrl === '' && (ch.gender ?? existingDetails.gender) === 'female') {
             member.photoUrl = undefined;
@@ -3219,6 +3553,13 @@ apiRouter.patch(
       if (!reviewedReq) {
         res.status(404).json({ error: 'Profile update request not found.' });
         return;
+      }
+
+      if (orphanCandidateUrls.length > 0) {
+        void cleanupOrphanedMediaAssets(
+          orphanCandidateUrls.map((url) => ({ url })),
+          nextReviewState
+        );
       }
 
       broadcastRealtimeEvent('profile:updated', { requestId: id, decision });
@@ -8224,6 +8565,7 @@ apiRouter.delete(
 
       let removedName = '';
       let wasPending = false;
+      const removedMediaUrls: string[] = [];
       const nextState = await updateVaultState((draft) => {
         const idx = draft.users.findIndex((u) => u.id === id);
         if (idx === -1) return draft;
@@ -8236,6 +8578,30 @@ apiRouter.delete(
         );
         if (hasActiveLoan) {
           throw new Error('USER_HAS_ACTIVE_LOAN');
+        }
+
+        if (target.encryptedRegistrationDetails) {
+          try {
+            const reg = decryptSensitiveObject<UserRegistrationDetails>(
+              target.encryptedRegistrationDetails
+            );
+            removedMediaUrls.push(...collectRegistrationMediaUrls(reg, target.photoUrl));
+          } catch {
+            if (target.photoUrl) removedMediaUrls.push(target.photoUrl);
+          }
+        } else if (target.photoUrl) {
+          removedMediaUrls.push(target.photoUrl);
+        }
+
+        if (Array.isArray(draft.profileChangeRequests)) {
+          for (const reqItem of draft.profileChangeRequests) {
+            if (reqItem.userId === target.id) {
+              removedMediaUrls.push(...collectProfileChangeMediaUrls(reqItem.requestedChanges));
+            }
+          }
+          draft.profileChangeRequests = draft.profileChangeRequests.filter(
+            (r) => r.userId !== target.id
+          );
         }
 
         wasPending = target.status === 'pending_approval' || target.status === 'pending_activation';
@@ -8257,6 +8623,13 @@ apiRouter.delete(
       if (!removedName) {
         res.status(404).json({ error: 'User account not found.' });
         return;
+      }
+
+      if (removedMediaUrls.length > 0) {
+        void cleanupOrphanedMediaAssets(
+          removedMediaUrls.map((url) => ({ url })),
+          nextState
+        );
       }
 
       broadcastRealtimeEvent('members:updated', { userId: id });
@@ -9261,8 +9634,11 @@ apiRouter.get(
       const smtpSummary = getSmtpStatusSummary();
       const queueStats = computeEmailQueueStats(state.emailQueue || []);
       const imageKitCfg = getImageKitConfig();
+      const imageKitDiag = getImageKitEnvDiagnostics();
+      const imageKitHealth = await checkImageKitHealth({ config: imageKitCfg });
       const hasImgbb = Boolean(process.env.IMGBB_API_KEY?.trim());
       const diag = getStorageDiagnostic();
+      const mediaAudit = summarizeVaultMediaUrls(state, imageKitCfg?.urlEndpoint);
 
       res.json({
         storageEngine: diag.storageEngine,
@@ -9275,8 +9651,15 @@ apiRouter.get(
         },
         mediaStorage: {
           provider: imageKitCfg ? 'imagekit' : hasImgbb ? 'imgbb' : 'local_vault',
-          folder: imageKitCfg?.folder || null,
-          urlEndpointConfigured: Boolean(imageKitCfg?.urlEndpoint),
+          folder: imageKitCfg?.folder || imageKitDiag.folder || null,
+          urlEndpointConfigured: Boolean(imageKitCfg?.urlEndpoint || imageKitDiag.hasUrlEndpoint),
+          urlEndpoint: imageKitCfg?.urlEndpoint || imageKitDiag.urlEndpoint || null,
+          publicKeyConfigured: Boolean(imageKitCfg?.publicKey || imageKitDiag.hasPublicKey),
+          imageKitStatus: imageKitHealth.status,
+          imageKitError: imageKitHealth.error || null,
+          endpointMismatch: Boolean(imageKitHealth.endpointMismatch),
+          detectedEndpointOrigin: imageKitHealth.detectedEndpointOrigin || null,
+          mediaAudit,
         },
         geminiAi: {
           configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
@@ -9643,67 +10026,104 @@ apiRouter.post(
       if (!(await assertStepUpTotp(req, res))) return;
       const viewer = req.authUser!;
       const rawData = String(req.body?.fileBase64 || req.body?.pdfBase64 || '').trim();
+      const preUploadedUrl = String(req.body?.constitutionPdfUrl || '').trim();
+      const preUploadedName = String(req.body?.constitutionPdfName || req.body?.name || '').trim();
+      const preUploadedFileId = String(req.body?.constitutionPdfFileId || '').trim();
       const rawTitle = String(
         req.body?.title || req.body?.name || 'cooperative-constitution'
       ).trim();
 
       const currentState = await loadVaultState();
-      let decoded: ReturnType<typeof validateAndDecodeUpload>;
-      try {
-        decoded = validateAndDecodeUpload({
-          rawData,
-          rawName: rawTitle,
-          category: 'cooperative-constitution',
-          subject:
-            rawTitle !== 'cooperative-constitution'
-              ? rawTitle
-              : currentState.fundConfig.fundName,
-          fallbackMimeType: 'application/pdf',
-        });
-      } catch (validationErr) {
-        res.status(400).json({
-          error:
-            validationErr instanceof Error
-              ? validationErr.message
-              : 'Invalid Constitution PDF payload.',
-        });
-        return;
-      }
-
-      if (!decoded.isPdf) {
-        res.status(400).json({
-          error: 'Official Cooperative Constitution must be uploaded as a valid PDF document.',
-        });
-        return;
-      }
+      const imagekitConfig = getImageKitConfig();
 
       let storedUrl = '';
+      let storedFilename = '';
+      let storedFileId = '';
+      let sizeBytes = 0;
       let provider: 'imagekit' | 'local_vault' = 'local_vault';
-      const imagekitConfig = getImageKitConfig();
-      if (imagekitConfig) {
-        const uploaded = await uploadToImageKit({
-          fileName: decoded.filename,
-          base64Payload: decoded.base64Payload,
-          mimeType: decoded.mimeType,
-          category: 'cooperative-constitution',
-          config: imagekitConfig,
-        });
-        storedUrl = uploaded.url;
-        provider = uploaded.provider;
-      } else {
-        if (!fs.existsSync(UPLOADS_DIR)) {
-          fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+      if (preUploadedUrl && !rawData) {
+        if (!imagekitConfig || !isImageKitUrl(preUploadedUrl, imagekitConfig.urlEndpoint)) {
+          res.status(400).json({
+            error: 'Direct constitution PDF URL must come from the configured ImageKit.io CDN.',
+          });
+          return;
         }
-        fs.writeFileSync(path.join(UPLOADS_DIR, decoded.filename), decoded.buffer);
-        storedUrl = `/api/uploads/${decoded.filename}`;
+        const safeName = path.basename(preUploadedName || preUploadedUrl.split('?')[0]);
+        if (!/\.pdf$/i.test(safeName)) {
+          res.status(400).json({
+            error: 'Official Cooperative Constitution must be uploaded as a valid PDF document.',
+          });
+          return;
+        }
+        storedUrl = preUploadedUrl;
+        storedFilename = safeName;
+        storedFileId = preUploadedFileId;
+        provider = 'imagekit';
+      } else {
+        let decoded: ReturnType<typeof validateAndDecodeUpload>;
+        try {
+          decoded = validateAndDecodeUpload({
+            rawData,
+            rawName: rawTitle,
+            category: 'cooperative-constitution',
+            subject:
+              rawTitle !== 'cooperative-constitution'
+                ? rawTitle
+                : currentState.fundConfig.fundName,
+            fallbackMimeType: 'application/pdf',
+          });
+        } catch (validationErr) {
+          res.status(400).json({
+            error:
+              validationErr instanceof Error
+                ? validationErr.message
+                : 'Invalid Constitution PDF payload.',
+          });
+          return;
+        }
+
+        if (!decoded.isPdf) {
+          res.status(400).json({
+            error: 'Official Cooperative Constitution must be uploaded as a valid PDF document.',
+          });
+          return;
+        }
+
+        storedFilename = decoded.filename;
+        sizeBytes = decoded.buffer.length;
+
+        if (imagekitConfig) {
+          const uploaded = await uploadToImageKit({
+            fileName: decoded.filename,
+            base64Payload: decoded.base64Payload,
+            mimeType: decoded.mimeType,
+            category: 'cooperative-constitution',
+            config: imagekitConfig,
+          });
+          storedUrl = uploaded.url;
+          storedFileId = uploaded.fileId;
+          provider = uploaded.provider;
+        } else {
+          if (!fs.existsSync(UPLOADS_DIR)) {
+            fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+          }
+          fs.writeFileSync(path.join(UPLOADS_DIR, decoded.filename), decoded.buffer);
+          storedUrl = `/api/uploads/${decoded.filename}`;
+        }
       }
 
       const uploadedAt = new Date().toISOString();
+      let previousUrl: string | undefined;
+      let previousFileId: string | undefined;
       const nextState = await updateVaultState((draft) => {
         const cfg = draft.fundConfig;
         const previousName = cfg.constitutionPdfName || null;
+        previousUrl = cfg.constitutionPdfUrl;
+        previousFileId = cfg.constitutionPdfFileId;
         cfg.constitutionPdfUrl = storedUrl;
-        cfg.constitutionPdfName = decoded.filename;
+        cfg.constitutionPdfName = storedFilename;
+        cfg.constitutionPdfFileId = storedFileId || undefined;
         cfg.constitutionUploadedAt = uploadedAt;
         cfg.constitutionUploadedBy = viewer.name;
         cfg.updatedAt = uploadedAt;
@@ -9714,21 +10134,29 @@ apiRouter.post(
           action: 'CONSTITUTION_PDF_UPDATED',
           resourceType: 'config',
           resourceId: cfg.id,
-          summary: `${viewer.name} uploaded cooperative Constitution PDF (${decoded.filename})`,
+          summary: `${viewer.name} uploaded cooperative Constitution PDF (${storedFilename})`,
           payload: {
-            constitutionPdfName: decoded.filename,
+            constitutionPdfName: storedFilename,
             constitutionPdfUrl: storedUrl,
+            constitutionPdfFileId: storedFileId || undefined,
             provider,
-            sizeBytes: decoded.buffer.length,
+            sizeBytes,
             previousConstitutionPdfName: previousName,
           },
         });
         return draft;
       });
 
+      if (previousUrl || previousFileId) {
+        void cleanupOrphanedMediaAssets(
+          [{ url: previousUrl, fileId: previousFileId }],
+          nextState
+        );
+      }
+
       broadcastRealtimeEvent('config:updated', {
         constitutionPdfUrl: storedUrl,
-        constitutionPdfName: decoded.filename,
+        constitutionPdfName: storedFilename,
       });
       broadcastRealtimeEvent('audit:updated', {
         action: 'CONSTITUTION_PDF_UPDATED',
@@ -9739,7 +10167,7 @@ apiRouter.post(
       res.json({
         config: nextState.fundConfig,
         constitutionPdfUrl: storedUrl,
-        constitutionPdfName: decoded.filename,
+        constitutionPdfName: storedFilename,
         provider,
       });
     } catch (err) {
@@ -9760,12 +10188,17 @@ apiRouter.delete(
       if (!(await assertStepUpTotp(req, res))) return;
       const viewer = req.authUser!;
       const now = new Date().toISOString();
+      let removedUrl: string | undefined;
+      let removedFileId: string | undefined;
 
       const nextState = await updateVaultState((draft) => {
         const cfg = draft.fundConfig;
         const previousName = cfg.constitutionPdfName || null;
+        removedUrl = cfg.constitutionPdfUrl;
+        removedFileId = cfg.constitutionPdfFileId;
         cfg.constitutionPdfUrl = undefined;
         cfg.constitutionPdfName = undefined;
+        cfg.constitutionPdfFileId = undefined;
         cfg.constitutionUploadedAt = undefined;
         cfg.constitutionUploadedBy = undefined;
         cfg.updatedAt = now;
@@ -9782,6 +10215,13 @@ apiRouter.delete(
         return draft;
       });
 
+      if (removedUrl || removedFileId) {
+        void cleanupOrphanedMediaAssets(
+          [{ url: removedUrl, fileId: removedFileId }],
+          nextState
+        );
+      }
+
       broadcastRealtimeEvent('config:updated', {
         constitutionPdfUrl: null,
         constitutionPdfName: null,
@@ -9796,6 +10236,338 @@ apiRouter.delete(
     } catch (err) {
       console.error('Constitution delete error:', err);
       res.status(500).json({ error: 'Failed to remove Constitution PDF.' });
+    }
+  }
+);
+
+apiRouter.post(
+  '/admin/media/sync',
+  requireAuth,
+  requireRole(['admin']),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const viewer = req.authUser!;
+      const purgeOrphans = Boolean(req.body?.purgeOrphans);
+      if (purgeOrphans && !(await assertStepUpTotp(req, res))) return;
+
+      const cfg = getImageKitConfig();
+      const health = await checkImageKitHealth({ config: cfg });
+      let state = await loadVaultState();
+
+      let migratedLocalCount = 0;
+      let missingLocalCount = 0;
+      let repairedPhotoDriftCount = 0;
+      let purgedOrphansCount = 0;
+
+      const localMigratedMap = new Map<string, { url: string; fileId: string }>();
+
+      // 1. If ImageKit is reachable, migrate any existing local_vault /api/uploads/* files on disk to ImageKit.io
+      if (cfg && health.status === 'connected') {
+        const { rawUrls } = collectVaultMediaUrls(state);
+        const localUrls = rawUrls.filter((u) => u.startsWith('/api/uploads/'));
+        const uploadsRoot = path.resolve(UPLOADS_DIR);
+
+        for (const localUrl of localUrls) {
+          const safeName = path.basename(localUrl);
+          if (!safeName || !/^[a-zA-Z0-9._-]+$/.test(safeName)) continue;
+          const filePath = path.resolve(uploadsRoot, safeName);
+          if (!filePath.startsWith(uploadsRoot + path.sep) || !fs.existsSync(filePath)) {
+            missingLocalCount += 1;
+            continue;
+          }
+          const ext = path.extname(safeName).toLowerCase();
+          const mimeType = ALLOWED_LOCAL_UPLOAD_TYPES[ext];
+          if (!mimeType) continue;
+
+          const category: UploadDocumentCategory = safeName.startsWith('cooperative-constitution')
+            ? 'cooperative-constitution'
+            : safeName.startsWith('member-kyc-photo')
+              ? 'member-kyc-photo'
+              : safeName.startsWith('member-nid-front')
+                ? 'member-nid-front'
+                : safeName.startsWith('member-nid-back')
+                  ? 'member-nid-back'
+                  : safeName.startsWith('member-signature')
+                    ? 'member-signature'
+                    : safeName.startsWith('member-signed-agreement')
+                      ? 'member-signed-agreement'
+                      : safeName.startsWith('nominee-kyc-photo')
+                        ? 'nominee-kyc-photo'
+                        : safeName.startsWith('nominee-identity-front')
+                          ? 'nominee-identity-front'
+                          : safeName.startsWith('nominee-identity-back')
+                            ? 'nominee-identity-back'
+                            : safeName.startsWith('contribution-receipt')
+                              ? 'contribution-receipt'
+                              : safeName.startsWith('loan-repayment-slip')
+                                ? 'loan-repayment-slip'
+                                : 'document';
+          try {
+            const buf = fs.readFileSync(filePath);
+            const uploaded = await uploadToImageKit({
+              fileName: safeName,
+              base64Payload: buf.toString('base64'),
+              mimeType,
+              category,
+              config: cfg,
+            });
+            localMigratedMap.set(localUrl, { url: uploaded.url, fileId: uploaded.fileId });
+          } catch (uploadErr) {
+            console.warn(`[ImageKit Sync] Failed to migrate local file ${safeName}:`, uploadErr);
+          }
+        }
+      }
+
+      // 2. Fetch ImageKit folder files (when connected) to reconcile fileIds & detect orphans
+      const remoteFiles =
+        cfg && health.status === 'connected'
+          ? await listImageKitFilesInFolder({ folder: cfg.folder, config: cfg }).catch(() => [])
+          : [];
+
+      const remoteByCleanUrl = new Map<string, (typeof remoteFiles)[number]>();
+      for (const file of remoteFiles) {
+        const key = normalizeMediaUrlKey(file.url);
+        if (key) remoteByCleanUrl.set(key, file);
+      }
+
+      const mapUrl = (val?: string | null): string | undefined => {
+        if (!val) return val ?? undefined;
+        return localMigratedMap.get(val)?.url || val;
+      };
+
+      // 3. Apply DB URL migrations, photoUrl drift repairs, and constitutionPdfFileId backfill atomically
+      const constitutionFileMatch =
+        state.fundConfig?.constitutionPdfUrl && !state.fundConfig?.constitutionPdfFileId
+          ? remoteByCleanUrl.get(normalizeMediaUrlKey(state.fundConfig.constitutionPdfUrl))
+          : undefined;
+
+      let needsDbWrite = localMigratedMap.size > 0 || Boolean(constitutionFileMatch);
+      if (!needsDbWrite) {
+        for (const u of state.users || []) {
+          if (u.encryptedRegistrationDetails) {
+            try {
+              const reg = decryptSensitiveObject<UserRegistrationDetails>(
+                u.encryptedRegistrationDetails
+              );
+              const regPhoto = String(reg.photoUrl || '').trim();
+              const topPhoto = String(u.photoUrl || '').trim();
+              if (reg.gender !== 'female' && regPhoto && regPhoto !== topPhoto) {
+                needsDbWrite = true;
+                break;
+              }
+              if (reg.gender === 'female' && topPhoto) {
+                needsDbWrite = true;
+                break;
+              }
+            } catch {
+              // ignore
+            }
+          }
+        }
+      }
+
+      if (needsDbWrite) {
+        state = await updateVaultState((draft) => {
+          if (draft.fundConfig.constitutionPdfUrl) {
+            const migrated = localMigratedMap.get(draft.fundConfig.constitutionPdfUrl);
+            if (migrated) {
+              draft.fundConfig.constitutionPdfUrl = migrated.url;
+              draft.fundConfig.constitutionPdfFileId = migrated.fileId || undefined;
+              migratedLocalCount += 1;
+            } else if (constitutionFileMatch && !draft.fundConfig.constitutionPdfFileId) {
+              draft.fundConfig.constitutionPdfFileId = constitutionFileMatch.fileId;
+            }
+          }
+
+          for (const u of draft.users || []) {
+            if (u.photoUrl && localMigratedMap.has(u.photoUrl)) {
+              u.photoUrl = localMigratedMap.get(u.photoUrl)!.url;
+              migratedLocalCount += 1;
+            }
+            if (u.encryptedRegistrationDetails) {
+              try {
+                const reg = decryptSensitiveObject<UserRegistrationDetails>(
+                  u.encryptedRegistrationDetails
+                );
+                let regChanged = false;
+                const checkReplace = (cur?: string) => {
+                  const next = mapUrl(cur);
+                  if (cur && next && next !== cur) {
+                    migratedLocalCount += 1;
+                    regChanged = true;
+                    return next;
+                  }
+                  return cur;
+                };
+                reg.photoUrl = checkReplace(reg.photoUrl) || '';
+                reg.nidFrontUrl = checkReplace(reg.nidFrontUrl);
+                reg.nidBackUrl = checkReplace(reg.nidBackUrl);
+                reg.signatureUrl = checkReplace(reg.signatureUrl);
+                reg.agreementPhotoUrl = checkReplace(reg.agreementPhotoUrl);
+                if (Array.isArray(reg.nominees)) {
+                  reg.nominees = reg.nominees.map((nom) => ({
+                    ...nom,
+                    photoUrl: checkReplace(nom.photoUrl),
+                    identityFrontUrl: checkReplace(nom.identityFrontUrl),
+                    identityBackUrl: checkReplace(nom.identityBackUrl),
+                  }));
+                }
+
+                // Repair top-level user.photoUrl <-> reg.photoUrl sync drift
+                const expectedTopPhoto =
+                  reg.gender === 'female' ? undefined : String(reg.photoUrl || '').trim() || undefined;
+                if ((u.photoUrl || undefined) !== expectedTopPhoto) {
+                  u.photoUrl = expectedTopPhoto;
+                  repairedPhotoDriftCount += 1;
+                }
+
+                if (regChanged) {
+                  u.encryptedRegistrationDetails = encryptSensitiveObject(reg);
+                }
+              } catch {
+                // skip
+              }
+            }
+          }
+
+          for (const reqItem of draft.profileChangeRequests || []) {
+            const ch = reqItem.requestedChanges;
+            if (!ch) continue;
+            if (ch.photoUrl && localMigratedMap.has(ch.photoUrl)) {
+              ch.photoUrl = localMigratedMap.get(ch.photoUrl)!.url;
+              migratedLocalCount += 1;
+            }
+            if (ch.nidFrontUrl && localMigratedMap.has(ch.nidFrontUrl)) {
+              ch.nidFrontUrl = localMigratedMap.get(ch.nidFrontUrl)!.url;
+              migratedLocalCount += 1;
+            }
+            if (ch.nidBackUrl && localMigratedMap.has(ch.nidBackUrl)) {
+              ch.nidBackUrl = localMigratedMap.get(ch.nidBackUrl)!.url;
+              migratedLocalCount += 1;
+            }
+            if (ch.signatureUrl && localMigratedMap.has(ch.signatureUrl)) {
+              ch.signatureUrl = localMigratedMap.get(ch.signatureUrl)!.url;
+              migratedLocalCount += 1;
+            }
+            if (Array.isArray(ch.nominees)) {
+              ch.nominees = ch.nominees.map((nom) => {
+                const p = nom.photoUrl ? mapUrl(nom.photoUrl) : nom.photoUrl;
+                const f = nom.identityFrontUrl ? mapUrl(nom.identityFrontUrl) : nom.identityFrontUrl;
+                const b = nom.identityBackUrl ? mapUrl(nom.identityBackUrl) : nom.identityBackUrl;
+                return { ...nom, photoUrl: p, identityFrontUrl: f, identityBackUrl: b };
+              });
+            }
+          }
+
+          for (const c of draft.contributions || []) {
+            if (c.receiptPhotoUrl && localMigratedMap.has(c.receiptPhotoUrl)) {
+              c.receiptPhotoUrl = localMigratedMap.get(c.receiptPhotoUrl)!.url;
+              migratedLocalCount += 1;
+            }
+          }
+
+          for (const l of draft.loans || []) {
+            if (
+              l.accountsDisbursement?.receiptPhotoUrl &&
+              localMigratedMap.has(l.accountsDisbursement.receiptPhotoUrl)
+            ) {
+              l.accountsDisbursement.receiptPhotoUrl = localMigratedMap.get(
+                l.accountsDisbursement.receiptPhotoUrl
+              )!.url;
+              migratedLocalCount += 1;
+            }
+            for (const inst of l.installments || []) {
+              if (inst.receiptPhotoUrl && localMigratedMap.has(inst.receiptPhotoUrl)) {
+                inst.receiptPhotoUrl = localMigratedMap.get(inst.receiptPhotoUrl)!.url;
+                migratedLocalCount += 1;
+              }
+            }
+          }
+
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'MEDIA_IMAGEKIT_SYNCED',
+            resourceType: 'config',
+            resourceId: draft.fundConfig.id,
+            summary: `${viewer.name} synchronized ImageKit.io media (${migratedLocalCount} local file(s) migrated, ${repairedPhotoDriftCount} profile photo drift(s) repaired)`,
+            payload: {
+              migratedLocalCount,
+              missingLocalCount,
+              repairedPhotoDriftCount,
+            },
+          });
+
+          return draft;
+        });
+      }
+
+      // 4. Identify orphaned ImageKit files not referenced by any DB record
+      const postSyncRefs = collectVaultMediaUrls(state);
+      const orphanedFiles = remoteFiles.filter(
+        (file) => !postSyncRefs.normalizedKeys.has(normalizeMediaUrlKey(file.url))
+      );
+
+      if (purgeOrphans && cfg && orphanedFiles.length > 0) {
+        const batchResult = await deleteImageKitFilesBatch(
+          orphanedFiles.map((f) => f.fileId),
+          cfg
+        );
+        purgedOrphansCount = batchResult.deletedCount;
+        if (purgedOrphansCount > 0) {
+          await updateVaultState((draft) => {
+            appendAuditLog(draft, {
+              actor: viewer,
+              action: 'MEDIA_IMAGEKIT_ORPHANS_PURGED',
+              resourceType: 'config',
+              resourceId: draft.fundConfig.id,
+              summary: `${viewer.name} purged ${purgedOrphansCount} unreferenced orphaned file(s) from ImageKit.io`,
+              payload: { purgedOrphansCount },
+            });
+            return draft;
+          });
+        }
+      }
+
+      if (migratedLocalCount > 0 || repairedPhotoDriftCount > 0) {
+        broadcastRealtimeEvent('config:updated', {});
+        broadcastRealtimeEvent('members:updated', {});
+        broadcastRealtimeEvent('contributions:updated', {});
+        broadcastRealtimeEvent('loan:reviewed', {});
+      }
+
+      const summaryAfter = summarizeVaultMediaUrls(state, cfg?.urlEndpoint);
+      const report: MediaSyncReport = {
+        checkedAt: new Date().toISOString(),
+        imageKitStatus: health.status,
+        imageKitError: health.error || null,
+        folder: cfg?.folder || null,
+        totalReferences: summaryAfter.totalReferences,
+        imagekitReferences: summaryAfter.imagekitCount,
+        localVaultReferences: summaryAfter.localVaultCount,
+        imgbbReferences: summaryAfter.imgbbCount,
+        migratedLocalCount,
+        missingLocalCount,
+        repairedPhotoDriftCount,
+        imagekitFilesCount: remoteFiles.length,
+        orphanedFilesCount: Math.max(0, orphanedFiles.length - purgedOrphansCount),
+        purgedOrphansCount,
+        orphanedSample:
+          purgedOrphansCount > 0
+            ? []
+            : orphanedFiles.slice(0, 12).map((f) => ({
+                fileId: f.fileId,
+                name: f.name,
+                filePath: f.filePath,
+                url: f.url,
+              })),
+      };
+
+      res.json(report);
+    } catch (err) {
+      console.error('Media sync error:', err);
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Failed to synchronize ImageKit.io media.',
+      });
     }
   }
 );

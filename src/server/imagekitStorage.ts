@@ -8,12 +8,59 @@ export interface ImageKitConfig {
   folder: string;
 }
 
+export interface ImageKitEnvDiagnostics {
+  hasPrivateKey: boolean;
+  hasPublicKey: boolean;
+  hasUrlEndpoint: boolean;
+  partialConfig: boolean;
+  urlEndpoint: string | null;
+  folder: string;
+}
+
 export interface ImageKitUploadResult {
   fileId: string;
   filePath: string;
   url: string;
   provider: 'imagekit';
   contentType: string;
+}
+
+export interface ImageKitMediaFile {
+  fileId: string;
+  name: string;
+  filePath: string;
+  url: string;
+  size?: number;
+  mime?: string;
+  fileType?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type ImageKitHealthState =
+  | 'connected'
+  | 'auth_failed'
+  | 'partial_config'
+  | 'unconfigured'
+  | 'unreachable';
+
+export interface ImageKitHealthCheckResult {
+  status: ImageKitHealthState;
+  error?: string;
+  endpointMismatch?: boolean;
+  detectedEndpointOrigin?: string;
+  checkedAt: string;
+}
+
+export interface ImageKitDirectUploadAuth {
+  token: string;
+  expire: number;
+  signature: string;
+  publicKey: string;
+  urlEndpoint?: string;
+  folder: string;
+  fileName: string;
+  uploadUrl: string;
 }
 
 const MIME_TO_EXT: Record<string, string> = {
@@ -66,6 +113,41 @@ export const IDENTITY_DOC_CATEGORIES = new Set<UploadDocumentCategory>([
 
 export const MAX_IDENTITY_DOC_BYTES = 2 * 1024 * 1024;
 
+function stripWrappingQuotes(raw?: string): string {
+  const trimmed = String(raw || '').trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+export function normalizeImageKitUrlEndpoint(raw?: string): string | undefined {
+  const cleaned = stripWrappingQuotes(raw);
+  if (!cleaned) return undefined;
+  const candidate = /^https?:\/\//i.test(cleaned)
+    ? cleaned
+    : cleaned.startsWith('//')
+      ? `https:${cleaned}`
+      : `https://${cleaned}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return undefined;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (!host || host === 'localhost' || host === '127.0.0.1' || host === '::1') {
+      return undefined;
+    }
+    return parsed.toString().replace(/\/+$/, '');
+  } catch {
+    return undefined;
+  }
+}
+
 function hasValidRasterSignature(buffer: Buffer, mimeType: string): boolean {
   if (buffer.length < 6) return false;
   if (mimeType === 'image/png') {
@@ -97,8 +179,7 @@ function hasValidRasterSignature(buffer: Buffer, mimeType: string): boolean {
 let warnedPartialImageKitConfig = false;
 
 export function normalizeImageKitFolder(rawFolder?: string): string {
-  const cleaned = String(rawFolder || '/amanah')
-    .trim()
+  const cleaned = stripWrappingQuotes(rawFolder || '/amanah')
     .replace(/\\/g, '/')
     .replace(/\/+/g, '/')
     .replace(/^\/+|\/+$/g, '');
@@ -151,24 +232,43 @@ export function buildSemanticFileName(params: {
   return `${parts.join('-')}.${params.ext}`;
 }
 
+export function getImageKitEnvDiagnostics(
+  env: NodeJS.ProcessEnv = process.env
+): ImageKitEnvDiagnostics {
+  const privateKey = stripWrappingQuotes(env.IMAGEKIT_PRIVATE_KEY);
+  const publicKey = stripWrappingQuotes(env.IMAGEKIT_PUBLIC_KEY);
+  const urlEndpoint = normalizeImageKitUrlEndpoint(env.IMAGEKIT_URL_ENDPOINT);
+  const rawEndpointSet = Boolean(stripWrappingQuotes(env.IMAGEKIT_URL_ENDPOINT));
+  const folder = normalizeImageKitFolder(env.IMAGEKIT_FOLDER);
+
+  return {
+    hasPrivateKey: Boolean(privateKey),
+    hasPublicKey: Boolean(publicKey),
+    hasUrlEndpoint: Boolean(urlEndpoint || rawEndpointSet),
+    partialConfig: !privateKey && Boolean(publicKey || rawEndpointSet),
+    urlEndpoint: urlEndpoint || null,
+    folder,
+  };
+}
+
 export function getImageKitConfig(
   env: NodeJS.ProcessEnv = process.env
 ): ImageKitConfig | null {
-  const privateKey = env.IMAGEKIT_PRIVATE_KEY?.trim() || '';
-  const publicKey = env.IMAGEKIT_PUBLIC_KEY?.trim() || '';
-  const urlEndpoint = env.IMAGEKIT_URL_ENDPOINT?.trim() || '';
+  const privateKey = stripWrappingQuotes(env.IMAGEKIT_PRIVATE_KEY);
+  const publicKey = stripWrappingQuotes(env.IMAGEKIT_PUBLIC_KEY);
+  const urlEndpoint = normalizeImageKitUrlEndpoint(env.IMAGEKIT_URL_ENDPOINT);
   const folder = normalizeImageKitFolder(env.IMAGEKIT_FOLDER);
 
   if (privateKey) {
     return {
       privateKey,
       publicKey: publicKey || undefined,
-      urlEndpoint: urlEndpoint ? urlEndpoint.replace(/\/+$/, '') : undefined,
+      urlEndpoint,
       folder,
     };
   }
 
-  if ((publicKey || urlEndpoint) && !warnedPartialImageKitConfig) {
+  if ((publicKey || stripWrappingQuotes(env.IMAGEKIT_URL_ENDPOINT)) && !warnedPartialImageKitConfig) {
     warnedPartialImageKitConfig = true;
     console.warn(
       '[ImageKit] Partial ImageKit.io settings detected. Set IMAGEKIT_PRIVATE_KEY to enable server-side ImageKit.io uploads.'
@@ -180,6 +280,86 @@ export function getImageKitConfig(
 
 export function buildImageKitAuthHeader(privateKey: string): string {
   return `Basic ${Buffer.from(`${privateKey}:`, 'utf8').toString('base64')}`;
+}
+
+export function isImageKitUrl(rawUrl?: string | null, configuredEndpoint?: string): boolean {
+  const val = String(rawUrl || '').trim();
+  if (!val) return false;
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'ik.imagekit.io' || host.endsWith('.imagekit.io')) {
+      return true;
+    }
+    if (configuredEndpoint) {
+      const ep = new URL(configuredEndpoint);
+      if (parsed.origin.toLowerCase() === ep.origin.toLowerCase()) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function extractImageKitFileName(rawUrl?: string | null): string | null {
+  const val = String(rawUrl || '').trim();
+  if (!val) return null;
+  try {
+    const parsed = new URL(val);
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    const last = segments[segments.length - 1];
+    return last ? decodeURIComponent(last) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createImageKitClientUploadAuth(params: {
+  category?: UploadDocumentCategory;
+  subject?: string;
+  rawName?: string;
+  ext: string;
+  isPdf: boolean;
+  config?: ImageKitConfig | null;
+  ttlSeconds?: number;
+}): ImageKitDirectUploadAuth {
+  const cfg = params.config ?? getImageKitConfig();
+  if (!cfg || !cfg.privateKey || !cfg.publicKey) {
+    throw new Error(
+      'IMAGEKIT_PRIVATE_KEY and IMAGEKIT_PUBLIC_KEY are required for direct ImageKit.io uploads.'
+    );
+  }
+
+  const token = crypto.randomUUID();
+  const ttl = Math.max(60, Math.min(3500, params.ttlSeconds ?? 600));
+  const expire = Math.floor(Date.now() / 1000) + ttl;
+  const signature = crypto
+    .createHmac('sha1', cfg.privateKey)
+    .update(`${token}${expire}`)
+    .digest('hex');
+
+  const folder = buildImageKitTargetFolder(cfg.folder, params.category);
+  const fileName = buildSemanticFileName({
+    category: params.category,
+    subject: params.subject?.slice(0, 80),
+    rawName: params.rawName,
+    ext: params.ext,
+    isPdf: params.isPdf,
+  });
+
+  return {
+    token,
+    expire,
+    signature,
+    publicKey: cfg.publicKey,
+    urlEndpoint: cfg.urlEndpoint,
+    folder,
+    fileName,
+    uploadUrl: 'https://upload.imagekit.io/api/v1/files/upload',
+  };
 }
 
 export async function uploadToImageKit(params: {
@@ -210,6 +390,7 @@ export async function uploadToImageKit(params: {
       Authorization: buildImageKitAuthHeader(cfg.privateKey),
     },
     body: form,
+    signal: AbortSignal.timeout(20_000),
   });
 
   const payload = (await res.json().catch(() => ({}))) as {
@@ -232,6 +413,288 @@ export async function uploadToImageKit(params: {
     provider: 'imagekit',
     contentType: params.mimeType,
   };
+}
+
+export async function checkImageKitHealth(params?: {
+  config?: ImageKitConfig | null;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+}): Promise<ImageKitHealthCheckResult> {
+  const env = params?.env ?? process.env;
+  const diag = getImageKitEnvDiagnostics(env);
+  const cfg = params?.config !== undefined ? params.config : getImageKitConfig(env);
+  const checkedAt = new Date().toISOString();
+
+  if (!cfg) {
+    return {
+      status: diag.partialConfig ? 'partial_config' : 'unconfigured',
+      error: diag.partialConfig
+        ? 'IMAGEKIT_PRIVATE_KEY is missing while public key or URL endpoint is set.'
+        : undefined,
+      checkedAt,
+    };
+  }
+
+  const fetcher = params?.fetchImpl || fetch;
+  try {
+    const res = await fetcher('https://api.imagekit.io/v1/files?limit=1', {
+      method: 'GET',
+      headers: {
+        Authorization: buildImageKitAuthHeader(cfg.privateKey),
+      },
+      signal: AbortSignal.timeout(6_000),
+    });
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        status: 'auth_failed',
+        error: `ImageKit authentication rejected (${res.status}). Check IMAGEKIT_PRIVATE_KEY.`,
+        checkedAt,
+      };
+    }
+
+    if (!res.ok) {
+      return {
+        status: 'unreachable',
+        error: `ImageKit API returned HTTP ${res.status}`,
+        checkedAt,
+      };
+    }
+
+    const items = (await res.json().catch(() => [])) as Array<{ url?: string }>;
+    let endpointMismatch = false;
+    let detectedEndpointOrigin: string | undefined;
+
+    if (Array.isArray(items) && items.length > 0 && items[0]?.url) {
+      try {
+        const sampleParsed = new URL(items[0].url);
+        const sampleAccount = sampleParsed.pathname.split('/').filter(Boolean)[0] || '';
+        detectedEndpointOrigin =
+          sampleParsed.hostname.toLowerCase() === 'ik.imagekit.io' && sampleAccount
+            ? `${sampleParsed.origin}/${sampleAccount}`
+            : sampleParsed.origin;
+        if (cfg.urlEndpoint) {
+          const epParsed = new URL(cfg.urlEndpoint);
+          const epHost = epParsed.hostname.toLowerCase();
+          const sampleHost = sampleParsed.hostname.toLowerCase();
+          if (epHost === 'ik.imagekit.io' && sampleHost === 'ik.imagekit.io') {
+            const epAccount = epParsed.pathname.split('/').filter(Boolean)[0] || '';
+            if (epAccount && sampleAccount && epAccount !== sampleAccount) {
+              endpointMismatch = true;
+            }
+          } else if (epHost === 'ik.imagekit.io' && sampleHost !== 'ik.imagekit.io') {
+            endpointMismatch = true;
+          }
+        }
+      } catch {
+        // ignore URL parse issues on sample
+      }
+    }
+
+    return {
+      status: 'connected',
+      endpointMismatch: endpointMismatch || undefined,
+      detectedEndpointOrigin,
+      checkedAt,
+    };
+  } catch (err) {
+    return {
+      status: 'unreachable',
+      error: err instanceof Error ? err.message : 'Unable to reach ImageKit.io API.',
+      checkedAt,
+    };
+  }
+}
+
+export async function listImageKitFilesInFolder(params?: {
+  folder?: string;
+  maxFiles?: number;
+  config?: ImageKitConfig | null;
+  fetchImpl?: typeof fetch;
+}): Promise<ImageKitMediaFile[]> {
+  const cfg = params?.config !== undefined ? params.config : getImageKitConfig();
+  if (!cfg) return [];
+
+  const targetFolder = normalizeImageKitFolder(params?.folder || cfg.folder);
+  const maxFiles = Math.max(1, Math.min(1000, params?.maxFiles ?? 500));
+  const fetcher = params?.fetchImpl || fetch;
+  const collected: ImageKitMediaFile[] = [];
+  let skip = 0;
+  const pageLimit = 100;
+
+  while (collected.length < maxFiles) {
+    const query = new URLSearchParams({
+      path: targetFolder,
+      limit: String(Math.min(pageLimit, maxFiles - collected.length)),
+      skip: String(skip),
+      fileType: 'all',
+    });
+
+    const res = await fetcher(`https://api.imagekit.io/v1/files?${query.toString()}`, {
+      method: 'GET',
+      headers: {
+        Authorization: buildImageKitAuthHeader(cfg.privateKey),
+      },
+      signal: AbortSignal.timeout(12_000),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Failed to list ImageKit.io files (${res.status}).`);
+    }
+
+    const batch = (await res.json().catch(() => [])) as ImageKitMediaFile[];
+    if (!Array.isArray(batch) || batch.length === 0) break;
+
+    collected.push(...batch.filter((f) => f && f.fileId && f.url));
+    if (batch.length < pageLimit) break;
+    skip += batch.length;
+  }
+
+  return collected;
+}
+
+export async function findImageKitFileByUrl(params: {
+  url: string;
+  config?: ImageKitConfig | null;
+  fetchImpl?: typeof fetch;
+}): Promise<ImageKitMediaFile | null> {
+  const cfg = params.config !== undefined ? params.config : getImageKitConfig();
+  if (!cfg || !isImageKitUrl(params.url, cfg.urlEndpoint)) return null;
+
+  const fileName = extractImageKitFileName(params.url);
+  if (!fileName || /["\\]/.test(fileName)) return null;
+
+  const fetcher = params.fetchImpl || fetch;
+  const query = new URLSearchParams({
+    searchQuery: `name = "${fileName}"`,
+    limit: '20',
+  });
+
+  try {
+    const res = await fetcher(`https://api.imagekit.io/v1/files?${query.toString()}`, {
+      method: 'GET',
+      headers: {
+        Authorization: buildImageKitAuthHeader(cfg.privateKey),
+      },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) return null;
+
+    const candidates = (await res.json().catch(() => [])) as ImageKitMediaFile[];
+    if (!Array.isArray(candidates) || candidates.length === 0) return null;
+
+    const cleanTarget = params.url.split('?')[0].toLowerCase();
+    return (
+      candidates.find((item) => String(item.url || '').split('?')[0].toLowerCase() === cleanTarget) ||
+      candidates.find((item) => item.filePath && cleanTarget.endsWith(item.filePath.toLowerCase())) ||
+      (candidates.length === 1 && candidates[0].name === fileName ? candidates[0] : null)
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteImageKitFile(params: {
+  fileId?: string;
+  url?: string;
+  config?: ImageKitConfig | null;
+  fetchImpl?: typeof fetch;
+}): Promise<{ deleted: boolean; fileId?: string; reason?: string }> {
+  const cfg = params.config !== undefined ? params.config : getImageKitConfig();
+  if (!cfg) return { deleted: false, reason: 'unconfigured' };
+
+  const fetcher = params.fetchImpl || fetch;
+  let targetFileId = params.fileId?.trim() || '';
+
+  if (!targetFileId && params.url) {
+    if (!isImageKitUrl(params.url, cfg.urlEndpoint)) {
+      return { deleted: false, reason: 'not_imagekit_url' };
+    }
+    const found = await findImageKitFileByUrl({
+      url: params.url,
+      config: cfg,
+      fetchImpl: fetcher,
+    });
+    targetFileId = found?.fileId || '';
+  }
+
+  if (!targetFileId) {
+    return { deleted: false, reason: 'not_found' };
+  }
+
+  try {
+    const res = await fetcher(
+      `https://api.imagekit.io/v1/files/${encodeURIComponent(targetFileId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: buildImageKitAuthHeader(cfg.privateKey),
+        },
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    if (res.ok || res.status === 204 || res.status === 404) {
+      return { deleted: res.status !== 404, fileId: targetFileId };
+    }
+    return {
+      deleted: false,
+      fileId: targetFileId,
+      reason: `http_${res.status}`,
+    };
+  } catch (err) {
+    return {
+      deleted: false,
+      fileId: targetFileId,
+      reason: err instanceof Error ? err.message : 'delete_failed',
+    };
+  }
+}
+
+export async function deleteImageKitFilesBatch(
+  fileIds: string[],
+  config?: ImageKitConfig | null,
+  fetchImpl?: typeof fetch
+): Promise<{ deletedCount: number; failedCount: number }> {
+  const cfg = config !== undefined ? config : getImageKitConfig();
+  const uniqueIds = Array.from(new Set(fileIds.map((id) => id.trim()).filter(Boolean)));
+  if (!cfg || uniqueIds.length === 0) {
+    return { deletedCount: 0, failedCount: 0 };
+  }
+
+  const fetcher = fetchImpl || fetch;
+  let deletedCount = 0;
+  let failedCount = 0;
+
+  for (let i = 0; i < uniqueIds.length; i += 100) {
+    const chunk = uniqueIds.slice(i, i + 100);
+    try {
+      const res = await fetcher('https://api.imagekit.io/v1/files/batch/deleteByFileIds', {
+        method: 'POST',
+        headers: {
+          Authorization: buildImageKitAuthHeader(cfg.privateKey),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ fileIds: chunk }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.ok) {
+        const body = (await res.json().catch(() => ({}))) as {
+          successfullyDeletedFileIds?: string[];
+        };
+        const count = Array.isArray(body.successfullyDeletedFileIds)
+          ? body.successfullyDeletedFileIds.length
+          : chunk.length;
+        deletedCount += count;
+        failedCount += Math.max(0, chunk.length - count);
+      } else {
+        failedCount += chunk.length;
+      }
+    } catch {
+      failedCount += chunk.length;
+    }
+  }
+
+  return { deletedCount, failedCount };
 }
 
 export function validateAndDecodeUpload(params: {

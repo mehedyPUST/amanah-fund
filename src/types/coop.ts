@@ -337,6 +337,7 @@ export interface FundConfig {
   halalInvestmentThesis: string;
   constitutionPdfUrl?: string;
   constitutionPdfName?: string;
+  constitutionPdfFileId?: string;
   constitutionUploadedAt?: string;
   constitutionUploadedBy?: string;
   googleSheetId?: string;
@@ -1313,6 +1314,23 @@ export interface AdminSystemStatus {
     provider: 'imagekit' | 'imgbb' | 'local_vault';
     folder: string | null;
     urlEndpointConfigured: boolean;
+    urlEndpoint?: string | null;
+    publicKeyConfigured?: boolean;
+    imageKitStatus?:
+      | 'connected'
+      | 'auth_failed'
+      | 'partial_config'
+      | 'unconfigured'
+      | 'unreachable';
+    imageKitError?: string | null;
+    endpointMismatch?: boolean;
+    detectedEndpointOrigin?: string | null;
+    mediaAudit?: {
+      totalReferences: number;
+      imagekitCount: number;
+      localVaultCount: number;
+      imgbbCount: number;
+    };
   };
   geminiAi: {
     configured: boolean;
@@ -1341,6 +1359,29 @@ export interface AdminSystemStatus {
     nodeVersion: string;
     uptimeSeconds: number;
   };
+}
+
+export interface MediaSyncReport {
+  checkedAt: string;
+  imageKitStatus:
+    | 'connected'
+    | 'auth_failed'
+    | 'partial_config'
+    | 'unconfigured'
+    | 'unreachable';
+  imageKitError?: string | null;
+  folder: string | null;
+  totalReferences: number;
+  imagekitReferences: number;
+  localVaultReferences: number;
+  imgbbReferences: number;
+  migratedLocalCount: number;
+  missingLocalCount: number;
+  repairedPhotoDriftCount: number;
+  imagekitFilesCount: number;
+  orphanedFilesCount: number;
+  purgedOrphansCount: number;
+  orphanedSample?: Array<{ fileId: string; name: string; filePath: string; url: string }>;
 }
 
 export type AiRewriteContext =
