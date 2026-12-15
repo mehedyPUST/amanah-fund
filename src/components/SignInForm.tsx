@@ -9,6 +9,7 @@ import { useTranslations } from 'next-intl';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -17,6 +18,7 @@ import {
   Mail,
   ShieldCheck,
   Smartphone,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -25,7 +27,9 @@ import { translateRoleLabel } from '../i18n/messages.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
 import type { PublicUser, UserRole } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
+import { triggerHaptic } from '../utils/haptics.ts';
 import {
+  getMobileAutoLogoutNotice,
   getRegisteredMobileAccounts,
   setMobileAutoLogoutNotice,
   setSelectedPinAccountId,
@@ -36,6 +40,7 @@ import { normalizeUserRoles } from '../utils/roles.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
+import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { MobilePinLoginPanel } from './MobilePinLoginPanel.tsx';
 import { SessionRolePicker } from './SessionRolePicker.tsx';
 
@@ -117,6 +122,7 @@ export function SignInForm() {
   const [usePasswordMode, setUsePasswordMode] = useState<boolean>(
     () => bootstrapQuery.data?.hasMembers === false
   );
+  const [autoLogoutNotice, setAutoLogoutNotice] = useState<string | null>(null);
 
   const [noticeModal, setNoticeModal] = useState<{
     tone: 'emerald' | 'red';
@@ -203,6 +209,7 @@ export function SignInForm() {
     const syncRegistered = () => {
       const accounts = getRegisteredMobileAccounts();
       setHasRegisteredPinAccount(accounts.length > 0);
+      setAutoLogoutNotice(getMobileAutoLogoutNotice());
       if (accounts.length === 0) setUsePasswordMode(false);
     };
     syncRegistered();
@@ -240,6 +247,7 @@ export function SignInForm() {
       }
 
       setMobileAutoLogoutNotice(null);
+      setAutoLogoutNotice(null);
       setSelectedPinAccountId(res.user.id);
       setMobileBrowseMode(false);
       openLoginSuccessModal(res.user);
@@ -283,6 +291,7 @@ export function SignInForm() {
 
       const mobile = isMobileViewport();
       setMobileAutoLogoutNotice(null);
+      setAutoLogoutNotice(null);
       setSelectedPinAccountId(res.user.id);
       setMobileBrowseMode(false);
       setActivationChallenge(null);
@@ -363,7 +372,17 @@ export function SignInForm() {
   if (authChecking || (user && !noticeModal?.redirectHomeOnClose)) {
     return (
       <div className="py-4 sm:py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch bg-white/88 dark:bg-slate-900/82 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-6 sm:p-8 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.14)]">
+        <div className="lg:hidden w-full max-w-sm mx-auto rounded-3xl bg-white/92 dark:bg-[#021923]/92 border border-slate-200/80 dark:border-slate-800/80 overflow-hidden shadow-[0_24px_60px_-16px_rgba(15,23,42,0.16)]">
+          <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 px-5 py-4">
+            <Skeleton width={160} height={22} baseColor="rgba(255,255,255,0.2)" highlightColor="rgba(255,255,255,0.35)" />
+          </div>
+          <div className="p-5 space-y-4">
+            <Skeleton height={44} borderRadius={12} />
+            <Skeleton height={44} borderRadius={12} />
+            <Skeleton height={48} borderRadius={16} />
+          </div>
+        </div>
+        <div className="hidden lg:grid grid-cols-12 gap-6 items-stretch bg-white/88 dark:bg-slate-900/82 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-6 sm:p-8 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.14)]">
           <div className="lg:col-span-6 space-y-4">
             <Skeleton width={200} height={14} />
             <Skeleton width="75%" height={34} />
@@ -380,12 +399,364 @@ export function SignInForm() {
   }
 
   return (
-    <div className="py-4 sm:py-8 text-slate-900 dark:text-slate-100">
+    <div className="py-2 sm:py-6 lg:py-8 text-slate-900 dark:text-slate-100">
+      {/* Mobile-Only Sign In Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        className="lg:hidden w-full max-w-sm mx-auto rounded-3xl bg-white/96 dark:bg-[#021923]/96 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/80 dark:ring-white/10 shadow-[0_24px_60px_-16px_rgba(15,23,42,0.18)] dark:shadow-[0_24px_60px_-16px_rgba(0,0,0,0.65)] overflow-hidden"
+      >
+        {/* Brand Header */}
+        <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 text-white px-4 sm:px-5 py-3.5 sm:py-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <AmanahLogo
+                size="md"
+                decorative
+                className="ring-white/30 shadow-sm shrink-0"
+              />
+              <div className="min-w-0">
+                <h1 className="font-display text-base sm:text-lg font-bold tracking-tight truncate">
+                  {tCommon('brandName')}
+                </h1>
+                <p className="text-xs sm:text-[13px] text-emerald-100/85 truncate">
+                  {tAuth('mobileGate.tagline')}
+                </p>
+              </div>
+            </div>
+            <LanguageSwitcher
+              variant="compact"
+              surface="inverted"
+              className="shrink-0"
+            />
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5 space-y-3.5 sm:space-y-4">
+          {activationChallenge ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold tracking-tight text-emerald-700 dark:text-emerald-400">
+                  {tAuth('mobileGate.activateMembership')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivationChallenge(null);
+                    setActivationError(null);
+                  }}
+                  className="min-h-[36px] px-2 -mr-2 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{tCommon('back')}</span>
+                </button>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                {tAuth('mobileGate.enterCodesSentTo', {
+                  email: activationChallenge.applicant.email,
+                })}
+              </p>
+              {activationError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300"
+                >
+                  {activationError}
+                </div>
+              )}
+              <form onSubmit={handleActivateSubmit} className="space-y-3">
+                <div>
+                  <label
+                    htmlFor="mobile-signin-act-code"
+                    className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    {tAuth('activation.memberIdLabel')}
+                  </label>
+                  <input
+                    id="mobile-signin-act-code"
+                    type="text"
+                    required
+                    autoCapitalize="characters"
+                    value={activationMemberId}
+                    onChange={(e) => setActivationMemberId(e.target.value.toUpperCase())}
+                    placeholder="AC002"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm font-mono uppercase rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="mobile-signin-act-otp"
+                    className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    {tAuth('activation.otpLabel')}
+                  </label>
+                  <input
+                    id="mobile-signin-act-otp"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={activationOtp}
+                    onChange={(e) =>
+                      setActivationOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
+                    }
+                    placeholder={tAuth('activation.otpPlaceholder')}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-base font-mono tabular-nums tracking-[0.25em] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                  />
+                </div>
+                <label className="flex items-start gap-2 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/25 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <input
+                    type="checkbox"
+                    checked={activationAgreed}
+                    onChange={(e) => setActivationAgreed(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700"
+                  />
+                  <span>{tAuth('mobileGate.agreementShort')}</span>
+                </label>
+                <button
+                  type="submit"
+                  disabled={activating}
+                  className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold shadow-sm shadow-emerald-900/15 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {activating
+                      ? tAuth('mobileGate.activating')
+                      : tAuth('mobileGate.confirmActivate')}
+                  </span>
+                </button>
+              </form>
+              <div className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <Mail className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{tAuth('mobileGate.phoneHelpShort')}</span>
+              </div>
+            </div>
+          ) : hasRegisteredPinAccount && !usePasswordMode ? (
+            <MobilePinLoginPanel
+              compact
+              onSuccess={(loggedInUser) => {
+                const roles = normalizeUserRoles(loggedInUser.role, loggedInUser.roles);
+                setMobileAutoLogoutNotice(null);
+                setAutoLogoutNotice(null);
+                setMobileBrowseMode(false);
+                if (roles.length > 1) {
+                  openLoginSuccessModal(loggedInUser);
+                  setUser(loggedInUser);
+                  return;
+                }
+                redirectingRef.current = true;
+                setUser(loggedInUser);
+                router.replace('/dashboard');
+              }}
+              onUsePassword={() => setUsePasswordMode(true)}
+            />
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold tracking-tight text-emerald-700 dark:text-emerald-400">
+                  {tAuth('mobileGate.registeredMember')}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleOpenForgotModal}
+                  className="min-h-[40px] px-1 -mr-1 inline-flex items-center text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                >
+                  {tAuth('forgotPassword')}
+                </button>
+              </div>
+
+              {autoLogoutNotice && (
+                <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
+                  <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    {autoLogoutNotice === '__AUTO_LOGOUT_1M__'
+                      ? tCommon('autoLogoutNotice')
+                      : autoLogoutNotice}
+                  </span>
+                </div>
+              )}
+
+              {vaultHasMembers === false && (
+                <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 space-y-2">
+                  <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                    {tAuth('signInPage.emptyVaultTitle')}
+                  </p>
+                  <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                    {tAuth('signInPage.emptyVaultDesc')}
+                  </p>
+                  <Link
+                    href="/signup-and-agreement"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-xs"
+                  >
+                    <span>{tAuth('signInPage.createFirstAdmin')}</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
+
+              <AnimatePresence>
+                {error && (
+                  <motion.div
+                    role="alert"
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300 leading-relaxed space-y-1.5"
+                  >
+                    <p>{error}</p>
+                    {error.includes('Join Amanah') && (
+                      <Link
+                        href="/signup-and-agreement"
+                        className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                      >
+                        <span>{tAuth('signInPage.createFirstAdmin')}</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </Link>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <form onSubmit={handleSubmit} className="space-y-3">
+                <div>
+                  <label
+                    htmlFor="mobile-signin-email"
+                    className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    {tAuth('email')}
+                  </label>
+                  <input
+                    id="mobile-signin-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder={tAuth('emailPlaceholder')}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="mobile-signin-password"
+                    className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    {tAuth('password')}
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="mobile-signin-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (error) setError(null);
+                      }}
+                      placeholder={tAuth('passwordPlaceholder')}
+                      className="w-full min-h-[44px] pl-3.5 pr-11 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('selection');
+                        setShowPassword((v) => !v);
+                      }}
+                      aria-label={
+                        showPassword
+                          ? tAuth('mobileGate.hidePassword')
+                          : tAuth('mobileGate.showPassword')
+                      }
+                      className="absolute right-0.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="w-4 h-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold shadow-sm shadow-emerald-900/15 flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                >
+                  <Lock className="w-4 h-4" aria-hidden="true" />
+                  <span>{loading ? tAuth('signingIn') : tAuth('signIn')}</span>
+                </button>
+              </form>
+
+              {hasRegisteredPinAccount && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setError(null);
+                    setUsePasswordMode(false);
+                  }}
+                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/50 dark:bg-emerald-950/30 text-xs font-medium text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.99] transition-all whitespace-nowrap"
+                >
+                  <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{tAuth('useDevicePin')}</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="h-px bg-slate-200/80 dark:bg-slate-800" aria-hidden="true" />
+
+          {/* New to Amanah Section */}
+          <div className="space-y-2.5">
+            <div className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300">
+              {tAuth('mobileGate.newToAmanah')}
+            </div>
+
+            <div className="space-y-2">
+              <Link
+                href="/rules"
+                onClick={() => triggerHaptic('nav')}
+                className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium flex items-center justify-between gap-3 active:scale-[0.99] transition-all"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <BookOpen
+                    className="w-4.5 h-4.5 text-emerald-700 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  <span>{tAuth('mobileGate.browseRules')}</span>
+                </span>
+                <ArrowRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
+              </Link>
+
+              <Link
+                href="/signup-and-agreement"
+                onClick={() => triggerHaptic('nav')}
+                className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/35 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/55 text-emerald-800 dark:text-emerald-300 text-sm font-semibold flex items-center justify-between gap-3 active:scale-[0.99] transition-all"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <UserPlus className="w-4.5 h-4.5" aria-hidden="true" />
+                  <span>{tAuth('mobileGate.applyJoin')}</span>
+                </span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Desktop-Only Institutional Sign In Layout */}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
-        className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 rounded-2xl p-6 sm:p-9 shadow-[0_10px_36px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_16px_44px_-16px_rgba(0,0,0,0.6)] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
+        className="hidden lg:grid amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 rounded-2xl p-6 sm:p-9 shadow-[0_10px_36px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_16px_44px_-16px_rgba(0,0,0,0.6)] grid-cols-12 gap-8 lg:gap-12 items-center"
       >
         {/* Left Institutional Context Column */}
         <div className="lg:col-span-6 space-y-6 animate__animated animate__fadeIn">
