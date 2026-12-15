@@ -34,7 +34,7 @@ import type {
 } from '../types/coop.ts';
 import { COMMITTEE_SEAT_LIMITS } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
-import { formatDateTime, formatShortDate } from '../utils/format.ts';
+import { formatDateTime, formatShortDate, getDhakaTodayYmd } from '../utils/format.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
@@ -67,7 +67,7 @@ function addOneYearMinusOneDayClient(startYmd: string): string {
 
 function addOneDayClient(ymd: string): string {
   const ms = Date.parse(`${ymd}T00:00:00Z`);
-  if (!Number.isFinite(ms)) return new Date().toISOString().slice(0, 10);
+  if (!Number.isFinite(ms)) return getDhakaTodayYmd();
   return new Date(ms + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
@@ -174,7 +174,7 @@ export function CommitteesView({
       setEditorCommitteeTab(initialCommitteeTab);
 
       const active = data?.activeTerm ?? null;
-      const todayYmd = new Date().toISOString().slice(0, 10);
+      const todayYmd = getDhakaTodayYmd();
 
       if (mode === 'edit' && active) {
         setTermTitleInput(active.title);

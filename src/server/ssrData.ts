@@ -325,7 +325,11 @@ export async function prefetchDashboardPageState(): Promise<DehydratedState> {
     const state = await loadVaultState();
     const bundle = buildDashboardBundleFromState(state, user);
     const now = new Date();
-    const currentMonthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+    const currentMonthKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Dhaka',
+      year: 'numeric',
+      month: '2-digit',
+    }).format(now);
     const currentMonthlySheet = buildMonthlySheetData(state, currentMonthKey);
 
     await Promise.all([

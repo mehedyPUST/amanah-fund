@@ -182,7 +182,9 @@ export function ContributionGoalTracker({
       (b) => b.approvedAmount >= b.targetAmount
     ).length;
     const monthsWithPending = monthlyBuckets.filter(
-      (b) => b.approvedAmount < b.targetAmount && b.approvedAmount + b.pendingAmount >= b.targetAmount
+      (b) =>
+        b.approvedAmount < b.targetAmount &&
+        round2(b.approvedAmount + b.pendingAmount) >= b.targetAmount
     ).length;
 
     const startYear = Number(memberEffectiveStartYm.slice(0, 4)) || selectedYear;
@@ -241,7 +243,12 @@ export function ContributionGoalTracker({
 
   const currentMonthSummary = useMemo(() => {
     const entries = contributions
-      .filter((c) => c.userId === user.id && c.billingMonth === nowBillingMonth)
+      .filter(
+        (c) =>
+          c.userId === user.id &&
+          isContributionOnOrAfterProjectStart(c, effectiveStartDate) &&
+          (c.billingMonth || c.submittedAt.slice(0, 7)) === nowBillingMonth
+      )
       .slice()
       .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 
@@ -278,7 +285,7 @@ export function ContributionGoalTracker({
       state,
       remainingAmount: Math.max(0, round2(monthlyBaseTarget - approvedAmount - pendingAmount)),
     };
-  }, [contributions, user.id, nowBillingMonth, monthlyBaseTarget]);
+  }, [contributions, user.id, nowBillingMonth, monthlyBaseTarget, effectiveStartDate]);
 
   const personalPaymentHistory = useMemo(() => {
     return contributions
@@ -469,11 +476,11 @@ export function ContributionGoalTracker({
             {trackerData.elapsedMonths > 0
               ? trackerData.paceDelta >= 0
                 ? t('aheadPace', {
-                    amount: formatMoney(Math.round(trackerData.paceDelta), ccy),
+                    amount: formatMoney(round2(trackerData.paceDelta), ccy),
                     months: trackerData.elapsedMonths,
                   })
                 : t('behindPace', {
-                    amount: formatMoney(Math.abs(Math.round(trackerData.paceDelta)), ccy),
+                    amount: formatMoney(round2(Math.abs(trackerData.paceDelta)), ccy),
                     months: trackerData.elapsedMonths,
                   })
               : t('upcomingSavingCycle')}
@@ -569,7 +576,7 @@ export function ContributionGoalTracker({
       <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-            {t('monthlyBreakdown', { amount: formatMoney(Math.round(monthlyPaceTarget), ccy) })}
+            {t('monthlyBreakdown', { amount: formatMoney(monthlyPaceTarget, ccy) })}
           </h4>
           {onSubmitContribution && (
             <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -660,7 +667,7 @@ export function ContributionGoalTracker({
 
                 <div className="flex items-center justify-between text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                   <span className="text-slate-800 dark:text-slate-200 font-medium">
-                    {formatMoney(month.approvedAmount + month.pendingAmount, ccy)}
+                    {formatMoney(round2(month.approvedAmount + month.pendingAmount), ccy)}
                   </span>
                   <span>{approvedMonthPct}%</span>
                 </div>

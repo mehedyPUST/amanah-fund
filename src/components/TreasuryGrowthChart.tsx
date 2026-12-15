@@ -24,7 +24,12 @@ import type {
   LoanRequest,
   MonthlyCashflowPoint,
 } from '../types/coop.ts';
-import { formatBillingMonth, formatMoney, round2 } from '../utils/format.ts';
+import {
+  formatBillingMonth,
+  formatMoney,
+  getDhakaCurrentYearMonth,
+  round2,
+} from '../utils/format.ts';
 import {
   isContributionOnOrAfterProjectStart,
   isIsoRecordOnOrAfterProjectStart,
@@ -251,24 +256,32 @@ export function TreasuryGrowthChart({
   }, [fullSeries, range]);
 
   const metrics = useMemo(() => {
-    const latest = fullSeries[fullSeries.length - 1];
-    const previous = fullSeries.length > 1 ? fullSeries[fullSeries.length - 2] : undefined;
-    const latestMonthContrib = latest?.approvedContributions ?? 0;
-    const prevMonthContrib = previous?.approvedContributions ?? 0;
+    const { monthKey: currentMonthKey } = getDhakaCurrentYearMonth();
+    const upToCurrent = fullSeries.filter((pt) => pt.month <= currentMonthKey);
+    const activeSeries = upToCurrent.length > 0 ? upToCurrent : fullSeries;
+    const latestActive = activeSeries[activeSeries.length - 1];
+    const previousActive =
+      activeSeries.length > 1 ? activeSeries[activeSeries.length - 2] : undefined;
+
+    const endPoint = fullSeries[fullSeries.length - 1];
+    const prevEndPoint = fullSeries.length > 1 ? fullSeries[fullSeries.length - 2] : undefined;
+
+    const latestMonthContrib = latestActive?.approvedContributions ?? 0;
+    const prevMonthContrib = previousActive?.approvedContributions ?? 0;
 
     let contribDeltaPct: number | null = null;
-    if (previous && prevMonthContrib > 0) {
+    if (previousActive && prevMonthContrib > 0) {
       contribDeltaPct = Math.round(((latestMonthContrib - prevMonthContrib) / prevMonthContrib) * 100);
     }
 
-    const totalPool = latest?.cumulativePool ?? 0;
-    const latestTreasury = latest ? latest.treasuryBalance : centralBalance;
-    const prevTreasury = previous?.treasuryBalance ?? 0;
+    const totalPool = endPoint?.cumulativePool ?? 0;
+    const latestTreasury = endPoint ? endPoint.treasuryBalance : centralBalance;
+    const prevTreasury = prevEndPoint?.treasuryBalance ?? 0;
     const treasuryGrowthDelta = round2(latestTreasury - prevTreasury);
     const memberTotal = round2(fullSeries.reduce((sum, pt) => sum + pt.myContributions, 0));
 
     return {
-      latestMonthLabel: latest?.monthLabel || t('currentFallback'),
+      latestMonthLabel: latestActive?.monthLabel || t('currentFallback'),
       latestMonthContrib,
       contribDeltaPct,
       totalPool,

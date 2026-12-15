@@ -6,7 +6,7 @@ import type {
   PublicUser,
 } from '../types/coop.ts';
 import { buildSemanticDownloadFileName } from './fileNames.ts';
-import { formatDateTime } from './format.ts';
+import { formatDateTime, round2 } from './format.ts';
 
 export interface BalanceSheetPdfOptions {
   sheet: MonthlySheetData;
@@ -40,20 +40,22 @@ function formatShortMonthLabel(ym: string): string {
 }
 
 function fmtAmount(amount: number, currency: FundConfig['currency'], showZeroAsDash = true): string {
-  const rounded = Math.round((amount || 0) * 100) / 100;
+  const rounded = round2(amount || 0);
   if (showZeroAsDash && rounded === 0) return '-';
   const formatted = new Intl.NumberFormat('en-US', {
-    maximumFractionDigits: 0,
-  }).format(Math.abs(Math.round(rounded)));
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(Math.abs(rounded));
   const sign = rounded < 0 ? '-' : '';
   return `${sign}${currency} ${formatted}`;
 }
 
 function fmtSigned(amount: number, currency: FundConfig['currency']): string {
-  const rounded = Math.round(amount || 0);
+  const rounded = round2(amount || 0);
   if (rounded === 0) return `${currency} 0`;
   const formatted = new Intl.NumberFormat('en-US', {
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(Math.abs(rounded));
   return `${rounded > 0 ? '+' : '-'}${currency} ${formatted}`;
 }
@@ -99,10 +101,10 @@ export function exportBalanceSheetPdf({
 
   const totalMembers = sheet.rows.length;
   const paidCount = sheet.rows.filter((r) => r.contributionStatus === 'paid').length;
-  const expectedCollection = totalMembers * (sheet.monthlyTarget || 0);
+  const expectedCollection = round2(totalMembers * (sheet.monthlyTarget || 0));
   const collectionPct =
     expectedCollection > 0
-      ? Math.min(100, Math.round((sheet.thisMonthOnly.contributionAmount / expectedCollection) * 100))
+      ? Math.max(0, Math.round((sheet.thisMonthOnly.contributionAmount / expectedCollection) * 100))
       : 0;
   const netAvailableFund = Math.max(
     0,

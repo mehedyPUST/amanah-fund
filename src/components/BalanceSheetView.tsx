@@ -46,10 +46,12 @@ import type {
   PublicUser,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
-import { formatMoney } from '../utils/format.ts';
+import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
+import { formatMoney, getDhakaCurrentYearMonth, round2 } from '../utils/format.ts';
 import type { WorkspaceSessionInfo } from '../utils/googleWorkspace.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { exportBalanceSheetPdf } from '../utils/monthlySheetPdf.ts';
+import { resolveProjectStartMonth } from '../utils/projectDates.ts';
 import { BalanceSheetMemberModal } from './BalanceSheetMemberModal.tsx';
 import { GoogleSheetConnectModal } from './GoogleSheetConnectModal.tsx';
 
@@ -119,8 +121,7 @@ const SHEET_COL_LETTERS = [
 const SUMMARY_COL_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
 
 function getCurrentMonthKey(): string {
-  const now = new Date();
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  return getDhakaCurrentYearMonth().monthKey;
 }
 
 function shiftMonthKey(ym: string, deltaMonths: number): string {
@@ -160,10 +161,6 @@ function escapeCsvCell(value: string | number): string {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
-}
-
-function round2(n: number): number {
-  return Math.round((n || 0) * 100) / 100;
 }
 
 function statusSortRank(status: MonthlySheetMemberRow['contributionStatus']): number {
@@ -625,7 +622,13 @@ export function BalanceSheetView({
     };
   }, [rows]);
 
-  const monthlyTarget = sheet?.monthlyTarget || config?.monthlyContributionAmount || 0;
+  const projectStartYm = useMemo(() => resolveProjectStartMonth(config), [config]);
+  const monthlyTarget =
+    activeMonth < projectStartYm
+      ? 0
+      : sheet
+        ? round2(sheet.monthlyTarget)
+        : round2(resolveMonthlyContributionTarget(config, activeMonth));
   const expectedCollection = useMemo(
     () => round2(rows.length * monthlyTarget),
     [rows.length, monthlyTarget]
@@ -633,10 +636,7 @@ export function BalanceSheetView({
 
   const collectionRatePct = useMemo(() => {
     if (!sheet || expectedCollection <= 0) return 0;
-    return Math.min(
-      100,
-      Math.round((sheet.thisMonthOnly.contributionAmount / expectedCollection) * 100)
-    );
+    return Math.round((sheet.thisMonthOnly.contributionAmount / expectedCollection) * 100);
   }, [sheet, expectedCollection]);
 
   const netLiquidFund = useMemo(() => {
@@ -798,7 +798,11 @@ export function BalanceSheetView({
         group: 'Membership & Targets',
         variable: 'Monthly Contribution Target (Per Member)',
         basis: 'FundConfig.monthlyContributionAmount',
-        prevValue: fmt(monthlyTarget),
+        prevValue: fmt(
+          prevMonthKey < projectStartYm
+            ? 0
+            : round2(resolveMonthlyContributionTarget(config, prevMonthKey))
+        ),
         currValue: fmt(monthlyTarget),
         closingValue: fmt(monthlyTarget),
         formula: `=CONFIG("monthlyContributionAmount") → ${fmt(monthlyTarget)} per member`,

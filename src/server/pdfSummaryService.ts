@@ -6,7 +6,7 @@ import {
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
-import { round2 } from '../utils/format.ts';
+import { getDhakaCurrentYearMonth, round2 } from '../utils/format.ts';
 import { isAdminOnlyUser, userHasRole } from '../utils/roles.ts';
 import { buildDashboardOverview } from './coopService.ts';
 import type { VaultState } from './db.ts';
@@ -69,7 +69,7 @@ export function buildMonthlyFundSummaryData(
   monthKey?: string
 ): MonthlyFundSummaryData {
   const targetMonth =
-    monthKey && /^\d{4}-\d{2}$/.test(monthKey) ? monthKey : new Date().toISOString().slice(0, 7);
+    monthKey && /^\d{4}-\d{2}$/.test(monthKey) ? monthKey : getDhakaCurrentYearMonth().monthKey;
 
   const syntheticViewer: PublicUser = {
     id: 'system-report',

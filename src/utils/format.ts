@@ -22,7 +22,7 @@ export function formatMoney(amount: number, currency: FundConfig['currency'] = '
   return `${symbol}${formatted}`;
 }
 
-export function getDhakaCurrentYearMonth(): {
+export function getDhakaCurrentYearMonth(referenceDate: Date = new Date()): {
   year: number;
   month: number;
   monthKey: string;
@@ -31,15 +31,27 @@ export function getDhakaCurrentYearMonth(): {
     timeZone: 'Asia/Dhaka',
     year: 'numeric',
     month: '2-digit',
-  }).format(new Date());
+  }).format(referenceDate);
   const [yStr, mStr] = formatted.split('-');
-  const year = Number(yStr) || new Date().getUTCFullYear();
-  const month = Number(mStr) || new Date().getUTCMonth() + 1;
+  const year = Number(yStr) || referenceDate.getUTCFullYear();
+  const month = Number(mStr) || referenceDate.getUTCMonth() + 1;
   return {
     year,
     month,
     monthKey: `${year}-${String(month).padStart(2, '0')}`,
   };
+}
+
+export function getDhakaTodayYmd(referenceDate: Date = new Date()): string {
+  const formatted = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(referenceDate);
+  return /^\d{4}-\d{2}-\d{2}$/.test(formatted)
+    ? formatted
+    : referenceDate.toISOString().slice(0, 10);
 }
 
 export function formatShortDate(iso?: string): string {

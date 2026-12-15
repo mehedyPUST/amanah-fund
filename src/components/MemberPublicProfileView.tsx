@@ -40,7 +40,12 @@ import type {
   PublicUser,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
-import { formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
+import {
+  formatDateTime,
+  formatMoney,
+  formatShortDate,
+  getDhakaTodayYmd,
+} from '../utils/format.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { ActionModal } from './ActionModal.tsx';
@@ -77,10 +82,10 @@ function formatTenure(
   if (Number.isNaN(joined.getTime())) return t('tenureActiveMember');
   const now = new Date();
   const diffDays = Math.max(0, Math.floor((now.getTime() - joined.getTime()) / (1000 * 60 * 60 * 24)));
-  let totalMonths =
-    (now.getUTCFullYear() - joined.getUTCFullYear()) * 12 +
-    (now.getUTCMonth() - joined.getUTCMonth());
-  if (now.getUTCDate() < joined.getUTCDate()) totalMonths -= 1;
+  const [ny, nm, nd] = getDhakaTodayYmd(now).split('-').map(Number);
+  const [jy, jm, jd] = getDhakaTodayYmd(joined).split('-').map(Number);
+  let totalMonths = (ny - jy) * 12 + (nm - jm);
+  if (nd < jd) totalMonths -= 1;
   totalMonths = Math.max(0, totalMonths);
 
   if (diffDays < 1) return t('tenureJoinedToday');

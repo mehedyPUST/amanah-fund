@@ -50,13 +50,18 @@ import type {
 import { api } from '../utils/api.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import {
-  getUtcYearMonth,
   isValidYearMonth,
   normalizeContributionScheduleEntries,
   resolveMonthlyContributionTarget,
   shiftYearMonth,
 } from '../utils/contributionSchedule.ts';
-import { formatBillingMonth, formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
+import {
+  formatBillingMonth,
+  formatDateTime,
+  formatMoney,
+  formatShortDate,
+  getDhakaCurrentYearMonth,
+} from '../utils/format.ts';
 import type { WorkspaceSessionInfo } from '../utils/googleWorkspace.ts';
 import {
   areMobileOverviewConfigsEqual,
@@ -175,13 +180,13 @@ export function AdminSiteSettingsView({
   const [membershipIntakeDeadline, setMembershipIntakeDeadline] = useState(
     config?.membershipIntakeDeadline || '2027-07-31'
   );
-  const currentMonthYm = useMemo(() => getUtcYearMonth(), []);
+  const currentMonthYm = useMemo(() => getDhakaCurrentYearMonth().monthKey, []);
   const nextMonthYm = useMemo(() => shiftYearMonth(currentMonthYm, 1), [currentMonthYm]);
   const [monthlyContributionAmount, setMonthlyContributionAmount] = useState(
     String(config?.monthlyContributionAmount ?? 3000)
   );
   const [monthlyContributionEffectiveMonth, setMonthlyContributionEffectiveMonth] = useState(
-    () => getUtcYearMonth()
+    () => getDhakaCurrentYearMonth().monthKey
   );
   const [monthlyContributionSchedule, setMonthlyContributionSchedule] = useState<
     MonthlyContributionRateEntry[]
@@ -229,7 +234,7 @@ export function AdminSiteSettingsView({
   const [showConstitutionPreview, setShowConstitutionPreview] = useState(false);
   const constitutionFileInputRef = useRef<HTMLInputElement>(null);
   const [rewritingThesis, setRewritingThesis] = useState(false);
-  const [reportMonth, setReportMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [reportMonth, setReportMonth] = useState(() => getDhakaCurrentYearMonth().monthKey);
 
   const queryClient = useQueryClient();
 
@@ -250,7 +255,7 @@ export function AdminSiteSettingsView({
   tRef.current = t;
 
   const syncFormFromConfig = useCallback((cfg: FundConfig) => {
-    const activeYm = getUtcYearMonth();
+    const activeYm = getDhakaCurrentYearMonth().monthKey;
     const resolvedCurrentRate = resolveMonthlyContributionTarget(cfg, activeYm);
     setFundName(cfg.fundName || tRef.current('defaultFundName'));
     setCurrency(cfg.currency);

@@ -20,7 +20,7 @@ import type {
   LoanRequest,
   PublicUser,
 } from '../types/coop.ts';
-import { formatMoney, formatShortDate } from '../utils/format.ts';
+import { formatMoney, formatShortDate, getDhakaTodayYmd } from '../utils/format.ts';
 import { MotionCard } from './MotionCard.tsx';
 
 interface RepaymentScheduleProps {
@@ -34,11 +34,11 @@ interface RepaymentScheduleProps {
 }
 
 function getDaysUntil(dateStr: string): number {
-  const today = new Date();
-  const utcToday = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  const [y, m, d] = getDhakaTodayYmd().split('-').map(Number);
+  const dhakaToday = Date.UTC(y, (m || 1) - 1, d || 1);
   const parsed = new Date(`${dateStr}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return 0;
-  return Math.round((parsed.getTime() - utcToday) / (1000 * 60 * 60 * 24));
+  return Math.round((parsed.getTime() - dhakaToday) / (1000 * 60 * 60 * 24));
 }
 
 function describeDueTiming(
@@ -98,10 +98,11 @@ export function RepaymentSchedule({
     () =>
       loans.filter(
         (l) =>
-          l.borrowerId === user.id &&
+          (l.borrowerId === user.id ||
+            (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
           (l.status === 'active' || l.status === 'approved_pending_disbursement')
       ),
-    [loans, user.id]
+    [loans, user.id, user.memberCode]
   );
 
   const allActiveLoans = useMemo(
@@ -117,8 +118,14 @@ export function RepaymentSchedule({
     scopedLoans.find((l) => l.id === selectedLoanId) || scopedLoans[0] || null;
 
   const myRepaidCount = useMemo(
-    () => loans.filter((l) => l.borrowerId === user.id && l.status === 'repaid').length,
-    [loans, user.id]
+    () =>
+      loans.filter(
+        (l) =>
+          (l.borrowerId === user.id ||
+            (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
+          l.status === 'repaid'
+      ).length,
+    [loans, user.id, user.memberCode]
   );
 
   if (loading) {

@@ -1,4 +1,5 @@
 import type { FundConfig, MonthlyContributionRateEntry } from '../types/coop.ts';
+import { getDhakaCurrentYearMonth } from './format.ts';
 import { resolveProjectStartMonth } from './projectDates.ts';
 
 export function isValidYearMonth(value: unknown): value is string {
@@ -14,7 +15,7 @@ export function getUtcYearMonth(referenceDate: Date = new Date()): string {
 }
 
 export function shiftYearMonth(ym: string, deltaMonths: number): string {
-  if (!isValidYearMonth(ym)) return getUtcYearMonth();
+  if (!isValidYearMonth(ym)) return getDhakaCurrentYearMonth().monthKey;
   const [y, m] = ym.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1 + deltaMonths, 1));
   return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -76,7 +77,9 @@ export function resolveMonthlyContributionTarget(
     return fallbackAmount;
   }
 
-  const targetYm = isValidYearMonth(billingMonth) ? billingMonth.trim() : getUtcYearMonth(referenceDate);
+  const targetYm = isValidYearMonth(billingMonth)
+    ? billingMonth.trim()
+    : getDhakaCurrentYearMonth(referenceDate).monthKey;
 
   let resolved: number | null = null;
   for (const entry of schedule) {
@@ -113,7 +116,7 @@ export function getActiveContributionScheduleEntry(
 ): MonthlyContributionRateEntry | null {
   const schedule = normalizeContributionScheduleEntries(config?.monthlyContributionSchedule);
   if (schedule.length === 0) return null;
-  const currentYm = getUtcYearMonth(referenceDate);
+  const currentYm = getDhakaCurrentYearMonth(referenceDate).monthKey;
   let active = schedule[0];
   for (const entry of schedule) {
     if (entry.effectiveFromMonth <= currentYm) {
@@ -146,7 +149,7 @@ export function applyMonthlyContributionRateChange(
   effectiveFromMonth: string;
 } {
   const referenceDate = input.referenceDate ?? new Date();
-  const currentYm = getUtcYearMonth(referenceDate);
+  const currentYm = getDhakaCurrentYearMonth(referenceDate).monthKey;
   const nextAmount = Math.round(Number(input.amount) * 100) / 100;
   const effectiveYm = isValidYearMonth(input.effectiveFromMonth)
     ? input.effectiveFromMonth.trim()

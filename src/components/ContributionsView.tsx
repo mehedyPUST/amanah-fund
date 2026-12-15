@@ -25,6 +25,7 @@ import {
   formatBillingMonth,
   formatDateTime,
   formatMoney,
+  getDhakaCurrentYearMonth,
   isPdfFileUrl,
   round2,
   shortHash,
@@ -109,7 +110,7 @@ export function ContributionsView({
   const isAdmin = user.role === 'admin';
   const isReviewer = user.role === 'admin' || user.role === 'manager';
 
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const currentMonth = getDhakaCurrentYearMonth().monthKey;
   const [billingMonth, setBillingMonth] = useState(initialBillingMonth || currentMonth);
   const [advanceMode, setAdvanceMode] = useState(false);
   const [advanceMonths, setAdvanceMonths] = useState<string[]>([initialBillingMonth || currentMonth]);
@@ -151,9 +152,11 @@ export function ContributionsView({
 
   const expectedAmountForSelection = useMemo(() => {
     if (!config) return 3000 * effectiveBillingMonths.length;
-    return effectiveBillingMonths.reduce(
-      (sum, ym) => sum + resolveMonthlyContributionTarget(config, ym),
-      0
+    return round2(
+      effectiveBillingMonths.reduce(
+        (sum, ym) => sum + resolveMonthlyContributionTarget(config, ym),
+        0
+      )
     );
   }, [config, effectiveBillingMonths]);
 

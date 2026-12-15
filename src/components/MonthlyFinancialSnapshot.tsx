@@ -52,10 +52,19 @@ export function MonthlyFinancialSnapshot({
     const { monthKey: currentMonth } = getDhakaCurrentYearMonth();
     const effectiveStartDate = resolveProjectStartDate(config);
 
+    const resolveIsoOrYmdMonth = (raw: string): string => {
+      const trimmed = (raw || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed.slice(0, 7);
+      const parsed = new Date(trimmed);
+      return Number.isNaN(parsed.getTime())
+        ? trimmed.slice(0, 7)
+        : getDhakaCurrentYearMonth(parsed).monthKey;
+    };
+
     const monthContribs = contributions.filter(
       (c) =>
         isContributionOnOrAfterProjectStart(c, effectiveStartDate) &&
-        (c.billingMonth || c.submittedAt.slice(0, 7)) === currentMonth
+        (c.billingMonth || resolveIsoOrYmdMonth(c.submittedAt)) === currentMonth
     );
     const approvedContribs = monthContribs.filter((c) => c.status === 'approved');
     const pendingContribs = monthContribs.filter((c) => c.status === 'pending');

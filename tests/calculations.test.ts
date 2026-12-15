@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyOverdueChecksToState,
   buildDashboardOverview,
   buildGoogleSheetsBlueprint,
   buildMemberPublicProfile,
+  buildMonthlySheetData,
   evaluateLoanEligibility,
   validateAndNormalizeNominees,
 } from '../src/server/coopService.ts';
@@ -10,7 +12,12 @@ import { encryptSensitiveObject } from '../src/server/crypto.ts';
 import type { VaultState } from '../src/server/db.ts';
 import { buildMonthlyFundSummaryData } from '../src/server/pdfSummaryService.ts';
 import type { PublicUser } from '../src/types/coop.ts';
-import { computeInstallmentDueDate, round2 } from '../src/utils/format.ts';
+import {
+  computeInstallmentDueDate,
+  getDhakaCurrentYearMonth,
+  getDhakaTodayYmd,
+  round2,
+} from '../src/utils/format.ts';
 
 function makeCalculationState(): VaultState {
   return {
@@ -539,4 +546,358 @@ describe('Calculation fixes & financial precision', () => {
       expect(res.error).toContain('Only 1 nominee');
     }
   });
+
+  it('prevents overpayments from masking unpaid monthly dues and keeps deadline unadvanced on partial deposits', () => {
+    const state = makeCalculationState();
+    state.fundConfig.projectStartDate = '2026-03-01';
+    state.fundConfig.maturityDate = '2027-12-31';
+
+    // Reference date in 2026-04 (Asia/Dhaka)
+    const refDate = new Date('2026-04-05T10:00:00.000Z');
+
+    state.contributions.push(
+      // Dual-role member overpays in 2026-03 (15,000 vs 5,000 target), pays nothing in 2026-04
+      {
+        id: 'c-over-1',
+        userId: 'u-dual',
+        memberName: 'Dual Role Member',
+        memberCode: 'AC-001',
+        billingMonth: '2026-03',
+        amount: 15000,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '••01',
+        encryptedDetails: encryptSensitiveObject({ referenceId: 'O1', senderAccount: '1' }),
+        status: 'approved',
+        submittedAt: '2026-03-04T00:00:00.000Z',
+        entryHash: 'ho1',
+      },
+      // Member 2 clears 2026-03 (5,000) and submits only a partial payment (2,000) for 2026-04
+      {
+        id: 'c-part-1',
+        userId: 'u-m2',
+        memberName: 'Bilal Hasan',
+        memberCode: 'AC-002',
+        billingMonth: '2026-03',
+        amount: 5000,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '••02',
+        encryptedDetails: encryptSensitiveObject({ referenceId: 'O2', senderAccount: '2' }),
+        status: 'approved',
+        submittedAt: '2026-03-04T00:00:00.000Z',
+        entryHash: 'ho2',
+      },
+      {
+        id: 'c-part-2',
+        userId: 'u-m2',
+        memberName: 'Bilal Hasan',
+        memberCode: 'AC-002',
+        billingMonth: '2026-04',
+        amount: 2000,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '••03',
+        encryptedDetails: encryptSensitiveObject({ referenceId: 'O3', senderAccount: '2' }),
+        status: 'approved',
+        submittedAt: '2026-04-02T00:00:00.000Z',
+        entryHash: 'ho3',
+      }
+    );
+
+    const overviewM2 = buildDashboardOverview(state, toPublic(state.users[2]), refDate);
+    // Unpaid dues: Dual owes 5,000 in 2026-04 + Bilal owes 3,000 in 2026-04 = 8,000
+    expect(overviewM2.treasury.thisMonthDueRemaining).toBe(8000);
+    // Partial deposit must NOT advance deadline to May
+    expect(overviewM2.personal.nextContributionDeadline).toBe('2026-04-30');
+
+    // Once Bilal finishes 2026-04 (+3,000 pending), deadline advances to May
+    state.contributions.push({
+      id: 'c-part-3',
+      userId: 'u-m2',
+      memberName: 'Bilal Hasan',
+      memberCode: 'AC-002',
+      billingMonth: '2026-04',
+      amount: 3000,
+      channel: 'bank',
+      providerName: 'Islami Bank',
+      maskedReference: '••04',
+      encryptedDetails: encryptSensitiveObject({ referenceId: 'O4', senderAccount: '2' }),
+      status: 'pending',
+      submittedAt: '2026-04-03T00:00:00.000Z',
+      entryHash: 'ho4',
+    });
+
+    const overviewM2After = buildDashboardOverview(state, toPublic(state.users[2]), refDate);
+    expect(overviewM2After.personal.nextContributionDeadline).toBe('2026-05-31');
+  });
+
+  it('buildMonthlySheetData aggregates multiple loans, zeroes pre-start targets, and preserves float precision', () => {
+    const state = makeCalculationState();
+    state.fundConfig.projectStartDate = '2026-03-01';
+    state.fundConfig.maturityDate = '2027-12-31';
+
+    state.contributions.push(
+      {
+        id: 'c-pre',
+        userId: 'u-m2',
+        memberName: 'Bilal Hasan',
+        memberCode: 'AC-002',
+        billingMonth: '2026-02',
+        amount: 5000,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '••10',
+        encryptedDetails: encryptSensitiveObject({ referenceId: 'P0', senderAccount: '1' }),
+        status: 'approved',
+        submittedAt: '2026-02-05T00:00:00.000Z',
+        entryHash: 'hp0',
+      },
+      {
+        id: 'c-frac-1',
+        userId: 'u-m2',
+        memberName: 'Bilal Hasan',
+        memberCode: 'AC-002',
+        billingMonth: '2026-04',
+        amount: 2500.1,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '••11',
+        encryptedDetails: encryptSensitiveObject({ referenceId: 'P1', senderAccount: '1' }),
+        status: 'approved',
+        submittedAt: '2026-04-05T00:00:00.000Z',
+        entryHash: 'hp1',
+      },
+      {
+        id: 'c-frac-2',
+        userId: 'u-m2',
+        memberName: 'Bilal Hasan',
+        memberCode: 'AC-002',
+        billingMonth: '2026-04',
+        amount: 2499.9,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '••12',
+        encryptedDetails: encryptSensitiveObject({ referenceId: 'P2', senderAccount: '1' }),
+        status: 'approved',
+        submittedAt: '2026-04-06T00:00:00.000Z',
+        entryHash: 'hp2',
+      }
+    );
+
+    state.loans.push(
+      {
+        id: 'loan-a',
+        borrowerId: 'u-m2',
+        borrowerName: 'Bilal Hasan',
+        borrowerCode: 'AC-002',
+        amount: 6000,
+        installmentMonths: 1,
+        monthlyInstallment: 6000,
+        purpose: 'Completed in April',
+        encryptedSensitiveNotes: encryptSensitiveObject({
+          channel: 'bank',
+          provider: 'Islami Bank',
+          disbursementAccount: '1',
+        }),
+        status: 'repaid',
+        requestedAt: '2026-03-02T00:00:00.000Z',
+        disbursedAt: '2026-03-03T00:00:00.000Z',
+        completedAt: '2026-04-04T00:00:00.000Z',
+        votes: [],
+        requiredApprovals: 2,
+        totalEligibleVoters: 3,
+        installments: [
+          {
+            installmentNumber: 1,
+            dueDate: '2026-03-15',
+            amount: 6000,
+            status: 'paid',
+            paidAmount: 6000,
+            paidAt: '2026-04-04T00:00:00.000Z',
+          },
+        ],
+        totalRepaid: 6000,
+        remainingBalance: 0,
+        eligibilitySnapshot: {
+          noActiveLoan: true,
+          noOverdueInstallments: true,
+          overdueCount: 0,
+          beforeMaturityDate: true,
+          eligible: true,
+          reasons: [],
+        },
+        entryHash: 'hla',
+      },
+      {
+        id: 'loan-b',
+        borrowerId: 'u-m2',
+        borrowerName: 'Bilal Hasan',
+        borrowerCode: 'AC-002',
+        amount: 10000,
+        installmentMonths: 2,
+        monthlyInstallment: 5000,
+        purpose: 'Active in April',
+        encryptedSensitiveNotes: encryptSensitiveObject({
+          channel: 'bank',
+          provider: 'Islami Bank',
+          disbursementAccount: '1',
+        }),
+        status: 'active',
+        requestedAt: '2026-04-05T00:00:00.000Z',
+        disbursedAt: '2026-04-06T00:00:00.000Z',
+        votes: [],
+        requiredApprovals: 2,
+        totalEligibleVoters: 3,
+        installments: [
+          {
+            installmentNumber: 1,
+            dueDate: '2026-05-15',
+            amount: 5000,
+            status: 'scheduled',
+            paidAmount: 0,
+          },
+          {
+            installmentNumber: 2,
+            dueDate: '2026-06-15',
+            amount: 5000,
+            status: 'scheduled',
+            paidAmount: 0,
+          },
+        ],
+        totalRepaid: 0,
+        remainingBalance: 10000,
+        eligibilitySnapshot: {
+          noActiveLoan: true,
+          noOverdueInstallments: true,
+          overdueCount: 0,
+          beforeMaturityDate: true,
+          eligible: true,
+          reasons: [],
+        },
+        entryHash: 'hlb',
+      }
+    );
+
+    const preSheet = buildMonthlySheetData(state, '2026-02');
+    expect(preSheet.rows[1].contributionTarget).toBe(0);
+
+    const aprilSheet = buildMonthlySheetData(state, '2026-04');
+    const bilalRow = aprilSheet.rows.find((r) => r.userId === 'u-m2')!;
+    expect(bilalRow.contributionAmount).toBe(5000);
+    expect(bilalRow.contributionStatus).toBe('paid');
+    expect(bilalRow.hasQardHasan).toBe(true);
+    // Sum of both completed-in-month (6,000) and active (10,000) loans
+    expect(bilalRow.qardHasanAmount).toBe(16000);
+  });
+
+  it('uses Asia/Dhaka date boundaries across overdue checks, dashboard overview, and monthly sheet defaults', () => {
+    // 2026-04-30T20:00:00.000Z is 2026-05-01 02:00:00 +06:00 in Asia/Dhaka
+    const dhakaMidnightBoundary = new Date('2026-04-30T20:00:00.000Z');
+    expect(getDhakaCurrentYearMonth(dhakaMidnightBoundary).monthKey).toBe('2026-05');
+    expect(getDhakaTodayYmd(dhakaMidnightBoundary)).toBe('2026-05-01');
+
+    const state = makeCalculationState();
+    state.fundConfig.projectStartDate = '2026-01-01';
+    state.loans.push({
+      id: 'loan-tz',
+      borrowerId: 'u-m2',
+      borrowerName: 'Bilal Hasan',
+      borrowerCode: 'AC-002',
+      amount: 5000,
+      installmentMonths: 1,
+      monthlyInstallment: 5000,
+      purpose: 'TZ check',
+      encryptedSensitiveNotes: encryptSensitiveObject({
+        channel: 'bank',
+        provider: 'Islami Bank',
+        disbursementAccount: '1',
+      }),
+      status: 'active',
+      requestedAt: '2026-04-01T00:00:00.000Z',
+      disbursedAt: '2026-04-02T00:00:00.000Z',
+      votes: [],
+      requiredApprovals: 2,
+      totalEligibleVoters: 3,
+      installments: [
+        {
+          installmentNumber: 1,
+          dueDate: '2026-04-30',
+          amount: 5000,
+          status: 'scheduled',
+          paidAmount: 0,
+        },
+      ],
+      totalRepaid: 0,
+      remainingBalance: 5000,
+      eligibilitySnapshot: {
+        noActiveLoan: true,
+        noOverdueInstallments: true,
+        overdueCount: 0,
+        beforeMaturityDate: true,
+        eligible: true,
+        reasons: [],
+      },
+      entryHash: 'htz',
+    });
+
+    const overdueRes = applyOverdueChecksToState(state, dhakaMidnightBoundary);
+    expect(overdueRes.changed).toBe(true);
+    expect(state.loans[0].installments[0].status).toBe('overdue');
+
+    const overview = buildDashboardOverview(state, toPublic(state.users[2]), dhakaMidnightBoundary);
+    expect(overview.treasury.thisMonthKey).toBe('2026-05');
+
+    const sheetDefault = buildMonthlySheetData(state, undefined, dhakaMidnightBoundary);
+    expect(sheetDefault.month).toBe('2026-05');
+  });
+
+  it('buildMonthlyFundSummaryData handles fractional totals and pre-project-start zero targets', () => {
+    const state = makeCalculationState();
+    state.fundConfig.projectStartDate = '2026-03-01';
+    state.contributions.push(
+      {
+        id: 'c-frac-a',
+        userId: 'u-dual',
+        memberName: 'Dual Role Member',
+        memberCode: 'AC-001',
+        billingMonth: '2026-04',
+        amount: 2500.1,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '••98',
+        encryptedDetails: encryptSensitiveObject({ referenceId: 'A98', senderAccount: '1' }),
+        status: 'approved',
+        submittedAt: '2026-04-02T00:00:00.000Z',
+        entryHash: 'ha98',
+      },
+      {
+        id: 'c-frac-b',
+        userId: 'u-m2',
+        memberName: 'Bilal Hasan',
+        memberCode: 'AC-002',
+        billingMonth: '2026-04',
+        amount: 1499.9,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '••99',
+        encryptedDetails: encryptSensitiveObject({ referenceId: 'A99', senderAccount: '2' }),
+        status: 'approved',
+        submittedAt: '2026-04-02T00:00:00.000Z',
+        entryHash: 'ha99',
+      }
+    );
+
+    const aprilSummary = buildMonthlyFundSummaryData(state, '2026-04');
+    expect(aprilSummary.contributingMembersCount).toBe(2);
+    expect(aprilSummary.monthContributionsTarget).toBe(10000);
+    expect(aprilSummary.monthContributionsCollected).toBe(4000);
+    expect(aprilSummary.monthDueRemaining).toBe(6000);
+    expect(aprilSummary.clearedMembersCount).toBe(0);
+
+    const febSummary = buildMonthlyFundSummaryData(state, '2026-02');
+    expect(febSummary.monthContributionsTarget).toBe(0);
+    expect(febSummary.monthDueRemaining).toBe(0);
+  });
 });
+

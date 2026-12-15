@@ -21,7 +21,12 @@ import { useTranslations } from 'next-intl';
 import { useCoopSession } from './AppProviders.tsx';
 import type { Contribution, DashboardOverview, FundConfig } from '../types/coop.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
-import { formatBillingMonth, formatMoney, round2 } from '../utils/format.ts';
+import {
+  formatBillingMonth,
+  formatMoney,
+  getDhakaCurrentYearMonth,
+  round2,
+} from '../utils/format.ts';
 import {
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
@@ -109,8 +114,9 @@ function formatAxisCompact(value: number): string {
 }
 
 function getRecentMonthKeys(count: number, anchorMonthKey?: string): string[] {
-  let year = new Date().getUTCFullYear();
-  let month = new Date().getUTCMonth() + 1;
+  const dhakaNow = getDhakaCurrentYearMonth();
+  let year = dhakaNow.year;
+  let month = dhakaNow.month;
   if (anchorMonthKey && /^\d{4}-\d{2}$/.test(anchorMonthKey)) {
     const [y, m] = anchorMonthKey.split('-').map(Number);
     if (y && m) {
@@ -164,7 +170,8 @@ export function ManagerCollectionGoalChart({
     const effectiveStartYm = effectiveStartDate.slice(0, 7);
     const bucketMap = new Map<string, { approved: number; pending: number }>();
 
-    const seedMonths = getRecentMonthKeys(6, treasury?.thisMonthKey).filter(
+    const seedCount = range === '12m' ? 12 : 6;
+    const seedMonths = getRecentMonthKeys(seedCount, treasury?.thisMonthKey).filter(
       (ym) => ym >= effectiveStartYm
     );
     seedMonths.forEach((ym) => {
@@ -193,9 +200,10 @@ export function ManagerCollectionGoalChart({
 
     return sortedMonths.map((month) => {
       const b = bucketMap.get(month)!;
-      const monthTargetGoal = round2(
-        resolveMonthlyContributionTarget(config, month) * contributingMemberCount
-      );
+      const monthTargetGoal =
+        month < effectiveStartYm
+          ? 0
+          : round2(resolveMonthlyContributionTarget(config, month) * contributingMemberCount);
       runningCollected = round2(runningCollected + b.approved);
       runningTarget = round2(runningTarget + monthTargetGoal);
       const attainmentPct =
@@ -212,7 +220,7 @@ export function ManagerCollectionGoalChart({
         attainmentPct,
       };
     });
-  }, [contributions, config, contributingMemberCount, treasury?.thisMonthKey]);
+  }, [contributions, config, contributingMemberCount, treasury?.thisMonthKey, range]);
 
   const visibleSeries = useMemo(() => {
     if (range === '6m') return series.slice(-6);
@@ -227,9 +235,10 @@ export function ManagerCollectionGoalChart({
     const windowAttainmentPct =
       windowTarget > 0 ? Math.round((windowCollected / windowTarget) * 100) : 0;
 
+    const activeMonthKey = treasury?.thisMonthKey || getDhakaCurrentYearMonth().monthKey;
     const currentMonthCollected = round2(
       treasury?.thisMonthContributionCollected ??
-        visibleSeries[visibleSeries.length - 1]?.approvedCollected ??
+        series.find((p) => p.month === activeMonthKey)?.approvedCollected ??
         0
     );
     const currentMonthPct =
@@ -248,7 +257,7 @@ export function ManagerCollectionGoalChart({
       currentMonthPct,
       monthsMetCount,
     };
-  }, [visibleSeries, treasury?.thisMonthContributionCollected, monthlyTarget]);
+  }, [visibleSeries, series, treasury?.thisMonthContributionCollected, treasury?.thisMonthKey, monthlyTarget]);
 
   return (
     <motion.section

@@ -47,8 +47,8 @@ import {
 import { computeSha256Hash, decryptSensitiveObject, encryptSensitiveObject } from './crypto.ts';
 import { isNotificationForUser } from '../utils/notificationAlerts.ts';
 import { isAdminOnlyUser, normalizeUserRoles, userHasRole } from '../utils/roles.ts';
-import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
-import { round2 } from '../utils/format.ts';
+import { resolveMonthlyContributionTarget, shiftYearMonth } from '../utils/contributionSchedule.ts';
+import { getDhakaCurrentYearMonth, getDhakaTodayYmd, round2 } from '../utils/format.ts';
 import {
   computeEffectiveMemberStartMonth,
   isContributionOnOrAfterProjectStart,
@@ -142,14 +142,14 @@ export function applyOverdueChecksToState(
   state: VaultState,
   referenceDate = new Date()
 ): { changed: boolean; newlyOverdue: Array<{ loanId: string; borrowerId: string; installmentNumber: number }> } {
-  const todayUtc = referenceDate.toISOString().slice(0, 10);
+  const todayYmd = getDhakaTodayYmd(referenceDate);
   let changed = false;
   const newlyOverdue: Array<{ loanId: string; borrowerId: string; installmentNumber: number }> = [];
 
   for (const loan of state.loans) {
     if (loan.status !== 'active') continue;
     for (const inst of loan.installments) {
-      if (inst.status === 'scheduled' && inst.dueDate < todayUtc) {
+      if (inst.status === 'scheduled' && inst.dueDate < todayYmd) {
         inst.status = 'overdue';
         changed = true;
         if (!inst.overdueNotifiedAt) {
@@ -269,9 +269,10 @@ export function evaluateLoanEligibility(
   const savingsBasedCap = Math.floor((memberTotalSavings * savingsCapPct) / 100);
   const effectiveMaxLoanAmount = Math.max(0, Math.min(hardCap, savingsBasedCap));
 
+  const { year: dhakaYear, month: dhakaMonth } = getDhakaCurrentYearMonth(now);
   const monthsRemainingUntilMaturity =
-    (maturity.getUTCFullYear() - now.getUTCFullYear()) * 12 +
-    (maturity.getUTCMonth() - now.getUTCMonth());
+    (maturity.getUTCFullYear() - dhakaYear) * 12 +
+    (maturity.getUTCMonth() + 1 - dhakaMonth);
   const effectiveMonthsRemaining = beforeMaturityDate
     ? Math.max(1, monthsRemainingUntilMaturity)
     : 0;
@@ -456,7 +457,11 @@ export function buildDashboardOverview(
     ) / 100;
 
   const now = referenceDate;
-  const currentMonthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  const {
+    year: dhakaYear,
+    month: dhakaMonth,
+    monthKey: currentMonthKey,
+  } = getDhakaCurrentYearMonth(now);
   const isProjectMonthActive = currentMonthKey >= projectStartYm;
   const monthlyTarget = resolveMonthlyContributionTarget(
     state.fundConfig,
@@ -523,19 +528,20 @@ export function buildDashboardOverview(
       effectiveStartYm <= currentMonthKey
         ? listBillingMonthsBetween(effectiveStartYm, currentMonthKey)
         : [];
-    const expected = round2(
-      months.reduce(
-        (sum, ym) => sum + resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate),
-        0
-      )
-    );
-    cumulativeExpectedTarget = round2(cumulativeExpectedTarget + expected);
-    const paidForWindow = round2(
-      approvedContributions
-        .filter((c) => c.userId === m.id && months.includes(c.billingMonth))
-        .reduce((s, c) => s + c.amount, 0)
-    );
-    cumulativeUnpaidDue = round2(cumulativeUnpaidDue + Math.max(0, round2(expected - paidForWindow)));
+    months.forEach((ym) => {
+      const ymTarget = round2(
+        resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate)
+      );
+      cumulativeExpectedTarget = round2(cumulativeExpectedTarget + ymTarget);
+      const ymPaid = round2(
+        approvedContributions
+          .filter((c) => c.userId === m.id && c.billingMonth === ym)
+          .reduce((s, c) => s + c.amount, 0)
+      );
+      if (ymPaid < ymTarget) {
+        cumulativeUnpaidDue = round2(cumulativeUnpaidDue + round2(ymTarget - ymPaid));
+      }
+    });
   });
 
   const thisMonthDueTarget = round2(Math.max(thisMonthContributionTarget, cumulativeExpectedTarget));
@@ -614,12 +620,23 @@ export function buildDashboardOverview(
       }
     : null;
 
-  const hasCurrentMonthApprovedOrPending = personalContribs.some(
-    (c) => c.billingMonth === currentMonthKey && (c.status === 'approved' || c.status === 'pending')
+  const currentMonthTarget = isProjectMonthActive ? round2(monthlyTarget) : 0;
+  const currentMonthSubmittedTotal = round2(
+    personalContribs
+      .filter(
+        (c) =>
+          c.billingMonth === currentMonthKey &&
+          (c.status === 'approved' || c.status === 'pending')
+      )
+      .reduce((sum, c) => sum + c.amount, 0)
   );
+  const hasCurrentMonthApprovedOrPending =
+    isProjectMonthActive &&
+    currentMonthTarget > 0 &&
+    currentMonthSubmittedTotal >= currentMonthTarget;
   const nextContributionDeadline = hasCurrentMonthApprovedOrPending
-    ? getMonthEndDate(now.getUTCFullYear(), now.getUTCMonth() + 1)
-    : getMonthEndDate(now.getUTCFullYear(), now.getUTCMonth());
+    ? getMonthEndDate(dhakaYear, dhakaMonth)
+    : getMonthEndDate(dhakaYear, dhakaMonth - 1);
 
   let dueContributionMonths = 0;
   let dueContributionAmount = 0;
@@ -774,8 +791,7 @@ export function buildDashboardOverview(
         ).length
       : 0;
 
-  const prevMonthDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-  const prevMonthKey = `${prevMonthDate.getUTCFullYear()}-${String(prevMonthDate.getUTCMonth() + 1).padStart(2, '0')}`;
+  const prevMonthKey = shiftYearMonth(currentMonthKey, -1);
 
   const shiftMonthBack = (ym: string): string => {
     const [yStr, mStr] = ym.split('-');
@@ -812,7 +828,7 @@ export function buildDashboardOverview(
         const [sy, sm] = effectiveStartYm.split('-').map(Number);
         monthsSinceJoined = Math.max(
           1,
-          (now.getUTCFullYear() - sy) * 12 + (now.getUTCMonth() + 1 - sm) + 1
+          (dhakaYear - sy) * 12 + (dhakaMonth - sm) + 1
         );
       }
       const denominator = Math.max(monthsSinceJoined, approvedMonthsCount, 1);
@@ -1244,9 +1260,12 @@ export function buildMemberPublicProfile(
   const approvedMonthsCount = paidMonths.size;
 
   const now = referenceDate;
-  const currentMonthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
-  const prevMonthDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-  const prevMonthKey = `${prevMonthDate.getUTCFullYear()}-${String(prevMonthDate.getUTCMonth() + 1).padStart(2, '0')}`;
+  const {
+    year: dhakaYear,
+    month: dhakaMonth,
+    monthKey: currentMonthKey,
+  } = getDhakaCurrentYearMonth(now);
+  const prevMonthKey = shiftYearMonth(currentMonthKey, -1);
 
   const shiftMonthBack = (ym: string): string => {
     const [yStr, mStr] = ym.split('-');
@@ -1276,7 +1295,7 @@ export function buildMemberPublicProfile(
     const [sy, sm] = effectiveStartYm.split('-').map(Number);
     monthsSinceJoined = Math.max(
       1,
-      (now.getUTCFullYear() - sy) * 12 + (now.getUTCMonth() + 1 - sm) + 1
+      (dhakaYear - sy) * 12 + (dhakaMonth - sm) + 1
     );
   }
   const denominator = Math.max(monthsSinceJoined, approvedMonthsCount, 1);
@@ -1398,7 +1417,7 @@ export function buildMemberPublicProfile(
     },
     fundSummary: {
       currency: state.fundConfig.currency,
-      monthlyTarget: resolveMonthlyContributionTarget(state.fundConfig),
+      monthlyTarget: resolveMonthlyContributionTarget(state.fundConfig, currentMonthKey, now),
       totalContributed,
       approvedContributionsCount: memberApproved.length,
       pendingContributionsCount: memberPending.length,
@@ -1950,8 +1969,7 @@ export function buildMonthlySheetData(
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const projectStartYm = projectStartDate.slice(0, 7);
 
-  const now = referenceDate;
-  const currentMonthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  const { monthKey: currentMonthKey } = getDhakaCurrentYearMonth(referenceDate);
   const defaultSheetMonth =
     currentMonthKey >= projectStartYm ? currentMonthKey : projectStartYm;
   const month =
@@ -1961,7 +1979,9 @@ export function buildMonthlySheetData(
   const previousMonth = shiftYm(month, -1);
   const nextMonth = shiftYm(month, 1);
 
-  const monthlyTarget = resolveMonthlyContributionTarget(state.fundConfig, month, referenceDate);
+  const monthlyTarget = round2(
+    resolveMonthlyContributionTarget(state.fundConfig, month, referenceDate)
+  );
   const scopedContributions = state.contributions.filter((c) =>
     isContributionOnOrAfterProjectStart(c, projectStartDate)
   );
@@ -2055,24 +2075,31 @@ export function buildMonthlySheetData(
     const mobile = reg?.mobile || member.phoneMasked || '—';
 
     const memberApprovedContribs = approvedContribs.filter((c) => c.userId === member.id);
-    const prevApprovedAmt = memberApprovedContribs
-      .filter((c) => c.billingMonth < month)
-      .reduce((sum, c) => sum + c.amount, 0);
+    const prevApprovedAmt = round2(
+      memberApprovedContribs
+        .filter((c) => c.billingMonth < month)
+        .reduce((sum, c) => sum + c.amount, 0)
+    );
 
     const memberMonthContribs = scopedContributions.filter(
       (c) => c.userId === member.id && c.billingMonth === month
     );
-    const approvedAmt = memberMonthContribs
-      .filter((c) => c.status === 'approved')
-      .reduce((sum, c) => sum + c.amount, 0);
-    const pendingAmt = memberMonthContribs
-      .filter((c) => c.status === 'pending')
-      .reduce((sum, c) => sum + c.amount, 0);
+    const approvedAmt = round2(
+      memberMonthContribs
+        .filter((c) => c.status === 'approved')
+        .reduce((sum, c) => sum + c.amount, 0)
+    );
+    const pendingAmt = round2(
+      memberMonthContribs
+        .filter((c) => c.status === 'pending')
+        .reduce((sum, c) => sum + c.amount, 0)
+    );
+    const effectiveMonthTarget = month < projectStartYm ? 0 : monthlyTarget;
 
     let contributionStatus: MonthlySheetMemberRow['contributionStatus'] = 'due';
     if (month < projectStartYm) {
       contributionStatus = approvedAmt > 0 ? 'paid' : 'due';
-    } else if (approvedAmt >= monthlyTarget) {
+    } else if (approvedAmt >= effectiveMonthTarget) {
       contributionStatus = 'paid';
     } else if (approvedAmt > 0) {
       contributionStatus = 'partial';
@@ -2090,13 +2117,19 @@ export function buildMonthlySheetData(
     if (effectiveStartYm <= month) {
       const billingMonths = listBillingMonthsBetween(effectiveStartYm, month);
       for (const ym of billingMonths) {
-        const ymTarget = resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate);
-        const ymPaid = memberApprovedContribs
-          .filter((c) => c.billingMonth === ym)
-          .reduce((sum, c) => sum + c.amount, 0);
+        const ymTarget = round2(
+          resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate)
+        );
+        const ymPaid = round2(
+          memberApprovedContribs
+            .filter((c) => c.billingMonth === ym)
+            .reduce((sum, c) => sum + c.amount, 0)
+        );
         if (ymPaid < ymTarget) {
           overallContributionDueMonths += 1;
-          overallContributionDueAmount += round2(ymTarget - ymPaid);
+          overallContributionDueAmount = round2(
+            overallContributionDueAmount + round2(ymTarget - ymPaid)
+          );
         }
       }
     }
@@ -2108,7 +2141,7 @@ export function buildMonthlySheetData(
       return lm ? lm <= month : true;
     });
 
-    let activeLoanForMonth: LoanRequest | undefined;
+    const relevantLoansForMonth: LoanRequest[] = [];
     let prevQardHasan = 0;
     let prevDueHasana = 0;
     let thisMonthQardHasan = 0;
@@ -2131,23 +2164,25 @@ export function buildMonthlySheetData(
       const closingRemaining = Math.max(0, round2(loan.amount - paidThrough));
 
       if (isPriorLoan) {
-        prevQardHasan += loan.amount;
-        prevDueHasana += openingRemaining;
-        thisMonthRepaid += Math.max(0, round2(openingRemaining - closingRemaining));
+        prevQardHasan = round2(prevQardHasan + loan.amount);
+        prevDueHasana = round2(prevDueHasana + openingRemaining);
+        thisMonthRepaid = round2(
+          thisMonthRepaid + Math.max(0, round2(openingRemaining - closingRemaining))
+        );
       } else {
-        thisMonthQardHasan += loan.amount;
-        thisMonthRepaid += Math.max(0, round2(loan.amount - closingRemaining));
+        thisMonthQardHasan = round2(thisMonthQardHasan + loan.amount);
+        thisMonthRepaid = round2(
+          thisMonthRepaid + Math.max(0, round2(loan.amount - closingRemaining))
+        );
       }
 
       if (closingRemaining > 0) {
-        totalDueAsOfMonth += closingRemaining;
-        if (!activeLoanForMonth) {
-          activeLoanForMonth = loan;
-        }
+        totalDueAsOfMonth = round2(totalDueAsOfMonth + closingRemaining);
+        relevantLoansForMonth.push(loan);
       } else {
         const completedMonth = (loan.completedAt || '').slice(0, 7);
-        if (completedMonth === month && !activeLoanForMonth) {
-          activeLoanForMonth = loan;
+        if (completedMonth === month) {
+          relevantLoansForMonth.push(loan);
         }
       }
 
@@ -2164,17 +2199,17 @@ export function buildMonthlySheetData(
           : Math.max(0, round2((inst.amount || 0) - partialPaid));
 
         if (dueYm && dueYm <= month && !isPaidByMonth) {
-          installmentDueThisMonth += remainingForInst;
+          installmentDueThisMonth = round2(installmentDueThisMonth + remainingForInst);
           overallQardDueMonths += 1;
         }
 
         if (dueYm === month) {
-          thisMonthInstTarget += inst.amount || 0;
+          thisMonthInstTarget = round2(thisMonthInstTarget + (inst.amount || 0));
           if (isPaidByMonth) {
-            thisMonthInstPaid += inst.paidAmount || inst.amount || 0;
+            thisMonthInstPaid = round2(thisMonthInstPaid + (inst.paidAmount || inst.amount || 0));
           } else {
-            thisMonthInstUnpaid += remainingForInst;
-            thisMonthInstPaid += partialPaid;
+            thisMonthInstUnpaid = round2(thisMonthInstUnpaid + remainingForInst);
+            thisMonthInstPaid = round2(thisMonthInstPaid + partialPaid);
             if (inst.status === 'pending_verification') {
               thisMonthInstPending = true;
             }
@@ -2183,8 +2218,11 @@ export function buildMonthlySheetData(
       }
     }
 
-    const hasQardHasan = Boolean(activeLoanForMonth);
-    const qardHasanAmount = activeLoanForMonth ? activeLoanForMonth.amount : 0;
+    const activeLoanForMonth = relevantLoansForMonth[0];
+    const hasQardHasan = relevantLoansForMonth.length > 0;
+    const qardHasanAmount = round2(
+      relevantLoansForMonth.reduce((sum, l) => sum + l.amount, 0)
+    );
 
     const prevContribRounded = round2(prevApprovedAmt);
     const thisContribRounded = round2(approvedAmt);
@@ -2207,7 +2245,7 @@ export function buildMonthlySheetData(
     let finalInstDue = round2(thisMonthInstUnpaid);
 
     if (thisMonthInstTarget > 0) {
-      if (thisMonthInstUnpaid <= 0.005) {
+      if (thisMonthInstUnpaid <= 0) {
         thisMonthInstallmentStatus = 'paid';
       } else if (thisMonthInstPending) {
         thisMonthInstallmentStatus = 'pending';
@@ -2218,7 +2256,7 @@ export function buildMonthlySheetData(
       }
     } else if (installmentDueThisMonth > 0) {
       thisMonthInstallmentStatus = 'due';
-      finalInstTarget = round2(installmentDueThisMonth);
+      finalInstTarget = round2(installmentDueThisMonth + repaidRounded);
       finalInstDue = round2(installmentDueThisMonth);
       finalInstPaid = repaidRounded;
     } else if (repaidRounded > 0) {
@@ -2242,9 +2280,9 @@ export function buildMonthlySheetData(
       contributionStatus,
       contributionAmount: thisContribRounded,
       contributionPendingAmount: round2(pendingAmt),
-      contributionTarget: monthlyTarget,
+      contributionTarget: effectiveMonthTarget,
       hasQardHasan,
-      qardHasanAmount: round2(qardHasanAmount),
+      qardHasanAmount,
       activeLoanId: activeLoanForMonth?.id,
       dueHasanaAmount: closingDueRounded,
       installmentDueThisMonth: round2(installmentDueThisMonth),
@@ -2277,13 +2315,17 @@ export function buildMonthlySheetData(
   });
 
   // Previous month cumulative summary (strictly < month)
-  const prevContributionAmount = approvedContribs
-    .filter((c) => c.billingMonth < month)
-    .reduce((sum, c) => sum + c.amount, 0);
+  const prevContributionAmount = round2(
+    approvedContribs
+      .filter((c) => c.billingMonth < month)
+      .reduce((sum, c) => sum + c.amount, 0)
+  );
 
-  const thisMonthContributionAmount = approvedContribs
-    .filter((c) => c.billingMonth === month)
-    .reduce((sum, c) => sum + c.amount, 0);
+  const thisMonthContributionAmount = round2(
+    approvedContribs
+      .filter((c) => c.billingMonth === month)
+      .reduce((sum, c) => sum + c.amount, 0)
+  );
 
   let prevQardHasanAmount = 0;
   let thisMonthQardHasanAmount = 0;
@@ -2297,34 +2339,40 @@ export function buildMonthlySheetData(
     const isThisMonthLoan = lm === month;
 
     if (isPriorLoan) {
-      prevQardHasanAmount += loan.amount;
+      prevQardHasanAmount = round2(prevQardHasanAmount + loan.amount);
     } else if (isThisMonthLoan) {
-      thisMonthQardHasanAmount += loan.amount;
+      thisMonthQardHasanAmount = round2(thisMonthQardHasanAmount + loan.amount);
     }
 
     if (isPriorLoan) {
       const paidBeforeMonth = getPaidBeforeMonth(loan, month);
       const openingRemaining = Math.max(0, round2(loan.amount - paidBeforeMonth));
-      prevDueHasanaAmount += openingRemaining;
+      prevDueHasanaAmount = round2(prevDueHasanaAmount + openingRemaining);
 
       const paidThrough = getPaidThroughMonth(loan, month);
       const closingRemaining = Math.max(0, round2(loan.amount - paidThrough));
-      endOfMonthDueHasanaAmount += closingRemaining;
-      totalRepaidInMonth += Math.max(0, round2(openingRemaining - closingRemaining));
+      endOfMonthDueHasanaAmount = round2(endOfMonthDueHasanaAmount + closingRemaining);
+      totalRepaidInMonth = round2(
+        totalRepaidInMonth + Math.max(0, round2(openingRemaining - closingRemaining))
+      );
     } else if (isThisMonthLoan) {
       const paidThrough = getPaidThroughMonth(loan, month);
       const closingRemaining = Math.max(0, round2(loan.amount - paidThrough));
-      endOfMonthDueHasanaAmount += closingRemaining;
-      totalRepaidInMonth += Math.max(0, round2(loan.amount - closingRemaining));
+      endOfMonthDueHasanaAmount = round2(endOfMonthDueHasanaAmount + closingRemaining);
+      totalRepaidInMonth = round2(
+        totalRepaidInMonth + Math.max(0, round2(loan.amount - closingRemaining))
+      );
     }
   }
 
   // All-time fund totals from project start date matching DashboardOverview
-  const fundHeight = approvedContribs.reduce((sum, c) => sum + c.amount, 0);
-  const totalQardHasan = disbursedLoans.reduce((sum, l) => sum + l.amount, 0);
-  const totalDueHasana = scopedLoans
-    .filter((l) => l.status === 'active')
-    .reduce((sum, l) => sum + l.remainingBalance, 0);
+  const fundHeight = round2(approvedContribs.reduce((sum, c) => sum + c.amount, 0));
+  const totalQardHasan = round2(disbursedLoans.reduce((sum, l) => sum + l.amount, 0));
+  const totalDueHasana = round2(
+    scopedLoans
+      .filter((l) => l.status === 'active')
+      .reduce((sum, l) => sum + l.remainingBalance, 0)
+  );
 
   // Include pending contributions in nothing misleading — keep all figures strictly verified
   void pendingContribs;
@@ -2334,7 +2382,7 @@ export function buildMonthlySheetData(
     previousMonth,
     nextMonth,
     currency: state.fundConfig.currency,
-    monthlyTarget,
+    monthlyTarget: month < projectStartYm ? 0 : monthlyTarget,
     availableMonths,
     previousMonthSummary: {
       contributionAmount: round2(prevContributionAmount),
@@ -2745,7 +2793,7 @@ export function buildCommitteesOverview(
   const activeTerm = rawActive ? hydrateActiveTermSnapshots(state, rawActive) : null;
   const historyTerms = terms.filter((t) => t.status === 'archived');
 
-  const todayYmd = referenceDate.toISOString().slice(0, 10);
+  const todayYmd = getDhakaTodayYmd(referenceDate);
   let isActiveTermExpired = false;
   let daysRemaining: number | null = null;
   if (activeTerm && /^\d{4}-\d{2}-\d{2}$/.test(activeTerm.endDate)) {

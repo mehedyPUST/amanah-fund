@@ -51,7 +51,6 @@ import type {
 import { formatBdAddress } from '../utils/bdLocations.ts';
 import {
   applyMonthlyContributionRateChange,
-  getUtcYearMonth,
   isValidYearMonth,
   normalizeContributionScheduleEntries,
   resolveMonthlyContributionTarget,
@@ -60,7 +59,12 @@ import {
   buildContentDispositionHeader,
   buildSemanticDownloadFileName,
 } from '../utils/fileNames.ts';
-import { computeInstallmentDueDate, round2 } from '../utils/format.ts';
+import {
+  computeInstallmentDueDate,
+  getDhakaCurrentYearMonth,
+  getDhakaTodayYmd,
+  round2,
+} from '../utils/format.ts';
 import {
   isStrictGmailAddress,
   isValidEmailSyntax,
@@ -290,7 +294,7 @@ function nextMemberCode(users: StoredUser[]): string {
   return candidate;
 }
 
-function nextLoanId(loans: LoanRequest[], year = new Date().getUTCFullYear()): string {
+function nextLoanId(loans: LoanRequest[], year = getDhakaCurrentYearMonth().year): string {
   // Use qh- prefix so sequential IDs never collide with old demo seed ids (loan-2026-00x).
   const prefix = `qh-${year}-`;
   const legacyPrefix = `loan-${year}-`;
@@ -3961,7 +3965,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       const overview = buildDashboardOverview(draft, viewer);
       const { activeVoters, requiredApprovals } = computeRequiredApprovals(draft);
       const nowDate = new Date();
-      const id = nextLoanId(draft.loans, nowDate.getUTCFullYear());
+      const id = nextLoanId(draft.loans, getDhakaCurrentYearMonth(nowDate).year);
       const applicationId = generateUniqueLoanApplicationId(draft.loans, nowDate);
       const requestedAt = nowDate.toISOString();
       currency = draft.fundConfig.currency;
@@ -6156,8 +6160,8 @@ apiRouter.patch(
             loan.completedAt = new Date().toISOString();
           }
         } else {
-          const todayUtc = new Date().toISOString().slice(0, 10);
-          inst.status = inst.dueDate < todayUtc ? 'overdue' : 'scheduled';
+          const todayYmd = getDhakaTodayYmd();
+          inst.status = inst.dueDate < todayYmd ? 'overdue' : 'scheduled';
           inst.submittedAt = undefined;
           inst.repaymentChannel = undefined;
           inst.repaymentProvider = undefined;
@@ -6337,6 +6341,19 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
       if (loan.rescheduleRequest?.status === 'pending') {
         throw new Error('ALREADY_PENDING');
       }
+      const now = new Date();
+      const { year: dhakaYear, month: dhakaMonth } = getDhakaCurrentYearMonth(now);
+      const maturity = new Date(`${draft.fundConfig.maturityDate}T23:59:59.999Z`);
+      if (now > maturity) {
+        throw new Error('EXCEEDS_MATURITY:0');
+      }
+      const monthsRemainingUntilMaturity =
+        (maturity.getUTCFullYear() - dhakaYear) * 12 +
+        (maturity.getUTCMonth() + 1 - dhakaMonth);
+      const maxAllowedReschedule = Math.max(1, Math.min(36, monthsRemainingUntilMaturity));
+      if (requestedMonths > maxAllowedReschedule) {
+        throw new Error(`EXCEEDS_MATURITY:${maxAllowedReschedule}`);
+      }
 
       loan.rescheduleRequest = {
         requestedMonths,
@@ -6396,6 +6413,16 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
     }
     if (err instanceof Error && err.message === 'ALREADY_PENDING') {
       res.status(409).json({ error: 'A reschedule request is already awaiting review.' });
+      return;
+    }
+    if (err instanceof Error && err.message.startsWith('EXCEEDS_MATURITY:')) {
+      const maxAllowed = Number(err.message.split(':')[1] || 0);
+      res.status(400).json({
+        error:
+          maxAllowed <= 0
+            ? 'Cooperative has reached maturity; active loan schedules can no longer be extended.'
+            : `Requested reschedule duration cannot exceed ${maxAllowed} month(s) remaining before cooperative maturity.`,
+      });
       return;
     }
     console.error('Reschedule request error:', err);
@@ -6478,7 +6505,7 @@ apiRouter.patch(
 
             loan.installments = [...settledOrPending, ...newInstallments];
             loan.installmentMonths = loan.installments.length;
-            loan.monthlyInstallment = base > 0 ? base : newInstallments[0]?.amount ?? 0;
+            loan.monthlyInstallment = round2(remainingToSchedule / newCount);
           }
         }
 
@@ -8642,7 +8669,7 @@ apiRouter.patch(
           changes.currency = { from: cfg.currency, to: body.currency };
           cfg.currency = body.currency;
         }
-        const currentMonthYm = getUtcYearMonth();
+        const currentMonthYm = getDhakaCurrentYearMonth().monthKey;
         const prevSchedule = normalizeContributionScheduleEntries(cfg.monthlyContributionSchedule);
         const prevEffectiveRate = resolveMonthlyContributionTarget(cfg, currentMonthYm);
         const prevEffectiveMonth = cfg.monthlyContributionEffectiveMonth;
@@ -9612,7 +9639,7 @@ apiRouter.post(
         res.status(400).json({ error: 'Billing month must use YYYY-MM format.' });
         return;
       }
-      const billingMonth = rawBillingMonth || new Date().toISOString().slice(0, 7);
+      const billingMonth = rawBillingMonth || getDhakaCurrentYearMonth().monthKey;
       let createdCount = 0;
 
       const nextState = await updateVaultState((draft) => {
@@ -9889,8 +9916,7 @@ apiRouter.get(
       const state = await loadVaultState();
       const tabs = buildGoogleSheetsBlueprint(state, requestedMonth);
       const resolvedMonth =
-        requestedMonth ||
-        `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}`;
+        requestedMonth || getDhakaCurrentYearMonth().monthKey;
       res.json({ tabs, config: state.fundConfig, month: resolvedMonth });
     } catch (err) {
       console.error('Blueprint error:', err);
@@ -10341,8 +10367,7 @@ apiRouter.post(
 
       const lastSheetSyncAt = new Date().toISOString();
       const resolvedMonth =
-        requestedMonth ||
-        `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}`;
+        requestedMonth || getDhakaCurrentYearMonth().monthKey;
       const nextState = await updateVaultState((draft) => {
         draft.fundConfig.googleSheetId = spreadsheetId;
         draft.fundConfig.googleSheetUrl = spreadsheetUrl;
@@ -12900,7 +12925,7 @@ apiRouter.get('/reports/monthly-pdf/download', requireAuth, async (req: Authenti
     const monthParam = String(req.query?.month || req.query?.monthKey || '').trim();
     const monthKey = /^\d{4}-\d{2}$/.test(monthParam)
       ? monthParam
-      : new Date().toISOString().slice(0, 7);
+      : getDhakaCurrentYearMonth().monthKey;
 
     const state = await loadVaultState();
     const { buffer, filename } = generateMonthlyFundSummaryPdfBuffer(state, monthKey);
@@ -12976,7 +13001,7 @@ apiRouter.post(
       const monthParam = String(req.body?.month || '').trim();
       const monthKey = /^\d{4}-\d{2}$/.test(monthParam)
         ? monthParam
-        : new Date().toISOString().slice(0, 7);
+        : getDhakaCurrentYearMonth().monthKey;
 
       const { summary, emailStats } = await dispatchMonthlyPdfReport({
         monthKey,

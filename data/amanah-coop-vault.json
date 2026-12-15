@@ -39,32 +39,7 @@
   "faqs": [],
   "preApprovedPhones": [],
   "usedActivationOtps": [],
-  "revokedTokens": [
-    {
-      "id": "jti:708e8d22-b3c5-4903-8098-7c4e2c67e6a8",
-      "userId": "u-2",
-      "revokedAt": "2026-12-15T08:01:36.254Z",
-      "expiresAt": "2026-12-22T08:01:36.000Z"
-    },
-    {
-      "id": "jti:33e05765-0233-4b16-92c7-287a291cafd3",
-      "userId": "u-2",
-      "revokedAt": "2026-12-15T08:28:43.619Z",
-      "expiresAt": "2026-12-22T08:28:43.000Z"
-    },
-    {
-      "id": "jti:d7bff7fb-26b1-41ad-b41e-e6371e07181b",
-      "userId": "u-2",
-      "revokedAt": "2026-12-15T08:37:50.807Z",
-      "expiresAt": "2026-12-22T08:37:50.000Z"
-    },
-    {
-      "id": "sha:272d48e0190d577d0041db2448e2e570bdd1e210",
-      "userId": "u-2",
-      "revokedAt": "2026-12-15T08:37:50.807Z",
-      "expiresAt": "2026-12-15T08:39:50.000Z"
-    }
-  ],
+  "revokedTokens": [],
   "fcmTokens": [],
   "committeeTerms": []
 }

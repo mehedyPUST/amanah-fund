@@ -36,6 +36,12 @@ import {
   round2,
   shortHash,
 } from '../utils/format.ts';
+import {
+  isContributionOnOrAfterProjectStart,
+  isIsoRecordOnOrAfterProjectStart,
+  isLoanOnOrAfterProjectStart,
+  resolveProjectStartDate,
+} from '../utils/projectDates.ts';
 import { scrollFilterButtonWithNeighbors } from '../utils/scrollFilterBar.ts';
 import { useCoopSession } from './AppProviders.tsx';
 import { SignedLoanDossierModal } from './SignedLoanDossierModal.tsx';
@@ -127,11 +133,13 @@ export function TransactionHistory({
 
   const { allRows, activeLoans } = useMemo(() => {
     const rows: LedgerRow[] = [];
+    const effectiveStartDate = resolveProjectStartDate(config);
 
-    const scopedContributions =
+    const scopedContributions = (
       effectiveScope === 'mine'
         ? contributions.filter((c) => c.userId === user.id)
-        : contributions;
+        : contributions
+    ).filter((c) => isContributionOnOrAfterProjectStart(c, effectiveStartDate));
 
     scopedContributions.forEach((c) => {
       const statusBucket: LedgerRow['statusBucket'] =
@@ -173,10 +181,14 @@ export function TransactionHistory({
       });
     });
 
+    const isBorrower = (l: LoanRequest) =>
+      l.borrowerId === user.id || (Boolean(user.memberCode) && l.borrowerCode === user.memberCode);
+
     const scopedRepayableLoans = loans.filter(
       (l) =>
         (l.status === 'active' || l.status === 'repaid') &&
-        (effectiveScope === 'mine' ? l.borrowerId === user.id : true)
+        isLoanOnOrAfterProjectStart(l, effectiveStartDate) &&
+        (effectiveScope === 'mine' ? isBorrower(l) : true)
     );
     const scopedActiveLoans = scopedRepayableLoans.filter((l) => l.status === 'active');
 
@@ -216,6 +228,13 @@ export function TransactionHistory({
       }
 
       loan.installments.forEach((inst) => {
+        if (
+          inst.status === 'paid' &&
+          inst.paidAt &&
+          !isIsoRecordOnOrAfterProjectStart(inst.paidAt, effectiveStartDate)
+        ) {
+          return;
+        }
         const statusBucket: LedgerRow['statusBucket'] =
           inst.status === 'paid'
             ? 'completed'
@@ -269,7 +288,7 @@ export function TransactionHistory({
     rows.sort((a, b) => b.sortDate.localeCompare(a.sortDate));
 
     return { allRows: rows, activeLoans: scopedActiveLoans };
-  }, [contributions, loans, effectiveScope, user.id, t]);
+  }, [contributions, loans, config, effectiveScope, user.id, user.memberCode, t]);
 
   const counts = useMemo(() => {
     const contribCount = allRows.filter((r) => r.category === 'contribution').length;
