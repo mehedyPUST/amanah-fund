@@ -749,6 +749,7 @@ export function ManagerDeskView({
     count: number;
     Icon: typeof CreditCard;
     activeClass: string;
+    idleClass: string;
     activeTextClass: string;
     activeIconClass: string;
     hoverClass: string;
@@ -758,60 +759,66 @@ export function ManagerDeskView({
       label: t('tabs.contributions'),
       count: pendingContributions.length,
       Icon: CreditCard,
-      activeClass: 'border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/35 shadow-xs',
+      activeClass: 'border-emerald-500 dark:border-emerald-500/80 bg-emerald-50/85 dark:bg-emerald-950/40 shadow-xs',
+      idleClass: 'amanah-card-emerald border-emerald-200/85 dark:border-emerald-800/60',
       activeTextClass: 'text-emerald-800 dark:text-emerald-300',
       activeIconClass: 'text-emerald-600 dark:text-emerald-400',
-      hoverClass: 'hover:border-emerald-300 dark:hover:border-emerald-800',
+      hoverClass: 'hover:border-emerald-400 dark:hover:border-emerald-700',
     },
     {
       id: 'qard-hasan',
       label: t('tabs.qardHasan'),
       count: qardHasanActionCount,
       Icon: HandCoins,
-      activeClass: 'border-teal-600 bg-teal-50/80 dark:bg-teal-950/35 shadow-xs',
+      activeClass: 'border-teal-500 dark:border-teal-500/80 bg-teal-50/85 dark:bg-teal-950/40 shadow-xs',
+      idleClass: 'amanah-card-teal border-teal-200/85 dark:border-teal-800/60',
       activeTextClass: 'text-teal-800 dark:text-teal-300',
       activeIconClass: 'text-teal-600 dark:text-teal-400',
-      hoverClass: 'hover:border-teal-300 dark:hover:border-teal-800',
+      hoverClass: 'hover:border-teal-400 dark:hover:border-teal-700',
     },
     {
       id: 'installments',
       label: t('tabs.installments'),
       count: pendingInstallments.length,
       Icon: ShieldCheck,
-      activeClass: 'border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/35 shadow-xs',
+      activeClass: 'border-emerald-500 dark:border-emerald-500/80 bg-emerald-50/85 dark:bg-emerald-950/40 shadow-xs',
+      idleClass: 'amanah-card-emerald border-emerald-200/85 dark:border-emerald-800/60',
       activeTextClass: 'text-emerald-800 dark:text-emerald-300',
       activeIconClass: 'text-emerald-600 dark:text-emerald-400',
-      hoverClass: 'hover:border-emerald-300 dark:hover:border-emerald-800',
+      hoverClass: 'hover:border-emerald-400 dark:hover:border-emerald-700',
     },
     {
       id: 'ballots',
       label: t('tabs.ballots'),
       count: ballotsCount,
       Icon: Vote,
-      activeClass: 'border-amber-600 bg-amber-50/80 dark:bg-amber-950/35 shadow-xs',
+      activeClass: 'border-amber-500 dark:border-amber-500/80 bg-amber-50/85 dark:bg-amber-950/40 shadow-xs',
+      idleClass: 'amanah-card-amber border-amber-200/85 dark:border-amber-800/60',
       activeTextClass: 'text-amber-800 dark:text-amber-300',
       activeIconClass: 'text-amber-600 dark:text-amber-400',
-      hoverClass: 'hover:border-amber-300 dark:hover:border-amber-800',
+      hoverClass: 'hover:border-amber-400 dark:hover:border-amber-700',
     },
     {
       id: 'meetings-profiles',
       label: t('tabs.meetingsProfiles'),
       count: meetingsProfilesCount,
       Icon: CalendarPlus,
-      activeClass: 'border-teal-600 bg-teal-50/80 dark:bg-teal-950/35 shadow-xs',
-      activeTextClass: 'text-teal-800 dark:text-teal-300',
-      activeIconClass: 'text-teal-600 dark:text-teal-400',
-      hoverClass: 'hover:border-teal-300 dark:hover:border-teal-800',
+      activeClass: 'border-sky-500 dark:border-sky-500/80 bg-sky-50/85 dark:bg-sky-950/40 shadow-xs',
+      idleClass: 'amanah-card-sky border-sky-200/85 dark:border-sky-800/60',
+      activeTextClass: 'text-sky-800 dark:text-sky-300',
+      activeIconClass: 'text-sky-600 dark:text-sky-400',
+      hoverClass: 'hover:border-sky-400 dark:hover:border-sky-700',
     },
     {
       id: 'community-drafts',
       label: t('tabs.communityDrafts'),
       count: communityDrafts.length,
       Icon: ClipboardCheck,
-      activeClass: 'border-slate-500 bg-slate-100/85 dark:bg-slate-800/75 shadow-xs',
-      activeTextClass: 'text-slate-900 dark:text-white',
-      activeIconClass: 'text-teal-600 dark:text-teal-400',
-      hoverClass: 'hover:border-slate-300 dark:hover:border-slate-700',
+      activeClass: 'border-violet-500 dark:border-violet-500/80 bg-violet-50/85 dark:bg-violet-950/40 shadow-xs',
+      idleClass: 'amanah-card-violet border-violet-200/85 dark:border-violet-800/60',
+      activeTextClass: 'text-violet-800 dark:text-violet-300',
+      activeIconClass: 'text-violet-600 dark:text-violet-400',
+      hoverClass: 'hover:border-violet-400 dark:hover:border-violet-700',
     },
   ];
 
@@ -823,7 +830,7 @@ export function ManagerDeskView({
       className="space-y-3 sm:space-y-5"
     >
       {/* Manager Desk Header + Interactive Queue KPI Cards */}
-      <section className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:amanah-card-emerald lg:backdrop-blur-xl lg:border lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-5 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-3 sm:space-y-4">
+      <section className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:amanah-card-emerald lg:backdrop-blur-xl lg:border lg:border-emerald-200/85 dark:lg:border-emerald-800/60 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-5 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-3 sm:space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
           <div className="space-y-0.5 sm:space-y-1">
             <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
@@ -835,7 +842,7 @@ export function ManagerDeskView({
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="text-xs font-mono tabular-nums px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-50/90 to-teal-50/90 dark:from-emerald-950/40 dark:to-teal-950/40 text-emerald-800 dark:text-emerald-300">
+            <div className="text-xs font-mono tabular-nums px-3.5 py-2 rounded-xl border border-emerald-200/75 dark:border-emerald-800/55 bg-gradient-to-r from-emerald-50/90 to-teal-50/90 dark:from-emerald-950/40 dark:to-teal-950/40 text-emerald-800 dark:text-emerald-300">
               {t('availableFundBalanceLabel', { amount: formatMoney(availableLiquidity, ccy) })}
             </div>
           </div>
@@ -843,12 +850,9 @@ export function ManagerDeskView({
 
         {/* Clickable Queue Counters */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
-          {tabs.map((tab, idx) => {
+          {tabs.map((tab) => {
             const active = activeTab === tab.id;
             const Icon = tab.Icon;
-            const idleGradient = (
-              ['amanah-card-emerald', 'bg-white/95 dark:bg-slate-900/92 border-slate-200/85 dark:border-slate-800/85', 'amanah-card-teal', 'amanah-card-amber', 'bg-white/95 dark:bg-slate-900/92 border-slate-200/85 dark:border-slate-800/85'] as const
-            )[idx % 5];
             return (
               <button
                 key={tab.id}
@@ -860,7 +864,7 @@ export function ManagerDeskView({
                 className={`p-3 sm:p-3.5 rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/70 dark:ring-white/5 text-left transition-all cursor-pointer active:scale-[0.99] ${
                   active
                     ? tab.activeClass
-                    : `${idleGradient} shadow-xs hover:shadow-md`
+                    : `${tab.idleClass} ${tab.hoverClass} shadow-xs hover:shadow-md`
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
@@ -896,7 +900,7 @@ export function ManagerDeskView({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -3 }}
           transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-          className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+          className="amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -1044,7 +1048,7 @@ export function ManagerDeskView({
           className="space-y-6"
         >
           {/* Stage 1: Awaiting Vote Initiation */}
-          <section className="bg-white/95 dark:bg-slate-900/92 border border-slate-200/85 dark:border-slate-800/85 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <section className="amanah-card-sky border border-sky-200/85 dark:border-sky-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('stage1Heading', { count: pendingReviewLoans.length })}
@@ -1128,7 +1132,7 @@ export function ManagerDeskView({
           </section>
 
           {pendingGuarantorLoans.length > 0 && (
-            <section className="amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <section className="amanah-card-amber backdrop-blur-xl border border-amber-200/85 dark:border-amber-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   {t('guarantorHeading', { count: pendingGuarantorLoans.length })}
@@ -1190,7 +1194,7 @@ export function ManagerDeskView({
           )}
 
           {/* Stage 2: Ongoing Ballots */}
-          <section className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <section className="amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('stage2Heading', { count: votingLoans.length })}
@@ -1255,7 +1259,7 @@ export function ManagerDeskView({
           </section>
 
           {/* Stage 3: Approved Awaiting Disbursement Confirmation */}
-          <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <section className="amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('stage3Heading', { count: pendingDisbursementLoans.length })}
@@ -1343,7 +1347,7 @@ export function ManagerDeskView({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.16 }}
-          className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+          className="amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
         >
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -1450,7 +1454,7 @@ export function ManagerDeskView({
           transition={{ duration: 0.16 }}
           className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start"
         >
-          <section className="xl:col-span-5 bg-white/95 dark:bg-slate-900/92 border border-slate-200/85 dark:border-slate-800/85 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <section className="xl:col-span-5 amanah-card-teal border border-teal-200/85 dark:border-teal-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
               <Vote className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t('initiatePollEyebrow')}</span>
@@ -1568,7 +1572,7 @@ export function ManagerDeskView({
             </form>
           </section>
 
-          <section className="xl:col-span-7 amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <section className="xl:col-span-7 amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('ongoingBallotsHeading', { count: ballotsCount })}
@@ -1699,7 +1703,7 @@ export function ManagerDeskView({
           <section
             className={`${
               user.role === 'admin' ? 'xl:col-span-6' : 'xl:col-span-12'
-            } amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]`}
+            } amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]`}
           >
             <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
               <CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -1810,7 +1814,7 @@ export function ManagerDeskView({
           </section>
 
           {user.role === 'admin' && (
-            <section className="xl:col-span-6 bg-white/95 dark:bg-slate-900/92 border border-slate-200/85 dark:border-slate-800/85 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <section className="xl:col-span-6 amanah-card-amber border border-amber-200/85 dark:border-amber-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
               <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
                 <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{t('profileRequestsEyebrow')}</span>
@@ -1895,7 +1899,7 @@ export function ManagerDeskView({
           transition={{ duration: 0.18 }}
           className="space-y-4"
         >
-          <section className="bg-white/95 dark:bg-slate-900/92 border border-slate-200/85 dark:border-slate-800/85 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <section className="amanah-card-violet border border-violet-200/85 dark:border-violet-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('communityDraftsHeading', { count: communityDrafts.length })}

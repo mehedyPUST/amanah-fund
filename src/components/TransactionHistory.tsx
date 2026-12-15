@@ -430,8 +430,8 @@ export function TransactionHistory({
       aria-label={t('memberTxHistoryAria')}
       className={
         compact
-          ? 'amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200'
-          : 'border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none space-y-3 lg:amanah-card-teal lg:backdrop-blur-xl lg:border lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-4 lg:space-y-2.5 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200'
+          ? 'amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200'
+          : 'border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none space-y-3 lg:amanah-card-teal lg:backdrop-blur-xl lg:border lg:border-teal-200/85 dark:lg:border-teal-800/60 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-4 lg:space-y-2.5 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200'
       }
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -447,7 +447,7 @@ export function TransactionHistory({
 
         <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto shrink-0">
           {!compact && isStaff && !isAdmin && (
-            <div className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth max-w-full items-center gap-1 p-0.5 bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/75 dark:border-slate-700/75 rounded-xl flex-1 sm:flex-none">
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth max-w-full items-center gap-1 p-0.5 bg-slate-100/90 dark:bg-slate-800/80 border border-teal-200/75 dark:border-teal-800/60 rounded-xl flex-1 sm:flex-none">
               {(
                 [
                   { id: 'mine', label: t('myTransactions') },
@@ -518,7 +518,7 @@ export function TransactionHistory({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 py-2.5 border-y border-slate-200/70 dark:border-slate-800/80">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 py-2.5 border-y border-teal-200/65 dark:border-teal-800/50">
         <div className="min-w-0">
           <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
             {t('approvedContributions')}
@@ -576,7 +576,7 @@ export function TransactionHistory({
       </div>
 
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-        <div className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth max-w-full items-center gap-1 p-0.5 bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/75 dark:border-slate-700/75 rounded-xl w-full lg:w-fit">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth max-w-full items-center gap-1 p-0.5 bg-slate-100/90 dark:bg-slate-800/80 border border-teal-200/75 dark:border-teal-800/60 rounded-xl w-full lg:w-fit">
           {(
             [
               { id: 'all', label: t('allCount', { count: counts.total }) },
@@ -644,7 +644,7 @@ export function TransactionHistory({
       </div>
 
       {!compact && availableMonths.length > 0 && (
-        <div className="px-3 py-2 rounded-xl bg-slate-50/85 dark:bg-slate-950/60 space-y-2">
+        <div className="px-3 py-2 rounded-xl border border-teal-200/70 dark:border-teal-800/50 bg-slate-50/85 dark:bg-slate-950/60 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200 min-w-0">
               <CalendarRange className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
@@ -731,7 +731,7 @@ export function TransactionHistory({
       )}
 
       {loading ? (
-        <div className="space-y-2.5 border border-slate-200/85 dark:border-slate-800/85 rounded-xl p-3 bg-white/50 dark:bg-slate-950/35">
+        <div className="space-y-2.5 border border-teal-200/80 dark:border-teal-800/55 rounded-xl p-3 bg-white/50 dark:bg-slate-950/35">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="grid grid-cols-12 gap-3 items-center py-2">
               <div className="col-span-3">
@@ -750,7 +750,7 @@ export function TransactionHistory({
           ))}
         </div>
       ) : displayedRows.length === 0 ? (
-        <div className="py-10 px-4 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-white/40 dark:bg-slate-950/25 space-y-3">
+        <div className="py-10 px-4 text-center border border-dashed border-teal-300/80 dark:border-teal-800/60 rounded-xl bg-white/40 dark:bg-slate-950/25 space-y-3">
           <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
             {allRows.length === 0 ? t('emptyNoRecords') : t('emptyNoMatches')}
           </p>
@@ -804,7 +804,13 @@ export function TransactionHistory({
               return (
                 <div
                   key={row.id}
-                  className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-950/75 overflow-hidden"
+                  className={`rounded-xl border bg-white/95 dark:bg-slate-950/75 overflow-hidden ${
+                    row.category === 'contribution'
+                      ? 'border-emerald-200/85 dark:border-emerald-800/60'
+                      : row.category === 'loan_disbursement'
+                        ? 'border-teal-200/85 dark:border-teal-800/60'
+                        : 'border-amber-200/85 dark:border-amber-800/60'
+                  }`}
                 >
                   <button
                     type="button"
@@ -942,10 +948,10 @@ export function TransactionHistory({
             })}
           </div>
 
-          <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 rounded-xl bg-white/55 dark:bg-slate-950/35">
+          <div className="hidden lg:block overflow-x-auto border border-teal-200/80 dark:border-teal-800/55 rounded-xl bg-white/55 dark:bg-slate-950/35">
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-teal-200/70 dark:border-teal-800/60 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <th className="py-2.5 px-4">{t('colDatePeriod')}</th>
                   <th className="py-2.5 px-4">{t('colTransaction')}</th>
                   <th className="py-2.5 px-4">{t('colBankTx')}</th>

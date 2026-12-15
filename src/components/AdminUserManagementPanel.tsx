@@ -771,7 +771,7 @@ export function AdminUserManagementPanel({
   }
 
   return (
-    <section className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:amanah-card-emerald lg:backdrop-blur-xl lg:border lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-6 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-4 sm:space-y-5">
+    <section className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:amanah-card-emerald lg:backdrop-blur-xl lg:border lg:border-emerald-200/85 dark:lg:border-emerald-800/60 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-6 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-4 sm:space-y-5">
       {/* Header & Add User CTA */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
@@ -970,7 +970,7 @@ export function AdminUserManagementPanel({
 
       {/* Directory Table */}
       {loading ? (
-        <div className="border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="border border-emerald-200/75 dark:border-emerald-800/55 rounded-lg divide-y divide-slate-100 dark:divide-slate-800">
           {[1, 2, 3, 4, 5].map((row) => (
             <div key={row} className="p-3.5 grid grid-cols-12 gap-3 items-center">
               <div className="col-span-4 space-y-1">
@@ -994,7 +994,7 @@ export function AdminUserManagementPanel({
           ))}
         </div>
       ) : filteredMembers.length === 0 ? (
-        <div className="p-6 text-center rounded-lg border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+        <div className="p-6 text-center rounded-lg border border-dashed border-emerald-300/75 dark:border-emerald-800/60 text-xs text-slate-500 dark:text-slate-400">
           {t('emptyFiltered')}
         </div>
       ) : (
@@ -1004,10 +1004,16 @@ export function AdminUserManagementPanel({
           {filteredMembers.map((m) => {
             const isSelf = m.id === currentUser.id;
             const isBusy = busyId === m.id;
+            const mobileBorderClass =
+              m.status === 'suspended'
+                ? 'border-rose-200/85 dark:border-rose-900/60'
+                : m.status === 'active'
+                  ? 'border-emerald-200/85 dark:border-emerald-800/60'
+                  : 'border-amber-200/85 dark:border-amber-800/60';
             return (
               <div
                 key={`mobile-user-${m.id}`}
-                className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/75 space-y-2.5 text-xs"
+                className={`p-3.5 rounded-xl border ${mobileBorderClass} bg-white/90 dark:bg-slate-900/75 space-y-2.5 text-xs`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -1166,10 +1172,10 @@ export function AdminUserManagementPanel({
         </div>
 
         {/* Desktop Table (>= lg) */}
-        <div className="hidden lg:block overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 rounded-xl bg-white/55 dark:bg-slate-950/35">
+        <div className="hidden lg:block overflow-x-auto border border-emerald-200/80 dark:border-emerald-800/55 rounded-xl bg-white/55 dark:bg-slate-950/35">
           <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <tr className="border-b border-emerald-200/70 dark:border-emerald-800/55 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <th className="py-2.5 px-4">{t('colUser')}</th>
                 <th className="py-2.5 px-4">{t('colRole')}</th>
                 <th className="py-2.5 px-4">{t('colStatus')}</th>

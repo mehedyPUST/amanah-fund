@@ -287,7 +287,7 @@ html.dark .amanah-ambient-canvas {
 }
 
 /* Monochromatic 1-color light gradients (at least 4 harmonious hues) + MongoDB Forest Slate dark gradients */
-.amanah-card-emerald {
+@utility amanah-card-emerald {
   background-color: #f2fbf7;
   background-image: linear-gradient(145deg, rgba(220, 252, 236, 0.94) 0%, rgba(242, 253, 248, 0.98) 52%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(16, 185, 129, 0.34);
@@ -295,30 +295,51 @@ html.dark .amanah-ambient-canvas {
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     0 1px 3px rgba(15, 23, 42, 0.05),
     0 10px 26px -16px rgba(5, 150, 105, 0.18);
-}
-.amanah-card-emerald:hover {
-  border-color: rgba(5, 150, 105, 0.56);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 6px 18px -6px rgba(15, 23, 42, 0.08),
-    0 14px 30px -16px rgba(5, 150, 105, 0.24);
-}
-html.dark .amanah-card-emerald {
-  background-color: #02232d;
-  background-image: linear-gradient(145deg, rgba(0, 104, 74, 0.3) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
-  border-color: rgba(0, 237, 100, 0.3);
-  box-shadow:
-    inset 0 1px 0 rgba(0, 237, 100, 0.1),
-    0 10px 26px -14px rgba(0, 10, 15, 0.72);
-}
-html.dark .amanah-card-emerald:hover {
-  border-color: rgba(0, 237, 100, 0.52);
-  box-shadow:
-    inset 0 1px 0 rgba(0, 237, 100, 0.16),
-    0 14px 30px -14px rgba(0, 237, 100, 0.18);
+  &:hover {
+    border-color: rgba(5, 150, 105, 0.56);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 6px 18px -6px rgba(15, 23, 42, 0.08),
+      0 14px 30px -16px rgba(5, 150, 105, 0.24);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(0, 104, 74, 0.3) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(0, 237, 100, 0.3);
+    box-shadow:
+      inset 0 1px 0 rgba(0, 237, 100, 0.1),
+      0 10px 26px -14px rgba(0, 10, 15, 0.72);
+  }
+  html.dark &:hover {
+    border-color: rgba(0, 237, 100, 0.52);
+    box-shadow:
+      inset 0 1px 0 rgba(0, 237, 100, 0.16),
+      0 14px 30px -14px rgba(0, 237, 100, 0.18);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(236, 253, 245, 0.95) 0%, rgba(248, 254, 251, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(16, 185, 129, 0.32);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 2px rgba(15, 23, 42, 0.05),
+      0 4px 14px -10px rgba(15, 23, 42, 0.08);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(5, 150, 105, 0.52);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(0, 104, 74, 0.26) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(0, 237, 100, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 4px 14px -6px rgba(0, 10, 15, 0.62);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(0, 237, 100, 0.5);
+  }
 }
 
-.amanah-card-teal {
+@utility amanah-card-teal {
   background-color: #f0fdfa;
   background-image: linear-gradient(145deg, rgba(204, 251, 241, 0.9) 0%, rgba(240, 253, 250, 0.97) 54%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(13, 148, 136, 0.32);
@@ -326,30 +347,51 @@ html.dark .amanah-card-emerald:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     0 1px 3px rgba(15, 23, 42, 0.05),
     0 10px 26px -16px rgba(13, 148, 136, 0.18);
-}
-.amanah-card-teal:hover {
-  border-color: rgba(13, 148, 136, 0.56);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 6px 18px -6px rgba(15, 23, 42, 0.08),
-    0 14px 30px -16px rgba(13, 148, 136, 0.25);
-}
-html.dark .amanah-card-teal {
-  background-color: #02232d;
-  background-image: linear-gradient(145deg, rgba(13, 148, 136, 0.26) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
-  border-color: rgba(45, 212, 191, 0.3);
-  box-shadow:
-    inset 0 1px 0 rgba(45, 212, 191, 0.1),
-    0 10px 26px -14px rgba(0, 10, 15, 0.72);
-}
-html.dark .amanah-card-teal:hover {
-  border-color: rgba(45, 212, 191, 0.52);
-  box-shadow:
-    inset 0 1px 0 rgba(45, 212, 191, 0.16),
-    0 14px 30px -14px rgba(20, 184, 166, 0.2);
+  &:hover {
+    border-color: rgba(13, 148, 136, 0.56);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 6px 18px -6px rgba(15, 23, 42, 0.08),
+      0 14px 30px -16px rgba(13, 148, 136, 0.25);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(13, 148, 136, 0.26) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(45, 212, 191, 0.3);
+    box-shadow:
+      inset 0 1px 0 rgba(45, 212, 191, 0.1),
+      0 10px 26px -14px rgba(0, 10, 15, 0.72);
+  }
+  html.dark &:hover {
+    border-color: rgba(45, 212, 191, 0.52);
+    box-shadow:
+      inset 0 1px 0 rgba(45, 212, 191, 0.16),
+      0 14px 30px -14px rgba(20, 184, 166, 0.2);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(240, 253, 250, 0.95) 0%, rgba(247, 254, 253, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(13, 148, 136, 0.32);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 2px rgba(15, 23, 42, 0.05),
+      0 4px 14px -10px rgba(15, 23, 42, 0.08);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(13, 148, 136, 0.52);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(13, 148, 136, 0.22) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(45, 212, 191, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 4px 14px -6px rgba(0, 10, 15, 0.62);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(45, 212, 191, 0.5);
+  }
 }
 
-.amanah-card-amber {
+@utility amanah-card-amber {
   background-color: #fffbeb;
   background-image: linear-gradient(145deg, rgba(254, 243, 199, 0.92) 0%, rgba(255, 251, 235, 0.97) 54%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(217, 119, 6, 0.34);
@@ -357,30 +399,51 @@ html.dark .amanah-card-teal:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     0 1px 3px rgba(15, 23, 42, 0.05),
     0 10px 26px -16px rgba(217, 119, 6, 0.18);
-}
-.amanah-card-amber:hover {
-  border-color: rgba(217, 119, 6, 0.58);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 6px 18px -6px rgba(15, 23, 42, 0.08),
-    0 14px 30px -16px rgba(217, 119, 6, 0.26);
-}
-html.dark .amanah-card-amber {
-  background-color: #02232d;
-  background-image: linear-gradient(145deg, rgba(217, 119, 6, 0.24) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
-  border-color: rgba(251, 191, 36, 0.3);
-  box-shadow:
-    inset 0 1px 0 rgba(251, 191, 36, 0.1),
-    0 10px 26px -14px rgba(0, 10, 15, 0.72);
-}
-html.dark .amanah-card-amber:hover {
-  border-color: rgba(251, 191, 36, 0.52);
-  box-shadow:
-    inset 0 1px 0 rgba(251, 191, 36, 0.16),
-    0 14px 30px -14px rgba(245, 158, 11, 0.2);
+  &:hover {
+    border-color: rgba(217, 119, 6, 0.58);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 6px 18px -6px rgba(15, 23, 42, 0.08),
+      0 14px 30px -16px rgba(217, 119, 6, 0.26);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(217, 119, 6, 0.24) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(251, 191, 36, 0.3);
+    box-shadow:
+      inset 0 1px 0 rgba(251, 191, 36, 0.1),
+      0 10px 26px -14px rgba(0, 10, 15, 0.72);
+  }
+  html.dark &:hover {
+    border-color: rgba(251, 191, 36, 0.52);
+    box-shadow:
+      inset 0 1px 0 rgba(251, 191, 36, 0.16),
+      0 14px 30px -14px rgba(245, 158, 11, 0.2);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(255, 251, 235, 0.96) 0%, rgba(255, 253, 245, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(217, 119, 6, 0.34);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 2px rgba(15, 23, 42, 0.05),
+      0 4px 14px -10px rgba(15, 23, 42, 0.08);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(217, 119, 6, 0.54);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(217, 119, 6, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(251, 191, 36, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 4px 14px -6px rgba(0, 10, 15, 0.62);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(251, 191, 36, 0.5);
+  }
 }
 
-.amanah-card-sky {
+@utility amanah-card-sky {
   background-color: #f0f9ff;
   background-image: linear-gradient(145deg, rgba(219, 234, 254, 0.92) 0%, rgba(239, 246, 255, 0.97) 54%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(37, 99, 235, 0.3);
@@ -388,30 +451,51 @@ html.dark .amanah-card-amber:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     0 1px 3px rgba(15, 23, 42, 0.05),
     0 10px 26px -16px rgba(37, 99, 235, 0.16);
-}
-.amanah-card-sky:hover {
-  border-color: rgba(37, 99, 235, 0.54);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 6px 18px -6px rgba(15, 23, 42, 0.08),
-    0 14px 30px -16px rgba(37, 99, 235, 0.24);
-}
-html.dark .amanah-card-sky {
-  background-color: #02232d;
-  background-image: linear-gradient(145deg, rgba(37, 99, 235, 0.24) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
-  border-color: rgba(96, 165, 250, 0.3);
-  box-shadow:
-    inset 0 1px 0 rgba(96, 165, 250, 0.1),
-    0 10px 26px -14px rgba(0, 10, 15, 0.72);
-}
-html.dark .amanah-card-sky:hover {
-  border-color: rgba(96, 165, 250, 0.52);
-  box-shadow:
-    inset 0 1px 0 rgba(96, 165, 250, 0.16),
-    0 14px 30px -14px rgba(59, 130, 246, 0.2);
+  &:hover {
+    border-color: rgba(37, 99, 235, 0.54);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 6px 18px -6px rgba(15, 23, 42, 0.08),
+      0 14px 30px -16px rgba(37, 99, 235, 0.24);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(37, 99, 235, 0.24) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(96, 165, 250, 0.3);
+    box-shadow:
+      inset 0 1px 0 rgba(96, 165, 250, 0.1),
+      0 10px 26px -14px rgba(0, 10, 15, 0.72);
+  }
+  html.dark &:hover {
+    border-color: rgba(96, 165, 250, 0.52);
+    box-shadow:
+      inset 0 1px 0 rgba(96, 165, 250, 0.16),
+      0 14px 30px -14px rgba(59, 130, 246, 0.2);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(239, 246, 255, 0.96) 0%, rgba(248, 251, 255, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(37, 99, 235, 0.3);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 2px rgba(15, 23, 42, 0.05),
+      0 4px 14px -10px rgba(15, 23, 42, 0.08);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(37, 99, 235, 0.5);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(37, 99, 235, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(96, 165, 250, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 4px 14px -6px rgba(0, 10, 15, 0.62);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(96, 165, 250, 0.5);
+  }
 }
 
-.amanah-card-violet {
+@utility amanah-card-violet {
   background-color: #f5f3ff;
   background-image: linear-gradient(145deg, rgba(237, 233, 254, 0.92) 0%, rgba(245, 243, 255, 0.97) 54%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(124, 58, 237, 0.3);
@@ -419,30 +503,51 @@ html.dark .amanah-card-sky:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     0 1px 3px rgba(15, 23, 42, 0.05),
     0 10px 26px -16px rgba(124, 58, 237, 0.16);
-}
-.amanah-card-violet:hover {
-  border-color: rgba(124, 58, 237, 0.54);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 6px 18px -6px rgba(15, 23, 42, 0.08),
-    0 14px 30px -16px rgba(124, 58, 237, 0.24);
-}
-html.dark .amanah-card-violet {
-  background-color: #02232d;
-  background-image: linear-gradient(145deg, rgba(124, 58, 237, 0.24) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
-  border-color: rgba(167, 139, 250, 0.3);
-  box-shadow:
-    inset 0 1px 0 rgba(167, 139, 250, 0.1),
-    0 10px 26px -14px rgba(0, 10, 15, 0.72);
-}
-html.dark .amanah-card-violet:hover {
-  border-color: rgba(167, 139, 250, 0.52);
-  box-shadow:
-    inset 0 1px 0 rgba(167, 139, 250, 0.16),
-    0 14px 30px -14px rgba(139, 92, 246, 0.2);
+  &:hover {
+    border-color: rgba(124, 58, 237, 0.54);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 6px 18px -6px rgba(15, 23, 42, 0.08),
+      0 14px 30px -16px rgba(124, 58, 237, 0.24);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(124, 58, 237, 0.24) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(167, 139, 250, 0.3);
+    box-shadow:
+      inset 0 1px 0 rgba(167, 139, 250, 0.1),
+      0 10px 26px -14px rgba(0, 10, 15, 0.72);
+  }
+  html.dark &:hover {
+    border-color: rgba(167, 139, 250, 0.52);
+    box-shadow:
+      inset 0 1px 0 rgba(167, 139, 250, 0.16),
+      0 14px 30px -14px rgba(139, 92, 246, 0.2);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(245, 243, 255, 0.96) 0%, rgba(250, 249, 255, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(124, 58, 237, 0.3);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 2px rgba(15, 23, 42, 0.05),
+      0 4px 14px -10px rgba(15, 23, 42, 0.08);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(124, 58, 237, 0.5);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(124, 58, 237, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(167, 139, 250, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 4px 14px -6px rgba(0, 10, 15, 0.62);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(167, 139, 250, 0.5);
+  }
 }
 
-.amanah-card-rose {
+@utility amanah-card-rose {
   background-color: #fff1f2;
   background-image: linear-gradient(145deg, rgba(255, 228, 230, 0.92) 0%, rgba(255, 241, 242, 0.97) 54%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(225, 29, 72, 0.3);
@@ -450,148 +555,48 @@ html.dark .amanah-card-violet:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     0 1px 3px rgba(15, 23, 42, 0.05),
     0 10px 26px -16px rgba(225, 29, 72, 0.16);
-}
-.amanah-card-rose:hover {
-  border-color: rgba(225, 29, 72, 0.54);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 6px 18px -6px rgba(15, 23, 42, 0.08),
-    0 14px 30px -16px rgba(225, 29, 72, 0.24);
-}
-html.dark .amanah-card-rose {
-  background-color: #02232d;
-  background-image: linear-gradient(145deg, rgba(225, 29, 72, 0.24) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
-  border-color: rgba(251, 113, 133, 0.3);
-  box-shadow:
-    inset 0 1px 0 rgba(251, 113, 133, 0.1),
-    0 10px 26px -14px rgba(0, 10, 15, 0.72);
-}
-html.dark .amanah-card-rose:hover {
-  border-color: rgba(251, 113, 133, 0.52);
-  box-shadow:
-    inset 0 1px 0 rgba(251, 113, 133, 0.16),
-    0 14px 30px -14px rgba(244, 63, 94, 0.2);
-}
-
-/*
- * Nested surface inside Dashboard/Public shells: subtle 1-color light gradients
- * with clean hairline borders and MongoDB Forest Slate depth in dark mode.
- */
-[data-surface='app'] :is(
-  .amanah-card-emerald,
-  .amanah-card-teal,
-  .amanah-card-amber,
-  .amanah-card-sky,
-  .amanah-card-violet,
-  .amanah-card-rose
-) {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    0 1px 2px rgba(15, 23, 42, 0.05),
-    0 4px 14px -10px rgba(15, 23, 42, 0.08);
-}
-
-html.dark [data-surface='app'] :is(
-  .amanah-card-emerald,
-  .amanah-card-teal,
-  .amanah-card-amber,
-  .amanah-card-sky,
-  .amanah-card-violet,
-  .amanah-card-rose
-) {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 4px 14px -6px rgba(0, 10, 15, 0.62);
-}
-
-[data-surface='app'] .amanah-card-emerald {
-  background-image: linear-gradient(145deg, rgba(236, 253, 245, 0.95) 0%, rgba(248, 254, 251, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
-  border-color: rgba(16, 185, 129, 0.32);
-}
-[data-surface='app'] .amanah-card-emerald:hover {
-  border-color: rgba(5, 150, 105, 0.52);
-}
-html.dark [data-surface='app'] .amanah-card-emerald {
-  background-image: linear-gradient(145deg, rgba(0, 104, 74, 0.26) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
-  border-color: rgba(0, 237, 100, 0.28);
-}
-html.dark [data-surface='app'] .amanah-card-emerald:hover {
-  border-color: rgba(0, 237, 100, 0.5);
-}
-
-[data-surface='app'] .amanah-card-teal {
-  background-image: linear-gradient(145deg, rgba(240, 253, 250, 0.95) 0%, rgba(247, 254, 253, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
-  border-color: rgba(13, 148, 136, 0.32);
-}
-[data-surface='app'] .amanah-card-teal:hover {
-  border-color: rgba(13, 148, 136, 0.52);
-}
-html.dark [data-surface='app'] .amanah-card-teal {
-  background-image: linear-gradient(145deg, rgba(13, 148, 136, 0.22) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
-  border-color: rgba(45, 212, 191, 0.28);
-}
-html.dark [data-surface='app'] .amanah-card-teal:hover {
-  border-color: rgba(45, 212, 191, 0.5);
-}
-
-[data-surface='app'] .amanah-card-amber {
-  background-image: linear-gradient(145deg, rgba(255, 251, 235, 0.96) 0%, rgba(255, 253, 245, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
-  border-color: rgba(217, 119, 6, 0.34);
-}
-[data-surface='app'] .amanah-card-amber:hover {
-  border-color: rgba(217, 119, 6, 0.54);
-}
-html.dark [data-surface='app'] .amanah-card-amber {
-  background-image: linear-gradient(145deg, rgba(217, 119, 6, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
-  border-color: rgba(251, 191, 36, 0.28);
-}
-html.dark [data-surface='app'] .amanah-card-amber:hover {
-  border-color: rgba(251, 191, 36, 0.5);
-}
-
-[data-surface='app'] .amanah-card-sky {
-  background-image: linear-gradient(145deg, rgba(239, 246, 255, 0.96) 0%, rgba(248, 251, 255, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
-  border-color: rgba(37, 99, 235, 0.3);
-}
-[data-surface='app'] .amanah-card-sky:hover {
-  border-color: rgba(37, 99, 235, 0.5);
-}
-html.dark [data-surface='app'] .amanah-card-sky {
-  background-image: linear-gradient(145deg, rgba(37, 99, 235, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
-  border-color: rgba(96, 165, 250, 0.28);
-}
-html.dark [data-surface='app'] .amanah-card-sky:hover {
-  border-color: rgba(96, 165, 250, 0.5);
-}
-
-[data-surface='app'] .amanah-card-violet {
-  background-image: linear-gradient(145deg, rgba(245, 243, 255, 0.96) 0%, rgba(250, 249, 255, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
-  border-color: rgba(124, 58, 237, 0.3);
-}
-[data-surface='app'] .amanah-card-violet:hover {
-  border-color: rgba(124, 58, 237, 0.5);
-}
-html.dark [data-surface='app'] .amanah-card-violet {
-  background-image: linear-gradient(145deg, rgba(124, 58, 237, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
-  border-color: rgba(167, 139, 250, 0.28);
-}
-html.dark [data-surface='app'] .amanah-card-violet:hover {
-  border-color: rgba(167, 139, 250, 0.5);
-}
-
-[data-surface='app'] .amanah-card-rose {
-  background-image: linear-gradient(145deg, rgba(255, 241, 242, 0.96) 0%, rgba(255, 248, 249, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
-  border-color: rgba(225, 29, 72, 0.3);
-}
-[data-surface='app'] .amanah-card-rose:hover {
-  border-color: rgba(225, 29, 72, 0.5);
-}
-html.dark [data-surface='app'] .amanah-card-rose {
-  background-image: linear-gradient(145deg, rgba(225, 29, 72, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
-  border-color: rgba(251, 113, 133, 0.28);
-}
-html.dark [data-surface='app'] .amanah-card-rose:hover {
-  border-color: rgba(251, 113, 133, 0.5);
+  &:hover {
+    border-color: rgba(225, 29, 72, 0.54);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 6px 18px -6px rgba(15, 23, 42, 0.08),
+      0 14px 30px -16px rgba(225, 29, 72, 0.24);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(225, 29, 72, 0.24) 0%, rgba(2, 35, 45, 0.97) 56%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(251, 113, 133, 0.3);
+    box-shadow:
+      inset 0 1px 0 rgba(251, 113, 133, 0.1),
+      0 10px 26px -14px rgba(0, 10, 15, 0.72);
+  }
+  html.dark &:hover {
+    border-color: rgba(251, 113, 133, 0.52);
+    box-shadow:
+      inset 0 1px 0 rgba(251, 113, 133, 0.16),
+      0 14px 30px -14px rgba(244, 63, 94, 0.2);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(255, 241, 242, 0.96) 0%, rgba(255, 248, 249, 0.98) 56%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(225, 29, 72, 0.3);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 2px rgba(15, 23, 42, 0.05),
+      0 4px 14px -10px rgba(15, 23, 42, 0.08);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(225, 29, 72, 0.5);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(225, 29, 72, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(251, 113, 133, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 4px 14px -6px rgba(0, 10, 15, 0.62);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(251, 113, 133, 0.5);
+  }
 }
 
 /* Tighter section spacing & unified radius on small screens inside app surfaces */
