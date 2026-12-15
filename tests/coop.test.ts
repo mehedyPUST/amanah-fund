@@ -122,6 +122,7 @@ import { BANK_PROVIDERS } from '../src/utils/format.ts';
 import { sortFaqItems } from '../src/utils/faqDefaults.ts';
 import {
   areBdAddressesEqual,
+  extractBdDistrict,
   hydrateStructuredBdAddress,
 } from '../src/utils/bdLocations.ts';
 import {
@@ -2931,6 +2932,34 @@ describe('Applicant NID & Nominee Identity Document (2 MB) KYC validation', () =
       { requireIdentityDocs: true }
     );
     expect(unsafeDocUrl.ok).toBe(false);
+  });
+
+  it('extracts Bangladesh district names for member directory without exposing full street addresses', () => {
+    expect(
+      extractBdDistrict(
+        {
+          careOf: 'Karim',
+          villageRoadHouse: 'House 14, Road 5',
+          division: 'Rajshahi',
+          district: 'Bogura',
+          upazila: 'Bogura Sadar',
+          postOffice: 'Bogura',
+          postCode: '5800',
+        },
+        'House 14, Road 5, Bogura'
+      )
+    ).toBe('Bogura');
+
+    expect(
+      extractBdDistrict(
+        undefined,
+        'C/O: Karim, House 14, Road 5, P.O: Jigatola (1209), P.S/Upazila: Dhanmondi, Dist: Dhaka, Div: Dhaka'
+      )
+    ).toBe('Dhaka');
+
+    expect(extractBdDistrict(undefined, 'Road 9, Nasirabad, Chittagong')).toBe('Chattogram');
+    expect(extractBdDistrict(undefined, 'Sector 7, Uttara, Dhaka')).toBe('Dhaka');
+    expect(extractBdDistrict(undefined, 'House 12, Flat 4B')).toBeUndefined();
   });
 });
 

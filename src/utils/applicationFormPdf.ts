@@ -98,6 +98,8 @@ interface PdfDensityProfile {
   declLineH: number;
   declMetaSize: number;
   declMetaLineH: number;
+  declExtraPad: number;
+  innerGapExtra: number;
   qrColW: number;
   qrBoxSize: number;
   sigBoxH: number;
@@ -157,6 +159,8 @@ const PDF_DENSITY_PROFILES: PdfDensityProfile[] = [
     declLineH: 8.9,
     declMetaSize: 6.2,
     declMetaLineH: 7.6,
+    declExtraPad: 0,
+    innerGapExtra: 0,
     qrColW: 70,
     qrBoxSize: 45,
     sigBoxH: 62,
@@ -214,6 +218,8 @@ const PDF_DENSITY_PROFILES: PdfDensityProfile[] = [
     declLineH: 8.2,
     declMetaSize: 6.0,
     declMetaLineH: 7.2,
+    declExtraPad: 0,
+    innerGapExtra: 0,
     qrColW: 64,
     qrBoxSize: 41,
     sigBoxH: 55,
@@ -271,6 +277,8 @@ const PDF_DENSITY_PROFILES: PdfDensityProfile[] = [
     declLineH: 7.6,
     declMetaSize: 5.8,
     declMetaLineH: 6.8,
+    declExtraPad: 0,
+    innerGapExtra: 0,
     qrColW: 58,
     qrBoxSize: 37,
     sigBoxH: 50,
@@ -483,6 +491,7 @@ interface KeyValuePair {
   weight?: number;
   singleLineShrink?: boolean;
   linkUrl?: string;
+  allowBlank?: boolean;
 }
 
 function renderMainAgreementSection(
@@ -659,12 +668,13 @@ function renderMainAgreementSection(
       doc.setFont(fontName, 'bold');
       doc.setFontSize(chosenSize);
 
-      if (p.singleLineShrink && (p.value || '—').length > 0) {
+      const displayText = p.allowBlank ? p.value || '' : p.value || '—';
+      if (p.singleLineShrink && displayText.length > 0) {
         let testSize = profile.kvFontSize;
         const minShrink = Math.max(5.5, profile.kvFontSize - 1.5);
         while (testSize >= minShrink) {
           doc.setFontSize(testSize);
-          const candidate = doc.splitTextToSize(p.value || '—', maxTextW) as string[];
+          const candidate = doc.splitTextToSize(displayText, maxTextW) as string[];
           if (candidate.length <= 1) {
             chosenSize = testSize;
             break;
@@ -673,18 +683,20 @@ function renderMainAgreementSection(
         }
         // If even at minShrink it wraps, keep readable size (~0.5pt below base)
         doc.setFontSize(chosenSize);
-        if ((doc.splitTextToSize(p.value || '—', maxTextW) as string[]).length > 1) {
+        if ((doc.splitTextToSize(displayText, maxTextW) as string[]).length > 1) {
           chosenSize = Math.max(6.0, profile.kvFontSize - 0.5);
           doc.setFontSize(chosenSize);
         }
       }
 
-      const lines = doc.splitTextToSize(p.value || '—', maxTextW) as string[];
+      const lines = displayText
+        ? (doc.splitTextToSize(displayText, maxTextW) as string[])
+        : ([] as string[]);
       const effectiveLineH =
         chosenSize < profile.kvFontSize
           ? profile.kvLineH * (chosenSize / profile.kvFontSize)
           : profile.kvLineH;
-      const textH = lines.length * effectiveLineH;
+      const textH = Math.max(1, lines.length) * effectiveLineH;
       const bnH = p.banglaImg ? profile.kvBnReserveH : 0;
       maxContentH = Math.max(maxContentH, textH + bnH);
 
@@ -721,10 +733,12 @@ function renderMainAgreementSection(
         doc.setTextColor(100, 116, 139);
         doc.text(p.label.toUpperCase(), cx + 5, rowY + profile.kvTopOffset);
 
-        doc.setFont(p.mono ? 'courier' : 'helvetica', 'bold');
-        doc.setFontSize(layout.fontSize);
-        doc.setTextColor(15, 23, 42);
-        doc.text(layout.lines, cx + 5, rowY + profile.kvValueStartOffset);
+        if (layout.lines.length > 0) {
+          doc.setFont(p.mono ? 'courier' : 'helvetica', 'bold');
+          doc.setFontSize(layout.fontSize);
+          doc.setTextColor(15, 23, 42);
+          doc.text(layout.lines, cx + 5, rowY + profile.kvValueStartOffset);
+        }
 
         if (p.banglaImg) {
           const bnY =
@@ -969,43 +983,46 @@ function renderMainAgreementSection(
   }
 
   // =========================================================================
-  // OPTIONAL SECTION: Social Media Profiles (if provided)
+  // OPTIONAL SECTION: Social Media Profiles (always shown; blanked if unfilled)
   // =========================================================================
   const social = reg.socialMedia;
-  const hasSocial = Boolean(social?.whatsapp || social?.facebook || social?.linkedin);
-  if (hasSocial) {
-    const socialPairs: KeyValuePair[] = [
-      {
-        label: 'WhatsApp',
-        value: social?.whatsapp || '—',
-        mono: Boolean(social?.whatsapp),
-        weight: 0.22,
-        singleLineShrink: true,
-      },
-      {
-        label: 'Facebook Profile',
-        value: social?.facebook || '—',
-        weight: 0.39,
-        singleLineShrink: true,
-        linkUrl: social?.facebook,
-      },
-      {
-        label: 'LinkedIn Profile',
-        value: social?.linkedin || '—',
-        weight: 0.39,
-        singleLineShrink: true,
-        linkUrl: social?.linkedin,
-      },
-    ];
-    const socialBlockH =
-      profile.sectionBarStep + measureKeyValueRow(contentWidth, socialPairs).rowH;
-    ensureSpace(socialBlockH);
-    drawSectionBar(`0${nextSectionNumber}`, 'SOCIAL MEDIA PROFILES (OPTIONAL)');
-    nextSectionNumber += 1;
+  const whatsappVal = social?.whatsapp?.trim() || '';
+  const facebookVal = social?.facebook?.trim() || '';
+  const linkedinVal = social?.linkedin?.trim() || '';
+  const socialPairs: KeyValuePair[] = [
+    {
+      label: 'WhatsApp',
+      value: whatsappVal,
+      mono: Boolean(whatsappVal),
+      weight: 0.22,
+      singleLineShrink: true,
+      allowBlank: true,
+    },
+    {
+      label: 'Facebook Profile',
+      value: facebookVal,
+      weight: 0.39,
+      singleLineShrink: true,
+      linkUrl: facebookVal || undefined,
+      allowBlank: true,
+    },
+    {
+      label: 'LinkedIn Profile',
+      value: linkedinVal,
+      weight: 0.39,
+      singleLineShrink: true,
+      linkUrl: linkedinVal || undefined,
+      allowBlank: true,
+    },
+  ];
+  const socialBlockH =
+    profile.sectionBarStep + measureKeyValueRow(contentWidth, socialPairs).rowH;
+  ensureSpace(socialBlockH);
+  drawSectionBar(`0${nextSectionNumber}`, 'SOCIAL MEDIA PROFILES (OPTIONAL)');
+  nextSectionNumber += 1;
 
-    y = drawKeyValueRow(margin, contentWidth, socialPairs, y);
-    y += profile.sectionGap;
-  }
+  y = drawKeyValueRow(margin, contentWidth, socialPairs, y);
+  y += profile.sectionGap;
 
   // =========================================================================
   // RESIDENTIAL ADDRESSES
@@ -1102,7 +1119,10 @@ function renderMainAgreementSection(
         doc.line(cardX + 5, ry, cardX + addrColW - 5, ry);
       }
 
-      const textBaseline = ry + Math.min(8.8, profile.addrRowMinH * 0.72);
+      const textBaseline =
+        ry +
+        (lineH - (valLines.length - 1) * profile.addrLineH) / 2 +
+        profile.addrFontSize * 0.34;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(profile.addrLabelSize);
       doc.setTextColor(100, 116, 139);
@@ -1359,7 +1379,8 @@ function renderMainAgreementSection(
     metaLines = doc.splitTextToSize(agreementMetaLine, declTextW) as string[];
   }
 
-  const declTopPad = profile.name === 'ultra' ? 9 : 10;
+  const declHalfExtra = profile.declExtraPad / 2;
+  const declTopPad = (profile.name === 'ultra' ? 9 : 10) + declHalfExtra;
   const declBodyBottomY = declTopPad + (declLines.length - 1) * profile.declLineH;
   const declTextH = agreementMetaLine
     ? declBodyBottomY +
@@ -1367,11 +1388,12 @@ function renderMainAgreementSection(
       profile.declMetaLineH +
       1 +
       (metaLines.length - 1) * profile.declMetaLineH +
-      5.5
-    : declBodyBottomY + 6.5;
-  const minQrDeclH = hasQr ? profile.qrBoxSize + 15 : 0;
+      5.5 +
+      declHalfExtra
+    : declBodyBottomY + 6.5 + declHalfExtra;
+  const minQrDeclH = (hasQr ? profile.qrBoxSize + 15 : 0) + profile.declExtraPad;
   const declH = Math.max(declTextH, minQrDeclH);
-  const innerGap = profile.name === 'ultra' ? 3.5 : 4.5;
+  const innerGap = (profile.name === 'ultra' ? 3.5 : 4.5) + profile.innerGapExtra;
   const sigBoxH = profile.sigBoxH;
   const totalAgreementBlockH =
     profile.sectionBarStep + checklistRowH + innerGap + declH + innerGap + sigBoxH;
@@ -1500,9 +1522,9 @@ function renderMainAgreementSection(
     doc.setLineWidth(0.6);
     doc.roundedRect(rightSigX, y, sigBoxW, sigBoxH, 3.5, 3.5, 'FD');
 
-    const officeTitleY = y + (profile.name === 'ultra' ? 8.5 : 10);
-    const officeRow1Y = y + (sigLineY - y) * 0.52;
-    const officeRow2Y = y + (sigLineY - y) * 0.78;
+    const officeTitleY = y + (profile.name === 'ultra' ? 9 : 11);
+    const officeRow1Y = y + (sigLineY - y) * 0.50;
+    const officeRow2Y = y + (sigLineY - y) * 0.76;
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(profile.name === 'ultra' ? 6.1 : 6.6);
@@ -1549,15 +1571,76 @@ function renderMainAgreementSection(
  * Agreement & Signatures, including optional Bank Info and Social Media)
  * fits cleanly onto Page 1 before any optional Identity Document Appendix page.
  */
-export async function buildMembershipApplicationPdfDocument(
-  input: ApplicationFormPdfInput,
-  overrides?: ApplicationFormPdfRenderOverrides
-): Promise<{
+export interface ApplicationFormPdfBuildResult {
   doc: jsPDF;
   density: PdfDensityName;
   mainAgreementPages: number;
   totalPages: number;
-}> {
+  page1FinalY: number;
+}
+
+function scaleProfileVerticalSpacing(base: PdfDensityProfile, factor: number): PdfDensityProfile {
+  if (factor <= 0) return base;
+  const t = Math.min(1, Math.max(0, factor));
+  return {
+    ...base,
+    sectionGap: base.sectionGap + 10.5 * t,
+    sectionBarH: base.sectionBarH + 2.8 * t,
+    sectionBarStep: base.sectionBarStep + 4.2 * t,
+    headerDividerBeforeGap: base.headerDividerBeforeGap + 4.5 * t,
+    headerDividerAfterGap: base.headerDividerAfterGap + 4.5 * t,
+    kvMinRowH: base.kvMinRowH + 5.0 * t,
+    kvTopOffset: base.kvTopOffset + 1.0 * t,
+    kvValueStartOffset: base.kvValueStartOffset + 1.8 * t,
+    kvBottomPad: base.kvBottomPad + 2.4 * t,
+    addrTitleH: base.addrTitleH + 2.5 * t,
+    addrRowMinH: base.addrRowMinH + 4.0 * t,
+    addrRowPad: base.addrRowPad + 2.6 * t,
+    nomTopPad: base.nomTopPad + 3.0 * t,
+    nomRowPad: base.nomRowPad + 2.8 * t,
+    nomMinCardH: base.nomMinCardH + 18.0 * t,
+    declExtraPad: base.declExtraPad + 18.0 * t,
+    innerGapExtra: base.innerGapExtra + 5.5 * t,
+    sigBoxH: base.sigBoxH + 24.0 * t,
+  };
+}
+
+function expandProfileToFillPage(
+  measureDoc: jsPDF,
+  baseProfile: PdfDensityProfile,
+  input: ApplicationFormPdfInput,
+  assets: LoadedPdfAssets
+): PdfDensityProfile {
+  const pageHeight = measureDoc.internal.pageSize.getHeight();
+  const targetBottomY = pageHeight - 28; // clean 9pt margin above footer divider at pageHeight - 19
+  const initialProbe = renderMainAgreementSection(measureDoc, baseProfile, input, assets, true);
+  if (initialProbe.mainAgreementPages !== 1 || initialProbe.finalY >= targetBottomY - 6) {
+    return baseProfile;
+  }
+
+  let lo = 0;
+  let hi = 1;
+  let bestProfile = baseProfile;
+
+  for (let i = 0; i < 9; i += 1) {
+    const mid = (lo + hi) / 2;
+    const candidate = scaleProfileVerticalSpacing(baseProfile, mid);
+    const probe = renderMainAgreementSection(measureDoc, candidate, input, assets, true);
+    if (probe.mainAgreementPages === 1 && probe.finalY <= targetBottomY) {
+      bestProfile = candidate;
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+
+  return bestProfile;
+}
+
+export async function buildMembershipApplicationPdfDocument(
+  input: ApplicationFormPdfInput,
+  overrides?: ApplicationFormPdfRenderOverrides
+): Promise<ApplicationFormPdfBuildResult> {
   const {
     applicantName,
     memberCode,
@@ -1651,20 +1734,22 @@ export async function buildMembershipApplicationPdfDocument(
     nomineeNameBnImgs,
   };
 
-  // Pick the most comfortable density profile that fits the full Main Agreement on Page 1
+  // Pick the most comfortable density profile that fits the full Main Agreement on Page 1,
+  // then distribute any vertical slack evenly so Page 1 utilizes the full A4 canvas cleanly.
   const measureDoc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-  let chosenProfile = PDF_DENSITY_PROFILES[PDF_DENSITY_PROFILES.length - 1];
+  let baseProfile = PDF_DENSITY_PROFILES[PDF_DENSITY_PROFILES.length - 1];
   for (const candidate of PDF_DENSITY_PROFILES) {
     const probe = renderMainAgreementSection(measureDoc, candidate, input, assets, true);
     if (probe.mainAgreementPages === 1) {
-      chosenProfile = candidate;
+      baseProfile = candidate;
       break;
     }
   }
+  const chosenProfile = expandProfileToFillPage(measureDoc, baseProfile, input, assets);
 
   // Live render on the final A4 jsPDF instance
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-  const { mainAgreementPages } = renderMainAgreementSection(
+  const { mainAgreementPages, finalY: page1FinalY } = renderMainAgreementSection(
     doc,
     chosenProfile,
     input,
@@ -1963,6 +2048,7 @@ export async function buildMembershipApplicationPdfDocument(
     density: chosenProfile.name,
     mainAgreementPages,
     totalPages,
+    page1FinalY,
   };
 }
 

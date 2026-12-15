@@ -88,6 +88,7 @@ function PaperCell({
   subValue,
   mono = false,
   changed = false,
+  allowBlank = false,
   className = '',
 }: {
   label: string;
@@ -95,6 +96,7 @@ function PaperCell({
   subValue?: string;
   mono?: boolean;
   changed?: boolean;
+  allowBlank?: boolean;
   className?: string;
 }) {
   return (
@@ -118,7 +120,7 @@ function PaperCell({
           mono ? 'font-mono' : ''
         }`}
       >
-        {value || '—'}
+        {allowBlank ? value || '\u00A0' : value || '—'}
       </div>
       {subValue ? (
         <div className="mt-0.5 text-xs font-medium text-slate-700 break-words">
@@ -172,7 +174,6 @@ export function MemberAgreementPaperPreview({
       nominees.some((n) => Boolean(n.identityFrontUrl || n.identityBackUrl))
   );
   const social = reg.socialMedia;
-  const hasSocial = Boolean(social?.whatsapp || social?.facebook || social?.linkedin);
   const bank = reg.primaryBankInfo;
   const hasBankInfo = Boolean(
     bank?.bankName || bank?.branchName || bank?.accountName || bank?.accountNo
@@ -192,7 +193,7 @@ export function MemberAgreementPaperPreview({
 
   let sectionNum = 2;
   const bankSecNum = hasBankInfo ? `0${sectionNum++}` : null;
-  const socialSecNum = hasSocial ? `0${sectionNum++}` : null;
+  const socialSecNum = `0${sectionNum++}`;
   const addressSecNum = `0${sectionNum++}`;
   const nomineeSecNum = `0${sectionNum++}`;
   const agreementSecNum = `0${sectionNum}`;
@@ -475,29 +476,30 @@ export function MemberAgreementPaperPreview({
         )}
 
         {/* OPTIONAL SECTION: Social Media Profiles */}
-        {hasSocial && socialSecNum && (
-          <div className="space-y-2.5">
-            <SectionBar num={socialSecNum} title="SOCIAL MEDIA PROFILES (OPTIONAL)" />
-            <div className="rounded-lg overflow-hidden border border-slate-200 grid grid-cols-1 sm:grid-cols-3">
-              <PaperCell
-                label="WhatsApp"
-                value={social?.whatsapp || '—'}
-                mono={Boolean(social?.whatsapp)}
-                changed={isChanged('socialMedia')}
-              />
-              <PaperCell
-                label="Facebook Profile"
-                value={social?.facebook || '—'}
-                changed={isChanged('socialMedia')}
-              />
-              <PaperCell
-                label="LinkedIn Profile"
-                value={social?.linkedin || '—'}
-                changed={isChanged('socialMedia')}
-              />
-            </div>
+        <div className="space-y-2.5">
+          <SectionBar num={socialSecNum} title="SOCIAL MEDIA PROFILES (OPTIONAL)" />
+          <div className="rounded-lg overflow-hidden border border-slate-200 grid grid-cols-1 sm:grid-cols-3">
+            <PaperCell
+              label="WhatsApp"
+              value={social?.whatsapp?.trim() || ''}
+              mono={Boolean(social?.whatsapp?.trim())}
+              changed={isChanged('socialMedia')}
+              allowBlank
+            />
+            <PaperCell
+              label="Facebook Profile"
+              value={social?.facebook?.trim() || ''}
+              changed={isChanged('socialMedia')}
+              allowBlank
+            />
+            <PaperCell
+              label="LinkedIn Profile"
+              value={social?.linkedin?.trim() || ''}
+              changed={isChanged('socialMedia')}
+              allowBlank
+            />
           </div>
-        )}
+        </div>
 
         {/* RESIDENTIAL ADDRESSES */}
         <div className="space-y-2.5">

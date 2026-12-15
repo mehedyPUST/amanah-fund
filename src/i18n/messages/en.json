@@ -4514,8 +4514,17 @@
     "colMembershipDuration": "Membership Duration",
     "colTotalContributed": "Total Contributed",
     "colProfile": "Profile",
+    "colKyc": "KYC",
     "sinceDate": "Since {date}",
-    "viewProfile": "View Profile"
+    "viewProfile": "View Profile",
+    "viewKyc": "View KYC",
+    "kycPreviewTitle": "Member KYC & Digital Agreement — {name}",
+    "kycPreviewDesc": "Verified membership application dossier, identity documents, nominee record, and digital agreement preview.",
+    "downloadKycPdf": "Download KYC PDF",
+    "a4FormatFooter": "Official A4 KYC Preview",
+    "kycUnavailableTitle": "KYC Record Unavailable",
+    "kycUnavailableDesc": "This member account does not have an attached KYC registration dossier yet.",
+    "kycLoadFailed": "Failed to load member KYC dossier."
   },
   "Community": {
     "links": {

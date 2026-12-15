@@ -257,10 +257,22 @@ export interface ActiveMemberDirectoryItem {
   mobile: string;
   occupation?: string;
   companyOrganization?: string;
+  presentDistrict?: string;
   presentAddress?: string;
   totalContributed: number;
   approvedContributionsCount: number;
   monthlyTarget: number;
+}
+
+export interface MemberKycDossier {
+  memberId: string;
+  applicantName: string;
+  email: string;
+  memberCode: string;
+  status: UserStatus;
+  submittedAt: string;
+  fundName?: string;
+  registrationDetails: UserRegistrationDetails | null;
 }
 
 export type EmailTemplateKey =

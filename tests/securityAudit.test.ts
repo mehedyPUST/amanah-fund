@@ -696,4 +696,90 @@ describe('Security Hardening Regression Suite', () => {
       mockState.emailNotifications.some((n) => n.type === 'cooperative_notice' && n.recipientUserId === member.id)
     ).toBe(true);
   });
+
+  it('exposes presentDistrict instead of full presentAddress on /api/members/active and serves /api/members/:id/kyc to authenticated active members', async () => {
+    const admin = mockState.users[0];
+    const member = mockState.users[1];
+    member.encryptedRegistrationDetails = encryptSensitiveObject({
+      dateOfBirth: '1991-04-12',
+      referenceMemberName: admin.name,
+      mobile: '01755554444',
+      occupation: 'Engineer',
+      companyOrganization: 'Amanah Tech',
+      nid: '1991123456789',
+      presentAddress: 'House 22, Road 7, Dhanmondi, P.S/Upazila: Dhanmondi, Dist: Dhaka, Div: Dhaka',
+      presentAddressDetails: {
+        careOf: 'Rahim',
+        villageRoadHouse: 'House 22, Road 7',
+        division: 'Dhaka',
+        district: 'Dhaka',
+        upazila: 'Dhanmondi',
+        postOffice: 'Jigatola',
+        postCode: '1209',
+      },
+      permanentAddress: 'Village Southpara, P.S/Upazila: Savar, Dist: Dhaka, Div: Dhaka',
+    });
+
+    const pendingUser = {
+      ...member,
+      id: 'pending-1',
+      email: 'pending@amanah.test',
+      memberCode: 'AC-PENDING',
+      status: 'pending_approval' as const,
+      role: 'member' as const,
+      roles: ['member' as const],
+    };
+    mockState.users.push(pendingUser);
+
+    const memberToken = signAuthToken(member, 'member');
+    const adminToken = signAuthToken(admin, 'admin');
+
+    const unauthActiveRes = await fetch(`${baseUrl}/api/members/active`);
+    expect(unauthActiveRes.status).toBe(401);
+
+    const activeRes = await fetch(`${baseUrl}/api/members/active`, {
+      headers: { 'x-amanah-session': memberToken },
+    });
+    expect(activeRes.status).toBe(200);
+    const activeBody = (await activeRes.json()) as {
+      members: Array<{
+        id: string;
+        presentDistrict?: string;
+        presentAddress?: string;
+      }>;
+    };
+    const listedMember = activeBody.members.find((m) => m.id === member.id);
+    expect(listedMember).toBeDefined();
+    expect(listedMember?.presentDistrict).toBe('Dhaka');
+    expect(listedMember?.presentAddress).toBeUndefined();
+
+    const unauthKycRes = await fetch(`${baseUrl}/api/members/${member.id}/kyc`);
+    expect(unauthKycRes.status).toBe(401);
+
+    const kycRes = await fetch(`${baseUrl}/api/members/${member.id}/kyc`, {
+      headers: { 'x-amanah-session': memberToken },
+    });
+    expect(kycRes.status).toBe(200);
+    const kycBody = (await kycRes.json()) as {
+      kyc: {
+        memberId: string;
+        applicantName: string;
+        fundName?: string;
+        registrationDetails: { nid?: string; presentAddress?: string } | null;
+      };
+    };
+    expect(kycBody.kyc.memberId).toBe(member.id);
+    expect(kycBody.kyc.fundName).toBe('Amanah Cooperative');
+    expect(kycBody.kyc.registrationDetails?.nid).toBe('1991123456789');
+
+    const memberViewingPendingRes = await fetch(`${baseUrl}/api/members/${pendingUser.id}/kyc`, {
+      headers: { 'x-amanah-session': memberToken },
+    });
+    expect(memberViewingPendingRes.status).toBe(404);
+
+    const adminViewingPendingRes = await fetch(`${baseUrl}/api/members/${pendingUser.id}/kyc`, {
+      headers: { 'x-amanah-session': adminToken },
+    });
+    expect(adminViewingPendingRes.status).toBe(200);
+  });
 });

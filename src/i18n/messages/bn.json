@@ -4514,8 +4514,17 @@
     "colMembershipDuration": "সদস্যপদ সময়কাল",
     "colTotalContributed": "মোট জমা",
     "colProfile": "প্রোফাইল",
+    "colKyc": "কেওয়াইসি (KYC)",
     "sinceDate": "যোগদান {date}",
-    "viewProfile": "প্রোফাইল দেখুন"
+    "viewProfile": "প্রোফাইল দেখুন",
+    "viewKyc": "কেওয়াইসি দেখুন",
+    "kycPreviewTitle": "সদস্য কেওয়াইসি ও ডিজিটাল চুক্তিপত্র — {name}",
+    "kycPreviewDesc": "যাচাইকৃত সদস্যপদ আবেদন নথি, পরিচয়পত্র, নমিনি তথ্য ও ডিজিটাল চুক্তিপত্রের পূর্বরূপ।",
+    "downloadKycPdf": "কেওয়াইসি PDF ডাউনলোড",
+    "a4FormatFooter": "অফিসিয়াল A4 কেওয়াইসি পূর্বরূপ",
+    "kycUnavailableTitle": "কেওয়াইসি নথি পাওয়া যায়নি",
+    "kycUnavailableDesc": "এই সদস্য অ্যাকাউন্টে এখনও কেওয়াইসি নিবন্ধন নথি সংযুক্ত করা হয়নি।",
+    "kycLoadFailed": "সদস্যের কেওয়াইসি নথি লোড করা যায়নি।"
   },
   "Community": {
     "links": {

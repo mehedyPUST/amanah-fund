@@ -959,3 +959,60 @@ export function areBdAddressesEqual(
     a.postCode.trim() === b.postCode.trim()
   );
 }
+
+const BD_DISTRICT_ALIAS_MATCHERS: Array<{ pattern: RegExp; canonical: string }> = (() => {
+  const entries: Array<{ token: string; canonical: string }> = [];
+  for (const div of BD_DIVISIONS) {
+    for (const dist of div.districts) {
+      entries.push({ token: dist.name, canonical: dist.name });
+    }
+  }
+  const aliases: Array<[string, string]> = [
+    ['Chittagong', 'Chattogram'],
+    ['Comilla', 'Cumilla'],
+    ['Jessore', 'Jashore'],
+    ['Bogra', 'Bogura'],
+    ['Barisal', 'Barishal'],
+    ['Coxs Bazar', "Cox's Bazar"],
+    ['Chapai Nawabganj', 'Chapainawabganj'],
+    ['Brahman Baria', 'Brahmanbaria'],
+    ['Jhalokathi', 'Jhalokati'],
+    ['Moulvibazar', 'Moulvibazar'],
+    ['Maulvibazar', 'Moulvibazar'],
+  ];
+  for (const [token, canonical] of aliases) {
+    entries.push({ token, canonical });
+  }
+  entries.sort((a, b) => b.token.length - a.token.length);
+  return entries.map(({ token, canonical }) => {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return {
+      pattern: new RegExp(`(?:^|[\\s,;/()\\-])${escaped}(?:$|[\\s,;/()\\-])`, 'i'),
+      canonical,
+    };
+  });
+})();
+
+export function extractBdDistrict(
+  addressDetails?: StructuredBdAddress | null,
+  fallbackText?: string
+): string | undefined {
+  const direct = String(addressDetails?.district || '').trim();
+  if (direct) return direct;
+
+  const hydrated = hydrateStructuredBdAddress(addressDetails, fallbackText);
+  if (hydrated.district.trim()) {
+    return hydrated.district.trim();
+  }
+
+  const raw = String(fallbackText || '').trim();
+  if (!raw) return undefined;
+
+  for (const entry of BD_DISTRICT_ALIAS_MATCHERS) {
+    if (entry.pattern.test(raw)) {
+      return entry.canonical;
+    }
+  }
+
+  return undefined;
+}

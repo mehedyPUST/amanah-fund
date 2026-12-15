@@ -1036,6 +1036,10 @@ export const api = {
     apiRequest<{ profile: MemberPublicProfile }>(
       `/api/members/${encodeURIComponent(memberId)}/profile`
     ),
+  getMemberKyc: (memberId: string) =>
+    apiRequest<{ kyc: import('../types/coop.ts').MemberKycDossier }>(
+      `/api/members/${encodeURIComponent(memberId)}/kyc`
+    ),
   getCommittees: () =>
     apiRequest<{ committees: CommitteesOverviewPayload }>('/api/committees'),
   createCommitteeTerm: (payload: {

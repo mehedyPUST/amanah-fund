@@ -51,7 +51,7 @@ import type {
   UserRole,
   UserStatus,
 } from '../types/coop.ts';
-import { formatBdAddress } from '../utils/bdLocations.ts';
+import { extractBdDistrict, formatBdAddress } from '../utils/bdLocations.ts';
 import {
   applyMonthlyContributionRateChange,
   computeContributionRateReviewStatus,
@@ -7403,7 +7403,10 @@ apiRouter.get('/members/active', requireAuth, async (_req: AuthenticatedRequest,
         mobile: m.registrationDetails?.mobile || m.phoneMasked || 'Not provided',
         occupation: m.registrationDetails?.occupation || undefined,
         companyOrganization: m.registrationDetails?.companyOrganization || undefined,
-        presentAddress: m.registrationDetails?.presentAddress || undefined,
+        presentDistrict: extractBdDistrict(
+          m.registrationDetails?.presentAddressDetails,
+          m.registrationDetails?.presentAddress
+        ),
         totalContributed: m.totalContributed,
         approvedContributionsCount: m.approvedContributionsCount,
         monthlyTarget: resolveMonthlyContributionTarget(state.fundConfig),
@@ -7436,6 +7439,50 @@ apiRouter.get('/members/:id/profile', requireAuth, async (req: AuthenticatedRequ
   } catch (err) {
     console.error('Member public profile error:', err);
     res.status(500).json({ error: 'Failed to load member profile.' });
+  }
+});
+
+apiRouter.get('/members/:id/kyc', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const memberId = String(req.params.id || '').trim();
+    if (!memberId) {
+      res.status(400).json({ error: 'Member ID is required.' });
+      return;
+    }
+
+    const state = await loadVaultState();
+    const target = state.users.find((u) => u.id === memberId);
+    if (!target || (target.status !== 'active' && req.authUser?.role !== 'admin')) {
+      res.status(404).json({ error: 'Verified member KYC record not found.' });
+      return;
+    }
+
+    let registrationDetails: UserRegistrationDetails | null = null;
+    if (target.encryptedRegistrationDetails) {
+      try {
+        registrationDetails = decryptSensitiveObject<UserRegistrationDetails>(
+          target.encryptedRegistrationDetails
+        );
+      } catch {
+        registrationDetails = null;
+      }
+    }
+
+    res.json({
+      kyc: {
+        memberId: target.id,
+        applicantName: target.name,
+        email: target.email,
+        memberCode: target.memberCode,
+        status: target.status,
+        submittedAt: target.joinedAt,
+        fundName: 'Amanah Cooperative',
+        registrationDetails,
+      },
+    });
+  } catch (err) {
+    console.error('Member KYC preview error:', err);
+    res.status(500).json({ error: 'Failed to load member KYC dossier.' });
   }
 });
 

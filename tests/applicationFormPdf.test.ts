@@ -116,7 +116,7 @@ async function getFullBanglaOverrides() {
 }
 
 describe('Membership Application & Digital Agreement PDF single-page layout', () => {
-  it('keeps basic application without Social Media on Page 1', async () => {
+  it('keeps basic application with blanked Social Media on Page 1 and fills Page 1 cleanly', async () => {
     const input = makeInput({
       socialMedia: undefined,
       primaryBankInfo: undefined,
@@ -130,6 +130,14 @@ describe('Membership Application & Digital Agreement PDF single-page layout', ()
     );
     expect(result.mainAgreementPages).toBe(1);
     expect(result.totalPages).toBe(1);
+    expect(result.page1FinalY).toBeGreaterThanOrEqual(785);
+    expect(result.page1FinalY).toBeLessThanOrEqual(818);
+
+    const page1Content = result.doc.output();
+    expect(page1Content).toContain('SOCIAL MEDIA PROFILES');
+    expect(page1Content).toContain('WHATSAPP');
+    expect(page1Content).toContain('FACEBOOK PROFILE');
+    expect(page1Content).toContain('LINKEDIN PROFILE');
   });
 
   it('keeps Main Agreement on a single page when Social Media profile links are filled', async () => {
@@ -150,6 +158,8 @@ describe('Membership Application & Digital Agreement PDF single-page layout', ()
     );
     expect(result.mainAgreementPages).toBe(1);
     expect(result.totalPages).toBe(1);
+    expect(result.page1FinalY).toBeGreaterThanOrEqual(785);
+    expect(result.page1FinalY).toBeLessThanOrEqual(818);
   });
 
   it('keeps Main Agreement on Page 1 even with Bank Info, Social Media, 5 Bangla names, Spouse, Secondary Email & Long Addresses', async () => {
@@ -175,6 +185,8 @@ describe('Membership Application & Digital Agreement PDF single-page layout', ()
     );
     expect(result.mainAgreementPages).toBe(1);
     expect(result.totalPages).toBe(1);
+    expect(result.page1FinalY).toBeGreaterThanOrEqual(785);
+    expect(result.page1FinalY).toBeLessThanOrEqual(818);
   });
 
   it('places the complete signed agreement on Page 1 and Identity Document scans on Appendix Page 2', async () => {
@@ -217,5 +229,7 @@ describe('Membership Application & Digital Agreement PDF single-page layout', ()
     );
     expect(result.mainAgreementPages).toBe(1);
     expect(result.totalPages).toBe(2);
+    expect(result.page1FinalY).toBeGreaterThanOrEqual(785);
+    expect(result.page1FinalY).toBeLessThanOrEqual(818);
   });
 });
