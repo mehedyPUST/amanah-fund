@@ -328,20 +328,33 @@ export function About({ embedded = false }: { embedded?: boolean }) {
         </div>
 
         {/* 4-Column Constitutional Quick Facts Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-[#163948]">
-          {quickFacts.map((fact) => (
-            <div key={fact.key} className="py-3.5 sm:py-1 sm:px-5 first:pt-0 first:sm:pl-0 last:pb-0 last:sm:pr-0 space-y-1.5">
-              <div className={`text-xs font-semibold ${fact.accentClass}`}>
-                {fact.label}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          {quickFacts.map((fact, idx) => {
+            const cellLayoutClass =
+              idx === 0
+                ? 'pb-3.5 sm:pb-5 sm:pr-5 lg:py-1 lg:pl-0 lg:pr-5 border-b sm:border-r lg:border-b-0'
+                : idx === 1
+                  ? 'py-3.5 sm:pt-0 sm:pb-5 sm:pl-5 lg:py-1 lg:px-5 border-b lg:border-r lg:border-b-0'
+                  : idx === 2
+                    ? 'py-3.5 sm:pt-5 sm:pb-0 sm:pr-5 lg:py-1 lg:px-5 border-b sm:border-b-0 sm:border-r'
+                    : 'pt-3.5 sm:pt-5 sm:pl-5 lg:py-1 lg:pl-5 lg:pr-0';
+            return (
+              <div
+                key={fact.key}
+                className={`${cellLayoutClass} border-slate-200/80 dark:border-[#163948] space-y-1.5`}
+              >
+                <div className={`text-xs font-semibold ${fact.accentClass}`}>
+                  {fact.label}
+                </div>
+                <div className="font-mono text-lg sm:text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+                  {fact.value}
+                </div>
+                <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                  {fact.note}
+                </p>
               </div>
-              <div className="font-mono text-lg sm:text-xl font-bold tabular-nums text-slate-900 dark:text-white">
-                {fact.value}
-              </div>
-              <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
-                {fact.note}
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </MotionCard>
 

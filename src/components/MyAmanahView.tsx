@@ -487,10 +487,10 @@ export function MyAmanahView({
               )}
 
               <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-[13px]">
-                <div className="py-2.5 flex items-center justify-between">
-                  <dt className="text-slate-500 dark:text-slate-400">{t('activePendingLoanRow')}</dt>
+                <div className="py-2.5 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 min-w-0">{t('activePendingLoanRow')}</dt>
                   <dd
-                    className={`font-semibold ${
+                    className={`font-semibold text-right shrink-0 ${
                       eligibility.noActiveLoan
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : 'text-rose-700 dark:text-rose-400'
@@ -501,10 +501,10 @@ export function MyAmanahView({
                       : eligibility.activeLoanId || t('presentFallback')}
                   </dd>
                 </div>
-                <div className="py-2.5 flex items-center justify-between">
-                  <dt className="text-slate-500 dark:text-slate-400">{t('borrowingLimitRow')}</dt>
+                <div className="py-2.5 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 min-w-0">{t('borrowingLimitRow')}</dt>
                   <dd
-                    className={`font-mono font-semibold ${
+                    className={`font-mono font-semibold text-right shrink-0 ${
                       (eligibility.effectiveMaxLoanAmount ?? 0) >= 100
                         ? 'text-teal-700 dark:text-teal-300'
                         : 'text-rose-700 dark:text-rose-400'
@@ -513,10 +513,10 @@ export function MyAmanahView({
                     {formatMoney(eligibility.effectiveMaxLoanAmount ?? 0, ccy)}
                   </dd>
                 </div>
-                <div className="py-2.5 flex items-center justify-between">
-                  <dt className="text-slate-500 dark:text-slate-400">{t('overdueInstallmentsRow')}</dt>
+                <div className="py-2.5 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 min-w-0">{t('overdueInstallmentsRow')}</dt>
                   <dd
-                    className={`font-semibold ${
+                    className={`font-semibold text-right shrink-0 ${
                       eligibility.noOverdueInstallments
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : 'text-rose-700 dark:text-rose-400'
@@ -574,7 +574,7 @@ export function MyAmanahView({
         <div
           role="tablist"
           aria-label={t('tablistAria')}
-          className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#01141C]/90 border border-slate-200/80 dark:border-[#123342]/90 w-full lg:w-auto shrink-0"
+          className="flex items-center overflow-x-auto no-scrollbar sm:overflow-visible sm:inline-flex gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#01141C]/90 border border-slate-200/80 dark:border-[#123342]/90 w-full lg:w-auto shrink-0"
         >
           {tabs.map((tab) => {
             const Icon = tab.Icon;
@@ -588,7 +588,7 @@ export function MyAmanahView({
                 aria-selected={active}
                 aria-controls={`my-amanah-panel-${tab.id}`}
                 onClick={() => handleSelectTab(tab.id)}
-                className={`relative min-h-[40px] sm:min-h-[34px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`relative flex-1 sm:flex-initial min-h-[40px] sm:min-h-[34px] px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'text-slate-900 dark:text-white font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'

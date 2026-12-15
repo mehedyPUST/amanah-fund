@@ -214,7 +214,7 @@ export function ContributionLeaderboard({
               return (
                 <div
                   key={entry.userId}
-                  className={`px-4 py-3 space-y-2 transition-colors ${
+                  className={`px-5 sm:px-6 py-3 space-y-2 transition-colors ${
                     entry.isSelf
                       ? 'bg-emerald-50/50 dark:bg-emerald-950/25'
                       : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'

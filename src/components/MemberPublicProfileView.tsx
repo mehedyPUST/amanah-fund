@@ -624,11 +624,11 @@ export function MemberPublicProfileView({
                 ) : (
                   <>
                     {/* Mobile Compact Rows (< lg) */}
-                    <div className="lg:hidden -mx-4 px-1 divide-y divide-slate-100 dark:divide-slate-800">
+                    <div className="lg:hidden -mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                       {fundSummary.recentContributions.map((item) => (
                         <div
                           key={item.id}
-                          className="p-3 flex items-center justify-between gap-3 text-xs"
+                          className="px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-xs"
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div className="font-mono font-semibold text-slate-900 dark:text-white">

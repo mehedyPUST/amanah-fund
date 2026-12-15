@@ -618,7 +618,7 @@ html.dark [data-surface='app'] .amanah-card-rose:hover {
 .mfs-icon-grid-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(0.45rem, 1.9vw, 0.7rem);
+  gap: clamp(0.45rem, 1.9vw, 0.75rem);
 }
 
 .mfs-tile,
@@ -641,6 +641,20 @@ html.dark [data-surface='app'] .amanah-card-rose:hover {
   width: 100%;
   min-height: clamp(5.35rem, 22.5vw, 6.2rem);
   padding: clamp(0.46rem, 1.8vw, 0.66rem) clamp(0.26rem, 0.9vw, 0.4rem);
+}
+
+@media (min-width: 480px) {
+  .mfs-tile {
+    aspect-ratio: auto;
+    min-height: 6.85rem;
+    padding: 0.75rem 0.5rem;
+  }
+
+  .mfs-tile-compact {
+    aspect-ratio: auto;
+    min-height: 6.1rem;
+    padding: 0.625rem 0.45rem;
+  }
 }
 
 .amanah-icon-duotone {

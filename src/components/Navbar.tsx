@@ -247,41 +247,43 @@ export function Navbar() {
 
   return (
     <header ref={headerRef} className="relative shrink-0 z-40 w-full">
-      <div className="relative z-[45] w-full min-h-[54px] sm:min-h-[58px] bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-[#163948] shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-12px_rgba(0,10,15,0.68)] px-3.5 sm:px-6 lg:px-7 py-2 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-2 sm:gap-4 animate__animated animate__fadeInDown animate__faster">
-        {/* Mobile Left Hamburger Toggle */}
-        <button
-          ref={toggleButtonRef}
-          type="button"
-          onClick={() => {
-            triggerHaptic('drawer');
-            setMobileOpen((o) => !o);
-          }}
-          aria-label={tCommon('toggleNavigationMenu')}
-          aria-expanded={mobileOpen}
-          className="md:hidden order-1 w-10 h-10 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white dark:bg-[#02232D] text-slate-700 dark:text-slate-200 hover:bg-emerald-50/70 dark:hover:bg-[#082B39] active:scale-95 transition-all flex items-center justify-center cursor-pointer shrink-0 shadow-2xs"
-        >
-          {mobileOpen ? <X className="w-[18px] h-[18px]" /> : <Menu className="w-[18px] h-[18px]" />}
-        </button>
+      <div className="relative z-[45] w-full min-h-[54px] sm:min-h-[58px] bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-[#163948] shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-12px_rgba(0,10,15,0.68)] px-3 sm:px-5 lg:px-7 py-2 flex items-center justify-between lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 sm:gap-3 lg:gap-4 animate__animated animate__fadeInDown animate__faster">
+        {/* Mobile Left Hamburger + Brand Cluster (< md), Zone 1 Brand on >= md */}
+        <div className="flex items-center gap-2.5 min-w-0 lg:justify-self-start">
+          <button
+            ref={toggleButtonRef}
+            type="button"
+            onClick={() => {
+              triggerHaptic('drawer');
+              setMobileOpen((o) => !o);
+            }}
+            aria-label={tCommon('toggleNavigationMenu')}
+            aria-expanded={mobileOpen}
+            className="md:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white dark:bg-[#02232D] text-slate-700 dark:text-slate-200 hover:bg-emerald-50/70 dark:hover:bg-[#082B39] active:scale-95 transition-all flex items-center justify-center cursor-pointer shrink-0 shadow-2xs"
+          >
+            {mobileOpen ? <X className="w-[18px] h-[18px]" /> : <Menu className="w-[18px] h-[18px]" />}
+          </button>
 
-        {/* Zone 1: Clean single-element Brand Wordmark (far right on mobile, far left on desktop) */}
-        <Link
-          href="/"
-          onClick={() => setMobileOpen(false)}
-          className="order-3 md:order-none inline-flex items-center gap-2.5 shrink-0 group whitespace-nowrap md:justify-self-start"
-        >
-          <AmanahLogo
-            size="xs"
-            decorative
-            className="transition-transform duration-200 group-hover:scale-105"
-          />
-          <span className="font-display font-bold text-[15px] sm:text-base tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
-            {tCommon('brandName')}
-          </span>
-        </Link>
+          {/* Zone 1: Clean single-element Brand Wordmark */}
+          <Link
+            href="/"
+            onClick={() => setMobileOpen(false)}
+            className="inline-flex items-center gap-2.5 shrink-0 group whitespace-nowrap"
+          >
+            <AmanahLogo
+              size="xs"
+              decorative
+              className="transition-transform duration-200 group-hover:scale-105"
+            />
+            <span className="font-display font-bold text-[15px] sm:text-base tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+              {tCommon('brandName')}
+            </span>
+          </Link>
+        </div>
 
         {/* Zone 2: Centered typographic nav links with subtle highlight */}
         <nav
-          className="hidden md:flex items-center justify-center gap-1 lg:gap-1.5 md:justify-self-center"
+          className="hidden md:flex items-center justify-center gap-1 lg:gap-1.5 lg:justify-self-center"
           aria-label={tNav('primaryNav')}
         >
           {navLinks.map((link) => {
@@ -313,7 +315,7 @@ export function Navbar() {
 
         {/* Zone 3: Language, PWA Update, Theme & Primary Action */}
         <div
-          className="order-2 md:order-none hidden sm:flex ml-auto md:ml-0 items-center gap-1.5 sm:gap-2 shrink-0 md:justify-self-end"
+          className="flex items-center gap-1.5 sm:gap-2 shrink-0 lg:justify-self-end"
         >
           <LanguageSwitcher
             variant="compact"
@@ -327,7 +329,7 @@ export function Navbar() {
             onClick={toggleDarkMode}
             title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
             aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-            className="hidden md:flex w-9 h-9 rounded-xl border border-slate-200/85 dark:border-slate-700/85 bg-white/85 dark:bg-slate-900/75 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/75 transition-colors duration-150 items-center justify-center cursor-pointer shrink-0 shadow-2xs"
+            className="flex w-9 h-9 rounded-xl border border-slate-200/85 dark:border-slate-700/85 bg-white/85 dark:bg-slate-900/75 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/75 transition-colors duration-150 items-center justify-center cursor-pointer shrink-0 shadow-2xs"
           >
             {darkMode ? (
               <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
@@ -414,7 +416,7 @@ export function Navbar() {
                   top: drawerTop,
                   maxHeight: `calc(100dvh - ${drawerTop + 12}px)`,
                 }}
-                className="md:hidden fixed left-2 sm:left-3.5 w-[68vw] max-w-[300px] overflow-y-auto z-[50] amanah-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-2xl"
+                className="md:hidden fixed left-2.5 sm:left-3.5 w-[68vw] max-w-[300px] overflow-y-auto z-[50] amanah-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-2xl"
               >
             {isAuthenticated && user && (
               <Link

@@ -2085,14 +2085,14 @@ export function DashboardShell() {
       </div>
 
       {/* GRID 2 */}
-      <header className="lg:col-start-2 lg:row-start-1 h-[54px] sm:h-[56px] lg:h-[60px] shrink-0 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-200/85 dark:border-slate-800/85 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
+      <header className="lg:col-start-2 lg:row-start-1 h-[54px] sm:h-[56px] lg:h-[60px] shrink-0 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-200/85 dark:border-slate-800/85 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => (mobileNavOpen ? closeMobileDrawer() : openMobileDrawer())}
             aria-label={mobileNavOpen ? tCommon('closeNavigationMenu') : tCommon('openNavigationMenu')}
             aria-expanded={mobileNavOpen}
-            className="lg:hidden w-10 h-10 rounded-xl border border-slate-200/85 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 hover:bg-emerald-50/70 dark:hover:bg-slate-800 active:scale-95 flex items-center justify-center transition-all cursor-pointer shrink-0 shadow-2xs"
+            className="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200/85 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 hover:bg-emerald-50/70 dark:hover:bg-slate-800 active:scale-95 flex items-center justify-center transition-all cursor-pointer shrink-0 shadow-2xs"
           >
             {mobileNavOpen ? (
               <X className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -2181,7 +2181,7 @@ export function DashboardShell() {
             aria-pressed={darkMode}
             title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
             aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-            className="flex w-9 h-9 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white/85 dark:bg-[#02232D] text-slate-600 dark:text-slate-200 hover:bg-emerald-50/75 dark:hover:bg-[#00684A]/25 hover:border-emerald-300/80 dark:hover:border-[#00ED64]/50 active:scale-95 shadow-2xs transition-all items-center justify-center cursor-pointer shrink-0"
+            className="flex w-9 h-9 sm:w-10 sm:h-10 lg:w-9 lg:h-9 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white/85 dark:bg-[#02232D] text-slate-600 dark:text-slate-200 hover:bg-emerald-50/75 dark:hover:bg-[#00684A]/25 hover:border-emerald-300/80 dark:hover:border-[#00ED64]/50 active:scale-95 shadow-2xs transition-all items-center justify-center cursor-pointer shrink-0"
           >
             {darkMode ? (
               <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
@@ -2211,7 +2211,7 @@ export function DashboardShell() {
             type="button"
             onClick={() => navigateToPage('fund-overview', false)}
             aria-label={tCommon('brandName')}
-            className="lg:hidden ml-0.5 inline-flex items-center justify-center rounded-xl active:scale-95 transition-transform cursor-pointer shrink-0"
+            className="lg:hidden w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-xl active:scale-95 transition-transform cursor-pointer shrink-0"
           >
             <AmanahLogo size="xs" decorative />
           </button>
@@ -2430,7 +2430,7 @@ export function DashboardShell() {
                 exit={{ opacity: 0, x: -24 }}
                 transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 aria-label={tCommon('dashboardMenuAria')}
-                className="fixed left-2 top-[60px] sm:top-[64px] w-[72vw] max-w-[300px] max-h-[calc(100dvh-70px)] sm:max-h-[calc(100dvh-76px)] z-[50] lg:hidden amanah-card-emerald backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 p-2.5 flex flex-col gap-1.5 shadow-2xl"
+                className="fixed left-3 sm:left-4 top-[60px] sm:top-[64px] w-[72vw] max-w-[300px] max-h-[calc(100dvh-70px)] sm:max-h-[calc(100dvh-76px)] z-[50] lg:hidden amanah-card-emerald backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 p-2.5 flex flex-col gap-1.5 shadow-2xl"
               >
               {/* Compact User Profile Header */}
               <button
@@ -2564,11 +2564,11 @@ export function DashboardShell() {
       {/* GRID 4: Multi-Page Dashboard Content */}
       <main
         data-surface="app"
-        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-3 lg:pr-1 lg:bg-white/95 lg:dark:bg-[#001E2B]/94 lg:backdrop-blur-xl lg:rounded-2xl lg:border lg:border-slate-200/85 lg:dark:border-[#163948] lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-[#00ED64]/10 lg:shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
+        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-white/95 lg:dark:bg-[#001E2B]/94 lg:backdrop-blur-xl lg:rounded-2xl lg:border lg:border-slate-200/85 lg:dark:border-[#163948] lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-[#00ED64]/10 lg:shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
       >
         <div
           ref={mainScrollRef}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scrollbar-subtle pl-2 pr-1 pt-3 pb-6 sm:pl-2.5 sm:pr-1.5 sm:pt-4 sm:pb-6 lg:pl-0 lg:pr-1 lg:pt-4 lg:pb-5"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scrollbar-subtle px-3 pt-3 pb-6 sm:px-4 sm:pt-4 sm:pb-6 lg:px-0 lg:pr-1.5 lg:pt-4 lg:pb-5"
         >
           <PullToRefreshIndicator {...pullToRefresh} />
           <div className="w-full space-y-3 sm:space-y-4 overflow-x-clip">
@@ -3173,15 +3173,15 @@ export function DashboardShell() {
                     />
                   )}
                 </AnimatePresence>
+                {tab.active && (
+                  <motion.span
+                    layoutId="mobile-footer-active-line"
+                    transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 left-3 right-3 sm:left-5 sm:right-5 h-[3px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.4)] dark:shadow-[0_1px_8px_rgba(0,237,100,0.6)]"
+                  />
+                )}
                 <span className="relative z-10 h-full max-w-full inline-flex flex-col items-center justify-center gap-1 pt-1.5 pb-1">
-                  {tab.active && (
-                    <motion.span
-                      layoutId="mobile-footer-active-line"
-                      transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-0 inset-x-0 h-[3px] rounded-t-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.4)] dark:shadow-[0_1px_8px_rgba(0,237,100,0.6)]"
-                    />
-                  )}
                   <span className="relative inline-flex items-center justify-center w-6 h-6 transition-transform duration-150">
                     <Icon
                       strokeWidth={tab.active ? 2.15 : 1.7}

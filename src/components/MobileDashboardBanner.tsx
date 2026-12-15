@@ -504,7 +504,7 @@ export function MobileDashboardBanner({
         scheduleInteractionResume(1600);
       }}
       onTouchCancel={() => scheduleInteractionResume(1200)}
-      className={`relative w-full h-[122px] sm:h-[130px] overflow-hidden rounded-2xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.56)] transition-colors duration-300 select-none ${CARD_SURFACE_CLASS[currentSlide.hue]}`}
+      className={`relative w-full min-h-[124px] sm:min-h-[132px] overflow-hidden rounded-2xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.56)] transition-colors duration-300 select-none ${CARD_SURFACE_CLASS[currentSlide.hue]}`}
     >
       {/* Subtle geometric accent shimmer */}
       <div
@@ -520,7 +520,7 @@ export function MobileDashboardBanner({
             ? { duration: 0.01 }
             : { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
         }
-        className="relative z-10 flex w-full h-full will-change-transform"
+        className="relative z-10 flex items-stretch w-full min-h-[124px] sm:min-h-[132px] will-change-transform"
       >
         {slides.map((slide, idx) => {
           const isActive = idx === safeIndex;
@@ -535,7 +535,7 @@ export function MobileDashboardBanner({
               tabIndex={isActive ? 0 : -1}
               aria-hidden={!isActive}
               aria-label={`${slide.kicker} · ${slide.title}`}
-              className={`w-full h-full shrink-0 px-4 pt-2.5 pb-6 sm:px-4.5 sm:pt-3 sm:pb-6 flex items-center justify-between gap-2.5 text-left cursor-pointer active:opacity-95 transition-opacity ${
+              className={`w-full min-h-[124px] sm:min-h-[132px] shrink-0 px-4 pt-3 pb-7 sm:px-5 sm:pt-3.5 sm:pb-7 flex items-center justify-between gap-2.5 text-left cursor-pointer active:opacity-95 transition-opacity ${
                 isActive ? 'pointer-events-auto' : 'pointer-events-none'
               }`}
             >

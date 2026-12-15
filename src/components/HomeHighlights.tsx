@@ -114,20 +114,33 @@ export function HomeHighlights() {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-[#163948]">
-          {cadenceDates.map((item) => (
-            <div key={item.date} className="py-3.5 sm:py-1 sm:px-5 first:pt-0 first:sm:pl-0 last:pb-0 last:sm:pr-0 space-y-2">
-              <div className={`font-mono text-xs font-semibold tabular-nums ${item.accentClass}`}>
-                {item.date}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          {cadenceDates.map((item, idx) => {
+            const cellLayoutClass =
+              idx === 0
+                ? 'pb-3.5 sm:pb-5 sm:pr-5 lg:py-1 lg:pl-0 lg:pr-5 border-b sm:border-r lg:border-b-0'
+                : idx === 1
+                  ? 'py-3.5 sm:pt-0 sm:pb-5 sm:pl-5 lg:py-1 lg:px-5 border-b lg:border-r lg:border-b-0'
+                  : idx === 2
+                    ? 'py-3.5 sm:pt-5 sm:pb-0 sm:pr-5 lg:py-1 lg:px-5 border-b sm:border-b-0 sm:border-r'
+                    : 'pt-3.5 sm:pt-5 sm:pl-5 lg:py-1 lg:pl-5 lg:pr-0';
+            return (
+              <div
+                key={item.date}
+                className={`${cellLayoutClass} border-slate-200/80 dark:border-[#163948] space-y-2`}
+              >
+                <div className={`font-mono text-xs font-semibold tabular-nums ${item.accentClass}`}>
+                  {item.date}
+                </div>
+                <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white">
+                  {item.title}
+                </h3>
+                <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {item.desc}
+                </p>
               </div>
-              <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white">
-                {item.title}
-              </h3>
-              <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                {item.desc}
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
