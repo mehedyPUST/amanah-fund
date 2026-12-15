@@ -1437,7 +1437,7 @@ export function SignUpForm() {
     return {
       applicantName: name.trim(),
       email,
-      fundName: constitution?.fundName || 'Amanah Cooperative',
+      fundName: 'Amanah Cooperative',
       registrationDetails,
       payload,
     };
@@ -1548,7 +1548,6 @@ export function SignUpForm() {
         memberCode: res.user?.memberCode,
         status: res.user?.status || (res.bootstrapAdmin ? 'active' : 'pending_approval'),
         submittedAt: res.user?.joinedAt || new Date().toISOString(),
-        fundName: constitution?.fundName || undefined,
         registrationDetails: {
           ...prepared.registrationDetails,
           digitalAgreement: res.digitalAgreement,

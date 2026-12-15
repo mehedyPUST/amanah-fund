@@ -143,7 +143,6 @@ export function MemberRegistrySection({
         memberCode: member.activationCredentials?.memberCode || member.memberCode,
         status: member.status,
         submittedAt: member.joinedAt,
-        fundName: config?.fundName || undefined,
         registrationDetails: member.registrationDetails,
         locale,
       });
