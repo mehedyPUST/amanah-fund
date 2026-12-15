@@ -19,6 +19,7 @@ import Skeleton from 'react-loading-skeleton';
 import { queryKeys } from '../lib/queryKeys.ts';
 import type { FaqCategory, FaqItem } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
+import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import {
   FAQ_CATEGORIES,
   FAQ_CATEGORY_META,
@@ -104,12 +105,18 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
     };
     window.addEventListener('amanah:faq-updated', handleLocalRefresh);
     window.addEventListener('amanah:refresh', handleLocalRefresh);
+    const unsubscribe = isActiveMember
+      ? subscribeRealtimeEvents({
+          'faq:updated': handleLocalRefresh,
+        })
+      : () => {};
 
     return () => {
       window.removeEventListener('amanah:faq-updated', handleLocalRefresh);
       window.removeEventListener('amanah:refresh', handleLocalRefresh);
+      unsubscribe();
     };
-  }, [queryClient]);
+  }, [isActiveMember, queryClient]);
 
   const faqNumberMap = useMemo(() => {
     const map = new Map<string, string>();

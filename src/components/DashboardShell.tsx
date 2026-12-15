@@ -101,7 +101,7 @@ import { triggerHaptic } from '../utils/haptics.ts';
 import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { getDashboardSectionLabel } from '../utils/navigation.ts';
-import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
+import { subscribeRealtimeEvents, type RealtimeStreamStatus } from '../utils/realtimeClient.ts';
 import { normalizeUserRoles } from '../utils/roles.ts';
 
 const EMPTY_CONTRIBUTIONS: Contribution[] = [];
@@ -614,12 +614,17 @@ export function DashboardShell() {
   const queryClient = useQueryClient();
   const activeUserId = user?.id ?? null;
   const workspaceEnabled = Boolean(activeUserId);
+  const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStreamStatus>('connecting');
+  const serverlessPollingMode =
+    realtimeStatus === 'disabled' || realtimeStatus === 'reconnecting';
+  const activeSectionPollMs = serverlessPollingMode ? 30_000 : 120_000;
+  const passivePollMs = serverlessPollingMode ? 45_000 : 180_000;
 
   const overviewQuery = useQuery({
     queryKey: queryKeys.dashboard.overview(),
     queryFn: () => api.getDashboard(),
     enabled: workspaceEnabled,
-    refetchInterval: 120_000,
+    refetchInterval: serverlessPollingMode ? 30_000 : 120_000,
     refetchIntervalInBackground: false,
   });
   const contributionsQuery = useQuery({
@@ -632,7 +637,7 @@ export function DashboardShell() {
       activeSection === 'manager-desk' ||
       activeSection === 'transaction-history' ||
       activeSection === 'fund-overview'
-        ? 120_000
+        ? activeSectionPollMs
         : false,
     refetchIntervalInBackground: false,
   });
@@ -646,7 +651,7 @@ export function DashboardShell() {
       activeSection === 'manager-desk' ||
       activeSection === 'my-amanah' ||
       activeSection === 'fund-overview'
-        ? 120_000
+        ? activeSectionPollMs
         : false,
     refetchIntervalInBackground: false,
   });
@@ -658,7 +663,7 @@ export function DashboardShell() {
       activeSection === 'ballot' ||
       activeSection === 'manager-desk' ||
       activeSection === 'fund-overview'
-        ? 180_000
+        ? passivePollMs
         : false,
     refetchIntervalInBackground: false,
   });
@@ -666,7 +671,12 @@ export function DashboardShell() {
     queryKey: queryKeys.dashboard.notifications(),
     queryFn: () => api.getNotifications(),
     enabled: workspaceEnabled,
-    refetchInterval: activeSection === 'notification' ? 60_000 : 180_000,
+    refetchInterval:
+      activeSection === 'notification'
+        ? serverlessPollingMode
+          ? 25_000
+          : 60_000
+        : passivePollMs,
     refetchIntervalInBackground: false,
   });
   const pollsQuery = useQuery({
@@ -674,7 +684,9 @@ export function DashboardShell() {
     queryFn: () => api.getPolls(),
     enabled: workspaceEnabled,
     refetchInterval:
-      activeSection === 'ballot' || activeSection === 'manager-desk' ? 120_000 : false,
+      activeSection === 'ballot' || activeSection === 'manager-desk'
+        ? activeSectionPollMs
+        : false,
     refetchIntervalInBackground: false,
   });
   const meetingsQuery = useQuery({
@@ -682,7 +694,9 @@ export function DashboardShell() {
     queryFn: () => api.getMeetings(),
     enabled: workspaceEnabled,
     refetchInterval:
-      activeSection === 'manager-desk' || activeSection === 'notification' ? 180_000 : false,
+      activeSection === 'manager-desk' || activeSection === 'notification'
+        ? passivePollMs
+        : false,
     refetchIntervalInBackground: false,
   });
   const profileChangeRequestsQuery = useQuery({
@@ -693,7 +707,7 @@ export function DashboardShell() {
       activeSection === 'my-profile' ||
       activeSection === 'manager-desk' ||
       activeSection === 'member-registry'
-        ? 180_000
+        ? activeSectionPollMs
         : false,
     refetchIntervalInBackground: false,
   });
@@ -827,6 +841,13 @@ export function DashboardShell() {
     };
     const handleSyncAll = () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.members.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.public.all });
+    };
+    const handleMembersSync = () => {
+      handleSyncAll();
+      void refreshUser();
     };
     const handleLoanSync = () => {
       invalidateDashboardKeys([
@@ -859,7 +880,27 @@ export function DashboardShell() {
       invalidateDashboardKeys([
         queryKeys.dashboard.profileChangeRequests(),
         queryKeys.dashboard.overview(),
+        queryKeys.members.all,
       ]);
+      void refreshUser();
+    };
+    const handleNoticeSync = () => {
+      invalidateDashboardKeys([
+        queryKeys.public.notices(),
+        queryKeys.dashboard.notifications(),
+        queryKeys.dashboard.overview(),
+      ]);
+    };
+    const handleFaqSync = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.public.faqs() });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('amanah:faq-updated'));
+      }
+    };
+    const handlePreApprovedPhonesSync = () => {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('amanah:preapproved-phones-updated'));
+      }
     };
     const handleLoanCreated = (evt: MessageEvent) => {
       try {
@@ -896,38 +937,74 @@ export function DashboardShell() {
         queryKeys.dashboard.overview(),
       ]);
     };
-    return subscribeRealtimeEvents({
-      'investment:voted': handleInvestmentSync,
-      'investment:created': handleInvestmentSync,
-      'investment:distributed': handleInvestmentSync,
-      'investment:revealed': handleInvestmentSync,
-      'loan:created': handleLoanCreated,
-      'loan:updated': handleLoanSync,
-      'loan:reviewed': handleLoanSync,
-      'loan:voted': handleLoanSync,
-      'loan:vote_initiated': handleLoanSync,
-      'loan:vote_revealed': handleLoanSync,
-      'loan:guarantor': handleLoanSync,
-      'poll:created': handlePollSync,
-      'poll:voted': handlePollSync,
-      'poll:revealed': handlePollSync,
-      'meeting:scheduled': handleMeetingAlert,
-      'meeting:updated': handleMeetingSync,
-      'profile:update_requested': handleProfileRequestSync,
-      'profile:update_reviewed': handleProfileRequestSync,
-      'contribution:submitted': handleContributionSync,
-      'contribution:reviewed': handleContributionSync,
-      'repayment:submitted': handleLoanSync,
-      'repayment:verified': handleLoanSync,
-      'repayment:overdue': handleLoanSync,
-      'config:updated': handleSyncAll,
-      'notification:created': handleNotificationAlert,
-      'email-queue:updated': handleSyncAll,
-      'members:updated': handleSyncAll,
-      'committee:updated': () => invalidateDashboardKeys([queryKeys.members.committees()]),
-      'sheet:synced': handleSyncAll,
-    });
-  }, [activeUserId, queryClient]);
+
+    let hiddenSince: number | null = null;
+    const handleVisibilitySync = () => {
+      if (typeof document === 'undefined') return;
+      if (document.hidden) {
+        hiddenSince = Date.now();
+        return;
+      }
+      const awayMs = hiddenSince !== null ? Date.now() - hiddenSince : 0;
+      hiddenSince = null;
+      if (awayMs >= 15_000) {
+        handleSyncAll();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('amanah:refresh'));
+        }
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilitySync);
+    }
+
+    const unsubscribeRealtime = subscribeRealtimeEvents(
+      {
+        'investment:voted': handleInvestmentSync,
+        'investment:created': handleInvestmentSync,
+        'investment:distributed': handleInvestmentSync,
+        'investment:revealed': handleInvestmentSync,
+        'loan:created': handleLoanCreated,
+        'loan:updated': handleLoanSync,
+        'loan:reviewed': handleLoanSync,
+        'loan:voted': handleLoanSync,
+        'loan:vote_initiated': handleLoanSync,
+        'loan:vote_revealed': handleLoanSync,
+        'loan:guarantor': handleLoanSync,
+        'poll:created': handlePollSync,
+        'poll:voted': handlePollSync,
+        'poll:revealed': handlePollSync,
+        'poll:updated': handlePollSync,
+        'meeting:scheduled': handleMeetingAlert,
+        'meeting:updated': handleMeetingSync,
+        'notice:updated': handleNoticeSync,
+        'faq:updated': handleFaqSync,
+        'preapproved-phones:updated': handlePreApprovedPhonesSync,
+        'profile:updated': handleProfileRequestSync,
+        'profile:update_requested': handleProfileRequestSync,
+        'profile:update_reviewed': handleProfileRequestSync,
+        'contribution:submitted': handleContributionSync,
+        'contribution:reviewed': handleContributionSync,
+        'repayment:submitted': handleLoanSync,
+        'repayment:verified': handleLoanSync,
+        'repayment:overdue': handleLoanSync,
+        'config:updated': handleSyncAll,
+        'notification:created': handleNotificationAlert,
+        'email-queue:updated': handleSyncAll,
+        'members:updated': handleMembersSync,
+        'committee:updated': () => invalidateDashboardKeys([queryKeys.members.committees()]),
+        'sheet:synced': handleSyncAll,
+      },
+      setRealtimeStatus
+    );
+
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilitySync);
+      }
+      unsubscribeRealtime();
+    };
+  }, [activeUserId, queryClient, refreshUser]);
 
   const isAdmin = user?.role === 'admin';
   const isManager = user?.role === 'manager';

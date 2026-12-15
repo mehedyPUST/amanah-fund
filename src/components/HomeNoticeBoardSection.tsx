@@ -22,6 +22,7 @@ import { translateRoleLabel } from '../i18n/messages.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
 import type { CoopNotice, NoticePriority } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
+import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { MotionCard, type CardHue } from './MotionCard.tsx';
@@ -162,8 +163,12 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
       void queryClient.invalidateQueries({ queryKey: queryKeys.public.notices() });
     };
     window.addEventListener('amanah:refresh', handleGlobalRefresh);
+    const unsubscribe = subscribeRealtimeEvents({
+      'notice:updated': handleGlobalRefresh,
+    });
     return () => {
       window.removeEventListener('amanah:refresh', handleGlobalRefresh);
+      unsubscribe();
     };
   }, [isActiveMember, queryClient]);
 
@@ -251,6 +256,8 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
       setActionError(null);
       setComposerOpen(false);
       setEditingNotice(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.notifications() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
     } catch (err) {
       setFormError(err instanceof Error ? err.message : t('saveFailed'));
     } finally {

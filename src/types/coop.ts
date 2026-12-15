@@ -1290,6 +1290,13 @@ export interface EmailQueueStats {
 
 export interface AdminSystemStatus {
   storageEngine: 'mongodb_atlas' | 'encrypted_local_vault';
+  storageReason?:
+    | 'connected'
+    | 'missing_uri'
+    | 'placeholder_uri'
+    | 'invalid_uri_scheme'
+    | 'connection_failed';
+  connectionErrorCode?: string | null;
   encryption: {
     configured: boolean;
     mode: 'custom_aes256' | 'jwt_derived' | 'dev_fallback';

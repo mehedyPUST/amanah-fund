@@ -153,7 +153,6 @@ import {
 } from './crypto.ts';
 import {
   getStorageDiagnostic,
-  getStorageEngine,
   loadFaqsOnly,
   loadFundConfigOnly,
   loadNoticesOnly,
@@ -995,9 +994,9 @@ apiRouter.post('/upload/imgbb', uploadRateLimiter, handleFileUpload);
 apiRouter.get('/constitution', async (_req, res) => {
   try {
     const cfg = await loadFundConfigOnly();
-    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
-    res.removeHeader('Pragma');
-    res.removeHeader('Expires');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     res.json({
       constitutionPdfUrl: cfg.constitutionPdfUrl || null,
       constitutionPdfName: cfg.constitutionPdfName || null,
@@ -1050,9 +1049,9 @@ apiRouter.get('/auth/bootstrap-status', async (_req, res) => {
   try {
     const summary = await loadUserBootstrapSummary();
     const diag = getStorageDiagnostic();
-    res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=120');
-    res.removeHeader('Pragma');
-    res.removeHeader('Expires');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     res.json({
       hasMembers: summary.hasMembers,
       activeMembersCount: summary.activeMembersCount,
@@ -1069,9 +1068,9 @@ apiRouter.get('/auth/bootstrap-status', async (_req, res) => {
 apiRouter.get('/auth/references', async (_req, res) => {
   try {
     const summary = await loadUserBootstrapSummary();
-    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
-    res.removeHeader('Pragma');
-    res.removeHeader('Expires');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     res.json({
       members: summary.activeReferences,
       hasMembers: summary.hasMembers,
@@ -9263,9 +9262,12 @@ apiRouter.get(
       const queueStats = computeEmailQueueStats(state.emailQueue || []);
       const imageKitCfg = getImageKitConfig();
       const hasImgbb = Boolean(process.env.IMGBB_API_KEY?.trim());
+      const diag = getStorageDiagnostic();
 
       res.json({
-        storageEngine: getStorageEngine(),
+        storageEngine: diag.storageEngine,
+        storageReason: diag.storageReason,
+        connectionErrorCode: diag.connectionErrorCode,
         encryption: getEncryptionKeyStatus(),
         smtp: {
           ...smtpSummary,
@@ -12871,9 +12873,9 @@ const VALID_FAQ_CATEGORIES = new Set<FaqCategory>([
 apiRouter.get('/faqs', async (_req, res) => {
   try {
     const faqs = await loadFaqsOnly();
-    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
-    res.removeHeader('Pragma');
-    res.removeHeader('Expires');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     res.json({ faqs });
   } catch (err) {
     console.error('Fetch FAQs error:', err);

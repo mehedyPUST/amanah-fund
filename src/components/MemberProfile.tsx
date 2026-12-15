@@ -32,10 +32,12 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import type { AppLocale } from '../i18n/config.ts';
 import { translateRoleLabel } from '../i18n/messages.ts';
+import { queryKeys } from '../lib/queryKeys.ts';
 import type {
   IdentityDocType,
   MaritalStatus,
@@ -50,6 +52,7 @@ import type {
   UserRegistrationDetails,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
+import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import {
   syncFcmPushSubscription,
   unregisterFcmPushSubscription,
@@ -196,6 +199,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
   const tCommon = useTranslations('Common');
   const locale = useLocale() as AppLocale;
   const { setUser } = useCoopSession();
+  const queryClient = useQueryClient();
   const toast = useToast();
 
   const [profile, setProfile] = useState<PublicUser>(user);
@@ -223,6 +227,8 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     totp: false,
     alerts: false,
   });
+  const credentialsOpenRef = useRef(false);
+  credentialsOpenRef.current = expandedTopics.credentials;
 
   const toggleTopic = useCallback(
     (topic: 'credentials' | 'contact' | 'password' | 'mobilePin' | 'totp' | 'alerts') => {
@@ -539,7 +545,42 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
   useEffect(() => {
     void loadProfile(false);
-  }, [loadProfile]);
+
+    const handleBackgroundSync = async () => {
+      if (!credentialsOpenRef.current) {
+        await loadProfile(true);
+        return;
+      }
+      // Keep active form inputs untouched while still syncing approval status & reference options
+      try {
+        const [res, reqRes, refRes] = await Promise.all([
+          api.getProfile(),
+          api.getProfileChangeRequests().catch(() => ({ requests: [] as ProfileChangeRequest[] })),
+          api
+            .getReferenceMembers()
+            .catch(() => ({ members: [] as Array<{ name: string; memberCode: string }> })),
+        ]);
+        setProfile(res.user);
+        setChangeRequests(reqRes.requests.filter((r) => r.userId === user.id));
+        setReferenceOptions(refRes.members || []);
+      } catch {
+        // ignore silent background sync errors
+      }
+    };
+
+    const onSyncEvent = () => {
+      void handleBackgroundSync();
+    };
+    window.addEventListener('amanah:refresh', onSyncEvent);
+    const unsubscribe = subscribeRealtimeEvents({
+      'profile:updated': onSyncEvent,
+      'members:updated': onSyncEvent,
+    });
+    return () => {
+      window.removeEventListener('amanah:refresh', onSyncEvent);
+      unsubscribe();
+    };
+  }, [loadProfile, user.id]);
 
   useEffect(() => {
     return () => {
@@ -1422,13 +1463,27 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                 });
               });
             }
-            void Promise.all([loadProfile(true), onRefresh()]);
+            void Promise.all([
+              loadProfile(true),
+              onRefresh(),
+              queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.profileChangeRequests() }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
+            ]);
           } else {
             populateForm(res.user);
             setUser(res.user);
             setModal(null);
             toast.success(t('profileSavedTitle'), t('profileSavedDesc'));
-            void Promise.all([loadProfile(true), onRefresh()]);
+            void Promise.all([
+              loadProfile(true),
+              onRefresh(),
+              queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.profileChangeRequests() }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
+            ]);
           }
         } catch (err) {
           setModal({

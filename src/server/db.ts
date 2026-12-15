@@ -161,6 +161,7 @@ interface AmanahDbRuntime {
   lastMongoAttemptAt: number;
   initPromise: Promise<StorageEngine> | null;
   memoryState: VaultState | null;
+  localVaultMtimeMs: number | null;
   vaultWriteQueue: Promise<void>;
   vaultCache: VaultState | null;
   vaultCacheExpiresAt: number;
@@ -178,9 +179,12 @@ interface AmanahDbRuntime {
     | null;
 }
 
+const IS_SERVERLESS =
+  process.env.VERCEL === '1' || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
 const MONGO_RETRY_COOLDOWN_MS = 15_000;
-const VAULT_READ_CACHE_TTL_MS = 5_000;
-const PUBLIC_SLICE_CACHE_TTL_MS = 15_000;
+const MONGO_WRITE_RETRY_COOLDOWN_MS = 1_500;
+const VAULT_READ_CACHE_TTL_MS = IS_SERVERLESS ? 0 : 5_000;
+const PUBLIC_SLICE_CACHE_TTL_MS = IS_SERVERLESS ? 0 : 15_000;
 const SCHEMA_INIT_VERSION = 2;
 
 const globalForDb = globalThis as typeof globalThis & {
@@ -199,6 +203,7 @@ const runtime: AmanahDbRuntime =
     lastMongoAttemptAt: 0,
     initPromise: null,
     memoryState: null,
+    localVaultMtimeMs: null,
     vaultWriteQueue: Promise.resolve(),
     vaultCache: null,
     vaultCacheExpiresAt: 0,
@@ -223,6 +228,7 @@ export function registerVaultNotificationsCommitHook(
 // Ensure fields exist if runtime survived hot reload from an older shape
 if (!runtime.userCache) runtime.userCache = new Map();
 if (!runtime.revokedTokenIds) runtime.revokedTokenIds = new Map();
+if (runtime.localVaultMtimeMs === undefined) runtime.localVaultMtimeMs = null;
 
 function invalidateReadCaches(): void {
   runtime.vaultCache = null;
@@ -236,6 +242,12 @@ function invalidateReadCaches(): void {
 }
 
 function hydrateReadCachesFromState(state: VaultState): void {
+  if (IS_SERVERLESS) {
+    // Serverless multi-instance deployments must not retain cross-request read caches
+    // because another function instance may mutate MongoDB between requests.
+    invalidateReadCaches();
+    return;
+  }
   const now = Date.now();
   runtime.vaultCache = structuredClone(state);
   runtime.vaultCacheExpiresAt = now + VAULT_READ_CACHE_TTL_MS;
@@ -576,8 +588,44 @@ export function normalizeVaultState(state: VaultState): VaultState {
   return state;
 }
 
+function isMongoConnectionError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: unknown; code?: unknown; message?: unknown };
+  const name = typeof e.name === 'string' ? e.name : '';
+  const msg = typeof e.message === 'string' ? e.message : '';
+  if (
+    name === 'MongoNetworkError' ||
+    name === 'MongoNetworkTimeoutError' ||
+    name === 'MongoServerSelectionError' ||
+    name === 'MongoTopologyClosedError' ||
+    name === 'MongoNotConnectedError' ||
+    name === 'MongoWaitQueueTimeoutError'
+  ) {
+    return true;
+  }
+  return /topology\s+is\s+closed|not\s+connected|ECONNRESET|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|server\s+selection\s+timed\s+out/i.test(
+    msg
+  );
+}
+
+async function resetMongoConnection(err?: unknown): Promise<void> {
+  const client = runtime.mongoClient;
+  runtime.mongoClient = null;
+  runtime.mongoDb = null;
+  runtime.lastMongoAttemptAt = 0;
+  runtime.revokedTokenIndexesReady = false;
+  invalidateReadCaches();
+  if (err) {
+    runtime.storageEngine = 'encrypted_local_vault';
+    runtime.storageReason = 'connection_failed';
+    runtime.connectionErrorCode = extractSafeErrorCode(err);
+  }
+  if (client) {
+    await client.close().catch(() => undefined);
+  }
+}
+
 function readLocalVault(): VaultState {
-  if (runtime.memoryState) return structuredClone(runtime.memoryState);
   if (!fs.existsSync(VAULT_DIR)) {
     fs.mkdirSync(VAULT_DIR, { recursive: true });
   }
@@ -585,15 +633,42 @@ function readLocalVault(): VaultState {
     const empty = createEmptyVaultState();
     fs.writeFileSync(VAULT_FILE, JSON.stringify(empty, null, 2), 'utf8');
     runtime.memoryState = empty;
+    try {
+      runtime.localVaultMtimeMs = fs.statSync(VAULT_FILE).mtimeMs;
+    } catch {
+      runtime.localVaultMtimeMs = null;
+    }
     return structuredClone(empty);
   }
+
+  let currentMtimeMs: number | null = null;
+  try {
+    currentMtimeMs = fs.statSync(VAULT_FILE).mtimeMs;
+  } catch {
+    currentMtimeMs = null;
+  }
+
+  if (
+    runtime.memoryState &&
+    currentMtimeMs !== null &&
+    runtime.localVaultMtimeMs === currentMtimeMs
+  ) {
+    return structuredClone(runtime.memoryState);
+  }
+
   const raw = fs.readFileSync(VAULT_FILE, 'utf8');
   const parsed = JSON.parse(raw) as VaultState;
   const { changed } = purgeOrphanRecords(parsed);
   runtime.memoryState = normalizeVaultState(parsed);
   if (changed) {
     fs.writeFileSync(VAULT_FILE, JSON.stringify(runtime.memoryState, null, 2), 'utf8');
+    try {
+      currentMtimeMs = fs.statSync(VAULT_FILE).mtimeMs;
+    } catch {
+      currentMtimeMs = null;
+    }
   }
+  runtime.localVaultMtimeMs = currentMtimeMs;
   return structuredClone(runtime.memoryState);
 }
 
@@ -603,22 +678,33 @@ function writeLocalVault(state: VaultState): void {
     fs.mkdirSync(VAULT_DIR, { recursive: true });
   }
   fs.writeFileSync(VAULT_FILE, JSON.stringify(state, null, 2), 'utf8');
+  try {
+    runtime.localVaultMtimeMs = fs.statSync(VAULT_FILE).mtimeMs;
+  } catch {
+    runtime.localVaultMtimeMs = null;
+  }
 }
 
-export async function initDatabase(): Promise<StorageEngine> {
+export async function initDatabase(options?: {
+  forceRetry?: boolean;
+  forWrite?: boolean;
+}): Promise<StorageEngine> {
   if (runtime.mongoDb && runtime.storageEngine === 'mongodb_atlas') {
     return runtime.storageEngine;
   }
 
   const parsedUri = parseMongoUri(process.env.MONGODB_URI);
 
-  if (runtime.initialized) {
+  if (runtime.initialized && !options?.forceRetry) {
     if (!parsedUri.uri) {
       runtime.storageReason = parsedUri.reason ?? 'missing_uri';
       return runtime.storageEngine;
     }
+    const cooldown = options?.forWrite
+      ? MONGO_WRITE_RETRY_COOLDOWN_MS
+      : MONGO_RETRY_COOLDOWN_MS;
     // Allow automatic recovery from transient Atlas cold-start / network timeouts
-    if (Date.now() - runtime.lastMongoAttemptAt < MONGO_RETRY_COOLDOWN_MS) {
+    if (Date.now() - runtime.lastMongoAttemptAt < cooldown) {
       return runtime.storageEngine;
     }
   }
@@ -642,12 +728,24 @@ export async function initDatabase(): Promise<StorageEngine> {
           minPoolSize: 0,
         });
         await candidateClient.connect();
+        candidateClient.on('topologyClosed', () => {
+          if (runtime.mongoClient === candidateClient) {
+            runtime.mongoClient = null;
+            runtime.mongoDb = null;
+            runtime.revokedTokenIndexesReady = false;
+            runtime.storageEngine = 'encrypted_local_vault';
+            runtime.storageReason = 'connection_failed';
+            runtime.connectionErrorCode = 'MongoTopologyClosedError';
+            invalidateReadCaches();
+          }
+        });
         const db = candidateClient.db(dbName);
         runtime.mongoClient = candidateClient;
         runtime.mongoDb = db;
         runtime.storageEngine = 'mongodb_atlas';
         runtime.storageReason = 'connected';
         runtime.connectionErrorCode = null;
+        invalidateReadCaches();
 
         const existingConfig = await db
           .collection<FundConfig & { schemaInitVersion?: number }>('fundConfig')
@@ -725,7 +823,9 @@ export async function initDatabase(): Promise<StorageEngine> {
         runtime.storageEngine = 'encrypted_local_vault';
         runtime.storageReason = 'connection_failed';
         runtime.connectionErrorCode = safeCode;
-        readLocalVault();
+        if (!IS_SERVERLESS) {
+          readLocalVault();
+        }
         runtime.initialized = true;
         return runtime.storageEngine;
       }
@@ -745,6 +845,50 @@ export async function initDatabase(): Promise<StorageEngine> {
     runtime.initPromise = null;
   });
   return runtime.initPromise;
+}
+
+async function runWithMongoRecovery<T>(
+  operation: (mongoDb: Db) => Promise<T>,
+  options?: { forWrite?: boolean }
+): Promise<{ usedMongo: true; value: T } | { usedMongo: false }> {
+  await initDatabase({ forWrite: options?.forWrite });
+  const parsedUri = parseMongoUri(process.env.MONGODB_URI);
+
+  if (!runtime.mongoDb && parsedUri.uri && (options?.forWrite || IS_SERVERLESS)) {
+    await initDatabase({ forceRetry: true, forWrite: options?.forWrite });
+  }
+
+  let mongoDb = runtime.mongoDb;
+  if (!mongoDb) {
+    if (parsedUri.uri && (options?.forWrite || IS_SERVERLESS)) {
+      throw new Error(
+        `MongoDB Atlas is configured but currently unreachable (${runtime.connectionErrorCode || runtime.storageReason}). Refusing ephemeral fallback to prevent unsynced data.`
+      );
+    }
+    return { usedMongo: false };
+  }
+
+  try {
+    const value = await operation(mongoDb);
+    return { usedMongo: true, value };
+  } catch (err) {
+    if (!isMongoConnectionError(err)) {
+      throw err;
+    }
+    console.warn(
+      `[DB] MongoDB operation failed with connection error (${extractSafeErrorCode(err)}); reconnecting and retrying once.`
+    );
+    await resetMongoConnection(err);
+    await initDatabase({ forceRetry: true, forWrite: options?.forWrite });
+    mongoDb = runtime.mongoDb;
+    if (!mongoDb) {
+      throw new Error(
+        `MongoDB Atlas connection lost and reconnect failed (${runtime.connectionErrorCode || 'connection_failed'}).`
+      );
+    }
+    const retriedValue = await operation(mongoDb);
+    return { usedMongo: true, value: retriedValue };
+  }
 }
 
 export function getStorageEngine(): StorageEngine {
@@ -826,45 +970,72 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
 }
 
 export async function loadVaultState(options?: { bypassCache?: boolean }): Promise<VaultState> {
-  await initDatabase();
-  const mongoDb = runtime.mongoDb;
-  if (mongoDb) {
-    const bypass = Boolean(options?.bypassCache);
-    if (!bypass && runtime.vaultCache && Date.now() < runtime.vaultCacheExpiresAt) {
-      return structuredClone(runtime.vaultCache);
-    }
-    if (!bypass && runtime.vaultLoadPromise) {
-      const shared = await runtime.vaultLoadPromise;
-      return structuredClone(shared);
-    }
-
-    const loadPromise = fetchVaultStateFromMongo(mongoDb)
-      .then((normalized) => {
-        hydrateReadCachesFromState(normalized);
-        return normalized;
-      })
-      .finally(() => {
-        if (runtime.vaultLoadPromise === loadPromise) {
-          runtime.vaultLoadPromise = null;
-        }
-      });
-
-    if (!bypass) {
-      runtime.vaultLoadPromise = loadPromise;
-    }
-    const fresh = await loadPromise;
-    return structuredClone(fresh);
+  const bypass = IS_SERVERLESS || Boolean(options?.bypassCache);
+  if (!bypass && runtime.vaultCache && Date.now() < runtime.vaultCacheExpiresAt) {
+    return structuredClone(runtime.vaultCache);
   }
-  return readLocalVault();
+  if (!bypass && runtime.vaultLoadPromise) {
+    const shared = await runtime.vaultLoadPromise;
+    return structuredClone(shared);
+  }
+
+  const loadPromise = (async () => {
+    const res = await runWithMongoRecovery((mongoDb) => fetchVaultStateFromMongo(mongoDb));
+    if (res.usedMongo) {
+      hydrateReadCachesFromState(res.value);
+      return res.value;
+    }
+    return readLocalVault();
+  })().finally(() => {
+    if (runtime.vaultLoadPromise === loadPromise) {
+      runtime.vaultLoadPromise = null;
+    }
+  });
+
+  if (!bypass) {
+    runtime.vaultLoadPromise = loadPromise;
+  }
+  const fresh = await loadPromise;
+  return structuredClone(fresh);
 }
 
 /** Lightweight single-collection auth lookup so middleware does not load all 17 collections. */
 export async function findActiveUserByIds(ids: string[]): Promise<StoredUser | null> {
   if (ids.length === 0) return null;
-  await initDatabase();
-  const mongoDb = runtime.mongoDb;
 
-  if (!mongoDb) {
+  const now = Date.now();
+  if (!IS_SERVERLESS && runtime.vaultCache && now < runtime.vaultCacheExpiresAt) {
+    for (const id of ids) {
+      const found = runtime.vaultCache.users.find((u) => u.id === id && u.status === 'active');
+      if (found) return structuredClone(found);
+    }
+    return null;
+  }
+
+  if (!IS_SERVERLESS) {
+    // Check per-user short-TTL cache before hitting MongoDB
+    let allCached = true;
+    for (const id of ids) {
+      const cached = runtime.userCache.get(id);
+      if (!cached || now >= cached.expiresAt) {
+        allCached = false;
+        break;
+      }
+      if (cached.value && cached.value.status === 'active') {
+        return structuredClone(cached.value);
+      }
+    }
+    if (allCached) return null;
+  }
+
+  const res = await runWithMongoRecovery((mongoDb) =>
+    mongoDb
+      .collection<StoredUser>('users')
+      .find({ id: { $in: ids }, status: 'active' }, { projection: { _id: 0 } })
+      .toArray()
+  );
+
+  if (!res.usedMongo) {
     const state = readLocalVault();
     for (const id of ids) {
       const found = state.users.find((u) => u.id === id && u.status === 'active');
@@ -873,37 +1044,12 @@ export async function findActiveUserByIds(ids: string[]): Promise<StoredUser | n
     return null;
   }
 
-  const now = Date.now();
-  if (runtime.vaultCache && now < runtime.vaultCacheExpiresAt) {
+  const byId = new Map(res.value.map((u) => [u.id, u]));
+  if (!IS_SERVERLESS) {
+    const expiresAt = Date.now() + VAULT_READ_CACHE_TTL_MS;
     for (const id of ids) {
-      const found = runtime.vaultCache.users.find((u) => u.id === id && u.status === 'active');
-      if (found) return structuredClone(found);
+      runtime.userCache.set(id, { value: byId.get(id) ?? null, expiresAt });
     }
-    return null;
-  }
-
-  // Check per-user short-TTL cache before hitting MongoDB
-  let allCached = true;
-  for (const id of ids) {
-    const cached = runtime.userCache.get(id);
-    if (!cached || now >= cached.expiresAt) {
-      allCached = false;
-      break;
-    }
-    if (cached.value && cached.value.status === 'active') {
-      return structuredClone(cached.value);
-    }
-  }
-  if (allCached) return null;
-
-  const docs = await mongoDb
-    .collection<StoredUser>('users')
-    .find({ id: { $in: ids }, status: 'active' }, { projection: { _id: 0 } })
-    .toArray();
-  const byId = new Map(docs.map((u) => [u.id, u]));
-  const expiresAt = Date.now() + VAULT_READ_CACHE_TTL_MS;
-  for (const id of ids) {
-    runtime.userCache.set(id, { value: byId.get(id) ?? null, expiresAt });
   }
   for (const id of ids) {
     const found = byId.get(id);
@@ -914,102 +1060,116 @@ export async function findActiveUserByIds(ids: string[]): Promise<StoredUser | n
 
 /** Lightweight single-collection loader for fundConfig / constitution metadata. */
 export async function loadFundConfigOnly(): Promise<FundConfig> {
-  await initDatabase();
-  const mongoDb = runtime.mongoDb;
-  if (!mongoDb) {
-    return readLocalVault().fundConfig;
-  }
   const now = Date.now();
-  if (runtime.fundConfigCache && now < runtime.fundConfigCache.expiresAt) {
+  if (!IS_SERVERLESS && runtime.fundConfigCache && now < runtime.fundConfigCache.expiresAt) {
     return structuredClone(runtime.fundConfigCache.value);
   }
-  const doc = await mongoDb
-    .collection<FundConfig>('fundConfig')
-    .findOne({ id: 'default-config' }, { projection: { _id: 0 } });
-  const cfg = doc || createEmptyVaultState().fundConfig;
-  runtime.fundConfigCache = {
-    value: structuredClone(cfg),
-    expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
-  };
+  const res = await runWithMongoRecovery((mongoDb) =>
+    mongoDb.collection<FundConfig>('fundConfig').findOne({ id: 'default-config' }, { projection: { _id: 0 } })
+  );
+  if (!res.usedMongo) {
+    return readLocalVault().fundConfig;
+  }
+  const cfg = res.value || createEmptyVaultState().fundConfig;
+  if (!IS_SERVERLESS) {
+    runtime.fundConfigCache = {
+      value: structuredClone(cfg),
+      expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
+    };
+  }
   return structuredClone(cfg);
 }
 
 /** Lightweight single-collection loader for FAQs. */
 export async function loadFaqsOnly(): Promise<FaqItem[]> {
-  await initDatabase();
-  const mongoDb = runtime.mongoDb;
-  if (!mongoDb) {
+  const now = Date.now();
+  if (!IS_SERVERLESS && runtime.faqsCache && now < runtime.faqsCache.expiresAt) {
+    return structuredClone(runtime.faqsCache.value);
+  }
+  const res = await runWithMongoRecovery((mongoDb) =>
+    mongoDb
+      .collection<FaqItem>('faqs')
+      .find({}, { projection: { _id: 0 } })
+      .sort({ sortOrder: 1, createdAt: 1 })
+      .toArray()
+  );
+  if (!res.usedMongo) {
     const state = readLocalVault();
     return sortFaqItems(Array.isArray(state.faqs) ? state.faqs : []);
   }
-  const now = Date.now();
-  if (runtime.faqsCache && now < runtime.faqsCache.expiresAt) {
-    return structuredClone(runtime.faqsCache.value);
+  const sorted = sortFaqItems(res.value);
+  if (!IS_SERVERLESS) {
+    runtime.faqsCache = {
+      value: structuredClone(sorted),
+      expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
+    };
   }
-  const docs = await mongoDb
-    .collection<FaqItem>('faqs')
-    .find({}, { projection: { _id: 0 } })
-    .sort({ sortOrder: 1, createdAt: 1 })
-    .toArray();
-  const sorted = sortFaqItems(docs);
-  runtime.faqsCache = {
-    value: structuredClone(sorted),
-    expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
-  };
   return structuredClone(sorted);
 }
 
 /** Lightweight single-collection loader for pre-approved mobile whitelist. */
 export async function loadPreApprovedPhonesOnly(): Promise<PreApprovedPhoneRecord[]> {
-  await initDatabase();
-  const mongoDb = runtime.mongoDb;
-  if (!mongoDb) {
-    return readLocalVault().preApprovedPhones || [];
-  }
   const now = Date.now();
-  if (runtime.preApprovedPhonesCache && now < runtime.preApprovedPhonesCache.expiresAt) {
+  if (!IS_SERVERLESS && runtime.preApprovedPhonesCache && now < runtime.preApprovedPhonesCache.expiresAt) {
     return structuredClone(runtime.preApprovedPhonesCache.value);
   }
-  const docs = await mongoDb
-    .collection<PreApprovedPhoneRecord>('preApprovedPhones')
-    .find({}, { projection: { _id: 0 } })
-    .sort({ addedAt: -1 })
-    .toArray();
-  runtime.preApprovedPhonesCache = {
-    value: structuredClone(docs),
-    expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
-  };
-  return structuredClone(docs);
+  const res = await runWithMongoRecovery((mongoDb) =>
+    mongoDb
+      .collection<PreApprovedPhoneRecord>('preApprovedPhones')
+      .find({}, { projection: { _id: 0 } })
+      .sort({ addedAt: -1 })
+      .toArray()
+  );
+  if (!res.usedMongo) {
+    return readLocalVault().preApprovedPhones || [];
+  }
+  if (!IS_SERVERLESS) {
+    runtime.preApprovedPhonesCache = {
+      value: structuredClone(res.value),
+      expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
+    };
+  }
+  return structuredClone(res.value);
 }
 
 /** Lightweight single-collection loader for cooperative notices. */
 export async function loadNoticesOnly(): Promise<CoopNotice[]> {
-  await initDatabase();
-  const mongoDb = runtime.mongoDb;
-  if (!mongoDb) {
-    return readLocalVault().notices || [];
-  }
   const now = Date.now();
-  if (runtime.noticesCache && now < runtime.noticesCache.expiresAt) {
+  if (!IS_SERVERLESS && runtime.noticesCache && now < runtime.noticesCache.expiresAt) {
     return structuredClone(runtime.noticesCache.value);
   }
-  const docs = await mongoDb
-    .collection<CoopNotice>('notices')
-    .find({}, { projection: { _id: 0 } })
-    .sort({ createdAt: -1 })
-    .toArray();
-  runtime.noticesCache = {
-    value: structuredClone(docs),
-    expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
-  };
-  return structuredClone(docs);
+  const res = await runWithMongoRecovery((mongoDb) =>
+    mongoDb
+      .collection<CoopNotice>('notices')
+      .find({}, { projection: { _id: 0 } })
+      .sort({ createdAt: -1 })
+      .toArray()
+  );
+  if (!res.usedMongo) {
+    return readLocalVault().notices || [];
+  }
+  if (!IS_SERVERLESS) {
+    runtime.noticesCache = {
+      value: structuredClone(res.value),
+      expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
+    };
+  }
+  return structuredClone(res.value);
 }
 
 /** Lightweight single-collection loader for login/signup bootstrap & reference lists. */
 export async function loadUserBootstrapSummary(): Promise<UserBootstrapSummary> {
-  await initDatabase();
-  const mongoDb = runtime.mongoDb;
-  if (!mongoDb) {
+  const now = Date.now();
+  if (!IS_SERVERLESS && runtime.bootstrapSummaryCache && now < runtime.bootstrapSummaryCache.expiresAt) {
+    return structuredClone(runtime.bootstrapSummaryCache.value);
+  }
+  const res = await runWithMongoRecovery((mongoDb) =>
+    mongoDb
+      .collection<Pick<StoredUser, 'name' | 'memberCode' | 'status'>>('users')
+      .find({}, { projection: { _id: 0, name: 1, memberCode: 1, status: 1 } })
+      .toArray()
+  );
+  if (!res.usedMongo) {
     const state = readLocalVault();
     const active = state.users.filter((u) => u.status === 'active');
     return {
@@ -1018,24 +1178,18 @@ export async function loadUserBootstrapSummary(): Promise<UserBootstrapSummary> 
       activeReferences: active.map((u) => ({ name: u.name, memberCode: u.memberCode })),
     };
   }
-  const now = Date.now();
-  if (runtime.bootstrapSummaryCache && now < runtime.bootstrapSummaryCache.expiresAt) {
-    return structuredClone(runtime.bootstrapSummaryCache.value);
-  }
-  const docs = await mongoDb
-    .collection<Pick<StoredUser, 'name' | 'memberCode' | 'status'>>('users')
-    .find({}, { projection: { _id: 0, name: 1, memberCode: 1, status: 1 } })
-    .toArray();
-  const active = docs.filter((u) => u.status === 'active');
+  const active = res.value.filter((u) => u.status === 'active');
   const summary: UserBootstrapSummary = {
-    hasMembers: docs.length > 0,
+    hasMembers: res.value.length > 0,
     activeMembersCount: active.length,
     activeReferences: active.map((u) => ({ name: u.name, memberCode: u.memberCode })),
   };
-  runtime.bootstrapSummaryCache = {
-    value: structuredClone(summary),
-    expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
-  };
+  if (!IS_SERVERLESS) {
+    runtime.bootstrapSummaryCache = {
+      value: structuredClone(summary),
+      expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
+    };
+  }
   return structuredClone(summary);
 }
 
@@ -1069,108 +1223,117 @@ async function syncCollectionById<T extends { id: string }>(
   }
 }
 
+async function persistVaultCollectionsToMongo(
+  mongoDb: Db,
+  current: VaultState,
+  next: VaultState
+): Promise<void> {
+  const configChanged = JSON.stringify(current.fundConfig) !== JSON.stringify(next.fundConfig);
+  await Promise.all([
+    syncCollectionById(mongoDb, 'users', current.users, next.users),
+    configChanged
+      ? mongoDb
+          .collection('fundConfig')
+          .replaceOne(
+            { id: 'default-config' },
+            { ...next.fundConfig, schemaInitVersion: SCHEMA_INIT_VERSION },
+            { upsert: true }
+          )
+      : Promise.resolve(),
+    syncCollectionById(mongoDb, 'contributions', current.contributions, next.contributions),
+    syncCollectionById(mongoDb, 'loans', current.loans, next.loans),
+    syncCollectionById(mongoDb, 'halalProjects', current.halalProjects, next.halalProjects),
+    syncCollectionById(
+      mongoDb,
+      'emailNotifications',
+      current.emailNotifications,
+      next.emailNotifications
+    ),
+    syncCollectionById(mongoDb, 'auditLogs', current.auditLogs, next.auditLogs),
+    syncCollectionById(mongoDb, 'communityPosts', current.communityPosts, next.communityPosts),
+    syncCollectionById(
+      mongoDb,
+      'decisionPolls',
+      current.decisionPolls || [],
+      next.decisionPolls || []
+    ),
+    syncCollectionById(mongoDb, 'meetings', current.meetings || [], next.meetings || []),
+    syncCollectionById(mongoDb, 'notices', current.notices || [], next.notices || []),
+    syncCollectionById(
+      mongoDb,
+      'profileChangeRequests',
+      current.profileChangeRequests || [],
+      next.profileChangeRequests || []
+    ),
+    syncCollectionById(
+      mongoDb,
+      'passwordResetRequests',
+      current.passwordResetRequests || [],
+      next.passwordResetRequests || []
+    ),
+    syncCollectionById(mongoDb, 'emailQueue', current.emailQueue || [], next.emailQueue || []),
+    syncCollectionById(mongoDb, 'faqs', current.faqs || [], next.faqs || []),
+    syncCollectionById(
+      mongoDb,
+      'preApprovedPhones',
+      current.preApprovedPhones || [],
+      next.preApprovedPhones || []
+    ),
+    syncCollectionById(
+      mongoDb,
+      'usedActivationOtps',
+      current.usedActivationOtps || [],
+      next.usedActivationOtps || []
+    ),
+    syncCollectionById(mongoDb, 'fcmTokens', current.fcmTokens || [], next.fcmTokens || []),
+    syncCollectionById(
+      mongoDb,
+      'committeeTerms',
+      current.committeeTerms || [],
+      next.committeeTerms || []
+    ),
+  ]);
+}
+
 export async function updateVaultState(
   mutator: (state: VaultState) => VaultState | Promise<VaultState>
 ): Promise<VaultState> {
   let addedNotifications: EmailNotification[] = [];
   const run = async (): Promise<VaultState> => {
-    // Always read authoritative state from storage before applying a mutation.
-    const current = await loadVaultState({ bypassCache: true });
-    const next = await mutator(structuredClone(current));
+    let current = await loadVaultState({ bypassCache: true });
+    let next = await mutator(structuredClone(current));
 
-    const mongoDb = runtime.mongoDb;
-    if (mongoDb) {
-      const configChanged = JSON.stringify(current.fundConfig) !== JSON.stringify(next.fundConfig);
-      await Promise.all([
-        syncCollectionById(mongoDb, 'users', current.users, next.users),
-        configChanged
-          ? mongoDb
-              .collection('fundConfig')
-              .replaceOne(
-                { id: 'default-config' },
-                { ...next.fundConfig, schemaInitVersion: SCHEMA_INIT_VERSION },
-                { upsert: true }
-              )
-          : Promise.resolve(),
-        syncCollectionById(mongoDb, 'contributions', current.contributions, next.contributions),
-        syncCollectionById(mongoDb, 'loans', current.loans, next.loans),
-        syncCollectionById(mongoDb, 'halalProjects', current.halalProjects, next.halalProjects),
-        syncCollectionById(
-          mongoDb,
-          'emailNotifications',
-          current.emailNotifications,
-          next.emailNotifications
-        ),
-        syncCollectionById(mongoDb, 'auditLogs', current.auditLogs, next.auditLogs),
-        syncCollectionById(mongoDb, 'communityPosts', current.communityPosts, next.communityPosts),
-        syncCollectionById(
-          mongoDb,
-          'decisionPolls',
-          current.decisionPolls || [],
-          next.decisionPolls || []
-        ),
-        syncCollectionById(
-          mongoDb,
-          'meetings',
-          current.meetings || [],
-          next.meetings || []
-        ),
-        syncCollectionById(
-          mongoDb,
-          'notices',
-          current.notices || [],
-          next.notices || []
-        ),
-        syncCollectionById(
-          mongoDb,
-          'profileChangeRequests',
-          current.profileChangeRequests || [],
-          next.profileChangeRequests || []
-        ),
-        syncCollectionById(
-          mongoDb,
-          'passwordResetRequests',
-          current.passwordResetRequests || [],
-          next.passwordResetRequests || []
-        ),
-        syncCollectionById(
-          mongoDb,
-          'emailQueue',
-          current.emailQueue || [],
-          next.emailQueue || []
-        ),
-        syncCollectionById(
-          mongoDb,
-          'faqs',
-          current.faqs || [],
-          next.faqs || []
-        ),
-        syncCollectionById(
-          mongoDb,
-          'preApprovedPhones',
-          current.preApprovedPhones || [],
-          next.preApprovedPhones || []
-        ),
-        syncCollectionById(
-          mongoDb,
-          'usedActivationOtps',
-          current.usedActivationOtps || [],
-          next.usedActivationOtps || []
-        ),
-        syncCollectionById(
-          mongoDb,
-          'fcmTokens',
-          current.fcmTokens || [],
-          next.fcmTokens || []
-        ),
-        syncCollectionById(
-          mongoDb,
-          'committeeTerms',
-          current.committeeTerms || [],
-          next.committeeTerms || []
-        ),
-      ]);
+    const parsedUri = parseMongoUri(process.env.MONGODB_URI);
+    if (!runtime.mongoDb && parsedUri.uri) {
+      await initDatabase({ forceRetry: true, forWrite: true });
+    }
+
+    if (runtime.mongoDb) {
+      try {
+        await persistVaultCollectionsToMongo(runtime.mongoDb, current, next);
+      } catch (err) {
+        if (!isMongoConnectionError(err)) {
+          throw err;
+        }
+        console.warn(
+          `[DB] MongoDB write failed with connection error (${extractSafeErrorCode(err)}); reconnecting and re-applying mutation once.`
+        );
+        await resetMongoConnection(err);
+        await initDatabase({ forceRetry: true, forWrite: true });
+        if (!runtime.mongoDb) {
+          throw new Error(
+            `MongoDB Atlas connection lost during save (${runtime.connectionErrorCode || 'connection_failed'}).`
+          );
+        }
+        current = await fetchVaultStateFromMongo(runtime.mongoDb);
+        next = await mutator(structuredClone(current));
+        await persistVaultCollectionsToMongo(runtime.mongoDb, current, next);
+      }
       hydrateReadCachesFromState(next);
+    } else if (parsedUri.uri) {
+      throw new Error(
+        `MongoDB Atlas is configured but unavailable (${runtime.connectionErrorCode || runtime.storageReason}). Changes were not saved locally to avoid desynchronization.`
+      );
     } else {
       invalidateReadCaches();
       writeLocalVault(next);

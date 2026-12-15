@@ -48,6 +48,7 @@ import type {
   PublicUser,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
+import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import {
   computeContributionRateReviewStatus,
@@ -312,6 +313,22 @@ export function AdminSiteSettingsView({
     if (!isAdmin) return;
     await systemStatusQuery.refetch();
   }, [isAdmin, systemStatusQuery]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    const handleSync = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.systemStatus() });
+    };
+    window.addEventListener('amanah:refresh', handleSync);
+    const unsubscribe = subscribeRealtimeEvents({
+      'config:updated': handleSync,
+      'members:updated': handleSync,
+    });
+    return () => {
+      window.removeEventListener('amanah:refresh', handleSync);
+      unsubscribe();
+    };
+  }, [isAdmin, queryClient]);
 
   const savedScheduleNormalized = useMemo(
     () => normalizeContributionScheduleEntries(config?.monthlyContributionSchedule),
@@ -2203,11 +2220,32 @@ export function AdminSiteSettingsView({
                 <div className="p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/60 dark:bg-slate-950/55 shadow-xs space-y-1">
                   <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1.5">
-                      <Database className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                      <Database
+                        className={`w-3.5 h-3.5 ${
+                          systemStatus.storageEngine === 'mongodb_atlas'
+                            ? 'text-emerald-600'
+                            : systemStatus.storageReason === 'connection_failed'
+                              ? 'text-red-600'
+                              : 'text-amber-600'
+                        }`}
+                        aria-hidden="true"
+                      />
                       <span>{t('cardVaultTitle')}</span>
                     </span>
-                    <span className="px-1.5 py-0.5 rounded text-xs font-mono bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                      {t('statusOnline')}
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-xs font-mono ${
+                        systemStatus.storageEngine === 'mongodb_atlas'
+                          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                          : systemStatus.storageReason === 'connection_failed'
+                            ? 'bg-red-500/10 text-red-700 dark:text-red-300'
+                            : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {systemStatus.storageEngine === 'mongodb_atlas'
+                        ? t('statusOnline')
+                        : systemStatus.storageReason === 'connection_failed'
+                          ? t('statusConnectionError')
+                          : t('statusLocalFallback')}
                     </span>
                   </div>
                   <div className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -2215,6 +2253,21 @@ export function AdminSiteSettingsView({
                       ? t('storageMongo')
                       : t('storageLocal')}
                   </div>
+                  {systemStatus.storageEngine !== 'mongodb_atlas' && (
+                    <div
+                      className={`text-[11px] leading-snug ${
+                        systemStatus.storageReason === 'connection_failed'
+                          ? 'text-red-600 dark:text-red-400'
+                          : 'text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {systemStatus.storageReason === 'connection_failed'
+                        ? t('storageConnectionFailedHint', {
+                            code: systemStatus.connectionErrorCode || 'CONNECTION_ERROR',
+                          })
+                        : t('storageLocalHint')}
+                    </div>
+                  )}
                   <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
                     {t('storageTotals', {
                       savings: systemStatus.totals.contributionsCount,

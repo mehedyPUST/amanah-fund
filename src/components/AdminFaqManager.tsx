@@ -14,7 +14,9 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
+import { useQueryClient } from '@tanstack/react-query';
 import Skeleton from 'react-loading-skeleton';
+import { queryKeys } from '../lib/queryKeys.ts';
 import type { FaqCategory, FaqItem } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import {
@@ -25,11 +27,13 @@ import {
   type FaqFilterCategory,
 } from '../utils/faqDefaults.ts';
 import { formatDateTime } from '../utils/format.ts';
+import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 
 export function AdminFaqManager() {
   const { locale } = useCoopSession();
+  const queryClient = useQueryClient();
   const t = useTranslations('Admin.faq');
   const tFaq = useTranslations('Public.faq');
   const [faqs, setFaqs] = useState<FaqItem[]>([]);
@@ -82,8 +86,14 @@ export function AdminFaqManager() {
       void loadFaqs(true);
     };
     window.addEventListener('amanah:faq-updated', handleSync);
+    window.addEventListener('amanah:refresh', handleSync);
+    const unsubscribe = subscribeRealtimeEvents({
+      'faq:updated': handleSync,
+    });
     return () => {
       window.removeEventListener('amanah:faq-updated', handleSync);
+      window.removeEventListener('amanah:refresh', handleSync);
+      unsubscribe();
     };
   }, [loadFaqs]);
 
@@ -202,6 +212,7 @@ export function AdminFaqManager() {
       }
       setComposerOpen(false);
       setEditingFaq(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.public.faqs() });
       window.dispatchEvent(new CustomEvent('amanah:faq-updated'));
     } catch (err) {
       setFormError(err instanceof Error ? err.message : t('saveFailed'));
@@ -228,6 +239,7 @@ export function AdminFaqManager() {
         setEditingFaq(null);
       }
       setDeleteTarget(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.public.faqs() });
       window.dispatchEvent(new CustomEvent('amanah:faq-updated'));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('deleteFailed'));

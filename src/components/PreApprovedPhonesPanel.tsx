@@ -18,6 +18,7 @@ import type { PreApprovedPhoneRecord, PublicUser } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { formatShortDate } from '../utils/format.ts';
 import { parseMultipleBdMobiles } from '../utils/phoneWhitelist.ts';
+import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { useToast } from './ToastProvider.tsx';
 
@@ -42,21 +43,39 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
   const [modalBusy, setModalBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
-  const loadPhones = useCallback(async () => {
-    if (!isAdmin) return;
-    setLoading(true);
-    try {
-      const res = await api.getPreApprovedPhones();
-      setPhones(res.phones || []);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t('loadError'));
-    } finally {
-      setLoading(false);
-    }
-  }, [isAdmin, t, toast]);
+  const loadPhones = useCallback(
+    async (silent = false) => {
+      if (!isAdmin) return;
+      if (!silent) setLoading(true);
+      try {
+        const res = await api.getPreApprovedPhones();
+        setPhones(res.phones || []);
+      } catch (err) {
+        if (!silent) {
+          toast.error(err instanceof Error ? err.message : t('loadError'));
+        }
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [isAdmin, t, toast]
+  );
 
   useEffect(() => {
-    void loadPhones();
+    void loadPhones(false);
+    const handleSync = () => {
+      void loadPhones(true);
+    };
+    window.addEventListener('amanah:refresh', handleSync);
+    window.addEventListener('amanah:preapproved-phones-updated', handleSync);
+    const unsubscribe = subscribeRealtimeEvents({
+      'preapproved-phones:updated': handleSync,
+    });
+    return () => {
+      window.removeEventListener('amanah:refresh', handleSync);
+      window.removeEventListener('amanah:preapproved-phones-updated', handleSync);
+      unsubscribe();
+    };
   }, [loadPhones]);
 
   const filteredPhones = useMemo(() => {
@@ -91,6 +110,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
         toast.success(t('addedSuccessToast', { count: res.added.length }));
         setRawInput('');
         setLabelInput('');
+        window.dispatchEvent(new CustomEvent('amanah:preapproved-phones-updated'));
       }
       if (res.duplicates.length > 0) {
         toast.info(t('duplicatesToast', { phones: res.duplicates.join(', ') }));
@@ -114,6 +134,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
       setPhones(res.phones || []);
       toast.success(t('removedToast', { phone: confirmTarget.phone }));
       setConfirmTarget(null);
+      window.dispatchEvent(new CustomEvent('amanah:preapproved-phones-updated'));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('actionError'));
     } finally {
