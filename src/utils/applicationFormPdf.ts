@@ -301,12 +301,34 @@ function formatStatusEnglish(status?: UserStatus): string {
   }
 }
 
-function sanitizeFileSegment(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 32);
+function sanitizeCapitalizedFileSegment(value: string): string {
+  const cleaned = value
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  return cleaned
+    .split(/\s+/)
+    .map((word) => {
+      if (/\d/.test(word) || (word.length > 1 && word === word.toUpperCase())) {
+        return word.toUpperCase();
+      }
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
+    .join('-')
+    .slice(0, 32)
+    .replace(/-+$/g, '');
+}
+
+export function buildMembershipApplicationPdfFileName(
+  input: Pick<ApplicationFormPdfInput, 'memberCode' | 'applicantName'>,
+  date: Date = new Date()
+): string {
+  const dateStamp = date.toISOString().slice(0, 10);
+  const slug =
+    sanitizeCapitalizedFileSegment(input.memberCode || input.applicantName) || 'Applicant';
+  return `Amanah-Digital-Agreement-${slug}-${dateStamp}.pdf`;
 }
 
 /**
@@ -2066,7 +2088,5 @@ export async function downloadMembershipApplicationPdf(
   input: ApplicationFormPdfInput
 ): Promise<void> {
   const { doc } = await buildMembershipApplicationPdfDocument(input);
-  const dateStamp = new Date().toISOString().slice(0, 10);
-  const slug = sanitizeFileSegment(input.memberCode || input.applicantName) || 'applicant';
-  doc.save(`amanah-digital-agreement-${slug}-${dateStamp}.pdf`);
+  doc.save(buildMembershipApplicationPdfFileName(input));
 }

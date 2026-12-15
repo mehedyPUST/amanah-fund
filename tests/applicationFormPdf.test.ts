@@ -3,6 +3,7 @@ import type { UserRegistrationDetails } from '../src/types/coop.ts';
 import { generateAgreementQrDataUrl } from '../src/utils/agreementQr.ts';
 import {
   buildMembershipApplicationPdfDocument,
+  buildMembershipApplicationPdfFileName,
   type ApplicationFormPdfInput,
   type LoadedPdfImage,
 } from '../src/utils/applicationFormPdf.ts';
@@ -231,5 +232,22 @@ describe('Membership Application & Digital Agreement PDF single-page layout', ()
     expect(result.totalPages).toBe(2);
     expect(result.page1FinalY).toBeGreaterThanOrEqual(785);
     expect(result.page1FinalY).toBeLessThanOrEqual(818);
+  });
+
+  it('names downloaded Digital Agreement PDF files using capitalized words and uppercase member codes', () => {
+    const fixedDate = new Date('2026-12-15T10:00:00.000Z');
+    expect(
+      buildMembershipApplicationPdfFileName(
+        { memberCode: 'ac001', applicantName: 'Md. Mehedy Hasan' },
+        fixedDate
+      )
+    ).toBe('Amanah-Digital-Agreement-AC001-2026-12-15.pdf');
+
+    expect(
+      buildMembershipApplicationPdfFileName(
+        { applicantName: 'md. mehedy hasan' },
+        fixedDate
+      )
+    ).toBe('Amanah-Digital-Agreement-Md-Mehedy-Hasan-2026-12-15.pdf');
   });
 });
