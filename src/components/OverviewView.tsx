@@ -119,6 +119,8 @@ export function OverviewView({
           [
             'pending_shura_review',
             'shura_declined',
+            'pending_accounts_decision',
+            'deferred_next_month',
             'pending_guarantor',
             'pending_manager_review',
             'pending_vote',
@@ -213,6 +215,16 @@ export function OverviewView({
           progressPct = 60;
           const cast = loan.totalVotesCast ?? loan.votes.length;
           stageCaption = tOv('stageVotingOpen', { cast, total: loan.totalEligibleVoters });
+        } else if (loan.status === 'pending_accounts_decision') {
+          progressPct = 78;
+          stageCaption = tOv('stageAccountsDecision');
+          barColor = 'bg-sky-600 dark:bg-sky-500';
+        } else if (loan.status === 'deferred_next_month') {
+          progressPct = 65;
+          stageCaption = tOv('stageDeferredNextMonth', {
+            month: loan.deferredToMonth || '—',
+          });
+          barColor = 'bg-amber-500';
         } else if (loan.status === 'approved_pending_disbursement') {
           progressPct = 85;
           stageCaption = tOv('stageAwaitingAccountsDisbursement');
@@ -349,6 +361,38 @@ export function OverviewView({
           >
             {t('alerts.openQardHasan')} →
           </button>
+        </section>
+      )}
+
+      {!isAdmin && (personal.pendingP2pAckCount || 0) > 0 && (
+        <section className="bg-sky-50/80 dark:bg-sky-950/35 backdrop-blur-md border border-sky-200/85 dark:border-sky-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-0.5">
+              <div className="text-[13px] font-semibold text-sky-900 dark:text-sky-200">
+                {tOv('p2pAckPendingTitle', { count: personal.pendingP2pAckCount || 0 })}
+              </div>
+              <p className="text-[13px] text-sky-800 dark:text-sky-300">
+                {tOv('p2pAckPendingDesc')}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('monthly-contribution')}
+              className="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-medium whitespace-nowrap cursor-pointer"
+            >
+              {tOv('p2pAckCheckContribBtn')}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('quard-hasan')}
+              className="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-lg border border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-300 hover:bg-sky-100/70 dark:hover:bg-sky-900/40 text-xs font-medium whitespace-nowrap cursor-pointer"
+            >
+              {tOv('p2pAckCheckKistiBtn')}
+            </button>
+          </div>
         </section>
       )}
 
@@ -644,6 +688,78 @@ export function OverviewView({
           </div>
         </div>
       </section>
+
+      {/* Separated Fund Sources & Monthly Capacity Strip */}
+      {treasury.fundSources && (
+        <section
+          aria-label={tOv('separatedPoolsAria')}
+          className="rounded-xl sm:rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.4)] grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden"
+        >
+          <div className="p-4 flex flex-col justify-between border-b sm:border-r xl:border-b-0 border-slate-200/75 dark:border-slate-800/80">
+            <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+              {tOv('poolSavingsAvailable')}
+            </div>
+            <div className="mt-1.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+              {formatMoney(treasury.fundSources.monthlyContributionsAvailable, ccy)}
+            </div>
+            <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              {tOv('poolInflowDisbursed', {
+                inflow: formatMoney(treasury.fundSources.monthlyContributionsInflow, ccy),
+                disbursed: formatMoney(treasury.fundSources.monthlyContributionsDisbursed, ccy),
+              })}
+            </div>
+          </div>
+
+          <div className="p-4 flex flex-col justify-between border-b xl:border-r xl:border-b-0 border-slate-200/75 dark:border-slate-800/80">
+            <div className="text-xs font-medium text-teal-700 dark:text-teal-400">
+              {tOv('poolRefundsAvailable')}
+            </div>
+            <div className="mt-1.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+              {formatMoney(treasury.fundSources.installmentRefundsAvailable, ccy)}
+            </div>
+            <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              {tOv('poolInflowDisbursed', {
+                inflow: formatMoney(treasury.fundSources.installmentRefundsInflow, ccy),
+                disbursed: formatMoney(treasury.fundSources.installmentRefundsDisbursed, ccy),
+              })}
+            </div>
+          </div>
+
+          <div className="p-4 flex flex-col justify-between border-b sm:border-b-0 sm:border-r border-slate-200/75 dark:border-slate-800/80">
+            <div className="text-xs font-medium text-sky-700 dark:text-sky-400">
+              {tOv('poolCentralCashTitle')}
+            </div>
+            <div className="mt-1.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+              {formatMoney(treasury.fundSources.centralAccountCashBalance, ccy)}
+            </div>
+            <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              {tOv('poolOwnReserveUsed', {
+                amount: formatMoney(treasury.fundSources.centralOwnReserveDisbursed, ccy),
+              })}
+            </div>
+          </div>
+
+          <div className="p-4 flex flex-col justify-between">
+            <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
+              {tOv('poolP2pSettledTitle')}
+            </div>
+            <div className="mt-1.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+              {formatMoney(treasury.fundSources.p2pDirectSettledTotal, ccy)}
+            </div>
+            <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              {treasury.monthlyLiquidityPlan && treasury.monthlyLiquidityPlan.shortfallAmount > 0
+                ? tOv('poolMonthlyShortfallDeferred', {
+                    shortfall: formatMoney(treasury.monthlyLiquidityPlan.shortfallAmount, ccy),
+                    deferred: treasury.monthlyLiquidityPlan.deferredLoansCount,
+                  })
+                : tOv('poolP2pPendingAck', {
+                    count: treasury.fundSources.p2pPendingAckCount,
+                    amount: formatMoney(treasury.fundSources.p2pPendingAckAmount, ccy),
+                  })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Active Qard Hasan Borrowers + This Month Member Clearance */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">

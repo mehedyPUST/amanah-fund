@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { type Response, Router } from 'express';
 import QRCode from 'qrcode';
 import type {
+  AccountsCommitteeDecision,
   AccountsDisbursementRecord,
   AiRewriteContext,
   AiRewriteTone,
@@ -15,6 +16,9 @@ import type {
   CommunityPost,
   CommunityReactionType,
   Contribution,
+  FundSourceAllocationBreakdown,
+  FundSourceKey,
+  SettlementChannel,
   ContributionRateReviewDecision,
   ContributionRateReviewRecord,
   CoopMeeting,
@@ -169,9 +173,14 @@ import {
   buildApplicantSignatureRecord,
   buildSignedLoanApplicationJson,
   canUserViewLoanDossier,
+  computeLoanPriorityScore,
+  computeSeparatedFundPools,
+  evaluateMonthlyCollectionPriorityPlan,
   extractApplicantProfileForDossier,
   generateUniqueLoanApplicationId,
   getMemberCommitteeAccess,
+  normalizeFundingBreakdown,
+  normalizeUrgencyLevel,
   type SecretAuthMethod,
   verifyMemberSecretCredential,
 } from './loanWorkflowService.ts';
@@ -3747,17 +3756,105 @@ apiRouter.get('/dashboard', requireAuth, async (req: AuthenticatedRequest, res) 
 // 3. Monthly Contributions (Bank / MFS -> Manager Approval)
 // ---------------------------------------------------------------------------
 
+apiRouter.get('/p2p/targets', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const state = await loadVaultState();
+    const viewer = req.authUser!;
+    const viewerDb = state.users.find((u) => u.id === viewer.id);
+    if (!viewerDb || viewerDb.status !== 'active') {
+      res.status(403).json({ error: 'Only active cooperative members can view P2P transfer targets.' });
+      return;
+    }
+
+    const targets = state.loans
+      .filter(
+        (l) =>
+          l.borrowerId !== viewer.id &&
+          (l.status === 'approved_pending_disbursement' || l.status === 'pending_accounts_decision') &&
+          (!l.accountsDecision || l.accountsDecision.settlementChannel === 'p2p')
+      )
+      .map((l) => {
+        let payoutChannel: 'bank' | 'mfs' = 'bank';
+        let provider = '';
+        let disbursementAccount = '';
+        try {
+          const dec = decryptSensitiveObject<{
+            channel?: 'bank' | 'mfs';
+            provider?: string;
+            disbursementAccount?: string;
+          }>(l.encryptedSensitiveNotes);
+          payoutChannel = dec.channel === 'mfs' ? 'mfs' : 'bank';
+          provider = String(dec.provider || '').trim();
+          disbursementAccount = String(dec.disbursementAccount || '').trim();
+        } catch {
+          provider = '';
+        }
+        const borrowerUser = state.users.find((u) => u.id === l.borrowerId);
+        let fallbackBank = '';
+        let fallbackAccount = '';
+        if (!disbursementAccount && borrowerUser?.encryptedRegistrationDetails) {
+          try {
+            const reg = decryptSensitiveObject<UserRegistrationDetails>(
+              borrowerUser.encryptedRegistrationDetails
+            );
+            fallbackBank = reg.primaryBankInfo?.bankName || '';
+            fallbackAccount = reg.primaryBankInfo?.accountNo || reg.mobile || '';
+          } catch {
+            // ignore
+          }
+        }
+        const finalAccount = disbursementAccount || fallbackAccount;
+        const p2pFundedAmount = round2(l.p2pFundedAmount || 0);
+        const remainingToFund = round2(Math.max(0, l.amount - p2pFundedAmount));
+        return {
+          loanId: l.id,
+          applicationId: l.applicationId || l.id,
+          borrowerId: l.borrowerId,
+          borrowerName: l.borrowerName,
+          borrowerCode: l.borrowerCode,
+          amount: l.amount,
+          p2pFundedAmount,
+          remainingToFund,
+          urgencyLevel: normalizeUrgencyLevel(l.urgencyLevel),
+          priorityScore:
+            l.priorityScore ||
+            computeLoanPriorityScore(normalizeUrgencyLevel(l.urgencyLevel), l.requestedAt),
+          isDesignatedP2p: l.accountsDecision?.settlementChannel === 'p2p',
+          fundingSource: l.accountsDecision?.fundingSource || 'monthly_contributions',
+          payoutChannel,
+          provider: provider || fallbackBank || 'Personal Bank / MFS',
+          disbursementAccount: finalAccount,
+          accountMasked: finalAccount ? maskReference(finalAccount) : '',
+        };
+      })
+      .sort(
+        (a, b) =>
+          Number(b.isDesignatedP2p) - Number(a.isDesignatedP2p) ||
+          b.priorityScore - a.priorityScore
+      );
+
+    res.json({ targets });
+  } catch (err) {
+    console.error('List P2P targets error:', err);
+    res.status(500).json({ error: 'Failed to load P2P borrower targets.' });
+  }
+});
+
 apiRouter.get('/contributions', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const state = await loadVaultState();
     const viewer = req.authUser!;
-    const isReviewer = viewer.role === 'admin' || viewer.role === 'manager';
+    const access = getMemberCommitteeAccess(state, viewer.id);
+    const isReviewer =
+      viewer.role === 'admin' || viewer.role === 'manager' || access.isAccountsMember;
 
     const list = isReviewer
       ? state.contributions
-      : state.contributions.filter((c) => c.userId === viewer.id);
+      : state.contributions.filter(
+          (c) => c.userId === viewer.id || c.p2pRecipientUserId === viewer.id
+        );
 
-    const hydrated = list.map((c) => hydrateContributionForViewer(c, viewer));
+    const hydrated = list.map((c) => hydrateContributionForViewer(c, viewer, state));
     res.json({ contributions: hydrated });
   } catch (err) {
     console.error('List contributions error:', err);
@@ -3791,6 +3888,9 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
     const notes = String(req.body?.notes || '').trim();
     const receiptPhotoUrl = String(req.body?.receiptPhotoUrl || '').trim();
     const receiptAiSummary = String(req.body?.receiptAiSummary || '').trim();
+    const settlementChannel: SettlementChannel =
+      req.body?.settlementChannel === 'p2p' ? 'p2p' : 'central_account';
+    const p2pTargetLoanId = String(req.body?.p2pTargetLoanId || '').trim();
 
     if (billingMonths.length === 0 || billingMonths.length > 12) {
       res.status(400).json({ error: 'Select between 1 and 12 billing months.' });
@@ -3810,6 +3910,12 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
         .json({ error: 'Provider/bank name, sender account/number, and TrxID/reference are required.' });
       return;
     }
+    if (settlementChannel === 'p2p' && !p2pTargetLoanId) {
+      res.status(400).json({
+        error: 'Select the approved Qard Hasan borrower to receive this P2P direct transfer.',
+      });
+      return;
+    }
     if (receiptPhotoUrl && !isSafeUploadedUrl(receiptPhotoUrl)) {
       res.status(400).json({ error: 'Invalid contribution receipt attachment URL.' });
       return;
@@ -3822,7 +3928,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
     const submittedAt = new Date().toISOString();
     const createdList: Contribution[] = [];
 
-    await updateVaultState((draft) => {
+    const latestState = await updateVaultState((draft) => {
       const duplicateMonths = billingMonths.filter((m) =>
         draft.contributions.some(
           (c) => c.userId === viewer.id && c.billingMonth === m && c.status !== 'rejected'
@@ -3830,6 +3936,38 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       );
       if (duplicateMonths.length > 0) {
         throw new Error(`DUPLICATE_MONTHS:${duplicateMonths.join(', ')}`);
+      }
+
+      let targetLoan: LoanRequest | undefined;
+      let targetAccountMasked: string | undefined;
+      if (settlementChannel === 'p2p') {
+        targetLoan = draft.loans.find((l) => l.id === p2pTargetLoanId);
+        if (!targetLoan) {
+          throw new Error('P2P_TARGET_LOAN_NOT_FOUND');
+        }
+        if (targetLoan.borrowerId === viewer.id) {
+          throw new Error('P2P_SELF_TRANSFER_FORBIDDEN');
+        }
+        if (
+          targetLoan.status !== 'approved_pending_disbursement' &&
+          targetLoan.status !== 'pending_accounts_decision' &&
+          targetLoan.status !== 'active'
+        ) {
+          throw new Error('P2P_TARGET_LOAN_NOT_ELIGIBLE');
+        }
+        if (targetLoan.accountsDecision?.settlementChannel === 'central_account') {
+          throw new Error('P2P_TARGET_IS_CENTRAL_ONLY');
+        }
+        try {
+          const dec = decryptSensitiveObject<{ disbursementAccount?: string }>(
+            targetLoan.encryptedSensitiveNotes
+          );
+          if (dec.disbursementAccount) {
+            targetAccountMasked = maskReference(dec.disbursementAccount);
+          }
+        } catch {
+          targetAccountMasked = undefined;
+        }
       }
 
       billingMonths.forEach((month, idx) => {
@@ -3863,7 +4001,19 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
           receiptAiSummary: receiptAiSummary || undefined,
           batchGroupId,
           encryptedDetails,
-          status: 'pending',
+          status: settlementChannel === 'p2p' ? 'awaiting_recipient_ack' : 'pending',
+          settlementChannel,
+          ...(settlementChannel === 'p2p' && targetLoan
+            ? {
+                p2pTargetLoanId: targetLoan.id,
+                p2pTargetApplicationId: targetLoan.applicationId || targetLoan.id,
+                p2pRecipientUserId: targetLoan.borrowerId,
+                p2pRecipientName: targetLoan.borrowerName,
+                p2pRecipientCode: targetLoan.borrowerCode,
+                p2pRecipientAccountMasked: targetAccountMasked,
+                p2pPayerConfirmedAt: submittedAt,
+              }
+            : {}),
           submittedAt,
           entryHash: computeSha256Hash({
             id,
@@ -3871,6 +4021,8 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
             billingMonth: month,
             amount: allocAmount,
             channel,
+            settlementChannel,
+            p2pTargetLoanId: targetLoan?.id,
             referenceId,
             batchGroupId,
           }),
@@ -3880,36 +4032,63 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
         createdList.push(item);
       });
 
-      const reviewers = draft.users.filter(
-        (u) => (userHasRole(u, 'manager') || userHasRole(u, 'admin')) && u.status === 'active'
-      );
       const monthsLabel = billingMonths.join(', ');
-      reviewers.forEach((mgr) => {
-        queueEmailNotification(draft, {
-          type: 'contribution_placed_manager',
-          recipientEmail: mgr.email,
-          recipientName: mgr.name,
-          recipientUserId: mgr.id,
-          subject:
-            count > 1
-              ? `Advance Contribution Batch (${count} months): ${viewer.name}`
-              : `Contribution Placement Request: ${viewer.name} (${monthsLabel})`,
-          body: `${viewer.name} (${viewer.memberCode}) submitted ${count > 1 ? `a ${count}-month advance contribution totaling` : 'a monthly contribution of'} ${amount} ${draft.fundConfig.currency} via ${channel.toUpperCase()} (${providerName}, Ref ${maskReference(referenceId)}) for ${monthsLabel}. Please review and approve to credit the central balance.`,
-          relatedId: createdList[0].id,
+      if (settlementChannel === 'p2p' && targetLoan) {
+        const recipientUser = draft.users.find((u) => u.id === targetLoan!.borrowerId);
+        if (recipientUser) {
+          queueEmailNotification(draft, {
+            type: 'p2p_transfer_ack_requested',
+            recipientEmail: recipientUser.email,
+            recipientName: recipientUser.name,
+            recipientUserId: recipientUser.id,
+            subject: `P2P Transfer Sent — Please Acknowledge Receipt (${amount} ${draft.fundConfig.currency})`,
+            body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} (${viewer.memberCode}) sent a P2P monthly contribution of ${amount} ${draft.fundConfig.currency} directly to your account via ${providerName} (Ref ${maskReference(referenceId)}) for your Qard Hasan (${targetLoan.applicationId || targetLoan.id}). Confirm receipt in the app to record this transaction in the cooperative ledger.`,
+            relatedId: createdList[0].id,
+          });
+        }
+      } else {
+        const access = getMemberCommitteeAccess(draft, viewer.id);
+        const accountsUsers = access.accountsMembers
+          .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
+          .filter((u): u is StoredUser => Boolean(u));
+        const reviewers =
+          accountsUsers.length > 0
+            ? accountsUsers
+            : draft.users.filter(
+                (u) => (userHasRole(u, 'manager') || userHasRole(u, 'admin')) && u.status === 'active'
+              );
+        reviewers.forEach((acct) => {
+          queueEmailNotification(draft, {
+            type: 'contribution_placed_manager',
+            recipientEmail: acct.email,
+            recipientName: acct.name,
+            recipientUserId: acct.id,
+            subject:
+              count > 1
+                ? `Central Account Deposit Batch (${count} months): ${viewer.name}`
+                : `Central Account Contribution Verification: ${viewer.name} (${monthsLabel})`,
+            body: `${viewer.name} (${viewer.memberCode}) submitted ${count > 1 ? `a ${count}-month advance contribution totaling` : 'a monthly contribution of'} ${amount} ${draft.fundConfig.currency} to the Central Account via ${channel.toUpperCase()} (${providerName}, Ref ${maskReference(referenceId)}) for ${monthsLabel}. Please confirm in Accounts / Verification Desk.`,
+            relatedId: createdList[0].id,
+          });
         });
-      });
+      }
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: 'CONTRIBUTION_SUBMITTED',
+        action: settlementChannel === 'p2p' ? 'CONTRIBUTION_P2P_SUBMITTED' : 'CONTRIBUTION_SUBMITTED',
         resourceType: 'contribution',
         resourceId: createdList[0].id,
-        summary: `${viewer.name} submitted ${channel.toUpperCase()} contribution (${providerName}) for ${monthsLabel} totaling ${amount}`,
+        summary:
+          settlementChannel === 'p2p' && targetLoan
+            ? `${viewer.name} confirmed P2P direct contribution (${amount}) to ${targetLoan.borrowerName} (${targetLoan.applicationId || targetLoan.id}) awaiting recipient acknowledgement`
+            : `${viewer.name} submitted ${channel.toUpperCase()} central contribution (${providerName}) for ${monthsLabel} totaling ${amount}`,
         payload: {
           contributionIds: createdList.map((c) => c.id),
           billingMonths,
           amount,
           channel,
+          settlementChannel,
+          p2pTargetLoanId: targetLoan?.id,
           providerName,
           batchGroupId,
         },
@@ -3919,23 +4098,33 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
 
     let txEmailPayload: TransactionEmailSummaryInput | null = null;
     {
-      const st = await loadVaultState();
-      const submitter = st.users.find((u) => u.id === viewer.id);
+      const submitter = latestState.users.find((u) => u.id === viewer.id);
       const monthsLabel = billingMonths.join(', ');
       if (submitter?.email) {
         txEmailPayload = {
           to: submitter.email,
           recipientName: submitter.name,
-          fundName: st.fundConfig.fundName,
-          currency: st.fundConfig.currency,
-          eventTitle: 'Monthly Contribution Submitted',
-          transactionType: 'Contribution Request',
+          fundName: latestState.fundConfig.fundName,
+          currency: latestState.fundConfig.currency,
+          eventTitle:
+            settlementChannel === 'p2p'
+              ? 'P2P Direct Contribution Submitted'
+              : 'Monthly Contribution Submitted',
+          transactionType:
+            settlementChannel === 'p2p' ? 'P2P Contribution Transfer' : 'Contribution Request',
           referenceId: createdList[0].id,
           amount,
-          statusLabel: 'Pending Manager Verification',
-          summaryText: `Your contribution request (${monthsLabel}) via ${channel.toUpperCase()} (${providerName}) has been received and queued for Manager review.`,
+          statusLabel:
+            settlementChannel === 'p2p'
+              ? 'Awaiting Recipient Borrower Acknowledgement'
+              : 'Pending Accounts Committee Verification',
+          summaryText:
+            settlementChannel === 'p2p'
+              ? `Your P2P contribution (${monthsLabel}) via ${providerName} has been sent to the designated borrower (${createdList[0].p2pRecipientName || ''}) and will enter the cooperative ledger once they confirm receipt.`
+              : `Your Central Account contribution request (${monthsLabel}) via ${channel.toUpperCase()} (${providerName}) has been received and queued for Accounts Committee verification.`,
           details: [
             { label: 'Billing Month(s)', value: monthsLabel },
+            { label: 'Settlement Mode', value: settlementChannel === 'p2p' ? 'P2P Direct' : 'Central Account' },
             { label: 'Channel / Provider', value: `${channel.toUpperCase()} · ${providerName}` },
             { label: 'Transaction Ref', value: maskReference(referenceId) },
           ],
@@ -3950,17 +4139,20 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       billingMonth: billingMonths[0],
       amount,
       count,
+      settlementChannel,
     });
-    broadcastRealtimeEvent('notification:created', { type: 'contribution_placed_manager' });
+    broadcastRealtimeEvent('notification:created', {
+      type: settlementChannel === 'p2p' ? 'p2p_transfer_ack_requested' : 'contribution_placed_manager',
+    });
     broadcastRealtimeEvent('audit:updated', {
-      action: 'CONTRIBUTION_SUBMITTED',
+      action: settlementChannel === 'p2p' ? 'CONTRIBUTION_P2P_SUBMITTED' : 'CONTRIBUTION_SUBMITTED',
       resourceType: 'contribution',
       resourceId: createdList[0].id,
     });
 
     res.status(201).json({
-      contribution: hydrateContributionForViewer(createdList[0], viewer),
-      contributions: createdList.map((c) => hydrateContributionForViewer(c, viewer)),
+      contribution: hydrateContributionForViewer(createdList[0], viewer, latestState),
+      contributions: createdList.map((c) => hydrateContributionForViewer(c, viewer, latestState)),
     });
   } catch (err) {
     if (err instanceof Error && err.message.startsWith('DUPLICATE_MONTHS:')) {
@@ -3970,19 +4162,198 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       });
       return;
     }
+    if (err instanceof Error && err.message === 'P2P_TARGET_LOAN_NOT_FOUND') {
+      res.status(404).json({ error: 'Selected P2P recipient loan was not found.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'P2P_SELF_TRANSFER_FORBIDDEN') {
+      res.status(403).json({ error: 'You cannot route a P2P payment to your own loan.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'P2P_TARGET_LOAN_NOT_ELIGIBLE') {
+      res.status(409).json({ error: 'Selected loan is not currently eligible to receive P2P funds.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'P2P_TARGET_IS_CENTRAL_ONLY') {
+      res.status(409).json({
+        error: 'Accounts Committee designated that loan for Central Account payout, not P2P.',
+      });
+      return;
+    }
     console.error('Create contribution error:', err);
     res.status(500).json({ error: 'Failed to submit contribution request.' });
   }
 });
 
-apiRouter.patch(
-  '/contributions/:id/review',
+apiRouter.post(
+  '/contributions/:id/p2p-acknowledge',
   requireAuth,
-  requireRole(['admin', 'manager']),
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
-      const decision = req.body?.decision === 'approved' ? 'approved' : req.body?.decision === 'rejected' ? 'rejected' : null;
+      const decision =
+        req.body?.decision === 'acknowledge'
+          ? 'acknowledge'
+          : req.body?.decision === 'dispute'
+            ? 'dispute'
+            : null;
+      const note = String(req.body?.note || '').trim();
+      if (!decision) {
+        res.status(400).json({ error: 'Decision must be "acknowledge" or "dispute".' });
+        return;
+      }
+      if (decision === 'dispute' && note.length < 3) {
+        res.status(400).json({
+          error: 'Please enter a brief explanation when disputing a P2P transfer receipt.',
+        });
+        return;
+      }
+
+      const viewer = req.authUser!;
+      let updated: Contribution | null = null;
+
+      const latestState = await updateVaultState((draft) => {
+        const target = draft.contributions.find((c) => c.id === id);
+        if (!target) return draft;
+
+        if (target.settlementChannel !== 'p2p') {
+          throw new Error('NOT_P2P_CONTRIBUTION');
+        }
+        if (target.p2pRecipientUserId !== viewer.id) {
+          throw new Error('NOT_P2P_RECIPIENT');
+        }
+        if (target.status !== 'awaiting_recipient_ack') {
+          throw new Error('ALREADY_ACKNOWLEDGED');
+        }
+
+        const nowIso = new Date().toISOString();
+        target.p2pRecipientConfirmedAt = nowIso;
+        target.p2pRecipientConfirmedBy = viewer.id;
+        target.p2pRecipientNote =
+          note ||
+          (decision === 'acknowledge'
+            ? 'P2P receipt acknowledged by borrower recipient.'
+            : 'P2P receipt disputed by recipient.');
+        target.reviewedAt = nowIso;
+        target.reviewedBy = viewer.id;
+        target.reviewerName = `${viewer.name} (P2P Recipient)`;
+        target.reviewNote = target.p2pRecipientNote;
+        target.status = decision === 'acknowledge' ? 'approved' : 'rejected';
+
+        if (decision === 'acknowledge' && target.p2pTargetLoanId) {
+          const targetLoan = draft.loans.find((l) => l.id === target.p2pTargetLoanId);
+          if (targetLoan) {
+            targetLoan.p2pFundedAmount = round2((targetLoan.p2pFundedAmount || 0) + target.amount);
+            targetLoan.p2pFundedContributionsCount =
+              (targetLoan.p2pFundedContributionsCount || 0) + 1;
+          }
+        }
+
+        updated = target;
+
+        const payer = draft.users.find((u) => u.id === target.userId);
+        if (payer) {
+          queueEmailNotification(draft, {
+            type:
+              decision === 'acknowledge'
+                ? 'p2p_transfer_acknowledged'
+                : 'p2p_transfer_disputed',
+            recipientEmail: payer.email,
+            recipientName: payer.name,
+            recipientUserId: payer.id,
+            subject:
+              decision === 'acknowledge'
+                ? `P2P Receipt Confirmed: ${target.amount} ${draft.fundConfig.currency} (${target.billingMonth})`
+                : `P2P Receipt Disputed (${target.billingMonth})`,
+            body:
+              decision === 'acknowledge'
+                ? `Assalamu Alaikum ${payer.name}, ${viewer.name} acknowledged receipt of your P2P contribution (${target.amount} ${draft.fundConfig.currency} for ${target.billingMonth}). It is now officially recorded in the cooperative ledger.`
+                : `Assalamu Alaikum ${payer.name}, ${viewer.name} disputed your P2P transfer (${target.amount} ${draft.fundConfig.currency} for ${target.billingMonth}). Note: "${note}".`,
+            relatedId: target.id,
+          });
+        }
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action:
+            decision === 'acknowledge'
+              ? 'CONTRIBUTION_P2P_ACKNOWLEDGED'
+              : 'CONTRIBUTION_P2P_DISPUTED',
+          resourceType: 'contribution',
+          resourceId: target.id,
+          summary: `${viewer.name} ${decision === 'acknowledge' ? 'acknowledged receipt of' : 'disputed'} P2P contribution (${target.amount}) from ${target.memberName}`,
+          payload: {
+            contributionId: target.id,
+            payerId: target.userId,
+            recipientId: viewer.id,
+            amount: target.amount,
+            decision,
+            note: target.p2pRecipientNote,
+          },
+        });
+
+        return draft;
+      });
+
+      if (!updated) {
+        res.status(404).json({ error: 'Contribution record not found.' });
+        return;
+      }
+
+      broadcastRealtimeEvent('contribution:reviewed', {
+        contributionId: (updated as Contribution).id,
+        decision: decision === 'acknowledge' ? 'approved' : 'rejected',
+        settlementChannel: 'p2p',
+      });
+      broadcastRealtimeEvent('notification:created', {
+        type:
+          decision === 'acknowledge' ? 'p2p_transfer_acknowledged' : 'p2p_transfer_disputed',
+      });
+      broadcastRealtimeEvent('audit:updated', {
+        action:
+          decision === 'acknowledge'
+            ? 'CONTRIBUTION_P2P_ACKNOWLEDGED'
+            : 'CONTRIBUTION_P2P_DISPUTED',
+        resourceType: 'contribution',
+        resourceId: (updated as Contribution).id,
+      });
+
+      res.json({ contribution: hydrateContributionForViewer(updated, viewer, latestState) });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_P2P_CONTRIBUTION') {
+        res.status(409).json({
+          error: 'Only P2P direct contributions require recipient acknowledgement.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'NOT_P2P_RECIPIENT') {
+        res.status(403).json({
+          error: 'Only the designated recipient borrower can acknowledge or dispute this P2P transfer.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'ALREADY_ACKNOWLEDGED') {
+        res.status(409).json({ error: 'This P2P contribution has already been settled or disputed.' });
+        return;
+      }
+      console.error('P2P contribution acknowledge error:', err);
+      res.status(500).json({ error: 'Failed to process P2P receipt confirmation.' });
+    }
+  }
+);
+
+apiRouter.patch(
+  '/contributions/:id/review',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const decision =
+        req.body?.decision === 'approved'
+          ? 'approved'
+          : req.body?.decision === 'rejected'
+            ? 'rejected'
+            : null;
       const reviewNote = String(req.body?.reviewNote || '').trim();
 
       if (!decision) {
@@ -4000,13 +4371,26 @@ apiRouter.patch(
       const viewer = req.authUser!;
       let updated: Contribution | null = null;
 
-      await updateVaultState((draft) => {
+      const latestState = await updateVaultState((draft) => {
+        const access = getMemberCommitteeAccess(draft, viewer.id);
+        const hasSeatedAccounts = access.accountsMembers.length > 0;
+        if (hasSeatedAccounts) {
+          if (!access.isAccountsMember) {
+            throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+          }
+        } else if (viewer.role !== 'admin' && viewer.role !== 'manager') {
+          throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        }
+
         const idx = draft.contributions.findIndex((c) => c.id === id);
         if (idx === -1) return draft;
 
         const target = draft.contributions[idx];
         if (viewer.role !== 'admin' && target.userId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
+        }
+        if (target.settlementChannel === 'p2p') {
+          throw new Error('P2P_REQUIRES_RECIPIENT_ACK');
         }
         if (target.status !== 'pending') {
           throw new Error('ALREADY_REVIEWED');
@@ -4017,7 +4401,7 @@ apiRouter.patch(
         target.reviewedBy = viewer.id;
         target.reviewerName = viewer.name;
         target.reviewNote =
-          reviewNote || 'Verified against Bank/MFS settlement statement.';
+          reviewNote || 'Confirmed against Central Account Bank/MFS statement by Accounts Committee.';
 
         updated = target;
 
@@ -4030,7 +4414,7 @@ apiRouter.patch(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Contribution Accepted: ${target.amount} ${draft.fundConfig.currency} (${target.billingMonth})`,
-              body: `Assalamu Alaikum ${member.name}, your monthly contribution of ${target.amount} ${draft.fundConfig.currency} via ${target.providerName} (${target.billingMonth}) has been verified by ${viewer.name} and added to the cooperative central fund balance.`,
+              body: `Assalamu Alaikum ${member.name}, your Central Account contribution of ${target.amount} ${draft.fundConfig.currency} via ${target.providerName} (${target.billingMonth}) has been confirmed by Accounts Committee (${viewer.name}) and added to the cooperative fund balance.`,
               relatedId: target.id,
             });
           } else {
@@ -4051,11 +4435,12 @@ apiRouter.patch(
           action: decision === 'approved' ? 'CONTRIBUTION_APPROVED' : 'CONTRIBUTION_REJECTED',
           resourceType: 'contribution',
           resourceId: target.id,
-          summary: `${viewer.name} ${decision} ${target.memberName}'s ${target.billingMonth} contribution (${target.amount})`,
+          summary: `${viewer.name} (Accounts) ${decision} ${target.memberName}'s ${target.billingMonth} Central contribution (${target.amount})`,
           payload: {
             contributionId: target.id,
             memberId: target.userId,
             amount: target.amount,
+            settlementChannel: target.settlementChannel || 'central_account',
             decision,
             reviewNote: target.reviewNote,
           },
@@ -4071,15 +4456,14 @@ apiRouter.patch(
 
       {
         const finalC = updated as Contribution;
-        const st = await loadVaultState();
-        const member = st.users.find((u) => u.id === finalC.userId);
+        const member = latestState.users.find((u) => u.id === finalC.userId);
         if (member?.email) {
           dispatchTransactionEmails([
             {
               to: member.email,
               recipientName: member.name,
-              fundName: st.fundConfig.fundName,
-              currency: st.fundConfig.currency,
+              fundName: latestState.fundConfig.fundName,
+              currency: latestState.fundConfig.currency,
               eventTitle:
                 decision === 'approved'
                   ? 'Monthly Contribution Approved'
@@ -4095,7 +4479,7 @@ apiRouter.patch(
               details: [
                 { label: 'Billing Month', value: finalC.billingMonth },
                 { label: 'Provider', value: finalC.providerName },
-                { label: 'Reviewed By', value: viewer.name },
+                { label: 'Confirmed By', value: viewer.name },
               ],
               timestampIso: finalC.reviewedAt,
             },
@@ -4115,11 +4499,23 @@ apiRouter.patch(
         resourceType: 'contribution',
         resourceId: (updated as Contribution).id,
       });
-      res.json({ contribution: hydrateContributionForViewer(updated, viewer) });
+      res.json({ contribution: hydrateContributionForViewer(updated, viewer, latestState) });
     } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
+        res.status(403).json({
+          error: 'Only active Accounts Committee members can verify Central Account contributions.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'P2P_REQUIRES_RECIPIENT_ACK') {
+        res.status(409).json({
+          error: 'P2P contributions enter the ledger only after the designated recipient borrower acknowledges receipt.',
+        });
+        return;
+      }
       if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
         res.status(403).json({
-          error: 'Governance rule: Managers cannot approve or decline their own contribution. Ask a peer manager or admin.',
+          error: 'Governance rule: Committee members cannot approve or decline their own contribution.',
         });
         return;
       }
@@ -4180,6 +4576,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
     const rawAmount = Number(req.body?.amount);
     const installmentMonths = Number(req.body?.installmentMonths);
     const purpose = String(req.body?.purpose || '').trim();
+    const urgencyLevel = normalizeUrgencyLevel(req.body?.urgencyLevel);
     const emergencyContext = String(req.body?.emergencyContext || '').trim();
     const disbursementAccount = String(req.body?.disbursementAccount || '').trim();
     const channel = req.body?.channel === 'mfs' ? 'mfs' : 'bank';
@@ -4351,6 +4748,8 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       const shuraRequiredSignatures =
         shuraAssignedMembers.length > 0 ? Math.min(5, shuraAssignedMembers.length) : 5;
 
+      const priorityScore = computeLoanPriorityScore(urgencyLevel, requestedAt);
+
       const draftLoan: LoanRequest = {
         id,
         applicationId,
@@ -4361,6 +4760,8 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         installmentMonths,
         monthlyInstallment: Math.round((amount / installmentMonths) * 100) / 100,
         purpose,
+        urgencyLevel,
+        priorityScore,
         encryptedSensitiveNotes,
         status: 'pending_shura_review',
         guarantors: resolvedGuarantors.length > 0 ? resolvedGuarantors : undefined,
@@ -5028,12 +5429,18 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
         provider,
       };
 
+      const urgencyLevel = req.body?.urgencyLevel
+        ? normalizeUrgencyLevel(req.body?.urgencyLevel)
+        : normalizeUrgencyLevel(loan.urgencyLevel);
+
       loan.applicationId = appId;
       loan.amount = amount;
       loan.installmentMonths = installmentMonths;
       loan.monthlyInstallment = Math.round((amount / installmentMonths) * 100) / 100;
       loan.remainingBalance = amount;
       loan.purpose = purpose;
+      loan.urgencyLevel = urgencyLevel;
+      loan.priorityScore = computeLoanPriorityScore(urgencyLevel, loan.requestedAt);
       loan.encryptedSensitiveNotes = encryptSensitiveObject(sensitivePayload);
       loan.eligibilitySnapshot = eligibility;
       loan.applicantSignature = applicantSignature;
@@ -6017,6 +6424,471 @@ apiRouter.patch(
   }
 );
 
+apiRouter.post(
+  '/loans/accounts-priority-defer',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const viewer = req.authUser!;
+      const note = String(req.body?.note || '').trim();
+      const targetLoanIds = Array.isArray(req.body?.loanIds)
+        ? new Set((req.body.loanIds as unknown[]).map((x) => String(x || '').trim()).filter(Boolean))
+        : null;
+
+      let deferredLoans: LoanRequest[] = [];
+      let resultingPlan: ReturnType<typeof evaluateMonthlyCollectionPriorityPlan> | null = null;
+
+      const latestState = await updateVaultState((draft) => {
+        const access = getMemberCommitteeAccess(draft, viewer.id);
+        const hasSeatedAccounts = access.accountsMembers.length > 0;
+        if (hasSeatedAccounts) {
+          if (!access.isAccountsMember) throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        } else if (viewer.role !== 'admin' && viewer.role !== 'manager') {
+          throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        }
+
+        const now = new Date();
+        const plan = evaluateMonthlyCollectionPriorityPlan(draft, now);
+        const nextMonthKey = shiftYearMonth(plan.monthKey, 1);
+        const nowIso = now.toISOString();
+
+        const candidates = (plan.priorityQueue || []).filter((item) => {
+          if (item.recommendedAction !== 'defer_next_month') return false;
+          if (targetLoanIds && targetLoanIds.size > 0) return targetLoanIds.has(item.loanId);
+          return true;
+        });
+
+        for (const candidate of candidates) {
+          const loan = draft.loans.find((l) => l.id === candidate.loanId);
+          if (!loan) continue;
+          if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) continue;
+
+          loan.status = 'deferred_next_month';
+          loan.deferredFromMonth = plan.monthKey;
+          loan.deferredToMonth = nextMonthKey;
+          loan.deferralReason =
+            note ||
+            `Deferred to ${nextMonthKey} because ${plan.monthKey} monthly collection (${plan.monthlyTotalCollection}) was insufficient relative to higher-priority applications.`;
+          loan.deferredAt = nowIso;
+          loan.deferredBy = viewer.name;
+          const breakdownRes = normalizeFundingBreakdown({
+            loanAmount: loan.amount,
+            requestedSource: 'monthly_contributions',
+          });
+          loan.accountsDecision = {
+            decidedById: viewer.id,
+            decidedByName: viewer.name,
+            decidedByCode: viewer.memberCode,
+            decidedAt: nowIso,
+            action: 'defer_next_month',
+            settlementChannel: 'central_account',
+            fundingSource: 'monthly_contributions',
+            fundingBreakdown: breakdownRes.ok
+              ? breakdownRes.fundingBreakdown
+              : {
+                  fromMonthlyContributions: loan.amount,
+                  fromInstallmentRefunds: 0,
+                  fromCentralOwnFund: 0,
+                },
+            scheduledForMonth: nextMonthKey,
+            note: loan.deferralReason,
+            signatureHash: computeSha256Hash({
+              kind: 'accounts_defer_next_month',
+              loanId: loan.id,
+              decidedBy: viewer.id,
+              decidedAt: nowIso,
+              nextMonthKey,
+            }),
+          };
+          loan.signedApplicationJson = buildSignedLoanApplicationJson({
+            state: draft,
+            loan,
+            nowIso,
+          });
+          deferredLoans.push(loan);
+
+          const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+          if (borrower) {
+            queueEmailNotification(draft, {
+              type: 'loan_deferred_next_month',
+              recipientEmail: borrower.email,
+              recipientName: borrower.name,
+              recipientUserId: borrower.id,
+              subject: `Qard Hasan Carried Forward to ${nextMonthKey} (${loan.applicationId || loan.id})`,
+              body: `Assalamu Alaikum ${borrower.name}, due to ${plan.monthKey} monthly collection capacity and urgent application priority order, Accounts Committee scheduled your Qard Hasan (${loan.applicationId || loan.id}, ${loan.amount} ${draft.fundConfig.currency}) for priority review in ${nextMonthKey}.`,
+              relatedId: loan.id,
+            });
+          }
+        }
+
+        if (deferredLoans.length > 0) {
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'ACCOUNTS_PRIORITY_BATCH_DEFERRAL',
+            resourceType: 'loan',
+            resourceId: deferredLoans[0].id,
+            summary: `${viewer.name} (Accounts) deferred ${deferredLoans.length} lower-priority Qard Hasan loan(s) to ${nextMonthKey} due to ${plan.monthKey} collection shortfall`,
+            payload: {
+              monthKey: plan.monthKey,
+              nextMonthKey,
+              shortfallAmount: plan.shortfallAmount,
+              deferredLoanIds: deferredLoans.map((l) => l.id),
+            },
+          });
+        }
+
+        resultingPlan = evaluateMonthlyCollectionPriorityPlan(draft, now);
+        return draft;
+      });
+
+      if (deferredLoans.length > 0) {
+        broadcastRealtimeEvent('loan:reviewed', {
+          decision: 'deferred_next_month',
+          deferredCount: deferredLoans.length,
+        });
+        broadcastRealtimeEvent('notification:created', { type: 'loan_deferred_next_month' });
+        broadcastRealtimeEvent('audit:updated', {
+          action: 'ACCOUNTS_PRIORITY_BATCH_DEFERRAL',
+          resourceType: 'loan',
+          resourceId: deferredLoans[0].id,
+        });
+      }
+
+      res.json({
+        deferredLoans: deferredLoans.map((l) => hydrateLoanForViewer(l, viewer, latestState)),
+        monthlyLiquidityPlan: resultingPlan,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
+        res.status(403).json({
+          error: 'Only active Accounts Committee members can execute priority next-month deferral.',
+        });
+        return;
+      }
+      console.error('Accounts priority deferral error:', err);
+      res.status(500).json({ error: 'Failed to process priority next-month deferral.' });
+    }
+  }
+);
+
+apiRouter.post(
+  '/loans/:id/accounts-decision',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const viewer = req.authUser!;
+      const rawAction = String(req.body?.action || '').trim();
+      const action =
+        rawAction === 'approve_allocate' ||
+        rawAction === 'defer_next_month' ||
+        rawAction === 'reactivate_deferred'
+          ? rawAction
+          : null;
+      if (!action) {
+        res.status(400).json({
+          error:
+            'Action must be "approve_allocate", "defer_next_month", or "reactivate_deferred".',
+        });
+        return;
+      }
+
+      const settlementChannel: SettlementChannel =
+        req.body?.settlementChannel === 'p2p' ? 'p2p' : 'central_account';
+      const note = String(req.body?.note || '').trim();
+      const requestedDeferMonth = String(req.body?.deferToMonth || '').trim();
+
+      let updatedLoan: LoanRequest | null = null;
+
+      const latestState = await updateVaultState((draft) => {
+        const access = getMemberCommitteeAccess(draft, viewer.id);
+        const hasSeatedAccounts = access.accountsMembers.length > 0;
+        if (hasSeatedAccounts) {
+          if (!access.isAccountsMember) throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        } else if (viewer.role !== 'admin' && viewer.role !== 'manager') {
+          throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        }
+
+        const loan = draft.loans.find((l) => l.id === id);
+        if (!loan) return draft;
+
+        if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
+          throw new Error('CANNOT_SELF_REVIEW');
+        }
+
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const { monthKey: currentMonthKey } = getDhakaCurrentYearMonth(now);
+        const nextMonthKey =
+          requestedDeferMonth && /^\d{4}-\d{2}$/.test(requestedDeferMonth)
+            ? requestedDeferMonth
+            : shiftYearMonth(currentMonthKey, 1);
+
+        if (action === 'reactivate_deferred') {
+          if (loan.status !== 'deferred_next_month') {
+            throw new Error('NOT_DEFERRED');
+          }
+          loan.status = 'approved_pending_disbursement';
+          loan.deferralReason = undefined;
+          loan.deferredAt = undefined;
+          loan.deferredBy = undefined;
+          loan.signedApplicationJson = buildSignedLoanApplicationJson({
+            state: draft,
+            loan,
+            nowIso,
+          });
+          updatedLoan = loan;
+
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'LOAN_REACTIVATED_FROM_DEFERRAL',
+            resourceType: 'loan',
+            resourceId: loan.id,
+            summary: `${viewer.name} (Accounts) reactivated deferred loan ${loan.applicationId || loan.id} for current cycle`,
+            payload: { loanId: loan.id, note: note || undefined },
+          });
+          return draft;
+        }
+
+        if (
+          loan.status !== 'approved_pending_disbursement' &&
+          loan.status !== 'pending_accounts_decision' &&
+          loan.status !== 'deferred_next_month'
+        ) {
+          throw new Error('NOT_READY_FOR_ACCOUNTS_DECISION');
+        }
+
+        const breakdownRes = normalizeFundingBreakdown({
+          loanAmount: loan.amount,
+          requestedSource: req.body?.fundingSource,
+          requestedBreakdown: req.body?.fundingBreakdown,
+        });
+        if (!breakdownRes.ok && 'error' in breakdownRes) {
+          throw new Error(`INVALID_BREAKDOWN:${breakdownRes.error}`);
+        }
+        const { fundingSource, fundingBreakdown } = breakdownRes;
+
+        if (action === 'defer_next_month') {
+          loan.status = 'deferred_next_month';
+          loan.deferredFromMonth = currentMonthKey;
+          loan.deferredToMonth = nextMonthKey;
+          loan.deferralReason =
+            note || `Deferred to ${nextMonthKey} by Accounts Committee priority review.`;
+          loan.deferredAt = nowIso;
+          loan.deferredBy = viewer.name;
+          loan.accountsDecision = {
+            decidedById: viewer.id,
+            decidedByName: viewer.name,
+            decidedByCode: viewer.memberCode,
+            decidedAt: nowIso,
+            action: 'defer_next_month',
+            settlementChannel,
+            fundingSource,
+            fundingBreakdown,
+            scheduledForMonth: nextMonthKey,
+            note: loan.deferralReason,
+            signatureHash: computeSha256Hash({
+              kind: 'accounts_decision',
+              loanId: loan.id,
+              action: 'defer_next_month',
+              decidedBy: viewer.id,
+              decidedAt: nowIso,
+            }),
+          };
+          loan.signedApplicationJson = buildSignedLoanApplicationJson({
+            state: draft,
+            loan,
+            nowIso,
+          });
+          updatedLoan = loan;
+
+          const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+          if (borrower) {
+            queueEmailNotification(draft, {
+              type: 'loan_deferred_next_month',
+              recipientEmail: borrower.email,
+              recipientName: borrower.name,
+              recipientUserId: borrower.id,
+              subject: `Qard Hasan Deferred to ${nextMonthKey} (${loan.applicationId || loan.id})`,
+              body: `Assalamu Alaikum ${borrower.name}, Accounts Committee reviewed ${loan.applicationId || loan.id} (${loan.amount} ${draft.fundConfig.currency}) and scheduled disbursement for ${nextMonthKey}. Note: ${loan.deferralReason}`,
+              relatedId: loan.id,
+            });
+          }
+
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'LOAN_DEFERRED_NEXT_MONTH',
+            resourceType: 'loan',
+            resourceId: loan.id,
+            summary: `${viewer.name} (Accounts) deferred ${loan.applicationId || loan.id} to ${nextMonthKey}`,
+            payload: {
+              loanId: loan.id,
+              deferredFromMonth: currentMonthKey,
+              deferredToMonth: nextMonthKey,
+              reason: loan.deferralReason,
+            },
+          });
+          return draft;
+        }
+
+        // approve_allocate
+        if (settlementChannel === 'central_account') {
+          const pools = computeSeparatedFundPools(draft);
+          if (
+            fundingBreakdown.fromMonthlyContributions > 0 &&
+            fundingBreakdown.fromMonthlyContributions > pools.monthlyContributionsAvailable + 0.05
+          ) {
+            throw new Error(
+              `POOL_SHORTFALL:Monthly Contributions (${pools.monthlyContributionsAvailable})`
+            );
+          }
+          if (
+            fundingBreakdown.fromInstallmentRefunds > 0 &&
+            fundingBreakdown.fromInstallmentRefunds > pools.installmentRefundsAvailable + 0.05
+          ) {
+            throw new Error(
+              `POOL_SHORTFALL:Installment Refunds (${pools.installmentRefundsAvailable})`
+            );
+          }
+          if (loan.amount > pools.centralAccountCashBalance + 0.05) {
+            throw new Error('INSUFFICIENT_CENTRAL_CASH');
+          }
+        }
+
+        const decisionRecord: AccountsCommitteeDecision = {
+          decidedById: viewer.id,
+          decidedByName: viewer.name,
+          decidedByCode: viewer.memberCode,
+          decidedAt: nowIso,
+          action: 'approve_allocate',
+          settlementChannel,
+          fundingSource,
+          fundingBreakdown,
+          scheduledForMonth: currentMonthKey,
+          ...(note ? { note } : {}),
+          signatureHash: computeSha256Hash({
+            kind: 'accounts_decision',
+            loanId: loan.id,
+            action: 'approve_allocate',
+            settlementChannel,
+            fundingSource,
+            fundingBreakdown,
+            decidedBy: viewer.id,
+            decidedAt: nowIso,
+          }),
+        };
+
+        loan.status = 'approved_pending_disbursement';
+        loan.accountsDecision = decisionRecord;
+        loan.deferralReason = undefined;
+        loan.deferredAt = undefined;
+        loan.deferredBy = undefined;
+        loan.signedApplicationJson = buildSignedLoanApplicationJson({
+          state: draft,
+          loan,
+          nowIso,
+        });
+        updatedLoan = loan;
+
+        const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+        if (borrower) {
+          queueEmailNotification(draft, {
+            type: 'loan_accounts_handover',
+            recipientEmail: borrower.email,
+            recipientName: borrower.name,
+            recipientUserId: borrower.id,
+            subject: `Funding Plan Decided (${settlementChannel === 'p2p' ? 'P2P Direct' : 'Central Account'}): ${loan.applicationId || loan.id}`,
+            body: `Assalamu Alaikum ${borrower.name}, Accounts Committee assigned ${loan.applicationId || loan.id} (${loan.amount} ${draft.fundConfig.currency}) to ${settlementChannel === 'p2p' ? 'P2P Direct member transfers (acknowledge receipt as members send funds)' : 'Central Account Bank/MFS disbursement'} from ${fundingSource.replace(/_/g, ' ')}.`,
+            relatedId: loan.id,
+          });
+        }
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'ACCOUNTS_FUNDING_DECIDED',
+          resourceType: 'loan',
+          resourceId: loan.id,
+          summary: `${viewer.name} (Accounts) allocated ${loan.applicationId || loan.id} via ${settlementChannel} from ${fundingSource}`,
+          payload: {
+            loanId: loan.id,
+            settlementChannel,
+            fundingSource,
+            fundingBreakdown,
+          },
+        });
+
+        return draft;
+      });
+
+      if (!updatedLoan) {
+        res.status(404).json({ error: 'Loan request not found.' });
+        return;
+      }
+
+      broadcastRealtimeEvent('loan:reviewed', {
+        loanId: id,
+        decision: action,
+        status: (updatedLoan as LoanRequest).status,
+      });
+      broadcastRealtimeEvent('notification:created', {
+        type:
+          action === 'defer_next_month'
+            ? 'loan_deferred_next_month'
+            : 'loan_accounts_handover',
+      });
+      broadcastRealtimeEvent('audit:updated', {
+        action:
+          action === 'defer_next_month' ? 'LOAN_DEFERRED_NEXT_MONTH' : 'ACCOUNTS_FUNDING_DECIDED',
+        resourceType: 'loan',
+        resourceId: id,
+      });
+
+      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
+        res.status(403).json({
+          error: 'Only active Accounts Committee members can decide Qard Hasan funding or deferrals.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
+        res.status(403).json({
+          error: 'Governance rule: Committee members cannot decide funding for their own loan.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message.startsWith('INVALID_BREAKDOWN:')) {
+        res.status(400).json({ error: err.message.slice('INVALID_BREAKDOWN:'.length) });
+        return;
+      }
+      if (err instanceof Error && err.message.startsWith('POOL_SHORTFALL:')) {
+        res.status(400).json({
+          error: `Selected fund pool lacks sufficient available liquidity: ${err.message.slice('POOL_SHORTFALL:'.length)}.`,
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'INSUFFICIENT_CENTRAL_CASH') {
+        res.status(400).json({
+          error: 'Insufficient Central Account cash liquidity. Switch to P2P Direct or defer to next month.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'NOT_DEFERRED') {
+        res.status(409).json({ error: 'Only deferred loans can be reactivated.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'NOT_READY_FOR_ACCOUNTS_DECISION') {
+        res.status(409).json({
+          error: 'Application must complete Shura verification before Accounts Committee decision.',
+        });
+        return;
+      }
+      console.error('Accounts decision error:', err);
+      res.status(500).json({ error: 'Failed to save Accounts Committee decision.' });
+    }
+  }
+);
+
 async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Response, requireTransactionNumber: boolean) {
   try {
     if (!(await assertStepUpTotp(req, res))) return;
@@ -6028,8 +6900,22 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
     const overrideProvider = String(req.body?.provider || '').trim();
     const receiptPhotoUrl = String(req.body?.receiptPhotoUrl || '').trim();
     const notes = String(req.body?.notes || '').trim();
+    const requestedSettlementChannel: SettlementChannel | undefined =
+      req.body?.settlementChannel === 'p2p'
+        ? 'p2p'
+        : req.body?.settlementChannel === 'central_account'
+          ? 'central_account'
+          : undefined;
+    const requestedFundingSource = req.body?.fundingSource as FundSourceKey | undefined;
+    const requestedFundingBreakdown = req.body?.fundingBreakdown as
+      | Partial<FundSourceAllocationBreakdown>
+      | undefined;
 
-    if (requireTransactionNumber && transactionNumber.length < 3) {
+    if (
+      requireTransactionNumber &&
+      requestedSettlementChannel !== 'p2p' &&
+      transactionNumber.length < 3
+    ) {
       res.status(400).json({
         error: 'A valid Bank/MFS Transaction Number or Reference is required to confirm disbursement.',
       });
@@ -6060,9 +6946,34 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
       if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
         throw new Error('CANNOT_SELF_REVIEW');
       }
-      if (loan.status !== 'approved_pending_disbursement') {
+      if (
+        loan.status !== 'approved_pending_disbursement' &&
+        loan.status !== 'pending_accounts_decision'
+      ) {
         throw new Error('NOT_READY_FOR_DISBURSEMENT');
       }
+
+      const finalSettlementChannel: SettlementChannel =
+        requestedSettlementChannel || loan.accountsDecision?.settlementChannel || 'central_account';
+
+      if (
+        finalSettlementChannel === 'p2p' &&
+        (loan.p2pFundedAmount || 0) <= 0 &&
+        transactionNumber.length < 3
+      ) {
+        // Still require either acknowledged P2P transfers or an explicit settlement reference when activating directly
+        throw new Error('P2P_FUNDING_OR_REF_REQUIRED');
+      }
+
+      const breakdownRes = normalizeFundingBreakdown({
+        loanAmount: loan.amount,
+        requestedSource: requestedFundingSource || loan.accountsDecision?.fundingSource,
+        requestedBreakdown: requestedFundingBreakdown || loan.accountsDecision?.fundingBreakdown,
+      });
+      if (!breakdownRes.ok && 'error' in breakdownRes) {
+        throw new Error(`INVALID_BREAKDOWN:${breakdownRes.error}`);
+      }
+      const { fundingSource, fundingBreakdown } = breakdownRes;
 
       const overview = buildDashboardOverview(draft, viewer);
       if (loan.amount > overview.treasury.availableLiquidity) {
@@ -6090,6 +7001,9 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
         amount: loan.amount,
         signedBy: viewer.id,
         signedAt,
+        settlementChannel: finalSettlementChannel,
+        fundingSource,
+        fundingBreakdown,
         channel: finalChannel,
         provider: finalProvider,
         transactionNumber: transactionNumber || undefined,
@@ -6114,10 +7028,13 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
         disbursedAt: signedAt,
         channel: finalChannel,
         provider: finalProvider,
-        transactionNumber: transactionNumber || loan.id,
+        transactionNumber: transactionNumber || (finalSettlementChannel === 'p2p' ? 'P2P-ACK-SETTLED' : loan.id),
         ...(receiptPhotoUrl ? { receiptPhotoUrl } : {}),
         ...(notes ? { notes } : {}),
         signatureHash,
+        settlementChannel: finalSettlementChannel,
+        fundingSource,
+        fundingBreakdown,
       };
       loan.accountsDisbursement = accountsDisbursement;
 
@@ -6150,7 +7067,7 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
           recipientName: borrower.name,
           recipientUserId: borrower.id,
           subject: `Qard Hasan Disbursed & Active: ${appId}`,
-          body: `Assalamu Alaikum ${borrower.name}, Accounts Committee member ${viewer.name} completed ${finalChannel.toUpperCase()} (${finalProvider}) disbursement of ${loan.amount} ${draft.fundConfig.currency} for ${appId}.${transactionNumber ? ` TrxID: ${transactionNumber}.` : ''} Your Qard Hasan is now active and your 1st installment due date is ${firstDueDate}.`,
+          body: `Assalamu Alaikum ${borrower.name}, Accounts Committee member ${viewer.name} finalized ${finalSettlementChannel === 'p2p' ? 'P2P Direct' : finalChannel.toUpperCase()} (${finalProvider}) disbursement of ${loan.amount} ${draft.fundConfig.currency} for ${appId} from ${fundingSource.replace(/_/g, ' ')}.${transactionNumber ? ` TrxID: ${transactionNumber}.` : ''} Your Qard Hasan is now active and your 1st installment due date is ${firstDueDate}.`,
           relatedId: loan.id,
         });
       }
@@ -6162,12 +7079,15 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
         action: 'LOAN_DISBURSED',
         resourceType: 'loan',
         resourceId: loan.id,
-        summary: `${viewer.name} disbursed ${loan.amount} via ${finalChannel.toUpperCase()} (${finalProvider}) to ${loan.borrowerName} (${appId})${transactionNumber ? ` [Trx #${transactionNumber}]` : ''} — 1st installment ${firstDueDate}`,
+        summary: `${viewer.name} disbursed ${loan.amount} via ${finalSettlementChannel} / ${finalChannel.toUpperCase()} (${finalProvider}) from ${fundingSource} to ${loan.borrowerName} (${appId})${transactionNumber ? ` [Trx #${transactionNumber}]` : ''} — 1st installment ${firstDueDate}`,
         payload: {
           loanId: loan.id,
           applicationId: appId,
           borrowerId: loan.borrowerId,
           amount: loan.amount,
+          settlementChannel: finalSettlementChannel,
+          fundingSource,
+          fundingBreakdown,
           channel: finalChannel,
           provider: finalProvider,
           transactionNumber: transactionNumber || undefined,
@@ -6205,6 +7125,10 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
               ...(transactionNumber
                 ? [{ label: 'Transaction Number', value: transactionNumber }]
                 : []),
+              {
+                label: 'Fund Source',
+                value: (finalLoan.accountsDisbursement?.fundingSource || 'monthly_contributions').replace(/_/g, ' '),
+              },
               { label: 'First Installment Date', value: firstDue || '10th of next month' },
               {
                 label: 'Monthly Installment',
@@ -6254,6 +7178,16 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
       });
       return;
     }
+    if (err instanceof Error && err.message.startsWith('INVALID_BREAKDOWN:')) {
+      res.status(400).json({ error: err.message.slice('INVALID_BREAKDOWN:'.length) });
+      return;
+    }
+    if (err instanceof Error && err.message === 'P2P_FUNDING_OR_REF_REQUIRED') {
+      res.status(400).json({
+        error: 'Confirm either borrower P2P transfer acknowledgement(s) or a valid Transaction Number before activating.',
+      });
+      return;
+    }
     if (err instanceof Error && err.message === 'INSUFFICIENT_LIQUIDITY') {
       res.status(400).json({
         error: 'Insufficient available cooperative liquidity for disbursement.',
@@ -6290,6 +7224,9 @@ apiRouter.post(
       const senderAccount = String(req.body?.senderAccount || '').trim();
       const notes = String(req.body?.notes || '').trim();
       const receiptPhotoUrl = String(req.body?.receiptPhotoUrl || '').trim();
+      const settlementChannel: SettlementChannel =
+        req.body?.settlementChannel === 'p2p' ? 'p2p' : 'central_account';
+      const p2pTargetLoanId = String(req.body?.p2pTargetLoanId || '').trim();
 
       if (!Number.isInteger(num) || num < 1) {
         res.status(400).json({ error: 'Installment number must be a positive integer.' });
@@ -6301,6 +7238,12 @@ apiRouter.post(
           .json({ error: 'Payment provider, sender account/number, and reference TrxID are required.' });
         return;
       }
+      if (settlementChannel === 'p2p' && !p2pTargetLoanId) {
+        res.status(400).json({
+          error: 'Select the approved Qard Hasan borrower to receive this P2P installment transfer.',
+        });
+        return;
+      }
       if (receiptPhotoUrl && !isSafeUploadedUrl(receiptPhotoUrl)) {
         res.status(400).json({ error: 'Invalid repayment receipt attachment URL.' });
         return;
@@ -6309,7 +7252,7 @@ apiRouter.post(
       const viewer = req.authUser!;
       let updatedLoan: LoanRequest | null = null;
 
-      await updateVaultState((draft) => {
+      const latestState = await updateVaultState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
 
@@ -6324,12 +7267,67 @@ apiRouter.post(
         if (!inst) {
           throw new Error('INSTALLMENT_NOT_FOUND');
         }
-        if (inst.status === 'paid' || inst.status === 'pending_verification') {
+        if (
+          inst.status === 'paid' ||
+          inst.status === 'pending_verification' ||
+          inst.status === 'awaiting_recipient_ack'
+        ) {
           throw new Error('INSTALLMENT_ALREADY_SUBMITTED');
         }
 
-        inst.status = 'pending_verification';
-        inst.submittedAt = new Date().toISOString();
+        let targetLoan: LoanRequest | undefined;
+        let targetAccountMasked: string | undefined;
+        if (settlementChannel === 'p2p') {
+          targetLoan = draft.loans.find((l) => l.id === p2pTargetLoanId);
+          if (!targetLoan) {
+            throw new Error('P2P_TARGET_LOAN_NOT_FOUND');
+          }
+          if (targetLoan.borrowerId === viewer.id || targetLoan.id === loan.id) {
+            throw new Error('P2P_SELF_TRANSFER_FORBIDDEN');
+          }
+          if (
+            targetLoan.status !== 'approved_pending_disbursement' &&
+            targetLoan.status !== 'pending_accounts_decision' &&
+            targetLoan.status !== 'active'
+          ) {
+            throw new Error('P2P_TARGET_LOAN_NOT_ELIGIBLE');
+          }
+          if (targetLoan.accountsDecision?.settlementChannel === 'central_account') {
+            throw new Error('P2P_TARGET_IS_CENTRAL_ONLY');
+          }
+          try {
+            const dec = decryptSensitiveObject<{ disbursementAccount?: string }>(
+              targetLoan.encryptedSensitiveNotes
+            );
+            if (dec.disbursementAccount) {
+              targetAccountMasked = maskReference(dec.disbursementAccount);
+            }
+          } catch {
+            targetAccountMasked = undefined;
+          }
+        }
+
+        const nowIso = new Date().toISOString();
+        inst.status = settlementChannel === 'p2p' ? 'awaiting_recipient_ack' : 'pending_verification';
+        inst.settlementChannel = settlementChannel;
+        if (settlementChannel === 'p2p' && targetLoan) {
+          inst.p2pTargetLoanId = targetLoan.id;
+          inst.p2pTargetApplicationId = targetLoan.applicationId || targetLoan.id;
+          inst.p2pRecipientUserId = targetLoan.borrowerId;
+          inst.p2pRecipientName = targetLoan.borrowerName;
+          inst.p2pRecipientCode = targetLoan.borrowerCode;
+          inst.p2pRecipientAccountMasked = targetAccountMasked;
+          inst.p2pPayerConfirmedAt = nowIso;
+        } else {
+          inst.p2pTargetLoanId = undefined;
+          inst.p2pTargetApplicationId = undefined;
+          inst.p2pRecipientUserId = undefined;
+          inst.p2pRecipientName = undefined;
+          inst.p2pRecipientCode = undefined;
+          inst.p2pRecipientAccountMasked = undefined;
+          inst.p2pPayerConfirmedAt = undefined;
+        }
+        inst.submittedAt = nowIso;
         inst.repaymentChannel = channel;
         inst.repaymentProvider = providerName;
         inst.maskedReference = maskReference(referenceId);
@@ -6342,32 +7340,61 @@ apiRouter.post(
 
         updatedLoan = loan;
 
-        const staff = draft.users.filter(
-          (u) => (userHasRole(u, 'manager') || userHasRole(u, 'admin')) && u.status === 'active'
-        );
-        staff.forEach((mgr) => {
-          queueEmailNotification(draft, {
-            type: 'loan_repayment_notice',
-            recipientEmail: mgr.email,
-            recipientName: mgr.name,
-            recipientUserId: mgr.id,
-            subject: `Loan Repayment Submitted: ${loan.id} Installment #${num}`,
-            body: `${viewer.name} submitted installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id} via ${providerName} (${inst.maskedReference}). Verify receipt to credit the central balance.`,
-            relatedId: `${loan.id}#${num}`,
+        if (settlementChannel === 'p2p' && targetLoan) {
+          const recipientUser = draft.users.find((u) => u.id === targetLoan!.borrowerId);
+          if (recipientUser) {
+            queueEmailNotification(draft, {
+              type: 'p2p_transfer_ack_requested',
+              recipientEmail: recipientUser.email,
+              recipientName: recipientUser.name,
+              recipientUserId: recipientUser.id,
+              subject: `P2P Kisti Transfer Sent — Please Acknowledge Receipt (${inst.amount} ${draft.fundConfig.currency})`,
+              body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent Qard Hasan installment #${num} (${inst.amount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${inst.maskedReference}) directly to your personal account for ${targetLoan.applicationId || targetLoan.id}. Please acknowledge receipt in the app to post this transaction.`,
+              relatedId: `${loan.id}#${num}`,
+            });
+          }
+        } else {
+          const access = getMemberCommitteeAccess(draft, viewer.id);
+          const accountsUsers = access.accountsMembers
+            .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
+            .filter((u): u is StoredUser => Boolean(u));
+          const reviewers =
+            accountsUsers.length > 0
+              ? accountsUsers
+              : draft.users.filter(
+                  (u) =>
+                    (userHasRole(u, 'manager') || userHasRole(u, 'admin')) && u.status === 'active'
+                );
+          reviewers.forEach((acct) => {
+            queueEmailNotification(draft, {
+              type: 'loan_repayment_notice',
+              recipientEmail: acct.email,
+              recipientName: acct.name,
+              recipientUserId: acct.id,
+              subject: `Central Account Kisti Verification: ${loan.id} Installment #${num}`,
+              body: `${viewer.name} submitted installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id} to Central Account via ${providerName} (${inst.maskedReference}). Please confirm receipt to credit the Installment Refund pool.`,
+              relatedId: `${loan.id}#${num}`,
+            });
           });
-        });
+        }
 
         appendAuditLog(draft, {
           actor: viewer,
-          action: 'REPAYMENT_SUBMITTED',
+          action:
+            settlementChannel === 'p2p' ? 'REPAYMENT_P2P_SUBMITTED' : 'REPAYMENT_SUBMITTED',
           resourceType: 'repayment',
           resourceId: `${loan.id}#${num}`,
-          summary: `${viewer.name} submitted installment #${num} repayment (${inst.amount}) via ${providerName}`,
+          summary:
+            settlementChannel === 'p2p' && targetLoan
+              ? `${viewer.name} confirmed P2P installment #${num} (${inst.amount}) directly to ${targetLoan.borrowerName} awaiting recipient acknowledgement`
+              : `${viewer.name} submitted Central installment #${num} repayment (${inst.amount}) via ${providerName}`,
           payload: {
             loanId: loan.id,
             installmentNumber: num,
             amount: inst.amount,
             channel,
+            settlementChannel,
+            p2pTargetLoanId: targetLoan?.id,
             providerName,
             maskedReference: inst.maskedReference,
           },
@@ -6383,24 +7410,36 @@ apiRouter.post(
 
       {
         const finalLoan = updatedLoan as LoanRequest;
-        const st = await loadVaultState();
-        const borrower = st.users.find((u) => u.id === finalLoan.borrowerId);
+        const borrower = latestState.users.find((u) => u.id === finalLoan.borrowerId);
         const instItem = finalLoan.installments.find((i) => i.installmentNumber === num);
         if (borrower?.email && instItem) {
           dispatchTransactionEmails([
             {
               to: borrower.email,
               recipientName: borrower.name,
-              fundName: st.fundConfig.fundName,
-              currency: st.fundConfig.currency,
+              fundName: latestState.fundConfig.fundName,
+              currency: latestState.fundConfig.currency,
               eventTitle: `Qard Hasan Installment #${num} Submitted`,
-              transactionType: 'Loan Installment Repayment',
+              transactionType:
+                settlementChannel === 'p2p'
+                  ? 'P2P Loan Installment Repayment'
+                  : 'Loan Installment Repayment',
               referenceId: `${finalLoan.id}#${num}`,
               amount: instItem.amount,
-              statusLabel: 'Pending Manager Verification',
-              summaryText: `Installment #${num} repayment via ${providerName} has been submitted for Manager verification.`,
+              statusLabel:
+                settlementChannel === 'p2p'
+                  ? 'Awaiting Recipient Borrower Acknowledgement'
+                  : 'Pending Accounts Committee Verification',
+              summaryText:
+                settlementChannel === 'p2p'
+                  ? `Installment #${num} P2P transfer via ${providerName} was sent to ${instItem.p2pRecipientName || 'designated recipient'} and awaits their receipt acknowledgement.`
+                  : `Installment #${num} repayment via ${providerName} has been submitted for Accounts Committee verification.`,
               details: [
                 { label: 'Loan ID', value: finalLoan.id },
+                {
+                  label: 'Settlement Mode',
+                  value: settlementChannel === 'p2p' ? 'P2P Direct' : 'Central Account',
+                },
                 { label: 'Provider / Channel', value: `${channel.toUpperCase()} · ${providerName}` },
                 { label: 'Transaction Ref', value: maskReference(referenceId) },
               ],
@@ -6413,14 +7452,18 @@ apiRouter.post(
       broadcastRealtimeEvent('repayment:submitted', {
         loanId: id,
         installmentNumber: num,
+        settlementChannel,
       });
-      broadcastRealtimeEvent('notification:created', { type: 'loan_repayment_notice' });
+      broadcastRealtimeEvent('notification:created', {
+        type:
+          settlementChannel === 'p2p' ? 'p2p_transfer_ack_requested' : 'loan_repayment_notice',
+      });
       broadcastRealtimeEvent('audit:updated', {
-        action: 'REPAYMENT_SUBMITTED',
+        action: settlementChannel === 'p2p' ? 'REPAYMENT_P2P_SUBMITTED' : 'REPAYMENT_SUBMITTED',
         resourceType: 'repayment',
         resourceId: `${id}#${num}`,
       });
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
+      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
     } catch (err) {
       if (err instanceof Error && err.message === 'FORBIDDEN') {
         res.status(403).json({ error: 'Only the borrower or treasury staff can submit installments.' });
@@ -6435,7 +7478,25 @@ apiRouter.post(
         return;
       }
       if (err instanceof Error && err.message === 'INSTALLMENT_ALREADY_SUBMITTED') {
-        res.status(409).json({ error: 'Installment is already paid or awaiting verification.' });
+        res.status(409).json({ error: 'Installment is already paid or awaiting confirmation.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'P2P_TARGET_LOAN_NOT_FOUND') {
+        res.status(404).json({ error: 'Selected P2P recipient loan was not found.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'P2P_SELF_TRANSFER_FORBIDDEN') {
+        res.status(403).json({ error: 'You cannot route a P2P repayment to your own loan.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'P2P_TARGET_LOAN_NOT_ELIGIBLE') {
+        res.status(409).json({ error: 'Selected loan is not eligible to receive P2P funds.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'P2P_TARGET_IS_CENTRAL_ONLY') {
+        res.status(409).json({
+          error: 'Accounts Committee designated that loan for Central Account payout, not P2P.',
+        });
         return;
       }
       console.error('Submit installment error:', err);
@@ -6444,10 +7505,199 @@ apiRouter.post(
   }
 );
 
+apiRouter.post(
+  '/loans/:id/installments/:installmentNumber/p2p-acknowledge',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id, installmentNumber } = req.params;
+      const num = Number(installmentNumber);
+      const decision =
+        req.body?.decision === 'acknowledge'
+          ? 'acknowledge'
+          : req.body?.decision === 'dispute'
+            ? 'dispute'
+            : null;
+      const note = String(req.body?.note || '').trim();
+
+      if (!Number.isInteger(num) || num < 1) {
+        res.status(400).json({ error: 'Installment number must be a positive integer.' });
+        return;
+      }
+      if (!decision) {
+        res.status(400).json({ error: 'Decision must be "acknowledge" or "dispute".' });
+        return;
+      }
+      if (decision === 'dispute' && note.length < 3) {
+        res.status(400).json({
+          error: 'Please enter a brief explanation when disputing a P2P kisti transfer receipt.',
+        });
+        return;
+      }
+
+      const viewer = req.authUser!;
+      let updatedLoan: LoanRequest | null = null;
+
+      const latestState = await updateVaultState((draft) => {
+        const loan = draft.loans.find((l) => l.id === id);
+        if (!loan) return draft;
+
+        const inst = loan.installments.find((i) => i.installmentNumber === num);
+        if (!inst) throw new Error('INSTALLMENT_NOT_FOUND');
+        if (inst.settlementChannel !== 'p2p') throw new Error('NOT_P2P_INSTALLMENT');
+        if (inst.p2pRecipientUserId !== viewer.id) throw new Error('NOT_P2P_RECIPIENT');
+        if (inst.status !== 'awaiting_recipient_ack') throw new Error('NO_PENDING_P2P_ACK');
+
+        const nowIso = new Date().toISOString();
+        if (decision === 'acknowledge') {
+          inst.status = 'paid';
+          inst.paidAmount = inst.amount;
+          inst.paidAt = nowIso;
+          inst.p2pRecipientConfirmedAt = nowIso;
+          inst.p2pRecipientConfirmedBy = viewer.id;
+          inst.p2pRecipientNote = note || 'P2P kisti receipt acknowledged by borrower recipient.';
+          inst.verifiedBy = viewer.id;
+          inst.verifierName = `${viewer.name} (P2P Recipient)`;
+          inst.rejectionNote = undefined;
+          inst.rejectedBy = undefined;
+          inst.rejectedAt = undefined;
+
+          loan.totalRepaid =
+            Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
+          loan.remainingBalance = Math.max(
+            0,
+            Math.round((loan.amount - loan.totalRepaid) * 100) / 100
+          );
+          if (loan.remainingBalance <= 0) {
+            loan.status = 'repaid';
+            loan.completedAt = nowIso;
+          }
+
+          if (inst.p2pTargetLoanId) {
+            const targetLoan = draft.loans.find((l) => l.id === inst.p2pTargetLoanId);
+            if (targetLoan) {
+              targetLoan.p2pFundedAmount = round2((targetLoan.p2pFundedAmount || 0) + inst.amount);
+            }
+          }
+        } else {
+          const todayYmd = getDhakaTodayYmd();
+          inst.status = inst.dueDate < todayYmd ? 'overdue' : 'scheduled';
+          inst.submittedAt = undefined;
+          inst.repaymentChannel = undefined;
+          inst.repaymentProvider = undefined;
+          inst.maskedReference = undefined;
+          inst.receiptPhotoUrl = undefined;
+          inst.encryptedReceipt = undefined;
+          inst.p2pRecipientConfirmedAt = nowIso;
+          inst.p2pRecipientConfirmedBy = viewer.id;
+          inst.p2pRecipientNote = note;
+          inst.rejectionNote = note;
+          inst.rejectedBy = `${viewer.name} (P2P Recipient)`;
+          inst.rejectedAt = nowIso;
+        }
+
+        updatedLoan = loan;
+
+        const payerBorrower = draft.users.find((u) => u.id === loan.borrowerId);
+        if (payerBorrower) {
+          queueEmailNotification(draft, {
+            type:
+              decision === 'acknowledge'
+                ? 'p2p_transfer_acknowledged'
+                : 'p2p_transfer_disputed',
+            recipientEmail: payerBorrower.email,
+            recipientName: payerBorrower.name,
+            recipientUserId: payerBorrower.id,
+            subject:
+              decision === 'acknowledge'
+                ? `P2P Installment #${num} Confirmed (${loan.id})`
+                : `P2P Installment #${num} Disputed (${loan.id})`,
+            body:
+              decision === 'acknowledge'
+                ? `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} confirmed receipt of your P2P installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id}. Your remaining balance is now ${loan.remainingBalance} ${draft.fundConfig.currency}.`
+                : `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} disputed receipt of P2P installment #${num} for ${loan.id}. Reason: "${note}".`,
+            relatedId: `${loan.id}#${num}`,
+          });
+        }
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action:
+            decision === 'acknowledge'
+              ? 'REPAYMENT_P2P_ACKNOWLEDGED'
+              : 'REPAYMENT_P2P_DISPUTED',
+          resourceType: 'repayment',
+          resourceId: `${loan.id}#${num}`,
+          summary: `${viewer.name} ${decision === 'acknowledge' ? 'acknowledged receipt of' : 'disputed'} P2P installment #${num} (${inst.amount}) from ${loan.borrowerName}`,
+          payload: {
+            loanId: loan.id,
+            installmentNumber: num,
+            amount: inst.amount,
+            decision,
+            note: note || undefined,
+            remainingBalance: loan.remainingBalance,
+            loanStatus: loan.status,
+          },
+        });
+
+        return draft;
+      });
+
+      if (!updatedLoan) {
+        res.status(404).json({ error: 'Loan not found.' });
+        return;
+      }
+
+      broadcastRealtimeEvent('repayment:verified', {
+        loanId: id,
+        installmentNumber: num,
+        approved: decision === 'acknowledge',
+        settlementChannel: 'p2p',
+      });
+      broadcastRealtimeEvent('notification:created', {
+        type:
+          decision === 'acknowledge' ? 'p2p_transfer_acknowledged' : 'p2p_transfer_disputed',
+      });
+      broadcastRealtimeEvent('audit:updated', {
+        action:
+          decision === 'acknowledge'
+            ? 'REPAYMENT_P2P_ACKNOWLEDGED'
+            : 'REPAYMENT_P2P_DISPUTED',
+        resourceType: 'repayment',
+        resourceId: `${id}#${num}`,
+      });
+
+      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'INSTALLMENT_NOT_FOUND') {
+        res.status(404).json({ error: 'Installment number not found on this loan schedule.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'NOT_P2P_INSTALLMENT') {
+        res.status(409).json({
+          error: 'Only P2P installment transfers require recipient acknowledgement.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'NOT_P2P_RECIPIENT') {
+        res.status(403).json({
+          error: 'Only the designated P2P recipient borrower can acknowledge or dispute this transfer.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'NO_PENDING_P2P_ACK') {
+        res.status(409).json({ error: 'This P2P installment transfer is not awaiting acknowledgement.' });
+        return;
+      }
+      console.error('P2P installment acknowledge error:', err);
+      res.status(500).json({ error: 'Failed to process P2P kisti receipt confirmation.' });
+    }
+  }
+);
+
 apiRouter.patch(
   '/loans/:id/installments/:installmentNumber/verify',
   requireAuth,
-  requireRole(['admin', 'manager']),
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id, installmentNumber } = req.params;
@@ -6473,7 +7723,15 @@ apiRouter.patch(
       const viewer = req.authUser!;
       let updatedLoan: LoanRequest | null = null;
 
-      await updateVaultState((draft) => {
+      const latestState = await updateVaultState((draft) => {
+        const access = getMemberCommitteeAccess(draft, viewer.id);
+        const hasSeatedAccounts = access.accountsMembers.length > 0;
+        if (hasSeatedAccounts) {
+          if (!access.isAccountsMember) throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        } else if (viewer.role !== 'admin' && viewer.role !== 'manager') {
+          throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        }
+
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
 
@@ -6483,6 +7741,9 @@ apiRouter.patch(
         const inst = loan.installments.find((i) => i.installmentNumber === num);
         if (!inst) {
           throw new Error('INSTALLMENT_NOT_FOUND');
+        }
+        if (inst.settlementChannel === 'p2p' || inst.status === 'awaiting_recipient_ack') {
+          throw new Error('P2P_REQUIRES_RECIPIENT_ACK');
         }
         if (inst.status !== 'pending_verification') {
           throw new Error('NO_PENDING_INSTALLMENT');
@@ -6531,7 +7792,7 @@ apiRouter.patch(
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Repayment Verified: ${loan.id} Installment #${num}`,
-              body: `Assalamu Alaikum ${borrower.name}, installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id} has been verified by ${viewer.name} and added back to the central fund balance. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
+              body: `Assalamu Alaikum ${borrower.name}, installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id} has been verified by Accounts Committee (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
               relatedId: `${loan.id}#${num}`,
             });
           } else {
@@ -6552,7 +7813,7 @@ apiRouter.patch(
           action: approve ? 'REPAYMENT_VERIFIED' : 'REPAYMENT_REJECTED',
           resourceType: 'repayment',
           resourceId: `${loan.id}#${num}`,
-          summary: `${viewer.name} ${approve ? 'verified' : 'rejected'} installment #${num} for ${loan.borrowerName}'s loan`,
+          summary: `${viewer.name} (Accounts) ${approve ? 'verified' : 'rejected'} installment #${num} for ${loan.borrowerName}'s loan`,
           payload: {
             loanId: loan.id,
             installmentNumber: num,
@@ -6589,16 +7850,15 @@ apiRouter.patch(
 
       {
         const finalLoan = updatedLoan as LoanRequest;
-        const st = await loadVaultState();
-        const borrower = st.users.find((u) => u.id === finalLoan.borrowerId);
+        const borrower = latestState.users.find((u) => u.id === finalLoan.borrowerId);
         const instItem = finalLoan.installments.find((i) => i.installmentNumber === num);
         if (borrower?.email && instItem) {
           dispatchTransactionEmails([
             {
               to: borrower.email,
               recipientName: borrower.name,
-              fundName: st.fundConfig.fundName,
-              currency: st.fundConfig.currency,
+              fundName: latestState.fundConfig.fundName,
+              currency: latestState.fundConfig.currency,
               eventTitle: approve
                 ? `Qard Hasan Installment #${num} Verified`
                 : `Qard Hasan Installment #${num} Denied — Action Needed`,
@@ -6611,11 +7871,11 @@ apiRouter.patch(
                   : 'Verified & Credited'
                 : 'Rejected — Needs Correction',
               summaryText: approve
-                ? `Installment #${num} for loan ${finalLoan.id} was verified by ${viewer.name}. Remaining balance: ${finalLoan.remainingBalance} ${st.fundConfig.currency}.`
+                ? `Installment #${num} for loan ${finalLoan.id} was verified by ${viewer.name}. Remaining balance: ${finalLoan.remainingBalance} ${latestState.fundConfig.currency}.`
                 : `Installment #${num} for loan ${finalLoan.id} was declined by ${viewer.name}. Correction Note: "${reviewNote}".`,
               details: [
                 { label: 'Loan ID', value: finalLoan.id },
-                { label: 'Remaining Balance', value: `${finalLoan.remainingBalance} ${st.fundConfig.currency}` },
+                { label: 'Remaining Balance', value: `${finalLoan.remainingBalance} ${latestState.fundConfig.currency}` },
                 { label: 'Verified By', value: viewer.name },
               ],
               timestampIso: instItem.paidAt || instItem.rejectedAt,
@@ -6637,11 +7897,23 @@ apiRouter.patch(
         resourceType: 'repayment',
         resourceId: `${id}#${num}`,
       });
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
+      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
     } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
+        res.status(403).json({
+          error: 'Only active Accounts Committee members can verify Central Account repayments.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'P2P_REQUIRES_RECIPIENT_ACK') {
+        res.status(409).json({
+          error: 'P2P installments enter the ledger only after the designated recipient borrower acknowledges receipt.',
+        });
+        return;
+      }
       if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
         res.status(403).json({
-          error: 'Governance rule: Managers cannot verify or reject their own loan repayments.',
+          error: 'Governance rule: Committee members cannot verify or reject their own loan repayments.',
         });
         return;
       }

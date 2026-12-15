@@ -31,8 +31,11 @@ import type {
   FaqItem,
   FcmPushPlatform,
   FundConfig,
+  FundSourceAllocationBreakdown,
+  FundSourceKey,
   HalalProject,
   LoanRequest,
+  LoanUrgencyLevel,
   MaritalStatus,
   MediaSyncReport,
   MemberGender,
@@ -41,10 +44,12 @@ import type {
   MemberSocialMedia,
   MemberSummary,
   MobileMemberOverviewIconsConfig,
+  MonthlyLiquidityPlanSummary,
   MonthlySheetData,
   NomineeInfo,
   NoticePriority,
   NotificationPreferences,
+  P2pTargetLoanOption,
   PasswordResetRequest,
   PreApprovedPhoneRecord,
   ProfileChangePayload,
@@ -55,6 +60,7 @@ import type {
   PushTestResponse,
   ReceiptAiExtraction,
   RegisteredDeviceSummary,
+  SettlementChannel,
   SignedLoanApplicationDocument,
   StructuredBdAddress,
   UploadDocumentCategory,
@@ -823,6 +829,9 @@ export const api = {
 
   getDashboard: () => apiRequest<DashboardOverview>('/api/dashboard'),
 
+  getP2pTargets: () =>
+    apiRequest<{ targets: P2pTargetLoanOption[] }>('/api/p2p/targets'),
+
   getContributions: () => apiRequest<{ contributions: Contribution[] }>('/api/contributions'),
   submitContribution: (payload: {
     billingMonth: string;
@@ -835,6 +844,8 @@ export const api = {
     notes?: string;
     receiptPhotoUrl?: string;
     receiptAiSummary?: string;
+    settlementChannel?: SettlementChannel;
+    p2pTargetLoanId?: string;
   }) =>
     apiRequest<{ contribution: Contribution; contributions?: Contribution[] }>('/api/contributions', {
       method: 'POST',
@@ -845,6 +856,15 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ decision, reviewNote }),
     }),
+  acknowledgeP2pContribution: (
+    id: string,
+    decision: 'acknowledge' | 'dispute',
+    note?: string
+  ) =>
+    apiRequest<{ contribution: Contribution }>(`/api/contributions/${id}/p2p-acknowledge`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, note }),
+    }),
 
   getEligibility: () => apiRequest<{ eligibility: EligibilityCheck }>('/api/loans/eligibility'),
   getLoans: () => apiRequest<{ loans: LoanRequest[] }>('/api/loans'),
@@ -852,6 +872,7 @@ export const api = {
     amount: number;
     installmentMonths: number;
     purpose: string;
+    urgencyLevel?: LoanUrgencyLevel;
     emergencyContext?: string;
     channel: 'bank' | 'mfs';
     provider: string;
@@ -870,6 +891,7 @@ export const api = {
       amount: number;
       installmentMonths: number;
       purpose: string;
+      urgencyLevel?: LoanUrgencyLevel;
       emergencyContext?: string;
       channel: 'bank' | 'mfs';
       provider: string;
@@ -891,14 +913,40 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  accountsPriorityDeferLoans: (payload?: { loanIds?: string[]; note?: string }) =>
+    apiRequest<{
+      deferredLoans: LoanRequest[];
+      monthlyLiquidityPlan: MonthlyLiquidityPlanSummary;
+    }>('/api/loans/accounts-priority-defer', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
+  accountsDecisionLoan: (
+    id: string,
+    payload: {
+      action: 'approve_allocate' | 'defer_next_month' | 'reactivate_deferred';
+      settlementChannel?: SettlementChannel;
+      fundingSource?: FundSourceKey;
+      fundingBreakdown?: Partial<FundSourceAllocationBreakdown>;
+      deferToMonth?: string;
+      note?: string;
+    }
+  ) =>
+    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/accounts-decision`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   accountsDisburseLoan: (
     id: string,
     payload: {
       channel?: 'bank' | 'mfs';
       provider?: string;
-      transactionNumber: string;
+      transactionNumber?: string;
       receiptPhotoUrl?: string;
       notes?: string;
+      settlementChannel?: SettlementChannel;
+      fundingSource?: FundSourceKey;
+      fundingBreakdown?: Partial<FundSourceAllocationBreakdown>;
     }
   ) =>
     apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/accounts-disburse`, {
@@ -959,6 +1007,8 @@ export const api = {
       senderAccount: string;
       notes?: string;
       receiptPhotoUrl?: string;
+      settlementChannel?: SettlementChannel;
+      p2pTargetLoanId?: string;
     }
   ) =>
     apiRequest<{ loan: LoanRequest }>(
@@ -966,6 +1016,19 @@ export const api = {
       {
         method: 'POST',
         body: JSON.stringify(payload),
+      }
+    ),
+  acknowledgeP2pInstallment: (
+    loanId: string,
+    installmentNumber: number,
+    decision: 'acknowledge' | 'dispute',
+    note?: string
+  ) =>
+    apiRequest<{ loan: LoanRequest }>(
+      `/api/loans/${loanId}/installments/${installmentNumber}/p2p-acknowledge`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ decision, note }),
       }
     ),
   verifyInstallmentRepayment: (

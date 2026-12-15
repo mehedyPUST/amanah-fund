@@ -17,7 +17,14 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
-import type { Contribution, FundConfig, PublicUser, ReceiptAiExtraction } from '../types/coop.ts';
+import type {
+  Contribution,
+  FundConfig,
+  P2pTargetLoanOption,
+  PublicUser,
+  ReceiptAiExtraction,
+  SettlementChannel,
+} from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import {
   BANK_PROVIDERS,
@@ -91,6 +98,8 @@ interface ContributionsViewProps {
   user: PublicUser;
   loading: boolean;
   initialBillingMonth?: string | null;
+  isAccountsMember?: boolean;
+  hasSeatedAccountsCommittee?: boolean;
   onViewMemberProfile?: (memberId: string) => void;
   onRefresh: () => Promise<void>;
 }
@@ -101,6 +110,8 @@ export function ContributionsView({
   user,
   loading,
   initialBillingMonth,
+  isAccountsMember = false,
+  hasSeatedAccountsCommittee = false,
   onViewMemberProfile,
   onRefresh,
 }: ContributionsViewProps) {
@@ -109,7 +120,10 @@ export function ContributionsView({
   const toast = useToast();
   const ccy = config?.currency || 'BDT';
   const isAdmin = user.role === 'admin';
-  const isReviewer = user.role === 'admin' || user.role === 'manager';
+  const canConfirmCentral =
+    isAccountsMember ||
+    (!hasSeatedAccountsCommittee && (user.role === 'admin' || user.role === 'manager'));
+  const isReviewer = canConfirmCentral || user.role === 'admin' || user.role === 'manager';
 
   const currentMonth = getDhakaCurrentYearMonth().monthKey;
   const effectiveProjectStartMonth = resolveProjectStartMonth(config);
@@ -178,6 +192,10 @@ export function ContributionsView({
 
   const [channel, setChannel] = useState<'bank' | 'mfs'>('mfs');
   const [providerName, setProviderName] = useState<string>(MFS_PROVIDERS[0]);
+  const [settlementChannel, setSettlementChannel] = useState<SettlementChannel>('central_account');
+  const [p2pTargetLoanId, setP2pTargetLoanId] = useState('');
+  const [p2pTargets, setP2pTargets] = useState<P2pTargetLoanOption[]>([]);
+  const [loadingP2pTargets, setLoadingP2pTargets] = useState(false);
   const [senderAccount, setSenderAccount] = useState('');
   const [referenceId, setReferenceId] = useState('');
   const [notes, setNotes] = useState('');
@@ -186,6 +204,35 @@ export function ContributionsView({
   const [scanningReceipt, setScanningReceipt] = useState(false);
   const [receiptNotice, setReceiptNotice] = useState<string | null>(null);
   const senderInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if ((!depositModalOpen && settlementChannel !== 'p2p') || isAdmin) return;
+    let cancelled = false;
+    setLoadingP2pTargets(true);
+    api
+      .getP2pTargets()
+      .then((res) => {
+        if (cancelled) return;
+        const list = res.targets || [];
+        setP2pTargets(list);
+        if (list.length > 0) {
+          setP2pTargetLoanId((prev) =>
+            prev && list.some((item) => item.loanId === prev) ? prev : list[0].loanId
+          );
+        } else {
+          setP2pTargetLoanId('');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setP2pTargets([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingP2pTargets(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [depositModalOpen, settlementChannel, isAdmin]);
 
   const [modal, setModal] = useState<ContributionModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
@@ -324,6 +371,14 @@ export function ContributionsView({
       );
       return;
     }
+    if (settlementChannel === 'p2p' && !p2pTargetLoanId) {
+      showNotice('red', t('p2pTargetRequiredTitle'), t('p2pTargetRequiredDesc'));
+      return;
+    }
+    const selectedP2pTarget =
+      settlementChannel === 'p2p'
+        ? p2pTargets.find((target) => target.loanId === p2pTargetLoanId) || null
+        : null;
 
     const monthsLabel =
       effectiveBillingMonths.length > 1
@@ -334,10 +389,22 @@ export function ContributionsView({
       mode: 'confirm',
       tone: 'emerald',
       title: t('confirmDepositTitle'),
-      description: t('confirmDepositDesc'),
+      description:
+        settlementChannel === 'p2p'
+          ? t('confirmP2pDepositDesc', {
+              name: selectedP2pTarget?.borrowerName || t('p2pRecipientFallback'),
+            })
+          : t('confirmDepositDesc'),
       details: [
         { label: t('detailBillingMonths'), value: monthsLabel },
         { label: t('detailTotalDeposit'), value: formatMoney(numericAmount, ccy) },
+        {
+          label: t('detailSettlementChannel'),
+          value:
+            settlementChannel === 'p2p' && selectedP2pTarget
+              ? `${t('settlementP2pLabel')} → ${selectedP2pTarget.borrowerName} (${selectedP2pTarget.applicationId || selectedP2pTarget.loanId})`
+              : t('settlementCentralLabel'),
+        },
         { label: t('detailChannelProvider'), value: `${channel.toUpperCase()} · ${providerName}` },
         { label: t('detailSenderAccount'), value: senderAccount.trim() },
         { label: t('detailTxNumber'), value: referenceId.trim() },
@@ -345,6 +412,7 @@ export function ContributionsView({
       confirmLabel: t('submitContributionBtn'),
       run: async () => {
         const countMonths = effectiveBillingMonths.length;
+        const wasP2p = settlementChannel === 'p2p';
         await api.submitContribution({
           billingMonth,
           billingMonths: countMonths > 1 ? effectiveBillingMonths : undefined,
@@ -356,6 +424,8 @@ export function ContributionsView({
           notes: notes.trim(),
           receiptPhotoUrl: receiptPhotoUrl || undefined,
           receiptAiSummary: receiptAiResult?.summary || undefined,
+          settlementChannel,
+          p2pTargetLoanId: wasP2p ? p2pTargetLoanId : undefined,
         });
         setSenderAccount('');
         setReferenceId('');
@@ -365,6 +435,8 @@ export function ContributionsView({
         setReceiptNotice(null);
         setAdvanceMode(false);
         setAdvanceMonths([billingMonth]);
+        setSettlementChannel('central_account');
+        setP2pTargetLoanId('');
         amountEditedRef.current = false;
         setPrefillBanner(null);
         setDepositModalOpen(false);
@@ -374,10 +446,71 @@ export function ContributionsView({
           countMonths > 1
             ? t('advanceSubmittedTitle', { count: countMonths })
             : t('submittedTitle'),
-          t('submittedDesc')
+          wasP2p ? t('p2pSubmittedDesc') : t('submittedDesc')
         );
       },
     });
+  }
+
+  function confirmP2pAck(item: Contribution, decision: 'acknowledge' | 'dispute') {
+    const txNo = item.decryptedDetails?.referenceId || item.maskedReference;
+    if (decision === 'acknowledge') {
+      setModal({
+        mode: 'confirm',
+        tone: 'emerald',
+        title: t('p2pAckTitle', { name: item.memberName }),
+        description: t('p2pAckDesc'),
+        details: [
+          { label: t('detailMember'), value: `${item.memberName} (${item.memberCode})` },
+          { label: t('detailMonth'), value: formatBillingMonth(item.billingMonth) },
+          { label: t('detailAmount'), value: formatMoney(item.amount, ccy) },
+          { label: t('detailProvider'), value: `${item.channel.toUpperCase()} · ${item.providerName}` },
+          { label: t('detailTxNumber'), value: txNo },
+        ],
+        inputLabel: t('approvalRemarkLabel'),
+        inputPlaceholder: t('p2pAckRemarkPlaceholder'),
+        inputRequired: false,
+        confirmLabel: t('p2pConfirmReceiptBtn'),
+        run: async (note) => {
+          await api.acknowledgeP2pContribution(item.id, 'acknowledge', note || undefined);
+          setModal(null);
+          await onRefresh();
+          toast.success(
+            t('p2pAckSuccessTitle'),
+            t('p2pAckSuccessDesc', {
+              name: item.memberName,
+              amount: formatMoney(item.amount, ccy),
+            })
+          );
+        },
+      });
+    } else {
+      setModal({
+        mode: 'confirm',
+        tone: 'red',
+        title: t('p2pDisputeTitle', { name: item.memberName }),
+        description: t('p2pDisputeDesc'),
+        details: [
+          { label: t('detailMember'), value: `${item.memberName} (${item.memberCode})` },
+          { label: t('detailAmount'), value: formatMoney(item.amount, ccy) },
+          { label: t('detailTxNumber'), value: txNo },
+        ],
+        inputLabel: t('correctionMsgLabel'),
+        inputPlaceholder: t('p2pDisputePlaceholder'),
+        inputRequired: true,
+        inputMultiline: true,
+        confirmLabel: t('p2pDisputeBtn'),
+        run: async (note) => {
+          await api.acknowledgeP2pContribution(item.id, 'dispute', note);
+          setModal(null);
+          await onRefresh();
+          toast.warning(
+            t('p2pDisputedTitle'),
+            t('p2pDisputedDesc', { name: item.memberName })
+          );
+        },
+      });
+    }
   }
 
   function confirmReview(item: Contribution, decision: 'approved' | 'rejected') {
@@ -485,7 +618,9 @@ export function ContributionsView({
       .filter((c) => c.status === 'approved')
       .reduce((sum, c) => sum + c.amount, 0)
   );
-  const ownActiveCount = myContributions.filter((c) => c.status === 'pending').length;
+  const ownActiveCount = myContributions.filter(
+    (c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack'
+  ).length;
   const ownDeniedCount = myContributions.filter((c) => c.status === 'rejected').length;
 
   const othersApprovedTotal = round2(
@@ -495,12 +630,26 @@ export function ContributionsView({
   );
   const othersApprovedCount = otherContributions.filter((c) => c.status === 'approved').length;
 
-  const activeCount = scopedContributions.filter((c) => c.status === 'pending').length;
+  const myIncomingP2p = useMemo(
+    () =>
+      scopedContributions.filter(
+        (c) => c.status === 'awaiting_recipient_ack' && c.p2pRecipientUserId === user.id
+      ),
+    [scopedContributions, user.id]
+  );
+
+  const activeCount = scopedContributions.filter(
+    (c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack'
+  ).length;
   const deniedCount = scopedContributions.filter((c) => c.status === 'rejected').length;
   const historyCount = scopedContributions.filter((c) => c.status === 'approved').length;
 
   const filtered = scopedContributions.filter((c) => {
-    if (filter !== 'all' && c.status !== filter) return false;
+    if (filter === 'pending') {
+      if (c.status !== 'pending' && c.status !== 'awaiting_recipient_ack') return false;
+    } else if (filter !== 'all' && c.status !== filter) {
+      return false;
+    }
     if (search.trim()) {
       const q = search.toLowerCase();
       const txNo = (c.decryptedDetails?.referenceId || c.maskedReference).toLowerCase();
@@ -509,6 +658,7 @@ export function ContributionsView({
         c.memberCode.toLowerCase().includes(q) ||
         c.providerName.toLowerCase().includes(q) ||
         c.billingMonth.includes(q) ||
+        (c.p2pRecipientName || '').toLowerCase().includes(q) ||
         txNo.includes(q)
       );
     }
@@ -629,6 +779,70 @@ export function ContributionsView({
         </MotionCard>
       </section>
 
+      {myIncomingP2p.length > 0 && (
+        <section className="rounded-2xl border border-sky-200/85 dark:border-sky-900/60 bg-sky-50/75 dark:bg-sky-950/30 p-4 sm:p-5 space-y-3 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm sm:text-base font-semibold text-sky-950 dark:text-sky-100">
+                {t('incomingP2pHeading', { count: myIncomingP2p.length })}
+              </h3>
+              <p className="text-xs text-sky-800 dark:text-sky-300 mt-0.5">
+                {t('incomingP2pDesc')}
+              </p>
+            </div>
+          </div>
+          <div className="divide-y divide-sky-200/75 dark:divide-sky-900/50 border-t border-sky-200/75 dark:border-sky-900/50 -mx-4 sm:-mx-5 px-4 sm:px-5">
+            {myIncomingP2p.map((item) => {
+              const txNumber = item.decryptedDetails?.referenceId || item.maskedReference;
+              return (
+                <div
+                  key={item.id}
+                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                      <span>{item.memberName} ({item.memberCode})</span>
+                      <span>·</span>
+                      <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                        {formatMoney(item.amount, ccy)}
+                      </span>
+                      <span>·</span>
+                      <span className="font-mono text-slate-600 dark:text-slate-300">
+                        {formatBillingMonth(item.billingMonth)}
+                      </span>
+                    </div>
+                    <div className="font-mono text-slate-600 dark:text-slate-300">
+                      {item.channel.toUpperCase()} · {item.providerName} · Tx #{txNumber}
+                      {item.p2pTargetApplicationId ? ` · ${item.p2pTargetApplicationId}` : ''}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={modalBusy}
+                      onClick={() => confirmP2pAck(item, 'acknowledge')}
+                      className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('p2pConfirmReceiptBtn')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={modalBusy}
+                      onClick={() => confirmP2pAck(item, 'dispute')}
+                      className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-600 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('p2pDisputeShortBtn')}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -739,9 +953,13 @@ export function ContributionsView({
                   const isExpanded = expandedId === item.id;
                   const txNumber = item.decryptedDetails?.referenceId || item.maskedReference;
                   const canReviewRow =
-                    isReviewer &&
+                    canConfirmCentral &&
                     item.status === 'pending' &&
+                    item.settlementChannel !== 'p2p' &&
                     (isAdmin || item.userId !== user.id);
+                  const canAckP2pRow =
+                    item.status === 'awaiting_recipient_ack' &&
+                    item.p2pRecipientUserId === user.id;
                   return (
                     <div
                       key={item.id}
@@ -786,6 +1004,14 @@ export function ContributionsView({
                           <div className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
                             Tx #{txNumber}
                           </div>
+                          {item.settlementChannel === 'p2p' && (
+                            <div className="text-xs font-medium text-sky-700 dark:text-sky-400 truncate">
+                              P2P → {item.p2pRecipientName || '—'}
+                              {item.p2pTargetApplicationId || item.p2pTargetLoanId
+                                ? ` (${item.p2pTargetApplicationId || item.p2pTargetLoanId})`
+                                : ''}
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
@@ -830,6 +1056,29 @@ export function ContributionsView({
                         </div>
                       )}
 
+                      {canAckP2pRow && (
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmP2pAck(item, 'acknowledge')}
+                            className="min-h-[44px] px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <Check className="w-4 h-4" aria-hidden="true" />
+                            <span>{t('p2pConfirmReceiptBtn')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmP2pAck(item, 'dispute')}
+                            className="min-h-[44px] px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <X className="w-4 h-4" aria-hidden="true" />
+                            <span>{t('p2pDisputeShortBtn')}</span>
+                          </button>
+                        </div>
+                      )}
+
                       {canReviewRow && (
                         <div className="grid grid-cols-2 gap-2 pt-1">
                           <button
@@ -853,11 +1102,14 @@ export function ContributionsView({
                         </div>
                       )}
 
-                      {isReviewer && item.status === 'pending' && !canReviewRow && (
-                        <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                          {t('peerReviewFull')}
-                        </div>
-                      )}
+                      {isReviewer &&
+                        item.status === 'pending' &&
+                        item.settlementChannel !== 'p2p' &&
+                        !canReviewRow && (
+                          <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                            {canConfirmCentral ? t('peerReviewFull') : t('accountsConfirmOnlyShort')}
+                          </div>
+                        )}
 
                       <AnimatePresence initial={false}>
                         {isExpanded && (
@@ -967,6 +1219,14 @@ export function ContributionsView({
                                 <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
                                   Tx #{txNumber}
                                 </div>
+                                {item.settlementChannel === 'p2p' && (
+                                  <div className="text-xs font-medium text-sky-700 dark:text-sky-400 truncate">
+                                    P2P → {item.p2pRecipientName || '—'}
+                                    {item.p2pTargetApplicationId || item.p2pTargetLoanId
+                                      ? ` (${item.p2pTargetApplicationId || item.p2pTargetLoanId})`
+                                      : ''}
+                                  </div>
+                                )}
                               </div>
 
                               <div className="col-span-4 sm:col-span-1 text-right font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
@@ -978,9 +1238,33 @@ export function ContributionsView({
                               </div>
 
                               <div className="col-span-4 sm:col-span-1 flex items-center justify-end gap-1.5">
+                                {item.status === 'awaiting_recipient_ack' &&
+                                  item.p2pRecipientUserId === user.id && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        title={t('p2pConfirmReceiptBtn')}
+                                        disabled={modalBusy}
+                                        onClick={() => confirmP2pAck(item, 'acknowledge')}
+                                        className="p-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all duration-200 cursor-pointer disabled:opacity-50"
+                                      >
+                                        <Check className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        title={t('p2pDisputeShortBtn')}
+                                        disabled={modalBusy}
+                                        onClick={() => confirmP2pAck(item, 'dispute')}
+                                        className="p-1.5 rounded-md border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 hover:bg-red-600 hover:text-white transition-all duration-200 cursor-pointer disabled:opacity-50"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </>
+                                  )}
                                 {isReviewer &&
                                   item.status === 'pending' &&
-                                  (isAdmin || item.userId !== user.id ? (
+                                  item.settlementChannel !== 'p2p' &&
+                                  (canConfirmCentral && (isAdmin || item.userId !== user.id) ? (
                                     <>
                                       <button
                                         type="button"
@@ -1003,10 +1287,10 @@ export function ContributionsView({
                                     </>
                                   ) : (
                                     <span
-                                      title={t('peerReviewTitle')}
+                                      title={canConfirmCentral ? t('peerReviewTitle') : t('accountsConfirmOnlyShort')}
                                       className="text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap"
                                     >
-                                      {t('peerReviewShort')}
+                                      {canConfirmCentral ? t('peerReviewShort') : t('accountsOnlyTag')}
                                     </span>
                                   ))}
                                 <button
@@ -1379,6 +1663,85 @@ export function ContributionsView({
                           </motion.div>
                         )}
                       </AnimatePresence>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300">
+                        {t('settlementChannelLabel')}
+                      </label>
+                      <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90">
+                        <button
+                          type="button"
+                          onClick={() => setSettlementChannel('central_account')}
+                          className={`py-1.5 px-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                            settlementChannel === 'central_account'
+                              ? 'bg-white dark:bg-[#052735] text-slate-900 dark:text-white shadow-xs ring-1 ring-emerald-500/25'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {t('settlementCentralLabel')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSettlementChannel('p2p')}
+                          className={`py-1.5 px-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                            settlementChannel === 'p2p'
+                              ? 'bg-white dark:bg-[#052735] text-slate-900 dark:text-white shadow-xs ring-1 ring-sky-500/30'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {t('settlementP2pLabel')}
+                        </button>
+                      </div>
+
+                      {settlementChannel === 'p2p' && (
+                        <div className="p-3 rounded-xl border border-sky-200/85 dark:border-sky-900/60 bg-sky-50/75 dark:bg-sky-950/30 space-y-2">
+                          <label className="block text-xs font-semibold text-sky-900 dark:text-sky-200">
+                            {t('p2pTargetSelectLabel')}
+                          </label>
+                          {loadingP2pTargets ? (
+                            <p className="text-xs text-sky-700 dark:text-sky-300">{t('loadingP2pTargets')}</p>
+                          ) : p2pTargets.length === 0 ? (
+                            <p className="text-xs text-amber-800 dark:text-amber-300">{t('noP2pTargetsAvailable')}</p>
+                          ) : (
+                            <>
+                              <select
+                                value={p2pTargetLoanId}
+                                onChange={(e) => setP2pTargetLoanId(e.target.value)}
+                                className="w-full px-3 py-2 text-xs rounded-xl border border-sky-200 dark:border-sky-800 bg-white dark:bg-[#01131B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+                              >
+                                {p2pTargets.map((target) => (
+                                  <option key={target.loanId} value={target.loanId}>
+                                    {target.borrowerName} ({target.borrowerCode}) ·{' '}
+                                    {target.applicationId || target.loanId} · {t('remainingShort')}{' '}
+                                    {formatMoney(target.remainingToFund, ccy)}
+                                  </option>
+                                ))}
+                              </select>
+                              {(() => {
+                                const activeTarget = p2pTargets.find(
+                                  (target) => target.loanId === p2pTargetLoanId
+                                );
+                                if (!activeTarget) return null;
+                                return (
+                                  <div className="text-xs font-mono text-sky-900 dark:text-sky-200 space-y-0.5">
+                                    <div>
+                                      {t('p2pSendToAccount')}:{' '}
+                                      <strong>
+                                        {activeTarget.payoutChannel.toUpperCase()} · {activeTarget.provider} ·{' '}
+                                        {activeTarget.disbursementAccount || activeTarget.accountMasked}
+                                      </strong>
+                                    </div>
+                                    <p className="font-sans text-sky-800 dark:text-sky-300">
+                                      {t('p2pAckDelayHint')}
+                                    </p>
+                                  </div>
+                                );
+                              })()}
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div>

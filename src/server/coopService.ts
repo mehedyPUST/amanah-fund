@@ -60,6 +60,8 @@ import { getStorageEngine, type StoredUser, type VaultState } from './db.ts';
 import {
   buildSignedLoanApplicationJson,
   canUserViewLoanDossier,
+  computeSeparatedFundPools,
+  evaluateMonthlyCollectionPriorityPlan,
   getMemberCommitteeAccess,
 } from './loanWorkflowService.ts';
 
@@ -228,7 +230,9 @@ export function evaluateLoanEligibility(
       'pending_manager_review',
       'pending_shura_review',
       'pending_vote',
+      'pending_accounts_decision',
       'approved_pending_disbursement',
+      'deferred_next_month',
       'active',
     ].includes(l.status)
   );
@@ -432,7 +436,10 @@ export function buildDashboardOverview(
   ).length;
   const pendingVotesCount = projectLoans.filter((l) => l.status === 'pending_vote').length;
   const pendingDisbursementsCount = projectLoans.filter(
-    (l) => l.status === 'approved_pending_disbursement'
+    (l) => l.status === 'approved_pending_disbursement' || l.status === 'pending_accounts_decision'
+  ).length;
+  const deferredLoansCount = projectLoans.filter(
+    (l) => l.status === 'deferred_next_month'
   ).length;
   const pendingRepaymentsCount = projectLoans.reduce(
     (sum, l) => sum + l.installments.filter((i) => i.status === 'pending_verification').length,
@@ -488,7 +495,7 @@ export function buildDashboardOverview(
     );
     const pendingAmt = round2(
       memberMonthContribs
-        .filter((c) => c.status === 'pending')
+        .filter((c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack')
         .reduce((s, c) => s + c.amount, 0)
     );
     const targetForMonth = isProjectMonthActive ? round2(monthlyTarget) : 0;
@@ -581,7 +588,13 @@ export function buildDashboardOverview(
 
   const activeBorrowers: ActiveBorrowerSummary[] = activeLoansList.map((l) => {
     const upcomingInsts = l.installments
-      .filter((inst) => inst.status === 'scheduled' || inst.status === 'overdue' || inst.status === 'pending_verification')
+      .filter(
+        (inst) =>
+          inst.status === 'scheduled' ||
+          inst.status === 'overdue' ||
+          inst.status === 'pending_verification' ||
+          inst.status === 'awaiting_recipient_ack'
+      )
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
     const missedInstallmentsCount = l.installments.filter((i) => i.status === 'overdue').length;
     return {
@@ -601,7 +614,9 @@ export function buildDashboardOverview(
     (c) => c.userId === currentUser.id && isContributionOnOrAfterProjectStart(c, projectStartDate)
   );
   const personalApproved = personalContribs.filter((c) => c.status === 'approved');
-  const personalPending = personalContribs.filter((c) => c.status === 'pending');
+  const personalPending = personalContribs.filter(
+    (c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack'
+  );
 
   const sortedPersonalContribs = [...personalContribs].sort((a, b) =>
     b.submittedAt.localeCompare(a.submittedAt)
@@ -626,7 +641,9 @@ export function buildDashboardOverview(
       .filter(
         (c) =>
           c.billingMonth === currentMonthKey &&
-          (c.status === 'approved' || c.status === 'pending')
+          (c.status === 'approved' ||
+            c.status === 'pending' ||
+            c.status === 'awaiting_recipient_ack')
       )
       .reduce((sum, c) => sum + c.amount, 0)
   );
@@ -702,7 +719,11 @@ export function buildDashboardOverview(
   const nextLoanInsts = personalActiveLoans
     .flatMap((l) =>
       l.installments.filter(
-        (i) => i.status === 'scheduled' || i.status === 'overdue' || i.status === 'pending_verification'
+        (i) =>
+          i.status === 'scheduled' ||
+          i.status === 'overdue' ||
+          i.status === 'pending_verification' ||
+          i.status === 'awaiting_recipient_ack'
       )
     )
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
@@ -872,9 +893,32 @@ export function buildDashboardOverview(
     : 0;
   const pendingAccountsDisbursementCount = committeeAccess.isAccountsMember
     ? projectLoans.filter(
-        (l) => l.status === 'approved_pending_disbursement' && l.borrowerId !== currentUser.id
+        (l) =>
+          (l.status === 'approved_pending_disbursement' ||
+            l.status === 'pending_accounts_decision') &&
+          l.borrowerId !== currentUser.id
       ).length
     : 0;
+
+  const pendingP2pContribAckCount = state.contributions.filter(
+    (c) =>
+      c.status === 'awaiting_recipient_ack' &&
+      c.p2pRecipientUserId === currentUser.id &&
+      isContributionOnOrAfterProjectStart(c, projectStartDate)
+  ).length;
+  const pendingP2pInstAckCount = projectLoans.reduce(
+    (sum, l) =>
+      sum +
+      l.installments.filter(
+        (inst) =>
+          inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === currentUser.id
+      ).length,
+    0
+  );
+  const pendingP2pAckCount = pendingP2pContribAckCount + pendingP2pInstAckCount;
+
+  const fundSources = computeSeparatedFundPools(state, projectStartDate);
+  const monthlyLiquidityPlan = evaluateMonthlyCollectionPriorityPlan(state, now);
 
   return {
     config: {
@@ -900,6 +944,7 @@ export function buildDashboardOverview(
       pendingShuraReviewCount,
       pendingVotesCount,
       pendingDisbursementsCount,
+      deferredLoansCount,
       pendingRepaymentsCount,
       overdueInstallmentsCount,
       totalProfitDistributedPool,
@@ -922,11 +967,14 @@ export function buildDashboardOverview(
       thisMonthClearanceClearedMembers,
       activeBorrowers,
       thisMonthMemberClearance,
+      fundSources,
+      monthlyLiquidityPlan,
     },
     personal: {
       totalContributed: personalTotalContributed,
       approvedContributionsCount: personalApproved.length,
       pendingContributionsCount: personalPending.length,
+      pendingP2pAckCount,
       lastContribution,
       nextContributionDeadline,
       dueContributionMonths,
@@ -944,6 +992,7 @@ export function buildDashboardOverview(
       eligibility: evaluateLoanEligibility(state, currentUser.id, now, currentUser.role),
       isShuraMember: committeeAccess.isShuraMember,
       isAccountsMember: committeeAccess.isAccountsMember,
+      hasSeatedAccountsCommittee: committeeAccess.accountsMembers.length > 0,
       isBankHolderMember: committeeAccess.isBankHolderMember,
       pendingMyShuraSignatureCount,
       pendingAccountsDisbursementCount,
@@ -956,10 +1005,20 @@ export function buildDashboardOverview(
 
 export function hydrateContributionForViewer(
   contribution: Contribution,
-  viewer: PublicUser
+  viewer: PublicUser,
+  state?: VaultState
 ): Contribution {
+  const isAccountsMember = state
+    ? getMemberCommitteeAccess(state, viewer.id).isAccountsMember
+    : false;
+  const isP2pRecipient =
+    contribution.settlementChannel === 'p2p' && contribution.p2pRecipientUserId === viewer.id;
   const canDecrypt =
-    viewer.role === 'admin' || viewer.role === 'manager' || viewer.id === contribution.userId;
+    viewer.role === 'admin' ||
+    viewer.role === 'manager' ||
+    isAccountsMember ||
+    isP2pRecipient ||
+    viewer.id === contribution.userId;
 
   if (!canDecrypt) {
     return { ...contribution, decryptedDetails: undefined };
@@ -979,6 +1038,7 @@ export function hydrateLoanForViewer(
   viewer: PublicUser,
   state?: VaultState
 ): LoanRequest {
+  const access = state ? getMemberCommitteeAccess(state, viewer.id) : null;
   const canDecryptSensitive = state
     ? canUserViewLoanDossier(state, viewer, loan)
     : viewer.role === 'admin' || viewer.role === 'manager' || viewer.id === loan.borrowerId;
@@ -994,8 +1054,12 @@ export function hydrateLoanForViewer(
     }
   }
 
-  const hydratedInstallments = loan.installments.map((inst) => {
-    if (!inst.encryptedReceipt || !canDecryptSensitive) {
+  const hydratedInstallments = (loan.installments || []).map((inst) => {
+    const isInstP2pRecipient =
+      inst.settlementChannel === 'p2p' && inst.p2pRecipientUserId === viewer.id;
+    const canSeeReceipt =
+      canDecryptSensitive || isInstP2pRecipient || Boolean(access?.isAccountsMember);
+    if (!inst.encryptedReceipt || !canSeeReceipt) {
       return { ...inst, decryptedReceipt: undefined };
     }
     try {
@@ -1008,7 +1072,8 @@ export function hydrateLoanForViewer(
     }
   });
 
-  const anonymizedVotes = loan.votes.map((v, idx) => {
+  const safeVotes = loan.votes || [];
+  const anonymizedVotes = safeVotes.map((v, idx) => {
     const isSelf = v.voterId === viewer.id;
     return {
       ...v,
@@ -1020,8 +1085,8 @@ export function hydrateLoanForViewer(
   });
 
   const isAdmin = viewer.role === 'admin';
-  const approveCountRaw = loan.votes.filter((v) => v.decision === 'approve').length;
-  const rejectCountRaw = loan.votes.filter((v) => v.decision === 'reject').length;
+  const approveCountRaw = safeVotes.filter((v) => v.decision === 'approve').length;
+  const rejectCountRaw = safeVotes.filter((v) => v.decision === 'reject').length;
   // Historical/pre-existing decided loans without voteResultRevealed explicitly false are considered revealed
   const isRevealed =
     Boolean(loan.voteResultRevealed) ||
@@ -1169,7 +1234,9 @@ export function buildMemberSummaries(
         'pending_manager_review',
         'pending_shura_review',
         'pending_vote',
+        'pending_accounts_decision',
         'approved_pending_disbursement',
+        'deferred_next_month',
         'active',
       ].includes(l.status)
     );
@@ -2111,7 +2178,7 @@ export function buildMonthlySheetData(
     );
     const pendingAmt = round2(
       memberMonthContribs
-        .filter((c) => c.status === 'pending')
+        .filter((c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack')
         .reduce((sum, c) => sum + c.amount, 0)
     );
     const effectiveMonthTarget = month < projectStartYm ? 0 : monthlyTarget;
@@ -2230,7 +2297,7 @@ export function buildMonthlySheetData(
           } else {
             thisMonthInstUnpaid = round2(thisMonthInstUnpaid + remainingForInst);
             thisMonthInstPaid = round2(thisMonthInstPaid + partialPaid);
-            if (inst.status === 'pending_verification') {
+            if (inst.status === 'pending_verification' || inst.status === 'awaiting_recipient_ack') {
               thisMonthInstPending = true;
             }
           }

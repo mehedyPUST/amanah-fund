@@ -1,12 +1,19 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type {
+  AccountsCommitteeDecision,
   AccountsDisbursementRecord,
   CommitteeMemberSeat,
   CommitteeTerm,
+  FundSourceAllocationBreakdown,
+  FundSourceKey,
+  FundSourcePoolsSummary,
   LoanApplicantSignature,
   LoanRequest,
   LoanSensitiveDetails,
+  LoanUrgencyLevel,
+  MonthlyLiquidityPlanSummary,
+  MonthlyPriorityQueueItem,
   PublicUser,
   SignedLoanApplicationDocument,
   UserRegistrationDetails,
@@ -18,7 +25,12 @@ import {
   MAX_PIN_FAILED_ATTEMPTS,
   PIN_LOCKOUT_MS,
 } from './deviceAuthService.ts';
-import { computeInstallmentDueDate } from '../utils/format.ts';
+import { computeInstallmentDueDate, getDhakaCurrentYearMonth, round2 } from '../utils/format.ts';
+import {
+  isContributionOnOrAfterProjectStart,
+  isLoanOnOrAfterProjectStart,
+  resolveProjectStartDate,
+} from '../utils/projectDates.ts';
 
 export type SecretAuthMethod = 'pin' | 'password' | 'auto';
 
@@ -224,7 +236,386 @@ export function canUserViewLoanDossier(
   const signedInShura = (loan.shuraReviews || []).some((r) => r.memberId === viewer.id);
   if (signedInShura) return true;
   if (loan.accountsDisbursement?.disbursedById === viewer.id) return true;
+  if (loan.accountsDecision?.decidedById === viewer.id) return true;
   return false;
+}
+
+export function normalizeUrgencyLevel(raw?: unknown): LoanUrgencyLevel {
+  const val = String(raw || '').trim().toLowerCase();
+  if (val === 'emergency' || val === 'urgent' || val === 'critical') return 'emergency';
+  if (val === 'high' || val === 'priority') return 'high';
+  return 'normal';
+}
+
+export function computeLoanPriorityScore(
+  urgencyLevel: LoanUrgencyLevel,
+  requestedAt?: string
+): number {
+  const tier = urgencyLevel === 'emergency' ? 3 : urgencyLevel === 'high' ? 2 : 1;
+  const parsedMs = requestedAt ? Date.parse(requestedAt) : Date.now();
+  const epochSeconds = Number.isFinite(parsedMs)
+    ? Math.max(0, Math.floor(parsedMs / 1000))
+    : Math.floor(Date.now() / 1000);
+  const ageBonus = Math.max(0, 100_000_000_000 - epochSeconds);
+  return tier * 100_000_000_000 + ageBonus;
+}
+
+export function normalizeFundingBreakdown(params: {
+  loanAmount: number;
+  requestedSource?: unknown;
+  requestedBreakdown?: Partial<FundSourceAllocationBreakdown> | null;
+}):
+  | {
+      ok: true;
+      fundingSource: FundSourceKey;
+      fundingBreakdown: FundSourceAllocationBreakdown;
+    }
+  | { ok: false; error: string } {
+  const amount = round2(params.loanAmount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return { ok: false, error: 'Loan amount must be positive.' };
+  }
+
+  const rawSrc = String(params.requestedSource || '').trim().toLowerCase();
+  const validSource: FundSourceKey =
+    rawSrc === 'monthly_contributions' ||
+    rawSrc === 'installment_refunds' ||
+    rawSrc === 'central_own_fund' ||
+    rawSrc === 'mixed'
+      ? (rawSrc as FundSourceKey)
+      : 'monthly_contributions';
+
+  const rb = params.requestedBreakdown;
+  const hasExplicitBreakdown =
+    rb &&
+    (rb.fromMonthlyContributions !== undefined ||
+      rb.fromInstallmentRefunds !== undefined ||
+      rb.fromCentralOwnFund !== undefined);
+
+  let fromMonthlyContributions = 0;
+  let fromInstallmentRefunds = 0;
+  let fromCentralOwnFund = 0;
+
+  if (hasExplicitBreakdown) {
+    const mc = Number(rb?.fromMonthlyContributions ?? 0);
+    const ir = Number(rb?.fromInstallmentRefunds ?? 0);
+    const cf = Number(rb?.fromCentralOwnFund ?? 0);
+    if (
+      !Number.isFinite(mc) ||
+      !Number.isFinite(ir) ||
+      !Number.isFinite(cf) ||
+      mc < 0 ||
+      ir < 0 ||
+      cf < 0
+    ) {
+      return {
+        ok: false,
+        error: 'Fund source split amounts must be non-negative finite numbers.',
+      };
+    }
+    fromMonthlyContributions = round2(mc);
+    fromInstallmentRefunds = round2(ir);
+    fromCentralOwnFund = round2(cf);
+    const total = round2(
+      fromMonthlyContributions + fromInstallmentRefunds + fromCentralOwnFund
+    );
+    if (Math.abs(total - amount) > 0.05) {
+      return {
+        ok: false,
+        error: `Fund source breakdown (${total}) must equal the loan amount (${amount}).`,
+      };
+    }
+    const delta = round2(amount - total);
+    if (delta !== 0) {
+      if (fromMonthlyContributions >= fromInstallmentRefunds && fromMonthlyContributions >= fromCentralOwnFund) {
+        fromMonthlyContributions = round2(fromMonthlyContributions + delta);
+      } else if (fromInstallmentRefunds >= fromCentralOwnFund) {
+        fromInstallmentRefunds = round2(fromInstallmentRefunds + delta);
+      } else {
+        fromCentralOwnFund = round2(fromCentralOwnFund + delta);
+      }
+    }
+  } else if (validSource === 'installment_refunds') {
+    fromInstallmentRefunds = amount;
+  } else if (validSource === 'central_own_fund') {
+    fromCentralOwnFund = amount;
+  } else {
+    fromMonthlyContributions = amount;
+  }
+
+  const activeBuckets = [
+    fromMonthlyContributions > 0 ? 'monthly_contributions' : null,
+    fromInstallmentRefunds > 0 ? 'installment_refunds' : null,
+    fromCentralOwnFund > 0 ? 'central_own_fund' : null,
+  ].filter(Boolean) as FundSourceKey[];
+
+  const fundingSource: FundSourceKey =
+    activeBuckets.length > 1 ? 'mixed' : activeBuckets[0] || validSource;
+
+  return {
+    ok: true,
+    fundingSource,
+    fundingBreakdown: {
+      fromMonthlyContributions,
+      fromInstallmentRefunds,
+      fromCentralOwnFund,
+    },
+  };
+}
+
+export function computeSeparatedFundPools(
+  state: VaultState,
+  explicitProjectStartDate?: string
+): FundSourcePoolsSummary {
+  const projectStartDate =
+    explicitProjectStartDate || resolveProjectStartDate(state.fundConfig);
+
+  const approvedContribs = state.contributions.filter(
+    (c) => c.status === 'approved' && isContributionOnOrAfterProjectStart(c, projectStartDate)
+  );
+  const monthlyContributionsInflow = round2(
+    approvedContribs.reduce((s, c) => s + c.amount, 0)
+  );
+
+  const projectLoans = state.loans.filter((l) =>
+    isLoanOnOrAfterProjectStart(l, projectStartDate)
+  );
+  const disbursedLoans = projectLoans.filter(
+    (l) => l.status === 'active' || l.status === 'repaid'
+  );
+
+  const installmentRefundsInflow = round2(
+    disbursedLoans.reduce((s, l) => s + (l.totalRepaid || 0), 0)
+  );
+
+  let monthlyContributionsDisbursed = 0;
+  let installmentRefundsDisbursed = 0;
+  let centralOwnReserveDisbursed = 0;
+  let centralDisbursedOutflow = 0;
+  let centralRepaidInflow = 0;
+  let p2pRepaidInflow = 0;
+  let p2pPendingAckCount = 0;
+  let p2pPendingAckAmount = 0;
+
+  for (const loan of disbursedLoans) {
+    const explicitBreakdown =
+      loan.accountsDisbursement?.fundingBreakdown || loan.accountsDecision?.fundingBreakdown;
+    const explicitSource =
+      loan.accountsDisbursement?.fundingSource || loan.accountsDecision?.fundingSource;
+
+    if (explicitBreakdown) {
+      monthlyContributionsDisbursed = round2(
+        monthlyContributionsDisbursed + (explicitBreakdown.fromMonthlyContributions || 0)
+      );
+      installmentRefundsDisbursed = round2(
+        installmentRefundsDisbursed + (explicitBreakdown.fromInstallmentRefunds || 0)
+      );
+      centralOwnReserveDisbursed = round2(
+        centralOwnReserveDisbursed + (explicitBreakdown.fromCentralOwnFund || 0)
+      );
+    } else if (explicitSource === 'installment_refunds') {
+      installmentRefundsDisbursed = round2(installmentRefundsDisbursed + loan.amount);
+    } else if (explicitSource === 'central_own_fund') {
+      centralOwnReserveDisbursed = round2(centralOwnReserveDisbursed + loan.amount);
+    } else {
+      monthlyContributionsDisbursed = round2(monthlyContributionsDisbursed + loan.amount);
+    }
+
+    const loanChannel =
+      loan.accountsDisbursement?.settlementChannel ||
+      loan.accountsDecision?.settlementChannel ||
+      'central_account';
+    if (loanChannel !== 'p2p') {
+      centralDisbursedOutflow = round2(centralDisbursedOutflow + loan.amount);
+    }
+
+    let instPaidCentral = 0;
+    let instPaidP2p = 0;
+    for (const inst of loan.installments || []) {
+      if (inst.status === 'paid') {
+        const amt = inst.paidAmount || inst.amount || 0;
+        if (inst.settlementChannel === 'p2p') {
+          instPaidP2p = round2(instPaidP2p + amt);
+        } else {
+          instPaidCentral = round2(instPaidCentral + amt);
+        }
+      } else if (inst.status === 'awaiting_recipient_ack') {
+        p2pPendingAckCount += 1;
+        p2pPendingAckAmount = round2(p2pPendingAckAmount + (inst.amount || 0));
+      }
+    }
+    const instTotal = round2(instPaidCentral + instPaidP2p);
+    const untaggedDiff = round2(Math.max(0, (loan.totalRepaid || 0) - instTotal));
+    centralRepaidInflow = round2(centralRepaidInflow + instPaidCentral + untaggedDiff);
+    p2pRepaidInflow = round2(p2pRepaidInflow + instPaidP2p);
+  }
+
+  let centralContribInflow = 0;
+  let p2pContribInflow = 0;
+  for (const c of approvedContribs) {
+    if (c.settlementChannel === 'p2p') {
+      p2pContribInflow = round2(p2pContribInflow + c.amount);
+    } else {
+      centralContribInflow = round2(centralContribInflow + c.amount);
+    }
+  }
+
+  for (const c of state.contributions) {
+    if (
+      c.status === 'awaiting_recipient_ack' &&
+      isContributionOnOrAfterProjectStart(c, projectStartDate)
+    ) {
+      p2pPendingAckCount += 1;
+      p2pPendingAckAmount = round2(p2pPendingAckAmount + c.amount);
+    }
+  }
+
+  const monthlyContributionsAvailable = round2(
+    Math.max(0, monthlyContributionsInflow - monthlyContributionsDisbursed)
+  );
+  const installmentRefundsAvailable = round2(
+    Math.max(0, installmentRefundsInflow - installmentRefundsDisbursed)
+  );
+  const centralAccountCashBalance = round2(
+    centralContribInflow + centralRepaidInflow - centralDisbursedOutflow
+  );
+  const p2pDirectSettledTotal = round2(p2pContribInflow + p2pRepaidInflow);
+
+  return {
+    monthlyContributionsInflow,
+    monthlyContributionsDisbursed,
+    monthlyContributionsAvailable,
+    installmentRefundsInflow,
+    installmentRefundsDisbursed,
+    installmentRefundsAvailable,
+    centralOwnReserveDisbursed,
+    centralAccountCashBalance,
+    p2pDirectSettledTotal,
+    p2pPendingAckCount,
+    p2pPendingAckAmount,
+  };
+}
+
+export function evaluateMonthlyCollectionPriorityPlan(
+  state: VaultState,
+  referenceDate = new Date()
+): MonthlyLiquidityPlanSummary {
+  const projectStartDate = resolveProjectStartDate(state.fundConfig);
+  const { monthKey } = getDhakaCurrentYearMonth(referenceDate);
+
+  const monthlyContributionsCollected = round2(
+    state.contributions
+      .filter(
+        (c) =>
+          c.status === 'approved' &&
+          c.billingMonth === monthKey &&
+          isContributionOnOrAfterProjectStart(c, projectStartDate)
+      )
+      .reduce((sum, c) => sum + c.amount, 0)
+  );
+
+  const projectLoans = state.loans.filter((l) =>
+    isLoanOnOrAfterProjectStart(l, projectStartDate)
+  );
+
+  let monthlyInstallmentRefundsCollected = 0;
+  for (const loan of projectLoans) {
+    if (loan.status !== 'active' && loan.status !== 'repaid') continue;
+    for (const inst of loan.installments || []) {
+      if (inst.status !== 'paid') continue;
+      const dueInMonth = (inst.dueDate || '').slice(0, 7) === monthKey;
+      const paidInMonth = Boolean(inst.paidAt && inst.paidAt.slice(0, 7) === monthKey);
+      if (dueInMonth || paidInMonth) {
+        monthlyInstallmentRefundsCollected = round2(
+          monthlyInstallmentRefundsCollected + (inst.paidAmount || inst.amount || 0)
+        );
+      }
+    }
+  }
+
+  const monthlyTotalCollection = round2(
+    monthlyContributionsCollected + monthlyInstallmentRefundsCollected
+  );
+
+  const monthlyDisbursedSoFar = round2(
+    projectLoans
+      .filter((l) => {
+        if (l.status !== 'active' && l.status !== 'repaid') return false;
+        const disbYm = (l.disbursedAt || l.approvedAt || l.requestedAt || '').slice(0, 7);
+        return disbYm === monthKey;
+      })
+      .reduce((sum, l) => sum + l.amount, 0)
+  );
+
+  const monthlyRemainingCapacity = round2(
+    Math.max(0, monthlyTotalCollection - monthlyDisbursedSoFar)
+  );
+
+  const queuedLoans = projectLoans
+    .filter(
+      (l) =>
+        l.status === 'pending_accounts_decision' || l.status === 'approved_pending_disbursement'
+    )
+    .map((l) => {
+      const urgencyLevel = normalizeUrgencyLevel(l.urgencyLevel);
+      const priorityScore =
+        typeof l.priorityScore === 'number' && Number.isFinite(l.priorityScore)
+          ? l.priorityScore
+          : computeLoanPriorityScore(urgencyLevel, l.requestedAt);
+      return { loan: l, urgencyLevel, priorityScore };
+    })
+    .sort(
+      (a, b) =>
+        b.priorityScore - a.priorityScore ||
+        a.loan.requestedAt.localeCompare(b.loan.requestedAt) ||
+        a.loan.id.localeCompare(b.loan.id)
+    );
+
+  let runningUsage = 0;
+  const priorityQueue: MonthlyPriorityQueueItem[] = queuedLoans.map(
+    ({ loan, urgencyLevel, priorityScore }) => {
+      const nextUsage = round2(runningUsage + loan.amount);
+      const fitsInMonthly = nextUsage <= monthlyRemainingCapacity;
+      if (fitsInMonthly) {
+        runningUsage = nextUsage;
+      }
+      return {
+        loanId: loan.id,
+        applicationId: loan.applicationId,
+        borrowerId: loan.borrowerId,
+        borrowerName: loan.borrowerName,
+        borrowerCode: loan.borrowerCode,
+        amount: loan.amount,
+        urgencyLevel,
+        priorityScore,
+        requestedAt: loan.requestedAt,
+        status: loan.status,
+        recommendedAction: fitsInMonthly ? 'allocate_this_month' : 'defer_next_month',
+        projectedCumulativeUsage: fitsInMonthly ? runningUsage : nextUsage,
+      };
+    }
+  );
+
+  const queuedApprovedDemand = round2(
+    queuedLoans.reduce((sum, item) => sum + item.loan.amount, 0)
+  );
+  const shortfallAmount = round2(Math.max(0, queuedApprovedDemand - monthlyRemainingCapacity));
+  const deferredLoansCount = projectLoans.filter(
+    (l) => l.status === 'deferred_next_month'
+  ).length;
+
+  return {
+    monthKey,
+    monthlyContributionsCollected,
+    monthlyInstallmentRefundsCollected,
+    monthlyTotalCollection,
+    monthlyDisbursedSoFar,
+    monthlyRemainingCapacity,
+    queuedApprovedDemand,
+    shortfallAmount,
+    deferredLoansCount,
+    priorityQueue,
+  };
 }
 
 function maskPayoutAccount(raw?: string): string | undefined {
@@ -370,6 +761,7 @@ export function buildSignedLoanApplicationJson(params: {
       installmentMonths: loan.installmentMonths,
       monthlyInstallment: loan.monthlyInstallment,
       purpose: loan.purpose,
+      ...(loan.urgencyLevel ? { urgencyLevel: loan.urgencyLevel } : {}),
       ...(sensitive?.emergencyContext ? { emergencyContext: sensitive.emergencyContext } : {}),
       ...(sensitive?.channel ? { channel: sensitive.channel } : {}),
       ...(sensitive?.provider ? { provider: sensitive.provider } : {}),
@@ -390,6 +782,7 @@ export function buildSignedLoanApplicationJson(params: {
     applicantSignature,
     shuraReviews: [...(loan.shuraReviews || [])],
     shuraRequiredSignatures: loan.shuraRequiredSignatures || 5,
+    ...(loan.accountsDecision ? { accountsDecision: loan.accountsDecision } : {}),
     ...(accountsDisbursement ? { accountsDisbursement } : {}),
   };
 

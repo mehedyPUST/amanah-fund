@@ -421,6 +421,20 @@ export interface ContributionSensitiveDetails {
   notes?: string;
 }
 
+export type SettlementChannel = 'central_account' | 'p2p';
+export type FundSourceKey =
+  | 'monthly_contributions'
+  | 'installment_refunds'
+  | 'central_own_fund'
+  | 'mixed';
+export type LoanUrgencyLevel = 'emergency' | 'high' | 'normal';
+
+export interface FundSourceAllocationBreakdown {
+  fromMonthlyContributions: number;
+  fromInstallmentRefunds: number;
+  fromCentralOwnFund: number;
+}
+
 export interface Contribution {
   id: string;
   userId: string;
@@ -436,7 +450,18 @@ export interface Contribution {
   batchGroupId?: string;
   encryptedDetails: EncryptedEnvelope;
   decryptedDetails?: ContributionSensitiveDetails;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'awaiting_recipient_ack' | 'approved' | 'rejected';
+  settlementChannel?: SettlementChannel;
+  p2pTargetLoanId?: string;
+  p2pTargetApplicationId?: string;
+  p2pRecipientUserId?: string;
+  p2pRecipientName?: string;
+  p2pRecipientCode?: string;
+  p2pRecipientAccountMasked?: string;
+  p2pPayerConfirmedAt?: string;
+  p2pRecipientConfirmedAt?: string;
+  p2pRecipientConfirmedBy?: string;
+  p2pRecipientNote?: string;
   submittedAt: string;
   reviewedAt?: string;
   reviewedBy?: string;
@@ -486,7 +511,18 @@ export interface InstallmentItem {
   dueDate: string;
   amount: number;
   paidAmount: number;
-  status: 'scheduled' | 'pending_verification' | 'paid' | 'overdue';
+  status: 'scheduled' | 'pending_verification' | 'awaiting_recipient_ack' | 'paid' | 'overdue';
+  settlementChannel?: SettlementChannel;
+  p2pTargetLoanId?: string;
+  p2pTargetApplicationId?: string;
+  p2pRecipientUserId?: string;
+  p2pRecipientName?: string;
+  p2pRecipientCode?: string;
+  p2pRecipientAccountMasked?: string;
+  p2pPayerConfirmedAt?: string;
+  p2pRecipientConfirmedAt?: string;
+  p2pRecipientConfirmedBy?: string;
+  p2pRecipientNote?: string;
   submittedAt?: string;
   paidAt?: string;
   overdueNotifiedAt?: string;
@@ -568,6 +604,23 @@ export interface AccountsDisbursementRecord {
   receiptPhotoUrl?: string;
   notes?: string;
   signatureHash: string;
+  settlementChannel?: SettlementChannel;
+  fundingSource?: FundSourceKey;
+  fundingBreakdown?: FundSourceAllocationBreakdown;
+}
+
+export interface AccountsCommitteeDecision {
+  decidedById: string;
+  decidedByName: string;
+  decidedByCode?: string;
+  decidedAt: string;
+  action: 'approve_allocate' | 'defer_next_month';
+  settlementChannel: SettlementChannel;
+  fundingSource: FundSourceKey;
+  fundingBreakdown: FundSourceAllocationBreakdown;
+  scheduledForMonth?: string;
+  note?: string;
+  signatureHash: string;
 }
 
 export interface SignedLoanApplicationDocument {
@@ -590,6 +643,7 @@ export interface SignedLoanApplicationDocument {
     installmentMonths: number;
     monthlyInstallment: number;
     purpose: string;
+    urgencyLevel?: LoanUrgencyLevel;
     emergencyContext?: string;
     channel?: 'bank' | 'mfs';
     provider?: string;
@@ -608,6 +662,7 @@ export interface SignedLoanApplicationDocument {
   applicantSignature: LoanApplicantSignature;
   shuraReviews: ShuraCommitteeReviewEntry[];
   shuraRequiredSignatures: number;
+  accountsDecision?: AccountsCommitteeDecision;
   accountsDisbursement?: AccountsDisbursementRecord;
   documentSha256: string;
 }
@@ -622,6 +677,8 @@ export interface LoanRequest {
   installmentMonths: number;
   monthlyInstallment: number;
   purpose: string;
+  urgencyLevel?: LoanUrgencyLevel;
+  priorityScore?: number;
   encryptedSensitiveNotes: EncryptedEnvelope;
   decryptedSensitiveNotes?: LoanSensitiveDetails;
   status:
@@ -630,7 +687,9 @@ export interface LoanRequest {
     | 'pending_shura_review'
     | 'shura_declined'
     | 'pending_vote'
+    | 'pending_accounts_decision'
     | 'approved_pending_disbursement'
+    | 'deferred_next_month'
     | 'active'
     | 'repaid'
     | 'rejected';
@@ -645,7 +704,15 @@ export interface LoanRequest {
   shuraReviewHistory?: ShuraCommitteeReviewEntry[];
   shuraDeclineSummary?: ShuraDeclineSummary;
   shuraCompletedAt?: string;
+  accountsDecision?: AccountsCommitteeDecision;
   accountsDisbursement?: AccountsDisbursementRecord;
+  deferredFromMonth?: string;
+  deferredToMonth?: string;
+  deferralReason?: string;
+  deferredAt?: string;
+  deferredBy?: string;
+  p2pFundedAmount?: number;
+  p2pFundedContributionsCount?: number;
   signedApplicationJson?: SignedLoanApplicationDocument;
   votes: LoanVote[];
   requiredApprovals: number;
@@ -874,11 +941,16 @@ export type NotificationType =
   | 'loan_shura_declined'
   | 'loan_shura_all_signed'
   | 'loan_accounts_handover'
+  | 'loan_accounts_decision_needed'
+  | 'loan_deferred_next_month'
   | 'loan_disbursed_active'
   | 'loan_approved_confirmation'
   | 'loan_rejected_notice'
   | 'loan_repayment_notice'
   | 'loan_repayment_rejected'
+  | 'p2p_transfer_ack_requested'
+  | 'p2p_transfer_acknowledged'
+  | 'p2p_transfer_disputed'
   | 'monthly_contribution_reminder'
   | 'profit_distribution_notice'
   | 'meeting_scheduled'
@@ -1005,6 +1077,67 @@ export interface LeaderboardEntry {
   isSelf: boolean;
 }
 
+export interface FundSourcePoolsSummary {
+  monthlyContributionsInflow: number;
+  monthlyContributionsDisbursed: number;
+  monthlyContributionsAvailable: number;
+  installmentRefundsInflow: number;
+  installmentRefundsDisbursed: number;
+  installmentRefundsAvailable: number;
+  centralOwnReserveDisbursed: number;
+  centralAccountCashBalance: number;
+  p2pDirectSettledTotal: number;
+  p2pPendingAckCount: number;
+  p2pPendingAckAmount: number;
+}
+
+export interface MonthlyPriorityQueueItem {
+  loanId: string;
+  applicationId?: string;
+  borrowerId: string;
+  borrowerName: string;
+  borrowerCode: string;
+  amount: number;
+  urgencyLevel: LoanUrgencyLevel;
+  priorityScore: number;
+  requestedAt: string;
+  status: LoanRequest['status'];
+  recommendedAction: 'allocate_this_month' | 'defer_next_month';
+  projectedCumulativeUsage: number;
+}
+
+export interface MonthlyLiquidityPlanSummary {
+  monthKey: string;
+  monthlyContributionsCollected: number;
+  monthlyInstallmentRefundsCollected: number;
+  monthlyTotalCollection: number;
+  monthlyDisbursedSoFar: number;
+  monthlyRemainingCapacity: number;
+  queuedApprovedDemand: number;
+  shortfallAmount: number;
+  deferredLoansCount: number;
+  priorityQueue?: MonthlyPriorityQueueItem[];
+}
+
+export interface P2pTargetLoanOption {
+  loanId: string;
+  applicationId: string;
+  borrowerId: string;
+  borrowerName: string;
+  borrowerCode: string;
+  amount: number;
+  p2pFundedAmount: number;
+  remainingToFund: number;
+  urgencyLevel: LoanUrgencyLevel;
+  priorityScore: number;
+  isDesignatedP2p: boolean;
+  fundingSource: FundSourceKey;
+  payoutChannel: 'bank' | 'mfs';
+  provider: string;
+  disbursementAccount: string;
+  accountMasked: string;
+}
+
 export interface DashboardOverview {
   config: FundConfig;
   phase: 'qard_hasan' | 'halal_investment';
@@ -1026,6 +1159,7 @@ export interface DashboardOverview {
     pendingShuraReviewCount: number;
     pendingVotesCount: number;
     pendingDisbursementsCount: number;
+    deferredLoansCount?: number;
     pendingRepaymentsCount: number;
     overdueInstallmentsCount: number;
     totalProfitDistributedPool: number;
@@ -1048,11 +1182,14 @@ export interface DashboardOverview {
     thisMonthClearanceClearedMembers: number;
     activeBorrowers: ActiveBorrowerSummary[];
     thisMonthMemberClearance: MonthClearanceEntry[];
+    fundSources?: FundSourcePoolsSummary;
+    monthlyLiquidityPlan?: MonthlyLiquidityPlanSummary;
   };
   personal: {
     totalContributed: number;
     approvedContributionsCount: number;
     pendingContributionsCount: number;
+    pendingP2pAckCount?: number;
     lastContribution: {
       id: string;
       billingMonth: string;
@@ -1081,6 +1218,7 @@ export interface DashboardOverview {
     eligibility: EligibilityCheck;
     isShuraMember?: boolean;
     isAccountsMember?: boolean;
+    hasSeatedAccountsCommittee?: boolean;
     isBankHolderMember?: boolean;
     pendingMyShuraSignatureCount?: number;
     pendingAccountsDisbursementCount?: number;

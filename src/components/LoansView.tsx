@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
+  ArrowRightLeft,
   CalendarClock,
   Check,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
   FileJson,
   FileText,
   Landmark,
+  Layers,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -26,12 +28,25 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
-import type { EligibilityCheck, FundConfig, LoanRequest, PublicUser } from '../types/coop.ts';
+import type {
+  EligibilityCheck,
+  FundConfig,
+  FundSourceAllocationBreakdown,
+  FundSourceKey,
+  FundSourcePoolsSummary,
+  InstallmentItem,
+  LoanRequest,
+  MonthlyLiquidityPlanSummary,
+  P2pTargetLoanOption,
+  PublicUser,
+  SettlementChannel,
+} from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import {
   BANK_PROVIDERS,
   MFS_PROVIDERS,
   computeInstallmentDueDate,
+  formatBillingMonth,
   formatMoney,
   formatShortDate,
   isPdfFileUrl,
@@ -53,8 +68,11 @@ interface LoansViewProps {
   loading: boolean;
   isShuraMember?: boolean;
   isAccountsMember?: boolean;
+  hasSeatedAccountsCommittee?: boolean;
   availableLiquidity?: number;
   totalPoolAmount?: number;
+  fundSources?: FundSourcePoolsSummary | null;
+  monthlyLiquidityPlan?: MonthlyLiquidityPlanSummary | null;
   onOpenLoanModal?: () => void;
   onResubmitLoan?: (loan: LoanRequest) => void;
   onViewMemberProfile?: (memberId: string) => void;
@@ -91,8 +109,11 @@ export function LoansView({
   loading,
   isShuraMember = false,
   isAccountsMember = false,
+  hasSeatedAccountsCommittee = false,
   availableLiquidity = 0,
   totalPoolAmount = 0,
+  fundSources = null,
+  monthlyLiquidityPlan = null,
   onOpenLoanModal,
   onResubmitLoan,
   onViewMemberProfile,
@@ -104,12 +125,13 @@ export function LoansView({
   const ccy = config?.currency || 'BDT';
   const isAdmin = user.role === 'admin';
   const isStaff = user.role === 'admin' || user.role === 'manager';
+  const canActAsAccounts = isAccountsMember || (!hasSeatedAccountsCommittee && isStaff);
 
   const [modal, setModal] = useState<LoanActionModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
 
   const [scope, setScope] = useState<'mine' | 'all'>(
-    isAdmin || isShuraMember || isAccountsMember ? 'all' : 'mine'
+    isAdmin || isShuraMember || canActAsAccounts ? 'all' : 'mine'
   );
   const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
   const [optimisticLoan, setOptimisticLoan] = useState<LoanRequest | null>(null);
@@ -120,6 +142,15 @@ export function LoansView({
   const [disbProvider, setDisbProvider] = useState<string>(MFS_PROVIDERS[0]);
   const [disbTrxId, setDisbTrxId] = useState('');
   const [disbNotes, setDisbNotes] = useState('');
+  const [disbSettlementChannel, setDisbSettlementChannel] =
+    useState<SettlementChannel>('central_account');
+  const [disbFundingSource, setDisbFundingSource] =
+    useState<FundSourceKey>('monthly_contributions');
+  const [disbSplitSavings, setDisbSplitSavings] = useState('');
+  const [disbSplitRefunds, setDisbSplitRefunds] = useState('');
+  const [disbSplitCentral, setDisbSplitCentral] = useState('');
+  const [decisionBusyId, setDecisionBusyId] = useState<string | null>(null);
+  const [batchDeferBusy, setBatchDeferBusy] = useState(false);
   const [disbBusy, setDisbBusy] = useState(false);
 
   useEffect(() => {
@@ -144,11 +175,41 @@ export function LoansView({
   const [repayAccount, setRepayAccount] = useState('');
   const [repayRef, setRepayRef] = useState('');
   const [repayReceiptUrl, setRepayReceiptUrl] = useState('');
+  const [repaySettlementChannel, setRepaySettlementChannel] =
+    useState<SettlementChannel>('central_account');
+  const [repayP2pTargetLoanId, setRepayP2pTargetLoanId] = useState('');
+  const [p2pTargets, setP2pTargets] = useState<P2pTargetLoanOption[]>([]);
+  const [loadingP2pTargets, setLoadingP2pTargets] = useState(false);
   const [scanningRepaySlip, setScanningRepaySlip] = useState(false);
 
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [rescheduleMonths, setRescheduleMonths] = useState('6');
   const [rescheduleReason, setRescheduleReason] = useState('');
+
+  async function loadRepayP2pTargets(excludeLoanId?: string) {
+    setLoadingP2pTargets(true);
+    try {
+      const res = await api.getP2pTargets();
+      const filtered = (res.targets || []).filter(
+        (item) => item.borrowerId !== user.id && item.loanId !== excludeLoanId
+      );
+      setP2pTargets(filtered);
+      setRepayP2pTargetLoanId((prev) =>
+        filtered.some((item) => item.loanId === prev) ? prev : filtered[0]?.loanId || ''
+      );
+    } catch {
+      setP2pTargets([]);
+    } finally {
+      setLoadingP2pTargets(false);
+    }
+  }
+
+  function openRepayInstallmentForm(loanId: string, installmentNumber: number, amount: number) {
+    setPayingInstallment({ loanId, installmentNumber, amount });
+    setRepaySettlementChannel('central_account');
+    setRepayP2pTargetLoanId('');
+    void loadRepayP2pTargets(loanId);
+  }
 
   function showNotice(
     tone: 'emerald' | 'amber' | 'red' | 'slate',
@@ -233,14 +294,45 @@ export function LoansView({
       return;
     }
 
+    const selectedP2pTarget =
+      repaySettlementChannel === 'p2p'
+        ? p2pTargets.find((item) => item.loanId === repayP2pTargetLoanId) || null
+        : null;
+    if (repaySettlementChannel === 'p2p' && !selectedP2pTarget) {
+      showNotice(
+        'red',
+        t('p2pTargetRequiredTitle'),
+        t('p2pTargetRequiredDesc')
+      );
+      return;
+    }
+
     setModal({
       mode: 'confirm',
       tone: 'emerald',
       title: t('confirmRepaymentTitle', { num: target.installmentNumber }),
-      description: t('confirmRepaymentDesc'),
+      description:
+        repaySettlementChannel === 'p2p' && selectedP2pTarget
+          ? t('confirmP2pRepaymentDesc', { name: selectedP2pTarget.borrowerName })
+          : t('confirmRepaymentDesc'),
       details: [
         { label: t('detailLoanId'), value: target.loanId },
         { label: t('detailInstallment'), value: `#${target.installmentNumber} · ${formatMoney(target.amount, ccy)}` },
+        {
+          label: t('detailSettlementChannel'),
+          value:
+            repaySettlementChannel === 'p2p'
+              ? t('settlementP2pLabel')
+              : t('settlementCentralLabel'),
+        },
+        ...(selectedP2pTarget
+          ? [
+              {
+                label: t('detailP2pRecipient'),
+                value: `${selectedP2pTarget.borrowerName} (${selectedP2pTarget.applicationId}) · ${selectedP2pTarget.provider} (${selectedP2pTarget.accountMasked})`,
+              },
+            ]
+          : []),
         { label: t('detailChannelProvider'), value: `${repayChannel.toUpperCase()} · ${repayProvider}` },
         { label: t('detailSenderAccount'), value: repayAccount.trim() },
         { label: t('detailTxNumber'), value: repayRef.trim() },
@@ -253,16 +345,99 @@ export function LoansView({
           senderAccount: repayAccount.trim(),
           referenceId: repayRef.trim(),
           receiptPhotoUrl: repayReceiptUrl || undefined,
+          settlementChannel: repaySettlementChannel,
+          p2pTargetLoanId:
+            repaySettlementChannel === 'p2p' ? selectedP2pTarget?.loanId : undefined,
         });
         setPayingInstallment(null);
         setRepayAccount('');
         setRepayRef('');
         setRepayReceiptUrl('');
+        setRepaySettlementChannel('central_account');
+        setRepayP2pTargetLoanId('');
         setModal(null);
         await onRefresh();
-        toast.success(t('repaymentSubmittedTitle'), t('repaymentSubmittedDesc'));
+        toast.success(
+          t('repaymentSubmittedTitle'),
+          repaySettlementChannel === 'p2p'
+            ? t('p2pRepaymentSubmittedDesc')
+            : t('repaymentSubmittedDesc')
+        );
       },
     });
+  }
+
+  function confirmP2pInstallmentAck(
+    loan: LoanRequest,
+    inst: InstallmentItem,
+    decision: 'acknowledge' | 'dispute'
+  ) {
+    const txNo = inst.decryptedReceipt?.referenceId || inst.maskedReference || '—';
+    if (decision === 'acknowledge') {
+      setModal({
+        mode: 'confirm',
+        tone: 'emerald',
+        title: t('p2pAckInstTitle', { num: inst.installmentNumber, name: loan.borrowerName }),
+        description: t('p2pAckInstDesc'),
+        details: [
+          { label: t('detailLoanBorrower'), value: `${loan.id} · ${loan.borrowerName}` },
+          { label: t('detailInstAmount'), value: formatMoney(inst.amount, ccy) },
+          { label: t('detailProvider'), value: inst.repaymentProvider || '—' },
+          { label: t('detailTxNumber'), value: txNo },
+        ],
+        inputLabel: t('shuraOptionalNoteLabel'),
+        inputPlaceholder: t('p2pAckRemarkPlaceholder'),
+        inputRequired: false,
+        confirmLabel: t('p2pConfirmReceiptBtn'),
+        run: async (note) => {
+          await api.acknowledgeP2pInstallment(
+            loan.id,
+            inst.installmentNumber,
+            'acknowledge',
+            note.trim() || undefined
+          );
+          setModal(null);
+          await onRefresh();
+          toast.success(
+            t('p2pAckSuccessTitle'),
+            t('p2pAckSuccessDesc', {
+              num: inst.installmentNumber,
+              amount: formatMoney(inst.amount, ccy),
+            })
+          );
+        },
+      });
+    } else {
+      setModal({
+        mode: 'confirm',
+        tone: 'red',
+        title: t('p2pDisputeInstTitle', { num: inst.installmentNumber, name: loan.borrowerName }),
+        description: t('p2pDisputeInstDesc'),
+        details: [
+          { label: t('detailLoanBorrower'), value: `${loan.id} · ${loan.borrowerName}` },
+          { label: t('detailTxNumber'), value: txNo },
+        ],
+        inputLabel: t('correctionNoteBorrower'),
+        inputPlaceholder: t('p2pDisputePlaceholder'),
+        inputRequired: true,
+        inputMultiline: true,
+        confirmLabel: t('p2pDisputeBtn'),
+        run: async (note) => {
+          await api.acknowledgeP2pInstallment(
+            loan.id,
+            inst.installmentNumber,
+            'dispute',
+            note.trim()
+          );
+          setModal(null);
+          await onRefresh();
+          toast.warning(
+            t('p2pDisputedTitle'),
+            t('p2pDisputedDesc', { num: inst.installmentNumber, name: loan.borrowerName })
+          );
+        },
+      });
+    }
   }
 
   function confirmGuarantorRespond(loan: LoanRequest, decision: 'accept' | 'decline') {
@@ -510,19 +685,158 @@ export function LoansView({
     });
   }
 
+  function buildAccountsBreakdown(loanAmount: number): {
+    ok: boolean;
+    breakdown?: Partial<FundSourceAllocationBreakdown>;
+  } {
+    if (disbFundingSource !== 'mixed') {
+      return { ok: true, breakdown: undefined };
+    }
+    const s = Math.max(0, Number(disbSplitSavings) || 0);
+    const r = Math.max(0, Number(disbSplitRefunds) || 0);
+    const c = Math.max(0, Number(disbSplitCentral) || 0);
+    if (Math.abs(s + r + c - loanAmount) > 0.05) {
+      toast.error(
+        t('mixedSplitInvalidTitle'),
+        t('mixedSplitInvalidDesc', { total: formatMoney(loanAmount, ccy) })
+      );
+      return { ok: false };
+    }
+    return {
+      ok: true,
+      breakdown: {
+        fromMonthlyContributions: s,
+        fromInstallmentRefunds: r,
+        fromCentralOwnFund: c,
+      },
+    };
+  }
+
+  async function handleSaveAccountsDecision(loan: LoanRequest) {
+    const breakdownRes = buildAccountsBreakdown(loan.amount);
+    if (!breakdownRes.ok) return;
+    setDecisionBusyId(loan.id);
+    try {
+      await api.accountsDecisionLoan(loan.id, {
+        action: 'approve_allocate',
+        settlementChannel: disbSettlementChannel,
+        fundingSource: disbFundingSource,
+        fundingBreakdown: breakdownRes.breakdown,
+        note: disbNotes.trim() || undefined,
+      });
+      await onRefresh();
+      toast.success(
+        t('accountsDecisionSavedTitle'),
+        t('accountsDecisionSavedDesc', { id: loan.applicationId || loan.id })
+      );
+    } catch (err) {
+      toast.error(
+        t('actionFailed'),
+        err instanceof Error ? err.message : t('unexpectedError')
+      );
+    } finally {
+      setDecisionBusyId(null);
+    }
+  }
+
+  function confirmDeferLoan(loan: LoanRequest) {
+    const appId = loan.applicationId || loan.id;
+    setModal({
+      mode: 'confirm',
+      tone: 'amber',
+      title: t('deferLoanTitle', { id: appId }),
+      description: t('deferLoanDesc', { name: loan.borrowerName, amount: formatMoney(loan.amount, ccy) }),
+      details: [
+        { label: t('detailBorrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
+        { label: t('detailAmount'), value: formatMoney(loan.amount, ccy) },
+      ],
+      inputLabel: t('deferReasonLabel'),
+      inputPlaceholder: t('deferReasonPlaceholder'),
+      inputRequired: false,
+      inputMultiline: true,
+      confirmLabel: t('deferConfirmBtn'),
+      run: async (note) => {
+        await api.accountsDecisionLoan(loan.id, {
+          action: 'defer_next_month',
+          note: note.trim() || undefined,
+        });
+        setDisbursingLoanId(null);
+        setModal(null);
+        await onRefresh();
+        toast.warning(t('loanDeferredToastTitle'), t('loanDeferredToastDesc', { id: appId }));
+      },
+    });
+  }
+
+  function confirmReactivateDeferred(loan: LoanRequest) {
+    const appId = loan.applicationId || loan.id;
+    setModal({
+      mode: 'confirm',
+      tone: 'emerald',
+      title: t('reactivateDeferredTitle', { id: appId }),
+      description: t('reactivateDeferredDesc', { name: loan.borrowerName }),
+      confirmLabel: t('reactivateDeferredBtn'),
+      run: async () => {
+        await api.accountsDecisionLoan(loan.id, { action: 'reactivate_deferred' });
+        setModal(null);
+        await onRefresh();
+        toast.success(t('loanReactivatedToastTitle'), t('loanReactivatedToastDesc', { id: appId }));
+      },
+    });
+  }
+
+  function confirmBatchPriorityDefer() {
+    if (!monthlyLiquidityPlan) return;
+    setModal({
+      mode: 'confirm',
+      tone: 'amber',
+      title: t('batchDeferTitle'),
+      description: t('batchDeferDesc', {
+        shortfall: formatMoney(monthlyLiquidityPlan.shortfallAmount, ccy),
+      }),
+      confirmLabel: t('batchDeferConfirmBtn'),
+      run: async () => {
+        setBatchDeferBusy(true);
+        try {
+          const res = await api.accountsPriorityDeferLoans();
+          setModal(null);
+          await onRefresh();
+          toast.warning(
+            t('batchDeferredToastTitle'),
+            t('batchDeferredToastDesc', { count: res.deferredLoans.length })
+          );
+        } finally {
+          setBatchDeferBusy(false);
+        }
+      },
+    });
+  }
+
   async function submitAccountsDisbursement(e: FormEvent, loan: LoanRequest) {
     e.preventDefault();
-    if (!disbTrxId.trim() || disbTrxId.trim().length < 3) {
+    const isP2p = disbSettlementChannel === 'p2p';
+    const hasP2pAckFunding = (loan.p2pFundedAmount || 0) > 0;
+    if (!isP2p && (!disbTrxId.trim() || disbTrxId.trim().length < 3)) {
       toast.error(t('disburseTrxRequiredTitle'), t('disburseTrxRequiredDesc'));
       return;
     }
+    if (isP2p && !hasP2pAckFunding && disbTrxId.trim().length < 3) {
+      toast.error(t('disburseTrxRequiredTitle'), t('p2pDisburseRefRequiredDesc'));
+      return;
+    }
+    const breakdownRes = buildAccountsBreakdown(loan.amount);
+    if (!breakdownRes.ok) return;
+
     setDisbBusy(true);
     try {
       const res = await api.accountsDisburseLoan(loan.id, {
         channel: disbChannel,
         provider: disbProvider,
-        transactionNumber: disbTrxId.trim(),
+        transactionNumber: disbTrxId.trim() || undefined,
         notes: disbNotes.trim() || undefined,
+        settlementChannel: disbSettlementChannel,
+        fundingSource: disbFundingSource,
+        fundingBreakdown: breakdownRes.breakdown,
       });
       setDisbursingLoanId(null);
       setDisbTrxId('');
@@ -554,6 +868,15 @@ export function LoansView({
       l.guarantors?.some((g) => g.memberId === user.id && g.status === 'pending')
   );
 
+  const myIncomingP2pInstallments = effectiveLoans.flatMap((loan) =>
+    loan.installments
+      .filter(
+        (inst) =>
+          inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id
+      )
+      .map((inst) => ({ loan, inst }))
+  );
+
   const myReturnedShuraLoans = !isAdmin
     ? effectiveLoans.filter((l) => isBorrowerLoan(l) && l.status === 'shura_declined')
     : [];
@@ -562,9 +885,13 @@ export function LoansView({
     ? effectiveLoans.filter((l) => l.status === 'pending_shura_review' && l.borrowerId !== user.id)
     : [];
 
-  const accountsPendingLoans = isAccountsMember
+  const accountsPendingLoans = canActAsAccounts
     ? effectiveLoans.filter(
-        (l) => l.status === 'approved_pending_disbursement' && l.borrowerId !== user.id
+        (l) =>
+          (l.status === 'pending_accounts_decision' ||
+            l.status === 'approved_pending_disbursement' ||
+            l.status === 'deferred_next_month') &&
+          (isAdmin || l.borrowerId !== user.id)
       )
     : [];
 
@@ -593,7 +920,9 @@ export function LoansView({
           'pending_manager_review',
           'pending_shura_review',
           'pending_vote',
+          'pending_accounts_decision',
           'approved_pending_disbursement',
+          'deferred_next_month',
           'active',
         ].includes(l.status)
     ) ||
@@ -653,6 +982,18 @@ export function LoansView({
         loanProgressCaption = t('progressBallotSecret', { cast });
       }
       loanBarColorClass = 'bg-amber-500';
+    } else if (myActiveOrPendingLoan.status === 'pending_accounts_decision') {
+      loanProgressPct = 90;
+      loanProgressCaption = t('progressAccountsDecision');
+      loanBarColorClass = 'bg-amber-500';
+    } else if (myActiveOrPendingLoan.status === 'deferred_next_month') {
+      loanProgressPct = 85;
+      loanProgressCaption = t('progressDeferredNextMonth', {
+        month: myActiveOrPendingLoan.deferredToMonth
+          ? formatBillingMonth(myActiveOrPendingLoan.deferredToMonth)
+          : t('nextMonthFallback'),
+      });
+      loanBarColorClass = 'bg-amber-500';
     } else if (myActiveOrPendingLoan.status === 'approved_pending_disbursement') {
       loanProgressPct = 100;
       loanProgressCaption = t('progressApprovedDisburse');
@@ -685,6 +1026,69 @@ export function LoansView({
 
   return (
     <div className="space-y-6">
+      {myIncomingP2pInstallments.length > 0 && (
+        <section className="amanah-card-sky border border-sky-200/85 dark:border-sky-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-sky-900 dark:text-sky-200">
+              <ArrowRightLeft className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+              <span>{t('incomingP2pHeading', { count: myIncomingP2pInstallments.length })}</span>
+            </div>
+            <span className="text-xs text-slate-600 dark:text-slate-300">
+              {t('incomingP2pDesc')}
+            </span>
+          </div>
+          <div className="divide-y divide-sky-200/60 dark:divide-sky-900/50">
+            {myIncomingP2pInstallments.map(({ loan, inst }) => {
+              const txNo = inst.decryptedReceipt?.referenceId || inst.maskedReference || '—';
+              return (
+                <div
+                  key={`${loan.id}#${inst.installmentNumber}`}
+                  className="py-3 first:pt-1 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                      <span>{loan.borrowerName} ({loan.borrowerCode})</span>
+                      <span>·</span>
+                      <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                        {formatMoney(inst.amount, ccy)}
+                      </span>
+                      <span>·</span>
+                      <span className="font-mono text-slate-600 dark:text-slate-300">
+                        {t('installmentRowTitle', { num: inst.installmentNumber })}
+                      </span>
+                    </div>
+                    <div className="font-mono text-slate-600 dark:text-slate-300">
+                      {(inst.repaymentChannel || 'mfs').toUpperCase()} · {inst.repaymentProvider || '—'} · Tx #{txNo}
+                      {inst.p2pTargetApplicationId ? ` · ${inst.p2pTargetApplicationId}` : ''}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={modalBusy}
+                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'acknowledge')}
+                      className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('p2pConfirmReceiptBtn')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={modalBusy}
+                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'dispute')}
+                      className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-600 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('p2pDisputeShortBtn')}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {myReturnedShuraLoans.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-rose-800 dark:text-rose-200 px-1">
@@ -781,6 +1185,7 @@ export function LoansView({
               const roundReviews = (loan.shuraReviews || []).filter((r) => r.round === round);
               const approvalsCount = roundReviews.filter((r) => r.decision === 'approve').length;
               const alreadySigned = roundReviews.some((r) => r.memberId === user.id);
+              const urgency = loan.urgencyLevel || 'normal';
 
               return (
                 <article
@@ -796,6 +1201,17 @@ export function LoansView({
                         </span>
                         <span className="font-mono text-slate-500 dark:text-slate-400">
                           · {appId}
+                        </span>
+                        <span
+                          className={`text-xs font-semibold ${
+                            urgency === 'emergency'
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : urgency === 'high'
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          · {t(`urgencyLabel_${urgency}`)}
                         </span>
                       </div>
                       <p className="text-slate-600 dark:text-slate-300">
@@ -862,14 +1278,14 @@ export function LoansView({
         </section>
       )}
 
-      {accountsPendingLoans.length > 0 && (
+      {(accountsPendingLoans.length > 0 || (canActAsAccounts && (fundSources || monthlyLiquidityPlan))) && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2 text-xs font-semibold text-teal-800 dark:text-teal-200 uppercase tracking-wider">
               <Landmark className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
               <span>{t('accountsQueueTitle', { count: accountsPendingLoans.length })}</span>
             </div>
-            <div className="text-xs font-mono text-slate-600 dark:text-slate-300">
+            <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
               {t('accountsLiquidityReadout', {
                 available: formatMoney(availableLiquidity, ccy),
                 total: formatMoney(totalPoolAmount, ccy),
@@ -877,6 +1293,82 @@ export function LoansView({
             </div>
           </div>
 
+          {canActAsAccounts && (fundSources || monthlyLiquidityPlan) && (
+            <div className="p-4 sm:p-5 rounded-2xl border border-teal-200/85 dark:border-teal-900/55 bg-white/95 dark:bg-[#021923]/94 space-y-3 shadow-2xs">
+              {fundSources && (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <div className="text-slate-500 dark:text-slate-400">{t('poolSavingsLabel')}</div>
+                    <div className="font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-400 text-sm">
+                      {formatMoney(fundSources.monthlyContributionsAvailable, ccy)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 dark:text-slate-400">{t('poolRefundsLabel')}</div>
+                    <div className="font-mono font-bold tabular-nums text-teal-700 dark:text-teal-400 text-sm">
+                      {formatMoney(fundSources.installmentRefundsAvailable, ccy)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 dark:text-slate-400">{t('poolCentralLabel')}</div>
+                    <div className="font-mono font-bold tabular-nums text-slate-900 dark:text-white text-sm">
+                      {formatMoney(fundSources.centralAccountCashBalance, ccy)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 dark:text-slate-400">{t('poolP2pLabel')}</div>
+                    <div className="font-mono font-bold tabular-nums text-sky-700 dark:text-sky-400 text-sm">
+                      {formatMoney(fundSources.p2pDirectSettledTotal, ccy)}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {monthlyLiquidityPlan && (
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+                  <div className="space-y-0.5">
+                    <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
+                      <span>
+                        {t('monthlyCapacityTitle', { month: formatBillingMonth(monthlyLiquidityPlan.monthKey) })}
+                      </span>
+                    </div>
+                    <div className="font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                      {t('monthlyCapacitySummary', {
+                        collection: formatMoney(monthlyLiquidityPlan.monthlyTotalCollection, ccy),
+                        disbursed: formatMoney(monthlyLiquidityPlan.monthlyDisbursedSoFar, ccy),
+                        remaining: formatMoney(monthlyLiquidityPlan.monthlyRemainingCapacity, ccy),
+                        demand: formatMoney(monthlyLiquidityPlan.queuedApprovedDemand, ccy),
+                      })}
+                    </div>
+                    {monthlyLiquidityPlan.shortfallAmount > 0 && (
+                      <div className="font-mono tabular-nums font-medium text-amber-700 dark:text-amber-400">
+                        {t('monthlyShortfallWarning', {
+                          shortfall: formatMoney(monthlyLiquidityPlan.shortfallAmount, ccy),
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  {monthlyLiquidityPlan.shortfallAmount > 0 &&
+                    (monthlyLiquidityPlan.priorityQueue || []).some(
+                      (q) => q.recommendedAction === 'defer_next_month'
+                    ) && (
+                      <button
+                        type="button"
+                        disabled={modalBusy || batchDeferBusy}
+                        onClick={confirmBatchPriorityDefer}
+                        className="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        <CalendarClock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{t('deferShortfallByPriorityBtn')}</span>
+                      </button>
+                    )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {accountsPendingLoans.length > 0 && (
           <div className="space-y-2.5">
             {accountsPendingLoans.map((loan) => {
               const appId = loan.applicationId || loan.id;
@@ -884,6 +1376,11 @@ export function LoansView({
               const payoutChannel = loan.decryptedSensitiveNotes?.channel || 'mfs';
               const payoutProvider = loan.decryptedSensitiveNotes?.provider || '-';
               const payoutAcct = loan.decryptedSensitiveNotes?.disbursementAccount || '—';
+              const urgency = loan.urgencyLevel || 'normal';
+              const planMatch = monthlyLiquidityPlan?.priorityQueue?.find(
+                (q) => q.loanId === loan.id
+              );
+              const isDeferred = loan.status === 'deferred_next_month';
               return (
                 <article
                   key={loan.id}
@@ -899,6 +1396,18 @@ export function LoansView({
                         <span className="font-mono text-slate-500 dark:text-slate-400">
                           · {appId}
                         </span>
+                        <StatusText status={loan.status} />
+                        <span
+                          className={`text-xs font-semibold ${
+                            urgency === 'emergency'
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : urgency === 'high'
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          · {t(`urgencyLabel_${urgency}`)}
+                        </span>
                       </div>
                       <p className="text-slate-600 dark:text-slate-300">
                         {t('accountsPayoutTarget')}:{' '}
@@ -906,11 +1415,50 @@ export function LoansView({
                           {payoutChannel.toUpperCase()} · {payoutProvider} · {payoutAcct}
                         </strong>
                       </p>
-                      <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
-                        {t('accountsShuraVerifiedBadge', {
-                          count: (loan.shuraReviews || []).filter((r) => r.decision === 'approve').length,
-                        })}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                          {t('accountsShuraVerifiedBadge', {
+                            count: (loan.shuraReviews || []).filter((r) => r.decision === 'approve').length,
+                          })}
+                        </span>
+                        {loan.accountsDecision && (
+                          <span className="font-mono text-teal-700 dark:text-teal-400">
+                            · {loan.accountsDecision.settlementChannel === 'p2p' ? t('settlementP2pLabel') : t('settlementCentralLabel')} · {t(`fundSource_${loan.accountsDecision.fundingSource}`)}
+                          </span>
+                        )}
+                        {(loan.p2pFundedAmount || 0) > 0 && (
+                          <span className="font-mono text-sky-700 dark:text-sky-400">
+                            · {t('p2pFundedProgress', {
+                              funded: formatMoney(loan.p2pFundedAmount || 0, ccy),
+                              total: formatMoney(loan.amount, ccy),
+                            })}
+                          </span>
+                        )}
+                        {planMatch && !isDeferred && (
+                          <span
+                            className={`font-medium ${
+                              planMatch.recommendedAction === 'defer_next_month'
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-emerald-700 dark:text-emerald-400'
+                            }`}
+                          >
+                            ·{' '}
+                            {planMatch.recommendedAction === 'defer_next_month'
+                              ? t('recommendDeferNextMonth')
+                              : t('recommendAllocateThisMonth')}
+                          </span>
+                        )}
+                      </div>
+                      {isDeferred && (
+                        <p className="text-amber-700 dark:text-amber-300">
+                          {t('deferredSummaryLine', {
+                            month: loan.deferredToMonth
+                              ? formatBillingMonth(loan.deferredToMonth)
+                              : t('nextMonthFallback'),
+                            reason: loan.deferralReason || '—',
+                          })}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -922,82 +1470,239 @@ export function LoansView({
                         <FileText className="w-3.5 h-3.5" />
                         <span>{t('previewDossierBtn')}</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isOpen) {
-                            setDisbursingLoanId(null);
-                          } else {
-                            setDisbursingLoanId(loan.id);
-                            setDisbChannel(payoutChannel);
-                            setDisbProvider(
-                              payoutProvider !== '-'
-                                ? payoutProvider
-                                : payoutChannel === 'mfs'
-                                  ? MFS_PROVIDERS[0]
-                                  : BANK_PROVIDERS[0]
-                            );
-                            setDisbTrxId('');
-                            setDisbNotes('');
-                          }
-                        }}
-                        className="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Landmark className="w-3.5 h-3.5" />
-                        <span>{isOpen ? t('closeFormBtn') : t('accountsDisburseBtn')}</span>
-                      </button>
+                      {isDeferred ? (
+                        <button
+                          type="button"
+                          disabled={modalBusy}
+                          onClick={() => confirmReactivateDeferred(loan)}
+                          className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>{t('reactivateDeferredBtn')}</span>
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmDeferLoan(loan)}
+                            className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <CalendarClock className="w-3.5 h-3.5" />
+                            <span>{t('deferNextMonthBtn')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isOpen) {
+                                setDisbursingLoanId(null);
+                              } else {
+                                setDisbursingLoanId(loan.id);
+                                setDisbChannel(payoutChannel);
+                                setDisbProvider(
+                                  payoutProvider !== '-'
+                                    ? payoutProvider
+                                    : payoutChannel === 'mfs'
+                                      ? MFS_PROVIDERS[0]
+                                      : BANK_PROVIDERS[0]
+                                );
+                                setDisbSettlementChannel(
+                                  loan.accountsDecision?.settlementChannel || 'central_account'
+                                );
+                                setDisbFundingSource(
+                                  loan.accountsDecision?.fundingSource || 'monthly_contributions'
+                                );
+                                setDisbSplitSavings(
+                                  String(
+                                    loan.accountsDecision?.fundingBreakdown
+                                      ?.fromMonthlyContributions ?? loan.amount
+                                  )
+                                );
+                                setDisbSplitRefunds(
+                                  String(
+                                    loan.accountsDecision?.fundingBreakdown
+                                      ?.fromInstallmentRefunds ?? 0
+                                  )
+                                );
+                                setDisbSplitCentral(
+                                  String(
+                                    loan.accountsDecision?.fundingBreakdown
+                                      ?.fromCentralOwnFund ?? 0
+                                  )
+                                );
+                                setDisbTrxId('');
+                                setDisbNotes('');
+                              }
+                            }}
+                            className="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Landmark className="w-3.5 h-3.5" />
+                            <span>{isOpen ? t('closeFormBtn') : t('accountsDecideDisburseBtn')}</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
 
-                  {isOpen && (
+                  {isOpen && !isDeferred && (
                     <form
                       onSubmit={(e) => void submitAccountsDisbursement(e, loan)}
-                      className="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"
+                      className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3 text-xs"
                     >
-                      <div>
-                        <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
-                          {t('channelLabel')}
-                        </label>
-                        <select
-                          value={disbChannel}
-                          onChange={(e) => {
-                            const nextCh = e.target.value === 'bank' ? 'bank' : 'mfs';
-                            setDisbChannel(nextCh);
-                            setDisbProvider(
-                              nextCh === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0]
-                            );
-                          }}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div>
+                          <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            {t('settlementChannelField')}
+                          </label>
+                          <select
+                            value={disbSettlementChannel}
+                            onChange={(e) =>
+                              setDisbSettlementChannel(
+                                e.target.value === 'p2p' ? 'p2p' : 'central_account'
+                              )
+                            }
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          >
+                            <option value="central_account">{t('settlementCentralLabel')}</option>
+                            <option value="p2p">{t('settlementP2pLabel')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            {t('fundSourceField')}
+                          </label>
+                          <select
+                            value={disbFundingSource}
+                            onChange={(e) =>
+                              setDisbFundingSource(e.target.value as FundSourceKey)
+                            }
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          >
+                            <option value="monthly_contributions">
+                              {t('fundSource_monthly_contributions')}
+                            </option>
+                            <option value="installment_refunds">
+                              {t('fundSource_installment_refunds')}
+                            </option>
+                            <option value="central_own_fund">
+                              {t('fundSource_central_own_fund')}
+                            </option>
+                            <option value="mixed">{t('fundSource_mixed')}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            {t('channelLabel')}
+                          </label>
+                          <select
+                            value={disbChannel}
+                            onChange={(e) => {
+                              const nextCh = e.target.value === 'bank' ? 'bank' : 'mfs';
+                              setDisbChannel(nextCh);
+                              setDisbProvider(
+                                nextCh === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0]
+                              );
+                            }}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          >
+                            <option value="mfs">MFS (bKash / Nagad / Rocket)</option>
+                            <option value="bank">Bank Transfer</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            {t('providerLabel')}
+                          </label>
+                          <ProviderSelect
+                            id={`disb-prov-${loan.id}`}
+                            options={disbChannel === 'mfs' ? MFS_PROVIDERS : BANK_PROVIDERS}
+                            value={disbProvider}
+                            onChange={setDisbProvider}
+                          />
+                        </div>
+                      </div>
+
+                      {disbFundingSource === 'mixed' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70">
+                          <div>
+                            <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                              {t('splitMonthlySavingsLabel', { ccy })}
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              value={disbSplitSavings}
+                              onChange={(e) => setDisbSplitSavings(e.target.value)}
+                              className="w-full px-3 py-1.5 font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                              {t('splitInstallmentRefundsLabel', { ccy })}
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              value={disbSplitRefunds}
+                              onChange={(e) => setDisbSplitRefunds(e.target.value)}
+                              className="w-full px-3 py-1.5 font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                              {t('splitCentralOwnLabel', { ccy })}
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              value={disbSplitCentral}
+                              onChange={(e) => setDisbSplitCentral(e.target.value)}
+                              className="w-full px-3 py-1.5 font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                        <div>
+                          <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            {disbSettlementChannel === 'p2p' ? t('p2pRefOptionalLabel') : t('trxIdLabel')}
+                          </label>
+                          <input
+                            type="text"
+                            required={disbSettlementChannel !== 'p2p' || (loan.p2pFundedAmount || 0) <= 0}
+                            value={disbTrxId}
+                            onChange={(e) => setDisbTrxId(e.target.value)}
+                            placeholder="TRX-998877"
+                            className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            {t('accountsNoteLabel')}
+                          </label>
+                          <input
+                            type="text"
+                            value={disbNotes}
+                            onChange={(e) => setDisbNotes(e.target.value)}
+                            placeholder={t('accountsNotePlaceholder')}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={decisionBusyId === loan.id || disbBusy}
+                          onClick={() => void handleSaveAccountsDecision(loan)}
+                          className="w-full py-2 px-3 rounded-xl border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 hover:bg-teal-50 dark:hover:bg-teal-950/40 font-semibold cursor-pointer disabled:opacity-50"
                         >
-                          <option value="mfs">MFS (bKash / Nagad / Rocket)</option>
-                          <option value="bank">Bank Transfer</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
-                          {t('providerLabel')}
-                        </label>
-                        <ProviderSelect
-                          id={`disb-prov-${loan.id}`}
-                          options={disbChannel === 'mfs' ? MFS_PROVIDERS : BANK_PROVIDERS}
-                          value={disbProvider}
-                          onChange={setDisbProvider}
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
-                          {t('trxIdLabel')}
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={disbTrxId}
-                          onChange={(e) => setDisbTrxId(e.target.value)}
-                          placeholder="TRX-998877"
-                          className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                        />
-                      </div>
-                      <div className="flex items-end">
+                          {decisionBusyId === loan.id ? t('savingDecisionBtn') : t('saveDecisionBtn')}
+                        </button>
                         <button
                           type="submit"
                           disabled={disbBusy}
@@ -1006,17 +1711,20 @@ export function LoansView({
                           {disbBusy ? t('confirmingDisburse') : t('confirmDisburseActivate')}
                         </button>
                       </div>
-                      <div className="sm:col-span-2 lg:col-span-4 text-xs text-slate-500 dark:text-slate-400">
-                        {t('accountsBalanceEffectHint', {
-                          amount: formatMoney(loan.amount, ccy),
-                          nextAvailable: formatMoney(
-                            Math.max(0, availableLiquidity - loan.amount),
-                            ccy
-                          ),
-                          firstDate: formatShortDate(
-                            computeInstallmentDueDate(new Date(), 1, config?.monthlyDueDay ?? 10)
-                          ),
-                        })}
+
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        {disbSettlementChannel === 'p2p'
+                          ? t('p2pChannelDisburseHint')
+                          : t('accountsBalanceEffectHint', {
+                              amount: formatMoney(loan.amount, ccy),
+                              nextAvailable: formatMoney(
+                                Math.max(0, availableLiquidity - loan.amount),
+                                ccy
+                              ),
+                              firstDate: formatShortDate(
+                                computeInstallmentDueDate(new Date(), 1, config?.monthlyDueDay ?? 10)
+                              ),
+                            })}
                       </div>
                     </form>
                   )}
@@ -1024,6 +1732,7 @@ export function LoansView({
               );
             })}
           </div>
+          )}
         </section>
       )}
 
@@ -2046,6 +2755,78 @@ export function LoansView({
                             </button>
                           </div>
                         </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
+                              {t('settlementChannelField')}
+                            </label>
+                            <select
+                              value={repaySettlementChannel}
+                              onChange={(e) => {
+                                const next = e.target.value === 'p2p' ? 'p2p' : 'central_account';
+                                setRepaySettlementChannel(next);
+                                if (next === 'p2p' && p2pTargets.length === 0) {
+                                  void loadRepayP2pTargets(activeSelectedLoan.id);
+                                }
+                              }}
+                              className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-[13px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            >
+                              <option value="central_account">{t('settlementCentralLabel')}</option>
+                              <option value="p2p">{t('settlementP2pLabel')}</option>
+                            </select>
+                          </div>
+
+                          {repaySettlementChannel === 'p2p' && (
+                            <div>
+                              <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
+                                {t('p2pTargetSelectLabel')}
+                              </label>
+                              {loadingP2pTargets ? (
+                                <div className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
+                                  {t('loadingP2pTargets')}
+                                </div>
+                              ) : p2pTargets.length === 0 ? (
+                                <div className="px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                                  {t('noP2pTargetsAvailable')}
+                                </div>
+                              ) : (
+                                <select
+                                  required
+                                  value={repayP2pTargetLoanId}
+                                  onChange={(e) => setRepayP2pTargetLoanId(e.target.value)}
+                                  className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-[13px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                                >
+                                  {p2pTargets.map((targetOpt) => (
+                                    <option key={targetOpt.loanId} value={targetOpt.loanId}>
+                                      {targetOpt.borrowerName} ({targetOpt.applicationId}) · {targetOpt.provider} ({targetOpt.accountMasked}) · {formatMoney(targetOpt.remainingToFund, ccy)}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {repaySettlementChannel === 'p2p' && (() => {
+                          const targetOpt = p2pTargets.find((item) => item.loanId === repayP2pTargetLoanId);
+                          if (!targetOpt) return null;
+                          return (
+                            <div className="p-2.5 rounded-xl bg-sky-50/80 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-800/60 text-xs space-y-0.5 text-sky-900 dark:text-sky-200">
+                              <div className="font-semibold">
+                                {t('p2pSendToAccount', {
+                                  name: targetOpt.borrowerName,
+                                  provider: targetOpt.provider,
+                                  account: targetOpt.disbursementAccount || targetOpt.accountMasked,
+                                })}
+                              </div>
+                              <div className="text-sky-700 dark:text-sky-300">
+                                {t('p2pAckDelayHint')}
+                              </div>
+                            </div>
+                          );
+                        })()}
+
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                           <div>
                             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
@@ -2142,9 +2923,13 @@ export function LoansView({
                         (inst.status === 'scheduled' || inst.status === 'overdue') &&
                         (activeSelectedLoan.borrowerId === user.id || user.role === 'manager');
                       const canVerify =
-                        isStaff &&
+                        canActAsAccounts &&
                         inst.status === 'pending_verification' &&
+                        inst.settlementChannel !== 'p2p' &&
                         (isAdmin || activeSelectedLoan.borrowerId !== user.id);
+                      const canAckP2pInst =
+                        inst.status === 'awaiting_recipient_ack' &&
+                        inst.p2pRecipientUserId === user.id;
                       const txNumber =
                         inst.decryptedReceipt?.referenceId || inst.maskedReference;
 
@@ -2167,7 +2952,7 @@ export function LoansView({
                             </div>
                           </div>
 
-                          {(inst.repaymentProvider || inst.rejectionNote || inst.verifierName) && (
+                          {(inst.repaymentProvider || inst.rejectionNote || inst.verifierName || inst.settlementChannel === 'p2p') && (
                             <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1 pt-1.5 border-t border-slate-100 dark:border-slate-800/80">
                               {inst.repaymentProvider && (
                                 <div className="flex flex-wrap items-center gap-1.5">
@@ -2190,12 +2975,18 @@ export function LoansView({
                                   )}
                                 </div>
                               )}
+                              {inst.settlementChannel === 'p2p' && (
+                                <div className="font-medium text-sky-700 dark:text-sky-400">
+                                  P2P → {inst.p2pRecipientName || '—'}
+                                  {inst.p2pTargetApplicationId ? ` (${inst.p2pTargetApplicationId})` : ''}
+                                </div>
+                              )}
                               {inst.rejectionNote && (
                                 <div className="text-red-700 dark:text-red-400">
                                   {t('correctionNotePrefix', { note: inst.rejectionNote })}
                                 </div>
                               )}
-                              {!canPay && !canVerify && inst.verifierName && (
+                              {!canPay && !canVerify && !canAckP2pInst && inst.verifierName && (
                                 <div>{t('verifiedBy', { name: inst.verifierName })}</div>
                               )}
                             </div>
@@ -2205,16 +2996,39 @@ export function LoansView({
                             <button
                               type="button"
                               onClick={() =>
-                                setPayingInstallment({
-                                  loanId: activeSelectedLoan.id,
-                                  installmentNumber: inst.installmentNumber,
-                                  amount: inst.amount,
-                                })
+                                openRepayInstallmentForm(
+                                  activeSelectedLoan.id,
+                                  inst.installmentNumber,
+                                  inst.amount
+                                )
                               }
                               className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-xs font-semibold cursor-pointer"
                             >
                               {inst.status === 'overdue' ? t('payOverdueInstallment') : t('payInstallment')}
                             </button>
+                          )}
+
+                          {canAckP2pInst && (
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                disabled={modalBusy}
+                                onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'acknowledge')}
+                                className="min-h-[44px] px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <Check className="w-4 h-4" aria-hidden="true" />
+                                <span>{t('p2pConfirmReceiptBtn')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={modalBusy}
+                                onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'dispute')}
+                                className="min-h-[44px] px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <X className="w-4 h-4" aria-hidden="true" />
+                                <span>{t('p2pDisputeShortBtn')}</span>
+                              </button>
+                            </div>
                           )}
 
                           {canVerify && (
@@ -2276,9 +3090,13 @@ export function LoansView({
                             (inst.status === 'scheduled' || inst.status === 'overdue') &&
                             (activeSelectedLoan.borrowerId === user.id || user.role === 'manager');
                           const canVerify =
-                            isStaff &&
+                            canActAsAccounts &&
                             inst.status === 'pending_verification' &&
+                            inst.settlementChannel !== 'p2p' &&
                             (isAdmin || activeSelectedLoan.borrowerId !== user.id);
+                          const canAckP2pInst =
+                            inst.status === 'awaiting_recipient_ack' &&
+                            inst.p2pRecipientUserId === user.id;
                           const txNumber =
                             inst.decryptedReceipt?.referenceId || inst.maskedReference;
 
@@ -2317,6 +3135,12 @@ export function LoansView({
                                 ) : (
                                   '—'
                                 )}
+                                {inst.settlementChannel === 'p2p' && (
+                                  <div className="mt-0.5 text-xs font-medium text-sky-700 dark:text-sky-400">
+                                    P2P → {inst.p2pRecipientName || '—'}
+                                    {inst.p2pTargetApplicationId ? ` (${inst.p2pTargetApplicationId})` : ''}
+                                  </div>
+                                )}
                                 {inst.rejectionNote && (
                                   <div className="mt-1 text-xs text-red-700 dark:text-red-400">
                                     {t('correctionNotePrefix', { note: inst.rejectionNote })}
@@ -2331,16 +3155,37 @@ export function LoansView({
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      setPayingInstallment({
-                                        loanId: activeSelectedLoan.id,
-                                        installmentNumber: inst.installmentNumber,
-                                        amount: inst.amount,
-                                      })
+                                      openRepayInstallmentForm(
+                                        activeSelectedLoan.id,
+                                        inst.installmentNumber,
+                                        inst.amount
+                                      )
                                     }
                                     className="px-2.5 py-1 rounded border border-emerald-600 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-medium cursor-pointer"
                                   >
                                     {inst.status === 'overdue' ? t('payOverdue') : t('payInstallment')}
                                   </button>
+                                )}
+                                {canAckP2pInst && (
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={modalBusy}
+                                      onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'acknowledge')}
+                                      className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                      <Check className="w-3 h-3" />
+                                      <span>{t('p2pConfirmReceiptBtn')}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={modalBusy}
+                                      onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'dispute')}
+                                      className="px-2 py-1 rounded border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs font-semibold cursor-pointer"
+                                    >
+                                      {t('p2pDisputeShortBtn')}
+                                    </button>
+                                  </div>
                                 )}
                                 {canVerify && (
                                   <div className="inline-flex items-center gap-1">
@@ -2376,9 +3221,13 @@ export function LoansView({
                                     </button>
                                   </div>
                                 )}
-                                {!canPay && !canVerify && (
+                                {!canPay && !canVerify && !canAckP2pInst && (
                                   <span className="text-slate-500 dark:text-slate-400">
-                                    {inst.verifierName ? t('verifiedBy', { name: inst.verifierName }) : '—'}
+                                    {inst.status === 'pending_verification' && hasSeatedAccountsCommittee && !isAccountsMember
+                                      ? t('accountsConfirmOnlyShort')
+                                      : inst.verifierName
+                                        ? t('verifiedBy', { name: inst.verifierName })
+                                        : '—'}
                                   </span>
                                 )}
                               </td>

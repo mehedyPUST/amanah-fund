@@ -92,6 +92,8 @@ interface ManagerDeskViewProps {
   user: PublicUser;
   config: FundConfig | null;
   treasury?: DashboardOverview['treasury'] | null;
+  isAccountsMember?: boolean;
+  hasSeatedAccountsCommittee?: boolean;
   loading?: boolean;
   availableLiquidity: number;
   contributions: Contribution[];
@@ -109,6 +111,8 @@ export function ManagerDeskView({
   user,
   config,
   treasury = null,
+  isAccountsMember = false,
+  hasSeatedAccountsCommittee = false,
   loading = false,
   availableLiquidity,
   contributions,
@@ -127,6 +131,9 @@ export function ManagerDeskView({
   const tStatuses = useTranslations('Status');
   const toast = useToast();
   const ccy = config?.currency || 'BDT';
+  const canConfirmCentral =
+    isAccountsMember ||
+    (!hasSeatedAccountsCommittee && (user.role === 'admin' || user.role === 'manager'));
   const roleLabel = (role: string) => (tRoles.has(role) ? tRoles(role) : role);
   const statusLabel = (status: string) =>
     tStatuses.has(status) ? tStatuses(status) : status.replace(/_/g, ' ');
@@ -196,7 +203,9 @@ export function ManagerDeskView({
   const [meetingAgenda, setMeetingAgenda] = useState('');
   const [rewritingMeeting, setRewritingMeeting] = useState(false);
 
-  const pendingContributions = contributions.filter((c) => c.status === 'pending');
+  const pendingContributions = contributions.filter(
+    (c) => c.status === 'pending' && c.settlementChannel !== 'p2p'
+  );
   const filteredPendingContributions = pendingContributions.filter((c) => {
     const q = contribSearch.trim().toLowerCase();
     if (!q) return true;
@@ -213,14 +222,17 @@ export function ManagerDeskView({
   const pendingGuarantorLoans = loans.filter((l) => l.status === 'pending_guarantor');
   const pendingReviewLoans = loans.filter((l) => l.status === 'pending_manager_review');
   const pendingDisbursementLoans = loans.filter(
-    (l) => l.status === 'approved_pending_disbursement'
+    (l) =>
+      l.status === 'pending_accounts_decision' ||
+      l.status === 'approved_pending_disbursement' ||
+      l.status === 'deferred_next_month'
   );
   const votingLoans = loans.filter((l) => l.status === 'pending_vote');
   const openPolls = polls.filter((p) => p.status === 'open');
   const openProjects = halalProjects.filter((p) => p.votingStatus === 'open');
   const pendingInstallments = loans.flatMap((loan) =>
     loan.installments
-      .filter((inst) => inst.status === 'pending_verification')
+      .filter((inst) => inst.status === 'pending_verification' && inst.settlementChannel !== 'p2p')
       .map((inst) => ({ loan, inst }))
   );
   const pendingProfileRequests =
@@ -444,6 +456,48 @@ export function ManagerDeskView({
             id: loan.id,
             txPart: txNo ? ` (Tx #${txNo})` : '',
           })
+        );
+      },
+    });
+  }
+
+  function confirmBatchPriorityDefer() {
+    const plan = treasury?.monthlyLiquidityPlan;
+    if (!plan || plan.shortfallAmount <= 0) return;
+    setModal({
+      mode: 'confirm',
+      tone: 'amber',
+      title: t('batchDeferTitle'),
+      description: t('batchDeferDesc', {
+        shortfall: formatMoney(plan.shortfallAmount, ccy),
+      }),
+      confirmLabel: t('batchDeferConfirmBtn'),
+      run: async () => {
+        const res = await api.accountsPriorityDeferLoans();
+        setModal(null);
+        await onRefresh();
+        toast.warning(
+          t('batchDeferredTitle'),
+          t('batchDeferredDesc', { count: res.deferredLoans.length })
+        );
+      },
+    });
+  }
+
+  function confirmReactivateDeferred(loan: LoanRequest) {
+    setModal({
+      mode: 'confirm',
+      tone: 'emerald',
+      title: t('reactivateDeferredTitle', { id: loan.id }),
+      description: t('reactivateDeferredDesc', { name: loan.borrowerName }),
+      confirmLabel: t('reactivateDeferredBtn'),
+      run: async () => {
+        await api.accountsDecisionLoan(loan.id, { action: 'reactivate_deferred' });
+        setModal(null);
+        await onRefresh();
+        toast.success(
+          t('loanReactivatedToastTitle'),
+          t('loanReactivatedToastDesc', { id: loan.id })
         );
       },
     });
@@ -1002,7 +1056,11 @@ export function ManagerDeskView({
                     </div>
 
                     <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full lg:w-auto">
-                      {user.role === 'admin' || c.userId !== user.id ? (
+                      {!canConfirmCentral ? (
+                        <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
+                          {t('accountsOnlyNote')}
+                        </span>
+                      ) : user.role === 'admin' || c.userId !== user.id ? (
                         <>
                           <button
                             type="button"
@@ -1258,13 +1316,48 @@ export function ManagerDeskView({
             )}
           </section>
 
-          {/* Stage 3: Approved Awaiting Disbursement Confirmation */}
+          {/* Stage 3: Accounts Committee Allocation & Disbursement Confirmation */}
           <section className="amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
-            <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('stage3Heading', { count: pendingDisbursementLoans.length })}
               </h3>
+              {canConfirmCentral && (treasury?.monthlyLiquidityPlan?.shortfallAmount ?? 0) > 0 && (
+                <button
+                  type="button"
+                  disabled={modalBusy}
+                  onClick={confirmBatchPriorityDefer}
+                  className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                >
+                  {t('deferShortfallByPriorityBtn')}
+                </button>
+              )}
             </div>
+
+            {(treasury?.fundSources || treasury?.monthlyLiquidityPlan) && (
+              <div className="space-y-1.5 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300 pb-3 border-b border-slate-100 dark:border-slate-800">
+                {treasury?.fundSources && (
+                  <p>
+                    {t('poolBreakdownRow', {
+                      savings: formatMoney(treasury.fundSources.monthlyContributionsAvailable, ccy),
+                      refunds: formatMoney(treasury.fundSources.installmentRefundsAvailable, ccy),
+                      central: formatMoney(treasury.fundSources.centralAccountCashBalance, ccy),
+                      p2p: formatMoney(treasury.fundSources.p2pDirectSettledTotal, ccy),
+                    })}
+                  </p>
+                )}
+                {treasury?.monthlyLiquidityPlan && (
+                  <p className="text-slate-600 dark:text-slate-400">
+                    {t('monthlyCapacityRow', {
+                      collection: formatMoney(treasury.monthlyLiquidityPlan.monthlyTotalCollection, ccy),
+                      disbursed: formatMoney(treasury.monthlyLiquidityPlan.monthlyDisbursedSoFar, ccy),
+                      remaining: formatMoney(treasury.monthlyLiquidityPlan.monthlyRemainingCapacity, ccy),
+                      shortfall: formatMoney(treasury.monthlyLiquidityPlan.shortfallAmount, ccy),
+                    })}
+                  </p>
+                )}
+              </div>
+            )}
 
             {pendingDisbursementLoans.length === 0 ? (
               <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
@@ -1274,6 +1367,7 @@ export function ManagerDeskView({
               <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 {pendingDisbursementLoans.map((loan) => {
                   const shortLiquidity = loan.amount > availableLiquidity;
+                  const isDeferred = loan.status === 'deferred_next_month';
                   return (
                     <div
                       key={loan.id}
@@ -1285,7 +1379,16 @@ export function ManagerDeskView({
                             {loan.id}
                           </span>
                           <StatusText status={loan.status} />
-                          {shortLiquidity && (
+                          {isDeferred && (
+                            <span className="font-mono text-amber-700 dark:text-amber-400 font-medium">
+                              {t('deferredToMonthBadge', {
+                                month: loan.deferredToMonth
+                                  ? formatBillingMonth(loan.deferredToMonth)
+                                  : t('nextMonthFallback'),
+                              })}
+                            </span>
+                          )}
+                          {shortLiquidity && !isDeferred && (
                             <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
                               <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>{t('exceedsBalance')}</span>
@@ -1305,7 +1408,7 @@ export function ManagerDeskView({
                             loan.borrowerName
                           )}{' '}
                           ({loan.borrowerCode}) ·{' '}
-                          <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>
+                          <span className="font-mono tabular-nums">{formatMoney(loan.amount, ccy)}</span>
                         </div>
                         {loan.decryptedSensitiveNotes && (
                           <div className="font-mono text-slate-600 dark:text-slate-400">
@@ -1315,7 +1418,24 @@ export function ManagerDeskView({
                           </div>
                         )}
                       </div>
-                      {user.role === 'admin' || loan.borrowerId !== user.id ? (
+                      {!canConfirmCentral ? (
+                        <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 shrink-0">
+                          {t('accountsOnlyNote')}
+                        </span>
+                      ) : user.role !== 'admin' && loan.borrowerId === user.id ? (
+                        <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 shrink-0">
+                          {t('selfSubmittedPayoutNote')}
+                        </span>
+                      ) : isDeferred ? (
+                        <button
+                          type="button"
+                          disabled={modalBusy}
+                          onClick={() => confirmReactivateDeferred(loan)}
+                          className="min-h-[44px] sm:min-h-0 w-full lg:w-auto justify-center px-4 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+                        >
+                          <span>{t('reactivateDeferredBtn')}</span>
+                        </button>
+                      ) : (
                         <button
                           type="button"
                           disabled={modalBusy}
@@ -1325,10 +1445,6 @@ export function ManagerDeskView({
                           <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{t('confirmDisburseBtn')}</span>
                         </button>
-                      ) : (
-                        <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 shrink-0">
-                          {t('selfSubmittedPayoutNote')}
-                        </span>
                       )}
                     </div>
                   );
@@ -1405,7 +1521,11 @@ export function ManagerDeskView({
                     </div>
 
                     <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full lg:w-auto">
-                      {user.role === 'admin' || loan.borrowerId !== user.id ? (
+                      {!canConfirmCentral ? (
+                        <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
+                          {t('accountsOnlyNote')}
+                        </span>
+                      ) : user.role === 'admin' || loan.borrowerId !== user.id ? (
                         <>
                           <button
                             type="button"

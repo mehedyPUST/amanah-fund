@@ -436,6 +436,8 @@ export function MobileMfsHome({
           [
             'pending_shura_review',
             'shura_declined',
+            'pending_accounts_decision',
+            'deferred_next_month',
             'pending_guarantor',
             'pending_manager_review',
             'pending_vote',
@@ -534,6 +536,16 @@ export function MobileMfsHome({
         cast,
         total: loan.totalEligibleVoters,
       });
+    } else if (loan.status === 'pending_accounts_decision') {
+      progressPct = 78;
+      stageCaption = tDash('overviewView.stageAccountsDecision');
+      barColor = 'bg-teal-600 dark:bg-teal-500';
+    } else if (loan.status === 'deferred_next_month') {
+      progressPct = 65;
+      stageCaption = tDash('overviewView.stageDeferredNextMonth', {
+        month: loan.deferredToMonth || '—',
+      });
+      barColor = 'bg-amber-500';
     } else if (loan.status === 'approved_pending_disbursement') {
       progressPct = 85;
       stageCaption = tDash('mobile.quorumApprovedPayout');

@@ -78,11 +78,16 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   loan_shura_declined: 'Shura Committee Returned Application',
   loan_shura_all_signed: 'All 5 Shura Signatures Verified',
   loan_accounts_handover: 'Forwarded to Accounts Committee',
+  loan_accounts_decision_needed: 'Accounts Committee Decision Needed',
+  loan_deferred_next_month: 'Qard Hasan Deferred to Next Month',
   loan_disbursed_active: 'Qard Hasan Disbursed & Active',
   loan_approved_confirmation: 'Qard Hasan Approved',
   loan_rejected_notice: 'Qard Hasan Declined',
   loan_repayment_notice: 'Qard Hasan Installment Notice',
   loan_repayment_rejected: 'Installment Correction Needed',
+  p2p_transfer_ack_requested: 'P2P Receipt Confirmation Requested',
+  p2p_transfer_acknowledged: 'P2P Transfer Confirmed',
+  p2p_transfer_disputed: 'P2P Transfer Disputed',
   monthly_contribution_reminder: 'Monthly Contribution Reminder',
   profit_distribution_notice: 'Halal Profit Distribution',
   meeting_scheduled: 'Cooperative Meeting Notice',
@@ -118,11 +123,16 @@ function getNotificationCategory(type: NotificationType): Exclude<CategoryFilter
     type === 'loan_shura_declined' ||
     type === 'loan_shura_all_signed' ||
     type === 'loan_accounts_handover' ||
+    type === 'loan_accounts_decision_needed' ||
+    type === 'loan_deferred_next_month' ||
     type === 'loan_disbursed_active' ||
     type === 'loan_approved_confirmation' ||
     type === 'loan_rejected_notice' ||
     type === 'loan_repayment_notice' ||
-    type === 'loan_repayment_rejected'
+    type === 'loan_repayment_rejected' ||
+    type === 'p2p_transfer_ack_requested' ||
+    type === 'p2p_transfer_acknowledged' ||
+    type === 'p2p_transfer_disputed'
   ) {
     return 'loans';
   }

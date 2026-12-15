@@ -967,6 +967,7 @@ export function DashboardShell() {
         'loan:created': handleLoanCreated,
         'loan:updated': handleLoanSync,
         'loan:reviewed': handleLoanSync,
+        'loan:accounts_decision': handleLoanSync,
         'loan:voted': handleLoanSync,
         'loan:vote_initiated': handleLoanSync,
         'loan:vote_revealed': handleLoanSync,
@@ -985,7 +986,9 @@ export function DashboardShell() {
         'profile:update_reviewed': handleProfileRequestSync,
         'contribution:submitted': handleContributionSync,
         'contribution:reviewed': handleContributionSync,
+        'contribution:p2p_acknowledged': handleContributionSync,
         'repayment:submitted': handleLoanSync,
+        'repayment:p2p_acknowledged': handleLoanSync,
         'repayment:verified': handleLoanSync,
         'repayment:overdue': handleLoanSync,
         'config:updated': handleSyncAll,
@@ -1174,6 +1177,8 @@ export function DashboardShell() {
             (l) =>
               (l.borrowerId === user.id || (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
               (l.status === 'pending_shura_review' ||
+                l.status === 'pending_accounts_decision' ||
+                l.status === 'deferred_next_month' ||
                 l.status === 'pending_manager_review' ||
                 l.status === 'pending_guarantor')
           ) || null;
@@ -3043,6 +3048,8 @@ export function DashboardShell() {
                   <BalanceSheetView
                     user={user}
                     config={overview?.config || null}
+                    fundSources={overview?.treasury.fundSources || null}
+                    monthlyLiquidityPlan={overview?.treasury.monthlyLiquidityPlan || null}
                     onViewMemberProfile={handleViewMemberProfile}
                     workspace={workspace}
                     connectingGoogle={connectingGoogle}
@@ -3095,6 +3102,8 @@ export function DashboardShell() {
                     user={user}
                     config={overview?.config || null}
                     treasury={overview?.treasury || null}
+                    isAccountsMember={Boolean(overview?.personal.isAccountsMember)}
+                    hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
                     loading={
                       overviewLoading ||
                       contributionsLoading ||

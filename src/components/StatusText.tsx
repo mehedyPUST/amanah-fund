@@ -71,9 +71,21 @@ const STATUS_META: Record<
     colorClass: 'text-amber-700 dark:text-amber-400',
     Icon: Vote,
   },
+  pending_accounts_decision: {
+    colorClass: 'text-sky-700 dark:text-sky-400',
+    Icon: Clock,
+  },
   approved_pending_disbursement: {
     colorClass: 'text-teal-700 dark:text-teal-400',
     Icon: ShieldCheck,
+  },
+  deferred_next_month: {
+    colorClass: 'text-amber-700 dark:text-amber-400',
+    Icon: Clock,
+  },
+  awaiting_recipient_ack: {
+    colorClass: 'text-sky-700 dark:text-sky-400',
+    Icon: Clock,
   },
   pending_verification: {
     colorClass: 'text-amber-700 dark:text-amber-400',

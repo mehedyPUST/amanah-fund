@@ -41,6 +41,8 @@ import Skeleton from 'react-loading-skeleton';
 import { queryKeys } from '../lib/queryKeys.ts';
 import type {
   FundConfig,
+  FundSourcePoolsSummary,
+  MonthlyLiquidityPlanSummary,
   MonthlySheetData,
   MonthlySheetMemberRow,
   PublicUser,
@@ -58,6 +60,8 @@ import { GoogleSheetConnectModal } from './GoogleSheetConnectModal.tsx';
 interface BalanceSheetViewProps {
   user: PublicUser | null;
   config: FundConfig | null;
+  fundSources?: FundSourcePoolsSummary | null;
+  monthlyLiquidityPlan?: MonthlyLiquidityPlanSummary | null;
   onViewMemberProfile?: (userId: string) => void;
   workspace?: WorkspaceSessionInfo;
   connectingGoogle?: boolean;
@@ -220,6 +224,8 @@ function SheetMemberAvatar({
 export function BalanceSheetView({
   user,
   config,
+  fundSources = null,
+  monthlyLiquidityPlan = null,
   onViewMemberProfile,
   workspace,
   connectingGoogle = false,
@@ -1013,6 +1019,80 @@ export function BalanceSheetView({
         formula: `=${fmt(sheet.fundSummary.fundHeight)} − ${fmt(sheet.fundSummary.totalDueHasana)} = ${fmt(netLiquidFund)}`,
         highlight: 'emerald',
       },
+      ...(fundSources
+        ? [
+            {
+              id: 'pool-monthly-contrib-avail',
+              group: 'Separated Fund Pools',
+              variable: 'Monthly Savings Pool (Available)',
+              basis: '=MonthlyContribInflow − DisbursedFromSavings',
+              prevValue: fmt(fundSources.monthlyContributionsInflow),
+              currValue: `−${fmt(fundSources.monthlyContributionsDisbursed)}`,
+              closingValue: fmt(fundSources.monthlyContributionsAvailable),
+              formula: `=${fmt(fundSources.monthlyContributionsInflow)} − ${fmt(fundSources.monthlyContributionsDisbursed)} = ${fmt(fundSources.monthlyContributionsAvailable)}`,
+              highlight: 'emerald' as const,
+            },
+            {
+              id: 'pool-installment-refunds-avail',
+              group: 'Separated Fund Pools',
+              variable: 'Kisti Installment Refunds Pool (Available)',
+              basis: '=InstallmentRefundsInflow − DisbursedFromRefunds',
+              prevValue: fmt(fundSources.installmentRefundsInflow),
+              currValue: `−${fmt(fundSources.installmentRefundsDisbursed)}`,
+              closingValue: fmt(fundSources.installmentRefundsAvailable),
+              formula: `=${fmt(fundSources.installmentRefundsInflow)} − ${fmt(fundSources.installmentRefundsDisbursed)} = ${fmt(fundSources.installmentRefundsAvailable)}`,
+              highlight: 'emerald' as const,
+            },
+            {
+              id: 'pool-central-own-reserve',
+              group: 'Separated Fund Pools',
+              variable: 'Central Account Cash & Own Reserve Disbursed',
+              basis: '=CentralCashBalance (Own Reserve Used)',
+              prevValue: '—',
+              currValue: fmt(fundSources.centralOwnReserveDisbursed),
+              closingValue: fmt(fundSources.centralAccountCashBalance),
+              formula: `Central Cash: ${fmt(fundSources.centralAccountCashBalance)} · Own Reserve Disbursed: ${fmt(fundSources.centralOwnReserveDisbursed)}`,
+              highlight: 'neutral' as const,
+            },
+            {
+              id: 'pool-p2p-direct-settled',
+              group: 'Separated Fund Pools',
+              variable: 'P2P Direct Settled Volume (Recipient Acknowledged)',
+              basis: '=SUM(RecipientAcknowledgedP2P)',
+              prevValue: '—',
+              currValue: `${fundSources.p2pPendingAckCount} pending (${fmt(fundSources.p2pPendingAckAmount)})`,
+              closingValue: fmt(fundSources.p2pDirectSettledTotal),
+              formula: `Acknowledged P2P: ${fmt(fundSources.p2pDirectSettledTotal)} · Awaiting Recipient Ack: ${fmt(fundSources.p2pPendingAckAmount)}`,
+              highlight: fundSources.p2pDirectSettledTotal > 0 ? ('emerald' as const) : ('neutral' as const),
+            },
+          ]
+        : []),
+      ...(monthlyLiquidityPlan
+        ? [
+            {
+              id: 'monthly-collection-capacity',
+              group: 'Separated Fund Pools',
+              variable: `Monthly Collection Pool Capacity (${monthlyLiquidityPlan.monthKey})`,
+              basis: '=MonthlyContrib + MonthlyRefunds − MonthlyDisbursed',
+              prevValue: fmt(monthlyLiquidityPlan.monthlyTotalCollection),
+              currValue: `−${fmt(monthlyLiquidityPlan.monthlyDisbursedSoFar)}`,
+              closingValue: fmt(monthlyLiquidityPlan.monthlyRemainingCapacity),
+              formula: `=${fmt(monthlyLiquidityPlan.monthlyContributionsCollected)} + ${fmt(monthlyLiquidityPlan.monthlyInstallmentRefundsCollected)} − ${fmt(monthlyLiquidityPlan.monthlyDisbursedSoFar)} = ${fmt(monthlyLiquidityPlan.monthlyRemainingCapacity)}`,
+              highlight: monthlyLiquidityPlan.shortfallAmount > 0 ? ('amber' as const) : ('emerald' as const),
+            },
+            {
+              id: 'monthly-qard-shortfall',
+              group: 'Separated Fund Pools',
+              variable: 'Approved Qard Demand vs Shortfall (Deferral Trigger)',
+              basis: '=MAX(0, QueuedApprovedDemand − RemainingCapacity)',
+              prevValue: fmt(monthlyLiquidityPlan.queuedApprovedDemand),
+              currValue: `${monthlyLiquidityPlan.deferredLoansCount} deferred`,
+              closingValue: fmt(monthlyLiquidityPlan.shortfallAmount),
+              formula: `Queued Demand: ${fmt(monthlyLiquidityPlan.queuedApprovedDemand)} · Shortfall: ${fmt(monthlyLiquidityPlan.shortfallAmount)} · Deferred: ${monthlyLiquidityPlan.deferredLoansCount}`,
+              highlight: monthlyLiquidityPlan.shortfallAmount > 0 ? ('rose' as const) : ('emerald' as const),
+            },
+          ]
+        : []),
       {
         id: 'reconciliation-audit',
         group: 'Audit Integrity Check',
@@ -1039,6 +1119,11 @@ export function BalanceSheetView({
     nextMonthLabel,
     cashFlowMetrics,
     netLiquidFund,
+    fundSources,
+    monthlyLiquidityPlan,
+    config,
+    prevMonthKey,
+    projectStartYm,
   ]);
 
   const visibleVariablesRows = allVariablesRows;

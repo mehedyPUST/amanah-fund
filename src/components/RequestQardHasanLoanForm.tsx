@@ -24,6 +24,7 @@ import type {
   EligibilityCheck,
   FundConfig,
   LoanRequest,
+  LoanUrgencyLevel,
   PublicUser,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
@@ -53,6 +54,7 @@ type LoanSubmitPayload = {
   amount: number;
   installmentMonths: number;
   purpose: string;
+  urgencyLevel: LoanUrgencyLevel;
   emergencyContext?: string;
   channel: 'bank' | 'mfs';
   provider: string;
@@ -141,6 +143,9 @@ export function RequestQardHasanLoanForm({
     resubmitLoan ? String(resubmitLoan.installmentMonths) : String(Math.min(6, maxInstallmentMonths))
   );
   const [purpose, setPurpose] = useState(resubmitLoan?.purpose || '');
+  const [urgencyLevel, setUrgencyLevel] = useState<LoanUrgencyLevel>(
+    resubmitLoan?.urgencyLevel || 'normal'
+  );
   const [emergencyContext, setEmergencyContext] = useState(
     resubmitLoan?.decryptedSensitiveNotes?.emergencyContext || ''
   );
@@ -174,6 +179,7 @@ export function RequestQardHasanLoanForm({
     setAmount(String(resubmitLoan.amount));
     setInstallmentMonths(String(resubmitLoan.installmentMonths));
     setPurpose(resubmitLoan.purpose || '');
+    setUrgencyLevel(resubmitLoan.urgencyLevel || 'normal');
     setEmergencyContext(resubmitLoan.decryptedSensitiveNotes?.emergencyContext || '');
     const ch = resubmitLoan.decryptedSensitiveNotes?.channel || 'mfs';
     setChannel(ch);
@@ -389,6 +395,7 @@ export function RequestQardHasanLoanForm({
       amount: parsedAmount,
       installmentMonths: months,
       purpose: purpose.trim(),
+      urgencyLevel,
       emergencyContext: emergencyContext.trim() || undefined,
       channel,
       provider: provider.trim() || (channel === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0]),
@@ -406,6 +413,7 @@ export function RequestQardHasanLoanForm({
             amount: payload.amount,
             installmentMonths: payload.installmentMonths,
             purpose: payload.purpose,
+            urgencyLevel: payload.urgencyLevel,
             emergencyContext: payload.emergencyContext,
             channel: payload.channel,
             provider: payload.provider,
@@ -418,6 +426,7 @@ export function RequestQardHasanLoanForm({
       const created = res.loan;
       const appId = created.applicationId || created.id;
       setPurpose('');
+      setUrgencyLevel('normal');
       setEmergencyContext('');
       setDisbursementAccount('');
       setResubmissionNote('');
@@ -509,7 +518,7 @@ export function RequestQardHasanLoanForm({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             role="alert"
-            className="p-3 rounded-lg border-l-2 border-l-rose-500 bg-rose-50/80 dark:bg-rose-950/30 text-xs text-rose-800 dark:text-rose-300 flex items-center justify-between gap-3"
+            className="p-3 rounded-xl border border-rose-200 dark:border-rose-800/75 bg-rose-50/80 dark:bg-rose-950/30 text-xs text-rose-800 dark:text-rose-300 flex items-center justify-between gap-3"
           >
             <span className="inline-flex items-center gap-1.5 min-w-0">
               <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -532,7 +541,7 @@ export function RequestQardHasanLoanForm({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             role="alert"
-            className="p-3.5 rounded-lg border-l-2 border-l-rose-500 bg-rose-50/80 dark:bg-rose-950/30 text-xs text-rose-900 dark:text-rose-200 space-y-1"
+            className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-800/75 bg-rose-50/80 dark:bg-rose-950/30 text-xs text-rose-900 dark:text-rose-200 space-y-1"
           >
             <div className="font-semibold flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
@@ -548,7 +557,7 @@ export function RequestQardHasanLoanForm({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             role="status"
-            className="p-3.5 rounded-lg border-l-2 border-l-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs text-emerald-900 dark:text-emerald-200 space-y-2"
+            className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800/75 bg-emerald-50/80 dark:bg-emerald-950/30 text-xs text-emerald-900 dark:text-emerald-200 space-y-2"
           >
             <div className="font-semibold flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
@@ -581,7 +590,7 @@ export function RequestQardHasanLoanForm({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             role="alert"
-            className="p-3.5 rounded-xl border-l-2 border-l-rose-500 bg-rose-50/80 dark:bg-rose-950/30 text-xs text-rose-900 dark:text-rose-200 space-y-1"
+            className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-800/75 bg-rose-50/80 dark:bg-rose-950/30 text-xs text-rose-900 dark:text-rose-200 space-y-1"
           >
             <div className="font-semibold flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
@@ -603,7 +612,7 @@ export function RequestQardHasanLoanForm({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             role="alert"
-            className="p-3 rounded-lg border-l-2 border-l-amber-500 bg-amber-50/80 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 space-y-1"
+            className="p-3 rounded-xl border border-amber-200 dark:border-amber-800/75 bg-amber-50/80 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 space-y-1"
           >
             <div className="font-semibold flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
@@ -712,6 +721,46 @@ export function RequestQardHasanLoanForm({
             placeholder={t('purposePlaceholder')}
             className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 disabled:opacity-50"
           />
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
+              {t('urgencyLabel')}
+            </span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {t('urgencyHint')}
+            </span>
+          </div>
+          <div
+            role="radiogroup"
+            aria-label={t('urgencyLabel')}
+            className="grid grid-cols-3 gap-2"
+          >
+            {(
+              [
+                { value: 'normal', label: t('urgencyNormal'), activeCls: 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' },
+                { value: 'high', label: t('urgencyHigh'), activeCls: 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300' },
+                { value: 'emergency', label: t('urgencyEmergency'), activeCls: 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={urgencyLevel === opt.value}
+                disabled={fieldsLocked}
+                onClick={() => setUrgencyLevel(opt.value)}
+                className={`px-3 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                  urgencyLevel === opt.value
+                    ? opt.activeCls
+                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">

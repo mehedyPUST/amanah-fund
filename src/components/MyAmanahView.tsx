@@ -97,10 +97,14 @@ export function MyAmanahView({
 
   const contributionsCount = useMemo(() => {
     if (!overview) return 0;
-    if (user.role === 'manager') {
-      return overview.treasury.pendingContributionsCount || 0;
+    const p2pAckCount = overview.personal.pendingP2pAckCount || 0;
+    if (
+      user.role === 'manager' ||
+      overview.personal.isAccountsMember
+    ) {
+      return (overview.treasury.pendingContributionsCount || 0) + p2pAckCount;
     }
-    return overview.personal.dueContributionMonths || 0;
+    return (overview.personal.dueContributionMonths || 0) + p2pAckCount;
   }, [overview, user.role]);
 
   const qardHasanCount = useMemo(() => {
@@ -178,6 +182,8 @@ export function MyAmanahView({
         [
           'pending_shura_review',
           'shura_declined',
+          'pending_accounts_decision',
+          'deferred_next_month',
           'pending_guarantor',
           'pending_manager_review',
           'pending_vote',
@@ -640,6 +646,8 @@ export function MyAmanahView({
             user={user}
             loading={contributionsLoading}
             initialBillingMonth={initialBillingMonth}
+            isAccountsMember={Boolean(overview?.personal.isAccountsMember)}
+            hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
             onViewMemberProfile={onViewMemberProfile}
             onRefresh={onRefresh}
           />
@@ -654,8 +662,11 @@ export function MyAmanahView({
             loading={loansLoading}
             isShuraMember={Boolean(overview?.personal.isShuraMember)}
             isAccountsMember={Boolean(overview?.personal.isAccountsMember)}
+            hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
             availableLiquidity={overview?.treasury.availableLiquidity || 0}
             totalPoolAmount={overview?.treasury.totalContributionsPool || 0}
+            fundSources={overview?.treasury.fundSources || null}
+            monthlyLiquidityPlan={overview?.treasury.monthlyLiquidityPlan || null}
             onOpenLoanModal={onOpenLoanModal}
             onResubmitLoan={onResubmitLoan}
             onViewMemberProfile={onViewMemberProfile}
