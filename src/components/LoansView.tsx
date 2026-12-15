@@ -7,6 +7,7 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  Clock,
   ExternalLink,
   FileImage,
   FileJson,
@@ -19,6 +20,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   UserCheck,
+  Wallet,
   X,
   XCircle,
 } from 'lucide-react';
@@ -1077,249 +1079,329 @@ export function LoansView({
       {!isAdmin && (
         <section
           aria-label={t('borrowingSummaryAria')}
-          className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200"
+          className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4"
         >
           {!eligibility && loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Skeleton height={76} />
-              <Skeleton height={76} />
-            </div>
+            <>
+              <div className="amanah-card-emerald border rounded-2xl p-4 sm:p-5 space-y-3">
+                <Skeleton width="45%" height={14} />
+                <Skeleton width="35%" height={28} />
+                <Skeleton height={10} borderRadius={999} />
+                <Skeleton width="70%" height={12} />
+              </div>
+              <div className="amanah-card-teal border rounded-2xl p-4 sm:p-5 space-y-3">
+                <Skeleton width="45%" height={14} />
+                <Skeleton width="55%" height={28} />
+                <Skeleton height={10} borderRadius={999} />
+                <Skeleton width="75%" height={12} />
+              </div>
+            </>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:divide-x md:divide-slate-100 dark:md:divide-slate-800">
-              <div className="space-y-2.5 md:pr-4">
-                <div className="flex items-baseline justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      {t('borrowingLimitHeading')}
-                    </div>
-                    <div className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                      {formatMoney(effectiveMaxLoanAmount, ccy)}
+            <>
+              {/* Card 1: Borrowing Limit */}
+              <div className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_12px_30px_-14px_rgba(0,0,0,0.48)] transition-all duration-200">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-9 h-9 rounded-xl bg-emerald-100/85 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center justify-center shrink-0">
+                      <Wallet
+                        className="w-4 h-4 text-emerald-600 dark:text-[#00ED64]"
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        {t('borrowingLimitHeading')}
+                      </div>
+                      <div className="text-2xl sm:text-[26px] font-bold font-mono tabular-nums text-slate-900 dark:text-white leading-tight mt-0.5">
+                        {formatMoney(effectiveMaxLoanAmount, ccy)}
+                      </div>
                     </div>
                   </div>
-                  <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0 pt-0.5">
                     {t('capCeilingShort', { cap: formatMoney(hardLoanCap, ccy) })}
                   </span>
                 </div>
 
-                <div
-                  role="progressbar"
-                  aria-label={t('borrowingLimitHeading')}
-                  aria-valuenow={effectiveMaxLoanAmount}
-                  aria-valuemin={0}
-                  aria-valuemax={hardLoanCap}
-                  className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
-                >
-                  <motion.div
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: 1 }}
-                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className={`h-full rounded-full ${
-                      effectiveMaxLoanAmount < 100
-                        ? 'bg-rose-600'
-                        : borrowingLimitPct < 50
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-600'
-                    }`}
-                    style={{ width: `${borrowingLimitPct}%`, originX: 0 }}
-                  />
-                </div>
+                <div className="space-y-2">
+                  <div
+                    role="progressbar"
+                    aria-label={t('borrowingLimitHeading')}
+                    aria-valuenow={effectiveMaxLoanAmount}
+                    aria-valuemin={0}
+                    aria-valuemax={hardLoanCap}
+                    className="h-2.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden"
+                  >
+                    <motion.div
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                      className={`h-full rounded-full ${
+                        effectiveMaxLoanAmount < 100
+                          ? 'bg-rose-600'
+                          : borrowingLimitPct < 50
+                            ? 'bg-amber-500'
+                            : 'bg-emerald-600'
+                      }`}
+                      style={{ width: `${borrowingLimitPct}%`, originX: 0 }}
+                    />
+                  </div>
 
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="truncate">
-                    {t('savingsCapRuleDetail', {
-                      pct: savingsCapPct,
-                      savings: formatMoney(memberTotalSavings, ccy),
-                    })}
-                  </span>
-                  <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
-                    {t('maxMonthsShort', {
-                      months: eligibility?.effectiveMaxInstallmentMonths ?? config?.maxInstallmentMonths ?? 10,
-                    })}
-                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+                    <span className="leading-snug">
+                      {t('savingsCapRuleDetail', {
+                        pct: savingsCapPct,
+                        savings: formatMoney(memberTotalSavings, ccy),
+                      })}
+                    </span>
+                    <span className="font-mono font-medium tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
+                      {t('maxMonthsShort', {
+                        months:
+                          eligibility?.effectiveMaxInstallmentMonths ??
+                          config?.maxInstallmentMonths ??
+                          10,
+                      })}
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-2.5 md:pl-6 pt-4 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800">
+              {/* Card 2: Application & Loan Status */}
+              <div
+                className={`${
+                  myActiveOrPendingLoan || hasSyncedEligibilityActive
+                    ? myActiveOrPendingLoan?.status === 'active'
+                      ? 'amanah-card-emerald'
+                      : 'amanah-card-amber'
+                    : 'amanah-card-teal'
+                } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_12px_30px_-14px_rgba(0,0,0,0.48)] transition-all duration-200`}
+              >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      {t('appAndLoanStatus')}
-                    </div>
-                    <div className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
-                      {myActiveOrPendingLoan
-                        ? `${myActiveOrPendingLoan.id} · ${formatMoney(myActiveOrPendingLoan.amount, ccy)}`
-                        : hasSyncedEligibilityActive && eligibility?.activeLoanId
-                          ? t('activeRequestLabel', { id: eligibility.activeLoanId })
-                          : t('noActiveRequest')}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                        myActiveOrPendingLoan || hasSyncedEligibilityActive
+                          ? myActiveOrPendingLoan?.status === 'active'
+                            ? 'bg-emerald-100/85 dark:bg-emerald-500/15 border-emerald-200/80 dark:border-emerald-500/30 text-emerald-600 dark:text-[#00ED64]'
+                            : 'bg-amber-100/85 dark:bg-amber-500/15 border-amber-200/80 dark:border-amber-500/30 text-amber-600 dark:text-amber-400'
+                          : 'bg-teal-100/85 dark:bg-teal-500/15 border-teal-200/80 dark:border-teal-500/30 text-teal-600 dark:text-teal-400'
+                      }`}
+                    >
+                      {myActiveOrPendingLoan || hasSyncedEligibilityActive ? (
+                        myActiveOrPendingLoan?.status === 'active' ? (
+                          <Landmark className="w-4 h-4" aria-hidden="true" />
+                        ) : (
+                          <Clock className="w-4 h-4" aria-hidden="true" />
+                        )
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-teal-700 dark:text-teal-400">
+                        {t('appAndLoanStatus')}
+                      </div>
+                      <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white leading-tight mt-0.5 truncate">
+                        {myActiveOrPendingLoan
+                          ? `${myActiveOrPendingLoan.id} · ${formatMoney(myActiveOrPendingLoan.amount, ccy)}`
+                          : hasSyncedEligibilityActive && eligibility?.activeLoanId
+                            ? t('activeRequestLabel', { id: eligibility.activeLoanId })
+                            : t('noActiveRequest')}
+                      </div>
                     </div>
                   </div>
-                  {myActiveOrPendingLoan ? (
-                    <StatusText status={myActiveOrPendingLoan.status} />
-                  ) : hasSyncedEligibilityActive ? (
-                    <StatusText status="pending_manager_review" />
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>{t('clearStanding')}</span>
-                    </span>
-                  )}
+
+                  <div className="shrink-0 pt-0.5">
+                    {myActiveOrPendingLoan ? (
+                      <StatusText status={myActiveOrPendingLoan.status} />
+                    ) : hasSyncedEligibilityActive ? (
+                      <StatusText status="pending_manager_review" />
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{t('clearStanding')}</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div
-                  role="progressbar"
-                  aria-label={t('appAndLoanStatus')}
-                  aria-valuenow={loanProgressPct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
-                >
-                  <motion.div
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: 1 }}
-                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className={`h-full rounded-full ${loanBarColorClass}`}
-                    style={{ width: `${loanProgressPct}%`, originX: 0 }}
-                  />
-                </div>
+                <div className="space-y-2">
+                  <div
+                    role="progressbar"
+                    aria-label={t('appAndLoanStatus')}
+                    aria-valuenow={loanProgressPct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="h-2.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden"
+                  >
+                    <motion.div
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                      className={`h-full rounded-full ${loanBarColorClass}`}
+                      style={{ width: `${loanProgressPct}%`, originX: 0 }}
+                    />
+                  </div>
 
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="truncate">{loanProgressCaption}</span>
-                  {(myActiveOrPendingLoan || hasSyncedEligibilityActive) && (
-                    <span className="font-mono tabular-nums shrink-0 text-teal-700 dark:text-teal-400">
-                      {loanProgressPct}%
-                    </span>
-                  )}
-                </div>
+                  <div className="flex items-start justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+                    <span className="leading-relaxed">{loanProgressCaption}</span>
+                    {(myActiveOrPendingLoan || hasSyncedEligibilityActive) && (
+                      <span className="font-mono font-semibold tabular-nums shrink-0 text-teal-700 dark:text-teal-400">
+                        {loanProgressPct}%
+                      </span>
+                    )}
+                  </div>
 
-                {myActiveOrPendingLoan &&
-                  (myActiveOrPendingLoan.status === 'pending_manager_review' ||
-                    myActiveOrPendingLoan.status === 'pending_shura_review' ||
-                    myActiveOrPendingLoan.status === 'shura_declined' ||
-                    myActiveOrPendingLoan.status === 'pending_guarantor') && (
-                    <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {t('withdrawHint')}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const loanId = myActiveOrPendingLoan.id;
-                          setModal({
-                            mode: 'confirm',
-                            tone: 'amber',
-                            title: t('withdrawTitle'),
-                            description: t('withdrawDesc', { id: loanId }),
-                            details: [
-                              { label: t('detailApplication'), value: loanId },
-                              {
-                                label: t('detailAmount'),
-                                value: formatMoney(myActiveOrPendingLoan.amount, ccy),
+                  {myActiveOrPendingLoan &&
+                    (myActiveOrPendingLoan.status === 'pending_manager_review' ||
+                      myActiveOrPendingLoan.status === 'pending_shura_review' ||
+                      myActiveOrPendingLoan.status === 'shura_declined' ||
+                      myActiveOrPendingLoan.status === 'pending_guarantor') && (
+                      <div className="pt-2.5 border-t border-slate-200/75 dark:border-[#123342]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                          {t('withdrawHint')}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const loanId = myActiveOrPendingLoan.id;
+                            setModal({
+                              mode: 'confirm',
+                              tone: 'amber',
+                              title: t('withdrawTitle'),
+                              description: t('withdrawDesc', { id: loanId }),
+                              details: [
+                                { label: t('detailApplication'), value: loanId },
+                                {
+                                  label: t('detailAmount'),
+                                  value: formatMoney(myActiveOrPendingLoan.amount, ccy),
+                                },
+                                {
+                                  label: t('detailStatus'),
+                                  value: myActiveOrPendingLoan.status.replace(/_/g, ' '),
+                                },
+                              ],
+                              confirmLabel: t('confirmWithdrawBtn'),
+                              run: async () => {
+                                await api.withdrawLoan(loanId);
+                                if (optimisticLoan?.id === loanId) {
+                                  setOptimisticLoan(null);
+                                }
+                                setModal(null);
+                                await onRefresh();
+                                toast.success(
+                                  t('withdrawnTitle'),
+                                  t('withdrawnDesc', { id: loanId })
+                                );
                               },
-                              {
-                                label: t('detailStatus'),
-                                value: myActiveOrPendingLoan.status.replace(/_/g, ' '),
-                              },
-                            ],
-                            confirmLabel: t('confirmWithdrawBtn'),
-                            run: async () => {
-                              await api.withdrawLoan(loanId);
-                              if (optimisticLoan?.id === loanId) {
-                                setOptimisticLoan(null);
-                              }
-                              setModal(null);
-                              await onRefresh();
-                              toast.success(
-                                t('withdrawnTitle'),
-                                t('withdrawnDesc', { id: loanId })
-                              );
-                            },
-                          });
-                        }}
-                        className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-medium hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                      >
-                        {t('withdrawBtn')}
-                      </button>
-                    </div>
-                  )}
+                            });
+                          }}
+                          className="w-full sm:w-auto min-h-[44px] sm:min-h-[34px] px-3.5 py-2 sm:py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-medium hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                        >
+                          {t('withdrawBtn')}
+                        </button>
+                      </div>
+                    )}
+                </div>
               </div>
-            </div>
+            </>
           )}
         </section>
       )}
 
       {!isAdmin && (
-        <section className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)]">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
-            <div>
+        <section className="space-y-3 sm:space-y-4">
+          {/* Eligibility Header Action Card */}
+          <div className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#123342]/90 ring-1 ring-inset ring-white/80 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_12px_30px_-14px_rgba(0,0,0,0.48)]">
+            <div className="space-y-1 min-w-0">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('eligibilityHeading')}
               </h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               {eligibility && (
-                <div className="flex items-center gap-2 text-xs font-semibold">
+                <div className="text-xs font-semibold">
                   {eligibility.eligible ? (
                     <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>{t('eligibleToRequest')}</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 text-red-700 dark:text-red-400">
-                      <XCircle className="w-4 h-4" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
+                      <XCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>{t('currentlyNotEligible')}</span>
                     </span>
                   )}
                 </div>
               )}
-              {onOpenLoanModal && (
-                <button
-                  type="button"
-                  onClick={onOpenLoanModal}
-                  className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t('openRequestModal')}</span>
-                </button>
-              )}
             </div>
+
+            {onOpenLoanModal && (
+              <button
+                type="button"
+                onClick={onOpenLoanModal}
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{t('openRequestModal')}</span>
+              </button>
+            )}
           </div>
 
+          {/* 4 Single-Elevation Eligibility Check Cards */}
           {eligibility ? (
-            <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
-              <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-[#021E2A]/65">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500 dark:text-slate-400">{t('check1Title')}</span>
-                  <span
-                    className={
-                      eligibility.noActiveLoan
-                        ? 'font-medium text-emerald-700 dark:text-emerald-400'
-                        : 'font-medium text-red-700 dark:text-red-400'
-                    }
-                  >
-                    {eligibility.noActiveLoan ? t('passed') : t('blocked')}
-                  </span>
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
+              <div
+                className={`${
+                  eligibility.noActiveLoan ? 'amanah-card-emerald' : 'amanah-card-rose'
+                } border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 transition-all duration-200`}
+              >
+                <div className="text-xs font-medium text-slate-600 dark:text-slate-300 leading-snug">
+                  {t('check1Title')}
                 </div>
-                <div className="mt-1.5 text-xs text-slate-700 dark:text-slate-300">
+                <div
+                  className={`inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap ${
+                    eligibility.noActiveLoan
+                      ? 'text-emerald-700 dark:text-[#00ED64]'
+                      : 'text-rose-700 dark:text-rose-400'
+                  }`}
+                >
+                  {eligibility.noActiveLoan ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{eligibility.noActiveLoan ? t('passed') : t('blocked')}</span>
+                </div>
+                <div className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
                   {eligibility.noActiveLoan
                     ? t('noActiveOnAccount')
                     : t('activePendingId', { id: eligibility.activeLoanId || '' })}
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-[#021E2A]/65">
-                <div className="flex items-center justify-between gap-1 text-xs">
-                  <span className="text-slate-500 dark:text-slate-400">{t('check2SavingsTitle')}</span>
-                  <span
-                    className={
-                      effectiveMaxLoanAmount >= 100
-                        ? 'font-medium text-emerald-700 dark:text-emerald-400'
-                        : 'font-medium text-red-700 dark:text-red-400'
-                    }
-                  >
+              <div
+                className={`${
+                  effectiveMaxLoanAmount >= 100 ? 'amanah-card-emerald' : 'amanah-card-rose'
+                } border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 transition-all duration-200`}
+              >
+                <div className="text-xs font-medium text-slate-600 dark:text-slate-300 leading-snug">
+                  {t('check2SavingsTitle')}
+                </div>
+                <div
+                  className={`inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap ${
+                    effectiveMaxLoanAmount >= 100
+                      ? 'text-emerald-700 dark:text-[#00ED64]'
+                      : 'text-rose-700 dark:text-rose-400'
+                  }`}
+                >
+                  {effectiveMaxLoanAmount >= 100 ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
                     {effectiveMaxLoanAmount >= 100 ? t('available') : t('belowMinimum')}
                   </span>
                 </div>
-                <div className="mt-1.5 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 leading-snug">
                   {t('savingsCapLimitValue', {
                     amount: formatMoney(effectiveMaxLoanAmount, ccy),
                     pct: savingsCapPct,
@@ -1327,38 +1409,58 @@ export function LoansView({
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-[#021E2A]/65">
-                <div className="flex items-center justify-between gap-1 text-xs">
-                  <span className="text-slate-500 dark:text-slate-400">{t('check3Title')}</span>
-                  <span
-                    className={
-                      eligibility.beforeMaturityDate
-                        ? 'font-medium text-emerald-700 dark:text-emerald-400'
-                        : 'font-medium text-amber-700 dark:text-amber-400'
-                    }
-                  >
+              <div
+                className={`${
+                  eligibility.beforeMaturityDate ? 'amanah-card-emerald' : 'amanah-card-amber'
+                } border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 transition-all duration-200`}
+              >
+                <div className="text-xs font-medium text-slate-600 dark:text-slate-300 leading-snug">
+                  {t('check3Title')}
+                </div>
+                <div
+                  className={`inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap ${
+                    eligibility.beforeMaturityDate
+                      ? 'text-emerald-700 dark:text-[#00ED64]'
+                      : 'text-amber-700 dark:text-amber-400'
+                  }`}
+                >
+                  {eligibility.beforeMaturityDate ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <CalendarClock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
                     {eligibility.beforeMaturityDate ? t('qardActiveWindow') : t('postMaturity')}
                   </span>
                 </div>
-                <div className="mt-1.5 text-xs font-mono text-slate-700 dark:text-slate-300">
+                <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 leading-snug">
                   {t('maturityPrefix', { date: formatShortDate(config?.maturityDate) })}
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-[#021E2A]/65">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500 dark:text-slate-400">{t('check4Title')}</span>
-                  <span
-                    className={
-                      eligibility.noOverdueInstallments
-                        ? 'font-medium text-emerald-700 dark:text-emerald-400'
-                        : 'font-medium text-red-700 dark:text-red-400'
-                    }
-                  >
-                    {eligibility.noOverdueInstallments ? t('clear') : t('overdue')}
-                  </span>
+              <div
+                className={`${
+                  eligibility.noOverdueInstallments ? 'amanah-card-emerald' : 'amanah-card-rose'
+                } border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 transition-all duration-200`}
+              >
+                <div className="text-xs font-medium text-slate-600 dark:text-slate-300 leading-snug">
+                  {t('check4Title')}
                 </div>
-                <div className="mt-1.5 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                <div
+                  className={`inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap ${
+                    eligibility.noOverdueInstallments
+                      ? 'text-emerald-700 dark:text-[#00ED64]'
+                      : 'text-rose-700 dark:text-rose-400'
+                  }`}
+                >
+                  {eligibility.noOverdueInstallments ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{eligibility.noOverdueInstallments ? t('clear') : t('overdue')}</span>
+                </div>
+                <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 leading-snug">
                   {eligibility.noOverdueInstallments
                     ? t('zeroOverdue')
                     : t('overdueCountLabel', { count: eligibility.overdueCount || 1 })}
@@ -1366,8 +1468,17 @@ export function LoansView({
               </div>
             </div>
           ) : (
-            <div className="mt-4">
-              <Skeleton height={68} />
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className="bg-white/95 dark:bg-[#021923]/94 border border-slate-200/85 dark:border-[#123342]/90 rounded-2xl p-3.5 sm:p-4 space-y-2"
+                >
+                  <Skeleton width="65%" height={12} />
+                  <Skeleton width="45%" height={18} />
+                  <Skeleton width="80%" height={12} />
+                </div>
+              ))}
             </div>
           )}
         </section>
@@ -1396,7 +1507,7 @@ export function LoansView({
                       key={tab.id}
                       type="button"
                       onClick={() => setScope(tab.id)}
-                      className={`relative px-3 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`relative min-h-[36px] sm:min-h-0 px-3 py-1.5 sm:py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                         active
                           ? 'text-slate-900 dark:text-white'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -1419,7 +1530,7 @@ export function LoansView({
                 <button
                   type="button"
                   onClick={onOpenLoanModal}
-                  className="px-4 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="hidden sm:inline-flex px-4 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t('openRequestModal')}</span>
@@ -1465,10 +1576,10 @@ export function LoansView({
                     <div
                       key={loan.id}
                       onClick={() => setSelectedLoanId(loan.id)}
-                      className={`rounded-xl border p-3.5 space-y-2.5 cursor-pointer transition-all ${
+                      className={`rounded-2xl border p-3.5 sm:p-4 space-y-2.5 cursor-pointer transition-all ${
                         isSelected
                           ? 'border-emerald-400 dark:border-emerald-500/60 bg-emerald-50/70 dark:bg-emerald-950/35 shadow-xs'
-                          : 'border-slate-200/90 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021E2A]/75'
+                          : 'border-slate-200/85 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021923]/94 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_26px_-14px_rgba(0,0,0,0.45)]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">

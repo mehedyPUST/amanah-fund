@@ -10,6 +10,8 @@ import {
   Clock,
   CreditCard,
   History,
+  Target,
+  TrendingUp,
 } from 'lucide-react';
 import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
@@ -199,200 +201,227 @@ export function ContributionGoalTracker({
 
   if (loading) {
     return (
-      <section className="amanah-card-teal border rounded-2xl p-5 sm:p-6 space-y-5">
-        <Skeleton height={56} borderRadius={12} />
-        <Skeleton height={14} />
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} height={64} />
+      <div className="space-y-4 sm:space-y-5">
+        <div className="amanah-card-teal border rounded-2xl p-4 sm:p-5 space-y-3">
+          <Skeleton height={44} borderRadius={12} />
+          <Skeleton height={36} borderRadius={12} />
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="bg-white/95 dark:bg-[#021923]/94 border border-slate-200/85 dark:border-[#123342]/90 rounded-2xl p-4 space-y-2"
+            >
+              <Skeleton width="55%" height={12} />
+              <Skeleton width="70%" height={26} />
+              <Skeleton width="80%" height={12} />
+            </div>
           ))}
         </div>
-      </section>
+        <div className="bg-white/95 dark:bg-[#021923]/94 border border-slate-200/85 dark:border-[#123342]/90 rounded-2xl p-4 sm:p-5 space-y-3">
+          <Skeleton height={16} width="45%" />
+          <Skeleton height={14} borderRadius={999} />
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 pt-2">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} height={72} borderRadius={12} />
+            ))}
+          </div>
+        </div>
+      </div>
     );
   }
 
+  const statusCardHue =
+    currentMonthSummary.state === 'paid'
+      ? 'amanah-card-emerald'
+      : currentMonthSummary.state === 'pending'
+        ? 'amanah-card-amber'
+        : currentMonthSummary.state === 'rejected'
+          ? 'amanah-card-rose'
+          : 'amanah-card-teal';
+
+  const statusIconTone =
+    currentMonthSummary.state === 'paid'
+      ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-500/30'
+      : currentMonthSummary.state === 'pending'
+        ? 'bg-amber-600/15 text-amber-700 dark:text-amber-400 border-amber-200/80 dark:border-amber-500/30'
+        : currentMonthSummary.state === 'rejected'
+          ? 'bg-rose-600/15 text-rose-700 dark:text-rose-400 border-rose-200/80 dark:border-rose-500/30'
+          : 'bg-teal-600/15 text-teal-700 dark:text-teal-400 border-teal-200/80 dark:border-teal-500/30';
+
+  const remainingPct = Math.max(0, 100 - trackerData.approvedPct - trackerData.pendingPct);
+
   return (
-    <motion.section
+    <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.24 }}
       aria-label={t('eyebrow')}
-      className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-5 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200"
+      className="space-y-4 sm:space-y-5"
     >
-
-      {/* Current Month Contribution Status Banner */}
-      <div
-        className={`rounded-xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
-          currentMonthSummary.state === 'paid'
-            ? 'bg-emerald-50/75 dark:bg-emerald-950/30'
-            : currentMonthSummary.state === 'pending'
-              ? 'bg-amber-50/75 dark:bg-amber-950/30'
-              : currentMonthSummary.state === 'rejected'
-                ? 'bg-red-50/75 dark:bg-red-950/30'
-                : currentMonthSummary.state === 'upcoming'
-                  ? 'bg-teal-50/65 dark:bg-teal-950/25'
-                  : 'bg-slate-50/85 dark:bg-slate-950/55'
-        }`}
+      {/* Card 1: Current Month Action & Status Hero Card */}
+      <section
+        className={`${statusCardHue} backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_12px_30px_-14px_rgba(0,0,0,0.48)] transition-all duration-200`}
       >
-        <div className="flex items-start gap-3 min-w-0">
-          <div
-            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-              currentMonthSummary.state === 'paid'
-                ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400'
-                : currentMonthSummary.state === 'pending'
-                  ? 'bg-amber-600/15 text-amber-700 dark:text-amber-400'
-                  : currentMonthSummary.state === 'rejected'
-                    ? 'bg-red-600/15 text-red-700 dark:text-red-400'
-                    : currentMonthSummary.state === 'upcoming'
-                      ? 'bg-teal-600/15 text-teal-700 dark:text-teal-400'
-                      : 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-            }`}
-          >
-            {currentMonthSummary.state === 'paid' ? (
-              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-            ) : currentMonthSummary.state === 'pending' ? (
-              <Clock className="w-4 h-4" aria-hidden="true" />
-            ) : currentMonthSummary.state === 'rejected' ? (
-              <AlertCircle className="w-4 h-4" aria-hidden="true" />
-            ) : currentMonthSummary.state === 'upcoming' ? (
-              <Calendar className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <CreditCard className="w-4 h-4" aria-hidden="true" />
-            )}
-          </div>
-
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-semibold text-slate-900 dark:text-white">
-                {t('currentMonthStatus', { month: currentMonthSummary.monthLabel })}
-              </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                ·
-              </span>
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <div
+              className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${statusIconTone}`}
+            >
               {currentMonthSummary.state === 'paid' ? (
-                <StatusText status="approved" />
+                <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
               ) : currentMonthSummary.state === 'pending' ? (
-                <StatusText status="pending" />
+                <Clock className="w-5 h-5" aria-hidden="true" />
               ) : currentMonthSummary.state === 'rejected' ? (
-                <StatusText status="rejected" />
+                <AlertCircle className="w-5 h-5" aria-hidden="true" />
               ) : currentMonthSummary.state === 'upcoming' ? (
-                <span className="font-semibold text-teal-700 dark:text-teal-400">
-                  {t('upcomingCycleBadge')}
-                </span>
+                <Calendar className="w-5 h-5" aria-hidden="true" />
               ) : (
-                <span className="font-semibold text-amber-700 dark:text-amber-400">
-                  {t('contributionDue')}
-                </span>
+                <CreditCard className="w-5 h-5" aria-hidden="true" />
               )}
             </div>
 
-            <p className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
-              {currentMonthSummary.state === 'paid' &&
-                t('verifiedStatusDesc', {
-                  paid: formatMoney(currentMonthSummary.approvedAmount, ccy),
-                  target: formatMoney(currentMonthTarget, ccy),
-                })}
-              {currentMonthSummary.state === 'pending' &&
-                t('pendingStatusDesc', {
-                  amount: formatMoney(currentMonthSummary.pendingAmount, ccy),
-                  provider: currentMonthSummary.latestEntry?.providerName || '',
-                  ref: currentMonthSummary.latestEntry?.maskedReference || '',
-                })}
-              {currentMonthSummary.state === 'rejected' &&
-                t('rejectedStatusDesc', {
-                  month: currentMonthSummary.monthLabel,
-                  note: currentMonthSummary.latestEntry?.reviewNote
-                    ? ` (${currentMonthSummary.latestEntry.reviewNote})`
-                    : '',
-                })}
-              {currentMonthSummary.state === 'due' &&
-                t('dueStatusDesc', {
-                  amount: formatMoney(currentMonthSummary.remainingAmount, ccy),
-                  month: currentMonthSummary.monthLabel,
-                })}
-              {currentMonthSummary.state === 'upcoming' &&
-                t('upcomingStatusDesc', {
-                  month: currentMonthSummary.monthLabel,
-                  startMonth: formatBillingMonth(memberEffectiveStartYm),
-                })}
-            </p>
-          </div>
-        </div>
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                <span className="font-semibold text-slate-900 dark:text-white">
+                  {t('currentMonthStatus', { month: currentMonthSummary.monthLabel })}
+                </span>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                  ·
+                </span>
+                {currentMonthSummary.state === 'paid' ? (
+                  <StatusText status="approved" />
+                ) : currentMonthSummary.state === 'pending' ? (
+                  <StatusText status="pending" />
+                ) : currentMonthSummary.state === 'rejected' ? (
+                  <StatusText status="rejected" />
+                ) : currentMonthSummary.state === 'upcoming' ? (
+                  <span className="font-semibold text-teal-700 dark:text-teal-400">
+                    {t('upcomingCycleBadge')}
+                  </span>
+                ) : (
+                  <span className="font-semibold text-amber-700 dark:text-amber-400">
+                    {t('contributionDue')}
+                  </span>
+                )}
+              </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <div className="text-right font-mono tabular-nums">
-            <div className="text-xs text-slate-500 dark:text-slate-400">{t('monthlyTargetLabel')}</div>
-            <div className="text-sm font-bold text-slate-900 dark:text-white">
-              {formatMoney(currentMonthTarget, ccy)}
+              <p className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                {currentMonthSummary.state === 'paid' &&
+                  t('verifiedStatusDesc', {
+                    paid: formatMoney(currentMonthSummary.approvedAmount, ccy),
+                    target: formatMoney(currentMonthTarget, ccy),
+                  })}
+                {currentMonthSummary.state === 'pending' &&
+                  t('pendingStatusDesc', {
+                    amount: formatMoney(currentMonthSummary.pendingAmount, ccy),
+                    provider: currentMonthSummary.latestEntry?.providerName || '',
+                    ref: currentMonthSummary.latestEntry?.maskedReference || '',
+                  })}
+                {currentMonthSummary.state === 'rejected' &&
+                  t('rejectedStatusDesc', {
+                    month: currentMonthSummary.monthLabel,
+                    note: currentMonthSummary.latestEntry?.reviewNote
+                      ? ` (${currentMonthSummary.latestEntry.reviewNote})`
+                      : '',
+                  })}
+                {currentMonthSummary.state === 'due' &&
+                  t('dueStatusDesc', {
+                    amount: formatMoney(currentMonthSummary.remainingAmount, ccy),
+                    month: currentMonthSummary.monthLabel,
+                  })}
+                {currentMonthSummary.state === 'upcoming' &&
+                  t('upcomingStatusDesc', {
+                    month: currentMonthSummary.monthLabel,
+                    startMonth: formatBillingMonth(memberEffectiveStartYm),
+                  })}
+              </p>
             </div>
           </div>
 
-          {onSubmitContribution && currentMonthSummary.state !== 'paid' && (
-            <button
-              type="button"
-              onClick={() =>
-                onSubmitContribution(
-                  currentMonthSummary.state === 'upcoming'
-                    ? memberEffectiveStartYm
-                    : nowBillingMonth
-                )
-              }
-              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <span>
-                {currentMonthSummary.state === 'rejected'
-                  ? t('resubmitMonth', { month: monthLabels[currentMonthIndex] })
-                  : currentMonthSummary.state === 'upcoming'
-                    ? t('prepayStartMonth', {
-                        month: formatBillingMonth(memberEffectiveStartYm),
-                      })
-                    : t('payMonthNow', { month: monthLabels[currentMonthIndex] })}
-              </span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
+          <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200/75 dark:border-[#123342]/80 lg:pt-0 lg:border-t-0 lg:justify-end lg:gap-4 shrink-0">
+            <div className="text-left lg:text-right font-mono tabular-nums">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {t('monthlyTargetLabel')}
+              </div>
+              <div className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                {formatMoney(currentMonthTarget, ccy)}
+              </div>
+            </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <span>
-          {rateReviewStatus.isDue
-            ? t('rateReviewBannerDue', {
-                months: rateReviewStatus.intervalMonths,
-                cycle: formatBillingMonth(rateReviewStatus.activeCycleMonth),
-              })
-            : t('rateReviewBannerNext', {
-                months: rateReviewStatus.intervalMonths,
-                nextMonth: formatBillingMonth(rateReviewStatus.nextReviewMonth),
-              })}
-        </span>
-        {rateReviewStatus.lastReview && (
-          <span className="font-mono tabular-nums">
-            {rateReviewStatus.lastReview.decision === 'changed'
-              ? t('rateReviewBannerLastChanged', {
-                  cycle: formatBillingMonth(rateReviewStatus.lastReview.cycleMonth),
-                  from: formatMoney(rateReviewStatus.lastReview.previousAmount, ccy),
-                  to: formatMoney(rateReviewStatus.lastReview.newAmount, ccy),
-                  effective: formatBillingMonth(rateReviewStatus.lastReview.effectiveFromMonth),
+            {onSubmitContribution && currentMonthSummary.state !== 'paid' && (
+              <button
+                type="button"
+                onClick={() =>
+                  onSubmitContribution(
+                    currentMonthSummary.state === 'upcoming'
+                      ? memberEffectiveStartYm
+                      : nowBillingMonth
+                  )
+                }
+                className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>
+                  {currentMonthSummary.state === 'rejected'
+                    ? t('resubmitMonth', { month: monthLabels[currentMonthIndex] })
+                    : currentMonthSummary.state === 'upcoming'
+                      ? t('prepayStartMonth', {
+                          month: formatBillingMonth(memberEffectiveStartYm),
+                        })
+                      : t('payMonthNow', { month: monthLabels[currentMonthIndex] })}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="pt-2.5 border-t border-slate-200/65 dark:border-[#123342]/75 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          <span>
+            {rateReviewStatus.isDue
+              ? t('rateReviewBannerDue', {
+                  months: rateReviewStatus.intervalMonths,
+                  cycle: formatBillingMonth(rateReviewStatus.activeCycleMonth),
                 })
-              : t('rateReviewBannerLastKept', {
-                  cycle: formatBillingMonth(rateReviewStatus.lastReview.cycleMonth),
-                  amount: formatMoney(rateReviewStatus.lastReview.previousAmount, ccy),
+              : t('rateReviewBannerNext', {
+                  months: rateReviewStatus.intervalMonths,
+                  nextMonth: formatBillingMonth(rateReviewStatus.nextReviewMonth),
                 })}
           </span>
-        )}
-      </div>
+          {rateReviewStatus.lastReview && (
+            <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
+              {rateReviewStatus.lastReview.decision === 'changed'
+                ? t('rateReviewBannerLastChanged', {
+                    cycle: formatBillingMonth(rateReviewStatus.lastReview.cycleMonth),
+                    from: formatMoney(rateReviewStatus.lastReview.previousAmount, ccy),
+                    to: formatMoney(rateReviewStatus.lastReview.newAmount, ccy),
+                    effective: formatBillingMonth(rateReviewStatus.lastReview.effectiveFromMonth),
+                  })
+                : t('rateReviewBannerLastKept', {
+                    cycle: formatBillingMonth(rateReviewStatus.lastReview.cycleMonth),
+                    amount: formatMoney(rateReviewStatus.lastReview.previousAmount, ccy),
+                  })}
+            </span>
+          )}
+        </div>
+      </section>
 
-      {/* 4-Column Annual Goal Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-        <div>
-          <div className="text-[13px] text-slate-500 dark:text-slate-400">
-            {t('verifiedSavedYear', { year: selectedYear })}
+      {/* Card Group 2: 4-Card Annual Goal Metrics */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
+            <span className="truncate">{t('verifiedSavedYear', { year: selectedYear })}</span>
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-emerald-100/85 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center justify-center shrink-0">
+              <CheckCircle2
+                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-[#00ED64]"
+                aria-hidden="true"
+              />
+            </span>
           </div>
-          <div className="mt-1 text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+          <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-[#00ED64]">
             {formatMoney(trackerData.approvedTotal, ccy)}
           </div>
-          <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 leading-snug">
             {activeMonthsCount > 0
               ? t('targetsMetCount', {
                   count: trackerData.monthsMetCount,
@@ -404,38 +433,53 @@ export function ContributionGoalTracker({
           </div>
         </div>
 
-        <div>
-          <div className="text-[13px] text-slate-500 dark:text-slate-400">{t('yearlySavingsGoal')}</div>
-          <div className="mt-1 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+        <div className="amanah-card-sky border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-sky-700 dark:text-sky-400">
+            <span className="truncate">{t('yearlySavingsGoal')}</span>
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-sky-100/85 dark:bg-sky-500/15 border border-sky-200/80 dark:border-sky-500/30 flex items-center justify-center shrink-0">
+              <Target className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatMoney(yearlyGoal, ccy)}
           </div>
-          <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 leading-snug">
             {t('verifiedCompletePct', { pct: trackerData.approvedPct })}
           </div>
         </div>
 
-        <div>
-          <div className="text-[13px] text-slate-500 dark:text-slate-400">{t('pendingReview')}</div>
-          <div className="mt-1 text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
+        <div className="amanah-card-amber border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-amber-800 dark:text-amber-300">
+            <span className="truncate">{t('pendingReview')}</span>
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-amber-100/85 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-500/30 flex items-center justify-center shrink-0">
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
             {formatMoney(trackerData.pendingTotal, ccy)}
           </div>
-          <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 leading-snug">
             {trackerData.pendingTotal > 0
               ? t('awaitingManagerPct', { pct: trackerData.pendingPct })
               : t('noPendingSubmissions')}
           </div>
         </div>
 
-        <div>
-          <div className="text-[13px] text-slate-500 dark:text-slate-400">
-            {trackerData.surplusAmount > 0 ? t('goalExceededBy') : t('remainingToGoal')}
+        <div className="amanah-card-teal border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-teal-700 dark:text-teal-400">
+            <span className="truncate">
+              {trackerData.surplusAmount > 0 ? t('goalExceededBy') : t('remainingToGoal')}
+            </span>
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-teal-100/85 dark:bg-teal-500/15 border border-teal-200/80 dark:border-teal-500/30 flex items-center justify-center shrink-0">
+              <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+            </span>
           </div>
-          <div className="mt-1 text-lg font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
+          <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
             {trackerData.surplusAmount > 0
               ? `+${formatMoney(trackerData.surplusAmount, ccy)}`
               : formatMoney(trackerData.remainingToGoal, ccy)}
           </div>
-          <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 leading-snug">
             {trackerData.elapsedMonths > 0
               ? trackerData.paceDelta >= 0
                 ? t('aheadPace', {
@@ -449,12 +493,12 @@ export function ContributionGoalTracker({
               : t('upcomingSavingCycle')}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Primary Yearly Progress Bar with 12-Month Milestone Markers */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-slate-700 dark:text-slate-300">
+      {/* Card 3: Annual Progress Card */}
+      <section className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#123342]/90 ring-1 ring-inset ring-white/80 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-5 space-y-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_12px_30px_-14px_rgba(0,0,0,0.48)]">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs sm:text-[13px]">
+          <span className="font-semibold text-slate-900 dark:text-white">
             {t('annualProgressBar', {
               count: trackerData.monthsMetCount,
               total: activeMonthsCount,
@@ -493,7 +537,6 @@ export function ContributionGoalTracker({
             />
           )}
 
-          {/* 12-Month Equal Milestone Dividers */}
           <div className="pointer-events-none absolute inset-0 grid grid-cols-12">
             {Array.from({ length: 12 }, (_, idx) => (
               <div
@@ -508,44 +551,37 @@ export function ContributionGoalTracker({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600 shrink-0" aria-hidden="true" />
-              <span>{t('verifiedPct', { pct: trackerData.approvedPct })}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="w-2.5 h-2.5 rounded-xs bg-amber-500/80 dark:bg-amber-400/75 shrink-0"
-                aria-hidden="true"
-              />
-              <span>{t('pendingPct', { pct: trackerData.pendingPct })}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="w-2.5 h-2.5 rounded-xs bg-slate-200 dark:bg-slate-700 shrink-0"
-                aria-hidden="true"
-              />
-              <span>
-                {t('remainingPct', {
-                  pct: Math.max(0, 100 - trackerData.approvedPct - trackerData.pendingPct),
-                })}
-              </span>
-            </span>
-          </div>
-
-          <span className="font-mono tabular-nums">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600 shrink-0" aria-hidden="true" />
+            <span>{t('verifiedPct', { pct: trackerData.approvedPct })}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="w-2.5 h-2.5 rounded-xs bg-amber-500/85 dark:bg-amber-400/80 shrink-0"
+              aria-hidden="true"
+            />
+            <span>{t('pendingPct', { pct: trackerData.pendingPct })}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="w-2.5 h-2.5 rounded-xs bg-slate-200 dark:bg-slate-700 shrink-0"
+              aria-hidden="true"
+            />
+            <span>{t('remainingPct', { pct: remainingPct })}</span>
+          </span>
+          <span className="font-mono tabular-nums sm:ml-auto text-slate-500 dark:text-slate-400">
             {activeMonthsCount === 12
               ? t('twelveSegments')
               : t('activeMonthsSegments', { count: activeMonthsCount, year: selectedYear })}
           </span>
         </div>
-      </div>
+      </section>
 
-      {/* 12-Month Breakdown Progress Grid */}
-      <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+      {/* Card 4: 12-Month Breakdown Card */}
+      <section className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#123342]/90 ring-1 ring-inset ring-white/80 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_12px_30px_-14px_rgba(0,0,0,0.48)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+          <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
             {activeMonthsCount > 0
               ? t('monthlyBreakdown', { amount: formatMoney(monthlyPaceTarget, ccy) })
               : t('monthlyBreakdownUpcoming', {
@@ -559,7 +595,7 @@ export function ContributionGoalTracker({
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-x-4 gap-y-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3">
           {trackerData.monthlyBuckets.map((month) => {
             const approvedMonthPct =
               month.targetAmount <= 0
@@ -604,9 +640,9 @@ export function ContributionGoalTracker({
               <>
                 <div className="flex items-center justify-between gap-1.5 text-xs">
                   <span
-                    className={`font-medium ${
+                    className={`font-semibold ${
                       isCurrentMonth
-                        ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                        ? 'text-emerald-700 dark:text-emerald-400'
                         : isPreStartOrPreJoin
                           ? 'text-slate-400 dark:text-slate-500'
                           : 'text-slate-800 dark:text-slate-200'
@@ -615,7 +651,7 @@ export function ContributionGoalTracker({
                     {monthLabels[month.index] || month.label}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 text-xs font-medium ${
+                    className={`inline-flex items-center gap-1 text-[11px] font-medium ${
                       isVerifiedComplete
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : hasPending
@@ -638,7 +674,7 @@ export function ContributionGoalTracker({
                 </div>
 
                 <div
-                  className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex"
+                  className="w-full h-1.5 rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden flex"
                   aria-hidden="true"
                 >
                   <div
@@ -668,17 +704,21 @@ export function ContributionGoalTracker({
               </>
             );
 
+            const tileTone = isCurrentMonth
+              ? 'border-emerald-400/70 dark:border-emerald-500/45 bg-emerald-50/75 dark:bg-emerald-950/35'
+              : isVerifiedComplete
+                ? 'border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20'
+                : hasPending
+                  ? 'border-amber-200/80 dark:border-amber-900/50 bg-amber-50/45 dark:bg-amber-950/20'
+                  : 'border-slate-200/80 dark:border-[#123342] bg-slate-50/70 dark:bg-[#01141C]/65';
+
             if (onSubmitContribution && !isBeforeProjectStart) {
               return (
                 <button
                   key={month.billingMonth}
                   type="button"
                   onClick={() => onSubmitContribution(month.billingMonth)}
-                  className={`text-left py-2.5 px-3 rounded-xl transition-colors duration-200 space-y-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40 ${
-                    isCurrentMonth
-                      ? 'bg-emerald-50/85 dark:bg-emerald-950/40 ring-1 ring-inset ring-emerald-500/35'
-                      : 'bg-slate-50/80 dark:bg-slate-950/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25'
-                  }`}
+                  className={`text-left min-h-[76px] p-3 rounded-xl border transition-colors duration-200 flex flex-col justify-between gap-2 cursor-pointer hover:border-emerald-400/80 dark:hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40 ${tileTone}`}
                 >
                   {content}
                 </button>
@@ -688,25 +728,21 @@ export function ContributionGoalTracker({
             return (
               <div
                 key={month.billingMonth}
-                className={`py-2.5 px-3 rounded-xl space-y-1.5 ${
-                  isCurrentMonth
-                    ? 'bg-emerald-50/85 dark:bg-emerald-950/40 ring-1 ring-inset ring-emerald-500/35'
-                    : 'bg-slate-50/60 dark:bg-slate-950/35'
-                }`}
+                className={`min-h-[76px] p-3 rounded-xl border flex flex-col justify-between gap-2 ${tileTone}`}
               >
                 {content}
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* Member Personal Payment History */}
-      <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+      {/* Card 5: Member Personal Payment History Card */}
+      <section className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#123342]/90 ring-1 ring-inset ring-white/80 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_12px_30px_-14px_rgba(0,0,0,0.48)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <History className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
-            <h4 className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+            <h4 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
               {t('yourPaymentHistory', { count: personalPaymentHistory.length })}
             </h4>
           </div>
@@ -716,65 +752,135 @@ export function ContributionGoalTracker({
         </div>
 
         {personalPaymentHistory.length === 0 ? (
-          <div className="p-4 rounded-xl bg-slate-50/70 dark:bg-slate-950/45 text-[13px] text-slate-500 dark:text-slate-400 text-center">
-            {t('noHistoryYet')}
+          <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-[#163948] bg-slate-50/70 dark:bg-[#01141C]/55 text-[13px] text-slate-500 dark:text-slate-400 text-center space-y-3">
+            <p className="max-w-md mx-auto leading-relaxed">{t('noHistoryYet')}</p>
+            {onSubmitContribution && (
+              <button
+                type="button"
+                onClick={() =>
+                  onSubmitContribution(
+                    currentMonthSummary.state === 'upcoming'
+                      ? memberEffectiveStartYm
+                      : nowBillingMonth
+                  )
+                }
+                className="min-h-[44px] sm:min-h-[36px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98]"
+              >
+                <span>{t('depositMonth')}</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
         ) : (
-          <div className="overflow-x-auto border-t border-slate-200/80 dark:border-slate-800 max-h-64 overflow-y-auto -mx-5 sm:-mx-6 px-2 sm:px-3">
-            <table className="w-full text-left border-collapse text-[13px]">
-              <thead className="sticky top-0 bg-slate-50/95 dark:bg-slate-950/90 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <tr>
-                  <th className="py-2.5 px-3">{t('colBillingMonth')}</th>
-                  <th className="py-2.5 px-3">{t('colSubmitted')}</th>
-                  <th className="py-2.5 px-3">{t('colChannelRef')}</th>
-                  <th className="py-2.5 px-3">{t('colStatus')}</th>
-                  <th className="py-2.5 px-3 text-right">{t('colAmount')}</th>
-                  <th className="py-2.5 px-3">{t('colVerificationNote')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {personalPaymentHistory.map((item) => (
-                  <tr
-                    key={item.id}
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/35 transition-colors"
-                  >
-                    <td className="py-2.5 px-3 font-mono font-medium text-slate-900 dark:text-white whitespace-nowrap">
-                      {formatBillingMonth(item.billingMonth)}
-                    </td>
-                    <td className="py-2.5 px-3 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                      {formatDateTime(item.submittedAt)}
-                    </td>
-                    <td className="py-2.5 px-3 whitespace-nowrap">
+          <>
+            {/* Mobile Card List (< md) */}
+            <div className="md:hidden space-y-2.5">
+              {personalPaymentHistory.map((item) => (
+                <div
+                  key={item.id}
+                  className="p-3.5 rounded-xl border border-slate-200/85 dark:border-[#123342] bg-slate-50/65 dark:bg-[#01141C]/65 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono font-semibold text-sm text-slate-900 dark:text-white">
+                        {formatBillingMonth(item.billingMonth)}
+                      </div>
+                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                        {formatDateTime(item.submittedAt)}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-mono font-bold tabular-nums text-sm text-slate-900 dark:text-white">
+                        {formatMoney(item.amount, ccy)}
+                      </div>
+                      <div className="mt-0.5">
+                        <StatusText status={item.status} />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200/70 dark:border-[#123342]/75 text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                    <div className="truncate">
                       <span className="font-medium text-slate-800 dark:text-slate-200">
                         {item.providerName}
                       </span>
                       <span aria-hidden="true"> · </span>
-                      <span className="uppercase text-slate-500 dark:text-slate-400">{item.channel}</span>
+                      <span className="uppercase text-slate-500 dark:text-slate-400">
+                        {item.channel}
+                      </span>
                       <span aria-hidden="true"> · </span>
-                      <span className="font-mono text-slate-600 dark:text-slate-400">
+                      <span className="font-mono">
                         {item.decryptedDetails?.referenceId || item.maskedReference}
                       </span>
-                    </td>
-                    <td className="py-2.5 px-3 whitespace-nowrap">
-                      <StatusText status={item.status} />
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
-                      {formatMoney(item.amount, ccy)}
-                    </td>
-                    <td className="py-2.5 px-3 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">
+                    </div>
+                    <div className="text-slate-500 dark:text-slate-400 truncate">
                       {item.reviewNote
                         ? item.reviewNote
                         : item.reviewerName
                           ? t('verifiedBy', { name: item.reviewerName })
                           : tCommon('hashPrefix', { hash: shortHash(item.entryHash) })}
-                    </td>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden md:block overflow-x-auto border-t border-slate-200/80 dark:border-[#123342] max-h-64 overflow-y-auto -mx-5 px-2 sm:px-3">
+              <table className="w-full text-left border-collapse text-[13px]">
+                <thead className="sticky top-0 bg-slate-50/95 dark:bg-[#011822]/95 backdrop-blur-xs border-b border-slate-200 dark:border-[#123342] text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <tr>
+                    <th className="py-2.5 px-3">{t('colBillingMonth')}</th>
+                    <th className="py-2.5 px-3">{t('colSubmitted')}</th>
+                    <th className="py-2.5 px-3">{t('colChannelRef')}</th>
+                    <th className="py-2.5 px-3">{t('colStatus')}</th>
+                    <th className="py-2.5 px-3 text-right">{t('colAmount')}</th>
+                    <th className="py-2.5 px-3">{t('colVerificationNote')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-[#123342]/75">
+                  {personalPaymentHistory.map((item) => (
+                    <tr
+                      key={item.id}
+                      className="hover:bg-slate-50/80 dark:hover:bg-[#042331]/65 transition-colors"
+                    >
+                      <td className="py-2.5 px-3 font-mono font-medium text-slate-900 dark:text-white whitespace-nowrap">
+                        {formatBillingMonth(item.billingMonth)}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {formatDateTime(item.submittedAt)}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className="font-medium text-slate-800 dark:text-slate-200">
+                          {item.providerName}
+                        </span>
+                        <span aria-hidden="true"> · </span>
+                        <span className="uppercase text-slate-500 dark:text-slate-400">{item.channel}</span>
+                        <span aria-hidden="true"> · </span>
+                        <span className="font-mono text-slate-600 dark:text-slate-400">
+                          {item.decryptedDetails?.referenceId || item.maskedReference}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <StatusText status={item.status} />
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
+                        {formatMoney(item.amount, ccy)}
+                      </td>
+                      <td className="py-2.5 px-3 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">
+                        {item.reviewNote
+                          ? item.reviewNote
+                          : item.reviewerName
+                            ? t('verifiedBy', { name: item.reviewerName })
+                            : tCommon('hashPrefix', { hash: shortHash(item.entryHash) })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
-      </div>
-    </motion.section>
+      </section>
+    </motion.div>
   );
 }

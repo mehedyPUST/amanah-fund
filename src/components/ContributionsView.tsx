@@ -644,7 +644,7 @@ export function ContributionsView({
               <button
                 type="button"
                 onClick={() => openDepositModal()}
-                className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md transition-all duration-150 active:scale-[0.98] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] sm:min-h-[36px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md transition-all duration-150 active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t('submitCapitalDeposit')}</span>
@@ -745,7 +745,7 @@ export function ContributionsView({
                   return (
                     <div
                       key={item.id}
-                      className="rounded-xl border border-slate-200/90 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021E2A]/75 p-3.5 space-y-2.5 shadow-2xs"
+                      className="rounded-2xl border border-slate-200/85 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021923]/94 p-3.5 sm:p-4 space-y-2.5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_26px_-14px_rgba(0,0,0,0.45)]"
                     >
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="min-w-0">
@@ -811,7 +811,7 @@ export function ContributionsView({
                       </div>
 
                       {item.status === 'rejected' && (
-                        <div className="p-2.5 rounded-lg border-l-2 border-l-red-500 bg-red-50/75 dark:bg-red-950/30 space-y-2 text-xs">
+                        <div className="p-2.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/75 dark:bg-red-950/30 space-y-2 text-xs">
                           <div className="text-red-800 dark:text-red-300">
                             <span className="font-semibold">
                               {t('deniedByPrefix', { name: item.reviewerName || t('managerFallback') })}
@@ -1020,7 +1020,7 @@ export function ContributionsView({
                             </div>
 
                             {item.status === 'rejected' && (
-                              <div className="mb-2.5 px-3 py-2 rounded-lg border-l-2 border-l-red-500 bg-red-50/75 dark:bg-red-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <div className="mb-2.5 px-3 py-2 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/75 dark:bg-red-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <div className="text-red-800 dark:text-red-300">
                                   <span className="font-semibold">
                                     {t('deniedByPrefix', { name: item.reviewerName || t('managerFallback') })}

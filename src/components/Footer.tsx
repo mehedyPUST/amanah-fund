@@ -24,6 +24,8 @@ export function Footer() {
     pathname.startsWith('/signup-and-agreement/') ||
     pathname.startsWith('/signup/');
 
+  const isLoginPage = pathname === '/login' || pathname.startsWith('/login/');
+
   if (isRegistrationPage) {
     return null;
   }
@@ -44,7 +46,9 @@ export function Footer() {
   ];
 
   return (
-    <footer className="w-full bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-2xl shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden">
+    <footer
+      className={`${isLoginPage ? 'hidden lg:block ' : ''}w-full bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-2xl shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden`}
+    >
       <div
         className="h-[2px] w-full bg-gradient-to-r from-emerald-600/80 via-teal-500/55 to-transparent dark:from-[#00ED64]/75 dark:via-[#13AA52]/45 dark:to-transparent"
         aria-hidden="true"
