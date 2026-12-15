@@ -246,31 +246,31 @@ export function SignedLoanDossierModal({
                   {/* Application & Eligibility Snapshot */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
                     <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('appIdLabel')}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{t('appIdLabel')}</div>
                       <div className="text-sm font-mono font-semibold text-slate-900 dark:text-white mt-0.5">
                         {docData.applicationId}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         {docData.applicant.name} ({docData.applicant.memberCode})
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('amountSchedule')}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{t('amountSchedule')}</div>
                       <div className="text-sm font-mono font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
                         {formatMoney(docData.request.amount, ccy)}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         {docData.request.installmentMonths} mo × {formatMoney(docData.request.monthlyInstallment, ccy)}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('firstDueLabel')}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{t('firstDueLabel')}</div>
                       <div className="text-sm font-mono font-semibold text-slate-900 dark:text-white mt-0.5">
                         {docData.request.firstInstallmentDueDate
                           ? formatDateOnly(docData.request.firstInstallmentDueDate)
                           : '—'}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         {t('capSummary', {
                           cap: formatMoney(docData.eligibilitySnapshot.effectiveMaxLoanAmount, ccy),
                         })}
@@ -284,7 +284,7 @@ export function SignedLoanDossierModal({
                       <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
                         {t('applicantSigTitle')}
                       </span>
-                      <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+                      <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400">
                         {docData.applicantSignature.authMethod.toUpperCase()} · {formatDateTime(docData.applicantSignature.signedAt)}
                       </span>
                     </div>
@@ -292,7 +292,7 @@ export function SignedLoanDossierModal({
                       {docData.applicantSignature.statement}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                      <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                         SHA-256: {docData.applicantSignature.signatureHash.slice(0, 22)}...
                       </span>
                       {docData.applicantSignature.signatureImageUrl && (
@@ -339,15 +339,15 @@ export function SignedLoanDossierModal({
                                 <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                               {formatDateTime(rev.reviewedAt)} · R{rev.round}
                             </div>
                             {rev.reason && (
-                              <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-1">
+                              <p className="text-xs text-rose-700 dark:text-rose-300 mt-1">
                                 “{rev.reason}”
                               </p>
                             )}
-                            <div className="text-[10px] font-mono text-slate-400 mt-1 truncate">
+                            <div className="text-xs font-mono text-slate-400 mt-1 truncate">
                               {rev.signatureHash}
                             </div>
                           </div>
@@ -378,14 +378,14 @@ export function SignedLoanDossierModal({
                           <span>TrxID: <span className="font-mono text-slate-800 dark:text-slate-200">{docData.accountsDisbursement.transactionNumber}</span></span>
                           <span>{formatDateTime(docData.accountsDisbursement.disbursedAt)}</span>
                         </div>
-                        <div className="text-[10px] font-mono text-slate-400 truncate">
+                        <div className="text-xs font-mono text-slate-400 truncate">
                           {docData.accountsDisbursement.signatureHash}
                         </div>
                       </div>
                     )}
                   </div>
 
-                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all">
+                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400 break-all">
                     {t('shaLabel')}: {docData.documentSha256}
                   </div>
                 </div>

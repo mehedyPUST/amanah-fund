@@ -574,7 +574,7 @@ export function BdBankBranchFields({
               />
             </button>
             {knownBank && selectedDistrict && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t('districtBranchCount', {
                   count: districtBranches.length,
                   district: selectedDistrict,
@@ -662,12 +662,12 @@ export function BdBankBranchFields({
             </div>
 
             {selectedRouting && !customBranchMode && (
-              <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+              <p className="text-xs font-mono text-emerald-700 dark:text-emerald-400">
                 {t('routingNoHint', { routing: selectedRouting })}
               </p>
             )}
             {knownBank && !knownBranch && !customBranchMode && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t('branchCountBadge', { count: districtBranches.length })}
               </p>
             )}
@@ -725,7 +725,7 @@ export function BdBankBranchFields({
                     value={bankQuery}
                     onChange={(e) => setBankQuery(e.target.value)}
                     placeholder={t('searchBankPh')}
-                    className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    className="w-full pl-8 pr-2.5 py-1.5 text-sm sm:text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                   />
                 </div>
 
@@ -741,7 +741,7 @@ export function BdBankBranchFields({
                   ) : (
                     filteredBankGroups.map((group) => (
                       <div key={group.category}>
-                        <div className="sticky top-0 z-10 px-3 py-1.5 bg-slate-100/95 dark:bg-slate-900/95 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/70 dark:border-slate-800">
+                        <div className="sticky top-0 z-10 px-3 py-1.5 bg-slate-100/95 dark:bg-slate-900/95 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200/70 dark:border-slate-800">
                           {t(CATEGORY_TRANSLATION_KEY[group.category])}
                         </div>
                         {group.banks.map((bank) => {
@@ -761,7 +761,7 @@ export function BdBankBranchFields({
                             >
                               <span className="truncate">{bank.name}</span>
                               <span className="flex items-center gap-1.5 shrink-0">
-                                <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                                <span className="text-xs font-mono text-slate-400 dark:text-slate-500">
                                   {bank.branches.length}
                                 </span>
                                 {selected && (
@@ -836,7 +836,7 @@ export function BdBankBranchFields({
                     value={districtQuery}
                     onChange={(e) => setDistrictQuery(e.target.value)}
                     placeholder={t('searchDistrictPh')}
-                    className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    className="w-full pl-8 pr-2.5 py-1.5 text-sm sm:text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                   />
                 </div>
 
@@ -892,7 +892,7 @@ export function BdBankBranchFields({
                           >
                             <span className="truncate">{dist}</span>
                             <span className="flex items-center gap-1.5 shrink-0">
-                              <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                              <span className="text-xs font-mono text-slate-400 dark:text-slate-500">
                                 {count}
                               </span>
                               {selected && (
@@ -953,7 +953,7 @@ export function BdBankBranchFields({
                     value={branchQuery}
                     onChange={(e) => setBranchQuery(e.target.value)}
                     placeholder={t('searchBranchPh')}
-                    className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    className="w-full pl-8 pr-2.5 py-1.5 text-sm sm:text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                   />
                 </div>
 
@@ -985,7 +985,7 @@ export function BdBankBranchFields({
                             <span className="truncate">{branch.name}</span>
                             <span className="flex items-center gap-1.5 shrink-0">
                               {branch.routingNumber && (
-                                <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                                <span className="text-xs font-mono text-slate-400 dark:text-slate-500">
                                   {branch.routingNumber}
                                 </span>
                               )}

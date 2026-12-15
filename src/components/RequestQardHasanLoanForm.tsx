@@ -565,7 +565,7 @@ export function RequestQardHasanLoanForm({
                   onClick={() =>
                     downloadLoanSignedJson(feedback.loan!, feedback.loan!.signedApplicationJson!)
                   }
-                  className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                 >
                   <FileJson className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t('downloadSignedJson')}</span>
@@ -1081,7 +1081,7 @@ export function RequestQardHasanLoanForm({
                   setAuthMethod('password');
                   setAuthSecret('');
                 }}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
                   authMethod === 'password'
                     ? 'bg-emerald-700 text-white'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
@@ -1096,7 +1096,7 @@ export function RequestQardHasanLoanForm({
                   setAuthMethod('pin');
                   setAuthSecret('');
                 }}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
                   authMethod === 'pin'
                     ? 'bg-emerald-700 text-white'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
@@ -1106,7 +1106,7 @@ export function RequestQardHasanLoanForm({
               </button>
             </div>
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-400">
+          <p className="text-xs text-slate-600 dark:text-slate-400">
             {t('signatureVerifyHint')}
           </p>
           <div className="relative">

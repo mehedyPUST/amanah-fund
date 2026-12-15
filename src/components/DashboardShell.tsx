@@ -3215,7 +3215,7 @@ export function DashboardShell() {
                     )}
                   </span>
                   <span
-                    className={`max-w-full truncate text-[11px] leading-tight tracking-tight whitespace-nowrap ${
+                    className={`max-w-full truncate text-xs leading-tight tracking-tight whitespace-nowrap ${
                       tab.active ? 'font-semibold' : 'font-medium'
                     }`}
                   >

@@ -198,7 +198,7 @@ export function ActiveMembersView({
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('searchPlaceholder')}
               aria-label={t('searchAria')}
-              className="pl-8 pr-3 py-2 min-h-[44px] sm:min-h-0 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 w-full focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 shadow-xs transition-colors"
+              className="pl-8 pr-3 py-2 min-h-[44px] sm:min-h-0 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 w-full focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 shadow-xs transition-colors"
             />
           </div>
 

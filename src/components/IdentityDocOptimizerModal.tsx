@@ -367,7 +367,7 @@ export function IdentityDocOptimizerModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div className="rounded-xl border border-slate-200/85 dark:border-[#163948] bg-slate-50/75 dark:bg-[#00151F]/70 px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     {t('originalLabel')}
                   </div>
                   <div className="text-xs font-mono text-slate-700 dark:text-slate-200 tabular-nums">
@@ -387,7 +387,7 @@ export function IdentityDocOptimizerModal({
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  <div className="text-xs font-medium text-slate-600 dark:text-slate-300">
                     {t('optimizedLabel')}
                   </div>
                   <div className="text-xs font-mono text-slate-900 dark:text-white tabular-nums">
@@ -405,7 +405,7 @@ export function IdentityDocOptimizerModal({
                     {optimized ? formatFileSizeCompact(optimized.sizeBytes) : '—'}
                   </div>
                   <div
-                    className={`text-[10.5px] font-semibold ${
+                    className={`text-xs font-semibold ${
                       isUnderLimit
                         ? 'text-emerald-700 dark:text-emerald-300'
                         : 'text-rose-600 dark:text-rose-400'
@@ -580,7 +580,7 @@ export function IdentityDocOptimizerModal({
                   <span className="block font-semibold text-slate-800 dark:text-slate-100">
                     {t('enhanceClarityLabel')}
                   </span>
-                  <span className="block text-[11.5px] text-slate-500 dark:text-slate-400">
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">
                     {t('enhanceClarityHint')}
                   </span>
                 </span>

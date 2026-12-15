@@ -163,7 +163,7 @@ function AvatarBadge({
 
   const dims =
     size === 'xs'
-      ? 'w-4 h-4 text-[8px]'
+      ? 'w-5 h-5 text-[11px]'
       : size === 'sm'
         ? 'w-7 h-7 text-xs'
         : size === 'lg'
@@ -1449,7 +1449,7 @@ export function CommunityView({
                 value={feedSearch}
                 onChange={(e) => setFeedSearch(e.target.value)}
                 placeholder={t('searchFeedPlaceholder')}
-                className="w-full min-h-[40px] sm:min-h-0 pl-9 pr-3.5 py-2 rounded-full border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                className="w-full min-h-[40px] sm:min-h-0 pl-9 pr-3.5 py-2 rounded-full border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 text-sm sm:text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
               />
             </div>
 
@@ -1962,7 +1962,7 @@ export function CommunityView({
                               value={newLinkLabel}
                               onChange={(e) => setNewLinkLabel(e.target.value)}
                               placeholder={t('placeholderLinkLabel')}
-                              className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100"
+                              className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm sm:text-xs text-slate-900 dark:text-slate-100"
                             />
                             <select
                               value={newLinkKind}
@@ -1970,7 +1970,7 @@ export function CommunityView({
                                 setNewLinkKind(e.target.value as 'auto' | CommunityPostLinkKind)
                               }
                               aria-label={t('linkKindAria')}
-                              className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100"
+                              className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm sm:text-xs text-slate-900 dark:text-slate-100"
                             >
                               <option value="auto">{t('linkTypeAuto')}</option>
                               <option value="photo">{t('linkTypePhoto')}</option>
@@ -2539,7 +2539,7 @@ export function CommunityView({
                           <select
                             value={editCategory}
                             onChange={(e) => setEditCategory(e.target.value as CommunityCategory)}
-                            className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+                            className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm sm:text-xs text-slate-900 dark:text-slate-100"
                           >
                             {CATEGORIES.map((cat) => (
                               <option key={cat} value={cat}>
@@ -3059,7 +3059,7 @@ export function CommunityView({
                                           type="text"
                                           value={editCommentText}
                                           onChange={(e) => setEditCommentText(e.target.value)}
-                                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100"
+                                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm sm:text-xs text-slate-900 dark:text-slate-100"
                                         />
                                         <div className="flex items-center gap-1.5">
                                           <button

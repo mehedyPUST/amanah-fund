@@ -485,7 +485,7 @@ export function CommitteesView({
             <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
               {data ? data.orgSummary.siteAdmins.length : '—'}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">
               {data && data.orgSummary.siteAdmins.length > 0
                 ? data.orgSummary.siteAdmins.map((a) => a.name).join(' · ')
                 : t('tiers.siteAdminSub')}
@@ -500,7 +500,7 @@ export function CommitteesView({
             <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
               {data ? data.orgSummary.activeManagers.length : '—'}
             </div>
-            <div className="mt-0.5 text-[11px] text-amber-700/90 dark:text-amber-300/90 truncate">
+            <div className="mt-0.5 text-xs text-amber-700/90 dark:text-amber-300/90 truncate">
               {data && data.orgSummary.activeManagers.length > 0
                 ? data.orgSummary.activeManagers.map((m) => m.name).join(' · ')
                 : t('tiers.managerRetainedSub')}
@@ -515,7 +515,7 @@ export function CommitteesView({
             <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
               {data ? data.orgSummary.generalMembersCount : '—'}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">
               {t('tiers.generalMemberSub')}
             </div>
           </div>
@@ -528,7 +528,7 @@ export function CommitteesView({
             <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
               {activeTerm ? `${activeTerm.shuraMembers.length} / 5` : '0 / 5'}
             </div>
-            <div className="mt-0.5 text-[11px] text-emerald-700/90 dark:text-emerald-400 truncate">
+            <div className="mt-0.5 text-xs text-emerald-700/90 dark:text-emerald-400 truncate">
               {t('tiers.alsoGeneralMember')}
             </div>
           </div>
@@ -541,7 +541,7 @@ export function CommitteesView({
             <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
               {activeTerm ? `${activeTerm.accountsMembers.length} / 4` : '0 / 4'}
             </div>
-            <div className="mt-0.5 text-[11px] text-teal-700/90 dark:text-teal-400 truncate">
+            <div className="mt-0.5 text-xs text-teal-700/90 dark:text-teal-400 truncate">
               {t('tiers.alsoGeneralMember')}
             </div>
           </div>
@@ -554,7 +554,7 @@ export function CommitteesView({
             <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
               {activeTerm ? `${activeTerm.bankHolderMembers.length} / 3` : '0 / 3'}
             </div>
-            <div className="mt-0.5 text-[11px] text-sky-700/90 dark:text-sky-400 truncate">
+            <div className="mt-0.5 text-xs text-sky-700/90 dark:text-sky-400 truncate">
               {t('tiers.alsoGeneralMember')}
             </div>
           </div>
@@ -722,7 +722,7 @@ export function CommitteesView({
                                 className="py-2.5 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500"
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
-                                  <span className="w-9 h-9 rounded-full border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center font-mono text-[11px] shrink-0">
+                                  <span className="w-9 h-9 rounded-full border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center font-mono text-xs shrink-0">
                                     #{idx + 1}
                                   </span>
                                   <span className="truncate">{t('openSeatLabel')}</span>
@@ -731,7 +731,7 @@ export function CommitteesView({
                                   <button
                                     type="button"
                                     onClick={() => openEditorModal('edit', key)}
-                                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#052735] cursor-pointer transition-colors"
+                                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#052735] cursor-pointer transition-colors"
                                   >
                                     {t('assignBtn')}
                                   </button>
@@ -751,7 +751,7 @@ export function CommitteesView({
                                   <div className="text-sm font-medium text-slate-900 dark:text-white truncate">
                                     {seat.memberName}
                                   </div>
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                                     <span className="font-mono tabular-nums">{seat.memberCode}</span>
                                     {' · '}
                                     <span>{t('generalMemberTag')}</span>
@@ -759,7 +759,7 @@ export function CommitteesView({
                                 </div>
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="font-mono text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+                                <span className="font-mono text-xs tabular-nums text-slate-400 dark:text-slate-500">
                                   #{idx + 1}
                                 </span>
                                 {onViewMemberProfile && (
@@ -914,13 +914,13 @@ export function CommitteesView({
                                     className="py-2 flex items-center justify-between gap-2 text-xs"
                                   >
                                     <div className="flex items-center gap-2 min-w-0">
-                                      <span className="font-mono text-[11px] tabular-nums text-slate-400 shrink-0">
+                                      <span className="font-mono text-xs tabular-nums text-slate-400 shrink-0">
                                         #{idx + 1}
                                       </span>
                                       <span className="font-medium text-slate-800 dark:text-slate-100 truncate">
                                         {seat.memberName}
                                       </span>
-                                      <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
                                         {seat.memberCode}
                                       </span>
                                     </div>
@@ -1290,7 +1290,7 @@ function CommitteeEditorModal({
                             onClick={() => onToggleMember(editorCommitteeTab, memberId)}
                             className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#052735] border border-emerald-200 dark:border-emerald-700/60 text-xs text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer hover:border-red-300 dark:hover:border-red-500/60 transition-colors"
                           >
-                            <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+                            <span className="font-mono text-xs text-emerald-700 dark:text-emerald-300">
                               #{idx + 1}
                             </span>
                             <span>{member ? member.name : memberId}</span>
@@ -1346,7 +1346,7 @@ function CommitteeEditorModal({
                               <div className="text-xs sm:text-sm font-medium text-slate-900 dark:text-white truncate">
                                 {member.name}
                               </div>
-                              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
                                 {member.memberCode} · {t('generalMemberTag')}
                               </div>
                             </div>

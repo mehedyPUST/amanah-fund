@@ -202,8 +202,8 @@ html.dark {
   }
 
   html[lang="bn"] .mfs-tile-label {
-    line-height: 1.32;
-    font-size: clamp(0.78rem, 3.1vw, 0.9rem);
+    line-height: 1.34;
+    font-size: clamp(0.8125rem, 3.25vw, 0.9375rem);
   }
 
   input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
@@ -779,9 +779,9 @@ html.dark .mfs-tile-compact .mfs-tile-icon {
 }
 
 .mfs-tile-label {
-  font-size: clamp(0.74rem, 2.9vw, 0.84rem);
+  font-size: clamp(0.76rem, 3.05vw, 0.875rem);
   letter-spacing: -0.012em;
-  line-height: 1.25;
+  line-height: 1.28;
 }
 
 

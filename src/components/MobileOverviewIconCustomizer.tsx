@@ -497,7 +497,7 @@ export function MobileOverviewIconEditor({
                         aria-hidden="true"
                       />
                     </span>
-                    <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 leading-tight line-clamp-1 w-full">
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-200 leading-tight line-clamp-1 w-full">
                       {label}
                     </span>
                   </div>

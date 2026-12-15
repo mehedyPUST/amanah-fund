@@ -611,7 +611,7 @@ export function MyAmanahView({
                 <span className="relative z-10 truncate">{tab.label}</span>
                 {tab.count > 0 && (
                   <span
-                    className={`relative z-10 font-mono text-[11px] tabular-nums font-semibold ${
+                    className={`relative z-10 font-mono text-xs tabular-nums font-semibold ${
                       active
                         ? 'text-emerald-700 dark:text-[#00ED64]'
                         : 'text-amber-700 dark:text-amber-400'

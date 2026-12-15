@@ -95,7 +95,7 @@ export function SessionRolePicker({
                 <span className="block text-[13px] font-semibold text-slate-900 dark:text-white leading-snug">
                   {translateRoleLabel(roleOption, locale)}
                 </span>
-                <span className="block text-[11.5px] text-slate-600 dark:text-slate-400 leading-snug mt-0.5">
+                <span className="block text-xs text-slate-600 dark:text-slate-400 leading-snug mt-0.5">
                   {tAuth(`roleDescriptions.${roleOption}`)}
                 </span>
               </span>
@@ -300,7 +300,7 @@ export function DashboardRoleSwitcher({
                 }}
                 className="z-[80] overflow-y-auto rounded-2xl border border-slate-200/90 dark:border-[#163948] bg-white/98 dark:bg-[#001E2B]/98 backdrop-blur-xl shadow-xl p-1.5 space-y-1"
               >
-                <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+                <div className="px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
                   {tCommon('switchRole')}
                 </div>
                 {grantedRoles.map((roleOption) => {
@@ -333,7 +333,7 @@ export function DashboardRoleSwitcher({
                         <span className="block text-xs font-semibold leading-snug">
                           {translateRoleLabel(roleOption, locale)}
                         </span>
-                        <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-tight truncate">
+                        <span className="block text-xs text-slate-500 dark:text-slate-400 leading-tight truncate">
                           {tAuth(`roleDescriptions.${roleOption}`)}
                         </span>
                       </span>

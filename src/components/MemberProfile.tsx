@@ -177,7 +177,7 @@ function AgreementQrThumbnail({
           <div className="w-full h-full rounded bg-slate-100 animate-pulse" />
         )}
       </div>
-      <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+      <span className="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
         {caption}
       </span>
     </button>

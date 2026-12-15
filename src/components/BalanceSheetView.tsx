@@ -193,7 +193,7 @@ function SheetMemberAvatar({
     .map((p) => p[0]?.toUpperCase() || '')
     .join('');
 
-  const dims = size === 'md' ? 'w-8 h-8 text-[11px]' : 'w-6 h-6 text-[10px]';
+  const dims = size === 'md' ? 'w-8 h-8 text-xs' : 'w-6 h-6 text-[11px]';
 
   if (photoUrl && !imgFailed) {
     return (
@@ -2113,35 +2113,35 @@ export function BalanceSheetView({
                 <div className="p-3 space-y-2.5 rounded-2xl border border-slate-200/85 dark:border-slate-800/90 bg-white/95 dark:bg-slate-950/90">
                   <div className="grid grid-cols-3 gap-2 text-xs">
                     <div className="min-w-0">
-                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                         {shortMonthLabel} {t('mobileCardsCollected')}
                       </div>
                       <div className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400 truncate">
                         {formatMoney(sheet.thisMonthOnly.contributionAmount, ccy)}
                       </div>
-                      <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                         {collectionRatePct}% · {filterCounts.paid}/{rows.length}
                       </div>
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                         {t('colClosingSavings')}
                       </div>
                       <div className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 truncate">
                         {formatMoney(sheet.thisMonthSummary.contributionAmount, ccy)}
                       </div>
-                      <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                         {t('mobileCardsTargetPerMember', { amount: formatMoney(monthlyTarget, ccy) })}
                       </div>
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                         {t('colClosingDue')}
                       </div>
                       <div className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400 truncate">
                         {formatMoney(sheet.thisMonthSummary.dueHasanaAmount, ccy)}
                       </div>
-                      <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                         {t('repaidShort', { amount: formatMoney(sheet.thisMonthRepaidAmount, ccy) })}
                       </div>
                     </div>
@@ -2159,7 +2159,7 @@ export function BalanceSheetView({
                       onChange={(e) => setMobileCardSearch(e.target.value)}
                       placeholder={t('searchPlaceholder')}
                       aria-label={t('searchAria')}
-                      className="w-full min-h-[40px] pl-8 pr-8 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      className="w-full min-h-[40px] pl-8 pr-8 py-1.5 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                     />
                     {mobileCardSearch && (
                       <button
@@ -2345,19 +2345,19 @@ export function BalanceSheetView({
                           {/* Primary Balances: Total Contribution, Due Qard Hasan, Net Amanah Balance */}
                           <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
                             <div className="min-w-0">
-                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardTotalContribution')}
                               </div>
                               <div className="font-mono tabular-nums font-bold text-sm text-slate-900 dark:text-slate-50 mt-0.5 truncate">
                                 {formatMoney(totalContrib, ccy)}
                               </div>
-                              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                                 {t('openingShort')}: {formatMoney(row.previousSummary.contributionAmount, ccy)}
                               </div>
                             </div>
 
                             <div className="min-w-0">
-                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardDueQardHasan')}
                               </div>
                               <div
@@ -2369,7 +2369,7 @@ export function BalanceSheetView({
                               >
                                 {formatMoney(dueQardHasan, ccy)}
                               </div>
-                              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                                 {row.thisMonth.repaidAmount > 0
                                   ? t('repaidShort', { amount: formatMoney(row.thisMonth.repaidAmount, ccy) })
                                   : row.thisMonth.qardHasanAmount > 0
@@ -2379,7 +2379,7 @@ export function BalanceSheetView({
                             </div>
 
                             <div className="min-w-0">
-                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardNetAmanahBalance')}
                               </div>
                               <div
@@ -2395,7 +2395,7 @@ export function BalanceSheetView({
                                   ? `−${formatMoney(Math.abs(netAmanahBalance), ccy)}`
                                   : formatMoney(netAmanahBalance, ccy)}
                               </div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardNetFormulaHint')}
                               </div>
                             </div>
@@ -2405,7 +2405,7 @@ export function BalanceSheetView({
                           <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
                             {/* This Month Contribution - Due / Paid */}
                             <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
-                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardThisMonthContrib', { month: shortMonthLabel })}
                               </div>
                               <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
@@ -2443,7 +2443,7 @@ export function BalanceSheetView({
 
                             {/* This Month Qard Hasan Installment - Due / Paid */}
                             <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
-                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardThisMonthQardInst', { month: shortMonthLabel })}
                               </div>
                               <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
@@ -2481,7 +2481,7 @@ export function BalanceSheetView({
 
                             {/* Overall Contribution - Number of Due or Clear */}
                             <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
-                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardOverallContrib')}
                               </div>
                               <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
@@ -2506,7 +2506,7 @@ export function BalanceSheetView({
 
                             {/* Overall Qard Hasan - Number of Due or Clear */}
                             <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
-                              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardOverallQard')}
                               </div>
                               <div className="mt-1 flex items-center justify-between gap-1 min-w-0">

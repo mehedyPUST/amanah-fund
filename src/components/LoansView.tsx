@@ -801,7 +801,7 @@ export function LoansView({
                       <p className="text-slate-600 dark:text-slate-300">
                         {loan.purpose} · {loan.installmentMonths} mo ({formatMoney(loan.monthlyInstallment, ccy)}/mo) · Round {round}
                       </p>
-                      <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-mono text-slate-600 dark:text-slate-300">
                         <span>
                           {t('shuraSignaturesProgress', { count: approvalsCount, total: reqSigs })}
                         </span>
@@ -906,7 +906,7 @@ export function LoansView({
                           {payoutChannel.toUpperCase()} · {payoutProvider} · {payoutAcct}
                         </strong>
                       </p>
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                      <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
                         {t('accountsShuraVerifiedBadge', {
                           count: (loan.shuraReviews || []).filter((r) => r.decision === 'approve').length,
                         })}
@@ -1006,7 +1006,7 @@ export function LoansView({
                           {disbBusy ? t('confirmingDisburse') : t('confirmDisburseActivate')}
                         </button>
                       </div>
-                      <div className="sm:col-span-2 lg:col-span-4 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="sm:col-span-2 lg:col-span-4 text-xs text-slate-500 dark:text-slate-400">
                         {t('accountsBalanceEffectHint', {
                           amount: formatMoney(loan.amount, ccy),
                           nextAvailable: formatMoney(
@@ -1973,7 +1973,7 @@ export function LoansView({
                                 value={rescheduleMonths}
                                 onChange={(e) => setRescheduleMonths(e.target.value)}
                                 placeholder={t('monthsPlaceholder')}
-                                className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                                className="w-full px-3 py-1.5 text-sm sm:text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                               />
                             </div>
                             <div className="sm:col-span-6">
@@ -1984,7 +1984,7 @@ export function LoansView({
                                 value={rescheduleReason}
                                 onChange={(e) => setRescheduleReason(e.target.value)}
                                 placeholder={t('rescheduleReasonPlaceholder')}
-                                className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                                className="w-full px-3 py-1.5 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                               />
                             </div>
                             <div className="sm:col-span-3">

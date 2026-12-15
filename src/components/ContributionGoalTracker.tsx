@@ -651,7 +651,7 @@ export function ContributionGoalTracker({
                     {monthLabels[month.index] || month.label}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                    className={`inline-flex items-center gap-1 text-xs font-medium ${
                       isVerifiedComplete
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : hasPending
