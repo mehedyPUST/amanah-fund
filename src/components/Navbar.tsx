@@ -329,7 +329,7 @@ export function Navbar() {
             onClick={toggleDarkMode}
             title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
             aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-            className="flex w-9 h-9 rounded-xl border border-slate-200/85 dark:border-slate-700/85 bg-white/85 dark:bg-slate-900/75 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/75 transition-colors duration-150 items-center justify-center cursor-pointer shrink-0 shadow-2xs"
+            className="hidden md:flex w-9 h-9 rounded-xl border border-slate-200/85 dark:border-slate-700/85 bg-white/85 dark:bg-slate-900/75 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/75 transition-colors duration-150 items-center justify-center cursor-pointer shrink-0 shadow-2xs"
           >
             {darkMode ? (
               <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
@@ -346,7 +346,7 @@ export function Navbar() {
                   setMobileBrowseMode(false);
                   setMobileOpen(false);
                 }}
-                className="hidden md:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
               >
                 <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{tNav('dashboard')}</span>
@@ -366,7 +366,7 @@ export function Navbar() {
             <>
               <Link
                 href="/login"
-                className="hidden sm:inline-flex items-center px-3 h-9 rounded-xl text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:bg-slate-100/75 dark:hover:bg-[#082B39]/75 transition-colors duration-150 whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center h-9 px-3 rounded-xl border border-emerald-200/90 dark:border-[#163948] bg-emerald-50/85 dark:bg-[#02232D] text-[13px] font-semibold text-emerald-800 dark:text-[#00ED64] sm:border-transparent sm:bg-transparent sm:dark:bg-transparent sm:font-medium sm:text-slate-600 sm:dark:text-slate-300 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:bg-emerald-100/70 sm:hover:bg-slate-100/75 dark:hover:bg-[#082B39]/75 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
               >
                 {tNav('signIn')}
               </Link>
