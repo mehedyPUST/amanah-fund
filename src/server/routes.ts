@@ -10,6 +10,7 @@ import type {
   AccountsDisbursementRecord,
   AiRewriteContext,
   AiRewriteTone,
+  CommitteeKey,
   CommunityCategory,
   CommunityComment,
   CommunityPoll,
@@ -148,6 +149,7 @@ import {
   hydrateProfileChangeRequestsForViewer,
   isSafeUploadedUrl,
   queueEmailNotification,
+  removeCommitteeMemberInState,
   validateAndNormalizeNominees,
   verifyDigitalAgreementByToken,
 } from './coopService.ts';
@@ -349,6 +351,36 @@ function hasAccountsCommitteeAccess(
     return access.isAccountsMember;
   }
   return viewer.role === 'admin';
+}
+
+function hasCentralDepositVerifierAccess(
+  state: VaultState,
+  viewer: { id: string; role: UserRole }
+): boolean {
+  const access = getMemberCommitteeAccess(state, viewer.id);
+  if (access.hasDesignatedSmsReceiver) {
+    return access.isSmsReceiver;
+  }
+  return hasAccountsCommitteeAccess(state, viewer);
+}
+
+function resolveCentralDepositReviewers(state: VaultState): StoredUser[] {
+  const access = getMemberCommitteeAccess(state, '');
+  if (access.hasDesignatedSmsReceiver && access.smsReceiverSeat) {
+    const smsReceiver = state.users.find(
+      (u) => u.id === access.smsReceiverSeat!.memberId && u.status === 'active'
+    );
+    if (smsReceiver) {
+      return [smsReceiver];
+    }
+  }
+  const accountsUsers = access.accountsMembers
+    .map((seat) => state.users.find((u) => u.id === seat.memberId && u.status === 'active'))
+    .filter((u): u is StoredUser => Boolean(u));
+  if (accountsUsers.length > 0) {
+    return accountsUsers;
+  }
+  return state.users.filter((u) => userHasRole(u, 'admin') && u.status === 'active');
 }
 
 function hasGovernanceCommitteeAccess(
@@ -2564,7 +2596,9 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
         parsedMobileIcons = null;
       } else {
         const currentState = await loadVaultState();
-        const canUseGovernanceTiles = hasGovernanceCommitteeAccess(currentState, viewer);
+        const canUseGovernanceTiles =
+          hasGovernanceCommitteeAccess(currentState, viewer) ||
+          getMemberCommitteeAccess(currentState, viewer.id).isSmsReceiver;
         const cleanIcons = sanitizeMobileMemberOverviewIcons(body.mobileOverviewIcons, {
           allowManagerTiles: canUseGovernanceTiles,
           allowAdminTiles: viewer.role === 'admin',
@@ -4303,7 +4337,11 @@ apiRouter.get('/contributions', requireAuth, async (req: AuthenticatedRequest, r
     const viewer = req.authUser!;
     const access = getMemberCommitteeAccess(state, viewer.id);
     const isReviewer =
-      viewer.role === 'admin' || access.isAccountsMember || access.isShuraMember;
+      viewer.role === 'admin' ||
+      access.isAccountsMember ||
+      access.isShuraMember ||
+      access.isBankHolderMember ||
+      access.isSmsReceiver;
 
     const list = isReviewer
       ? state.contributions
@@ -4534,14 +4572,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
           });
         }
       } else {
-        const access = getMemberCommitteeAccess(draft, viewer.id);
-        const accountsUsers = access.accountsMembers
-          .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
-          .filter((u): u is StoredUser => Boolean(u));
-        const reviewers =
-          accountsUsers.length > 0
-            ? accountsUsers
-            : draft.users.filter((u) => userHasRole(u, 'admin') && u.status === 'active');
+        const reviewers = resolveCentralDepositReviewers(draft);
         reviewers.forEach((acct) => {
           queueEmailNotification(draft, {
             type: 'contribution_placed_manager',
@@ -4552,7 +4583,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
               count > 1
                 ? `Central Account Deposit Batch (${count} months): ${viewer.name}`
                 : `Central Account Contribution Verification: ${viewer.name} (${monthsLabel})`,
-            body: `${viewer.name} (${viewer.memberCode}) submitted ${count > 1 ? `a ${count}-month advance contribution totaling` : 'a monthly contribution of'} ${amount} ${draft.fundConfig.currency} to the Central Account via ${channel.toUpperCase()} (${providerName}, Ref ${maskReference(referenceId)}) for ${monthsLabel}. Please confirm in Accounts / Verification Desk.`,
+            body: `${viewer.name} (${viewer.memberCode}) submitted ${count > 1 ? `a ${count}-month advance contribution totaling` : 'a monthly contribution of'} ${amount} ${draft.fundConfig.currency} to the Central Account via ${channel.toUpperCase()} (${providerName}, Ref ${maskReference(referenceId)}) for ${monthsLabel}. Please confirm bank SMS receipt in Verification Desk.`,
             relatedId: createdList[0].id,
           });
         });
@@ -4906,8 +4937,13 @@ apiRouter.patch(
       let updated: Contribution | null = null;
 
       const latestState = await updateVaultState((draft) => {
-        if (!hasAccountsCommitteeAccess(draft, viewer)) {
-          throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        if (!hasCentralDepositVerifierAccess(draft, viewer)) {
+          const access = getMemberCommitteeAccess(draft, viewer.id);
+          throw new Error(
+            access.hasDesignatedSmsReceiver
+              ? 'NOT_SMS_RECEIVER_VERIFIER'
+              : 'NOT_ACCOUNTS_COMMITTEE_MEMBER'
+          );
         }
 
         const idx = draft.contributions.findIndex((c) => c.id === id);
@@ -4924,12 +4960,17 @@ apiRouter.patch(
           throw new Error('ALREADY_REVIEWED');
         }
 
+        const access = getMemberCommitteeAccess(draft, viewer.id);
+        const verifierRoleLabel = access.hasDesignatedSmsReceiver
+          ? 'Bank Account Holder (SMS Receiver)'
+          : 'Accounts Committee';
+
         target.status = decision;
         target.reviewedAt = new Date().toISOString();
         target.reviewedBy = viewer.id;
         target.reviewerName = viewer.name;
         target.reviewNote =
-          reviewNote || 'Confirmed against Central Account Bank/MFS statement by Accounts Committee.';
+          reviewNote || `Confirmed against Central Account Bank/MFS SMS statement by ${verifierRoleLabel}.`;
 
         updated = target;
 
@@ -4942,7 +4983,7 @@ apiRouter.patch(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Contribution Accepted: ${target.amount} ${draft.fundConfig.currency} (${target.billingMonth})`,
-              body: `Assalamu Alaikum ${member.name}, your Central Account contribution of ${target.amount} ${draft.fundConfig.currency} via ${target.providerName} (${target.billingMonth}) has been confirmed by Accounts Committee (${viewer.name}) and added to the cooperative fund balance.`,
+              body: `Assalamu Alaikum ${member.name}, your Central Account contribution of ${target.amount} ${draft.fundConfig.currency} via ${target.providerName} (${target.billingMonth}) has been confirmed by ${verifierRoleLabel} (${viewer.name}) and added to the cooperative fund balance.`,
               relatedId: target.id,
             });
           } else {
@@ -4963,13 +5004,14 @@ apiRouter.patch(
           action: decision === 'approved' ? 'CONTRIBUTION_APPROVED' : 'CONTRIBUTION_REJECTED',
           resourceType: 'contribution',
           resourceId: target.id,
-          summary: `${viewer.name} (Accounts) ${decision} ${target.memberName}'s ${target.billingMonth} Central contribution (${target.amount})`,
+          summary: `${viewer.name} (${verifierRoleLabel}) ${decision} ${target.memberName}'s ${target.billingMonth} Central contribution (${target.amount})`,
           payload: {
             contributionId: target.id,
             memberId: target.userId,
             amount: target.amount,
             settlementChannel: target.settlementChannel || 'central_account',
             decision,
+            verifierRole: verifierRoleLabel,
             reviewNote: target.reviewNote,
           },
         });
@@ -5029,6 +5071,13 @@ apiRouter.patch(
       });
       res.json({ contribution: hydrateContributionForViewer(updated, viewer, latestState) });
     } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_SMS_RECEIVER_VERIFIER') {
+        res.status(403).json({
+          error:
+            'Only the designated Bank Account Holder (SMS Receiver) can approve or deny Central Account contributions.',
+        });
+        return;
+      }
       if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
         res.status(403).json({
           error: 'Only active Accounts Committee members can verify Central Account contributions.',
@@ -7899,14 +7948,7 @@ apiRouter.post(
             });
           }
         } else {
-          const access = getMemberCommitteeAccess(draft, viewer.id);
-          const accountsUsers = access.accountsMembers
-            .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
-            .filter((u): u is StoredUser => Boolean(u));
-          const reviewers =
-            accountsUsers.length > 0
-              ? accountsUsers
-              : draft.users.filter((u) => userHasRole(u, 'admin') && u.status === 'active');
+          const reviewers = resolveCentralDepositReviewers(draft);
           reviewers.forEach((acct) => {
             queueEmailNotification(draft, {
               type: 'loan_repayment_notice',
@@ -7914,7 +7956,7 @@ apiRouter.post(
               recipientName: acct.name,
               recipientUserId: acct.id,
               subject: `Central Account Kisti Verification: ${loan.id} Installment #${num}`,
-              body: `${viewer.name} submitted installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id} to Central Account via ${providerName} (${inst.maskedReference}). Please confirm receipt to credit the Installment Refund pool.`,
+              body: `${viewer.name} submitted installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id} to Central Account via ${providerName} (${inst.maskedReference}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
               relatedId: `${loan.id}#${num}`,
             });
           });
@@ -8323,8 +8365,13 @@ apiRouter.patch(
       let updatedLoan: LoanRequest | null = null;
 
       const latestState = await updateVaultState((draft) => {
-        if (!hasAccountsCommitteeAccess(draft, viewer)) {
-          throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        if (!hasCentralDepositVerifierAccess(draft, viewer)) {
+          const access = getMemberCommitteeAccess(draft, viewer.id);
+          throw new Error(
+            access.hasDesignatedSmsReceiver
+              ? 'NOT_SMS_RECEIVER_VERIFIER'
+              : 'NOT_ACCOUNTS_COMMITTEE_MEMBER'
+          );
         }
 
         const loan = draft.loans.find((l) => l.id === id);
@@ -8343,6 +8390,11 @@ apiRouter.patch(
         if (inst.status !== 'pending_verification') {
           throw new Error('NO_PENDING_INSTALLMENT');
         }
+
+        const access = getMemberCommitteeAccess(draft, viewer.id);
+        const verifierRoleLabel = access.hasDesignatedSmsReceiver
+          ? 'Bank Account Holder (SMS Receiver)'
+          : 'Accounts Committee';
 
         if (approve) {
           inst.status = 'paid';
@@ -8387,7 +8439,7 @@ apiRouter.patch(
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Repayment Verified: ${loan.id} Installment #${num}`,
-              body: `Assalamu Alaikum ${borrower.name}, installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id} has been verified by Accounts Committee (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
+              body: `Assalamu Alaikum ${borrower.name}, installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id} has been verified by ${verifierRoleLabel} (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
               relatedId: `${loan.id}#${num}`,
             });
           } else {
@@ -8408,11 +8460,12 @@ apiRouter.patch(
           action: approve ? 'REPAYMENT_VERIFIED' : 'REPAYMENT_REJECTED',
           resourceType: 'repayment',
           resourceId: `${loan.id}#${num}`,
-          summary: `${viewer.name} (Accounts) ${approve ? 'verified' : 'rejected'} installment #${num} for ${loan.borrowerName}'s loan`,
+          summary: `${viewer.name} (${verifierRoleLabel}) ${approve ? 'verified' : 'rejected'} installment #${num} for ${loan.borrowerName}'s loan`,
           payload: {
             loanId: loan.id,
             installmentNumber: num,
             approved: approve,
+            verifierRole: verifierRoleLabel,
             reviewNote: reviewNote || undefined,
             remainingBalance: loan.remainingBalance,
             loanStatus: loan.status,
@@ -8494,6 +8547,13 @@ apiRouter.patch(
       });
       res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
     } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_SMS_RECEIVER_VERIFIER') {
+        res.status(403).json({
+          error:
+            'Only the designated Bank Account Holder (SMS Receiver) can approve or deny Central Account repayments.',
+        });
+        return;
+      }
       if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
         res.status(403).json({
           error: 'Only active Accounts Committee members can verify Central Account repayments.',
@@ -9383,6 +9443,8 @@ apiRouter.post(
         shuraMemberIds?: string[];
         accountsMemberIds?: string[];
         bankHolderMemberIds?: string[];
+        smsReceiverMemberId?: string | null;
+        smsReceiverMemberIds?: unknown;
         archivePrevious?: boolean;
       };
       const viewer = req.authUser!;
@@ -9402,7 +9464,9 @@ apiRouter.post(
       const status =
         /already exists/i.test(message)
           ? 409
-          : /limit|duplicate|general member|format|earlier|invalid|active account/i.test(message)
+          : /limit|duplicate|general member|format|earlier|invalid|active account|sms receiver|bank account holder|1 person|only 1/i.test(
+                message
+              )
             ? 400
             : 500;
       res.status(status).json({ error: message });
@@ -9425,6 +9489,8 @@ apiRouter.patch(
         shuraMemberIds?: string[];
         accountsMemberIds?: string[];
         bankHolderMemberIds?: string[];
+        smsReceiverMemberId?: string | null;
+        smsReceiverMemberIds?: unknown;
       };
       const viewer = req.authUser!;
 
@@ -9440,9 +9506,52 @@ apiRouter.patch(
       const message = err instanceof Error ? err.message : 'Failed to update committee term.';
       const status = /not found/i.test(message)
         ? 404
-        : /archived|limit|duplicate|general member|format|earlier|invalid|active account/i.test(
+        : /archived|limit|duplicate|general member|format|earlier|invalid|active account|sms receiver|bank account holder|1 person|only 1/i.test(
               message
             )
+          ? 400
+          : 500;
+      res.status(status).json({ error: message });
+    }
+  }
+);
+
+apiRouter.delete(
+  '/admin/committees/:id/:committeeKey/members/:memberId',
+  requireAuth,
+  requireRole(['admin']),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const id = String(req.params.id || '');
+      const rawKey = String(req.params.committeeKey || '').trim();
+      const memberId = String(req.params.memberId || '').trim();
+      const validKeys: CommitteeKey[] = ['shura', 'accounts', 'bank_holders'];
+      if (!validKeys.includes(rawKey as CommitteeKey)) {
+        res.status(400).json({ error: 'Invalid committee key.' });
+        return;
+      }
+      const committeeKey = rawKey as CommitteeKey;
+      const viewer = req.authUser!;
+
+      const nextState = await updateVaultState((draft) => {
+        removeCommitteeMemberInState(draft, viewer, id, committeeKey, memberId);
+        return draft;
+      });
+
+      broadcastRealtimeEvent('committee:updated', {
+        termId: id,
+        committeeKey,
+        removedMemberId: memberId,
+        action: 'member_removed',
+      });
+      broadcastRealtimeEvent('audit:updated', { action: 'COMMITTEE_MEMBER_REMOVED' });
+      res.json({ committees: buildCommitteesOverview(nextState) });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to remove member from committee.';
+      const status = /not found|not currently assigned/i.test(message)
+        ? 404
+        : /archived|invalid/i.test(message)
           ? 400
           : 500;
       res.status(status).json({ error: message });
@@ -9465,6 +9574,8 @@ apiRouter.post(
         shuraMemberIds?: string[];
         accountsMemberIds?: string[];
         bankHolderMemberIds?: string[];
+        smsReceiverMemberId?: string | null;
+        smsReceiverMemberIds?: unknown;
       };
       const viewer = req.authUser!;
       let newTermId = '';
@@ -9486,7 +9597,7 @@ apiRouter.post(
       const message = err instanceof Error ? err.message : 'Failed to renew 1-year committee.';
       const status = /not found/i.test(message)
         ? 404
-        : /active|limit|duplicate|general member|format|earlier|invalid|active account/i.test(
+        : /active|limit|duplicate|general member|format|earlier|invalid|active account|sms receiver|bank account holder|1 person|only 1/i.test(
               message
             )
           ? 400

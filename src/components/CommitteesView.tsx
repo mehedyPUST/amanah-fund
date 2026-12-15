@@ -18,6 +18,8 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Smartphone,
+  UserMinus,
   Users,
   X,
 } from 'lucide-react';
@@ -38,6 +40,7 @@ import { formatDateTime, formatShortDate, getDhakaTodayYmd } from '../utils/form
 import { triggerHaptic } from '../utils/haptics.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
+import { ActionModal } from './ActionModal.tsx';
 import { DateInput } from './DateInput.tsx';
 import { useToast } from './ToastProvider.tsx';
 
@@ -128,9 +131,17 @@ export function CommitteesView({
   const [shuraIds, setShuraIds] = useState<string[]>([]);
   const [accountsIds, setAccountsIds] = useState<string[]>([]);
   const [bankHolderIds, setBankHolderIds] = useState<string[]>([]);
+  const [smsReceiverId, setSmsReceiverId] = useState<string>('');
   const [memberSearch, setMemberSearch] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [seatActionBusyId, setSeatActionBusyId] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<{
+    termId: string;
+    committeeKey: CommitteeKey;
+    seat: CommitteeMemberSeat;
+  } | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
 
   const loadCommittees = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -184,7 +195,13 @@ export function CommitteesView({
         setNotesInput(active.notes || '');
         setShuraIds(active.shuraMembers.map((m) => m.memberId));
         setAccountsIds(active.accountsMembers.map((m) => m.memberId));
-        setBankHolderIds(active.bankHolderMembers.map((m) => m.memberId));
+        const bankIds = active.bankHolderMembers.map((m) => m.memberId);
+        setBankHolderIds(bankIds);
+        const currentSmsId =
+          active.smsReceiverMemberId ||
+          active.bankHolderMembers.find((m) => m.isSmsReceiver)?.memberId ||
+          '';
+        setSmsReceiverId(currentSmsId && bankIds.includes(currentSmsId) ? currentSmsId : '');
       } else if (mode === 'renew' && active) {
         const nextNum = (active.termNumber || 1) + 1;
         const nextStart = active.endDate ? addOneDayClient(active.endDate) : todayYmd;
@@ -203,6 +220,7 @@ export function CommitteesView({
         setShuraIds([]);
         setAccountsIds([]);
         setBankHolderIds([]);
+        setSmsReceiverId('');
       } else {
         const nextNum = (data?.historyTerms.reduce((m, h) => Math.max(m, h.termNumber || 0), 0) ?? 0) + 1;
         const start = todayYmd;
@@ -221,6 +239,7 @@ export function CommitteesView({
         setShuraIds([]);
         setAccountsIds([]);
         setBankHolderIds([]);
+        setSmsReceiverId('');
       }
 
       setEditorOpen(true);
@@ -256,6 +275,9 @@ export function CommitteesView({
         key,
         current.filter((id) => id !== memberId)
       );
+      if (key === 'bank_holders' && smsReceiverId === memberId) {
+        setSmsReceiverId('');
+      }
       setFormError(null);
       return;
     }
@@ -277,9 +299,16 @@ export function CommitteesView({
     setAccountsIds(
       active.accountsMembers.map((m) => m.memberId).filter((id) => eligibleSet.has(id)).slice(0, 4)
     );
-    setBankHolderIds(
-      active.bankHolderMembers.map((m) => m.memberId).filter((id) => eligibleSet.has(id)).slice(0, 3)
-    );
+    const copiedBankIds = active.bankHolderMembers
+      .map((m) => m.memberId)
+      .filter((id) => eligibleSet.has(id))
+      .slice(0, 3);
+    setBankHolderIds(copiedBankIds);
+    const prevSmsId =
+      active.smsReceiverMemberId ||
+      active.bankHolderMembers.find((m) => m.isSmsReceiver)?.memberId ||
+      '';
+    setSmsReceiverId(prevSmsId && copiedBankIds.includes(prevSmsId) ? prevSmsId : '');
     triggerHaptic('selection');
   }
 
@@ -297,6 +326,8 @@ export function CommitteesView({
     setSaving(true);
     setFormError(null);
     try {
+      const normalizedSmsId =
+        smsReceiverId && bankHolderIds.includes(smsReceiverId) ? smsReceiverId : null;
       const payload = {
         title: termTitleInput.trim() || undefined,
         startDate: startDateInput,
@@ -305,6 +336,7 @@ export function CommitteesView({
         shuraMemberIds: shuraIds,
         accountsMemberIds: accountsIds,
         bankHolderMemberIds: bankHolderIds,
+        smsReceiverMemberId: normalizedSmsId,
       };
 
       let res: { committees: CommitteesOverviewPayload };
@@ -330,6 +362,59 @@ export function CommitteesView({
       setFormError(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleToggleSmsReceiver(term: CommitteeTerm, memberId: string, currentlyMarked: boolean) {
+    setSeatActionBusyId(memberId);
+    try {
+      const res = await api.updateCommitteeTerm(term.id, {
+        smsReceiverMemberId: currentlyMarked ? null : memberId,
+      });
+      triggerHaptic('success');
+      setData(res.committees);
+      toast.success(
+        currentlyMarked ? t('smsReceiverClearedTitle') : t('smsReceiverUpdatedTitle'),
+        currentlyMarked ? t('smsReceiverClearedDesc') : t('smsReceiverUpdatedDesc')
+      );
+      if (onRefresh) {
+        await onRefresh();
+      }
+    } catch (err) {
+      triggerHaptic('error');
+      toast.error(t('saveFailed'), err instanceof Error ? err.message : t('saveFailed'));
+    } finally {
+      setSeatActionBusyId(null);
+    }
+  }
+
+  async function handleConfirmRemoveSeat() {
+    if (!removeTarget) return;
+    setRemoveBusy(true);
+    try {
+      const res = await api.removeCommitteeMember(
+        removeTarget.termId,
+        removeTarget.committeeKey,
+        removeTarget.seat.memberId
+      );
+      triggerHaptic('success');
+      setData(res.committees);
+      setRemoveTarget(null);
+      toast.success(
+        t('memberRemovedTitle'),
+        t('memberRemovedDesc', {
+          name: removeTarget.seat.memberName,
+          committee: committeeTitle(removeTarget.committeeKey),
+        })
+      );
+      if (onRefresh) {
+        await onRefresh();
+      }
+    } catch (err) {
+      triggerHaptic('error');
+      toast.error(t('saveFailed'), err instanceof Error ? err.message : t('saveFailed'));
+    } finally {
+      setRemoveBusy(false);
     }
   }
 
@@ -725,6 +810,12 @@ export function CommitteesView({
                             );
                           }
 
+                          const isSeatSmsReceiver =
+                            key === 'bank_holders' &&
+                            (Boolean(seat.isSmsReceiver) ||
+                              activeTerm.smsReceiverMemberId === seat.memberId);
+                          const isBusy = seatActionBusyId === seat.memberId;
+
                           return (
                             <div
                               key={`${key}-${seat.memberId}`}
@@ -733,8 +824,14 @@ export function CommitteesView({
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <MemberSeatAvatar name={seat.memberName} photoUrl={seat.photoUrl} />
                                 <div className="min-w-0">
-                                  <div className="text-sm font-medium text-slate-900 dark:text-white truncate">
-                                    {seat.memberName}
+                                  <div className="text-sm font-medium text-slate-900 dark:text-white truncate flex items-center gap-1.5">
+                                    <span className="truncate">{seat.memberName}</span>
+                                    {isSeatSmsReceiver && (
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 text-[11px] font-semibold shrink-0">
+                                        <Smartphone className="w-3 h-3" aria-hidden="true" />
+                                        <span>{t('smsReceiverBadge')}</span>
+                                      </span>
+                                    )}
                                   </div>
                                   <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                                     <span className="font-mono tabular-nums">{seat.memberCode}</span>
@@ -747,6 +844,56 @@ export function CommitteesView({
                                 <span className="font-mono text-xs tabular-nums text-slate-400 dark:text-slate-500">
                                   #{idx + 1}
                                 </span>
+                                {isAdmin && key === 'bank_holders' && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void handleToggleSmsReceiver(
+                                        activeTerm,
+                                        seat.memberId,
+                                        isSeatSmsReceiver
+                                      )
+                                    }
+                                    title={
+                                      isSeatSmsReceiver
+                                        ? t('unmarkSmsReceiverTooltip')
+                                        : t('markSmsReceiverTooltip')
+                                    }
+                                    aria-label={
+                                      isSeatSmsReceiver
+                                        ? t('unmarkSmsReceiverAria', { name: seat.memberName })
+                                        : t('markSmsReceiverAria', { name: seat.memberName })
+                                    }
+                                    className={`min-h-[32px] px-2 rounded-lg border text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50 ${
+                                      isSeatSmsReceiver
+                                        ? 'border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/45 text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50'
+                                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#052735]'
+                                    }`}
+                                  >
+                                    <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span className="hidden sm:inline">
+                                      {isSeatSmsReceiver ? t('smsShortActive') : t('markSmsShort')}
+                                    </span>
+                                  </button>
+                                )}
+                                {isAdmin && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setRemoveTarget({
+                                        termId: activeTerm.id,
+                                        committeeKey: key,
+                                        seat,
+                                      })
+                                    }
+                                    title={t('removeMemberTooltip', { name: seat.memberName })}
+                                    aria-label={t('removeMemberAria', { name: seat.memberName })}
+                                    className="min-h-[34px] min-w-[34px] rounded-lg border border-red-200/80 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/25 hover:bg-red-600 hover:text-white hover:border-red-600 text-red-700 dark:text-red-400 flex items-center justify-center cursor-pointer transition-colors"
+                                  >
+                                    <UserMinus className="w-3.5 h-3.5" aria-hidden="true" />
+                                  </button>
+                                )}
                                 {onViewMemberProfile && (
                                   <button
                                     type="button"
@@ -762,6 +909,11 @@ export function CommitteesView({
                           );
                         })}
                       </div>
+                      {key === 'bank_holders' && (
+                        <p className="text-xs text-sky-800/90 dark:text-sky-300/90 pt-2 border-t border-slate-100 dark:border-[#123342]/70 leading-relaxed">
+                          {t('smsReceiverRuleHint')}
+                        </p>
+                      )}
                     </div>
                   </section>
                 );
@@ -905,6 +1057,13 @@ export function CommitteesView({
                                       <span className="font-medium text-slate-800 dark:text-slate-100 truncate">
                                         {seat.memberName}
                                       </span>
+                                      {key === 'bank_holders' &&
+                                        (Boolean(seat.isSmsReceiver) ||
+                                          term.smsReceiverMemberId === seat.memberId) && (
+                                          <span className="text-[11px] font-semibold text-sky-700 dark:text-sky-400 shrink-0">
+                                            · {t('smsReceiverBadge')}
+                                          </span>
+                                        )}
                                       <span className="font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
                                         {seat.memberCode}
                                       </span>
@@ -958,6 +1117,8 @@ export function CommitteesView({
         shuraIds={shuraIds}
         accountsIds={accountsIds}
         bankHolderIds={bankHolderIds}
+        smsReceiverId={smsReceiverId}
+        onChangeSmsReceiver={setSmsReceiverId}
         eligibleMembers={filteredEligibleMembers}
         eligibleMap={eligibleMap}
         memberSearch={memberSearch}
@@ -967,6 +1128,45 @@ export function CommitteesView({
         onSubmit={handleSaveCommitteeTerm}
         onClose={() => {
           if (!saving) setEditorOpen(false);
+        }}
+      />
+
+      <ActionModal
+        open={Boolean(removeTarget)}
+        mode="confirm"
+        tone="red"
+        title={
+          removeTarget
+            ? t('removeConfirmTitle', { name: removeTarget.seat.memberName })
+            : ''
+        }
+        description={
+          removeTarget
+            ? t('removeConfirmDesc', {
+                name: removeTarget.seat.memberName,
+                committee: committeeTitle(removeTarget.committeeKey),
+              })
+            : ''
+        }
+        details={
+          removeTarget
+            ? [
+                {
+                  label: t('removeDetailMember'),
+                  value: `${removeTarget.seat.memberName} (${removeTarget.seat.memberCode})`,
+                },
+                {
+                  label: t('removeDetailCommittee'),
+                  value: committeeTitle(removeTarget.committeeKey),
+                },
+              ]
+            : undefined
+        }
+        confirmLabel={t('removeConfirmBtn')}
+        busy={removeBusy}
+        onConfirm={() => void handleConfirmRemoveSeat()}
+        onClose={() => {
+          if (!removeBusy) setRemoveTarget(null);
         }}
       />
     </motion.div>
@@ -992,6 +1192,8 @@ interface CommitteeEditorModalProps {
   shuraIds: string[];
   accountsIds: string[];
   bankHolderIds: string[];
+  smsReceiverId: string;
+  onChangeSmsReceiver: (id: string) => void;
   eligibleMembers: CommitteeEligibleMember[];
   eligibleMap: Map<string, CommitteeEligibleMember>;
   memberSearch: string;
@@ -1021,6 +1223,8 @@ function CommitteeEditorModal({
   shuraIds,
   accountsIds,
   bankHolderIds,
+  smsReceiverId,
+  onChangeSmsReceiver,
   eligibleMembers,
   eligibleMap,
   memberSearch,
@@ -1268,6 +1472,8 @@ function CommitteeEditorModal({
                     <div className="flex flex-wrap gap-1.5">
                       {selectedIdsForActiveTab.map((memberId, idx) => {
                         const member = eligibleMap.get(memberId);
+                        const isMarkedSms =
+                          editorCommitteeTab === 'bank_holders' && smsReceiverId === memberId;
                         return (
                           <button
                             key={memberId}
@@ -1279,10 +1485,63 @@ function CommitteeEditorModal({
                               #{idx + 1}
                             </span>
                             <span>{member ? member.name : memberId}</span>
+                            {isMarkedSms && (
+                              <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                                · {t('smsReceiverBadge')}
+                              </span>
+                            )}
                             <X className="w-3 h-3 text-slate-400" aria-hidden="true" />
                           </button>
                         );
                       })}
+                    </div>
+                  )}
+
+                  {editorCommitteeTab === 'bank_holders' && bankHolderIds.length > 0 && (
+                    <div className="pt-2.5 mt-2 border-t border-slate-200/80 dark:border-[#123342]/80 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-medium text-sky-800 dark:text-sky-300 inline-flex items-center gap-1.5">
+                          <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{t('modal.smsReceiverSelectLabel')}</span>
+                        </span>
+                        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          {t('modal.smsReceiverOnePersonHint')}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {bankHolderIds.map((memberId) => {
+                          const member = eligibleMap.get(memberId);
+                          const isSelected = smsReceiverId === memberId;
+                          return (
+                            <button
+                              key={`sms-${memberId}`}
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic('selection');
+                                onChangeSmsReceiver(isSelected ? '' : memberId);
+                              }}
+                              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                isSelected
+                                  ? 'bg-sky-600 border-sky-600 text-white'
+                                  : 'bg-white dark:bg-[#021923] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-sky-400'
+                              }`}
+                            >
+                              <span
+                                className={`w-3 h-3 rounded-full border flex items-center justify-center ${
+                                  isSelected
+                                    ? 'border-white bg-white'
+                                    : 'border-slate-400 dark:border-slate-500'
+                                }`}
+                              >
+                                {isSelected && (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-sky-600" />
+                                )}
+                              </span>
+                              <span>{member ? member.name : memberId}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>

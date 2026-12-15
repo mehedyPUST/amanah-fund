@@ -732,7 +732,11 @@ export function DashboardShell() {
   const isAdmin = user?.role === 'admin';
   const isAccountsMember = Boolean(overview?.personal.isAccountsMember);
   const isShuraMember = Boolean(overview?.personal.isShuraMember);
-  const isCommitteeMember = Boolean(user && !isAdmin && (isAccountsMember || isShuraMember));
+  const isBankHolderMember = Boolean(overview?.personal.isBankHolderMember);
+  const isSmsReceiver = Boolean(overview?.personal.isSmsReceiver);
+  const isCommitteeMember = Boolean(
+    user && !isAdmin && (isAccountsMember || isShuraMember || isBankHolderMember || isSmsReceiver)
+  );
   const isStaff = Boolean(user && (isAdmin || isCommitteeMember));
   const contributions = contributionsQuery.data?.contributions ?? EMPTY_CONTRIBUTIONS;
   const loans = loansQuery.data?.loans ?? EMPTY_LOANS;
@@ -1654,6 +1658,7 @@ export function DashboardShell() {
     if (sectionId === 'manager-desk' && isStaff) {
       return (
         overview.treasury.pendingContributionsCount +
+        overview.treasury.pendingShuraReviewCount +
         overview.treasury.pendingLoansReviewCount +
         overview.treasury.pendingDisbursementsCount +
         overview.treasury.pendingRepaymentsCount +
@@ -3151,7 +3156,12 @@ export function DashboardShell() {
                     user={user}
                     config={overview?.config || null}
                     treasury={overview?.treasury || null}
-                    isAccountsMember={Boolean(overview?.personal.isAccountsMember)}
+                    isAccountsMember={isAccountsMember}
+                    isShuraMember={isShuraMember}
+                    isSmsReceiver={isSmsReceiver}
+                    hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
+                    smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
+                    smsReceiverMemberCode={overview?.personal.smsReceiverMemberCode}
                     isCommitteeStaff={isCommitteeMember}
                     hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
                     loading={

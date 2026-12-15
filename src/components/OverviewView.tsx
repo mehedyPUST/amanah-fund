@@ -108,7 +108,12 @@ export function OverviewView({
 
   const { config, treasury, personal, phase, daysUntilMaturity } = overview;
   const ccy = config.currency;
-  const isCommitteeMember = Boolean(personal.isAccountsMember || personal.isShuraMember);
+  const isCommitteeMember = Boolean(
+    personal.isAccountsMember ||
+      personal.isShuraMember ||
+      personal.isBankHolderMember ||
+      personal.isSmsReceiver
+  );
   const isAdmin = user.role === 'admin';
   const isStaff = isAdmin || isCommitteeMember;
 
@@ -334,7 +339,9 @@ export function OverviewView({
           </div>
           <button
             type="button"
-            onClick={() => onNavigate('quard-hasan')}
+            onClick={() =>
+              onOpenManagerDeskTab ? onOpenManagerDeskTab('qard-hasan') : onNavigate('quard-hasan')
+            }
             className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
           >
             {t('alerts.openQardHasan')} →
@@ -1062,7 +1069,7 @@ export function OverviewView({
                 </span>
               </div>
               <div className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {treasury.pendingLoansReviewCount}
+                {treasury.pendingLoansReviewCount + treasury.pendingShuraReviewCount}
               </div>
               <div className="text-xs text-slate-600 dark:text-slate-400 font-medium group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
                 {isStaff

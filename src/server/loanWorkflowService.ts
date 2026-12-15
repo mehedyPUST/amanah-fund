@@ -200,6 +200,10 @@ export interface CommitteeAccessSummary {
   isShuraMember: boolean;
   isAccountsMember: boolean;
   isBankHolderMember: boolean;
+  hasDesignatedSmsReceiver: boolean;
+  smsReceiverMemberId?: string;
+  smsReceiverSeat: CommitteeMemberSeat | null;
+  isSmsReceiver: boolean;
 }
 
 export function getMemberCommitteeAccess(
@@ -210,6 +214,17 @@ export function getMemberCommitteeAccess(
   const shuraMembers = activeTerm?.shuraMembers || [];
   const accountsMembers = activeTerm?.accountsMembers || [];
   const bankHolderMembers = activeTerm?.bankHolderMembers || [];
+  const explicitReceiverId =
+    typeof activeTerm?.smsReceiverMemberId === 'string' && activeTerm.smsReceiverMemberId.trim()
+      ? activeTerm.smsReceiverMemberId.trim()
+      : undefined;
+  const smsReceiverSeat =
+    (explicitReceiverId
+      ? bankHolderMembers.find((m) => m.memberId === explicitReceiverId)
+      : undefined) ||
+    bankHolderMembers.find((m) => m.isSmsReceiver) ||
+    null;
+  const smsReceiverMemberId = smsReceiverSeat?.memberId;
   return {
     activeTerm,
     shuraMembers,
@@ -218,6 +233,10 @@ export function getMemberCommitteeAccess(
     isShuraMember: shuraMembers.some((m) => m.memberId === userId),
     isAccountsMember: accountsMembers.some((m) => m.memberId === userId),
     isBankHolderMember: bankHolderMembers.some((m) => m.memberId === userId),
+    hasDesignatedSmsReceiver: Boolean(smsReceiverSeat),
+    smsReceiverMemberId,
+    smsReceiverSeat,
+    isSmsReceiver: Boolean(smsReceiverMemberId && smsReceiverMemberId === userId),
   };
 }
 

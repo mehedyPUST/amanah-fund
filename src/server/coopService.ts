@@ -994,6 +994,14 @@ export function buildDashboardOverview(
       isAccountsMember: committeeAccess.isAccountsMember,
       hasSeatedAccountsCommittee: committeeAccess.accountsMembers.length > 0,
       isBankHolderMember: committeeAccess.isBankHolderMember,
+      isSmsReceiver: committeeAccess.isSmsReceiver,
+      hasDesignatedSmsReceiver: committeeAccess.hasDesignatedSmsReceiver,
+      ...(committeeAccess.smsReceiverSeat
+        ? {
+            smsReceiverMemberName: committeeAccess.smsReceiverSeat.memberName,
+            smsReceiverMemberCode: committeeAccess.smsReceiverSeat.memberCode,
+          }
+        : {}),
       pendingMyShuraSignatureCount,
       pendingAccountsDisbursementCount,
     },
@@ -1008,14 +1016,14 @@ export function hydrateContributionForViewer(
   viewer: PublicUser,
   state?: VaultState
 ): Contribution {
-  const isAccountsMember = state
-    ? getMemberCommitteeAccess(state, viewer.id).isAccountsMember
-    : false;
+  const access = state ? getMemberCommitteeAccess(state, viewer.id) : null;
   const isP2pRecipient =
     contribution.settlementChannel === 'p2p' && contribution.p2pRecipientUserId === viewer.id;
   const canDecrypt =
     viewer.role === 'admin' ||
-    isAccountsMember ||
+    Boolean(access?.isAccountsMember) ||
+    Boolean(access?.isSmsReceiver) ||
+    Boolean(access?.isBankHolderMember) ||
     isP2pRecipient ||
     viewer.id === contribution.userId;
 
@@ -1057,7 +1065,11 @@ export function hydrateLoanForViewer(
     const isInstP2pRecipient =
       inst.settlementChannel === 'p2p' && inst.p2pRecipientUserId === viewer.id;
     const canSeeReceipt =
-      canDecryptSensitive || isInstP2pRecipient || Boolean(access?.isAccountsMember);
+      canDecryptSensitive ||
+      isInstP2pRecipient ||
+      Boolean(access?.isAccountsMember) ||
+      Boolean(access?.isSmsReceiver) ||
+      Boolean(access?.isBankHolderMember);
     if (!inst.encryptedReceipt || !canSeeReceipt) {
       return { ...inst, decryptedReceipt: undefined };
     }
@@ -2825,6 +2837,55 @@ function resolveCommitteeSeats(
   return seats;
 }
 
+function syncBankHolderSmsReceiverFlag(
+  seats: CommitteeMemberSeat[],
+  smsReceiverMemberId?: string
+): CommitteeMemberSeat[] {
+  return seats.map((seat) => {
+    if (smsReceiverMemberId && seat.memberId === smsReceiverMemberId) {
+      return { ...seat, isSmsReceiver: true };
+    }
+    if ('isSmsReceiver' in seat) {
+      const rest = { ...seat };
+      delete rest.isSmsReceiver;
+      return rest;
+    }
+    return seat;
+  });
+}
+
+function resolveValidatedSmsReceiverId(
+  bankHolderSeats: CommitteeMemberSeat[],
+  requestedSmsReceiverId: string | null | undefined,
+  requestedSmsReceiverIds?: unknown
+): string | undefined {
+  if (Array.isArray(requestedSmsReceiverIds)) {
+    const cleaned = Array.from(
+      new Set(
+        requestedSmsReceiverIds
+          .map((id) => (typeof id === 'string' ? id.trim() : ''))
+          .filter(Boolean)
+      )
+    );
+    if (cleaned.length > 1) {
+      throw new Error('Only 1 Bank Account Holder member can be marked as the SMS Receiver.');
+    }
+    if (cleaned.length === 1 && !requestedSmsReceiverId) {
+      requestedSmsReceiverId = cleaned[0];
+    }
+  }
+  const trimmed = typeof requestedSmsReceiverId === 'string' ? requestedSmsReceiverId.trim() : '';
+  if (!trimmed) {
+    return undefined;
+  }
+  if (!bankHolderSeats.some((seat) => seat.memberId === trimmed)) {
+    throw new Error(
+      'SMS Receiver must be an assigned member of the Bank Account Holders committee (1 person only).'
+    );
+  }
+  return trimmed;
+}
+
 function hydrateActiveTermSnapshots(state: VaultState, term: CommitteeTerm): CommitteeTerm {
   const userById = new Map((state.users || []).map((u) => [u.id, u]));
   const refreshSeat = (seat: CommitteeMemberSeat): CommitteeMemberSeat => {
@@ -2840,11 +2901,20 @@ function hydrateActiveTermSnapshots(state: VaultState, term: CommitteeTerm): Com
     };
   };
 
+  const bankHolders = (term.bankHolderMembers || []).map(refreshSeat);
+  const rawSmsId =
+    typeof term.smsReceiverMemberId === 'string' && term.smsReceiverMemberId.trim()
+      ? term.smsReceiverMemberId.trim()
+      : bankHolders.find((m) => m.isSmsReceiver)?.memberId;
+  const resolvedSmsId =
+    rawSmsId && bankHolders.some((m) => m.memberId === rawSmsId) ? rawSmsId : undefined;
+
   return {
     ...term,
     shuraMembers: (term.shuraMembers || []).map(refreshSeat),
     accountsMembers: (term.accountsMembers || []).map(refreshSeat),
-    bankHolderMembers: (term.bankHolderMembers || []).map(refreshSeat),
+    bankHolderMembers: syncBankHolderSmsReceiverFlag(bankHolders, resolvedSmsId),
+    ...(resolvedSmsId ? { smsReceiverMemberId: resolvedSmsId } : { smsReceiverMemberId: undefined }),
   };
 }
 
@@ -2910,6 +2980,8 @@ export interface CommitteeTermMutationInput {
   shuraMemberIds?: string[];
   accountsMemberIds?: string[];
   bankHolderMemberIds?: string[];
+  smsReceiverMemberId?: string | null;
+  smsReceiverMemberIds?: unknown;
   archivePrevious?: boolean;
 }
 
@@ -2952,11 +3024,20 @@ export function createCommitteeTermInState(
 
   const shuraMembers = resolveCommitteeSeats(state, input.shuraMemberIds, 'shura', nowIso);
   const accountsMembers = resolveCommitteeSeats(state, input.accountsMemberIds, 'accounts', nowIso);
-  const bankHolderMembers = resolveCommitteeSeats(
+  const rawBankHolderMembers = resolveCommitteeSeats(
     state,
     input.bankHolderMemberIds,
     'bank_holders',
     nowIso
+  );
+  const smsReceiverMemberId = resolveValidatedSmsReceiverId(
+    rawBankHolderMembers,
+    input.smsReceiverMemberId,
+    input.smsReceiverMemberIds
+  );
+  const bankHolderMembers = syncBankHolderSmsReceiverFlag(
+    rawBankHolderMembers,
+    smsReceiverMemberId
   );
 
   if (activeTerms.length > 0 && input.archivePrevious) {
@@ -2979,6 +3060,7 @@ export function createCommitteeTermInState(
     shuraMembers,
     accountsMembers,
     bankHolderMembers,
+    ...(smsReceiverMemberId ? { smsReceiverMemberId } : {}),
     ...(typeof input.notes === 'string' && input.notes.trim()
       ? { notes: input.notes.trim().slice(0, 600) }
       : {}),
@@ -3003,6 +3085,7 @@ export function createCommitteeTermInState(
       shuraMemberIds: shuraMembers.map((m) => m.memberId),
       accountsMemberIds: accountsMembers.map((m) => m.memberId),
       bankHolderMemberIds: bankHolderMembers.map((m) => m.memberId),
+      ...(smsReceiverMemberId ? { smsReceiverMemberId } : {}),
     },
   });
 
@@ -3047,33 +3130,56 @@ export function updateCommitteeTermInState(
     throw new Error('End date cannot be earlier than start date.');
   }
 
-  if (input.shuraMemberIds !== undefined) {
-    target.shuraMembers = resolveCommitteeSeats(
-      state,
-      input.shuraMemberIds,
-      'shura',
-      nowIso,
-      target.shuraMembers
+  const nextShuraMembers =
+    input.shuraMemberIds !== undefined
+      ? resolveCommitteeSeats(state, input.shuraMemberIds, 'shura', nowIso, target.shuraMembers)
+      : target.shuraMembers;
+  const nextAccountsMembers =
+    input.accountsMemberIds !== undefined
+      ? resolveCommitteeSeats(
+          state,
+          input.accountsMemberIds,
+          'accounts',
+          nowIso,
+          target.accountsMembers
+        )
+      : target.accountsMembers;
+  const nextBankHolderRaw =
+    input.bankHolderMemberIds !== undefined
+      ? resolveCommitteeSeats(
+          state,
+          input.bankHolderMemberIds,
+          'bank_holders',
+          nowIso,
+          target.bankHolderMembers
+        )
+      : target.bankHolderMembers;
+
+  let nextSmsReceiverId: string | undefined;
+  if (input.smsReceiverMemberId !== undefined || input.smsReceiverMemberIds !== undefined) {
+    nextSmsReceiverId = resolveValidatedSmsReceiverId(
+      nextBankHolderRaw,
+      input.smsReceiverMemberId,
+      input.smsReceiverMemberIds
     );
+  } else if (
+    target.smsReceiverMemberId &&
+    nextBankHolderRaw.some((seat) => seat.memberId === target.smsReceiverMemberId)
+  ) {
+    nextSmsReceiverId = target.smsReceiverMemberId;
+  } else {
+    nextSmsReceiverId = undefined;
   }
-  if (input.accountsMemberIds !== undefined) {
-    target.accountsMembers = resolveCommitteeSeats(
-      state,
-      input.accountsMemberIds,
-      'accounts',
-      nowIso,
-      target.accountsMembers
-    );
+
+  target.shuraMembers = nextShuraMembers;
+  target.accountsMembers = nextAccountsMembers;
+  target.bankHolderMembers = syncBankHolderSmsReceiverFlag(nextBankHolderRaw, nextSmsReceiverId);
+  if (nextSmsReceiverId) {
+    target.smsReceiverMemberId = nextSmsReceiverId;
+  } else {
+    delete target.smsReceiverMemberId;
   }
-  if (input.bankHolderMemberIds !== undefined) {
-    target.bankHolderMembers = resolveCommitteeSeats(
-      state,
-      input.bankHolderMemberIds,
-      'bank_holders',
-      nowIso,
-      target.bankHolderMembers
-    );
-  }
+
   if (typeof input.title === 'string' && input.title.trim()) {
     target.title = input.title.trim().slice(0, 120);
   }
@@ -3104,6 +3210,83 @@ export function updateCommitteeTermInState(
       shuraMemberIds: target.shuraMembers.map((m) => m.memberId),
       accountsMemberIds: target.accountsMembers.map((m) => m.memberId),
       bankHolderMemberIds: target.bankHolderMembers.map((m) => m.memberId),
+      ...(nextSmsReceiverId ? { smsReceiverMemberId: nextSmsReceiverId } : {}),
+    },
+  });
+
+  return target;
+}
+
+export function removeCommitteeMemberInState(
+  state: VaultState,
+  actor: PublicUser,
+  termId: string,
+  committeeKey: CommitteeKey,
+  memberId: string,
+  now = new Date()
+): CommitteeTerm {
+  state.committeeTerms = Array.isArray(state.committeeTerms) ? state.committeeTerms : [];
+  const target = state.committeeTerms.find((t) => t.id === termId);
+  if (!target) {
+    throw new Error('Committee term not found.');
+  }
+  if (target.status !== 'active') {
+    throw new Error('Archived committee history records cannot be modified.');
+  }
+
+  const trimmedMemberId = String(memberId || '').trim();
+  if (!trimmedMemberId) {
+    throw new Error('Invalid committee member identifier.');
+  }
+
+  const getSeatList = (): CommitteeMemberSeat[] => {
+    if (committeeKey === 'shura') return target.shuraMembers || [];
+    if (committeeKey === 'accounts') return target.accountsMembers || [];
+    if (committeeKey === 'bank_holders') return target.bankHolderMembers || [];
+    throw new Error('Invalid committee key.');
+  };
+
+  const currentSeats = getSeatList();
+  const removedSeat = currentSeats.find((s) => s.memberId === trimmedMemberId);
+  if (!removedSeat) {
+    throw new Error('Member is not currently assigned to this committee.');
+  }
+
+  const filtered = currentSeats.filter((s) => s.memberId !== trimmedMemberId);
+  const nowIso = now.toISOString();
+
+  if (committeeKey === 'shura') {
+    target.shuraMembers = filtered;
+  } else if (committeeKey === 'accounts') {
+    target.accountsMembers = filtered;
+  } else {
+    const nextSmsId =
+      target.smsReceiverMemberId === trimmedMemberId ? undefined : target.smsReceiverMemberId;
+    if (nextSmsId) {
+      target.smsReceiverMemberId = nextSmsId;
+    } else {
+      delete target.smsReceiverMemberId;
+    }
+    target.bankHolderMembers = syncBankHolderSmsReceiverFlag(filtered, nextSmsId);
+  }
+
+  target.updatedAt = nowIso;
+  target.updatedBy = actor.name;
+
+  appendAuditLog(state, {
+    actor,
+    action: 'COMMITTEE_MEMBER_REMOVED',
+    resourceType: 'committee',
+    resourceId: target.id,
+    summary: `${actor.name} removed ${removedSeat.memberName} (${removedSeat.memberCode}) from ${committeeKey} in ${target.title}`,
+    payload: {
+      termId: target.id,
+      termNumber: target.termNumber,
+      committeeKey,
+      removedMemberId: removedSeat.memberId,
+      removedMemberName: removedSeat.memberName,
+      removedMemberCode: removedSeat.memberCode,
+      wasSmsReceiver: Boolean(removedSeat.isSmsReceiver),
     },
   });
 
@@ -3144,6 +3327,24 @@ export function archiveAndRenewCommitteeTermInState(
     throw new Error('New term end date cannot be earlier than start date.');
   }
 
+  const shuraMembers = resolveCommitteeSeats(state, input.shuraMemberIds, 'shura', nowIso);
+  const accountsMembers = resolveCommitteeSeats(state, input.accountsMemberIds, 'accounts', nowIso);
+  const rawBankHolderMembers = resolveCommitteeSeats(
+    state,
+    input.bankHolderMemberIds,
+    'bank_holders',
+    nowIso
+  );
+  const smsReceiverMemberId = resolveValidatedSmsReceiverId(
+    rawBankHolderMembers,
+    input.smsReceiverMemberId,
+    input.smsReceiverMemberIds
+  );
+  const bankHolderMembers = syncBankHolderSmsReceiverFlag(
+    rawBankHolderMembers,
+    smsReceiverMemberId
+  );
+
   const maxTermNumber = state.committeeTerms.reduce(
     (max, term) => Math.max(max, Number(term.termNumber) || 0),
     0
@@ -3153,15 +3354,6 @@ export function archiveAndRenewCommitteeTermInState(
     typeof input.title === 'string' && input.title.trim()
       ? input.title.trim().slice(0, 120)
       : `Committee Term #${nextTermNumber} (${nextStartDate.slice(0, 4)}–${nextEndDate.slice(0, 4)})`;
-
-  const shuraMembers = resolveCommitteeSeats(state, input.shuraMemberIds, 'shura', nowIso);
-  const accountsMembers = resolveCommitteeSeats(state, input.accountsMemberIds, 'accounts', nowIso);
-  const bankHolderMembers = resolveCommitteeSeats(
-    state,
-    input.bankHolderMemberIds,
-    'bank_holders',
-    nowIso
-  );
 
   // Archive target and any stray active terms cleanly into history
   for (const active of state.committeeTerms) {
@@ -3184,6 +3376,7 @@ export function archiveAndRenewCommitteeTermInState(
     shuraMembers,
     accountsMembers,
     bankHolderMembers,
+    ...(smsReceiverMemberId ? { smsReceiverMemberId } : {}),
     ...(typeof input.notes === 'string' && input.notes.trim()
       ? { notes: input.notes.trim().slice(0, 600) }
       : {}),
@@ -3210,6 +3403,7 @@ export function archiveAndRenewCommitteeTermInState(
       shuraMemberIds: shuraMembers.map((m) => m.memberId),
       accountsMemberIds: accountsMembers.map((m) => m.memberId),
       bankHolderMemberIds: bankHolderMembers.map((m) => m.memberId),
+      ...(smsReceiverMemberId ? { smsReceiverMemberId } : {}),
     },
   });
 

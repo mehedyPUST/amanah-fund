@@ -458,7 +458,34 @@ export function normalizeVaultState(state: VaultState): VaultState {
     ? state.usedActivationOtps
     : [];
   state.fcmTokens = Array.isArray(state.fcmTokens) ? state.fcmTokens : [];
-  state.committeeTerms = Array.isArray(state.committeeTerms) ? state.committeeTerms : [];
+  state.committeeTerms = Array.isArray(state.committeeTerms)
+    ? state.committeeTerms.map((term) => {
+        const bankHolders = Array.isArray(term.bankHolderMembers) ? term.bankHolderMembers : [];
+        const rawSmsId =
+          typeof term.smsReceiverMemberId === 'string' && term.smsReceiverMemberId.trim()
+            ? term.smsReceiverMemberId.trim()
+            : bankHolders.find((m) => m.isSmsReceiver)?.memberId;
+        const resolvedSmsId =
+          rawSmsId && bankHolders.some((m) => m.memberId === rawSmsId) ? rawSmsId : undefined;
+        return {
+          ...term,
+          shuraMembers: Array.isArray(term.shuraMembers) ? term.shuraMembers : [],
+          accountsMembers: Array.isArray(term.accountsMembers) ? term.accountsMembers : [],
+          bankHolderMembers: bankHolders.map((seat) => {
+            if (resolvedSmsId && seat.memberId === resolvedSmsId) {
+              return { ...seat, isSmsReceiver: true };
+            }
+            if ('isSmsReceiver' in seat) {
+              const rest = { ...seat };
+              delete rest.isSmsReceiver;
+              return rest;
+            }
+            return seat;
+          }),
+          ...(resolvedSmsId ? { smsReceiverMemberId: resolvedSmsId } : { smsReceiverMemberId: undefined }),
+        };
+      })
+    : [];
   state.p2pAssignments = Array.isArray(state.p2pAssignments) ? state.p2pAssignments : [];
   const nowMs = Date.now();
   state.revokedTokens = Array.isArray(state.revokedTokens)

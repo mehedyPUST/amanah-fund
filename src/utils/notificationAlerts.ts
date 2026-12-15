@@ -112,8 +112,12 @@ export function buildBellAlerts({
   const ccy = overview?.config.currency || 'BDT';
   const isAccountsMember = Boolean(overview?.personal.isAccountsMember);
   const isShuraMember = Boolean(overview?.personal.isShuraMember);
+  const isBankHolderMember = Boolean(overview?.personal.isBankHolderMember);
+  const isSmsReceiver = Boolean(overview?.personal.isSmsReceiver);
+  const hasDesignatedSmsReceiver = Boolean(overview?.personal.hasDesignatedSmsReceiver);
   const hasSeatedAccountsCommittee = Boolean(overview?.personal.hasSeatedAccountsCommittee);
-  const isStaff = user.role === 'admin' || isAccountsMember || isShuraMember;
+  const isStaff =
+    user.role === 'admin' || isAccountsMember || isShuraMember || isBankHolderMember || isSmsReceiver;
   const currentMonth = getDhakaCurrentYearMonth(now).monthKey;
   const currentMonthLabel = formatBillingMonth(currentMonth);
   const coveredLoanIds = new Set<string>();
@@ -160,7 +164,8 @@ export function buildBellAlerts({
         title: resolveTypeTitle('loan_shura_review_requested', n.subject),
         detail: n.subject,
         timestampLabel,
-        targetTab: 'quard-hasan',
+        targetTab: isStaff ? 'manager-desk' : 'quard-hasan',
+        managerDeskTab: isStaff ? 'qard-hasan' : undefined,
       });
     } else if (n.type === 'loan_shura_declined') {
       list.push({
@@ -529,6 +534,24 @@ export function buildBellAlerts({
     }
   }
 
+  if ((isShuraMember || user.role === 'admin') && (overview?.treasury.pendingShuraReviewCount || 0) > 0) {
+    const count = overview?.treasury.pendingShuraReviewCount || 0;
+    const deskLabel =
+      user.role === 'admin' ? tNotif('view.governanceDesk') : tNotif('view.managerDesk');
+    list.push({
+      id: 'staff-pending-shura-reviews',
+      group: 'governance',
+      tone: 'amber',
+      iconKey: 'queue',
+      categoryLabel: tNotif('bell.categoryQueue'),
+      title: tNotif('bell.shuraReviewPendingTitle'),
+      detail: tNotif('bell.shuraReviewPendingDetail', { count, desk: deskLabel }),
+      timestampLabel: tNotif('bell.shuraDeskQueue'),
+      targetTab: 'manager-desk',
+      managerDeskTab: 'qard-hasan',
+    });
+  }
+
   if (isStaff && (overview?.treasury.pendingLoansReviewCount || 0) > 0) {
     const count = overview?.treasury.pendingLoansReviewCount || 0;
     const deskLabel =
@@ -550,10 +573,10 @@ export function buildBellAlerts({
     });
   }
 
-  if (
-    (isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin')) &&
-    (overview?.treasury.pendingContributionsCount || 0) > 0
-  ) {
+  const canVerifyCentral = hasDesignatedSmsReceiver
+    ? isSmsReceiver
+    : isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
+  if (canVerifyCentral && (overview?.treasury.pendingContributionsCount || 0) > 0) {
     const count = overview?.treasury.pendingContributionsCount || 0;
     list.push({
       id: 'staff-pending-contribs',
@@ -561,7 +584,9 @@ export function buildBellAlerts({
       tone: 'amber',
       iconKey: 'queue',
       categoryLabel: tNotif('bell.categoryQueue'),
-      title: tNotif('bell.depositsAwaitingVerificationTitle'),
+      title: hasDesignatedSmsReceiver
+        ? tNotif('bell.depositsSmsReceiverTitle')
+        : tNotif('bell.depositsAwaitingVerificationTitle'),
       detail: tNotif('bell.depositsAwaitingVerificationDetail', { count }),
       timestampLabel: tNotif('bell.managerDeskQueue'),
       targetTab: 'manager-desk',

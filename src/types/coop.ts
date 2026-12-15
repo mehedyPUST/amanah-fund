@@ -1259,6 +1259,10 @@ export interface DashboardOverview {
     isAccountsMember?: boolean;
     hasSeatedAccountsCommittee?: boolean;
     isBankHolderMember?: boolean;
+    isSmsReceiver?: boolean;
+    hasDesignatedSmsReceiver?: boolean;
+    smsReceiverMemberName?: string;
+    smsReceiverMemberCode?: string;
     pendingMyShuraSignatureCount?: number;
     pendingAccountsDisbursementCount?: number;
   };
@@ -1680,6 +1684,7 @@ export interface CommitteeMemberSeat {
   roles?: UserRole[];
   assignedAt: string;
   note?: string;
+  isSmsReceiver?: boolean;
 }
 
 export interface CommitteeTerm {
@@ -1692,6 +1697,7 @@ export interface CommitteeTerm {
   shuraMembers: CommitteeMemberSeat[];
   accountsMembers: CommitteeMemberSeat[];
   bankHolderMembers: CommitteeMemberSeat[];
+  smsReceiverMemberId?: string;
   notes?: string;
   createdAt: string;
   createdBy: string;

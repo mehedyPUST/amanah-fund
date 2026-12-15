@@ -72,6 +72,9 @@ interface LoansViewProps {
   loading: boolean;
   isShuraMember?: boolean;
   isAccountsMember?: boolean;
+  isSmsReceiver?: boolean;
+  hasDesignatedSmsReceiver?: boolean;
+  smsReceiverMemberName?: string;
   hasSeatedAccountsCommittee?: boolean;
   availableLiquidity?: number;
   totalPoolAmount?: number;
@@ -113,6 +116,9 @@ export function LoansView({
   loading,
   isShuraMember = false,
   isAccountsMember = false,
+  isSmsReceiver = false,
+  hasDesignatedSmsReceiver = false,
+  smsReceiverMemberName,
   hasSeatedAccountsCommittee = false,
   availableLiquidity = 0,
   totalPoolAmount = 0,
@@ -129,8 +135,11 @@ export function LoansView({
   const queryClient = useQueryClient();
   const ccy = config?.currency || 'BDT';
   const isAdmin = user.role === 'admin';
-  const isStaff = isAdmin || isShuraMember || isAccountsMember;
+  const isStaff = isAdmin || isShuraMember || isAccountsMember || isSmsReceiver;
   const canActAsAccounts = isAccountsMember || (!hasSeatedAccountsCommittee && isAdmin);
+  const canVerifyCentralInstallments = hasDesignatedSmsReceiver
+    ? isSmsReceiver
+    : canActAsAccounts;
 
   const [modal, setModal] = useState<LoanActionModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
@@ -3212,7 +3221,7 @@ export function LoansView({
                         (inst.status === 'scheduled' || inst.status === 'overdue') &&
                         (activeSelectedLoan.borrowerId === user.id || isAccountsMember);
                       const canVerify =
-                        canActAsAccounts &&
+                        canVerifyCentralInstallments &&
                         inst.status === 'pending_verification' &&
                         inst.settlementChannel !== 'p2p' &&
                         (isAdmin || activeSelectedLoan.borrowerId !== user.id);
@@ -3379,7 +3388,7 @@ export function LoansView({
                             (inst.status === 'scheduled' || inst.status === 'overdue') &&
                             (activeSelectedLoan.borrowerId === user.id || isAccountsMember);
                           const canVerify =
-                            canActAsAccounts &&
+                            canVerifyCentralInstallments &&
                             inst.status === 'pending_verification' &&
                             inst.settlementChannel !== 'p2p' &&
                             (isAdmin || activeSelectedLoan.borrowerId !== user.id);
@@ -3512,8 +3521,12 @@ export function LoansView({
                                 )}
                                 {!canPay && !canVerify && !canAckP2pInst && (
                                   <span className="text-slate-500 dark:text-slate-400">
-                                    {inst.status === 'pending_verification' && hasSeatedAccountsCommittee && !isAccountsMember
-                                      ? t('accountsConfirmOnlyShort')
+                                    {inst.status === 'pending_verification' &&
+                                    inst.settlementChannel !== 'p2p' &&
+                                    !canVerifyCentralInstallments
+                                      ? hasDesignatedSmsReceiver
+                                        ? `${t('smsReceiverConfirmOnlyShort')}${smsReceiverMemberName ? ` (${smsReceiverMemberName})` : ''}`
+                                        : t('accountsConfirmOnlyShort')
                                       : inst.verifierName
                                         ? t('verifiedBy', { name: inst.verifierName })
                                         : '—'}
@@ -3537,7 +3550,7 @@ export function LoansView({
         config={config}
         user={user}
         loading={loading}
-        isCommitteeStaff={isAccountsMember || isShuraMember}
+        isCommitteeStaff={isAccountsMember || isShuraMember || isSmsReceiver}
         onOpenLoanModal={onOpenLoanModal}
         hideFooterLink
       />

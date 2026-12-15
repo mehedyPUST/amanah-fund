@@ -104,6 +104,9 @@ interface ContributionsViewProps {
   loading: boolean;
   initialBillingMonth?: string | null;
   isAccountsMember?: boolean;
+  isSmsReceiver?: boolean;
+  hasDesignatedSmsReceiver?: boolean;
+  smsReceiverMemberName?: string;
   hasSeatedAccountsCommittee?: boolean;
   onViewMemberProfile?: (memberId: string) => void;
   onRefresh: () => Promise<void>;
@@ -116,6 +119,9 @@ export function ContributionsView({
   loading,
   initialBillingMonth,
   isAccountsMember = false,
+  isSmsReceiver = false,
+  hasDesignatedSmsReceiver = false,
+  smsReceiverMemberName,
   hasSeatedAccountsCommittee = false,
   onViewMemberProfile,
   onRefresh,
@@ -126,9 +132,10 @@ export function ContributionsView({
   const queryClient = useQueryClient();
   const ccy = config?.currency || 'BDT';
   const isAdmin = user.role === 'admin';
-  const canConfirmCentral =
-    isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
-  const isReviewer = canConfirmCentral || user.role === 'admin';
+  const canConfirmCentral = hasDesignatedSmsReceiver
+    ? isSmsReceiver
+    : isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
+  const isReviewer = canConfirmCentral || isAccountsMember || user.role === 'admin';
 
   const currentMonth = getDhakaCurrentYearMonth().monthKey;
   const effectiveProjectStartMonth = resolveProjectStartMonth(config);
@@ -1287,7 +1294,11 @@ export function ContributionsView({
                         item.settlementChannel !== 'p2p' &&
                         !canReviewRow && (
                           <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                            {canConfirmCentral ? t('peerReviewFull') : t('accountsConfirmOnlyShort')}
+                            {canConfirmCentral
+                              ? t('peerReviewFull')
+                              : hasDesignatedSmsReceiver
+                                ? `${t('smsReceiverConfirmOnlyShort')}${smsReceiverMemberName ? ` (${smsReceiverMemberName})` : ''}`
+                                : t('accountsConfirmOnlyShort')}
                           </div>
                         )}
 
@@ -1467,10 +1478,20 @@ export function ContributionsView({
                                     </>
                                   ) : (
                                     <span
-                                      title={canConfirmCentral ? t('peerReviewTitle') : t('accountsConfirmOnlyShort')}
+                                      title={
+                                        canConfirmCentral
+                                          ? t('peerReviewTitle')
+                                          : hasDesignatedSmsReceiver
+                                            ? `${t('smsReceiverConfirmOnlyShort')}${smsReceiverMemberName ? ` (${smsReceiverMemberName})` : ''}`
+                                            : t('accountsConfirmOnlyShort')
+                                      }
                                       className="text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap"
                                     >
-                                      {canConfirmCentral ? t('peerReviewShort') : t('accountsOnlyTag')}
+                                      {canConfirmCentral
+                                        ? t('peerReviewShort')
+                                        : hasDesignatedSmsReceiver
+                                          ? t('smsReceiverOnlyTag')
+                                          : t('accountsOnlyTag')}
                                     </span>
                                   ))}
                                 <button

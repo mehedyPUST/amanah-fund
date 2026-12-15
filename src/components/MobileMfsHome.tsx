@@ -345,7 +345,10 @@ export function MobileMfsHome({
   const [moreExpanded, setMoreExpanded] = useState(false);
   const isAdmin = user.role === 'admin';
   const isCommitteeMember = Boolean(
-    overview?.personal.isAccountsMember || overview?.personal.isShuraMember
+    overview?.personal.isAccountsMember ||
+      overview?.personal.isShuraMember ||
+      overview?.personal.isBankHolderMember ||
+      overview?.personal.isSmsReceiver
   );
   const isStaff = isAdmin || isCommitteeMember;
   const [iconDraft, setIconDraft] = useState<MobileMemberOverviewIconsConfig>(() =>
@@ -470,6 +473,7 @@ export function MobileMfsHome({
   ).length;
 
   const totalQueueCount =
+    treasury.pendingShuraReviewCount +
     treasury.pendingLoansReviewCount +
     treasury.pendingVotesCount +
     treasury.pendingContributionsCount +
@@ -759,7 +763,12 @@ export function MobileMfsHome({
         onOpenManagerDeskTab
           ? onOpenManagerDeskTab('qard-hasan')
           : onNavigate('manager-desk'),
-      { badge: treasury.pendingLoansReviewCount + treasury.pendingDisbursementsCount }
+      {
+        badge:
+          treasury.pendingShuraReviewCount +
+          treasury.pendingLoansReviewCount +
+          treasury.pendingDisbursementsCount,
+      }
     ),
     'manager-installments': makeTile(
       'manager-installments',
@@ -942,11 +951,15 @@ export function MobileMfsHome({
             const stageIdx =
               loanProgress.loan.status === 'pending_guarantor'
                 ? 0
-                : loanProgress.loan.status === 'pending_manager_review'
+                : loanProgress.loan.status === 'pending_shura_review' ||
+                    loanProgress.loan.status === 'shura_declined' ||
+                    loanProgress.loan.status === 'pending_manager_review'
                   ? 1
                   : loanProgress.loan.status === 'pending_vote'
                     ? 2
-                    : loanProgress.loan.status === 'approved_pending_disbursement'
+                    : loanProgress.loan.status === 'pending_accounts_decision' ||
+                        loanProgress.loan.status === 'deferred_next_month' ||
+                        loanProgress.loan.status === 'approved_pending_disbursement'
                       ? 3
                       : 4;
             const stageLabels = [
@@ -1512,7 +1525,7 @@ export function MobileMfsHome({
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {treasury.pendingLoansReviewCount}
+                {treasury.pendingShuraReviewCount + treasury.pendingLoansReviewCount}
               </span>
               <ChevronRight className="w-4 h-4 text-slate-400" />
             </div>

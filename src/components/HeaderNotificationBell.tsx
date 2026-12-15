@@ -218,7 +218,10 @@ export function HeaderNotificationBell({
   }, [open, closeModal]);
 
   const isCommitteeStaff = Boolean(
-    overview?.personal.isAccountsMember || overview?.personal.isShuraMember
+    overview?.personal.isAccountsMember ||
+      overview?.personal.isShuraMember ||
+      overview?.personal.isBankHolderMember ||
+      overview?.personal.isSmsReceiver
   );
 
   const userUnread = useMemo(

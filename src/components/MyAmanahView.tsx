@@ -98,11 +98,14 @@ export function MyAmanahView({
   const contributionsCount = useMemo(() => {
     if (!overview) return 0;
     const p2pAckCount = overview.personal.pendingP2pAckCount || 0;
-    if (overview.personal.isAccountsMember) {
+    const isCentralVerifier = overview.personal.hasDesignatedSmsReceiver
+      ? Boolean(overview.personal.isSmsReceiver)
+      : Boolean(overview.personal.isAccountsMember);
+    if (isCentralVerifier) {
       return (overview.treasury.pendingContributionsCount || 0) + p2pAckCount;
     }
     return (overview.personal.dueContributionMonths || 0) + p2pAckCount;
-  }, [overview, user.role]);
+  }, [overview]);
 
   const qardHasanCount = useMemo(() => {
     if (!overview) return guarantorActionCount;
@@ -644,6 +647,9 @@ export function MyAmanahView({
             loading={contributionsLoading}
             initialBillingMonth={initialBillingMonth}
             isAccountsMember={Boolean(overview?.personal.isAccountsMember)}
+            isSmsReceiver={Boolean(overview?.personal.isSmsReceiver)}
+            hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
+            smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
             hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
             onViewMemberProfile={onViewMemberProfile}
             onRefresh={onRefresh}
@@ -659,6 +665,9 @@ export function MyAmanahView({
             loading={loansLoading}
             isShuraMember={Boolean(overview?.personal.isShuraMember)}
             isAccountsMember={Boolean(overview?.personal.isAccountsMember)}
+            isSmsReceiver={Boolean(overview?.personal.isSmsReceiver)}
+            hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
+            smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
             hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
             availableLiquidity={overview?.treasury.availableLiquidity || 0}
             totalPoolAmount={overview?.treasury.totalContributionsPool || 0}

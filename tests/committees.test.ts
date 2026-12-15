@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   archiveAndRenewCommitteeTermInState,
   buildCommitteesOverview,
+  buildDashboardOverview,
   calculateCommitteeEndDate,
   createCommitteeTermInState,
+  removeCommitteeMemberInState,
   updateCommitteeTermInState,
 } from '../src/server/coopService.ts';
+import { getMemberCommitteeAccess } from '../src/server/loanWorkflowService.ts';
 import type { StoredUser, VaultState } from '../src/server/db.ts';
 import type { PublicUser } from '../src/types/coop.ts';
 
@@ -235,5 +238,88 @@ describe('Organizational structure & 1-year committees', () => {
       'm-4',
       'm-5',
     ]);
+  });
+
+  it('enforces 1-person Bank Holder SMS Receiver designation and allows admin removal of committee members', () => {
+    const members = Array.from({ length: 8 }, (_, idx) =>
+      makeUser({
+        id: `m-${idx + 1}`,
+        name: `Member ${idx + 1}`,
+        memberCode: `AC00${idx + 1}`,
+      })
+    );
+    const state = makeVault(members);
+    const actor = makeActor();
+
+    // SMS receiver must be seated inside bankHolderMemberIds
+    expect(() =>
+      createCommitteeTermInState(state, actor, {
+        startDate: '2026-01-01',
+        shuraMemberIds: ['m-1', 'm-2', 'm-3', 'm-4', 'm-5'],
+        accountsMemberIds: ['m-2', 'm-3', 'm-4'],
+        bankHolderMemberIds: ['m-5', 'm-6', 'm-7'],
+        smsReceiverMemberId: 'm-8',
+      })
+    ).toThrow(/Bank Account Holders/i);
+
+    const term = createCommitteeTermInState(state, actor, {
+      title: 'Term #1',
+      startDate: '2026-01-01',
+      shuraMemberIds: ['m-1', 'm-2', 'm-3', 'm-4', 'm-5'],
+      accountsMemberIds: ['m-2', 'm-3', 'm-4'],
+      bankHolderMemberIds: ['m-5', 'm-6', 'm-7'],
+      smsReceiverMemberId: 'm-6',
+    });
+
+    expect(term.smsReceiverMemberId).toBe('m-6');
+    expect(term.bankHolderMembers.filter((m) => m.isSmsReceiver).map((m) => m.memberId)).toEqual([
+      'm-6',
+    ]);
+
+    const smsAccess = getMemberCommitteeAccess(state, 'm-6');
+    expect(smsAccess.hasDesignatedSmsReceiver).toBe(true);
+    expect(smsAccess.isBankHolderMember).toBe(true);
+    expect(smsAccess.isSmsReceiver).toBe(true);
+
+    const otherBankHolderAccess = getMemberCommitteeAccess(state, 'm-5');
+    expect(otherBankHolderAccess.hasDesignatedSmsReceiver).toBe(true);
+    expect(otherBankHolderAccess.isBankHolderMember).toBe(true);
+    expect(otherBankHolderAccess.isSmsReceiver).toBe(false);
+
+    const receiverOverview = buildDashboardOverview(state, {
+      ...members[5],
+      notificationPreferences: makeActor().notificationPreferences,
+    });
+    expect(receiverOverview.personal.isSmsReceiver).toBe(true);
+    expect(receiverOverview.personal.hasDesignatedSmsReceiver).toBe(true);
+    expect(receiverOverview.personal.smsReceiverMemberName).toBe('Member 6');
+
+    // Remove a member from Shura
+    const afterShuraRemove = removeCommitteeMemberInState(state, actor, term.id, 'shura', 'm-1');
+    expect(afterShuraRemove.shuraMembers.map((m) => m.memberId)).toEqual([
+      'm-2',
+      'm-3',
+      'm-4',
+      'm-5',
+    ]);
+    expect(state.auditLogs.some((log) => log.action === 'COMMITTEE_MEMBER_REMOVED')).toBe(true);
+
+    // Removing the designated SMS Receiver from Bank Holders clears smsReceiverMemberId cleanly
+    const afterSmsRemove = removeCommitteeMemberInState(
+      state,
+      actor,
+      term.id,
+      'bank_holders',
+      'm-6'
+    );
+    expect(afterSmsRemove.bankHolderMembers.map((m) => m.memberId)).toEqual(['m-5', 'm-7']);
+    expect(afterSmsRemove.smsReceiverMemberId).toBeUndefined();
+    expect(getMemberCommitteeAccess(state, 'm-6').isSmsReceiver).toBe(false);
+    expect(getMemberCommitteeAccess(state, 'm-5').hasDesignatedSmsReceiver).toBe(false);
+
+    // Removing a non-seated member throws
+    expect(() =>
+      removeCommitteeMemberInState(state, actor, term.id, 'accounts', 'm-8')
+    ).toThrow(/not currently assigned/i);
   });
 });

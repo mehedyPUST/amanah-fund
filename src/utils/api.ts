@@ -6,6 +6,7 @@ import type {
   AiSpamCheckResult,
   AuditLogEntry,
   CommitteesOverviewPayload,
+  CommitteeKey,
   CommunityCategory,
   CommunityPost,
   CommunityPostLink,
@@ -1153,6 +1154,7 @@ export const api = {
     shuraMemberIds?: string[];
     accountsMemberIds?: string[];
     bankHolderMemberIds?: string[];
+    smsReceiverMemberId?: string | null;
     archivePrevious?: boolean;
   }) =>
     apiRequest<{ committees: CommitteesOverviewPayload }>('/api/admin/committees', {
@@ -1169,6 +1171,7 @@ export const api = {
       shuraMemberIds?: string[];
       accountsMemberIds?: string[];
       bankHolderMemberIds?: string[];
+      smsReceiverMemberId?: string | null;
     }
   ) =>
     apiRequest<{ committees: CommitteesOverviewPayload }>(
@@ -1176,6 +1179,13 @@ export const api = {
       {
         method: 'PATCH',
         body: JSON.stringify(payload),
+      }
+    ),
+  removeCommitteeMember: (termId: string, committeeKey: CommitteeKey, memberId: string) =>
+    apiRequest<{ committees: CommitteesOverviewPayload }>(
+      `/api/admin/committees/${encodeURIComponent(termId)}/${encodeURIComponent(committeeKey)}/members/${encodeURIComponent(memberId)}`,
+      {
+        method: 'DELETE',
       }
     ),
   renewCommitteeTerm: (
@@ -1188,6 +1198,7 @@ export const api = {
       shuraMemberIds?: string[];
       accountsMemberIds?: string[];
       bankHolderMemberIds?: string[];
+      smsReceiverMemberId?: string | null;
     }
   ) =>
     apiRequest<{ committees: CommitteesOverviewPayload }>(

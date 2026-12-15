@@ -669,4 +669,178 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     expect(mockState.loans[2].status).toBe('deferred_next_month');
     expect(mockState.loans[0].status).toBe('approved_pending_disbursement');
   });
+
+  it('routes central deposit & installment approvals to the 1-person SMS Receiver and queues Qard Hasan apps in Shura Desk', async () => {
+    const adminToken = signAuthToken(mockState.users[0], 'admin');
+    const accountsToken = signAuthToken(mockState.users[1], 'member');
+    const receiverToken = signAuthToken(mockState.users[4], 'member'); // u-normal-borrower = Bank Holder SMS Receiver
+    const otherHolderToken = signAuthToken(mockState.users[3], 'member'); // u-sender = Bank Holder (not SMS receiver)
+    const borrowerToken = signAuthToken(mockState.users[2], 'member');
+    const { monthKey } = getDhakaCurrentYearMonth();
+
+    // Seat active committee term with 5 Shura members, 1 Accounts member, and 2 Bank Holders (u-normal-borrower as SMS receiver)
+    const activeTerm = mockState.committeeTerms![0];
+    activeTerm.shuraMembers = [
+      { memberId: 'u-admin', memberName: 'Treasury Admin', memberCode: 'AC-000', role: 'admin', assignedAt: '2026-01-01T00:00:00.000Z' },
+      { memberId: 'u-accounts', memberName: 'Accounts Committee Rep', memberCode: 'AC-001', role: 'member', assignedAt: '2026-01-01T00:00:00.000Z' },
+      { memberId: 'u-borrower-p2p', memberName: 'Amina Borrower', memberCode: 'AC-002', role: 'member', assignedAt: '2026-01-01T00:00:00.000Z' },
+      { memberId: 'u-sender', memberName: 'Bilal Payer', memberCode: 'AC-003', role: 'member', assignedAt: '2026-01-01T00:00:00.000Z' },
+      { memberId: 'u-normal-borrower', memberName: 'Zayd Applicant', memberCode: 'AC-004', role: 'member', assignedAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    activeTerm.bankHolderMembers = [
+      {
+        memberId: 'u-normal-borrower',
+        memberName: 'Zayd Applicant',
+        memberCode: 'AC-004',
+        role: 'member',
+        assignedAt: '2026-01-01T00:00:00.000Z',
+        isSmsReceiver: true,
+      },
+      {
+        memberId: 'u-sender',
+        memberName: 'Bilal Payer',
+        memberCode: 'AC-003',
+        role: 'member',
+        assignedAt: '2026-01-01T00:00:00.000Z',
+        isSmsReceiver: false,
+      },
+    ];
+    activeTerm.smsReceiverMemberId = 'u-normal-borrower';
+
+    // 1. Bilal submits a central account contribution
+    const contribRes = await fetch(`${baseUrl}/api/contributions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-amanah-session': otherHolderToken,
+      },
+      body: JSON.stringify({
+        billingMonth: monthKey,
+        amount: 5000,
+        channel: 'bank',
+        providerName: 'Islami Bank Bangladesh PLC',
+        senderAccount: '11223344',
+        referenceId: 'CENTRAL-SMS-1',
+        settlementChannel: 'central_account',
+      }),
+    });
+    expect(contribRes.status).toBe(201);
+    const centralContrib = (await contribRes.json()).contribution;
+
+    // Accounts Committee, Admin, and non-SMS Bank Holder are blocked (403)
+    for (const token of [accountsToken, adminToken, otherHolderToken]) {
+      const blocked = await fetch(`${baseUrl}/api/contributions/${centralContrib.id}/review`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': token },
+        body: JSON.stringify({ decision: 'approved' }),
+      });
+      expect(blocked.status).toBe(403);
+    }
+
+    // Designated 1-person SMS Receiver approves the central deposit (200)
+    const approvedContrib = await fetch(`${baseUrl}/api/contributions/${centralContrib.id}/review`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': receiverToken },
+      body: JSON.stringify({ decision: 'approved' }),
+    });
+    expect(approvedContrib.status).toBe(200);
+    expect((await approvedContrib.json()).contribution.status).toBe('approved');
+
+    // 2. Bilal submits a central installment repayment -> only SMS Receiver can verify
+    const instSubmit = await fetch(`${baseUrl}/api/loans/loan-active-payer/installments/1/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': otherHolderToken },
+      body: JSON.stringify({
+        channel: 'bank',
+        providerName: 'Islami Bank Bangladesh PLC',
+        senderAccount: '11223344',
+        referenceId: 'INST-SMS-1',
+        settlementChannel: 'central_account',
+      }),
+    });
+    expect(instSubmit.status).toBe(200);
+
+    const blockedInstVerify = await fetch(
+      `${baseUrl}/api/loans/loan-active-payer/installments/1/verify`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+        body: JSON.stringify({ decision: 'approve' }),
+      }
+    );
+    expect(blockedInstVerify.status).toBe(403);
+
+    const approvedInstVerify = await fetch(
+      `${baseUrl}/api/loans/loan-active-payer/installments/1/verify`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': receiverToken },
+        body: JSON.stringify({ decision: 'approve' }),
+      }
+    );
+    expect(approvedInstVerify.status).toBe(200);
+
+    // 3. Submit a fresh Qard Hasan application -> enters pending_shura_review, increments treasury.pendingShuraReviewCount, and Shura can sign
+    mockState.contributions.push({
+      id: 'c-amina-savings',
+      userId: 'u-borrower-p2p',
+      memberName: 'Amina Borrower',
+      memberCode: 'AC-002',
+      billingMonth: monthKey,
+      amount: 10000,
+      channel: 'bank',
+      providerName: 'Islami Bank Bangladesh PLC',
+      maskedReference: '••AMNA',
+      encryptedDetails: encryptSensitiveObject({ referenceId: 'AMNA-1', senderAccount: '2200' }),
+      status: 'approved',
+      submittedAt: new Date().toISOString(),
+      settlementChannel: 'central_account',
+      entryHash: 'h-amna-1',
+    });
+    // Mark Amina's earlier target loan repaid so she is eligible to submit a fresh Qard Hasan application
+    mockState.loans[0].status = 'repaid';
+
+    const loanApplyRes = await fetch(`${baseUrl}/api/loans`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': borrowerToken },
+      body: JSON.stringify({
+        amount: 5000,
+        installmentMonths: 2,
+        purpose: 'Medical bill payment support',
+        urgencyLevel: 'high',
+        channel: 'mfs',
+        provider: 'bKash',
+        disbursementAccount: '01711223344',
+        authMethod: 'password',
+        authSecret: 'Password123!',
+      }),
+    });
+    expect(loanApplyRes.status).toBe(201);
+    const submittedLoan = (await loanApplyRes.json()).loan;
+    expect(submittedLoan.status).toBe('pending_shura_review');
+
+    const overviewAfterLoan = buildDashboardOverview(mockState, {
+      ...mockState.users[1],
+      roles: ['member'],
+    });
+    expect(overviewAfterLoan.treasury.pendingShuraReviewCount).toBe(1);
+
+    // Shura member can see it in GET /api/loans and sign it
+    const loansListRes = await fetch(`${baseUrl}/api/loans`, {
+      headers: { 'x-amanah-session': accountsToken },
+    });
+    expect(loansListRes.status).toBe(200);
+    const listedLoans = (await loansListRes.json()).loans as LoanRequest[];
+    expect(listedLoans.some((l) => l.id === submittedLoan.id && l.status === 'pending_shura_review')).toBe(
+      true
+    );
+
+    const shuraSignRes = await fetch(`${baseUrl}/api/loans/${submittedLoan.id}/shura-review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({ decision: 'approve', reason: 'Verified savings cap' }),
+    });
+    expect(shuraSignRes.status).toBe(200);
+    expect((await shuraSignRes.json()).loan.shuraReviews).toHaveLength(1);
+  });
 });
