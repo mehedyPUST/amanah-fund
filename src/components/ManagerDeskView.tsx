@@ -1,11 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import {
   AlertTriangle,
+  ArrowRight,
+  ArrowRightLeft,
+  Ban,
   CalendarPlus,
   Check,
   CheckCircle2,
@@ -16,6 +20,7 @@ import {
   HandCoins,
   Plus,
   Search,
+  Send,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -24,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  ActiveMemberDirectoryItem,
   CommunityPost,
   Contribution,
   CoopMeeting,
@@ -32,11 +38,21 @@ import type {
   FundConfig,
   HalalProject,
   LoanRequest,
+  P2pAssignmentPaymentType,
+  P2pAssignmentStatus,
+  P2pPaymentAssignment,
   ProfileChangeRequest,
   PublicUser,
 } from '../types/coop.ts';
+import { queryKeys } from '../lib/queryKeys.ts';
 import { api } from '../utils/api.ts';
-import { formatBillingMonth, formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
+import {
+  formatBillingMonth,
+  formatDateTime,
+  formatMoney,
+  formatShortDate,
+  getDhakaCurrentYearMonth,
+} from '../utils/format.ts';
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
@@ -52,6 +68,7 @@ import { useToast } from './ToastProvider.tsx';
 export type ManagerDeskTab =
   | 'contributions'
   | 'qard-hasan'
+  | 'p2p-routing'
   | 'installments'
   | 'ballots'
   | 'meetings-profiles'
@@ -93,6 +110,7 @@ interface ManagerDeskViewProps {
   config: FundConfig | null;
   treasury?: DashboardOverview['treasury'] | null;
   isAccountsMember?: boolean;
+  isCommitteeStaff?: boolean;
   hasSeatedAccountsCommittee?: boolean;
   loading?: boolean;
   availableLiquidity: number;
@@ -112,6 +130,7 @@ export function ManagerDeskView({
   config,
   treasury = null,
   isAccountsMember = false,
+  isCommitteeStaff = false,
   hasSeatedAccountsCommittee = false,
   loading = false,
   availableLiquidity,
@@ -130,10 +149,10 @@ export function ManagerDeskView({
   const tRoles = useTranslations('Common.roles');
   const tStatuses = useTranslations('Status');
   const toast = useToast();
+  const queryClient = useQueryClient();
   const ccy = config?.currency || 'BDT';
   const canConfirmCentral =
-    isAccountsMember ||
-    (!hasSeatedAccountsCommittee && (user.role === 'admin' || user.role === 'manager'));
+    isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
   const roleLabel = (role: string) => (tRoles.has(role) ? tRoles(role) : role);
   const statusLabel = (status: string) =>
     tStatuses.has(status) ? tStatuses(status) : status.replace(/_/g, ' ');
@@ -158,6 +177,129 @@ export function ManagerDeskView({
   const [modalBusy, setModalBusy] = useState(false);
   const [communityDrafts, setCommunityDrafts] = useState<CommunityPost[]>([]);
   const [draftsLoading, setDraftsLoading] = useState(false);
+
+  // P2P Routing & Payment Assignment state
+  const currentMonthKey = getDhakaCurrentYearMonth().monthKey;
+  const [p2pPaymentType, setP2pPaymentType] = useState<P2pAssignmentPaymentType>('contribution');
+  const [p2pPayerUserId, setP2pPayerUserId] = useState('');
+  const [p2pTargetLoanId, setP2pTargetLoanId] = useState('');
+  const [p2pAssignedAmount, setP2pAssignedAmount] = useState<string>(
+    config?.monthlyContributionAmount ? String(config.monthlyContributionAmount) : ''
+  );
+  const [p2pBillingMonth, setP2pBillingMonth] = useState(currentMonthKey);
+  const [p2pInstallmentNumber, setP2pInstallmentNumber] = useState<string>('');
+  const [p2pNote, setP2pNote] = useState('');
+  const [p2pSubmitting, setP2pSubmitting] = useState(false);
+  const [p2pStatusFilter, setP2pStatusFilter] = useState<'all' | P2pAssignmentStatus>('all');
+  const [p2pTypeFilter, setP2pTypeFilter] = useState<'all' | P2pAssignmentPaymentType>('all');
+
+  const p2pAssignmentsQuery = useQuery({
+    queryKey: queryKeys.dashboard.p2pAssignments(),
+    queryFn: () => api.getP2pAssignments(),
+    refetchInterval: activeTab === 'p2p-routing' ? 30_000 : false,
+    refetchIntervalInBackground: false,
+  });
+  const p2pTargetsQuery = useQuery({
+    queryKey: ['dashboard', 'p2p-targets'] as const,
+    queryFn: () => api.getP2pTargets(),
+    enabled: activeTab === 'p2p-routing',
+  });
+  const activeMembersQuery = useQuery({
+    queryKey: queryKeys.members.active(),
+    queryFn: () => api.getActiveMembers(),
+    enabled: activeTab === 'p2p-routing',
+  });
+
+  const p2pAssignments: P2pPaymentAssignment[] = p2pAssignmentsQuery.data?.assignments ?? [];
+  const activeP2pAssignmentsCount = p2pAssignments.filter(
+    (a) => a.status === 'assigned' || a.status === 'submitted'
+  ).length;
+  const eligibleP2pTargets = useMemo(() => {
+    const apiTargets = p2pTargetsQuery.data?.targets ?? [];
+    const seen = new Set(apiTargets.map((tItem) => tItem.loanId));
+    const fallbackLoans = loans
+      .filter(
+        (l) =>
+          !seen.has(l.id) &&
+          (l.status === 'approved_pending_disbursement' || l.status === 'pending_accounts_decision') &&
+          l.accountsDecision?.settlementChannel !== 'central_account'
+      )
+      .map((l) => ({
+        loanId: l.id,
+        applicationId: l.applicationId || l.id,
+        borrowerId: l.borrowerId,
+        borrowerName: l.borrowerName,
+        borrowerCode: l.borrowerCode,
+        amount: l.amount,
+        p2pFundedAmount: l.p2pFundedAmount || 0,
+        remainingToFund: Math.max(0, l.amount - (l.p2pFundedAmount || 0)),
+        urgencyLevel: l.urgencyLevel || ('normal' as const),
+        priorityScore: l.priorityScore || 0,
+        isDesignatedP2p: l.accountsDecision?.settlementChannel === 'p2p',
+        fundingSource: l.accountsDecision?.fundingSource || ('monthly_contributions' as const),
+        payoutChannel: l.decryptedSensitiveNotes?.channel || ('mfs' as const),
+        provider: l.decryptedSensitiveNotes?.provider || '—',
+        disbursementAccount: l.decryptedSensitiveNotes?.disbursementAccount || '',
+        accountMasked: l.decryptedSensitiveNotes?.disbursementAccount || '—',
+      }));
+    return [...apiTargets, ...fallbackLoans];
+  }, [p2pTargetsQuery.data?.targets, loans]);
+
+  const activeMemberOptions: ActiveMemberDirectoryItem[] = useMemo(
+    () => activeMembersQuery.data?.members ?? [],
+    [activeMembersQuery.data?.members]
+  );
+
+  const selectedTargetLoan = useMemo(
+    () => eligibleP2pTargets.find((target) => target.loanId === p2pTargetLoanId) || null,
+    [eligibleP2pTargets, p2pTargetLoanId]
+  );
+
+  const selectedPayerActiveLoan = useMemo(() => {
+    if (!p2pPayerUserId) return null;
+    return loans.find((l) => l.borrowerId === p2pPayerUserId && l.status === 'active') || null;
+  }, [loans, p2pPayerUserId]);
+
+  const selectedPayerUnpaidInstallments = useMemo(() => {
+    if (!selectedPayerActiveLoan) return [];
+    return selectedPayerActiveLoan.installments.filter(
+      (i) => i.status === 'scheduled' || i.status === 'overdue'
+    );
+  }, [selectedPayerActiveLoan]);
+
+  useEffect(() => {
+    if (!p2pTargetLoanId && eligibleP2pTargets.length > 0) {
+      setP2pTargetLoanId(eligibleP2pTargets[0].loanId);
+    }
+  }, [eligibleP2pTargets, p2pTargetLoanId]);
+
+  useEffect(() => {
+    if (p2pPaymentType === 'contribution') {
+      if (!p2pAssignedAmount && config?.monthlyContributionAmount) {
+        setP2pAssignedAmount(String(config.monthlyContributionAmount));
+      }
+      setP2pInstallmentNumber('');
+    } else if (p2pPaymentType === 'installment') {
+      if (selectedPayerUnpaidInstallments.length > 0) {
+        const currentMatched = selectedPayerUnpaidInstallments.find(
+          (i) => String(i.installmentNumber) === p2pInstallmentNumber
+        );
+        const inst = currentMatched || selectedPayerUnpaidInstallments[0];
+        if (!currentMatched) {
+          setP2pInstallmentNumber(String(inst.installmentNumber));
+        }
+        const dueAmt = Math.max(0, Number((inst.amount - (inst.paidAmount || 0)).toFixed(2)));
+        setP2pAssignedAmount(String(dueAmt || inst.amount));
+      } else {
+        setP2pInstallmentNumber('');
+      }
+    }
+  }, [
+    p2pPaymentType,
+    p2pPayerUserId,
+    selectedPayerUnpaidInstallments,
+    config?.monthlyContributionAmount,
+  ]);
 
   useEffect(() => {
     if (activeTab !== 'community-drafts') return;
@@ -797,6 +939,85 @@ export function ManagerDeskView({
     }
   }
 
+  async function handleCreateP2pAssignment(e: FormEvent) {
+    e.preventDefault();
+    if (!canConfirmCentral) return;
+    const numericAmount = Number(p2pAssignedAmount);
+    if (!p2pPayerUserId || !p2pTargetLoanId) {
+      showNotice('red', t('actionFailedTitle'), t('p2pSelectRequiredError'));
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      showNotice('red', t('actionFailedTitle'), t('p2pInvalidAmountError'));
+      return;
+    }
+    setP2pSubmitting(true);
+    try {
+      await api.createP2pAssignment({
+        paymentType: p2pPaymentType,
+        payerUserId: p2pPayerUserId,
+        targetLoanId: p2pTargetLoanId,
+        assignedAmount: numericAmount,
+        billingMonth: p2pPaymentType === 'contribution' ? p2pBillingMonth || undefined : undefined,
+        installmentNumber:
+          p2pPaymentType === 'installment' && p2pInstallmentNumber
+            ? Number(p2pInstallmentNumber)
+            : undefined,
+        note: p2pNote.trim() || undefined,
+      });
+      setP2pNote('');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-targets'] }),
+        onRefresh(),
+      ]);
+      toast.success(t('p2pAssignedToastTitle'), t('p2pAssignedToastDesc'));
+    } catch (err) {
+      showNotice(
+        'red',
+        t('actionFailedTitle'),
+        err instanceof Error ? err.message : t('unexpectedError')
+      );
+    } finally {
+      setP2pSubmitting(false);
+    }
+  }
+
+  function confirmCancelP2pAssignment(item: P2pPaymentAssignment) {
+    setModal({
+      mode: 'confirm',
+      tone: 'red',
+      title: t('p2pCancelConfirmTitle'),
+      description: t('p2pCancelConfirmDesc', {
+        payer: `${item.payerName} (${item.payerCode})`,
+        recipient: `${item.recipientName} (${item.recipientCode})`,
+        amount: formatMoney(item.assignedAmount, ccy),
+      }),
+      inputLabel: t('optionalRemarkLabel'),
+      inputPlaceholder: t('p2pCancelReasonPlaceholder'),
+      inputRequired: false,
+      confirmLabel: t('p2pCancelConfirmBtn'),
+      run: async (reason) => {
+        await api.cancelP2pAssignment(item.id, reason.trim() || undefined);
+        setModal(null);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
+          queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-targets'] }),
+          onRefresh(),
+        ]);
+        toast.info(t('p2pCancelledToastTitle'), t('p2pCancelledToastDesc'));
+      },
+    });
+  }
+
+  const filteredP2pAssignments = useMemo(() => {
+    return p2pAssignments.filter((item) => {
+      if (p2pStatusFilter !== 'all' && item.status !== p2pStatusFilter) return false;
+      if (p2pTypeFilter !== 'all' && item.paymentType !== p2pTypeFilter) return false;
+      return true;
+    });
+  }, [p2pAssignments, p2pStatusFilter, p2pTypeFilter]);
+
   const tabs: Array<{
     id: ManagerDeskTab;
     label: string;
@@ -829,6 +1050,17 @@ export function ManagerDeskView({
       activeTextClass: 'text-teal-800 dark:text-teal-300',
       activeIconClass: 'text-teal-600 dark:text-teal-400',
       hoverClass: 'hover:border-teal-400 dark:hover:border-teal-700',
+    },
+    {
+      id: 'p2p-routing',
+      label: t('tabs.p2pRouting'),
+      count: activeP2pAssignmentsCount,
+      Icon: ArrowRightLeft,
+      activeClass: 'border-sky-500 dark:border-sky-500/80 bg-sky-50/85 dark:bg-sky-950/40 shadow-xs',
+      idleClass: 'amanah-card-sky border-sky-200/85 dark:border-sky-800/60',
+      activeTextClass: 'text-sky-800 dark:text-sky-300',
+      activeIconClass: 'text-sky-600 dark:text-sky-400',
+      hoverClass: 'hover:border-sky-400 dark:hover:border-sky-700',
     },
     {
       id: 'installments',
@@ -903,7 +1135,7 @@ export function ManagerDeskView({
         </div>
 
         {/* Clickable Queue Counters */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 sm:gap-2.5">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             const Icon = tab.Icon;
@@ -1436,14 +1668,443 @@ export function ManagerDeskView({
                           <span>{t('reactivateDeferredBtn')}</span>
                         </button>
                       ) : (
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full lg:w-auto">
+                          {loan.accountsDecision?.settlementChannel !== 'central_account' && (
+                            <button
+                              type="button"
+                              disabled={modalBusy}
+                              onClick={() => {
+                                hasUserSelectedTabRef.current = true;
+                                setP2pTargetLoanId(loan.id);
+                                setActiveTab('p2p-routing');
+                              }}
+                              className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50/80 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+                            >
+                              <ArrowRightLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{t('assignP2pPayersBtn')}</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmDisbursement(loan)}
+                            className="min-h-[44px] sm:min-h-0 justify-center px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{t('confirmDisburseBtn')}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </motion.div>
+      )}
+
+      {/* TAB: Accounts Committee Direct P2P Routing */}
+      {activeTab === 'p2p-routing' && (
+        <motion.div
+          key="tab-p2p-routing"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.16 }}
+          className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start"
+        >
+          <section className="xl:col-span-5 amanah-card-sky border border-sky-200/85 dark:border-sky-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs font-medium text-sky-700 dark:text-sky-400">
+                <ArrowRightLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t('p2pFormEyebrow')}</span>
+              </div>
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                {t('p2pFormHeading')}
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                {t('p2pFormDesc')}
+              </p>
+            </div>
+
+            {!canConfirmCentral ? (
+              <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-xs font-medium text-amber-800 dark:text-amber-300">
+                {t('accountsOnlyNote')}
+              </div>
+            ) : eligibleP2pTargets.length === 0 ? (
+              <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
+                {t('p2pNoTargets')}
+              </div>
+            ) : (
+              <form onSubmit={handleCreateP2pAssignment} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                    {t('p2pPaymentTypeLabel')}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setP2pPaymentType('contribution')}
+                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                        p2pPaymentType === 'contribution'
+                          ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-emerald-400'
+                      }`}
+                    >
+                      {t('p2pTypeContribution')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setP2pPaymentType('installment')}
+                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                        p2pPaymentType === 'installment'
+                          ? 'border-teal-600 bg-teal-600 text-white shadow-xs'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-teal-400'
+                      }`}
+                    >
+                      {t('p2pTypeInstallment')}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('p2pTargetLoanLabel')}
+                  </label>
+                  <select
+                    required
+                    value={p2pTargetLoanId}
+                    onChange={(e) => setP2pTargetLoanId(e.target.value)}
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+                  >
+                    <option value="">{t('p2pSelectTargetPlaceholder')}</option>
+                    {eligibleP2pTargets.map((target) => (
+                      <option key={target.loanId} value={target.loanId}>
+                        {target.borrowerName} ({target.borrowerCode}) · {target.loanId} ·{' '}
+                        {t('p2pRemainingInline', {
+                          amount: formatMoney(target.remainingToFund, ccy),
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedTargetLoan && (
+                    <div className="mt-2 p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 text-xs space-y-0.5">
+                      <div className="font-semibold text-slate-900 dark:text-white flex items-center justify-between gap-2">
+                        <span>
+                          {selectedTargetLoan.borrowerName} ({selectedTargetLoan.borrowerCode})
+                        </span>
+                        <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                          {formatMoney(selectedTargetLoan.remainingToFund, ccy)} /{' '}
+                          {formatMoney(selectedTargetLoan.amount, ccy)}
+                        </span>
+                      </div>
+                      <div className="font-mono text-slate-600 dark:text-slate-400">
+                        {selectedTargetLoan.payoutChannel.toUpperCase()} · {selectedTargetLoan.provider} ·{' '}
+                        {selectedTargetLoan.disbursementAccount || selectedTargetLoan.accountMasked}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('p2pPayerLabel')}
+                  </label>
+                  <select
+                    required
+                    value={p2pPayerUserId}
+                    onChange={(e) => setP2pPayerUserId(e.target.value)}
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+                  >
+                    <option value="">{t('p2pSelectPayerPlaceholder')}</option>
+                    {activeMemberOptions
+                      .filter(
+                        (m) =>
+                          m.id !== selectedTargetLoan?.borrowerId &&
+                          m.role !== 'admin'
+                      )
+                      .map((member) => {
+                        const hasActiveLoan = loans.some(
+                          (l) => l.borrowerId === member.id && l.status === 'active'
+                        );
+                        return (
+                          <option key={member.id} value={member.id}>
+                            {member.name} ({member.memberCode})
+                            {hasActiveLoan ? ` · ${t('p2pActiveBorrowerTag')}` : ''}
+                          </option>
+                        );
+                      })}
+                  </select>
+                  {p2pPaymentType === 'installment' &&
+                    p2pPayerUserId &&
+                    !selectedPayerActiveLoan && (
+                      <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                        {t('p2pPayerNoActiveLoanHint')}
+                      </p>
+                    )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('p2pAmountLabel', { currency: ccy })}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      step="any"
+                      required
+                      value={p2pAssignedAmount}
+                      onChange={(e) => setP2pAssignedAmount(e.target.value)}
+                      className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+                    />
+                  </div>
+
+                  {p2pPaymentType === 'contribution' ? (
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        {t('billingMonth')}
+                      </label>
+                      <input
+                        type="month"
+                        value={p2pBillingMonth}
+                        onChange={(e) => setP2pBillingMonth(e.target.value)}
+                        className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        {t('p2pInstallmentNumLabel')}
+                      </label>
+                      {selectedPayerUnpaidInstallments.length > 0 ? (
+                        <select
+                          value={p2pInstallmentNumber}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setP2pInstallmentNumber(val);
+                            const matched = selectedPayerUnpaidInstallments.find(
+                              (i) => String(i.installmentNumber) === val
+                            );
+                            if (matched) {
+                              setP2pAssignedAmount(
+                                String(
+                                  Math.max(0, Number((matched.amount - (matched.paidAmount || 0)).toFixed(2))) ||
+                                    matched.amount
+                                )
+                              );
+                            }
+                          }}
+                          className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+                        >
+                          {selectedPayerUnpaidInstallments.map((inst) => (
+                            <option key={inst.installmentNumber} value={inst.installmentNumber}>
+                              #{inst.installmentNumber} · {formatShortDate(inst.dueDate)} ·{' '}
+                              {formatMoney(inst.amount, ccy)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="number"
+                          min={1}
+                          value={p2pInstallmentNumber}
+                          onChange={(e) => setP2pInstallmentNumber(e.target.value)}
+                          placeholder="1"
+                          className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('p2pNoteLabel')}
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={240}
+                    value={p2pNote}
+                    onChange={(e) => setP2pNote(e.target.value)}
+                    placeholder={t('p2pNotePlaceholder')}
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={
+                    p2pSubmitting ||
+                    (p2pPaymentType === 'installment' && Boolean(p2pPayerUserId) && !selectedPayerActiveLoan)
+                  }
+                  className="w-full min-h-[44px] sm:min-h-0 py-2.5 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-sm shadow-sky-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
+                >
+                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{p2pSubmitting ? t('saving') : t('p2pSubmitBtn')}</span>
+                </button>
+              </form>
+            )}
+          </section>
+
+          <section className="xl:col-span-7 amanah-card-emerald border border-emerald-200/85 dark:border-emerald-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  {t('p2pLedgerHeading', { count: filteredP2pAssignments.length })}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  {t('p2pLedgerDesc')}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label={t('p2pFilterTypeAria')}
+                  value={p2pTypeFilter}
+                  onChange={(e) =>
+                    setP2pTypeFilter(e.target.value as 'all' | P2pAssignmentPaymentType)
+                  }
+                  className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                >
+                  <option value="all">{t('p2pFilterAllTypes')}</option>
+                  <option value="contribution">{t('p2pTypeContribution')}</option>
+                  <option value="installment">{t('p2pTypeInstallment')}</option>
+                </select>
+                <select
+                  aria-label={t('p2pFilterStatusAria')}
+                  value={p2pStatusFilter}
+                  onChange={(e) => setP2pStatusFilter(e.target.value as 'all' | P2pAssignmentStatus)}
+                  className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                >
+                  <option value="all">{t('p2pFilterAllStatuses')}</option>
+                  <option value="assigned">{t('p2pStatusAssigned')}</option>
+                  <option value="submitted">{t('p2pStatusSubmitted')}</option>
+                  <option value="completed">{t('p2pStatusCompleted')}</option>
+                  <option value="cancelled">{t('p2pStatusCancelled')}</option>
+                </select>
+              </div>
+            </div>
+
+            {p2pAssignmentsQuery.isPending ? (
+              <div className="space-y-2.5">
+                <Skeleton height={76} />
+                <Skeleton height={76} />
+              </div>
+            ) : filteredP2pAssignments.length === 0 ? (
+              <div className="p-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
+                {t('p2pNoAssignments')}
+              </div>
+            ) : (
+              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredP2pAssignments.map((item) => {
+                  const statusTone =
+                    item.status === 'completed'
+                      ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300'
+                      : item.status === 'submitted'
+                        ? 'border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/35 text-sky-700 dark:text-sky-300'
+                        : item.status === 'cancelled'
+                          ? 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-400'
+                          : 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/35 text-amber-700 dark:text-amber-300';
+                  const statusText =
+                    item.status === 'completed'
+                      ? t('p2pStatusCompleted')
+                      : item.status === 'submitted'
+                        ? t('p2pStatusSubmitted')
+                        : item.status === 'cancelled'
+                          ? t('p2pStatusCancelled')
+                          : t('p2pStatusAssigned');
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1 text-xs min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-md border font-semibold ${
+                              item.paymentType === 'contribution'
+                                ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                                : 'border-teal-200 dark:border-teal-800 bg-teal-50/80 dark:bg-teal-950/30 text-teal-700 dark:text-teal-300'
+                            }`}
+                          >
+                            {item.paymentType === 'contribution'
+                              ? t('p2pTypeContribution')
+                              : t('p2pTypeInstallment')}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-md border font-semibold ${statusTone}`}>
+                            {statusText}
+                          </span>
+                          <span className="font-mono font-bold text-slate-900 dark:text-white">
+                            {formatMoney(item.assignedAmount, ccy)}
+                          </span>
+                        </div>
+
+                        <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                          {onViewMemberProfile ? (
+                            <button
+                              type="button"
+                              onClick={() => onViewMemberProfile(item.payerUserId)}
+                              className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                            >
+                              {item.payerName}
+                            </button>
+                          ) : (
+                            <span>{item.payerName}</span>
+                          )}
+                          <span className="font-mono text-slate-500 dark:text-slate-400">
+                            ({item.payerCode})
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                          {onViewMemberProfile ? (
+                            <button
+                              type="button"
+                              onClick={() => onViewMemberProfile(item.recipientUserId)}
+                              className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                            >
+                              {item.recipientName}
+                            </button>
+                          ) : (
+                            <span>{item.recipientName}</span>
+                          )}
+                          <span className="font-mono text-slate-500 dark:text-slate-400">
+                            ({item.recipientCode})
+                          </span>
+                        </div>
+
+                        <div className="font-mono text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span>{item.targetLoanId}</span>
+                          {item.billingMonth && (
+                            <span>· {formatBillingMonth(item.billingMonth)}</span>
+                          )}
+                          {item.installmentNumber && (
+                            <span>
+                              · {t('p2pInstallmentNumInline', { num: item.installmentNumber })}
+                            </span>
+                          )}
+                          <span>
+                            · {(item.recipientChannel || 'mfs').toUpperCase()} · {item.recipientProvider}{' '}
+                            ({item.recipientAccountFull || item.recipientAccountMasked || '—'})
+                          </span>
+                        </div>
+
+                        {item.note && (
+                          <div className="text-slate-600 dark:text-slate-400">
+                            {item.note}
+                          </div>
+                        )}
+                      </div>
+
+                      {canConfirmCentral && (item.status === 'assigned' || item.status === 'submitted') && (
                         <button
                           type="button"
                           disabled={modalBusy}
-                          onClick={() => confirmDisbursement(loan)}
-                          className="min-h-[44px] sm:min-h-0 w-full lg:w-auto justify-center px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
+                          onClick={() => confirmCancelP2pAssignment(item)}
+                          className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
                         >
-                          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{t('confirmDisburseBtn')}</span>
+                          <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{tCommon('cancel')}</span>
                         </button>
                       )}
                     </div>
@@ -2135,7 +2796,10 @@ export function ManagerDeskView({
           />
         </div>
         <div className="xl:col-span-5 flex flex-col [&>section]:flex-1">
-          <MemberAuditLogWidget onViewMemberProfile={onViewMemberProfile} />
+          <MemberAuditLogWidget
+            isCommitteeStaff={isCommitteeStaff || isAccountsMember}
+            onViewMemberProfile={onViewMemberProfile}
+          />
         </div>
       </div>
 

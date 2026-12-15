@@ -99,7 +99,7 @@ export const EMAIL_TEMPLATE_META: Record<EmailTemplateKey, EmailTemplateMeta> = 
     key: 'transactionSummary',
     label: 'Transaction Receipt Summary',
     shortLabel: 'Transactions',
-    audience: 'Members & Managers',
+    audience: 'Members & Committee Members',
     description:
       'Dispatched automatically after deposits, approvals, Qard Hasan disbursements, and installment repayments.',
     variables: [

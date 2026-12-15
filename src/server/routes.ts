@@ -42,6 +42,8 @@ import type {
   NoticePriority,
   NotificationPreferences,
   PasswordResetRequest,
+  P2pAssignmentPaymentType,
+  P2pPaymentAssignment,
   PreApprovedPhoneRecord,
   ProfileChangePayload,
   ProfileChangeRequest,
@@ -336,6 +338,129 @@ function nextLoanId(loans: LoanRequest[], year = getDhakaCurrentYearMonth().year
     candidate = `${prefix}${String(maxNum + 1).padStart(3, '0')}`;
   }
   return candidate;
+}
+
+function hasAccountsCommitteeAccess(
+  state: VaultState,
+  viewer: { id: string; role: UserRole }
+): boolean {
+  const access = getMemberCommitteeAccess(state, viewer.id);
+  if (access.accountsMembers.length > 0) {
+    return access.isAccountsMember;
+  }
+  return viewer.role === 'admin';
+}
+
+function hasGovernanceCommitteeAccess(
+  state: VaultState,
+  viewer: { id: string; role: UserRole }
+): boolean {
+  if (viewer.role === 'admin') return true;
+  const access = getMemberCommitteeAccess(state, viewer.id);
+  return access.isAccountsMember || access.isShuraMember;
+}
+
+async function requireGovernanceAccess(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: () => void
+): Promise<void> {
+  const viewer = req.authUser;
+  if (!viewer) {
+    res.status(401).json({ error: 'Authentication required.' });
+    return;
+  }
+  if (viewer.role === 'admin') {
+    next();
+    return;
+  }
+  try {
+    const state = await loadVaultState();
+    if (hasGovernanceCommitteeAccess(state, viewer)) {
+      next();
+      return;
+    }
+    res.status(403).json({
+      error:
+        'Only seated Accounts/Shura Committee members or administrators can perform this governance action.',
+    });
+  } catch (err) {
+    console.error('Governance access check error:', err);
+    res.status(500).json({ error: 'Failed to verify governance committee access.' });
+  }
+}
+
+function resolveLoanPayoutInfo(
+  state: VaultState,
+  loan: LoanRequest
+): {
+  payoutChannel: 'bank' | 'mfs';
+  provider: string;
+  disbursementAccount: string;
+  accountMasked: string;
+} {
+  let payoutChannel: 'bank' | 'mfs' = 'bank';
+  let provider = '';
+  let disbursementAccount = '';
+  try {
+    const dec = decryptSensitiveObject<{
+      channel?: 'bank' | 'mfs';
+      provider?: string;
+      disbursementAccount?: string;
+    }>(loan.encryptedSensitiveNotes);
+    payoutChannel = dec.channel === 'mfs' ? 'mfs' : 'bank';
+    provider = String(dec.provider || '').trim();
+    disbursementAccount = String(dec.disbursementAccount || '').trim();
+  } catch {
+    provider = '';
+  }
+  const borrowerUser = state.users.find((u) => u.id === loan.borrowerId);
+  let fallbackBank = '';
+  let fallbackAccount = '';
+  if (!disbursementAccount && borrowerUser?.encryptedRegistrationDetails) {
+    try {
+      const reg = decryptSensitiveObject<UserRegistrationDetails>(
+        borrowerUser.encryptedRegistrationDetails
+      );
+      fallbackBank = reg.primaryBankInfo?.bankName || '';
+      fallbackAccount = reg.primaryBankInfo?.accountNo || reg.mobile || '';
+    } catch {
+      // ignore
+    }
+  }
+  const finalAccount = disbursementAccount || fallbackAccount;
+  return {
+    payoutChannel,
+    provider: provider || fallbackBank || 'Personal Bank / MFS',
+    disbursementAccount: finalAccount,
+    accountMasked: finalAccount ? maskReference(finalAccount) : '',
+  };
+}
+
+function hydrateP2pAssignmentForViewer(
+  assignment: P2pPaymentAssignment,
+  viewer: { id: string; role: UserRole },
+  state: VaultState
+): P2pPaymentAssignment {
+  const canViewFull =
+    assignment.payerUserId === viewer.id ||
+    assignment.recipientUserId === viewer.id ||
+    hasGovernanceCommitteeAccess(state, viewer);
+  if (!canViewFull) {
+    return {
+      ...assignment,
+      recipientAccountFull: undefined,
+    };
+  }
+  const targetLoan = state.loans.find((l) => l.id === assignment.targetLoanId);
+  const payout = targetLoan ? resolveLoanPayoutInfo(state, targetLoan) : null;
+  return {
+    ...assignment,
+    recipientProvider: assignment.recipientProvider || payout?.provider,
+    recipientChannel: assignment.recipientChannel || payout?.payoutChannel,
+    recipientAccountMasked: assignment.recipientAccountMasked || payout?.accountMasked,
+    recipientAccountFull: payout?.disbursementAccount || undefined,
+  };
 }
 
 const authRateLimiter = createRateLimiter({
@@ -1990,7 +2115,7 @@ apiRouter.post(
       const viewer = req.authUser!;
       const requestedRole = req.body?.role;
       if (!isUserRole(requestedRole)) {
-        res.status(400).json({ error: 'Select a valid cooperative role (admin, manager, or member).' });
+        res.status(400).json({ error: 'Select a valid cooperative role (admin or member).' });
         return;
       }
 
@@ -2438,8 +2563,10 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
       if (body.mobileOverviewIcons === null) {
         parsedMobileIcons = null;
       } else {
+        const currentState = await loadVaultState();
+        const canUseGovernanceTiles = hasGovernanceCommitteeAccess(currentState, viewer);
         const cleanIcons = sanitizeMobileMemberOverviewIcons(body.mobileOverviewIcons, {
-          allowManagerTiles: viewer.role === 'manager' || viewer.role === 'admin',
+          allowManagerTiles: canUseGovernanceTiles,
           allowAdminTiles: viewer.role === 'admin',
         });
         if (!cleanIcons) {
@@ -3650,14 +3777,18 @@ apiRouter.post(
         : 'general';
 
       if (
-        (context === 'meeting_schedule' || context === 'notice' || context === 'poll') &&
-        viewer.role !== 'admin' &&
-        viewer.role !== 'manager'
+        context === 'meeting_schedule' ||
+        context === 'notice' ||
+        context === 'poll'
       ) {
-        res.status(403).json({
-          error: 'Only administrators or fund managers can rewrite governance communications.',
-        });
-        return;
+        const currentState = await loadVaultState();
+        if (!hasGovernanceCommitteeAccess(currentState, viewer)) {
+          res.status(403).json({
+            error:
+              'Only administrators or seated committee members can rewrite governance communications.',
+          });
+          return;
+        }
       }
 
       if (
@@ -3774,36 +3905,7 @@ apiRouter.get('/p2p/targets', requireAuth, async (req: AuthenticatedRequest, res
           (!l.accountsDecision || l.accountsDecision.settlementChannel === 'p2p')
       )
       .map((l) => {
-        let payoutChannel: 'bank' | 'mfs' = 'bank';
-        let provider = '';
-        let disbursementAccount = '';
-        try {
-          const dec = decryptSensitiveObject<{
-            channel?: 'bank' | 'mfs';
-            provider?: string;
-            disbursementAccount?: string;
-          }>(l.encryptedSensitiveNotes);
-          payoutChannel = dec.channel === 'mfs' ? 'mfs' : 'bank';
-          provider = String(dec.provider || '').trim();
-          disbursementAccount = String(dec.disbursementAccount || '').trim();
-        } catch {
-          provider = '';
-        }
-        const borrowerUser = state.users.find((u) => u.id === l.borrowerId);
-        let fallbackBank = '';
-        let fallbackAccount = '';
-        if (!disbursementAccount && borrowerUser?.encryptedRegistrationDetails) {
-          try {
-            const reg = decryptSensitiveObject<UserRegistrationDetails>(
-              borrowerUser.encryptedRegistrationDetails
-            );
-            fallbackBank = reg.primaryBankInfo?.bankName || '';
-            fallbackAccount = reg.primaryBankInfo?.accountNo || reg.mobile || '';
-          } catch {
-            // ignore
-          }
-        }
-        const finalAccount = disbursementAccount || fallbackAccount;
+        const payout = resolveLoanPayoutInfo(state, l);
         const p2pFundedAmount = round2(l.p2pFundedAmount || 0);
         const remainingToFund = round2(Math.max(0, l.amount - p2pFundedAmount));
         return {
@@ -3821,10 +3923,10 @@ apiRouter.get('/p2p/targets', requireAuth, async (req: AuthenticatedRequest, res
             computeLoanPriorityScore(normalizeUrgencyLevel(l.urgencyLevel), l.requestedAt),
           isDesignatedP2p: l.accountsDecision?.settlementChannel === 'p2p',
           fundingSource: l.accountsDecision?.fundingSource || 'monthly_contributions',
-          payoutChannel,
-          provider: provider || fallbackBank || 'Personal Bank / MFS',
-          disbursementAccount: finalAccount,
-          accountMasked: finalAccount ? maskReference(finalAccount) : '',
+          payoutChannel: payout.payoutChannel,
+          provider: payout.provider,
+          disbursementAccount: payout.disbursementAccount,
+          accountMasked: payout.accountMasked,
         };
       })
       .sort(
@@ -3840,13 +3942,368 @@ apiRouter.get('/p2p/targets', requireAuth, async (req: AuthenticatedRequest, res
   }
 });
 
+// ---------------------------------------------------------------------------
+// 3b. Accounts Committee Direct P2P Payment Assignments
+// ---------------------------------------------------------------------------
+
+apiRouter.get('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const state = await loadVaultState();
+    const viewer = req.authUser!;
+    const isGovernance = hasGovernanceCommitteeAccess(state, viewer);
+    const rawType = typeof req.query?.paymentType === 'string' ? req.query.paymentType.trim() : '';
+    const rawStatus = typeof req.query?.status === 'string' ? req.query.status.trim() : '';
+
+    const list = (state.p2pAssignments || []).filter((item) => {
+      if (rawType && item.paymentType !== rawType) return false;
+      if (rawStatus && item.status !== rawStatus) return false;
+      if (isGovernance) return true;
+      return item.payerUserId === viewer.id || item.recipientUserId === viewer.id;
+    });
+
+    res.json({
+      assignments: list.map((item) => hydrateP2pAssignmentForViewer(item, viewer, state)),
+    });
+  } catch (err) {
+    console.error('List P2P assignments error:', err);
+    res.status(500).json({ error: 'Failed to load P2P payment assignments.' });
+  }
+});
+
+apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const viewer = req.authUser!;
+    const paymentType: P2pAssignmentPaymentType | null =
+      req.body?.paymentType === 'contribution'
+        ? 'contribution'
+        : req.body?.paymentType === 'installment'
+          ? 'installment'
+          : null;
+    const payerUserId = String(req.body?.payerUserId || '').trim();
+    const targetLoanId = String(req.body?.targetLoanId || '').trim();
+    const assignedAmount = Number(req.body?.assignedAmount);
+    const billingMonth = req.body?.billingMonth ? String(req.body.billingMonth).trim() : '';
+    const installmentNumberRaw =
+      req.body?.installmentNumber !== undefined && req.body?.installmentNumber !== ''
+        ? Number(req.body.installmentNumber)
+        : undefined;
+    const dueDate = req.body?.dueDate ? String(req.body.dueDate).trim() : '';
+    const note = String(req.body?.note || '').trim();
+
+    if (!paymentType) {
+      res.status(400).json({
+        error: 'Payment type must be "contribution" (Monthly Contribution) or "installment" (Loan Kisti).',
+      });
+      return;
+    }
+    if (!payerUserId || !targetLoanId) {
+      res.status(400).json({
+        error: 'Select both the sending member and the receiving borrower loan.',
+      });
+      return;
+    }
+    if (!Number.isFinite(assignedAmount) || assignedAmount <= 0) {
+      res.status(400).json({ error: 'Assigned transfer amount must be greater than zero.' });
+      return;
+    }
+    if (billingMonth && !/^\d{4}-\d{2}$/.test(billingMonth)) {
+      res.status(400).json({ error: 'Billing month must use YYYY-MM format.' });
+      return;
+    }
+    if (
+      installmentNumberRaw !== undefined &&
+      (!Number.isInteger(installmentNumberRaw) || installmentNumberRaw < 1)
+    ) {
+      res.status(400).json({ error: 'Installment number must be a positive integer.' });
+      return;
+    }
+
+    let createdAssignment: P2pPaymentAssignment | null = null;
+    const latestState = await updateVaultState((draft) => {
+      if (!hasAccountsCommitteeAccess(draft, viewer)) {
+        throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+      }
+
+      const payer = draft.users.find((u) => u.id === payerUserId && u.status === 'active');
+      if (!payer || isAdminOnlyUser(payer)) {
+        throw new Error('PAYER_NOT_FOUND');
+      }
+
+      const targetLoan = draft.loans.find((l) => l.id === targetLoanId);
+      if (!targetLoan) {
+        throw new Error('P2P_TARGET_LOAN_NOT_FOUND');
+      }
+      if (targetLoan.borrowerId === payer.id) {
+        throw new Error('P2P_SELF_TRANSFER_FORBIDDEN');
+      }
+      if (
+        targetLoan.status !== 'approved_pending_disbursement' &&
+        targetLoan.status !== 'pending_accounts_decision'
+      ) {
+        throw new Error('P2P_TARGET_LOAN_NOT_ELIGIBLE');
+      }
+      if (targetLoan.accountsDecision?.settlementChannel === 'central_account') {
+        throw new Error('P2P_TARGET_IS_CENTRAL_ONLY');
+      }
+
+      let resolvedInstallmentNum = installmentNumberRaw;
+      let resolvedDueDate = dueDate || undefined;
+      if (paymentType === 'installment') {
+        const activeBorrowerLoan = draft.loans.find(
+          (l) => l.borrowerId === payer.id && l.status === 'active'
+        );
+        if (!activeBorrowerLoan) {
+          throw new Error('PAYER_HAS_NO_ACTIVE_LOAN');
+        }
+        if (resolvedInstallmentNum !== undefined) {
+          const matchedInst = activeBorrowerLoan.installments.find(
+            (i) => i.installmentNumber === resolvedInstallmentNum
+          );
+          if (!matchedInst) throw new Error('INSTALLMENT_NOT_FOUND');
+          if (matchedInst.status === 'paid' || matchedInst.status === 'pending_verification' || matchedInst.status === 'awaiting_recipient_ack') {
+            throw new Error('INSTALLMENT_ALREADY_SETTLED');
+          }
+          if (!resolvedDueDate) resolvedDueDate = matchedInst.dueDate;
+        } else {
+          const nextInst = activeBorrowerLoan.installments.find(
+            (i) => i.status === 'scheduled' || i.status === 'overdue'
+          );
+          if (nextInst) {
+            resolvedInstallmentNum = nextInst.installmentNumber;
+            if (!resolvedDueDate) resolvedDueDate = nextInst.dueDate;
+          }
+        }
+      }
+
+      const payout = resolveLoanPayoutInfo(draft, targetLoan);
+      const nowIso = new Date().toISOString();
+      const assignment: P2pPaymentAssignment = {
+        id: `p2p-asn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        paymentType,
+        payerUserId: payer.id,
+        payerName: payer.name,
+        payerCode: payer.memberCode,
+        targetLoanId: targetLoan.id,
+        targetApplicationId: targetLoan.applicationId || targetLoan.id,
+        recipientUserId: targetLoan.borrowerId,
+        recipientName: targetLoan.borrowerName,
+        recipientCode: targetLoan.borrowerCode,
+        recipientChannel: payout.payoutChannel,
+        recipientProvider: payout.provider,
+        recipientAccountMasked: payout.accountMasked,
+        assignedAmount: round2(assignedAmount),
+        ...(billingMonth ? { billingMonth } : {}),
+        ...(resolvedInstallmentNum !== undefined ? { installmentNumber: resolvedInstallmentNum } : {}),
+        ...(resolvedDueDate ? { dueDate: resolvedDueDate } : {}),
+        ...(note ? { note } : {}),
+        status: 'assigned',
+        assignedById: viewer.id,
+        assignedByName: viewer.name,
+        assignedByCode: viewer.memberCode,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      draft.p2pAssignments = Array.isArray(draft.p2pAssignments) ? draft.p2pAssignments : [];
+      draft.p2pAssignments.unshift(assignment);
+      createdAssignment = assignment;
+
+      const paymentTypeLabel =
+        paymentType === 'contribution'
+          ? `Monthly Contribution${billingMonth ? ` (${billingMonth})` : ''}`
+          : `Qard Hasan Installment${resolvedInstallmentNum ? ` #${resolvedInstallmentNum}` : ''}`;
+
+      queueEmailNotification(draft, {
+        type: 'p2p_payment_assigned',
+        recipientEmail: payer.email,
+        recipientName: payer.name,
+        recipientUserId: payer.id,
+        subject: `P2P Payment Instruction (${paymentTypeLabel}): ${round2(assignedAmount)} ${draft.fundConfig.currency}`,
+        body: `Assalamu Alaikum ${payer.name}, Accounts Committee (${viewer.name}) assigned you to send ${round2(assignedAmount)} ${draft.fundConfig.currency} for ${paymentTypeLabel} via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) directly to ${targetLoan.borrowerName} (${targetLoan.borrowerCode}) for ${targetLoan.applicationId || targetLoan.id}. Open your dashboard to view full account details and submit the transfer reference.`,
+        relatedId: assignment.id,
+      });
+
+      appendAuditLog(draft, {
+        actor: viewer,
+        action: 'P2P_PAYMENT_ASSIGNED',
+        resourceType: 'loan',
+        resourceId: assignment.id,
+        summary: `${viewer.name} (Accounts) assigned ${payer.name} to send ${round2(assignedAmount)} (${paymentType}) via P2P to ${targetLoan.borrowerName} (${targetLoan.applicationId || targetLoan.id})`,
+        payload: {
+          assignmentId: assignment.id,
+          paymentType,
+          payerUserId: payer.id,
+          targetLoanId: targetLoan.id,
+          recipientUserId: targetLoan.borrowerId,
+          assignedAmount: assignment.assignedAmount,
+          billingMonth: billingMonth || undefined,
+          installmentNumber: resolvedInstallmentNum,
+        },
+      });
+
+      return draft;
+    });
+
+    broadcastRealtimeEvent('p2p:assignment-updated', {
+      assignmentId: createdAssignment!.id,
+      action: 'assigned',
+      payerUserId,
+      recipientUserId: createdAssignment!.recipientUserId,
+    });
+    broadcastRealtimeEvent('notification:created', {
+      type: 'p2p_payment_assigned',
+      recipientUserId: payerUserId,
+    });
+    broadcastRealtimeEvent('audit:updated', {
+      action: 'P2P_PAYMENT_ASSIGNED',
+      resourceType: 'loan',
+      resourceId: createdAssignment!.id,
+    });
+
+    res.status(201).json({
+      assignment: hydrateP2pAssignmentForViewer(createdAssignment!, viewer, latestState),
+    });
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
+        res.status(403).json({
+          error: 'Only active Accounts Committee members can assign member P2P payments.',
+        });
+        return;
+      }
+      if (err.message === 'PAYER_NOT_FOUND') {
+        res.status(404).json({ error: 'Selected paying member was not found or is inactive.' });
+        return;
+      }
+      if (err.message === 'P2P_TARGET_LOAN_NOT_FOUND') {
+        res.status(404).json({ error: 'Selected recipient borrower loan was not found.' });
+        return;
+      }
+      if (err.message === 'P2P_SELF_TRANSFER_FORBIDDEN') {
+        res.status(400).json({ error: 'A member cannot be assigned to send P2P funds to their own loan.' });
+        return;
+      }
+      if (err.message === 'P2P_TARGET_LOAN_NOT_ELIGIBLE') {
+        res.status(409).json({
+          error: 'Selected recipient loan is not currently awaiting disbursement funding.',
+        });
+        return;
+      }
+      if (err.message === 'P2P_TARGET_IS_CENTRAL_ONLY') {
+        res.status(409).json({
+          error: 'Accounts Committee marked that loan for Central Account settlement, not P2P.',
+        });
+        return;
+      }
+      if (err.message === 'PAYER_HAS_NO_ACTIVE_LOAN') {
+        res.status(409).json({
+          error: 'Selected member does not have an active Qard Hasan loan to pay an installment for.',
+        });
+        return;
+      }
+      if (err.message === 'INSTALLMENT_NOT_FOUND') {
+        res.status(404).json({ error: 'Selected installment number was not found on the member loan.' });
+        return;
+      }
+      if (err.message === 'INSTALLMENT_ALREADY_SETTLED') {
+        res.status(409).json({
+          error: 'That installment is already paid or awaiting confirmation.',
+        });
+        return;
+      }
+    }
+    console.error('Create P2P assignment error:', err);
+    res.status(500).json({ error: 'Failed to assign P2P payment.' });
+  }
+});
+
+apiRouter.patch(
+  '/p2p-assignments/:id/cancel',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const viewer = req.authUser!;
+      const reason = String(req.body?.reason || '').trim();
+
+      let updated: P2pPaymentAssignment | null = null;
+      const latestState = await updateVaultState((draft) => {
+        if (!hasAccountsCommitteeAccess(draft, viewer)) {
+          throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        }
+        const assignment = (draft.p2pAssignments || []).find((a) => a.id === id);
+        if (!assignment) return draft;
+        if (assignment.status === 'completed' || assignment.status === 'cancelled') {
+          throw new Error('CANNOT_CANCEL');
+        }
+        const nowIso = new Date().toISOString();
+        assignment.status = 'cancelled';
+        assignment.cancelledAt = nowIso;
+        assignment.cancelledReason = reason || `Cancelled by Accounts Committee (${viewer.name})`;
+        assignment.updatedAt = nowIso;
+        updated = assignment;
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'P2P_PAYMENT_ASSIGNMENT_CANCELLED',
+          resourceType: 'loan',
+          resourceId: assignment.id,
+          summary: `${viewer.name} (Accounts) cancelled P2P payment assignment ${assignment.id} for ${assignment.payerName}`,
+          payload: {
+            assignmentId: assignment.id,
+            reason: assignment.cancelledReason,
+          },
+        });
+        return draft;
+      });
+
+      if (!updated) {
+        res.status(404).json({ error: 'P2P payment assignment not found.' });
+        return;
+      }
+
+      const finalAssignment = updated as P2pPaymentAssignment;
+      broadcastRealtimeEvent('p2p:assignment-updated', {
+        assignmentId: finalAssignment.id,
+        action: 'cancelled',
+        payerUserId: finalAssignment.payerUserId,
+        recipientUserId: finalAssignment.recipientUserId,
+      });
+      broadcastRealtimeEvent('audit:updated', {
+        action: 'P2P_PAYMENT_ASSIGNMENT_CANCELLED',
+        resourceType: 'loan',
+        resourceId: finalAssignment.id,
+      });
+
+      res.json({
+        assignment: hydrateP2pAssignmentForViewer(finalAssignment, viewer, latestState),
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
+        res.status(403).json({
+          error: 'Only active Accounts Committee members can cancel P2P payment assignments.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'CANNOT_CANCEL') {
+        res.status(409).json({
+          error: 'Completed or already cancelled P2P assignments cannot be cancelled.',
+        });
+        return;
+      }
+      console.error('Cancel P2P assignment error:', err);
+      res.status(500).json({ error: 'Failed to cancel P2P payment assignment.' });
+    }
+  }
+);
+
 apiRouter.get('/contributions', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const state = await loadVaultState();
     const viewer = req.authUser!;
     const access = getMemberCommitteeAccess(state, viewer.id);
     const isReviewer =
-      viewer.role === 'admin' || viewer.role === 'manager' || access.isAccountsMember;
+      viewer.role === 'admin' || access.isAccountsMember || access.isShuraMember;
 
     const list = isReviewer
       ? state.contributions
@@ -3888,9 +4345,10 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
     const notes = String(req.body?.notes || '').trim();
     const receiptPhotoUrl = String(req.body?.receiptPhotoUrl || '').trim();
     const receiptAiSummary = String(req.body?.receiptAiSummary || '').trim();
+    const p2pAssignmentId = String(req.body?.p2pAssignmentId || '').trim();
     const settlementChannel: SettlementChannel =
-      req.body?.settlementChannel === 'p2p' ? 'p2p' : 'central_account';
-    const p2pTargetLoanId = String(req.body?.p2pTargetLoanId || '').trim();
+      p2pAssignmentId || req.body?.settlementChannel === 'p2p' ? 'p2p' : 'central_account';
+    let p2pTargetLoanId = String(req.body?.p2pTargetLoanId || '').trim();
 
     if (billingMonths.length === 0 || billingMonths.length > 12) {
       res.status(400).json({ error: 'Select between 1 and 12 billing months.' });
@@ -3910,7 +4368,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
         .json({ error: 'Provider/bank name, sender account/number, and TrxID/reference are required.' });
       return;
     }
-    if (settlementChannel === 'p2p' && !p2pTargetLoanId) {
+    if (settlementChannel === 'p2p' && !p2pTargetLoanId && !p2pAssignmentId) {
       res.status(400).json({
         error: 'Select the approved Qard Hasan borrower to receive this P2P direct transfer.',
       });
@@ -3936,6 +4394,26 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       );
       if (duplicateMonths.length > 0) {
         throw new Error(`DUPLICATE_MONTHS:${duplicateMonths.join(', ')}`);
+      }
+
+      let linkedAssignment: P2pPaymentAssignment | undefined;
+      if (p2pAssignmentId) {
+        linkedAssignment = (draft.p2pAssignments || []).find((a) => a.id === p2pAssignmentId);
+        if (!linkedAssignment) {
+          throw new Error('P2P_ASSIGNMENT_NOT_FOUND');
+        }
+        if (linkedAssignment.payerUserId !== viewer.id) {
+          throw new Error('P2P_ASSIGNMENT_NOT_YOURS');
+        }
+        if (linkedAssignment.paymentType !== 'contribution') {
+          throw new Error('P2P_ASSIGNMENT_TYPE_MISMATCH');
+        }
+        if (linkedAssignment.status !== 'assigned') {
+          throw new Error('P2P_ASSIGNMENT_NOT_OPEN');
+        }
+        if (!p2pTargetLoanId) {
+          p2pTargetLoanId = linkedAssignment.targetLoanId;
+        }
       }
 
       let targetLoan: LoanRequest | undefined;
@@ -4005,6 +4483,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
           settlementChannel,
           ...(settlementChannel === 'p2p' && targetLoan
             ? {
+                ...(linkedAssignment ? { p2pAssignmentId: linkedAssignment.id } : {}),
                 p2pTargetLoanId: targetLoan.id,
                 p2pTargetApplicationId: targetLoan.applicationId || targetLoan.id,
                 p2pRecipientUserId: targetLoan.borrowerId,
@@ -4022,6 +4501,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
             amount: allocAmount,
             channel,
             settlementChannel,
+            p2pAssignmentId: linkedAssignment?.id,
             p2pTargetLoanId: targetLoan?.id,
             referenceId,
             batchGroupId,
@@ -4031,6 +4511,13 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
         draft.contributions.unshift(item);
         createdList.push(item);
       });
+
+      if (linkedAssignment && createdList[0]) {
+        linkedAssignment.status = 'submitted';
+        linkedAssignment.linkedTransactionId = createdList[0].id;
+        linkedAssignment.submittedAt = submittedAt;
+        linkedAssignment.updatedAt = submittedAt;
+      }
 
       const monthsLabel = billingMonths.join(', ');
       if (settlementChannel === 'p2p' && targetLoan) {
@@ -4054,9 +4541,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
         const reviewers =
           accountsUsers.length > 0
             ? accountsUsers
-            : draft.users.filter(
-                (u) => (userHasRole(u, 'manager') || userHasRole(u, 'admin')) && u.status === 'active'
-              );
+            : draft.users.filter((u) => userHasRole(u, 'admin') && u.status === 'active');
         reviewers.forEach((acct) => {
           queueEmailNotification(draft, {
             type: 'contribution_placed_manager',
@@ -4150,6 +4635,15 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       resourceId: createdList[0].id,
     });
 
+    if (p2pAssignmentId) {
+      broadcastRealtimeEvent('p2p:assignment-updated', {
+        assignmentId: p2pAssignmentId,
+        action: 'submitted',
+        payerUserId: viewer.id,
+        recipientUserId: createdList[0]?.p2pRecipientUserId,
+      });
+    }
+
     res.status(201).json({
       contribution: hydrateContributionForViewer(createdList[0], viewer, latestState),
       contributions: createdList.map((c) => hydrateContributionForViewer(c, viewer, latestState)),
@@ -4160,6 +4654,22 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       res.status(409).json({
         error: `A pending or approved contribution already exists for: ${months}.`,
       });
+      return;
+    }
+    if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_FOUND') {
+      res.status(404).json({ error: 'Selected P2P payment assignment was not found.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_YOURS') {
+      res.status(403).json({ error: 'This P2P payment assignment belongs to another member.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_TYPE_MISMATCH') {
+      res.status(400).json({ error: 'This P2P assignment is for loan kisti installment, not contribution.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_OPEN') {
+      res.status(409).json({ error: 'This P2P payment assignment has already been submitted or closed.' });
       return;
     }
     if (err instanceof Error && err.message === 'P2P_TARGET_LOAN_NOT_FOUND') {
@@ -4249,6 +4759,22 @@ apiRouter.post(
           }
         }
 
+        if (target.p2pAssignmentId) {
+          const assignment = (draft.p2pAssignments || []).find(
+            (a) => a.id === target.p2pAssignmentId
+          );
+          if (assignment && assignment.status !== 'cancelled') {
+            assignment.status = decision === 'acknowledge' ? 'completed' : 'assigned';
+            assignment.updatedAt = nowIso;
+            if (decision === 'acknowledge') {
+              assignment.completedAt = nowIso;
+            } else {
+              assignment.submittedAt = undefined;
+              assignment.linkedTransactionId = undefined;
+            }
+          }
+        }
+
         updated = target;
 
         const payer = draft.users.find((u) => u.id === target.userId);
@@ -4317,6 +4843,14 @@ apiRouter.post(
         resourceType: 'contribution',
         resourceId: (updated as Contribution).id,
       });
+      if ((updated as Contribution).p2pAssignmentId) {
+        broadcastRealtimeEvent('p2p:assignment-updated', {
+          assignmentId: (updated as Contribution).p2pAssignmentId,
+          action: decision === 'acknowledge' ? 'completed' : 'assigned',
+          payerUserId: (updated as Contribution).userId,
+          recipientUserId: viewer.id,
+        });
+      }
 
       res.json({ contribution: hydrateContributionForViewer(updated, viewer, latestState) });
     } catch (err) {
@@ -4372,13 +4906,7 @@ apiRouter.patch(
       let updated: Contribution | null = null;
 
       const latestState = await updateVaultState((draft) => {
-        const access = getMemberCommitteeAccess(draft, viewer.id);
-        const hasSeatedAccounts = access.accountsMembers.length > 0;
-        if (hasSeatedAccounts) {
-          if (!access.isAccountsMember) {
-            throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
-          }
-        } else if (viewer.role !== 'admin' && viewer.role !== 'manager') {
+        if (!hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
         }
 
@@ -4831,9 +5359,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       const fallbackReviewers =
         shuraRecipients.length > 0
           ? shuraRecipients
-          : draft.users.filter(
-              (u) => u.status === 'active' && (userHasRole(u, 'manager') || userHasRole(u, 'admin'))
-            );
+          : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'admin'));
 
       fallbackReviewers.forEach((shuraUser) => {
         queueEmailNotification(draft, {
@@ -5155,7 +5681,7 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
           const fallbackDisbursers =
             accountsUsers.length > 0
               ? accountsUsers
-              : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'manager'));
+              : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'admin'));
 
           fallbackDisbursers.forEach((accUser) => {
             queueEmailNotification(draft, {
@@ -5464,9 +5990,7 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
       const fallbackReviewers =
         shuraRecipients.length > 0
           ? shuraRecipients
-          : draft.users.filter(
-              (u) => u.status === 'active' && (userHasRole(u, 'manager') || userHasRole(u, 'admin'))
-            );
+          : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'admin'));
 
       fallbackReviewers.forEach((shuraUser) => {
         queueEmailNotification(draft, {
@@ -5739,17 +6263,22 @@ apiRouter.post('/loans/:id/guarantor-respond', requireAuth, async (req: Authenti
       } else if ((loan.guarantors || []).every((g) => g.status === 'accepted')) {
         loan.status = 'pending_manager_review';
         movedToVote = true;
-        const managers = draft.users.filter(
-          (u) => u.status === 'active' && (userHasRole(u, 'manager') || userHasRole(u, 'admin'))
-        );
-        managers.forEach((mgr) => {
+        const access = getMemberCommitteeAccess(draft, viewer.id);
+        const governanceUsers = [...access.shuraMembers, ...access.accountsMembers]
+          .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
+          .filter((u): u is StoredUser => Boolean(u));
+        const reviewers =
+          governanceUsers.length > 0
+            ? Array.from(new Map(governanceUsers.map((u) => [u.id, u])).values())
+            : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'admin'));
+        reviewers.forEach((mgr) => {
           queueEmailNotification(draft, {
             type: 'loan_vote_requested',
             recipientEmail: mgr.email,
             recipientName: mgr.name,
             recipientUserId: mgr.id,
             subject: `Guarantor Accepted — Ready to Initiate Vote: ${loan.borrowerName} (${loan.id})`,
-            body: `All guarantors co-signed ${loan.borrowerName}'s ${loan.amount} ${draft.fundConfig.currency} Qard Hasan request (${loan.id}). Open Manager Desk to initiate member voting.`,
+            body: `All guarantors co-signed ${loan.borrowerName}'s ${loan.amount} ${draft.fundConfig.currency} Qard Hasan request (${loan.id}). Open Accounts & Governance Desk to initiate member voting.`,
             relatedId: loan.id,
           });
         });
@@ -5809,12 +6338,12 @@ apiRouter.post('/loans/:id/guarantor-respond', requireAuth, async (req: Authenti
 apiRouter.post(
   '/loans/:id/initiate-vote',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
       const viewer = req.authUser!;
-      // Voting window in hours (default 48). Manager may set 1–720 (30 days).
+      // Voting window in hours (default 48). Governance committee may set 1–720 (30 days).
       const rawHours = Number(req.body?.durationHours ?? req.body?.voteDurationHours ?? 48);
       const durationHours = Number.isFinite(rawHours)
         ? Math.min(720, Math.max(1, Math.round(rawHours)))
@@ -5855,7 +6384,7 @@ apiRouter.post(
             recipientName: member.name,
             recipientUserId: member.id,
             subject: `Opinion Ballot Open — Qard Hasan Vote: ${loan.borrowerName} (${loan.id})`,
-            body: `Manager ${viewer.name} opened voting on ${loan.borrowerName}'s ${loan.amount} ${draft.fundConfig.currency} Qard Hasan application for "${loan.purpose}". Ballot closes at ${deadline}. Cast or change your secret vote in Opinion Ballot until the deadline (Treasury liquidity: ${overview.treasury.availableLiquidity} ${draft.fundConfig.currency}).`,
+            body: `${viewer.name} opened voting on ${loan.borrowerName}'s ${loan.amount} ${draft.fundConfig.currency} Qard Hasan application for "${loan.purpose}". Ballot closes at ${deadline}. Cast or change your secret vote in Opinion Ballot until the deadline (Treasury liquidity: ${overview.treasury.availableLiquidity} ${draft.fundConfig.currency}).`,
             relatedId: loan.id,
           });
         });
@@ -5900,7 +6429,7 @@ apiRouter.post(
         return;
       }
       if (err instanceof Error && err.message === 'NOT_PENDING_MANAGER_REVIEW') {
-        res.status(409).json({ error: 'This loan is not awaiting Manager review to start voting.' });
+        res.status(409).json({ error: 'This loan is not awaiting governance review to start voting.' });
         return;
       }
       console.error('Initiate loan vote error:', err);
@@ -6046,11 +6575,11 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
   }
 });
 
-/** Manager/Admin may extend the ballot deadline before results are revealed. */
+/** Seated Committee / Admin may extend the ballot deadline before results are revealed. */
 apiRouter.post(
   '/loans/:id/extend-vote-deadline',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
@@ -6120,7 +6649,7 @@ apiRouter.post(
 apiRouter.post(
   '/loans/:id/reveal-vote',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
@@ -6162,8 +6691,8 @@ apiRouter.post(
               ? `Qard Hasan Vote Passed (${approveCount} Approve / ${rejectCount} Reject): ${loan.id}`
               : `Qard Hasan Vote Closed — Not Approved: ${loan.id}`,
             body: passed
-              ? `Assalamu Alaikum ${borrower.name}, Manager ${viewer.name} revealed the Qard Hasan vote result for ${loan.id} (${approveCount} approve vs ${rejectCount} reject). Your request is approved and awaiting Manager disbursement confirmation (fund balance will deduct upon confirmation).`
-              : `Assalamu Alaikum ${borrower.name}, Manager ${viewer.name} revealed the vote result for ${loan.id} (${approveCount} approve vs ${rejectCount} reject; ${loan.requiredApprovals} required). The request was not approved.`,
+              ? `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the Qard Hasan vote result for ${loan.id} (${approveCount} approve vs ${rejectCount} reject). Your request is approved and awaiting Accounts Committee disbursement confirmation (fund balance will deduct upon confirmation).`
+              : `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the vote result for ${loan.id} (${approveCount} approve vs ${rejectCount} reject; ${loan.requiredApprovals} required). The request was not approved.`,
             relatedId: loan.id,
           });
         }
@@ -6213,8 +6742,8 @@ apiRouter.post(
               amount: finalLoan.amount,
               statusLabel: passed ? 'Approved — Awaiting Disbursement' : 'Declined',
               summaryText: passed
-                ? `Manager ${viewer.name} revealed your Qard Hasan ballot result (${approveVotes} Approve / ${rejectVotes} Reject). Treasury disbursement will be confirmed shortly.`
-                : `Manager ${viewer.name} revealed your Qard Hasan ballot result (${approveVotes} Approve / ${rejectVotes} Reject; ${finalLoan.requiredApprovals} required).`,
+                ? `${viewer.name} revealed your Qard Hasan ballot result (${approveVotes} Approve / ${rejectVotes} Reject). Accounts Committee disbursement will be confirmed shortly.`
+                : `${viewer.name} revealed your Qard Hasan ballot result (${approveVotes} Approve / ${rejectVotes} Reject; ${finalLoan.requiredApprovals} required).`,
               details: [
                 { label: 'Ballot Tally', value: `${approveVotes} Approve · ${rejectVotes} Reject` },
                 { label: 'Revealed By', value: viewer.name },
@@ -6257,7 +6786,7 @@ apiRouter.post(
 apiRouter.patch(
   '/loans/:id/admin-review',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
@@ -6404,7 +6933,7 @@ apiRouter.patch(
     } catch (err) {
       if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
         res.status(403).json({
-          error: 'Governance rule: Managers cannot approve or decline their own Qard Hasan loan request.',
+          error: 'Governance rule: Committee members cannot approve or decline their own Qard Hasan loan request.',
         });
         return;
       }
@@ -6439,11 +6968,7 @@ apiRouter.post(
       let resultingPlan: ReturnType<typeof evaluateMonthlyCollectionPriorityPlan> | null = null;
 
       const latestState = await updateVaultState((draft) => {
-        const access = getMemberCommitteeAccess(draft, viewer.id);
-        const hasSeatedAccounts = access.accountsMembers.length > 0;
-        if (hasSeatedAccounts) {
-          if (!access.isAccountsMember) throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
-        } else if (viewer.role !== 'admin' && viewer.role !== 'manager') {
+        if (!hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
         }
 
@@ -6601,11 +7126,7 @@ apiRouter.post(
       let updatedLoan: LoanRequest | null = null;
 
       const latestState = await updateVaultState((draft) => {
-        const access = getMemberCommitteeAccess(draft, viewer.id);
-        const hasSeatedAccounts = access.accountsMembers.length > 0;
-        if (hasSeatedAccounts) {
-          if (!access.isAccountsMember) throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
-        } else if (viewer.role !== 'admin' && viewer.role !== 'manager') {
+        if (!hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
         }
 
@@ -6933,13 +7454,7 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
       const loan = draft.loans.find((l) => l.id === id);
       if (!loan) return draft;
 
-      const access = getMemberCommitteeAccess(draft, viewer.id);
-      const hasSeatedAccountsCommittee = access.accountsMembers.length > 0;
-      if (hasSeatedAccountsCommittee) {
-        if (!access.isAccountsMember) {
-          throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
-        }
-      } else if (viewer.role !== 'admin' && viewer.role !== 'manager') {
+      if (!hasAccountsCommitteeAccess(draft, viewer)) {
         throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
       }
 
@@ -7224,9 +7739,10 @@ apiRouter.post(
       const senderAccount = String(req.body?.senderAccount || '').trim();
       const notes = String(req.body?.notes || '').trim();
       const receiptPhotoUrl = String(req.body?.receiptPhotoUrl || '').trim();
+      const p2pAssignmentId = String(req.body?.p2pAssignmentId || '').trim();
       const settlementChannel: SettlementChannel =
-        req.body?.settlementChannel === 'p2p' ? 'p2p' : 'central_account';
-      const p2pTargetLoanId = String(req.body?.p2pTargetLoanId || '').trim();
+        p2pAssignmentId || req.body?.settlementChannel === 'p2p' ? 'p2p' : 'central_account';
+      let p2pTargetLoanId = String(req.body?.p2pTargetLoanId || '').trim();
 
       if (!Number.isInteger(num) || num < 1) {
         res.status(400).json({ error: 'Installment number must be a positive integer.' });
@@ -7238,7 +7754,7 @@ apiRouter.post(
           .json({ error: 'Payment provider, sender account/number, and reference TrxID are required.' });
         return;
       }
-      if (settlementChannel === 'p2p' && !p2pTargetLoanId) {
+      if (settlementChannel === 'p2p' && !p2pTargetLoanId && !p2pAssignmentId) {
         res.status(400).json({
           error: 'Select the approved Qard Hasan borrower to receive this P2P installment transfer.',
         });
@@ -7256,7 +7772,7 @@ apiRouter.post(
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
 
-        if (loan.borrowerId !== viewer.id && viewer.role === 'member') {
+        if (loan.borrowerId !== viewer.id && !hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('FORBIDDEN');
         }
         if (loan.status !== 'active') {
@@ -7273,6 +7789,26 @@ apiRouter.post(
           inst.status === 'awaiting_recipient_ack'
         ) {
           throw new Error('INSTALLMENT_ALREADY_SUBMITTED');
+        }
+
+        let linkedAssignment: P2pPaymentAssignment | undefined;
+        if (p2pAssignmentId) {
+          linkedAssignment = (draft.p2pAssignments || []).find((a) => a.id === p2pAssignmentId);
+          if (!linkedAssignment) {
+            throw new Error('P2P_ASSIGNMENT_NOT_FOUND');
+          }
+          if (linkedAssignment.payerUserId !== loan.borrowerId) {
+            throw new Error('P2P_ASSIGNMENT_NOT_YOURS');
+          }
+          if (linkedAssignment.paymentType !== 'installment') {
+            throw new Error('P2P_ASSIGNMENT_TYPE_MISMATCH');
+          }
+          if (linkedAssignment.status !== 'assigned') {
+            throw new Error('P2P_ASSIGNMENT_NOT_OPEN');
+          }
+          if (!p2pTargetLoanId) {
+            p2pTargetLoanId = linkedAssignment.targetLoanId;
+          }
         }
 
         let targetLoan: LoanRequest | undefined;
@@ -7311,6 +7847,7 @@ apiRouter.post(
         inst.status = settlementChannel === 'p2p' ? 'awaiting_recipient_ack' : 'pending_verification';
         inst.settlementChannel = settlementChannel;
         if (settlementChannel === 'p2p' && targetLoan) {
+          inst.p2pAssignmentId = linkedAssignment?.id;
           inst.p2pTargetLoanId = targetLoan.id;
           inst.p2pTargetApplicationId = targetLoan.applicationId || targetLoan.id;
           inst.p2pRecipientUserId = targetLoan.borrowerId;
@@ -7318,7 +7855,15 @@ apiRouter.post(
           inst.p2pRecipientCode = targetLoan.borrowerCode;
           inst.p2pRecipientAccountMasked = targetAccountMasked;
           inst.p2pPayerConfirmedAt = nowIso;
+          if (linkedAssignment) {
+            linkedAssignment.status = 'submitted';
+            linkedAssignment.linkedTransactionId = `${loan.id}#${num}`;
+            linkedAssignment.installmentNumber = num;
+            linkedAssignment.submittedAt = nowIso;
+            linkedAssignment.updatedAt = nowIso;
+          }
         } else {
+          inst.p2pAssignmentId = undefined;
           inst.p2pTargetLoanId = undefined;
           inst.p2pTargetApplicationId = undefined;
           inst.p2pRecipientUserId = undefined;
@@ -7361,10 +7906,7 @@ apiRouter.post(
           const reviewers =
             accountsUsers.length > 0
               ? accountsUsers
-              : draft.users.filter(
-                  (u) =>
-                    (userHasRole(u, 'manager') || userHasRole(u, 'admin')) && u.status === 'active'
-                );
+              : draft.users.filter((u) => userHasRole(u, 'admin') && u.status === 'active');
           reviewers.forEach((acct) => {
             queueEmailNotification(draft, {
               type: 'loan_repayment_notice',
@@ -7463,8 +8005,31 @@ apiRouter.post(
         resourceType: 'repayment',
         resourceId: `${id}#${num}`,
       });
+      if (p2pAssignmentId) {
+        broadcastRealtimeEvent('p2p:assignment-updated', {
+          assignmentId: p2pAssignmentId,
+          action: 'submitted',
+          payerUserId: (updatedLoan as LoanRequest).borrowerId,
+        });
+      }
       res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
     } catch (err) {
+      if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_FOUND') {
+        res.status(404).json({ error: 'Selected P2P payment assignment was not found.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_YOURS') {
+        res.status(403).json({ error: 'This P2P payment assignment belongs to another member.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_TYPE_MISMATCH') {
+        res.status(400).json({ error: 'This P2P assignment is for monthly contribution, not kisti.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_OPEN') {
+        res.status(409).json({ error: 'This P2P payment assignment has already been submitted or closed.' });
+        return;
+      }
       if (err instanceof Error && err.message === 'FORBIDDEN') {
         res.status(403).json({ error: 'Only the borrower or treasury staff can submit installments.' });
         return;
@@ -7537,6 +8102,7 @@ apiRouter.post(
 
       const viewer = req.authUser!;
       let updatedLoan: LoanRequest | null = null;
+      let syncedAssignmentId: string | undefined;
 
       const latestState = await updateVaultState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
@@ -7579,6 +8145,17 @@ apiRouter.post(
               targetLoan.p2pFundedAmount = round2((targetLoan.p2pFundedAmount || 0) + inst.amount);
             }
           }
+          if (inst.p2pAssignmentId) {
+            syncedAssignmentId = inst.p2pAssignmentId;
+            const assignment = (draft.p2pAssignments || []).find(
+              (a) => a.id === inst.p2pAssignmentId
+            );
+            if (assignment && assignment.status !== 'cancelled') {
+              assignment.status = 'completed';
+              assignment.completedAt = nowIso;
+              assignment.updatedAt = nowIso;
+            }
+          }
         } else {
           const todayYmd = getDhakaTodayYmd();
           inst.status = inst.dueDate < todayYmd ? 'overdue' : 'scheduled';
@@ -7594,6 +8171,20 @@ apiRouter.post(
           inst.rejectionNote = note;
           inst.rejectedBy = `${viewer.name} (P2P Recipient)`;
           inst.rejectedAt = nowIso;
+
+          if (inst.p2pAssignmentId) {
+            syncedAssignmentId = inst.p2pAssignmentId;
+            const assignment = (draft.p2pAssignments || []).find(
+              (a) => a.id === inst.p2pAssignmentId
+            );
+            if (assignment && assignment.status !== 'cancelled') {
+              assignment.status = 'assigned';
+              assignment.submittedAt = undefined;
+              assignment.linkedTransactionId = undefined;
+              assignment.updatedAt = nowIso;
+            }
+          }
+          inst.p2pAssignmentId = undefined;
         }
 
         updatedLoan = loan;
@@ -7666,6 +8257,14 @@ apiRouter.post(
         resourceType: 'repayment',
         resourceId: `${id}#${num}`,
       });
+      if (syncedAssignmentId) {
+        broadcastRealtimeEvent('p2p:assignment-updated', {
+          assignmentId: syncedAssignmentId,
+          action: decision === 'acknowledge' ? 'completed' : 'assigned',
+          payerUserId: (updatedLoan as LoanRequest).borrowerId,
+          recipientUserId: viewer.id,
+        });
+      }
 
       res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
     } catch (err) {
@@ -7724,11 +8323,7 @@ apiRouter.patch(
       let updatedLoan: LoanRequest | null = null;
 
       const latestState = await updateVaultState((draft) => {
-        const access = getMemberCommitteeAccess(draft, viewer.id);
-        const hasSeatedAccounts = access.accountsMembers.length > 0;
-        if (hasSeatedAccounts) {
-          if (!access.isAccountsMember) throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
-        } else if (viewer.role !== 'admin' && viewer.role !== 'manager') {
+        if (!hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
         }
 
@@ -7982,9 +8577,14 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
       };
       updatedLoan = loan;
 
-      const staff = draft.users.filter(
-        (u) => (userHasRole(u, 'admin') || userHasRole(u, 'manager')) && u.status === 'active'
-      );
+      const access = getMemberCommitteeAccess(draft, viewer.id);
+      const accountsUsers = access.accountsMembers
+        .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
+        .filter((u): u is StoredUser => Boolean(u));
+      const staff =
+        accountsUsers.length > 0
+          ? accountsUsers
+          : draft.users.filter((u) => userHasRole(u, 'admin') && u.status === 'active');
       staff.forEach((mgr) => {
         queueEmailNotification(draft, {
           type: 'loan_repayment_notice',
@@ -8023,7 +8623,7 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
     res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
   } catch (err) {
     if (err instanceof Error && err.message === 'FORBIDDEN') {
-      res.status(403).json({ error: 'Only the borrower or staff can request rescheduling.' });
+      res.status(403).json({ error: 'Only the borrower or Accounts Committee can request rescheduling.' });
       return;
     }
     if (err instanceof Error && err.message === 'NOT_ACTIVE') {
@@ -8052,7 +8652,7 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
 apiRouter.patch(
   '/loans/:id/reschedule/review',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
@@ -8178,7 +8778,7 @@ apiRouter.patch(
     } catch (err) {
       if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
         res.status(403).json({
-          error: 'Governance rule: Managers cannot approve or decline their own loan reschedule request.',
+          error: 'Governance rule: Committee members cannot approve or decline their own loan reschedule request.',
         });
         return;
       }
@@ -8212,7 +8812,7 @@ apiRouter.get('/halal-projects', requireAuth, async (req: AuthenticatedRequest, 
 apiRouter.post(
   '/halal-projects',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const title = String(req.body?.title || '').trim();
@@ -8387,7 +8987,7 @@ apiRouter.post('/halal-projects/:id/vote', requireAuth, async (req: Authenticate
 apiRouter.post(
   '/halal-projects/:id/reveal',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
@@ -8460,7 +9060,7 @@ apiRouter.post(
 apiRouter.post(
   '/halal-projects/:id/distribute',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
@@ -9355,7 +9955,7 @@ apiRouter.delete(
 apiRouter.get(
   '/admin/members',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const state = await loadVaultState();
@@ -9457,7 +10057,7 @@ apiRouter.post(
         }
 
         newUser = {
-          id: `usr-${role === 'admin' ? 'adm' : role === 'manager' ? 'mgr' : 'mem'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          id: `usr-${role === 'admin' ? 'adm' : 'mem'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           name,
           email,
           passwordHash,
@@ -9647,18 +10247,10 @@ apiRouter.patch(
           user.roles = parsedRoles;
           user.role = nextPrimaryRole;
         } else if (role && isUserRole(role)) {
-          let nextRoles: UserRole[];
-          if (prevRoles.length > 1 && (role === 'manager' || role === 'member')) {
-            nextRoles =
-              role === 'manager'
-                ? normalizeUserRoles('manager', [...prevRoles, 'manager'])
-                : normalizeUserRoles('member', [
-                    ...prevRoles.filter((r) => r !== 'manager'),
-                    'member',
-                  ]);
-          } else {
-            nextRoles = [role];
-          }
+          const nextRoles =
+            prevRoles.length > 1
+              ? normalizeUserRoles(role, [...prevRoles, role])
+              : [role];
           if (JSON.stringify(nextRoles) !== JSON.stringify(prevRoles)) {
             changes.roles = { from: prevRoles, to: nextRoles };
             if (prevRoles.some((r) => !nextRoles.includes(r))) {
@@ -11899,7 +12491,7 @@ apiRouter.get('/notifications', requireAuth, async (req: AuthenticatedRequest, r
   try {
     const state = await loadVaultState();
     const viewer = req.authUser!;
-    const isStaff = viewer.role === 'admin' || viewer.role === 'manager';
+    const isStaff = hasGovernanceCommitteeAccess(state, viewer);
 
     const notifications = isStaff
       ? state.emailNotifications
@@ -11920,10 +12512,10 @@ apiRouter.patch('/notifications/:id/read', requireAuth, async (req: Authenticate
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
-    const isStaff = viewer.role === 'admin' || viewer.role === 'manager';
     let found = false;
 
     await updateVaultState((draft) => {
+      const isStaff = hasGovernanceCommitteeAccess(draft, viewer);
       const notif = draft.emailNotifications.find((n) => n.id === id);
       if (!notif) return draft;
       if (
@@ -11957,7 +12549,7 @@ apiRouter.patch('/notifications/:id/read', requireAuth, async (req: Authenticate
 apiRouter.post(
   '/notifications/reminders',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
@@ -11990,8 +12582,8 @@ apiRouter.post(
               recipientEmail: member.email,
               recipientName: member.name,
               recipientUserId: member.id,
-              subject: `Monthly Contribution Reminder (${billingMonth}) — ${targetAmountForMonth} ${draft.fundConfig.currency}`,
-              body: `Assalamu Alaikum ${member.name}, your monthly cooperative contribution of ${targetAmountForMonth} ${draft.fundConfig.currency} for ${billingMonth} is due. Please transfer via Bank or MFS and submit your TrxID in the Contributions tab for manager verification.`,
+              subject: `Monthly Contribution Reminder (${billingMonth}): ${targetAmountForMonth} ${draft.fundConfig.currency}`,
+              body: `Assalamu Alaikum ${member.name}, your monthly cooperative contribution of ${targetAmountForMonth} ${draft.fundConfig.currency} for ${billingMonth} is due. Please transfer via Bank or MFS and submit your TrxID in the Contributions tab for Accounts Committee verification.`,
               relatedId: billingMonth,
             });
             createdCount += 1;
@@ -12233,7 +12825,7 @@ function normalizeSheetTabs(meta: GoogleSpreadsheetMetaResponse): GoogleSheetTab
 apiRouter.get(
   '/workspace/blueprint',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req, res) => {
     try {
       const requestedMonth =
@@ -12255,7 +12847,7 @@ apiRouter.get(
 apiRouter.post(
   '/workspace/sheets/inspect',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const googleToken = extractGoogleBearerToken(req);
@@ -12357,7 +12949,7 @@ apiRouter.post(
 apiRouter.post(
   '/workspace/sheets/connect',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const googleToken = extractGoogleBearerToken(req);
@@ -12458,7 +13050,7 @@ apiRouter.post(
 apiRouter.post(
   '/workspace/sheets/disconnect',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
@@ -12506,7 +13098,7 @@ apiRouter.post(
 apiRouter.post(
   '/workspace/sheets/sync',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const googleToken = extractGoogleBearerToken(req);
@@ -12755,7 +13347,7 @@ apiRouter.post(
 apiRouter.post(
   '/workspace/gmail/send',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const googleToken = extractGoogleBearerToken(req);
@@ -12878,7 +13470,7 @@ apiRouter.post(
 apiRouter.get(
   '/audit-logs',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (_req, res) => {
     try {
       const state = await loadVaultState();
@@ -12964,7 +13556,7 @@ apiRouter.get(
 apiRouter.get(
   '/reports/export',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const rawType = String(req.query?.type || 'contributions').trim().toLowerCase();
@@ -12999,7 +13591,7 @@ apiRouter.get(
             'Entry Hash',
           ],
           ...state.contributions.map((c) => {
-            const hydrated = hydrateContributionForViewer(c, viewer);
+            const hydrated = hydrateContributionForViewer(c, viewer, state);
             return [
               c.id,
               c.memberCode,
@@ -13123,7 +13715,6 @@ apiRouter.get(
             ? state.auditLogs.filter(
                 (a) =>
                   a.actorRole === 'admin' ||
-                  a.actorRole === 'manager' ||
                   adminOnlyActions.has(a.action)
               )
             : state.auditLogs;
@@ -13460,7 +14051,7 @@ apiRouter.post('/community/posts', requireAuth, async (req: AuthenticatedRequest
   }
 });
 
-/** List draft community posts belonging to the current user (managers/admins). */
+/** List draft community posts belonging to the current governance user (committee/admin). */
 apiRouter.get('/community/posts/drafts', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const viewer = req.authUser!;
@@ -14359,7 +14950,7 @@ apiRouter.get('/polls', requireAuth, async (req: AuthenticatedRequest, res) => {
 apiRouter.post(
   '/polls',
   requireAuth,
-  requireRole(['manager', 'admin']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
@@ -14415,7 +15006,7 @@ apiRouter.post(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Opinion Ballot Open: ${title}`,
-              body: `Manager ${viewer.name} initiated a cooperative decision vote: "${title}". Cast your secret ballot in the Opinion Ballot tab. Results remain hidden until revealed by the Manager.`,
+              body: `${viewer.name} initiated a cooperative decision vote: "${title}". Cast your secret ballot in the Opinion Ballot tab. Results remain hidden until officially revealed.`,
               relatedId: poll.id,
             });
           });
@@ -14541,7 +15132,7 @@ apiRouter.post('/polls/:id/vote', requireAuth, async (req: AuthenticatedRequest,
 apiRouter.post(
   '/polls/:id/reveal',
   requireAuth,
-  requireRole(['manager', 'admin']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
@@ -14576,7 +15167,7 @@ apiRouter.post(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Poll Results Revealed: ${poll.title}`,
-              body: `Manager ${viewer.name} closed voting and revealed the outcome of "${poll.title}": ${summaryLines}. Open Opinion Ballot to inspect results.`,
+              body: `${viewer.name} closed voting and revealed the outcome of "${poll.title}": ${summaryLines}. Open Opinion Ballot to inspect results.`,
               relatedId: poll.id,
             });
           });
@@ -14627,7 +15218,7 @@ apiRouter.get('/meetings', requireAuth, async (_req: AuthenticatedRequest, res) 
 apiRouter.post(
   '/meetings',
   requireAuth,
-  requireRole(['manager', 'admin']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
@@ -14697,7 +15288,7 @@ apiRouter.post(
 apiRouter.patch(
   '/meetings/:id/status',
   requireAuth,
-  requireRole(['manager', 'admin']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
@@ -14756,7 +15347,7 @@ apiRouter.get('/notices', requireAuth, async (_req: AuthenticatedRequest, res) =
 apiRouter.post(
   '/notices',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
@@ -14835,7 +15426,7 @@ apiRouter.post(
 apiRouter.patch(
   '/notices/:id',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
@@ -14910,7 +15501,7 @@ apiRouter.patch(
 apiRouter.delete(
   '/notices/:id',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
@@ -15321,7 +15912,7 @@ async function dispatchMonthlyPdfReport(options: {
 apiRouter.post(
   '/reports/monthly-pdf/email',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
@@ -15367,7 +15958,7 @@ apiRouter.post(
 apiRouter.get(
   '/reports/backup-json',
   requireAuth,
-  requireRole(['admin', 'manager']),
+  requireGovernanceAccess,
   async (_req, res) => {
     try {
       const state = await loadVaultState();

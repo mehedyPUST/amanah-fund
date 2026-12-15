@@ -2522,13 +2522,8 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
 
     const adminOverview = buildDashboardOverview(state, sanitizeUser(state.users[0]));
     const memberOverview = buildDashboardOverview(state, sanitizeUser(state.users[1]));
-    const managerOverview = buildDashboardOverview(state, {
-      ...sanitizeUser(state.users[1]),
-      role: 'manager',
-    });
 
     expect(adminOverview.treasury.pendingProfileRequestsCount).toBe(1);
-    expect(managerOverview.treasury.pendingProfileRequestsCount).toBe(0);
     expect(memberOverview.treasury.pendingProfileRequestsCount).toBe(0);
   });
 

@@ -217,12 +217,16 @@ export function HeaderNotificationBell({
     };
   }, [open, closeModal]);
 
+  const isCommitteeStaff = Boolean(
+    overview?.personal.isAccountsMember || overview?.personal.isShuraMember
+  );
+
   const userUnread = useMemo(
     () =>
       notifications.filter(
-        (n) => !n.readByRecipient && isNotificationForUser(n, user)
+        (n) => !n.readByRecipient && isNotificationForUser(n, user, isCommitteeStaff)
       ),
-    [notifications, user]
+    [notifications, user, isCommitteeStaff]
   );
 
   const hasUnreadPriority = useMemo(

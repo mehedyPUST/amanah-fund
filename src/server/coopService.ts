@@ -217,7 +217,7 @@ export function evaluateLoanEligibility(
       eligible: false,
       reasons: [
         activeSessionRole === 'admin' && !isAdminOnlyUser(targetUser)
-          ? 'Switch to your Member or Manager session role to check eligibility or borrow Qard Hasan — Administrator session views govern settings and audits only.'
+          ? 'Switch to your Member session role to check eligibility or borrow Qard Hasan — Administrator session views govern settings and audits only.'
           : 'Administrator accounts govern site settings, member roles, and audits only — Admins do not contribute or borrow Qard Hasan.',
       ],
     };
@@ -476,7 +476,7 @@ export function buildDashboardOverview(
     referenceDate
   );
 
-  // Contributing members exclude Admin-only accounts (dual-role admins with member/manager remain contributing)
+  // Contributing members exclude Admin-only accounts (dual-role admins with member remain contributing)
   const contributingActiveMembers = state.users.filter(
     (u) => u.status === 'active' && !isAdminOnlyUser(u)
   );
@@ -1015,7 +1015,6 @@ export function hydrateContributionForViewer(
     contribution.settlementChannel === 'p2p' && contribution.p2pRecipientUserId === viewer.id;
   const canDecrypt =
     viewer.role === 'admin' ||
-    viewer.role === 'manager' ||
     isAccountsMember ||
     isP2pRecipient ||
     viewer.id === contribution.userId;
@@ -1041,7 +1040,7 @@ export function hydrateLoanForViewer(
   const access = state ? getMemberCommitteeAccess(state, viewer.id) : null;
   const canDecryptSensitive = state
     ? canUserViewLoanDossier(state, viewer, loan)
-    : viewer.role === 'admin' || viewer.role === 'manager' || viewer.id === loan.borrowerId;
+    : viewer.role === 'admin' || viewer.id === loan.borrowerId;
 
   let decryptedSensitiveNotes: LoanSensitiveDetails | undefined;
   if (canDecryptSensitive) {
@@ -2865,10 +2864,6 @@ export function buildCommitteesOverview(
     .filter((u) => userHasRole(u, 'admin'))
     .map(toCommitteeEligibleMember);
 
-  const activeManagers = activeUsers
-    .filter((u) => userHasRole(u, 'manager'))
-    .map(toCommitteeEligibleMember);
-
   const terms = [...(state.committeeTerms || [])].sort(
     (a, b) =>
       (b.termNumber || 0) - (a.termNumber || 0) ||
@@ -2898,7 +2893,6 @@ export function buildCommitteesOverview(
     eligibleMembers,
     orgSummary: {
       siteAdmins,
-      activeManagers,
       generalMembersCount: eligibleMembers.length,
     },
     seatLimits: { ...COMMITTEE_SEAT_LIMITS },

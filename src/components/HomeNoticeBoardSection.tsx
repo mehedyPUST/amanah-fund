@@ -85,11 +85,22 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
   const t = useTranslations('Public.notices');
   const tCommon = useTranslations('Common');
   const isActiveMember = !authChecking && Boolean(user && user.status === 'active');
-  const canManage = isActiveMember && (user?.role === 'admin' || user?.role === 'manager');
 
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
   const [filter, setFilter] = useState<NoticeFilter>('all');
+
+  const overviewQuery = useQuery({
+    queryKey: queryKeys.dashboard.overview(),
+    queryFn: () => api.getDashboard(),
+    enabled: isActiveMember,
+    staleTime: 60_000,
+  });
+
+  const isCommitteeStaff = Boolean(
+    overviewQuery.data?.personal.isAccountsMember || overviewQuery.data?.personal.isShuraMember
+  );
+  const canManage = isActiveMember && (user?.role === 'admin' || isCommitteeStaff);
 
   const noticesQuery = useQuery({
     queryKey: queryKeys.public.notices(),
@@ -114,13 +125,13 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
         !n.readByRecipient &&
         n.type === 'cooperative_notice' &&
         n.relatedId &&
-        isNotificationForUser(n, user)
+        isNotificationForUser(n, user, isCommitteeStaff)
       ) {
         ids.add(n.relatedId);
       }
     }
     return ids;
-  }, [notificationsQuery.data, user, isActiveMember]);
+  }, [notificationsQuery.data, user, isActiveMember, isCommitteeStaff]);
 
   const notices = useMemo(
     () => (isActiveMember && Array.isArray(noticesQuery.data?.notices) ? noticesQuery.data.notices : []),

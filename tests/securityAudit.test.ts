@@ -61,7 +61,7 @@ function makeSecurityMockState(): VaultState {
         name: 'Tariq Mahmud',
         email: 'tariq@amanah.test',
         role: 'member',
-        roles: ['member', 'manager'],
+        roles: ['member', 'admin'],
         memberCode: 'AC-002',
         status: 'active',
         joinedAt,
@@ -221,7 +221,7 @@ describe('Security Hardening Regression Suite', () => {
   it('invalidates prior JWT sessions via tokenVersion on password change, admin password reset, suspension, and role removal', async () => {
     const member = mockState.users[1];
     const oldToken = signAuthToken(member, 'member');
-    const managerToken = signAuthToken(member, 'manager');
+    const dualAdminToken = signAuthToken(member, 'admin');
 
     expect((await verifySessionTokenToUser(oldToken))?.id).toBe(member.id);
 
@@ -258,7 +258,7 @@ describe('Security Hardening Regression Suite', () => {
     });
     expect(rotatedMeRes.status).toBe(200);
 
-    // 2. Removing granted 'manager' role bumps tokenVersion so old managerToken is invalidated
+    // 2. Removing granted 'admin' role bumps tokenVersion so old dualAdminToken is invalidated
     const admin = mockState.users[0];
     const adminToken = signAuthToken(admin, 'admin');
     const roleRes = await fetch(`${baseUrl}/api/admin/members/${member.id}`, {
@@ -270,7 +270,7 @@ describe('Security Hardening Regression Suite', () => {
       body: JSON.stringify({ roles: ['member'] }),
     });
     expect(roleRes.status).toBe(200);
-    expect(await verifySessionTokenToUser(managerToken)).toBeNull();
+    expect(await verifySessionTokenToUser(dualAdminToken)).toBeNull();
     expect(await verifySessionTokenToUser(pwBody.sessionToken!)).toBeNull();
 
     // 3. Admin password reset increments tokenVersion

@@ -26,6 +26,7 @@ import { useCoopSession } from './AppProviders.tsx';
 type MemberAuditFilter = 'all' | 'contributions' | 'loans' | 'repayments' | 'members';
 
 interface MemberAuditLogWidgetProps {
+  isCommitteeStaff?: boolean;
   onViewMemberProfile?: (memberId: string) => void;
 }
 
@@ -185,9 +186,12 @@ function classifyAction(
   };
 }
 
-export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidgetProps) {
+export function MemberAuditLogWidget({
+  isCommitteeStaff = false,
+  onViewMemberProfile,
+}: MemberAuditLogWidgetProps) {
   const { user } = useCoopSession();
-  const canViewAuditLogs = user?.role === 'admin' || user?.role === 'manager';
+  const canViewAuditLogs = user?.role === 'admin' || isCommitteeStaff;
   const t = useTranslations('Admin.auditWidget');
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [chainValid, setChainValid] = useState(true);
@@ -262,7 +266,7 @@ export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidg
         REPAYMENT_ACTIONS.has(entry.action) ||
         MEMBER_ACCESS_ACTIONS.has(entry.action) ||
         entry.actorRole === 'member' ||
-        entry.actorRole === 'manager'
+        (entry.actorRole as string) === 'manager'
     );
   }, [logs]);
 

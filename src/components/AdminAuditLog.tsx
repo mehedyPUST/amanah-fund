@@ -49,6 +49,7 @@ type AuditCategoryFilter =
 
 interface AdminAuditLogProps {
   user: PublicUser;
+  isCommitteeStaff?: boolean;
   initialLogs?: AuditLogEntry[];
   initialChainValid?: boolean;
   externalLoading?: boolean;
@@ -273,6 +274,7 @@ function getAuditVisualMeta(action: string) {
 
 export function AdminAuditLog({
   user,
+  isCommitteeStaff = false,
   initialLogs,
   initialChainValid,
   externalLoading,
@@ -283,7 +285,7 @@ export function AdminAuditLog({
   const tSys = useTranslations('Admin.systemAudit');
   const tCommon = useTranslations('Common');
   const locale = useLocale() as AppLocale;
-  const canViewAuditLogs = user.role === 'admin' || user.role === 'manager';
+  const canViewAuditLogs = user.role === 'admin' || isCommitteeStaff;
 
   const getVisualMeta = (action: string) => {
     const raw = getAuditVisualMeta(action);
@@ -991,7 +993,6 @@ export function AdminAuditLog({
             >
               <option value="all">{t('roleAll')}</option>
               <option value="admin">{t('roleAdmin')}</option>
-              <option value="manager">{t('roleManager')}</option>
               <option value="member">{t('roleMember')}</option>
             </select>
 

@@ -73,15 +73,47 @@ export function Hero({
 
   return (
     <div className="space-y-4 w-full">
-      {/* Asymmetric Split Hero: Editorial Statement & Actions Left, Framed Visual Right */}
+      {/* Single-Column Editorial Hero: Framed Visual Banner Top, Typography & Actions Below */}
       <MotionCard
         as="section"
         hue="slate"
-        className="backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl p-5 sm:p-7 lg:p-9 transition-all duration-200 overflow-hidden"
+        className="backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl p-4 sm:p-6 lg:p-8 transition-all duration-200 overflow-hidden"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-9 items-center">
-          {/* Left Column: Editorial Hierarchy & Focused Action Strip */}
-          <div className="lg:col-span-7 flex flex-col justify-center gap-5 min-w-0">
+        <div className="flex flex-col gap-6 lg:gap-7">
+          {/* Top Visual Banner */}
+          <div className="w-full animate__animated animate__fadeIn animate__faster">
+            <div className="relative w-full aspect-[16/9] sm:aspect-[2/1] lg:aspect-[21/9] max-h-[400px] rounded-xl overflow-hidden border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/25 dark:ring-white/10 bg-slate-100 dark:bg-[#00151F] shadow-[0_14px_32px_-16px_rgba(15,23,42,0.2)]">
+              {heroImgFailed ? (
+                <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-950/10 via-slate-100 to-teal-950/10 dark:from-emerald-950/40 dark:via-slate-900 dark:to-slate-950 flex flex-col items-center justify-center text-center gap-3">
+                  <AmanahLogo size="lg" decorative className="shadow-md" />
+                  <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                    {tHero('fallbackTitle')}
+                  </div>
+                  <div className="text-[13px] text-slate-500 dark:text-slate-400">
+                    {tHero('fallbackSubtitle')}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <img
+                    src={HERO_BANNER_IMAGE_URL}
+                    alt={tHero('fallbackTitle')}
+                    referrerPolicy="no-referrer"
+                    onError={() => setHeroImgFailed(true)}
+                    className="w-full h-full object-cover object-center"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 px-4 py-3 sm:px-6 sm:py-4 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent">
+                    <p className="text-xs sm:text-sm text-white/95 font-medium leading-snug max-w-3xl">
+                      {tHero('bannerCaption')}
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom Editorial Hierarchy & Focused Action Strip */}
+          <div className="flex flex-col gap-5 min-w-0">
             <div className="space-y-3.5">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 font-medium animate__animated animate__fadeInDown animate__faster">
                 <span className="font-semibold text-emerald-700 dark:text-[#00ED64]">
@@ -97,11 +129,11 @@ export function Hero({
                 <span>{tHero('kickerCap')}</span>
               </div>
 
-              <h1 className="text-[1.75rem] sm:text-[2.25rem] lg:text-[clamp(2.1rem,3vw,2.95rem)] font-bold tracking-[-0.025em] text-slate-900 dark:text-white leading-[1.13] text-balance max-w-2xl animate__animated animate__fadeInUp amanah-stagger-1">
+              <h1 className="text-[1.75rem] sm:text-[2.35rem] lg:text-[clamp(2.2rem,3.1vw,3rem)] font-bold tracking-[-0.025em] text-slate-900 dark:text-white leading-[1.14] text-balance max-w-4xl animate__animated animate__fadeInUp amanah-stagger-1">
                 {tHero('headline')}
               </h1>
 
-              <p className="text-[15px] sm:text-base text-slate-600 dark:text-slate-300 leading-[1.68] max-w-xl animate__animated animate__fadeInUp amanah-stagger-2">
+              <p className="text-[15px] sm:text-base text-slate-600 dark:text-slate-300 leading-[1.7] max-w-3xl animate__animated animate__fadeInUp amanah-stagger-2">
                 {tHero('subheadline')}
               </p>
 
@@ -167,38 +199,6 @@ export function Hero({
                   {tHero('readAbout')}
                 </Link>
               </div>
-            </div>
-          </div>
-
-          {/* Right Column: Framed Visual Carrier */}
-          <div className="lg:col-span-5 animate__animated animate__zoomIn amanah-stagger-1">
-            <div className="relative w-full aspect-[16/10] lg:aspect-[5/4] max-h-[340px] rounded-xl overflow-hidden border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/25 dark:ring-white/10 bg-slate-100 dark:bg-[#00151F] shadow-[0_14px_32px_-16px_rgba(15,23,42,0.2)]">
-              {heroImgFailed ? (
-                <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-950/10 via-slate-100 to-teal-950/10 dark:from-emerald-950/40 dark:via-slate-900 dark:to-slate-950 flex flex-col items-center justify-center text-center gap-3">
-                  <AmanahLogo size="lg" decorative className="shadow-md" />
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {tHero('fallbackTitle')}
-                  </div>
-                  <div className="text-[13px] text-slate-500 dark:text-slate-400">
-                    {tHero('fallbackSubtitle')}
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <img
-                    src={HERO_BANNER_IMAGE_URL}
-                    alt={tHero('fallbackTitle')}
-                    referrerPolicy="no-referrer"
-                    onError={() => setHeroImgFailed(true)}
-                    className="w-full h-full object-cover object-center"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 px-4 py-3 sm:px-5 sm:py-3.5 bg-gradient-to-t from-slate-950/88 via-slate-950/48 to-transparent">
-                    <p className="text-xs sm:text-[13px] text-white/95 font-medium leading-snug">
-                      {tHero('bannerCaption')}
-                    </p>
-                  </div>
-                </>
-              )}
             </div>
           </div>
         </div>

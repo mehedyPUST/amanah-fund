@@ -8,7 +8,6 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  ClipboardCheck,
   Loader2,
   ShieldCheck,
   User,
@@ -24,17 +23,12 @@ function RoleIcon({ role, className = 'w-4 h-4' }: { role: UserRole; className?:
   if (role === 'admin') {
     return <ShieldCheck className={className} aria-hidden="true" />;
   }
-  if (role === 'manager') {
-    return <ClipboardCheck className={className} aria-hidden="true" />;
-  }
   return <User className={className} aria-hidden="true" />;
 }
 
 const ROLE_ICON_TONE: Record<UserRole, string> = {
   admin:
     'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-700/50',
-  manager:
-    'bg-amber-500/12 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300 border-amber-200/80 dark:border-amber-700/50',
   member:
     'bg-sky-500/12 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300 border-sky-200/80 dark:border-sky-700/50',
 };

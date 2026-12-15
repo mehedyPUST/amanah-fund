@@ -59,6 +59,7 @@ import { GoogleSheetConnectModal } from './GoogleSheetConnectModal.tsx';
 
 interface BalanceSheetViewProps {
   user: PublicUser | null;
+  isCommitteeStaff?: boolean;
   config: FundConfig | null;
   fundSources?: FundSourcePoolsSummary | null;
   monthlyLiquidityPlan?: MonthlyLiquidityPlanSummary | null;
@@ -223,6 +224,7 @@ function SheetMemberAvatar({
 
 export function BalanceSheetView({
   user,
+  isCommitteeStaff = false,
   config,
   fundSources = null,
   monthlyLiquidityPlan = null,
@@ -241,7 +243,7 @@ export function BalanceSheetView({
 
   const canManageGoogleSheet = Boolean(
     user &&
-      (user.role === 'admin' || user.role === 'manager') &&
+      (user.role === 'admin' || isCommitteeStaff) &&
       workspace &&
       onConnectGoogle &&
       onDisconnectGoogle

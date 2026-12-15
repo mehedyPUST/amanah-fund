@@ -78,7 +78,7 @@ export function sanitizeUser(user: StoredUser, activeRole?: UserRole): PublicUse
     ...(user.mobileOverviewIcons
       ? {
           mobileOverviewIcons: sanitizeMobileMemberOverviewIcons(user.mobileOverviewIcons, {
-            allowManagerTiles: effectiveRole === 'manager' || effectiveRole === 'admin',
+            allowManagerTiles: effectiveRole === 'admin',
             allowAdminTiles: effectiveRole === 'admin',
           }),
         }

@@ -143,24 +143,43 @@
       "expiresAt": "2026-12-22T17:33:26.000Z"
     },
     {
-      "id": "sha:25fdc0ce4e4e010b9415343da466f3dca963f3e9",
-      "userId": "u-2",
-      "revokedAt": "2026-12-15T17:33:26.978Z",
-      "expiresAt": "2026-12-15T17:35:26.000Z"
-    },
-    {
       "id": "jti:bf3a3e32-a24f-40e7-a5b7-b769ab72f24d",
       "userId": "u-2",
       "revokedAt": "2026-12-15T17:35:00.961Z",
       "expiresAt": "2026-12-22T17:35:00.000Z"
     },
     {
-      "id": "sha:982e2f2a49b44e9edcb911d11c71d5cb9b4cc89f",
+      "id": "jti:115a20b9-83ca-4596-9225-511e08c7ade9",
       "userId": "u-2",
-      "revokedAt": "2026-12-15T17:35:00.961Z",
-      "expiresAt": "2026-12-15T17:37:00.000Z"
+      "revokedAt": "2026-12-15T18:45:25.629Z",
+      "expiresAt": "2026-12-22T18:45:25.000Z"
+    },
+    {
+      "id": "jti:dd95e56c-42e8-4b72-8ea9-2f4b3be1cf9c",
+      "userId": "u-2",
+      "revokedAt": "2026-12-15T18:47:31.479Z",
+      "expiresAt": "2026-12-22T18:47:31.000Z"
+    },
+    {
+      "id": "jti:f5b3d7ed-dc0d-462c-8d8c-0004d375edc0",
+      "userId": "u-2",
+      "revokedAt": "2026-12-15T18:48:50.864Z",
+      "expiresAt": "2026-12-22T18:48:50.000Z"
+    },
+    {
+      "id": "jti:7611a4d0-167b-4351-83e6-0f8b5ac65d38",
+      "userId": "u-2",
+      "revokedAt": "2026-12-15T18:51:14.437Z",
+      "expiresAt": "2026-12-22T18:51:14.000Z"
+    },
+    {
+      "id": "sha:6b488c5c4386b839e4cd0fa0227c59afcd325966",
+      "userId": "u-2",
+      "revokedAt": "2026-12-15T18:51:14.437Z",
+      "expiresAt": "2026-12-15T18:53:14.000Z"
     }
   ],
   "fcmTokens": [],
-  "committeeTerms": []
+  "committeeTerms": [],
+  "p2pAssignments": []
 }

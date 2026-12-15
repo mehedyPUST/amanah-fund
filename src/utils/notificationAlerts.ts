@@ -68,10 +68,11 @@ export function isMeetingOrNoticeBoardNotification(
 
 export function isNotificationForUser(
   n: Pick<EmailNotification, 'recipientUserId' | 'recipientEmail'>,
-  user: Pick<PublicUser, 'id' | 'email' | 'role'>
+  user: Pick<PublicUser, 'id' | 'email' | 'role'>,
+  isCommitteeStaff = false
 ): boolean {
   if (
-    (user.role === 'admin' || user.role === 'manager') &&
+    (user.role === 'admin' || isCommitteeStaff) &&
     !n.recipientUserId &&
     !n.recipientEmail
   ) {
@@ -109,7 +110,10 @@ export function buildBellAlerts({
 }): BellAlertItem[] {
   const list: BellAlertItem[] = [];
   const ccy = overview?.config.currency || 'BDT';
-  const isStaff = user.role === 'admin' || user.role === 'manager';
+  const isAccountsMember = Boolean(overview?.personal.isAccountsMember);
+  const isShuraMember = Boolean(overview?.personal.isShuraMember);
+  const hasSeatedAccountsCommittee = Boolean(overview?.personal.hasSeatedAccountsCommittee);
+  const isStaff = user.role === 'admin' || isAccountsMember || isShuraMember;
   const currentMonth = getDhakaCurrentYearMonth(now).monthKey;
   const currentMonthLabel = formatBillingMonth(currentMonth);
   const coveredLoanIds = new Set<string>();
@@ -546,7 +550,10 @@ export function buildBellAlerts({
     });
   }
 
-  if (user.role === 'manager' && (overview?.treasury.pendingContributionsCount || 0) > 0) {
+  if (
+    (isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin')) &&
+    (overview?.treasury.pendingContributionsCount || 0) > 0
+  ) {
     const count = overview?.treasury.pendingContributionsCount || 0;
     list.push({
       id: 'staff-pending-contribs',

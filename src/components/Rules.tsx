@@ -87,7 +87,7 @@ const CHARTER_SECTIONS_EN: CharterSection[] = [
     code: 'Articles 13–14',
     title: '5-Member Shura & 4-Member Savings Committees + Rotation',
     summary:
-      'Elects 5 Shura managers and a 4-member Savings Committee for 1-year terms with December rotation, 6th-of-month loan reporting, and 15th-of-month bank statements.',
+      'Elects 5 Shura Committee members and a 4-member Savings Accounts Committee for 1-year terms with December rotation, 6th-of-month loan reporting, and 15th-of-month bank statements.',
     points: [
       'Article 13 — Management / Shura Committee (5 Members): Members select 5 Shura members via consultation (Mashwara) who are active, diligent in management, land/flat affairs, and non-profit work, plus the SMS-receiving Account Holder ex officio. Duties include monthly meetings with written Meeting Minutes distributed to all, Qard Hasan processing, publishing active/pending/approved Qard Hasan counts by the 6th monthly, resolving disputes, and steering platform operations.',
       'Article 13.5 — 1-Year Term & Rotation: Shura & Accounting Committees serve 1-year terms reshuffled each December. 4 ordinary Shura members and 3 ordinary Accounting members rotate out; Account Holders do not rotate automatically (changed only by 75% General Meeting vote). Outgoing members may join the other committee next term, or wait 1 full year to return to the same committee. No member (except the SMS Account Holder) sits on both committees simultaneously.',

@@ -254,7 +254,6 @@ export function ActiveMembersView({
               [
                 { id: 'all', label: t('tabAllRoles') },
                 { id: 'admin', label: t('tabAdmins') },
-                { id: 'manager', label: t('tabManagers') },
                 { id: 'member', label: t('tabMembers') },
               ] as const
             ).map((tab) => {

@@ -567,7 +567,7 @@ export function exportBalanceSheetPdf({
     },
     {
       title: 'Verified By',
-      sub: 'Rotating Fund Manager / Treasurer',
+      sub: 'Accounts Committee / Treasurer',
     },
     {
       title: 'Approved By',

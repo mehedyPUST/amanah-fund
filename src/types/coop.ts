@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'manager' | 'member';
+export type UserRole = 'admin' | 'member';
 export type UserStatus = 'pending_approval' | 'pending_activation' | 'active' | 'suspended';
 
 export type DashboardSectionId =
@@ -435,6 +435,42 @@ export interface FundSourceAllocationBreakdown {
   fromCentralOwnFund: number;
 }
 
+export type P2pAssignmentPaymentType = 'contribution' | 'installment';
+export type P2pAssignmentStatus = 'assigned' | 'submitted' | 'completed' | 'cancelled';
+
+export interface P2pPaymentAssignment {
+  id: string;
+  paymentType: P2pAssignmentPaymentType;
+  payerUserId: string;
+  payerName: string;
+  payerCode: string;
+  targetLoanId: string;
+  targetApplicationId?: string;
+  recipientUserId: string;
+  recipientName: string;
+  recipientCode: string;
+  recipientChannel?: 'bank' | 'mfs';
+  recipientProvider?: string;
+  recipientAccountMasked?: string;
+  recipientAccountFull?: string;
+  assignedAmount: number;
+  billingMonth?: string;
+  installmentNumber?: number;
+  dueDate?: string;
+  note?: string;
+  status: P2pAssignmentStatus;
+  linkedTransactionId?: string;
+  submittedAt?: string;
+  completedAt?: string;
+  cancelledAt?: string;
+  cancelledReason?: string;
+  assignedById: string;
+  assignedByName: string;
+  assignedByCode?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Contribution {
   id: string;
   userId: string;
@@ -452,6 +488,7 @@ export interface Contribution {
   decryptedDetails?: ContributionSensitiveDetails;
   status: 'pending' | 'awaiting_recipient_ack' | 'approved' | 'rejected';
   settlementChannel?: SettlementChannel;
+  p2pAssignmentId?: string;
   p2pTargetLoanId?: string;
   p2pTargetApplicationId?: string;
   p2pRecipientUserId?: string;
@@ -513,6 +550,7 @@ export interface InstallmentItem {
   paidAmount: number;
   status: 'scheduled' | 'pending_verification' | 'awaiting_recipient_ack' | 'paid' | 'overdue';
   settlementChannel?: SettlementChannel;
+  p2pAssignmentId?: string;
   p2pTargetLoanId?: string;
   p2pTargetApplicationId?: string;
   p2pRecipientUserId?: string;
@@ -951,6 +989,7 @@ export type NotificationType =
   | 'p2p_transfer_ack_requested'
   | 'p2p_transfer_acknowledged'
   | 'p2p_transfer_disputed'
+  | 'p2p_payment_assigned'
   | 'monthly_contribution_reminder'
   | 'profit_distribution_notice'
   | 'meeting_scheduled'
@@ -1674,7 +1713,6 @@ export interface CommitteeEligibleMember {
 
 export interface OrgStructureSummary {
   siteAdmins: CommitteeEligibleMember[];
-  activeManagers: CommitteeEligibleMember[];
   generalMembersCount: number;
 }
 

@@ -222,7 +222,7 @@ export function AdminUserManagementPanel({
         (m) => m.status === 'pending_approval' || m.status === 'pending_activation'
       ).length,
       suspended: members.filter((m) => m.status === 'suspended').length,
-      staff: members.filter((m) => userHasRole(m, 'admin') || userHasRole(m, 'manager')).length,
+      staff: members.filter((m) => userHasRole(m, 'admin')).length,
     };
   }, [members]);
 
@@ -947,7 +947,6 @@ export function AdminUserManagementPanel({
           >
             <option value="all">{t('filterAllRoles')}</option>
             <option value="admin">{tRoles('admin')}</option>
-            <option value="manager">{tRoles('manager')}</option>
             <option value="member">{tRoles('member')}</option>
           </select>
         </div>
@@ -1054,9 +1053,7 @@ export function AdminUserManagementPanel({
                                 hasRole
                                   ? r === 'admin'
                                     ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600'
-                                    : r === 'manager'
-                                      ? 'bg-teal-700 text-white border-teal-700 dark:bg-teal-600 dark:border-teal-600'
-                                      : 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
+                                    : 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
                                   : 'bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
                               }`}
                             >
@@ -1223,9 +1220,7 @@ export function AdminUserManagementPanel({
                                   hasRole
                                     ? r === 'admin'
                                       ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600'
-                                      : r === 'manager'
-                                        ? 'bg-teal-700 text-white border-teal-700 dark:bg-teal-600 dark:border-teal-600'
-                                        : 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
+                                      : 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200'
                                     : 'bg-white dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-900 dark:hover:text-white'
                                 }`}
                               >

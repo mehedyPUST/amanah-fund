@@ -40,6 +40,7 @@ import {
   type StorageReason,
   type VaultState,
 } from './db.ts';
+import { getMemberCommitteeAccess } from './loanWorkflowService.ts';
 
 export async function getServerSessionUser(): Promise<PublicUser | null> {
   try {
@@ -123,11 +124,17 @@ export function buildDashboardBundleFromState(
   meetings: { meetings: CoopMeeting[] };
   profileChangeRequests: { requests: ProfileChangeRequest[] };
 } {
-  const isStaff = viewer.role === 'admin' || viewer.role === 'manager';
+  const committeeAccess = getMemberCommitteeAccess(state, viewer.id);
+  const isStaff =
+    viewer.role === 'admin' || committeeAccess.isAccountsMember || committeeAccess.isShuraMember;
 
   const contributionsList = isStaff
     ? state.contributions
-    : state.contributions.filter((c) => c.userId === viewer.id);
+    : state.contributions.filter(
+        (c) =>
+          c.userId === viewer.id ||
+          (c.settlementChannel === 'p2p' && c.p2pRecipientUserId === viewer.id)
+      );
 
   const notificationsList = isStaff
     ? state.emailNotifications
@@ -146,7 +153,7 @@ export function buildDashboardBundleFromState(
   return {
     overview: buildDashboardOverview(state, viewer),
     contributions: {
-      contributions: contributionsList.map((c) => hydrateContributionForViewer(c, viewer)),
+      contributions: contributionsList.map((c) => hydrateContributionForViewer(c, viewer, state)),
     },
     loans: {
       loans: state.loans.map((l) => hydrateLoanForViewer(l, viewer, state)),

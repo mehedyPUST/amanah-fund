@@ -41,6 +41,7 @@ interface VotingViewProps {
   config: FundConfig | null;
   user: PublicUser;
   loading: boolean;
+  isCommitteeStaff?: boolean;
   onRefresh: () => Promise<void>;
   onViewMemberProfile?: (userId: string) => void;
 }
@@ -53,6 +54,7 @@ export function VotingView({
   config,
   user,
   loading,
+  isCommitteeStaff = false,
   onRefresh,
   onViewMemberProfile,
 }: VotingViewProps) {
@@ -62,7 +64,7 @@ export function VotingView({
   const toast = useToast();
   const ccy = config?.currency || 'BDT';
   const isAdmin = user.role === 'admin';
-  const isStaff = user.role === 'admin' || user.role === 'manager';
+  const isStaff = isAdmin || isCommitteeStaff;
   const isVerifiedMember = user.status === 'active';
   const canCastBallot = isVerifiedMember && !isAdmin;
 

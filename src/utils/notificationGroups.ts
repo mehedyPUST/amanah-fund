@@ -64,7 +64,8 @@ function sanitizeBroadcastBody(
 
 export function groupNotificationsForView(
   notifications: EmailNotification[],
-  viewer: Pick<PublicUser, 'id' | 'email' | 'role'>
+  viewer: Pick<PublicUser, 'id' | 'email' | 'role'>,
+  isCommitteeStaff = false
 ): NotificationGroup[] {
   interface MutableBucket {
     anchorMs: number;
@@ -112,7 +113,7 @@ export function groupNotificationsForView(
 
   return buckets.map((bucket) => {
     const { items, normalizedTitle } = bucket;
-    const viewerItems = items.filter((i) => isNotificationForUser(i, viewer));
+    const viewerItems = items.filter((i) => isNotificationForUser(i, viewer, isCommitteeStaff));
     const viewerItem = viewerItems[0];
     const primary = viewerItem || items[0];
     const isBroadcast = items.length > 1;

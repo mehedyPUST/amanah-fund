@@ -56,6 +56,7 @@ interface TransactionHistoryProps {
   user: PublicUser;
   loading: boolean;
   compact?: boolean;
+  isCommitteeStaff?: boolean;
   onNavigate?: (tab: TransactionTabTarget) => void;
   onViewMemberProfile?: (memberId: string) => void;
 }
@@ -103,6 +104,7 @@ export function TransactionHistory({
   user,
   loading,
   compact = false,
+  isCommitteeStaff = false,
   onNavigate,
   onViewMemberProfile,
 }: TransactionHistoryProps) {
@@ -111,7 +113,7 @@ export function TransactionHistory({
   const tCommon = useTranslations('Common');
   const ccy = config?.currency || 'BDT';
   const isAdmin = user.role === 'admin';
-  const isStaff = isAdmin || user.role === 'manager';
+  const isStaff = isAdmin || isCommitteeStaff;
 
   const [scope, setScope] = useState<'mine' | 'all'>(isAdmin ? 'all' : 'mine');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');

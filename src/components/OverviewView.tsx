@@ -108,8 +108,9 @@ export function OverviewView({
 
   const { config, treasury, personal, phase, daysUntilMaturity } = overview;
   const ccy = config.currency;
-  const isStaff = user.role === 'admin' || user.role === 'manager';
+  const isCommitteeMember = Boolean(personal.isAccountsMember || personal.isShuraMember);
   const isAdmin = user.role === 'admin';
+  const isStaff = isAdmin || isCommitteeMember;
 
   const myActiveOrPendingLoan = !isAdmin
     ? loans.find(
@@ -1098,7 +1099,7 @@ export function OverviewView({
                   onOpenManagerDeskTab('contributions');
                 } else {
                   onNavigate(
-                    user.role === 'manager'
+                    isCommitteeMember
                       ? 'manager-desk'
                       : isAdmin
                         ? 'transaction-history'
@@ -1168,7 +1169,7 @@ export function OverviewView({
                   onOpenManagerDeskTab('installments');
                 } else {
                   onNavigate(
-                    user.role === 'manager'
+                    isCommitteeMember
                       ? 'manager-desk'
                       : isAdmin
                         ? 'transaction-history'

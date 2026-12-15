@@ -28,6 +28,7 @@ interface RepaymentScheduleProps {
   config: FundConfig | null;
   user: PublicUser;
   loading?: boolean;
+  isCommitteeStaff?: boolean;
   onNavigate?: (section: DashboardSectionId) => void;
   onOpenLoanModal?: () => void;
   hideFooterLink?: boolean;
@@ -82,13 +83,14 @@ export function RepaymentSchedule({
   config,
   user,
   loading = false,
+  isCommitteeStaff = false,
   onNavigate,
   onOpenLoanModal,
   hideFooterLink = false,
 }: RepaymentScheduleProps) {
   const t = useTranslations('Loans.schedule');
   const ccy = config?.currency || 'BDT';
-  const isStaff = user.role === 'admin' || user.role === 'manager';
+  const isStaff = user.role === 'admin' || isCommitteeStaff;
 
   const [scope, setScope] = useState<'mine' | 'all'>('mine');
   const [viewFilter, setViewFilter] = useState<'upcoming' | 'all'>('upcoming');

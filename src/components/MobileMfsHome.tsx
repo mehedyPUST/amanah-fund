@@ -343,11 +343,16 @@ export function MobileMfsHome({
   const tIconEditor = useTranslations('MobileIconEditor');
   const [activeSheet, setActiveSheet] = useState<MobileSheetId>(null);
   const [moreExpanded, setMoreExpanded] = useState(false);
+  const isAdmin = user.role === 'admin';
+  const isCommitteeMember = Boolean(
+    overview?.personal.isAccountsMember || overview?.personal.isShuraMember
+  );
+  const isStaff = isAdmin || isCommitteeMember;
   const [iconDraft, setIconDraft] = useState<MobileMemberOverviewIconsConfig>(() =>
     resolveMemberMobileOverviewIcons({
       userIcons: user.mobileOverviewIcons,
       coopIcons: overview?.config.mobileMemberOverviewIcons,
-      isManager: user.role === 'manager',
+      isManager: isCommitteeMember,
       isAdmin: user.role === 'admin',
     })
   );
@@ -360,9 +365,6 @@ export function MobileMfsHome({
   };
   const openCharterPage = () => openPublicRoute('/rules');
 
-  const isAdmin = user.role === 'admin';
-  const isManager = user.role === 'manager';
-  const isStaff = isAdmin || isManager;
   const ccy = overview?.config.currency || 'BDT';
 
   const recentActivity = useMemo(() => {
@@ -567,14 +569,14 @@ export function MobileMfsHome({
   const resolvedMemberIcons = resolveMemberMobileOverviewIcons({
     userIcons: user.mobileOverviewIcons,
     coopIcons: config.mobileMemberOverviewIcons,
-    isManager,
+    isManager: isCommitteeMember,
     isAdmin,
   });
 
   const coopOrBuiltinDefaultIcons = resolveMemberMobileOverviewIcons({
     userIcons: null,
     coopIcons: config.mobileMemberOverviewIcons,
-    isManager,
+    isManager: isCommitteeMember,
     isAdmin,
   });
 
@@ -657,7 +659,7 @@ export function MobileMfsHome({
       'pay-monthly-contribution',
       tNav('contributions'),
       () => onNavigate('monthly-contribution'),
-      { badge: isManager ? pendingBadgeCount('monthly-contribution') : 0 }
+      { badge: isCommitteeMember ? pendingBadgeCount('monthly-contribution') : 0 }
     ),
     'quard-hasan': makeTile('quard-hasan', tNav('qardHasan'), () =>
       onNavigate('quard-hasan')
@@ -666,7 +668,7 @@ export function MobileMfsHome({
       onOpenLoanModal ? onOpenLoanModal() : onNavigate('quard-hasan')
     ),
     'my-amanah': makeTile('my-amanah', tNav('myAmanah'), () => onNavigate('my-amanah'), {
-      badge: isManager ? pendingBadgeCount('my-amanah') : 0,
+      badge: isCommitteeMember ? pendingBadgeCount('my-amanah') : 0,
     }),
     members: makeTile('members', tNav('members'), () => onNavigate('members')),
     community: makeTile(
@@ -1552,7 +1554,7 @@ export function MobileMfsHome({
               if (isStaff && onOpenManagerDeskTab) onOpenManagerDeskTab('contributions');
               else
                 onNavigate(
-                  isManager
+                  isCommitteeMember
                     ? 'manager-desk'
                     : isAdmin
                       ? 'transaction-history'
@@ -1627,7 +1629,7 @@ export function MobileMfsHome({
               if (isStaff && onOpenManagerDeskTab) onOpenManagerDeskTab('installments');
               else
                 onNavigate(
-                  isManager
+                  isCommitteeMember
                     ? 'manager-desk'
                     : isAdmin
                       ? 'transaction-history'
@@ -1783,7 +1785,7 @@ export function MobileMfsHome({
         <MobileOverviewIconEditor
           value={iconDraft}
           onChange={setIconDraft}
-          allowManagerTiles={isManager || isAdmin}
+          allowManagerTiles={isCommitteeMember || isAdmin}
           allowAdminTiles={isAdmin}
           onReset={() => void handleResetMemberIcons()}
           disableReset={

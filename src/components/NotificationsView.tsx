@@ -55,6 +55,7 @@ import { useToast } from './ToastProvider.tsx';
 
 interface NotificationsViewProps {
   user: PublicUser;
+  isCommitteeStaff?: boolean;
   workspace: WorkspaceSessionInfo;
   meetings?: CoopMeeting[];
   connectingGoogle: boolean;
@@ -69,7 +70,7 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   signup_pending_admin: 'Signup Approval Request',
   signup_activation_issued: 'Activation Codes Issued',
   signup_approved: 'Account Approved',
-  contribution_placed_manager: 'Contribution Placed (Manager)',
+  contribution_placed_manager: 'Contribution Placed',
   contribution_accepted: 'Contribution Accepted',
   contribution_rejected: 'Contribution Correction Needed',
   loan_vote_requested: 'Qard Hasan Vote Open',
@@ -85,6 +86,7 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   loan_rejected_notice: 'Qard Hasan Declined',
   loan_repayment_notice: 'Qard Hasan Installment Notice',
   loan_repayment_rejected: 'Installment Correction Needed',
+  p2p_payment_assigned: 'Accounts Committee P2P Payment Directive',
   p2p_transfer_ack_requested: 'P2P Receipt Confirmation Requested',
   p2p_transfer_acknowledged: 'P2P Transfer Confirmed',
   p2p_transfer_disputed: 'P2P Transfer Disputed',
@@ -130,6 +132,7 @@ function getNotificationCategory(type: NotificationType): Exclude<CategoryFilter
     type === 'loan_rejected_notice' ||
     type === 'loan_repayment_notice' ||
     type === 'loan_repayment_rejected' ||
+    type === 'p2p_payment_assigned' ||
     type === 'p2p_transfer_ack_requested' ||
     type === 'p2p_transfer_acknowledged' ||
     type === 'p2p_transfer_disputed'
@@ -150,6 +153,7 @@ const DEFAULT_PREFS: NotificationPreferences = {
 
 export function NotificationsView({
   user,
+  isCommitteeStaff = false,
   workspace,
   meetings = [],
   connectingGoogle,
@@ -163,7 +167,7 @@ export function NotificationsView({
   const t = useTranslations('Notifications.view');
   const { setUser } = useCoopSession();
   const toast = useToast();
-  const isStaff = user.role === 'admin' || user.role === 'manager';
+  const isStaff = user.role === 'admin' || isCommitteeStaff;
 
   const getTypeLabel = (type: NotificationType) => {
     const key = `types.${type}`;
@@ -301,7 +305,7 @@ export function NotificationsView({
         if (n.id !== id) return n;
         if (!n.readByRecipient) {
           wasUnreadInView = true;
-          if (isNotificationForUser(n, user)) {
+          if (isNotificationForUser(n, user, isCommitteeStaff)) {
             wasUnreadForUser = true;
           }
         }
@@ -315,7 +319,7 @@ export function NotificationsView({
         return {
           notifications: prev.notifications.map((n) => {
             if (n.id !== id) return n;
-            if (!n.readByRecipient && isNotificationForUser(n, user)) {
+            if (!n.readByRecipient && isNotificationForUser(n, user, isCommitteeStaff)) {
               wasUnreadForUser = true;
             }
             return { ...n, readByRecipient: true };
@@ -538,8 +542,8 @@ export function NotificationsView({
   );
 
   const groupedNotifications = useMemo(
-    () => groupNotificationsForView(notifications, user),
-    [notifications, user]
+    () => groupNotificationsForView(notifications, user, isCommitteeStaff),
+    [notifications, user, isCommitteeStaff]
   );
 
   const queuedGroupsCount = useMemo(
@@ -586,7 +590,7 @@ export function NotificationsView({
                   !n.readByRecipient &&
                   n.type === 'meeting_scheduled' &&
                   n.relatedId === m.id &&
-                  isNotificationForUser(n, user)
+                  isNotificationForUser(n, user, isCommitteeStaff)
               );
               return (
                 <div

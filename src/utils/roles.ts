@@ -1,23 +1,29 @@
 import type { UserRole } from '../types/coop.ts';
 
-export const ALL_USER_ROLES: readonly UserRole[] = ['admin', 'manager', 'member'] as const;
+export const ALL_USER_ROLES: readonly UserRole[] = ['admin', 'member'] as const;
 
 const ROLE_PRIORITY: Record<UserRole, number> = {
   admin: 0,
-  manager: 1,
-  member: 2,
+  member: 1,
 };
 
 export function isUserRole(value: unknown): value is UserRole {
-  return value === 'admin' || value === 'manager' || value === 'member';
+  return value === 'admin' || value === 'member';
+}
+
+function coerceLegacyRole(value: unknown): UserRole | null {
+  if (isUserRole(value)) return value;
+  if (value === 'manager') return 'member';
+  return null;
 }
 
 export function sanitizeRoleArray(rawRoles: unknown): UserRole[] {
   if (!Array.isArray(rawRoles)) return [];
   const seen = new Set<UserRole>();
   for (const item of rawRoles) {
-    if (isUserRole(item)) {
-      seen.add(item);
+    const coerced = coerceLegacyRole(item);
+    if (coerced) {
+      seen.add(coerced);
     }
   }
   return Array.from(seen).sort((a, b) => ROLE_PRIORITY[a] - ROLE_PRIORITY[b]);
@@ -25,15 +31,16 @@ export function sanitizeRoleArray(rawRoles: unknown): UserRole[] {
 
 /**
  * Normalizes a user's assigned roles list while staying backward-compatible
- * with legacy single-role records that only populate `user.role`.
+ * with legacy single-role records (including retired `manager` values mapped to `member`).
  */
 export function normalizeUserRoles(
   primaryRole: unknown,
   roles?: unknown
 ): UserRole[] {
   const seen = new Set<UserRole>(sanitizeRoleArray(roles));
-  if (isUserRole(primaryRole)) {
-    seen.add(primaryRole);
+  const coercedPrimary = coerceLegacyRole(primaryRole);
+  if (coercedPrimary) {
+    seen.add(coercedPrimary);
   }
   if (seen.size === 0) {
     return ['member'];
@@ -51,11 +58,13 @@ export function resolveEffectiveSessionRole(
   fallbackPrimaryRole?: unknown
 ): UserRole {
   const normalizedGranted = normalizeUserRoles(fallbackPrimaryRole, grantedRoles);
-  if (isUserRole(requestedActiveRole) && normalizedGranted.includes(requestedActiveRole)) {
-    return requestedActiveRole;
+  const coercedRequested = coerceLegacyRole(requestedActiveRole);
+  if (coercedRequested && normalizedGranted.includes(coercedRequested)) {
+    return coercedRequested;
   }
-  if (isUserRole(fallbackPrimaryRole) && normalizedGranted.includes(fallbackPrimaryRole)) {
-    return fallbackPrimaryRole;
+  const coercedFallback = coerceLegacyRole(fallbackPrimaryRole);
+  if (coercedFallback && normalizedGranted.includes(coercedFallback)) {
+    return coercedFallback;
   }
   return normalizedGranted[0] || 'member';
 }
@@ -69,7 +78,7 @@ export function userHasRole(
 }
 
 /**
- * True only when the user holds solely the `admin` role (no `member` or `manager` role).
+ * True only when the user holds solely the `admin` role (no `member` role).
  * Pure-admin governance accounts do not participate in monthly dues, loans, or voting.
  * Dual-role accounts (e.g., `['admin', 'member']`) ARE participating cooperative members.
  */

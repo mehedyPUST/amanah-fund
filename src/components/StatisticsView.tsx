@@ -39,7 +39,9 @@ export function StatisticsView({
   const ccy = overview?.config.currency || 'BDT';
   const monthlySeries = overview?.monthlySeries || [];
 
-  const isReviewer = user.role === 'admin' || user.role === 'manager';
+  const isReviewer =
+    user.role === 'admin' ||
+    Boolean(overview?.personal.isAccountsMember || overview?.personal.isShuraMember);
 
   return (
     <div className="space-y-4 sm:space-y-6">

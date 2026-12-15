@@ -88,9 +88,9 @@ describe('Organizational structure & 1-year committees', () => {
     });
     const dualManagerMember = makeUser({
       id: 'mgr-1',
-      name: 'Manager Member',
-      role: 'manager',
-      roles: ['manager', 'member'],
+      name: 'Committee Eligible Member',
+      role: 'member',
+      roles: ['member'],
       memberCode: 'AC001',
     });
     const dualAdminMember = makeUser({

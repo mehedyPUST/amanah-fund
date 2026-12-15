@@ -279,7 +279,7 @@ export function resolveNotificationTargetUrl(
   recipientRole: UserRole,
   subject = ''
 ): string {
-  const isStaff = recipientRole === 'admin' || recipientRole === 'manager';
+  const isStaff = recipientRole === 'admin';
   const lower = subject.toLowerCase();
 
   switch (type) {
@@ -290,6 +290,10 @@ export function resolveNotificationTargetUrl(
       return '/dashboard?page=my-profile';
     case 'contribution_placed_manager':
       return isStaff ? '/dashboard?page=manager-desk' : '/dashboard?page=monthly-contribution';
+    case 'p2p_payment_assigned':
+      return lower.includes('installment') || subject.includes('কিস্তি')
+        ? '/dashboard?page=quard-hasan'
+        : '/dashboard?page=monthly-contribution';
     case 'contribution_accepted':
     case 'contribution_rejected':
     case 'monthly_contribution_reminder':

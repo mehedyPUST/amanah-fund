@@ -54,40 +54,39 @@ function makeMinimalVault(users: StoredUser[]): VaultState {
 }
 
 describe('Multi-role utilities & session role resolution', () => {
-  it('normalizes legacy single-role and deduplicates/sorts multi-role arrays', () => {
-    expect(normalizeUserRoles('manager')).toEqual(['manager']);
+  it('coerces legacy manager role to member and deduplicates/sorts multi-role arrays', () => {
+    expect(normalizeUserRoles('manager')).toEqual(['member']);
     expect(normalizeUserRoles('member', ['member', 'admin', 'invalid' as never, 'member'])).toEqual([
       'admin',
       'member',
     ]);
     expect(sanitizeRoleArray(['member', 'manager', 'admin', 'superuser'])).toEqual([
       'admin',
-      'manager',
       'member',
     ]);
     expect(normalizeUserRoles(undefined, [])).toEqual(['member']);
   });
 
   it('never escalates to a role absent from granted roles', () => {
-    const granted = ['manager', 'member'] as const;
-    expect(resolveEffectiveSessionRole(granted, 'member', 'manager')).toBe('member');
-    expect(resolveEffectiveSessionRole(granted, 'admin', 'manager')).toBe('manager');
+    const granted = ['admin', 'member'] as const;
+    expect(resolveEffectiveSessionRole(granted, 'member', 'admin')).toBe('member');
+    expect(resolveEffectiveSessionRole(granted, 'manager', 'admin')).toBe('member');
     expect(resolveEffectiveSessionRole(['member'], 'admin', 'member')).toBe('member');
-    expect(resolveEffectiveSessionRole(['admin', 'member'], 'manager', 'admin')).toBe('admin');
+    expect(resolveEffectiveSessionRole(['admin', 'member'], 'admin', 'member')).toBe('admin');
   });
 
   it('distinguishes pure admin governance accounts from dual-role members', () => {
     const pureAdmin = makeUser({ id: 'pure-admin', role: 'admin', roles: ['admin'] });
     const dualAdminMember = makeUser({ id: 'dual-1', role: 'admin', roles: ['admin', 'member'] });
-    const dualManager = makeUser({ id: 'dual-2', role: 'manager', roles: ['admin', 'manager'] });
+    const legacyManager = makeUser({ id: 'dual-2', role: 'manager' as never, roles: ['admin', 'manager' as never] });
 
     expect(isAdminOnlyUser(pureAdmin)).toBe(true);
     expect(isAdminOnlyUser(dualAdminMember)).toBe(false);
-    expect(isAdminOnlyUser(dualManager)).toBe(false);
+    expect(isAdminOnlyUser(legacyManager)).toBe(false);
 
     expect(userHasRole(dualAdminMember, 'admin')).toBe(true);
     expect(userHasRole(dualAdminMember, 'member')).toBe(true);
-    expect(userHasRole(dualAdminMember, 'manager')).toBe(false);
+    expect(userHasRole(legacyManager, 'member')).toBe(true);
   });
 });
 
@@ -123,21 +122,26 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     expect(tampered.roles).toEqual(['member']);
   });
 
-  it('embeds the selected activeRole claim in signed session JWTs', () => {
-    const user = makeUser({ role: 'admin', roles: ['admin', 'manager', 'member'] });
-    const token = signAuthToken(user, 'manager');
-    const decoded = jwt.decode(token) as { sub?: string; role?: string; activeRole?: string } | null;
-    expect(decoded?.sub).toBe(user.id);
-    expect(decoded?.role).toBe('manager');
-    expect(decoded?.activeRole).toBe('manager');
+  it('embeds the selected activeRole claim in signed session JWTs and coerces legacy manager', () => {
+    const user = makeUser({ role: 'admin', roles: ['admin', 'member'] });
+    const adminToken = signAuthToken(user, 'admin');
+    const decodedAdmin = jwt.decode(adminToken) as { sub?: string; role?: string; activeRole?: string } | null;
+    expect(decodedAdmin?.sub).toBe(user.id);
+    expect(decodedAdmin?.role).toBe('admin');
+    expect(decodedAdmin?.activeRole).toBe('admin');
+
+    const legacyToken = signAuthToken(user, 'manager' as never);
+    const decodedLegacy = jwt.decode(legacyToken) as { role?: string; activeRole?: string } | null;
+    expect(decodedLegacy?.role).toBe('member');
+    expect(decodedLegacy?.activeRole).toBe('member');
   });
 
-  it('enforces active session role in loan eligibility and includes dual-role users in manager cycles', () => {
+  it('enforces active session role in loan eligibility for dual-role users', () => {
     const pureAdmin = makeUser({ id: 'pure-admin', role: 'admin', roles: ['admin'], memberCode: 'AC001' });
     const dualUser = makeUser({
       id: 'dual-user',
       role: 'admin',
-      roles: ['admin', 'manager', 'member'],
+      roles: ['admin', 'member'],
       memberCode: 'AC002',
     });
     const regularMember = makeUser({
@@ -169,10 +173,10 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     const pureAdminEligibility = evaluateLoanEligibility(state, pureAdmin.id, refDate, 'admin');
     expect(pureAdminEligibility.eligible).toBe(false);
 
-    // Dual-role user in admin session mode must switch to member/manager mode to apply
+    // Dual-role user in admin session mode must switch to member mode to apply
     const dualAsAdmin = evaluateLoanEligibility(state, dualUser.id, refDate, 'admin');
     expect(dualAsAdmin.eligible).toBe(false);
-    expect(dualAsAdmin.reasons[0]).toContain('Member or Manager session role');
+    expect(dualAsAdmin.reasons[0]).toContain('Switch to your Member session role');
 
     // Same user after switching session role to member passes role gate
     const dualAsMember = evaluateLoanEligibility(state, dualUser.id, refDate, 'member');

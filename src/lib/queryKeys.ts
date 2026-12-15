@@ -23,6 +23,7 @@ export const queryKeys = {
     profileChangeRequests: () => ['dashboard', 'profile-change-requests'] as const,
     balanceSheet: (month: string) => ['dashboard', 'balance-sheet', month] as const,
     monthlySheet: (month: string) => ['dashboard', 'balance-sheet', month] as const,
+    p2pAssignments: () => ['dashboard', 'p2p-assignments'] as const,
   },
   admin: {
     all: ['admin'] as const,

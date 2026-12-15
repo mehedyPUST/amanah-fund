@@ -7,9 +7,10 @@ import {
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
 import { getDhakaCurrentYearMonth, round2 } from '../utils/format.ts';
-import { isAdminOnlyUser, userHasRole } from '../utils/roles.ts';
+import { isAdminOnlyUser } from '../utils/roles.ts';
 import { buildDashboardOverview } from './coopService.ts';
 import type { VaultState } from './db.ts';
+import { getActiveCommitteeTerm } from './loanWorkflowService.ts';
 
 export interface MonthlyFundSummaryData {
   monthKey: string;
@@ -119,9 +120,7 @@ export function buildMonthlyFundSummaryData(
     totalRepaid: item.totalRepaid,
   }));
 
-  const activeManagers = state.users
-    .filter((u) => u.status === 'active' && !isAdminOnlyUser(u) && userHasRole(u, 'manager'))
-    .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.memberCode.localeCompare(b.memberCode));
+  const accountsSeats = getActiveCommitteeTerm(state)?.accountsMembers || [];
 
   return {
     monthKey: targetMonth,
@@ -148,8 +147,8 @@ export function buildMonthlyFundSummaryData(
       submittedAt: c.submittedAt.slice(0, 10),
     })),
     currentManagerName:
-      activeManagers.length > 0
-        ? activeManagers.map((m) => `${m.name} (${m.memberCode})`).join(', ')
+      accountsSeats.length > 0
+        ? accountsSeats.map((m) => `${m.memberName} (${m.memberCode})`).join(', ')
         : 'Unassigned',
   };
 }
@@ -209,7 +208,7 @@ export function generateMonthlyFundSummaryPdfBuffer(
       'Member Clearance Standing',
       `${summary.clearedMembersCount} / ${summary.contributingMembersCount} members cleared`,
     ],
-    ['Designated Manager(s)', summary.currentManagerName],
+    ['Accounts Committee', summary.currentManagerName],
   ];
 
   const colW = (pageWidth - margin * 2 - 4) / 2;

@@ -58,7 +58,9 @@ export function HalalProjectsView({
   const t = useTranslations('HalalProjects');
   const tCommon = useTranslations('Common');
   const toast = useToast();
-  const isStaff = user.role === 'admin' || user.role === 'manager';
+  const isStaff =
+    user.role === 'admin' ||
+    Boolean(overview?.personal.isAccountsMember || overview?.personal.isShuraMember);
   const ccy = overview?.config.currency || 'BDT';
 
   const [title, setTitle] = useState('');

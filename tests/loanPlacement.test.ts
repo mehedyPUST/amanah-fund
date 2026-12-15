@@ -24,7 +24,7 @@ function makeSeat(
   id: string,
   name: string,
   memberCode: string,
-  role: 'member' | 'manager' = 'member'
+  role: 'member' | 'admin' = 'member'
 ): CommitteeMemberSeat {
   return {
     memberId: id,
@@ -107,7 +107,7 @@ function createTestVault(): VaultState {
         name: 'Tariq Karim',
         email: 'tariq@amanahcoop.org',
         passwordHash: TEST_PASSWORD_HASH,
-        role: 'manager',
+        role: 'member',
         memberCode: 'AC-004',
         status: 'active',
         joinedAt: '2026-01-12T00:00:00.000Z',

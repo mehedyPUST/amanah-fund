@@ -49,6 +49,9 @@ import type {
   NomineeInfo,
   NoticePriority,
   NotificationPreferences,
+  P2pAssignmentPaymentType,
+  P2pAssignmentStatus,
+  P2pPaymentAssignment,
   P2pTargetLoanOption,
   PasswordResetRequest,
   PreApprovedPhoneRecord,
@@ -832,6 +835,41 @@ export const api = {
   getP2pTargets: () =>
     apiRequest<{ targets: P2pTargetLoanOption[] }>('/api/p2p/targets'),
 
+  getP2pAssignments: (params?: {
+    paymentType?: P2pAssignmentPaymentType;
+    status?: P2pAssignmentStatus;
+  }) => {
+    const query = new URLSearchParams();
+    if (params?.paymentType) query.set('paymentType', params.paymentType);
+    if (params?.status) query.set('status', params.status);
+    const qs = query.toString();
+    return apiRequest<{ assignments: P2pPaymentAssignment[] }>(
+      `/api/p2p-assignments${qs ? `?${qs}` : ''}`
+    );
+  },
+  createP2pAssignment: (payload: {
+    paymentType: P2pAssignmentPaymentType;
+    payerUserId: string;
+    targetLoanId: string;
+    assignedAmount: number;
+    billingMonth?: string;
+    installmentNumber?: number;
+    dueDate?: string;
+    note?: string;
+  }) =>
+    apiRequest<{ assignment: P2pPaymentAssignment }>('/api/p2p-assignments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  cancelP2pAssignment: (id: string, reason?: string) =>
+    apiRequest<{ assignment: P2pPaymentAssignment }>(
+      `/api/p2p-assignments/${encodeURIComponent(id)}/cancel`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ reason }),
+      }
+    ),
+
   getContributions: () => apiRequest<{ contributions: Contribution[] }>('/api/contributions'),
   submitContribution: (payload: {
     billingMonth: string;
@@ -846,6 +884,7 @@ export const api = {
     receiptAiSummary?: string;
     settlementChannel?: SettlementChannel;
     p2pTargetLoanId?: string;
+    p2pAssignmentId?: string;
   }) =>
     apiRequest<{ contribution: Contribution; contributions?: Contribution[] }>('/api/contributions', {
       method: 'POST',
@@ -1009,6 +1048,7 @@ export const api = {
       receiptPhotoUrl?: string;
       settlementChannel?: SettlementChannel;
       p2pTargetLoanId?: string;
+      p2pAssignmentId?: string;
     }
   ) =>
     apiRequest<{ loan: LoanRequest }>(

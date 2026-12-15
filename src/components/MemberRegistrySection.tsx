@@ -81,18 +81,20 @@ function suggestNextAmanahMemberId(list: MemberSummary[]): string {
 interface MemberRegistrySectionProps {
   user: PublicUser;
   config: FundConfig | null;
+  isCommitteeStaff?: boolean;
   onRefresh: () => Promise<void>;
 }
 
 export function MemberRegistrySection({
   user,
   config,
+  isCommitteeStaff = false,
   onRefresh,
 }: MemberRegistrySectionProps) {
   const locale = useLocale() as AppLocale;
   const t = useTranslations('Admin.memberRegistry');
   const tCommon = useTranslations('Common');
-  const isStaff = user.role === 'admin' || user.role === 'manager';
+  const isStaff = user.role === 'admin' || isCommitteeStaff;
   const isAdmin = user.role === 'admin';
 
   const [members, setMembers] = useState<MemberSummary[]>([]);

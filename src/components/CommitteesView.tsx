@@ -476,7 +476,7 @@ export function CommitteesView({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
           {/* Site Admin */}
           <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/75">
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -489,21 +489,6 @@ export function CommitteesView({
               {data && data.orgSummary.siteAdmins.length > 0
                 ? data.orgSummary.siteAdmins.map((a) => a.name).join(' · ')
                 : t('tiers.siteAdminSub')}
-            </div>
-          </div>
-
-          {/* Current Manager (Retained) */}
-          <div className="p-3 rounded-xl bg-amber-50/75 dark:bg-amber-950/25">
-            <div className="text-xs font-medium text-amber-800 dark:text-amber-300">
-              {t('tiers.manager')}
-            </div>
-            <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
-              {data ? data.orgSummary.activeManagers.length : '—'}
-            </div>
-            <div className="mt-0.5 text-xs text-amber-700/90 dark:text-amber-300/90 truncate">
-              {data && data.orgSummary.activeManagers.length > 0
-                ? data.orgSummary.activeManagers.map((m) => m.name).join(' · ')
-                : t('tiers.managerRetainedSub')}
             </div>
           </div>
 

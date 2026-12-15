@@ -98,10 +98,7 @@ export function MyAmanahView({
   const contributionsCount = useMemo(() => {
     if (!overview) return 0;
     const p2pAckCount = overview.personal.pendingP2pAckCount || 0;
-    if (
-      user.role === 'manager' ||
-      overview.personal.isAccountsMember
-    ) {
+    if (overview.personal.isAccountsMember) {
       return (overview.treasury.pendingContributionsCount || 0) + p2pAckCount;
     }
     return (overview.personal.dueContributionMonths || 0) + p2pAckCount;

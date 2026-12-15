@@ -226,7 +226,7 @@ export function canUserViewLoanDossier(
   viewer: Pick<PublicUser, 'id' | 'role'>,
   loan: LoanRequest
 ): boolean {
-  if (viewer.role === 'admin' || viewer.role === 'manager' || viewer.id === loan.borrowerId) {
+  if (viewer.role === 'admin' || viewer.id === loan.borrowerId) {
     return true;
   }
   const access = getMemberCommitteeAccess(state, viewer.id);
