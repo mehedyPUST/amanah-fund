@@ -191,4 +191,27 @@ describe('Notification bell alerts & unread count alignment', () => {
     });
     expect(alerts.length).toBeGreaterThanOrEqual(clientUnread.length);
   });
+
+  it('does not emit a current-month contribution due alert before projectStartDate or member join month', () => {
+    const member = createMember({ joinedAt: '2026-12-01T00:00:00.000Z' });
+    const state = createMinimalVault(member, []);
+    state.fundConfig.projectStartDate = '2027-01-01';
+    const overview = buildDashboardOverview(
+      state,
+      member,
+      new Date('2026-12-15T10:00:00.000Z')
+    );
+
+    const alerts = buildBellAlerts({
+      user: member,
+      userUnread: [],
+      overview,
+      contributions: [],
+      loans: [],
+      tNotif: mockTranslate,
+      now: new Date('2026-12-15T10:00:00.000Z'),
+    });
+
+    expect(alerts.some((a) => a.id.startsWith('due-contrib-'))).toBe(false);
+  });
 });

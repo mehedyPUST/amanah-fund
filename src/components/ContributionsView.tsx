@@ -35,6 +35,7 @@ import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.
 import {
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
+  resolveProjectStartMonth,
 } from '../utils/projectDates.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
@@ -111,9 +112,16 @@ export function ContributionsView({
   const isReviewer = user.role === 'admin' || user.role === 'manager';
 
   const currentMonth = getDhakaCurrentYearMonth().monthKey;
-  const [billingMonth, setBillingMonth] = useState(initialBillingMonth || currentMonth);
+  const effectiveProjectStartMonth = resolveProjectStartMonth(config);
+  const defaultActiveBillingMonth =
+    currentMonth < effectiveProjectStartMonth ? effectiveProjectStartMonth : currentMonth;
+  const [billingMonth, setBillingMonth] = useState(
+    initialBillingMonth || defaultActiveBillingMonth
+  );
   const [advanceMode, setAdvanceMode] = useState(false);
-  const [advanceMonths, setAdvanceMonths] = useState<string[]>([initialBillingMonth || currentMonth]);
+  const [advanceMonths, setAdvanceMonths] = useState<string[]>([
+    initialBillingMonth || defaultActiveBillingMonth,
+  ]);
 
   const [mounted, setMounted] = useState(false);
   const [depositModalOpen, setDepositModalOpen] = useState(false);
@@ -208,11 +216,10 @@ export function ContributionsView({
   }, [depositModalOpen]);
 
   function openDepositModal(targetMonth?: string) {
-    if (targetMonth) {
-      setBillingMonth(targetMonth);
-      setAdvanceMonths([targetMonth]);
-      setAdvanceMode(false);
-    }
+    const resolvedMonth = targetMonth || defaultActiveBillingMonth;
+    setBillingMonth(resolvedMonth);
+    setAdvanceMonths([resolvedMonth]);
+    setAdvanceMode(false);
     setPrefillBanner(null);
     setDepositModalOpen(true);
     window.setTimeout(() => {

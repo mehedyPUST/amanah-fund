@@ -12,6 +12,7 @@ import { encryptSensitiveObject } from '../src/server/crypto.ts';
 import type { VaultState } from '../src/server/db.ts';
 import { buildMonthlyFundSummaryData } from '../src/server/pdfSummaryService.ts';
 import type { PublicUser } from '../src/types/coop.ts';
+import { computeAnnualContributionGoalSummary } from '../src/utils/contributionSchedule.ts';
 import {
   computeInstallmentDueDate,
   getDhakaCurrentYearMonth,
@@ -899,5 +900,74 @@ describe('Calculation fixes & financial precision', () => {
     expect(febSummary.monthContributionsTarget).toBe(0);
     expect(febSummary.monthDueRemaining).toBe(0);
   });
+
+  it('computeAnnualContributionGoalSummary excludes pre-project-start and pre-join months from yearly goal and current month due target', () => {
+    const state = makeCalculationState();
+    state.fundConfig.monthlyContributionAmount = 3000;
+    state.fundConfig.monthlyContributionSchedule = [
+      { effectiveFromMonth: '2026-01', amount: 5000 },
+      { effectiveFromMonth: '2026-12', amount: 3000 },
+    ];
+
+    // Case 1: Project starts in Jan 2027, viewing Dec 2026 -> 0 goal, 0 current month target, 0% complete
+    state.fundConfig.projectStartDate = '2027-01-01';
+    const preStartSummary = computeAnnualContributionGoalSummary({
+      user: { id: 'u-m2', joinedAt: '2026-12-15T00:00:00.000Z' },
+      contributions: [],
+      config: state.fundConfig,
+      selectedYear: 2026,
+      currentYear: 2026,
+      currentMonthIndex: 11,
+      nowBillingMonth: '2026-12',
+    });
+    expect(preStartSummary.defaultYearlyGoal).toBe(0);
+    expect(preStartSummary.yearlyGoal).toBe(0);
+    expect(preStartSummary.activeMonthsCount).toBe(0);
+    expect(preStartSummary.currentMonthTarget).toBe(0);
+    expect(preStartSummary.isCurrentMonthBeforeStart).toBe(true);
+    expect(preStartSummary.approvedPct).toBe(0);
+    expect(preStartSummary.monthsMetCount).toBe(0);
+    expect(preStartSummary.elapsedMonths).toBe(0);
+    expect(preStartSummary.monthlyBuckets.every((b) => b.targetAmount === 0 && !b.isActiveMonth)).toBe(true);
+
+    // Case 2: Project starts Jan 2026, member joins Dec 2026 -> only Dec 2026 (3000) counts, not Jan-Nov 5000
+    state.fundConfig.projectStartDate = '2026-01-01';
+    const lateJoinSummary = computeAnnualContributionGoalSummary({
+      user: { id: 'u-m2', joinedAt: '2026-12-15T00:00:00.000Z' },
+      contributions: [],
+      config: state.fundConfig,
+      selectedYear: 2026,
+      currentYear: 2026,
+      currentMonthIndex: 11,
+      nowBillingMonth: '2026-12',
+    });
+    expect(lateJoinSummary.defaultYearlyGoal).toBe(3000);
+    expect(lateJoinSummary.yearlyGoal).toBe(3000);
+    expect(lateJoinSummary.activeMonthsCount).toBe(1);
+    expect(lateJoinSummary.monthlyPaceTarget).toBe(3000);
+    expect(lateJoinSummary.currentMonthTarget).toBe(3000);
+    expect(lateJoinSummary.isCurrentMonthBeforeStart).toBe(false);
+    expect(lateJoinSummary.elapsedMonths).toBe(1);
+    expect(lateJoinSummary.expectedToDate).toBe(3000);
+    expect(lateJoinSummary.monthlyBuckets.slice(0, 11).every((b) => b.targetAmount === 0)).toBe(true);
+    expect(lateJoinSummary.monthlyBuckets[11].targetAmount).toBe(3000);
+
+    // Case 3: Full-year member since Jan 2026 with tiered schedule (11 * 5000 + 3000 = 58000)
+    const fullYearSummary = computeAnnualContributionGoalSummary({
+      user: { id: 'u-m2', joinedAt: '2026-01-01T00:00:00.000Z' },
+      contributions: [],
+      config: state.fundConfig,
+      selectedYear: 2026,
+      currentYear: 2026,
+      currentMonthIndex: 11,
+      nowBillingMonth: '2026-12',
+    });
+    expect(fullYearSummary.defaultYearlyGoal).toBe(58000);
+    expect(fullYearSummary.activeMonthsCount).toBe(12);
+    expect(fullYearSummary.currentMonthTarget).toBe(3000);
+    expect(fullYearSummary.elapsedMonths).toBe(12);
+    expect(fullYearSummary.expectedToDate).toBe(58000);
+  });
 });
+
 

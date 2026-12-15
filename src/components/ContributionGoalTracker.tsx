@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowRight,
+  Calendar,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -21,13 +22,8 @@ import {
   round2,
   shortHash,
 } from '../utils/format.ts';
-import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
-import {
-  computeEffectiveMemberStartMonth,
-  isContributionOnOrAfterProjectStart,
-  resolveProjectStartDate,
-  resolveProjectStartMonth,
-} from '../utils/projectDates.ts';
+import { computeAnnualContributionGoalSummary } from '../utils/contributionSchedule.ts';
+import { isContributionOnOrAfterProjectStart } from '../utils/projectDates.ts';
 import { StatusText } from './StatusText.tsx';
 
 interface ContributionGoalTrackerProps {
@@ -37,21 +33,6 @@ interface ContributionGoalTrackerProps {
   loading?: boolean;
   onSubmitContribution?: (billingMonth?: string) => void;
 }
-
-const MONTH_NAMES = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
 
 function getGoalStorageKey(userId: string, year: number): string {
   return `amanah_yearly_goal_${userId}_${year}`;
@@ -85,18 +66,6 @@ export function ContributionGoalTracker({
   const currentMonthIndex = currentDhakaMonth - 1; // 0-11
   const selectedYear = currentYear;
   const nowBillingMonth = `${currentYear}-${String(currentMonthIndex + 1).padStart(2, '0')}`;
-  const monthlyBaseTarget = Math.max(
-    1,
-    resolveMonthlyContributionTarget(config, nowBillingMonth)
-  );
-  const defaultYearlyGoal = useMemo(
-    () =>
-      Array.from({ length: 12 }, (_, idx) => {
-        const ym = `${selectedYear}-${String(idx + 1).padStart(2, '0')}`;
-        return Math.max(1, resolveMonthlyContributionTarget(config, ym));
-      }).reduce((sum, amt) => sum + amt, 0),
-    [config, selectedYear]
-  );
 
   const [customGoal, setCustomGoal] = useState<number | null>(null);
 
@@ -116,130 +85,39 @@ export function ContributionGoalTracker({
     setCustomGoal(null);
   }, [user.id, selectedYear]);
 
-  const yearlyGoal = customGoal ?? defaultYearlyGoal;
-  const monthlyPaceTarget = round2(yearlyGoal / 12);
-
-  const effectiveStartDate = resolveProjectStartDate(config);
-  const effectiveStartYm = resolveProjectStartMonth(config);
-  const memberEffectiveStartYm = computeEffectiveMemberStartMonth(
-    user.joinedAt,
-    effectiveStartYm,
-    nowBillingMonth
+  const trackerData = useMemo(
+    () =>
+      computeAnnualContributionGoalSummary({
+        user,
+        contributions,
+        config,
+        selectedYear,
+        currentYear,
+        currentMonthIndex,
+        nowBillingMonth,
+        customGoal,
+      }),
+    [
+      user,
+      contributions,
+      config,
+      selectedYear,
+      currentYear,
+      currentMonthIndex,
+      nowBillingMonth,
+      customGoal,
+    ]
   );
 
-  const trackerData = useMemo(() => {
-    const myYearContribs = contributions.filter((c) => {
-      if (c.userId !== user.id) return false;
-      if (!isContributionOnOrAfterProjectStart(c, effectiveStartDate)) return false;
-      const ym = c.billingMonth || c.submittedAt.slice(0, 7);
-      return ym.startsWith(`${selectedYear}-`);
-    });
-
-    const monthlyBuckets = Array.from({ length: 12 }, (_, idx) => {
-      const monthNum = String(idx + 1).padStart(2, '0');
-      const billingMonth = `${selectedYear}-${monthNum}`;
-      const targetAmount = customGoal
-        ? monthlyPaceTarget
-        : Math.max(1, resolveMonthlyContributionTarget(config, billingMonth));
-      return {
-        index: idx,
-        label: MONTH_NAMES[idx],
-        billingMonth,
-        targetAmount,
-        approvedAmount: 0,
-        pendingAmount: 0,
-      };
-    });
-
-    myYearContribs.forEach((c) => {
-      const ym = c.billingMonth || c.submittedAt.slice(0, 7);
-      const m = Number(ym.slice(5, 7));
-      if (!Number.isInteger(m) || m < 1 || m > 12) return;
-      const bucket = monthlyBuckets[m - 1];
-      if (c.status === 'approved') {
-        bucket.approvedAmount = round2(bucket.approvedAmount + c.amount);
-      } else if (c.status === 'pending') {
-        bucket.pendingAmount = round2(bucket.pendingAmount + c.amount);
-      }
-    });
-
-    const approvedTotal = round2(monthlyBuckets.reduce((sum, b) => sum + b.approvedAmount, 0));
-    const pendingTotal = round2(monthlyBuckets.reduce((sum, b) => sum + b.pendingAmount, 0));
-    const combinedTotal = round2(approvedTotal + pendingTotal);
-
-    const approvedPct =
-      approvedTotal >= yearlyGoal
-        ? 100
-        : Math.min(99, Math.round((approvedTotal / Math.max(1, yearlyGoal)) * 100));
-    const pendingPct =
-      pendingTotal <= 0
-        ? 0
-        : Math.min(100 - approvedPct, Math.round((pendingTotal / Math.max(1, yearlyGoal)) * 100));
-    const remainingToGoal = Math.max(0, round2(yearlyGoal - approvedTotal));
-    const surplusAmount = Math.max(0, round2(approvedTotal - yearlyGoal));
-
-    const monthsMetCount = monthlyBuckets.filter(
-      (b) => b.approvedAmount >= b.targetAmount
-    ).length;
-    const monthsWithPending = monthlyBuckets.filter(
-      (b) =>
-        b.approvedAmount < b.targetAmount &&
-        round2(b.approvedAmount + b.pendingAmount) >= b.targetAmount
-    ).length;
-
-    const startYear = Number(memberEffectiveStartYm.slice(0, 4)) || selectedYear;
-    const startMonth = Number(memberEffectiveStartYm.slice(5, 7)) || 1;
-    const firstActiveMonthInSelectedYear =
-      startYear < selectedYear ? 1 : startYear === selectedYear ? startMonth : 13;
-
-    const lastElapsedIdx =
-      selectedYear < startYear || selectedYear > currentYear
-        ? -1
-        : selectedYear < currentYear
-          ? 11
-          : currentMonthIndex;
-    const elapsedMonths =
-      lastElapsedIdx >= firstActiveMonthInSelectedYear - 1
-        ? lastElapsedIdx - (firstActiveMonthInSelectedYear - 1) + 1
-        : 0;
-    const expectedToDate =
-      elapsedMonths > 0
-        ? round2(
-            monthlyBuckets
-              .slice(firstActiveMonthInSelectedYear - 1, lastElapsedIdx + 1)
-              .reduce((sum, b) => sum + b.targetAmount, 0)
-          )
-        : 0;
-    const paceDelta = round2(approvedTotal - expectedToDate);
-
-    return {
-      monthlyBuckets,
-      approvedTotal,
-      pendingTotal,
-      combinedTotal,
-      approvedPct,
-      pendingPct,
-      remainingToGoal,
-      surplusAmount,
-      monthsMetCount,
-      monthsWithPending,
-      elapsedMonths,
-      expectedToDate,
-      paceDelta,
-    };
-  }, [
-    config,
-    contributions,
-    customGoal,
-    user.id,
-    selectedYear,
+  const {
     yearlyGoal,
     monthlyPaceTarget,
-    currentYear,
-    currentMonthIndex,
+    currentMonthTarget,
     effectiveStartDate,
     memberEffectiveStartYm,
-  ]);
+    isCurrentMonthBeforeStart,
+    activeMonthsCount,
+  } = trackerData;
 
   const currentMonthSummary = useMemo(() => {
     const entries = contributions
@@ -264,8 +142,18 @@ export function ContributionGoalTracker({
     );
     const latestEntry = entries[0] || null;
 
-    let state: 'paid' | 'pending' | 'rejected' | 'due' = 'due';
-    if (approvedAmount >= monthlyBaseTarget) {
+    let state: 'paid' | 'pending' | 'rejected' | 'due' | 'upcoming' = 'due';
+    if (isCurrentMonthBeforeStart) {
+      if (approvedAmount > 0) {
+        state = 'paid';
+      } else if (pendingAmount > 0) {
+        state = 'pending';
+      } else if (latestEntry?.status === 'rejected') {
+        state = 'rejected';
+      } else {
+        state = 'upcoming';
+      }
+    } else if (approvedAmount >= currentMonthTarget) {
       state = 'paid';
     } else if (pendingAmount > 0) {
       state = 'pending';
@@ -283,9 +171,16 @@ export function ContributionGoalTracker({
       pendingAmount,
       latestEntry,
       state,
-      remainingAmount: Math.max(0, round2(monthlyBaseTarget - approvedAmount - pendingAmount)),
+      remainingAmount: Math.max(0, round2(currentMonthTarget - approvedAmount - pendingAmount)),
     };
-  }, [contributions, user.id, nowBillingMonth, monthlyBaseTarget, effectiveStartDate]);
+  }, [
+    contributions,
+    user.id,
+    nowBillingMonth,
+    currentMonthTarget,
+    effectiveStartDate,
+    isCurrentMonthBeforeStart,
+  ]);
 
   const personalPaymentHistory = useMemo(() => {
     return contributions
@@ -326,7 +221,9 @@ export function ContributionGoalTracker({
               ? 'bg-amber-50/75 dark:bg-amber-950/30'
               : currentMonthSummary.state === 'rejected'
                 ? 'bg-red-50/75 dark:bg-red-950/30'
-                : 'bg-slate-50/85 dark:bg-slate-950/55'
+                : currentMonthSummary.state === 'upcoming'
+                  ? 'bg-teal-50/65 dark:bg-teal-950/25'
+                  : 'bg-slate-50/85 dark:bg-slate-950/55'
         }`}
       >
         <div className="flex items-start gap-3 min-w-0">
@@ -338,7 +235,9 @@ export function ContributionGoalTracker({
                   ? 'bg-amber-600/15 text-amber-700 dark:text-amber-400'
                   : currentMonthSummary.state === 'rejected'
                     ? 'bg-red-600/15 text-red-700 dark:text-red-400'
-                    : 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                    : currentMonthSummary.state === 'upcoming'
+                      ? 'bg-teal-600/15 text-teal-700 dark:text-teal-400'
+                      : 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
             }`}
           >
             {currentMonthSummary.state === 'paid' ? (
@@ -347,6 +246,8 @@ export function ContributionGoalTracker({
               <Clock className="w-4 h-4" aria-hidden="true" />
             ) : currentMonthSummary.state === 'rejected' ? (
               <AlertCircle className="w-4 h-4" aria-hidden="true" />
+            ) : currentMonthSummary.state === 'upcoming' ? (
+              <Calendar className="w-4 h-4" aria-hidden="true" />
             ) : (
               <CreditCard className="w-4 h-4" aria-hidden="true" />
             )}
@@ -366,6 +267,10 @@ export function ContributionGoalTracker({
                 <StatusText status="pending" />
               ) : currentMonthSummary.state === 'rejected' ? (
                 <StatusText status="rejected" />
+              ) : currentMonthSummary.state === 'upcoming' ? (
+                <span className="font-semibold text-teal-700 dark:text-teal-400">
+                  {t('upcomingCycleBadge')}
+                </span>
               ) : (
                 <span className="font-semibold text-amber-700 dark:text-amber-400">
                   {t('contributionDue')}
@@ -377,7 +282,7 @@ export function ContributionGoalTracker({
               {currentMonthSummary.state === 'paid' &&
                 t('verifiedStatusDesc', {
                   paid: formatMoney(currentMonthSummary.approvedAmount, ccy),
-                  target: formatMoney(monthlyBaseTarget, ccy),
+                  target: formatMoney(currentMonthTarget, ccy),
                 })}
               {currentMonthSummary.state === 'pending' &&
                 t('pendingStatusDesc', {
@@ -397,6 +302,11 @@ export function ContributionGoalTracker({
                   amount: formatMoney(currentMonthSummary.remainingAmount, ccy),
                   month: currentMonthSummary.monthLabel,
                 })}
+              {currentMonthSummary.state === 'upcoming' &&
+                t('upcomingStatusDesc', {
+                  month: currentMonthSummary.monthLabel,
+                  startMonth: formatBillingMonth(memberEffectiveStartYm),
+                })}
             </p>
           </div>
         </div>
@@ -405,20 +315,30 @@ export function ContributionGoalTracker({
           <div className="text-right font-mono tabular-nums">
             <div className="text-xs text-slate-500 dark:text-slate-400">{t('monthlyTargetLabel')}</div>
             <div className="text-sm font-bold text-slate-900 dark:text-white">
-              {formatMoney(monthlyBaseTarget, ccy)}
+              {formatMoney(currentMonthTarget, ccy)}
             </div>
           </div>
 
           {onSubmitContribution && currentMonthSummary.state !== 'paid' && (
             <button
               type="button"
-              onClick={() => onSubmitContribution(nowBillingMonth)}
+              onClick={() =>
+                onSubmitContribution(
+                  currentMonthSummary.state === 'upcoming'
+                    ? memberEffectiveStartYm
+                    : nowBillingMonth
+                )
+              }
               className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <span>
                 {currentMonthSummary.state === 'rejected'
                   ? t('resubmitMonth', { month: monthLabels[currentMonthIndex] })
-                  : t('payMonthNow', { month: monthLabels[currentMonthIndex] })}
+                  : currentMonthSummary.state === 'upcoming'
+                    ? t('prepayStartMonth', {
+                        month: formatBillingMonth(memberEffectiveStartYm),
+                      })
+                    : t('payMonthNow', { month: monthLabels[currentMonthIndex] })}
               </span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -437,7 +357,14 @@ export function ContributionGoalTracker({
             {formatMoney(trackerData.approvedTotal, ccy)}
           </div>
           <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-            {t('targetsMetCount', { count: trackerData.monthsMetCount })}
+            {activeMonthsCount > 0
+              ? t('targetsMetCount', {
+                  count: trackerData.monthsMetCount,
+                  total: activeMonthsCount,
+                })
+              : t('noActiveMonthsYear', {
+                  startMonth: formatBillingMonth(memberEffectiveStartYm),
+                })}
           </div>
         </div>
 
@@ -492,7 +419,10 @@ export function ContributionGoalTracker({
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-medium text-slate-700 dark:text-slate-300">
-            {t('annualProgressBar', { count: trackerData.monthsMetCount })}
+            {t('annualProgressBar', {
+              count: trackerData.monthsMetCount,
+              total: activeMonthsCount,
+            })}
           </span>
           <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
             {formatMoney(trackerData.approvedTotal, ccy)}{' '}
@@ -568,7 +498,11 @@ export function ContributionGoalTracker({
             </span>
           </div>
 
-          <span className="font-mono tabular-nums">{t('twelveSegments')}</span>
+          <span className="font-mono tabular-nums">
+            {activeMonthsCount === 12
+              ? t('twelveSegments')
+              : t('activeMonthsSegments', { count: activeMonthsCount, year: selectedYear })}
+          </span>
         </div>
       </div>
 
@@ -576,9 +510,13 @@ export function ContributionGoalTracker({
       <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-            {t('monthlyBreakdown', { amount: formatMoney(monthlyPaceTarget, ccy) })}
+            {activeMonthsCount > 0
+              ? t('monthlyBreakdown', { amount: formatMoney(monthlyPaceTarget, ccy) })
+              : t('monthlyBreakdownUpcoming', {
+                  startMonth: formatBillingMonth(memberEffectiveStartYm),
+                })}
           </h4>
-          {onSubmitContribution && (
+          {onSubmitContribution && activeMonthsCount > 0 && (
             <span className="text-xs text-slate-500 dark:text-slate-400">
               {t('selectOpenMonthHint')}
             </span>
@@ -588,21 +526,29 @@ export function ContributionGoalTracker({
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-x-4 gap-y-3.5">
           {trackerData.monthlyBuckets.map((month) => {
             const approvedMonthPct =
-              month.approvedAmount >= month.targetAmount
-                ? 100
-                : Math.min(99, Math.round((month.approvedAmount / Math.max(1, month.targetAmount)) * 100));
+              month.targetAmount <= 0
+                ? month.approvedAmount > 0
+                  ? 100
+                  : 0
+                : month.approvedAmount >= month.targetAmount
+                  ? 100
+                  : Math.min(99, Math.round((month.approvedAmount / month.targetAmount) * 100));
             const pendingMonthPct =
-              month.pendingAmount <= 0
+              month.targetAmount <= 0 || month.pendingAmount <= 0
                 ? 0
                 : Math.min(
                     100 - approvedMonthPct,
-                    Math.round((month.pendingAmount / Math.max(1, month.targetAmount)) * 100)
+                    Math.round((month.pendingAmount / month.targetAmount) * 100)
                   );
-            const isVerifiedComplete = month.approvedAmount >= month.targetAmount;
+            const isVerifiedComplete =
+              month.targetAmount > 0
+                ? month.approvedAmount >= month.targetAmount
+                : month.approvedAmount > 0;
             const hasPending = month.pendingAmount > 0;
-            const isBeforeProjectStart = month.billingMonth < memberEffectiveStartYm;
+            const isPreStartOrPreJoin = !month.isActiveMonth;
+            const isBeforeProjectStart = month.isBeforeProjectStart;
             const isPastOrCurrent =
-              !isBeforeProjectStart &&
+              month.isActiveMonth &&
               (selectedYear < currentYear ||
                 (selectedYear === currentYear && month.index <= currentMonthIndex));
             const isCurrentMonth =
@@ -612,9 +558,11 @@ export function ContributionGoalTracker({
               ? t('statusMet')
               : hasPending
                 ? t('statusPending')
-                : isPastOrCurrent
-                  ? t('statusDue')
-                  : t('statusUpcoming');
+                : isPreStartOrPreJoin
+                  ? t('statusNotStarted')
+                  : isPastOrCurrent
+                    ? t('statusDue')
+                    : t('statusUpcoming');
 
             const content = (
               <>
@@ -623,7 +571,9 @@ export function ContributionGoalTracker({
                     className={`font-medium ${
                       isCurrentMonth
                         ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                        : 'text-slate-800 dark:text-slate-200'
+                        : isPreStartOrPreJoin
+                          ? 'text-slate-400 dark:text-slate-500'
+                          : 'text-slate-800 dark:text-slate-200'
                     }`}
                   >
                     {monthLabels[month.index] || month.label}
@@ -634,9 +584,11 @@ export function ContributionGoalTracker({
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : hasPending
                           ? 'text-amber-700 dark:text-amber-400'
-                          : isPastOrCurrent
-                            ? 'text-slate-600 dark:text-slate-300'
-                            : 'text-slate-400 dark:text-slate-500'
+                          : isPreStartOrPreJoin
+                            ? 'text-slate-400 dark:text-slate-500'
+                            : isPastOrCurrent
+                              ? 'text-slate-600 dark:text-slate-300'
+                              : 'text-slate-400 dark:text-slate-500'
                     }`}
                   >
                     {isVerifiedComplete && (
@@ -666,7 +618,13 @@ export function ContributionGoalTracker({
                 </div>
 
                 <div className="flex items-center justify-between text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  <span className="text-slate-800 dark:text-slate-200 font-medium">
+                  <span
+                    className={`font-medium ${
+                      isPreStartOrPreJoin && month.approvedAmount + month.pendingAmount === 0
+                        ? 'text-slate-400 dark:text-slate-500'
+                        : 'text-slate-800 dark:text-slate-200'
+                    }`}
+                  >
                     {formatMoney(round2(month.approvedAmount + month.pendingAmount), ccy)}
                   </span>
                   <span>{approvedMonthPct}%</span>
@@ -674,7 +632,7 @@ export function ContributionGoalTracker({
               </>
             );
 
-            if (onSubmitContribution) {
+            if (onSubmitContribution && !isBeforeProjectStart) {
               return (
                 <button
                   key={month.billingMonth}
@@ -697,7 +655,7 @@ export function ContributionGoalTracker({
                 className={`py-2.5 px-3 rounded-xl space-y-1.5 ${
                   isCurrentMonth
                     ? 'bg-emerald-50/85 dark:bg-emerald-950/40 ring-1 ring-inset ring-emerald-500/35'
-                    : 'bg-slate-50/80 dark:bg-slate-950/50'
+                    : 'bg-slate-50/60 dark:bg-slate-950/35'
                 }`}
               >
                 {content}

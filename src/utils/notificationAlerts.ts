@@ -8,7 +8,8 @@ import type {
   PublicUser,
 } from '../types/coop.ts';
 import { resolveMonthlyContributionTarget } from './contributionSchedule.ts';
-import { formatBillingMonth, formatDateTime, formatMoney } from './format.ts';
+import { formatBillingMonth, formatDateTime, formatMoney, getDhakaCurrentYearMonth } from './format.ts';
+import { computeEffectiveMemberStartMonth, resolveProjectStartMonth } from './projectDates.ts';
 
 export type AlertTone = 'emerald' | 'amber' | 'rose' | 'red' | 'sky' | 'slate';
 
@@ -94,7 +95,7 @@ export function buildBellAlerts({
   tNotif,
   now = new Date(),
 }: {
-  user: Pick<PublicUser, 'id' | 'role'>;
+  user: Pick<PublicUser, 'id' | 'role'> & { joinedAt?: string };
   userUnread: EmailNotification[];
   overview: DashboardOverview | null;
   contributions: Contribution[];
@@ -105,7 +106,7 @@ export function buildBellAlerts({
   const list: BellAlertItem[] = [];
   const ccy = overview?.config.currency || 'BDT';
   const isStaff = user.role === 'admin' || user.role === 'manager';
-  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const currentMonth = getDhakaCurrentYearMonth(now).monthKey;
   const currentMonthLabel = formatBillingMonth(currentMonth);
   const coveredLoanIds = new Set<string>();
   let hasReminderNotif = false;
@@ -471,6 +472,13 @@ export function buildBellAlerts({
 
   // Admins do not contribute, so skip personal contribution due reminders for Admins
   if (user.role !== 'admin') {
+    const effectiveStartYm = resolveProjectStartMonth(overview?.config);
+    const memberEffectiveStartYm = computeEffectiveMemberStartMonth(
+      user.joinedAt,
+      effectiveStartYm,
+      currentMonth
+    );
+    const isCurrentMonthActive = currentMonth >= memberEffectiveStartYm;
     const myCurrentMonthContribs = contributions.filter(
       (c) => c.userId === user.id && c.billingMonth === currentMonth
     );
@@ -481,7 +489,7 @@ export function buildBellAlerts({
       (c) => c.userId === user.id && c.status === 'pending'
     );
 
-    if (!hasReminderNotif && !hasApprovedOrPendingCurrentMonth) {
+    if (isCurrentMonthActive && !hasReminderNotif && !hasApprovedOrPendingCurrentMonth) {
       const targetAmount = resolveMonthlyContributionTarget(overview?.config, currentMonth);
       list.push({
         id: `due-contrib-${currentMonth}`,
