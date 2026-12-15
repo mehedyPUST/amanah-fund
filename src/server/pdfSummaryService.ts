@@ -6,6 +6,7 @@ import {
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
+import { round2 } from '../utils/format.ts';
 import { isAdminOnlyUser, userHasRole } from '../utils/roles.ts';
 import { buildDashboardOverview } from './coopService.ts';
 import type { VaultState } from './db.ts';
@@ -83,7 +84,7 @@ export function buildMonthlyFundSummaryData(
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const overview = buildDashboardOverview(state, syntheticViewer);
   const contributingMembers = state.users.filter(
-    (u) => u.status === 'active' && u.role !== 'admin'
+    (u) => u.status === 'active' && !isAdminOnlyUser(u)
   );
   const monthContribs = state.contributions.filter(
     (c) =>
@@ -92,12 +93,22 @@ export function buildMonthlyFundSummaryData(
   );
   const approvedForMonth = monthContribs.filter((c) => c.status === 'approved');
 
-  const clearedSet = new Set(approvedForMonth.map((c) => c.userId));
-  const collected = approvedForMonth.reduce((sum, c) => sum + c.amount, 0);
-  const target =
+  const perMemberTarget =
     targetMonth >= projectStartDate.slice(0, 7)
-      ? contributingMembers.length * resolveMonthlyContributionTarget(state.fundConfig, targetMonth)
+      ? round2(resolveMonthlyContributionTarget(state.fundConfig, targetMonth))
       : 0;
+  const approvedByMember = new Map<string, number>();
+  approvedForMonth.forEach((c) => {
+    approvedByMember.set(c.userId, round2((approvedByMember.get(c.userId) || 0) + c.amount));
+  });
+  const clearedMembersCount =
+    targetMonth >= projectStartDate.slice(0, 7) && perMemberTarget > 0
+      ? state.users.filter(
+          (u) => u.status === 'active' && (approvedByMember.get(u.id) || 0) >= perMemberTarget
+        ).length
+      : contributingMembers.length;
+  const collected = round2(approvedForMonth.reduce((sum, c) => sum + c.amount, 0));
+  const target = round2(contributingMembers.length * perMemberTarget);
 
   const activeLoans = (overview.treasury.activeBorrowers || []).map((item) => ({
     id: item.loanId,
@@ -123,8 +134,8 @@ export function buildMonthlyFundSummaryData(
     activeQardHasanTotal: overview.treasury.activeLoansOutstanding,
     monthContributionsTarget: target,
     monthContributionsCollected: collected,
-    monthDueRemaining: Math.max(0, target - collected),
-    clearedMembersCount: clearedSet.size,
+    monthDueRemaining: Math.max(0, round2(target - collected)),
+    clearedMembersCount,
     contributingMembersCount: contributingMembers.length,
     activeMembersCount: state.users.filter((u) => u.status === 'active').length,
     activeLoans,

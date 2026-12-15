@@ -18,10 +18,12 @@ import {
   formatDateTime,
   formatMoney,
   getDhakaCurrentYearMonth,
+  round2,
   shortHash,
 } from '../utils/format.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import {
+  computeEffectiveMemberStartMonth,
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
   resolveProjectStartMonth,
@@ -115,10 +117,15 @@ export function ContributionGoalTracker({
   }, [user.id, selectedYear]);
 
   const yearlyGoal = customGoal ?? defaultYearlyGoal;
-  const monthlyPaceTarget = yearlyGoal / 12;
+  const monthlyPaceTarget = round2(yearlyGoal / 12);
 
   const effectiveStartDate = resolveProjectStartDate(config);
   const effectiveStartYm = resolveProjectStartMonth(config);
+  const memberEffectiveStartYm = computeEffectiveMemberStartMonth(
+    user.joinedAt,
+    effectiveStartYm,
+    nowBillingMonth
+  );
 
   const trackerData = useMemo(() => {
     const myYearContribs = contributions.filter((c) => {
@@ -150,15 +157,15 @@ export function ContributionGoalTracker({
       if (!Number.isInteger(m) || m < 1 || m > 12) return;
       const bucket = monthlyBuckets[m - 1];
       if (c.status === 'approved') {
-        bucket.approvedAmount += c.amount;
+        bucket.approvedAmount = round2(bucket.approvedAmount + c.amount);
       } else if (c.status === 'pending') {
-        bucket.pendingAmount += c.amount;
+        bucket.pendingAmount = round2(bucket.pendingAmount + c.amount);
       }
     });
 
-    const approvedTotal = monthlyBuckets.reduce((sum, b) => sum + b.approvedAmount, 0);
-    const pendingTotal = monthlyBuckets.reduce((sum, b) => sum + b.pendingAmount, 0);
-    const combinedTotal = approvedTotal + pendingTotal;
+    const approvedTotal = round2(monthlyBuckets.reduce((sum, b) => sum + b.approvedAmount, 0));
+    const pendingTotal = round2(monthlyBuckets.reduce((sum, b) => sum + b.pendingAmount, 0));
+    const combinedTotal = round2(approvedTotal + pendingTotal);
 
     const approvedPct =
       approvedTotal >= yearlyGoal
@@ -168,8 +175,8 @@ export function ContributionGoalTracker({
       pendingTotal <= 0
         ? 0
         : Math.min(100 - approvedPct, Math.round((pendingTotal / Math.max(1, yearlyGoal)) * 100));
-    const remainingToGoal = Math.max(0, yearlyGoal - approvedTotal);
-    const surplusAmount = Math.max(0, approvedTotal - yearlyGoal);
+    const remainingToGoal = Math.max(0, round2(yearlyGoal - approvedTotal));
+    const surplusAmount = Math.max(0, round2(approvedTotal - yearlyGoal));
 
     const monthsMetCount = monthlyBuckets.filter(
       (b) => b.approvedAmount >= b.targetAmount
@@ -178,8 +185,8 @@ export function ContributionGoalTracker({
       (b) => b.approvedAmount < b.targetAmount && b.approvedAmount + b.pendingAmount >= b.targetAmount
     ).length;
 
-    const startYear = Number(effectiveStartYm.slice(0, 4)) || selectedYear;
-    const startMonth = Number(effectiveStartYm.slice(5, 7)) || 1;
+    const startYear = Number(memberEffectiveStartYm.slice(0, 4)) || selectedYear;
+    const startMonth = Number(memberEffectiveStartYm.slice(5, 7)) || 1;
     const firstActiveMonthInSelectedYear =
       startYear < selectedYear ? 1 : startYear === selectedYear ? startMonth : 13;
 
@@ -195,11 +202,13 @@ export function ContributionGoalTracker({
         : 0;
     const expectedToDate =
       elapsedMonths > 0
-        ? monthlyBuckets
-            .slice(firstActiveMonthInSelectedYear - 1, lastElapsedIdx + 1)
-            .reduce((sum, b) => sum + b.targetAmount, 0)
+        ? round2(
+            monthlyBuckets
+              .slice(firstActiveMonthInSelectedYear - 1, lastElapsedIdx + 1)
+              .reduce((sum, b) => sum + b.targetAmount, 0)
+          )
         : 0;
-    const paceDelta = approvedTotal - expectedToDate;
+    const paceDelta = round2(approvedTotal - expectedToDate);
 
     return {
       monthlyBuckets,
@@ -227,7 +236,7 @@ export function ContributionGoalTracker({
     currentYear,
     currentMonthIndex,
     effectiveStartDate,
-    effectiveStartYm,
+    memberEffectiveStartYm,
   ]);
 
   const currentMonthSummary = useMemo(() => {
@@ -236,12 +245,16 @@ export function ContributionGoalTracker({
       .slice()
       .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 
-    const approvedAmount = entries
-      .filter((c) => c.status === 'approved')
-      .reduce((sum, c) => sum + c.amount, 0);
-    const pendingAmount = entries
-      .filter((c) => c.status === 'pending')
-      .reduce((sum, c) => sum + c.amount, 0);
+    const approvedAmount = round2(
+      entries
+        .filter((c) => c.status === 'approved')
+        .reduce((sum, c) => sum + c.amount, 0)
+    );
+    const pendingAmount = round2(
+      entries
+        .filter((c) => c.status === 'pending')
+        .reduce((sum, c) => sum + c.amount, 0)
+    );
     const latestEntry = entries[0] || null;
 
     let state: 'paid' | 'pending' | 'rejected' | 'due' = 'due';
@@ -263,7 +276,7 @@ export function ContributionGoalTracker({
       pendingAmount,
       latestEntry,
       state,
-      remainingAmount: Math.max(0, monthlyBaseTarget - approvedAmount - pendingAmount),
+      remainingAmount: Math.max(0, round2(monthlyBaseTarget - approvedAmount - pendingAmount)),
     };
   }, [contributions, user.id, nowBillingMonth, monthlyBaseTarget]);
 
@@ -580,7 +593,7 @@ export function ContributionGoalTracker({
                   );
             const isVerifiedComplete = month.approvedAmount >= month.targetAmount;
             const hasPending = month.pendingAmount > 0;
-            const isBeforeProjectStart = month.billingMonth < effectiveStartYm;
+            const isBeforeProjectStart = month.billingMonth < memberEffectiveStartYm;
             const isPastOrCurrent =
               !isBeforeProjectStart &&
               (selectedYear < currentYear ||

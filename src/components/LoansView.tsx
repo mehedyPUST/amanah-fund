@@ -526,7 +526,9 @@ export function LoansView({
       setDisbTrxId('');
       setDisbNotes('');
       await onRefresh();
-      const firstDue = res.loan.installments[0]?.dueDate || computeInstallmentDueDate(new Date(), 1);
+      const firstDue =
+        res.loan.installments[0]?.dueDate ||
+        computeInstallmentDueDate(new Date(), 1, config?.monthlyDueDay ?? 10);
       toast.success(
         t('disbursedSuccessTitle', { id: res.loan.applicationId || res.loan.id }),
         t('disbursedSuccessDesc', { date: formatShortDate(firstDue) })
@@ -1009,7 +1011,9 @@ export function LoansView({
                             Math.max(0, availableLiquidity - loan.amount),
                             ccy
                           ),
-                          firstDate: formatShortDate(computeInstallmentDueDate(new Date(), 1)),
+                          firstDate: formatShortDate(
+                            computeInstallmentDueDate(new Date(), 1, config?.monthlyDueDay ?? 10)
+                          ),
                         })}
                       </div>
                     </form>
@@ -1667,7 +1671,10 @@ export function LoansView({
                     );
                     const cast = activeSelectedLoan.totalVotesCast ?? activeSelectedLoan.votes.length;
                     const pct = revealed || isAdmin
-                      ? Math.min(100, Math.round((upvotes / activeSelectedLoan.requiredApprovals) * 100))
+                      ? Math.min(
+                          100,
+                          Math.round((upvotes / Math.max(1, activeSelectedLoan.requiredApprovals)) * 100)
+                        )
                       : Math.min(95, Math.round((cast / Math.max(1, activeSelectedLoan.totalEligibleVoters)) * 100));
 
                     return (

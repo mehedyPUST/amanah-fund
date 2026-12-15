@@ -21,7 +21,11 @@ import { useTranslations } from 'next-intl';
 import { useCoopSession } from './AppProviders.tsx';
 import type { Contribution, DashboardOverview, FundConfig } from '../types/coop.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
-import { formatBillingMonth, formatMoney } from '../utils/format.ts';
+import { formatBillingMonth, formatMoney, round2 } from '../utils/format.ts';
+import {
+  isContributionOnOrAfterProjectStart,
+  resolveProjectStartDate,
+} from '../utils/projectDates.ts';
 
 interface ManagerCollectionGoalChartProps {
   contributions: Contribution[];
@@ -144,24 +148,32 @@ export function ManagerCollectionGoalChart({
     fill: darkMode ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.05)',
   };
 
-  const contributingMemberCount = Math.max(1, treasury?.contributingMembersCount || 1);
+  const contributingMemberCount = treasury
+    ? Math.max(0, treasury.contributingMembersCount)
+    : 1;
   const monthlyTarget = useMemo(() => {
-    if (treasury?.thisMonthContributionTarget && treasury.thisMonthContributionTarget > 0) {
-      return treasury.thisMonthContributionTarget;
+    if (treasury && treasury.thisMonthContributionTarget >= 0) {
+      return round2(treasury.thisMonthContributionTarget);
     }
     const perMember = resolveMonthlyContributionTarget(config, treasury?.thisMonthKey);
-    return perMember * contributingMemberCount;
+    return round2(perMember * contributingMemberCount);
   }, [treasury, config, contributingMemberCount]);
 
   const series = useMemo<MonthlyGoalPoint[]>(() => {
+    const effectiveStartDate = resolveProjectStartDate(config);
+    const effectiveStartYm = effectiveStartDate.slice(0, 7);
     const bucketMap = new Map<string, { approved: number; pending: number }>();
 
-    const seedMonths = getRecentMonthKeys(6, treasury?.thisMonthKey);
+    const seedMonths = getRecentMonthKeys(6, treasury?.thisMonthKey).filter(
+      (ym) => ym >= effectiveStartYm
+    );
     seedMonths.forEach((ym) => {
       bucketMap.set(ym, { approved: 0, pending: 0 });
     });
 
     contributions.forEach((c) => {
+      if (c.status !== 'approved' && c.status !== 'pending') return;
+      if (!isContributionOnOrAfterProjectStart(c, effectiveStartDate)) return;
       const ym = c.billingMonth || c.submittedAt.slice(0, 7);
       if (!/^\d{4}-\d{2}$/.test(ym)) return;
       if (!bucketMap.has(ym)) {
@@ -169,9 +181,9 @@ export function ManagerCollectionGoalChart({
       }
       const b = bucketMap.get(ym)!;
       if (c.status === 'approved') {
-        b.approved += c.amount;
-      } else if (c.status === 'pending') {
-        b.pending += c.amount;
+        b.approved = round2(b.approved + c.amount);
+      } else {
+        b.pending = round2(b.pending + c.amount);
       }
     });
 
@@ -181,18 +193,19 @@ export function ManagerCollectionGoalChart({
 
     return sortedMonths.map((month) => {
       const b = bucketMap.get(month)!;
-      const monthTargetGoal =
-        resolveMonthlyContributionTarget(config, month) * contributingMemberCount;
-      runningCollected += b.approved;
-      runningTarget += monthTargetGoal;
+      const monthTargetGoal = round2(
+        resolveMonthlyContributionTarget(config, month) * contributingMemberCount
+      );
+      runningCollected = round2(runningCollected + b.approved);
+      runningTarget = round2(runningTarget + monthTargetGoal);
       const attainmentPct =
         monthTargetGoal > 0 ? Math.round((b.approved / monthTargetGoal) * 100) : 0;
 
       return {
         month,
         monthLabel: formatBillingMonth(month),
-        approvedCollected: b.approved,
-        pendingReview: b.pending,
+        approvedCollected: round2(b.approved),
+        pendingReview: round2(b.pending),
         targetGoal: monthTargetGoal,
         cumulativeCollected: runningCollected,
         cumulativeTarget: runningTarget,
@@ -208,16 +221,17 @@ export function ManagerCollectionGoalChart({
   }, [series, range]);
 
   const summary = useMemo(() => {
-    const windowCollected = visibleSeries.reduce((s, p) => s + p.approvedCollected, 0);
-    const windowPending = visibleSeries.reduce((s, p) => s + p.pendingReview, 0);
-    const windowTarget = visibleSeries.reduce((s, p) => s + p.targetGoal, 0);
+    const windowCollected = round2(visibleSeries.reduce((s, p) => s + p.approvedCollected, 0));
+    const windowPending = round2(visibleSeries.reduce((s, p) => s + p.pendingReview, 0));
+    const windowTarget = round2(visibleSeries.reduce((s, p) => s + p.targetGoal, 0));
     const windowAttainmentPct =
       windowTarget > 0 ? Math.round((windowCollected / windowTarget) * 100) : 0;
 
-    const currentMonthCollected =
+    const currentMonthCollected = round2(
       treasury?.thisMonthContributionCollected ??
-      visibleSeries[visibleSeries.length - 1]?.approvedCollected ??
-      0;
+        visibleSeries[visibleSeries.length - 1]?.approvedCollected ??
+        0
+    );
     const currentMonthPct =
       monthlyTarget > 0 ? Math.round((currentMonthCollected / monthlyTarget) * 100) : 0;
 

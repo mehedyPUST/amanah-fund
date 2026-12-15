@@ -1675,9 +1675,11 @@ export function VotingView({
                   const noVotes =
                     proj.noCount ?? proj.votes.filter((v) => v.decision === 'no').length;
                   const totalCast = proj.totalVotesCast ?? proj.votes.length;
-                  const totalEligible = proj.totalEligibleVoters || 1;
-                  const reqApprovals =
-                    proj.requiredApprovals || Math.ceil((totalEligible * 2) / 3);
+                  const totalEligible = Math.max(1, proj.totalEligibleVoters || 1);
+                  const reqApprovals = Math.max(
+                    1,
+                    proj.requiredApprovals || Math.ceil((totalEligible * 2) / 3)
+                  );
                   const progressPct = Math.min(100, Math.round((yesVotes / reqApprovals) * 100));
                   const yesPct = Math.round((yesVotes / totalEligible) * 100);
                   const myVote = proj.votes.find((v) => v.isSelf || v.voterId === user.id);

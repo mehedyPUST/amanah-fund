@@ -48,6 +48,7 @@ import { computeSha256Hash, decryptSensitiveObject, encryptSensitiveObject } fro
 import { isNotificationForUser } from '../utils/notificationAlerts.ts';
 import { isAdminOnlyUser, normalizeUserRoles, userHasRole } from '../utils/roles.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
+import { round2 } from '../utils/format.ts';
 import {
   computeEffectiveMemberStartMonth,
   isContributionOnOrAfterProjectStart,
@@ -248,14 +249,16 @@ export function evaluateLoanEligibility(
   const maturity = new Date(`${state.fundConfig.maturityDate}T23:59:59.999Z`);
   const beforeMaturityDate = now <= maturity;
 
-  const memberTotalSavings = state.contributions
-    .filter(
-      (c) =>
-        c.userId === userId &&
-        c.status === 'approved' &&
-        isContributionOnOrAfterProjectStart(c, projectStartDate)
-    )
-    .reduce((sum, c) => sum + c.amount, 0);
+  const memberTotalSavings = round2(
+    state.contributions
+      .filter(
+        (c) =>
+          c.userId === userId &&
+          c.status === 'approved' &&
+          isContributionOnOrAfterProjectStart(c, projectStartDate)
+      )
+      .reduce((sum, c) => sum + c.amount, 0)
+  );
 
   const savingsCapPct =
     typeof state.fundConfig.loanSavingsCapPct === 'number' && state.fundConfig.loanSavingsCapPct > 0
@@ -269,10 +272,13 @@ export function evaluateLoanEligibility(
   const monthsRemainingUntilMaturity =
     (maturity.getUTCFullYear() - now.getUTCFullYear()) * 12 +
     (maturity.getUTCMonth() - now.getUTCMonth());
+  const effectiveMonthsRemaining = beforeMaturityDate
+    ? Math.max(1, monthsRemainingUntilMaturity)
+    : 0;
   const effectiveMaxInstallmentMonths =
-    monthsRemainingUntilMaturity > 0 &&
-    monthsRemainingUntilMaturity < state.fundConfig.maxInstallmentMonths
-      ? monthsRemainingUntilMaturity
+    beforeMaturityDate &&
+    effectiveMonthsRemaining < state.fundConfig.maxInstallmentMonths
+      ? effectiveMonthsRemaining
       : state.fundConfig.maxInstallmentMonths;
 
   const blockingReasons: string[] = [];
@@ -390,8 +396,12 @@ export function buildDashboardOverview(
     (c) => c.status === 'pending' && isContributionOnOrAfterProjectStart(c, projectStartDate)
   );
 
-  const totalContributionsPool = approvedContributions.reduce((sum, c) => sum + c.amount, 0);
-  const pendingContributionsAmount = pendingContributions.reduce((sum, c) => sum + c.amount, 0);
+  const totalContributionsPool = round2(
+    approvedContributions.reduce((sum, c) => sum + c.amount, 0)
+  );
+  const pendingContributionsAmount = round2(
+    pendingContributions.reduce((sum, c) => sum + c.amount, 0)
+  );
 
   const projectLoans = state.loans.filter((l) =>
     isLoanOnOrAfterProjectStart(l, projectStartDate)
@@ -399,15 +409,17 @@ export function buildDashboardOverview(
 
   // Only confirmed / disbursed loans ('active' or 'repaid') deduct from central fund balance
   const disbursedLoans = projectLoans.filter((l) => l.status === 'active' || l.status === 'repaid');
-  const approvedLoansDeducted = disbursedLoans.reduce((sum, l) => sum + l.amount, 0);
+  const approvedLoansDeducted = round2(disbursedLoans.reduce((sum, l) => sum + l.amount, 0));
   const totalLoansDisbursed = approvedLoansDeducted;
-  const totalRepaid = disbursedLoans.reduce((sum, l) => sum + l.totalRepaid, 0);
+  const totalRepaid = round2(disbursedLoans.reduce((sum, l) => sum + l.totalRepaid, 0));
   const activeLoansList = projectLoans.filter((l) => l.status === 'active');
-  const activeLoansOutstanding = activeLoansList.reduce((sum, l) => sum + l.remainingBalance, 0);
+  const activeLoansOutstanding = round2(
+    activeLoansList.reduce((sum, l) => sum + l.remainingBalance, 0)
+  );
 
   // Central balance: + Approved Contributions - Disbursed Loans + Verified Loan Repayments
-  const centralBalance = totalContributionsPool - approvedLoansDeducted + totalRepaid;
-  const availableLiquidity = Math.max(0, centralBalance);
+  const centralBalance = round2(totalContributionsPool - approvedLoansDeducted + totalRepaid);
+  const availableLiquidity = round2(Math.max(0, centralBalance));
   const amanahHeight = totalContributionsPool;
   const quardHasanTotalCurrent = activeLoansOutstanding;
 
@@ -464,14 +476,18 @@ export function buildDashboardOverview(
         c.billingMonth === currentMonthKey &&
         isContributionOnOrAfterProjectStart(c, projectStartDate)
     );
-    const approvedAmt = memberMonthContribs
-      .filter((c) => c.status === 'approved')
-      .reduce((s, c) => s + c.amount, 0);
-    const pendingAmt = memberMonthContribs
-      .filter((c) => c.status === 'pending')
-      .reduce((s, c) => s + c.amount, 0);
-    const targetForMonth = isProjectMonthActive ? monthlyTarget : 0;
-    const cleared = isProjectMonthActive ? approvedAmt >= monthlyTarget : true;
+    const approvedAmt = round2(
+      memberMonthContribs
+        .filter((c) => c.status === 'approved')
+        .reduce((s, c) => s + c.amount, 0)
+    );
+    const pendingAmt = round2(
+      memberMonthContribs
+        .filter((c) => c.status === 'pending')
+        .reduce((s, c) => s + c.amount, 0)
+    );
+    const targetForMonth = isProjectMonthActive ? round2(monthlyTarget) : 0;
+    const cleared = isProjectMonthActive ? approvedAmt >= targetForMonth : true;
     return {
       userId: m.id,
       memberName: m.name,
@@ -487,11 +503,13 @@ export function buildDashboardOverview(
   const thisMonthClearanceTotalMembers = contributingActiveMembers.length;
   const thisMonthClearanceClearedMembers = thisMonthMemberClearance.filter((e) => e.cleared).length;
   const thisMonthContributionTarget = isProjectMonthActive
-    ? thisMonthClearanceTotalMembers * monthlyTarget
+    ? round2(thisMonthClearanceTotalMembers * monthlyTarget)
     : 0;
-  const thisMonthContributionCollected = approvedContributions
-    .filter((c) => c.billingMonth === currentMonthKey)
-    .reduce((s, c) => s + c.amount, 0);
+  const thisMonthContributionCollected = round2(
+    approvedContributions
+      .filter((c) => c.billingMonth === currentMonthKey)
+      .reduce((s, c) => s + c.amount, 0)
+  );
 
   let cumulativeExpectedTarget = 0;
   let cumulativeUnpaidDue = 0;
@@ -505,19 +523,23 @@ export function buildDashboardOverview(
       effectiveStartYm <= currentMonthKey
         ? listBillingMonthsBetween(effectiveStartYm, currentMonthKey)
         : [];
-    const expected = months.reduce(
-      (sum, ym) => sum + resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate),
-      0
+    const expected = round2(
+      months.reduce(
+        (sum, ym) => sum + resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate),
+        0
+      )
     );
-    cumulativeExpectedTarget += expected;
-    const paidForWindow = approvedContributions
-      .filter((c) => c.userId === m.id && months.includes(c.billingMonth))
-      .reduce((s, c) => s + c.amount, 0);
-    cumulativeUnpaidDue += Math.max(0, expected - paidForWindow);
+    cumulativeExpectedTarget = round2(cumulativeExpectedTarget + expected);
+    const paidForWindow = round2(
+      approvedContributions
+        .filter((c) => c.userId === m.id && months.includes(c.billingMonth))
+        .reduce((s, c) => s + c.amount, 0)
+    );
+    cumulativeUnpaidDue = round2(cumulativeUnpaidDue + Math.max(0, round2(expected - paidForWindow)));
   });
 
-  const thisMonthDueTarget = Math.max(thisMonthContributionTarget, cumulativeExpectedTarget);
-  const thisMonthDueRemaining = cumulativeUnpaidDue;
+  const thisMonthDueTarget = round2(Math.max(thisMonthContributionTarget, cumulativeExpectedTarget));
+  const thisMonthDueRemaining = round2(cumulativeUnpaidDue);
 
   let thisMonthHasanInstallmentNeed = 0;
   let thisMonthHasanInstallmentCollected = 0;
@@ -530,15 +552,26 @@ export function buildDashboardOverview(
     .forEach((l) => {
       l.installments.forEach((inst) => {
         const dueInCurrentMonth = inst.dueDate.slice(0, 7) === currentMonthKey;
-        const paidInCurrentMonth = Boolean(inst.paidAt && inst.paidAt.slice(0, 7) === currentMonthKey);
-        if (dueInCurrentMonth || inst.status === 'overdue') {
-          thisMonthHasanInstallmentNeed += inst.amount;
+        const paidInCurrentMonth = Boolean(
+          inst.status === 'paid' && inst.paidAt && inst.paidAt.slice(0, 7) === currentMonthKey
+        );
+        const isCurrentMonthObligation =
+          dueInCurrentMonth || inst.status === 'overdue' || paidInCurrentMonth;
+
+        if (isCurrentMonthObligation) {
+          const targetAmt =
+            inst.status === 'paid'
+              ? Math.max(inst.amount || 0, inst.paidAmount || 0)
+              : inst.amount || 0;
+          thisMonthHasanInstallmentNeed += targetAmt;
         }
         if (inst.status === 'paid' && (dueInCurrentMonth || paidInCurrentMonth)) {
-          thisMonthHasanInstallmentCollected += inst.paidAmount;
+          thisMonthHasanInstallmentCollected += inst.paidAmount || 0;
         }
       });
     });
+  thisMonthHasanInstallmentNeed = round2(thisMonthHasanInstallmentNeed);
+  thisMonthHasanInstallmentCollected = round2(thisMonthHasanInstallmentCollected);
 
   const activeBorrowers: ActiveBorrowerSummary[] = activeLoansList.map((l) => {
     const upcomingInsts = l.installments
@@ -590,7 +623,7 @@ export function buildDashboardOverview(
 
   let dueContributionMonths = 0;
   let dueContributionAmount = 0;
-  if (currentUser.role !== 'admin') {
+  if (!isAdminOnlyUser(currentUser)) {
     const effectiveStartYm = computeEffectiveMemberStartMonth(
       currentUser.joinedAt,
       projectStartYm,
@@ -601,23 +634,31 @@ export function buildDashboardOverview(
         ? listBillingMonthsBetween(effectiveStartYm, currentMonthKey)
         : [];
     months.forEach((ym) => {
-      const monthTarget = resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate);
-      const paidForMonth = personalApproved
-        .filter((c) => c.billingMonth === ym)
-        .reduce((s, c) => s + c.amount, 0);
+      const monthTarget = round2(
+        resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate)
+      );
+      const paidForMonth = round2(
+        personalApproved
+          .filter((c) => c.billingMonth === ym)
+          .reduce((s, c) => s + c.amount, 0)
+      );
       if (paidForMonth < monthTarget) {
         dueContributionMonths += 1;
-        dueContributionAmount += monthTarget - paidForMonth;
+        dueContributionAmount = round2(dueContributionAmount + round2(monthTarget - paidForMonth));
       }
     });
   }
 
   const personalLoans = projectLoans.filter((l) => l.borrowerId === currentUser.id);
   const personalActiveLoans = personalLoans.filter((l) => l.status === 'active');
-  const activeLoanBalance = personalActiveLoans.reduce((sum, l) => sum + l.remainingBalance, 0);
-  const activeLoanMainAmount = personalActiveLoans.reduce((sum, l) => sum + l.amount, 0);
+  const activeLoanBalance = round2(
+    personalActiveLoans.reduce((sum, l) => sum + l.remainingBalance, 0)
+  );
+  const activeLoanMainAmount = round2(
+    personalActiveLoans.reduce((sum, l) => sum + l.amount, 0)
+  );
   const activeLoanDueAmount = activeLoanBalance;
-  const totalRepaidPersonal = personalLoans.reduce((sum, l) => sum + l.totalRepaid, 0);
+  const totalRepaidPersonal = round2(personalLoans.reduce((sum, l) => sum + l.totalRepaid, 0));
 
   const allPersonalPaidInsts = personalLoans
     .flatMap((l) =>
@@ -637,7 +678,9 @@ export function buildDashboardOverview(
     l.installments.filter((i) => i.status === 'overdue')
   );
   const missedInstallmentsCount = overduePersonalInsts.length;
-  const missedInstallmentsAmount = overduePersonalInsts.reduce((s, i) => s + i.amount, 0);
+  const missedInstallmentsAmount = round2(
+    overduePersonalInsts.reduce((s, i) => s + i.amount, 0)
+  );
 
   const nextLoanInsts = personalActiveLoans
     .flatMap((l) =>
@@ -652,7 +695,7 @@ export function buildDashboardOverview(
       ? nextLoanDeadline
       : nextContributionDeadline;
 
-  const personalTotalContributed = personalApproved.reduce((s, c) => s + c.amount, 0);
+  const personalTotalContributed = round2(personalApproved.reduce((s, c) => s + c.amount, 0));
   const totalProfitDistributed =
     Math.round(
       state.halalProjects.reduce(
@@ -687,15 +730,19 @@ export function buildDashboardOverview(
   };
 
   approvedContributions.forEach((c) => {
-    ensureMonth(c.billingMonth).contributions += c.amount;
+    const pt = ensureMonth(c.billingMonth);
+    pt.contributions = round2(pt.contributions + c.amount);
   });
   disbursedLoans.forEach((l) => {
-    if (l.disbursedAt) {
-      ensureMonth(l.disbursedAt.slice(0, 7)).disbursed += l.amount;
+    const disbYm = (l.disbursedAt || l.approvedAt || l.requestedAt).slice(0, 7);
+    if (disbYm) {
+      const pt = ensureMonth(disbYm);
+      pt.disbursed = round2(pt.disbursed + l.amount);
     }
     l.installments.forEach((inst) => {
       if (inst.status === 'paid' && inst.paidAt) {
-        ensureMonth(inst.paidAt.slice(0, 7)).repaid += inst.paidAmount;
+        const pt = ensureMonth(inst.paidAt.slice(0, 7));
+        pt.repaid = round2(pt.repaid + inst.paidAmount);
       }
     });
   });
@@ -739,7 +786,7 @@ export function buildDashboardOverview(
   const leaderboard: LeaderboardEntry[] = contributingActiveMembers
     .map((member) => {
       const memberApproved = approvedContributions.filter((c) => c.userId === member.id);
-      const totalContributed = memberApproved.reduce((sum, c) => sum + c.amount, 0);
+      const totalContributed = round2(memberApproved.reduce((sum, c) => sum + c.amount, 0));
       const paidMonths = new Set(memberApproved.map((c) => c.billingMonth));
       const approvedMonthsCount = paidMonths.size;
       const currentMonthPaid = paidMonths.has(currentMonthKey);
@@ -1091,13 +1138,15 @@ export function buildMemberSummaries(
         c.status === 'approved' &&
         isContributionOnOrAfterProjectStart(c, projectStartDate)
     );
-    const totalContributed = approvedContribs.reduce((s, c) => s + c.amount, 0);
+    const totalContributed = round2(approvedContribs.reduce((s, c) => s + c.amount, 0));
     const userLoans = state.loans.filter(
       (l) => l.borrowerId === u.id && isLoanOnOrAfterProjectStart(l, projectStartDate)
     );
-    const activeLoanBalance = userLoans
-      .filter((l) => l.status === 'active')
-      .reduce((s, l) => s + l.remainingBalance, 0);
+    const activeLoanBalance = round2(
+      userLoans
+        .filter((l) => l.status === 'active')
+        .reduce((s, l) => s + l.remainingBalance, 0)
+    );
     const hasActiveLoan = userLoans.some((l) =>
       [
         'pending_guarantor',
@@ -1182,7 +1231,7 @@ export function buildMemberPublicProfile(
   const allApprovedContribs = state.contributions.filter(
     (c) => c.status === 'approved' && isContributionOnOrAfterProjectStart(c, projectStartDate)
   );
-  const totalPool = allApprovedContribs.reduce((sum, c) => sum + c.amount, 0);
+  const totalPool = round2(allApprovedContribs.reduce((sum, c) => sum + c.amount, 0));
 
   const memberContribs = state.contributions.filter(
     (c) => c.userId === target.id && isContributionOnOrAfterProjectStart(c, projectStartDate)
@@ -1190,7 +1239,7 @@ export function buildMemberPublicProfile(
   const memberApproved = memberContribs.filter((c) => c.status === 'approved');
   const memberPending = memberContribs.filter((c) => c.status === 'pending');
 
-  const totalContributed = memberApproved.reduce((sum, c) => sum + c.amount, 0);
+  const totalContributed = round2(memberApproved.reduce((sum, c) => sum + c.amount, 0));
   const paidMonths = new Set(memberApproved.map((c) => c.billingMonth));
   const approvedMonthsCount = paidMonths.size;
 
@@ -1258,13 +1307,13 @@ export function buildMemberPublicProfile(
   const memberLoans = state.loans.filter(
     (l) => l.borrowerId === target.id && isLoanOnOrAfterProjectStart(l, projectStartDate)
   );
-  const takenLoans = memberLoans.filter((l) =>
-    ['approved_pending_disbursement', 'active', 'repaid'].includes(l.status)
+  const takenLoans = memberLoans.filter((l) => l.status === 'active' || l.status === 'repaid');
+  const activeLoanBalance = round2(
+    memberLoans
+      .filter((l) => l.status === 'active')
+      .reduce((sum, l) => sum + l.remainingBalance, 0)
   );
-  const activeLoanBalance = memberLoans
-    .filter((l) => l.status === 'active')
-    .reduce((sum, l) => sum + l.remainingBalance, 0);
-  const totalRepaid = takenLoans.reduce((sum, l) => sum + l.totalRepaid, 0);
+  const totalRepaid = round2(takenLoans.reduce((sum, l) => sum + l.totalRepaid, 0));
   const loansRepaidCount = memberLoans.filter((l) => l.status === 'repaid').length;
 
   const guarantorCount = state.loans.filter(
@@ -1405,17 +1454,16 @@ export function buildGoogleSheetsBlueprint(
   const approvedContribs = state.contributions.filter(
     (c) => c.status === 'approved' && isContributionOnOrAfterProjectStart(c, projectStartDate)
   );
-  const totalContrib = approvedContribs.reduce((s, c) => s + c.amount, 0);
+  const totalContrib = round2(approvedContribs.reduce((s, c) => s + c.amount, 0));
+  // Only disbursed loans ('active' or 'repaid') deduct from central treasury balance
   const approvedLoans = state.loans.filter(
     (l) =>
       isLoanOnOrAfterProjectStart(l, projectStartDate) &&
-      (l.status === 'approved_pending_disbursement' ||
-        l.status === 'active' ||
-        l.status === 'repaid')
+      (l.status === 'active' || l.status === 'repaid')
   );
-  const totalLoansDeducted = approvedLoans.reduce((s, l) => s + l.amount, 0);
-  const totalRepaid = approvedLoans.reduce((s, l) => s + l.totalRepaid, 0);
-  const centralBalance = totalContrib - totalLoansDeducted + totalRepaid;
+  const totalLoansDeducted = round2(approvedLoans.reduce((s, l) => s + l.amount, 0));
+  const totalRepaid = round2(approvedLoans.reduce((s, l) => s + l.totalRepaid, 0));
+  const centralBalance = round2(totalContrib - totalLoansDeducted + totalRepaid);
 
   const balanceSheetRows: (string | number)[][] = [
     [
@@ -1689,7 +1737,7 @@ export function validateAndNormalizeNominees(
       ok: false,
       error:
         maxCount === 1
-          ? 'Only 1 nominee is permitted during membership registration.'
+          ? 'Only 1 nominee is permitted per member.'
           : `A maximum of ${maxCount} nominees may be registered per member.`,
     };
   }
@@ -1892,7 +1940,6 @@ export function buildMonthlySheetData(
   requestedMonth?: string,
   referenceDate = new Date()
 ): MonthlySheetData {
-  const round2 = (n: number): number => Math.round(n * 100) / 100;
   const shiftYm = (ym: string, deltaMonths: number): string => {
     const match = ym.match(/^(\d{4})-(\d{2})$/);
     if (!match) return ym;

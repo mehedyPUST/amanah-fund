@@ -21,7 +21,6 @@ import {
   Loader2,
   Lock,
   PenTool,
-  Plus,
   RefreshCw,
   Save,
   ShieldCheck,
@@ -403,15 +402,6 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
   const anyNomineeIdentityUploading = nominees.some(
     (n) => n.identityFrontUploading || n.identityBackUploading
   );
-  const totalNomineeShare =
-    nominees.length === 1
-      ? 100
-      : Math.round(
-          nominees.reduce((sum, n) => {
-            const val = Number(n.sharePercentage);
-            return Number.isFinite(val) && val > 0 ? sum + val : sum;
-          }, 0) * 100
-        ) / 100;
 
   const populateForm = useCallback((loaded: PublicUser) => {
     const reg = loaded.registrationDetails;
@@ -465,18 +455,19 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
     const savedPresentStr = formatBdAddress(hydratedPresent) || reg?.presentAddress || '';
     if (reg?.nominees && reg.nominees.length > 0) {
-      setNominees(
-        reg.nominees.map((nom, idx) =>
-          nomineeInfoToDraft(
-            nom,
-            idx,
+      setNominees([
+        {
+          ...nomineeInfoToDraft(
+            reg.nominees[0],
+            0,
             savedGender,
             savedPresentStr,
             hydratedPresent,
             loaded.name || ''
-          )
-        )
-      );
+          ),
+          sharePercentage: '100',
+        },
+      ]);
     } else {
       setNominees([createEmptyNomineeDraft('100', 'profile-nom-1')]);
     }
@@ -611,50 +602,6 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         return allowed.includes(item.relation) ? item : { ...item, relation: '' };
       })
     );
-  }
-
-  function handleAddNominee() {
-    setCredError(null);
-    setNominees((prev) => {
-      if (prev.length >= 10) return prev;
-      if (prev.length === 1 && (Number(prev[0].sharePercentage) === 100 || !prev[0].sharePercentage)) {
-        return [{ ...prev[0], sharePercentage: '50' }, createEmptyNomineeDraft('50')];
-      }
-      const existingSum = prev.reduce((sum, n) => {
-        const val = Number(n.sharePercentage);
-        return Number.isFinite(val) && val > 0 ? sum + val : sum;
-      }, 0);
-      const remaining = Math.max(0, Math.round((100 - existingSum) * 100) / 100);
-      return [...prev, createEmptyNomineeDraft(remaining > 0 ? String(remaining) : '')];
-    });
-  }
-
-  function handleRemoveNominee(index: number) {
-    setNominees((prev) => {
-      if (prev.length <= 1) return prev;
-      const next = prev.filter((_, i) => i !== index);
-      if (next.length === 1) {
-        return [{ ...next[0], sharePercentage: '100' }];
-      }
-      return next;
-    });
-  }
-
-  function handleEqualSplitShares() {
-    setNominees((prev) => {
-      const count = prev.length;
-      if (count <= 1) return prev.map((n) => ({ ...n, sharePercentage: '100' }));
-      const base = Math.floor(10000 / count) / 100;
-      let running = 0;
-      return prev.map((n, idx) => {
-        if (idx === count - 1) {
-          const lastShare = Math.round((100 - running) * 100) / 100;
-          return { ...n, sharePercentage: String(lastShare) };
-        }
-        running += base;
-        return { ...n, sharePercentage: String(base) };
-      });
-    });
   }
 
   async function handlePhotoUpload(e: ChangeEvent<HTMLInputElement>) {
@@ -1090,14 +1037,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     }
 
     const preparedNominees: NomineeInfo[] = [];
-    const multipleNominees = nominees.length > 1;
-    let shareSum = 0;
+    const singleNominees = nominees.slice(0, 1);
 
-    for (let i = 0; i < nominees.length; i += 1) {
-      const n = nominees[i];
-      const prefix = multipleNominees
-        ? tSignUp('nomineeNumber', { number: i + 1 })
-        : tSignUp('primaryNominee');
+    for (let i = 0; i < singleNominees.length; i += 1) {
+      const n = singleNominees[i];
+      const prefix = tSignUp('primaryNominee');
       const resolvedRelation =
         n.relation === OTHER_RELATION_VALUE ? n.customRelation.trim() : n.relation.trim();
       const resolvedAddressDetails = n.sameAsApplicantPresent
@@ -1157,19 +1101,6 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         return;
       }
 
-      let sharePercentage = 100;
-      if (multipleNominees) {
-        const parsed = Number(n.sharePercentage);
-        if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 100) {
-          setCredError(tSignUp('errNomineeShareRange', { prefix }));
-          return;
-        }
-        sharePercentage = Math.round(parsed * 100) / 100;
-        shareSum += sharePercentage;
-      } else {
-        shareSum = 100;
-      }
-
       preparedNominees.push({
         name: n.name.trim(),
         nameBn: n.nameBn.trim() || undefined,
@@ -1177,7 +1108,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         gender: n.gender,
         occupation: n.occupation.trim(),
         relation: resolvedRelation,
-        sharePercentage,
+        sharePercentage: 100,
         nidOrBirthReg: n.nidOrBirthReg.trim(),
         identityDocType: n.identityDocType,
         identityFrontUrl: n.identityFrontUrl,
@@ -1187,11 +1118,6 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         addressDetails: { ...resolvedAddressDetails },
         photoUrl: n.gender === 'female' ? undefined : n.photoUrl || undefined,
       });
-    }
-
-    if (multipleNominees && Math.abs(shareSum - 100) > 0.05) {
-      setCredError(tSignUp('errTotalShare', { current: Math.round(shareSum * 100) / 100 }));
-      return;
     }
 
     const payload: ProfileChangePayload = {
@@ -3290,31 +3216,10 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             {t('sec4NomineeSub')}
                           </p>
                         </div>
-
-                        {nominees.length > 1 && (
-                          <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            <span
-                              className={`text-xs font-mono font-semibold px-2.5 py-1 rounded-md border tabular-nums ${
-                                Math.abs(totalNomineeShare - 100) <= 0.05
-                                  ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400'
-                                  : 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'
-                              }`}
-                            >
-                              {tSignUp('totalShare', { percent: totalNomineeShare })}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={handleEqualSplitShares}
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
-                            >
-                              {tSignUp('equalSplit')}
-                            </button>
-                          </div>
-                        )}
                       </div>
 
                       <div className="space-y-3.5">
-                        {nominees.map((nominee, idx) => (
+                        {nominees.slice(0, 1).map((nominee, idx) => (
                           <div
                             key={nominee.id}
                             className="p-3.5 sm:p-4 rounded-xl bg-slate-50/75 dark:bg-slate-950/50 space-y-3.5"
@@ -3322,26 +3227,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-2.5">
                               <div className="flex items-center gap-2">
                                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                                  {nominees.length > 1
-                                    ? tSignUp('nomineeNumber', { number: idx + 1 })
-                                    : tSignUp('primaryNominee')}
+                                  {tSignUp('primaryNominee')}
                                 </span>
                                 <span className="text-xs font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                                  {tSignUp('sharePercentLabel', {
-                                    percent: nominees.length === 1 ? 100 : nominee.sharePercentage || 0,
-                                  })}
+                                  {tSignUp('sharePercentLabel', { percent: 100 })}
                                 </span>
                               </div>
-                              {nominees.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveNominee(idx)}
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>{tCommon('remove')}</span>
-                                </button>
-                              )}
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -3498,27 +3389,6 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
                                 />
                               </div>
-
-                              {nominees.length > 1 && (
-                                <div>
-                                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                                    {tSignUp('sharePercentage')} <span className="text-red-500">*</span>
-                                  </label>
-                                  <input
-                                    type="number"
-                                    required
-                                    min="0.01"
-                                    max="100"
-                                    step="0.01"
-                                    value={nominee.sharePercentage}
-                                    onChange={(e) =>
-                                      updateNomineeField(idx, 'sharePercentage', e.target.value)
-                                    }
-                                    placeholder="50"
-                                    className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
-                                  />
-                                </div>
-                              )}
                             </div>
 
                             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 items-start">
@@ -3898,18 +3768,6 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             </div>
                           </div>
                         ))}
-                      </div>
-
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          onClick={handleAddNominee}
-                          disabled={nominees.length >= 10}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 text-xs font-medium text-emerald-800 dark:text-emerald-300 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                        >
-                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{tSignUp('addNominee')}</span>
-                        </button>
                       </div>
                     </div>
 

@@ -5153,7 +5153,7 @@
     "updateContactTitle": "Update Member Credentials",
     "editsRequireApproval": "Administrator approval required.",
     "sec4NomineeInfo": "04. Nominee Information",
-    "sec4NomineeSub": "Multiple nominees must total 100%. Photo optional for female nominees.",
+    "sec4NomineeSub": "Each member can register 1 nominee (100% share). Photo optional for female nominees.",
     "sec5IdentityMedia": "05. Identity Photo & Signature (300×80 px)",
     "pendingUpdateTitle": "Pending Credential Update Request ({date})",
     "pendingUpdateDesc": "Requested changes to {fields} are awaiting Administrator review.",

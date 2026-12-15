@@ -26,6 +26,7 @@ import {
   formatDateTime,
   formatMoney,
   isPdfFileUrl,
+  round2,
   shortHash,
 } from '../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
@@ -469,22 +470,26 @@ export function ContributionsView({
     [scopedContributions, user.id]
   );
 
-  const ownApprovedTotal = myContributions
-    .filter((c) => c.status === 'approved')
-    .reduce((sum, c) => sum + c.amount, 0);
+  const ownApprovedTotal = round2(
+    myContributions
+      .filter((c) => c.status === 'approved')
+      .reduce((sum, c) => sum + c.amount, 0)
+  );
   const ownActiveCount = myContributions.filter((c) => c.status === 'pending').length;
   const ownDeniedCount = myContributions.filter((c) => c.status === 'rejected').length;
 
-  const othersApprovedTotal = otherContributions
-    .filter((c) => c.status === 'approved')
-    .reduce((sum, c) => sum + c.amount, 0);
+  const othersApprovedTotal = round2(
+    otherContributions
+      .filter((c) => c.status === 'approved')
+      .reduce((sum, c) => sum + c.amount, 0)
+  );
   const othersApprovedCount = otherContributions.filter((c) => c.status === 'approved').length;
 
   const activeCount = scopedContributions.filter((c) => c.status === 'pending').length;
   const deniedCount = scopedContributions.filter((c) => c.status === 'rejected').length;
   const historyCount = scopedContributions.filter((c) => c.status === 'approved').length;
 
-  const filtered = contributions.filter((c) => {
+  const filtered = scopedContributions.filter((c) => {
     if (filter !== 'all' && c.status !== filter) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -655,7 +660,7 @@ export function ContributionsView({
               <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90 w-full sm:w-fit">
                 {(
                   [
-                    { id: 'all', label: t('tabAllCount', { count: contributions.length }) },
+                    { id: 'all', label: t('tabAllCount', { count: scopedContributions.length }) },
                     { id: 'pending', label: t('tabActiveCount', { count: activeCount }) },
                     { id: 'rejected', label: t('tabDeniedCount', { count: deniedCount }) },
                     { id: 'approved', label: t('tabHistoryCount', { count: historyCount }) },

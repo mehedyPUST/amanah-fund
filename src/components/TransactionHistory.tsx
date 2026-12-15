@@ -33,6 +33,7 @@ import {
   formatDateTime,
   formatMoney,
   formatShortDate,
+  round2,
   shortHash,
 } from '../utils/format.ts';
 import { scrollFilterButtonWithNeighbors } from '../utils/scrollFilterBar.ts';
@@ -275,17 +276,21 @@ export function TransactionHistory({
     const repayCount = allRows.filter((r) => r.category === 'loan_repayment').length;
     const disburseCount = allRows.filter((r) => r.category === 'loan_disbursement').length;
 
-    const approvedContribTotal = allRows
-      .filter((r) => r.category === 'contribution' && r.status === 'approved')
-      .reduce((sum, r) => sum + r.amount, 0);
+    const approvedContribTotal = round2(
+      allRows
+        .filter((r) => r.category === 'contribution' && r.status === 'approved')
+        .reduce((sum, r) => sum + r.amount, 0)
+    );
 
     const paidRepayRows = allRows.filter(
       (r) => r.category === 'loan_repayment' && r.status === 'paid'
     );
-    const paidRepayTotal = paidRepayRows.reduce((sum, r) => sum + r.amount, 0);
+    const paidRepayTotal = round2(paidRepayRows.reduce((sum, r) => sum + r.amount, 0));
 
     const pendingCount = allRows.filter((r) => r.statusBucket === 'pending').length;
-    const activeLoanRemaining = activeLoans.reduce((sum, l) => sum + l.remainingBalance, 0);
+    const activeLoanRemaining = round2(
+      activeLoans.reduce((sum, l) => sum + l.remainingBalance, 0)
+    );
 
     return {
       total: allRows.length,

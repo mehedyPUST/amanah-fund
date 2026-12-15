@@ -60,7 +60,7 @@ import {
   buildContentDispositionHeader,
   buildSemanticDownloadFileName,
 } from '../utils/fileNames.ts';
-import { computeInstallmentDueDate } from '../utils/format.ts';
+import { computeInstallmentDueDate, round2 } from '../utils/format.ts';
 import {
   isStrictGmailAddress,
   isValidEmailSyntax,
@@ -71,6 +71,10 @@ import { containsBanglaScript, isValidBanglaName } from '../utils/inputLanguage.
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
 import { validateStrongPassword } from '../utils/passwordStrength.ts';
 import { normalizeBdMobile, parseMultipleBdMobiles } from '../utils/phoneWhitelist.ts';
+import {
+  isContributionOnOrAfterProjectStart,
+  resolveProjectStartDate,
+} from '../utils/projectDates.ts';
 import {
   isAdminOnlyUser,
   isUserRole,
@@ -2540,6 +2544,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
         );
       const nomineeValidation = validateAndNormalizeNominees(req.body.nominees, {
         requireIdentityDocs: hasAnyNomineeIdentityFields,
+        maxCount: 1,
       });
       if ('error' in nomineeValidation) {
         res.status(400).json({ error: nomineeValidation.error });
@@ -3961,6 +3966,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       const requestedAt = nowDate.toISOString();
       currency = draft.fundConfig.currency;
 
+      const dueDay = draft.fundConfig.monthlyDueDay ?? 10;
       const baseInstallment = Math.floor((amount / installmentMonths) * 100) / 100;
       const installments: InstallmentItem[] = Array.from({ length: installmentMonths }, (_, idx) => {
         const isLast = idx === installmentMonths - 1;
@@ -3970,7 +3976,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
 
         return {
           installmentNumber: idx + 1,
-          dueDate: computeInstallmentDueDate(requestedAt, idx + 1),
+          dueDate: computeInstallmentDueDate(requestedAt, idx + 1, dueDay),
           amount: installmentAmount,
           paidAmount: 0,
           status: 'scheduled',
@@ -4625,6 +4631,7 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
       }
 
       const nowIso = new Date().toISOString();
+      const dueDay = draft.fundConfig.monthlyDueDay ?? 10;
       const baseInstallment = Math.floor((amount / installmentMonths) * 100) / 100;
       const installments: InstallmentItem[] = Array.from({ length: installmentMonths }, (_, idx) => {
         const isLast = idx === installmentMonths - 1;
@@ -4633,7 +4640,7 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
           : baseInstallment;
         return {
           installmentNumber: idx + 1,
-          dueDate: computeInstallmentDueDate(nowIso, idx + 1),
+          dueDate: computeInstallmentDueDate(nowIso, idx + 1, dueDay),
           amount: installmentAmount,
           paidAmount: 0,
           status: 'scheduled',
@@ -5763,9 +5770,10 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
       };
       loan.accountsDisbursement = accountsDisbursement;
 
+      const dueDay = draft.fundConfig.monthlyDueDay ?? 10;
       loan.installments = loan.installments.map((inst, idx) => ({
         ...inst,
-        dueDate: computeInstallmentDueDate(signedAt, idx + 1),
+        dueDate: computeInstallmentDueDate(signedAt, idx + 1, dueDay),
       }));
 
       loan.signedApplicationJson = buildSignedLoanApplicationJson({
@@ -5781,7 +5789,8 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
       });
 
       const appId = loan.applicationId || loan.id;
-      const firstDueDate = loan.installments[0]?.dueDate || computeInstallmentDueDate(signedAt, 1);
+      const firstDueDate =
+        loan.installments[0]?.dueDate || computeInstallmentDueDate(signedAt, 1, dueDay);
       const borrower = draft.users.find((u) => u.id === loan.borrowerId);
       if (borrower) {
         queueEmailNotification(draft, {
@@ -6436,35 +6445,41 @@ apiRouter.patch(
           const settledOrPending = loan.installments.filter(
             (i) => i.status === 'paid' || i.status === 'pending_verification'
           );
-          const allocatedSoFar = settledOrPending.reduce(
-            (sum, i) => sum + (i.status === 'paid' ? i.paidAmount : i.amount),
-            0
+          const allocatedSoFar = round2(
+            settledOrPending.reduce(
+              (sum, i) => sum + (i.status === 'paid' ? i.paidAmount : i.amount),
+              0
+            )
           );
-          const remainingToSchedule = Math.max(
-            0,
-            Math.round((loan.amount - allocatedSoFar) * 100) / 100
-          );
-          const newCount = loan.rescheduleRequest.requestedMonths;
-          const base = Math.floor((remainingToSchedule / newCount) * 100) / 100;
-          const anchor = new Date();
+          const remainingToSchedule = Math.max(0, round2(loan.amount - allocatedSoFar));
+          if (remainingToSchedule <= 0) {
+            loan.installments = [...settledOrPending];
+            loan.installmentMonths = loan.installments.length;
+            loan.monthlyInstallment = 0;
+          } else {
+            const dueDay = draft.fundConfig.monthlyDueDay ?? 10;
+            const newCount = loan.rescheduleRequest.requestedMonths;
+            const base = Math.floor((remainingToSchedule / newCount) * 100) / 100;
+            const anchor = new Date();
 
-          const newInstallments: InstallmentItem[] = Array.from({ length: newCount }, (_, idx) => {
-            const isLast = idx === newCount - 1;
-            const amt = isLast
-              ? Math.round((remainingToSchedule - base * (newCount - 1)) * 100) / 100
-              : base;
-            return {
-              installmentNumber: settledOrPending.length + idx + 1,
-              dueDate: computeInstallmentDueDate(anchor, idx + 1),
-              amount: amt,
-              paidAmount: 0,
-              status: 'scheduled',
-            };
-          });
+            const newInstallments: InstallmentItem[] = Array.from({ length: newCount }, (_, idx) => {
+              const isLast = idx === newCount - 1;
+              const amt = isLast
+                ? round2(remainingToSchedule - base * (newCount - 1))
+                : base;
+              return {
+                installmentNumber: settledOrPending.length + idx + 1,
+                dueDate: computeInstallmentDueDate(anchor, idx + 1, dueDay),
+                amount: amt,
+                paidAmount: 0,
+                status: 'scheduled',
+              };
+            });
 
-          loan.installments = [...settledOrPending, ...newInstallments];
-          loan.installmentMonths = loan.installments.length;
-          loan.monthlyInstallment = base;
+            loan.installments = [...settledOrPending, ...newInstallments];
+            loan.installmentMonths = loan.installments.length;
+            loan.monthlyInstallment = base > 0 ? base : newInstallments[0]?.amount ?? 0;
+          }
         }
 
         updatedLoan = loan;
@@ -6829,18 +6844,25 @@ apiRouter.post(
           throw new Error('PROJECT_NOT_VETTED');
         }
 
-        const activeUsers = draft.users.filter((u) => u.status === 'active');
-        const approvedContribs = draft.contributions.filter((c) => c.status === 'approved');
+        const projectStartDate = resolveProjectStartDate(draft.fundConfig);
+        const activeUsers = draft.users.filter(
+          (u) => u.status === 'active' && !isAdminOnlyUser(u)
+        );
+        const approvedContribs = draft.contributions.filter(
+          (c) =>
+            c.status === 'approved' && isContributionOnOrAfterProjectStart(c, projectStartDate)
+        );
         const userTotals = activeUsers.map((u) => ({
           user: u,
-          contributed: approvedContribs
-            .filter((c) => c.userId === u.id)
-            .reduce((sum, c) => sum + c.amount, 0),
+          contributed: round2(
+            approvedContribs
+              .filter((c) => c.userId === u.id)
+              .reduce((sum, c) => sum + c.amount, 0)
+          ),
         }));
 
-        const totalCapitalWeight = userTotals.reduce((s, item) => s + item.contributed, 0);
-        const distributablePool =
-          Math.round(realizedProfit * (coopSharePct / 100) * 100) / 100;
+        const totalCapitalWeight = round2(userTotals.reduce((s, item) => s + item.contributed, 0));
+        const distributablePool = round2(realizedProfit * (coopSharePct / 100));
 
         let allocations: ProfitDistributionAllocation[] = [];
         if (totalCapitalWeight > 0) {
@@ -6853,7 +6875,7 @@ apiRouter.post(
                 memberName: item.user.name,
                 memberCode: item.user.memberCode,
                 contributionWeightPct: Math.round(weight * 10000) / 100,
-                payoutAmount: Math.round(distributablePool * weight * 100) / 100,
+                payoutAmount: round2(distributablePool * weight),
               };
             })
             .sort((a, b) => b.payoutAmount - a.payoutAmount);
@@ -6864,15 +6886,15 @@ apiRouter.post(
             memberName: u.name,
             memberCode: u.memberCode,
             contributionWeightPct: Math.round(equalWeight * 10000) / 100,
-            payoutAmount: Math.round(distributablePool * equalWeight * 100) / 100,
+            payoutAmount: round2(distributablePool * equalWeight),
           }));
         }
 
         // Reconcile rounding remainder on top recipient
         if (allocations.length > 0) {
-          const allocatedSum = allocations.reduce((s, a) => s + a.payoutAmount, 0);
-          const diff = Math.round((distributablePool - allocatedSum) * 100) / 100;
-          allocations[0].payoutAmount = Math.round((allocations[0].payoutAmount + diff) * 100) / 100;
+          const allocatedSum = round2(allocations.reduce((s, a) => s + a.payoutAmount, 0));
+          const diff = round2(distributablePool - allocatedSum);
+          allocations[0].payoutAmount = round2(allocations[0].payoutAmount + diff);
         }
 
         const record: ProfitDistributionRecord = {

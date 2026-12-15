@@ -91,8 +91,8 @@ export function RequestQardHasanLoanForm({
 
   const eligibility = eligibilityProp ?? localEligibility;
   const maxLoanAmount =
-    typeof eligibility?.effectiveMaxLoanAmount === 'number' && eligibility.effectiveMaxLoanAmount >= 100
-      ? Math.min(configMaxLoanAmount, eligibility.effectiveMaxLoanAmount)
+    typeof eligibility?.effectiveMaxLoanAmount === 'number'
+      ? Math.max(0, Math.min(configMaxLoanAmount, eligibility.effectiveMaxLoanAmount))
       : configMaxLoanAmount;
   const maxInstallmentMonths =
     typeof eligibility?.effectiveMaxInstallmentMonths === 'number' &&
@@ -188,14 +188,13 @@ export function RequestQardHasanLoanForm({
 
   useEffect(() => {
     if (!config || resubmitLoan) return;
-    const cap = Math.min(config.maxLoanAmount || 50000, 50000);
     if (!amountEditedRef.current) {
-      setAmount(String(Math.min(20000, maxLoanAmount || cap)));
+      setAmount(String(Math.min(20000, maxLoanAmount)));
     }
     if (!monthsEditedRef.current) {
-      setInstallmentMonths(String(Math.min(6, config.maxInstallmentMonths)));
+      setInstallmentMonths(String(Math.max(1, Math.min(6, maxInstallmentMonths))));
     }
-  }, [config, maxLoanAmount, resubmitLoan]);
+  }, [config, maxLoanAmount, maxInstallmentMonths, resubmitLoan]);
 
   const loadMembers = useCallback(() => {
     setMembersRetryKey((k) => k + 1);
@@ -277,11 +276,11 @@ export function RequestQardHasanLoanForm({
         : base;
       return {
         installmentNumber: idx + 1,
-        dueDate: computeInstallmentDueDate(anchor, idx + 1),
+        dueDate: computeInstallmentDueDate(anchor, idx + 1, config?.monthlyDueDay ?? 10),
         amount: instAmount,
       };
     });
-  }, [parsedAmount, parsedMonths]);
+  }, [parsedAmount, parsedMonths, config?.monthlyDueDay]);
 
   const monthlyInstallmentPreview =
     schedulePreview.length > 0 ? schedulePreview[0].amount : 0;

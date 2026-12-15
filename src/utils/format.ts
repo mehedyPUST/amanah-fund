@@ -7,6 +7,12 @@ const CURRENCY_SYMBOLS: Record<FundConfig['currency'], string> = {
   GBP: '£',
 };
 
+export function round2(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  const rounded = Math.round(n * 100) / 100;
+  return rounded === 0 ? 0 : rounded;
+}
+
 export function formatMoney(amount: number, currency: FundConfig['currency'] = 'BDT'): string {
   const symbol = CURRENCY_SYMBOLS[currency] || '৳';
   const formatted = new Intl.NumberFormat('en-US', {
@@ -178,6 +184,7 @@ export function computeInstallmentDueDate(
   monthOffset: number,
   dueDay = 10
 ): string {
+  const clampedDay = Math.min(28, Math.max(1, Math.floor(Number.isFinite(dueDay) ? dueDay : 10)));
   const base = anchor instanceof Date ? anchor : new Date(anchor);
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Dhaka',
@@ -187,7 +194,7 @@ export function computeInstallmentDueDate(
   const [yStr, mStr] = parts.split('-');
   const year = Number(yStr) || base.getUTCFullYear();
   const monthIdxZero = (Number(mStr) || base.getUTCMonth() + 1) - 1;
-  const due = new Date(Date.UTC(year, monthIdxZero + monthOffset, dueDay));
+  const due = new Date(Date.UTC(year, monthIdxZero + monthOffset, clampedDay));
   return due.toISOString().slice(0, 10);
 }
 

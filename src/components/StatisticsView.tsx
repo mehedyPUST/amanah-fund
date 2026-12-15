@@ -39,6 +39,8 @@ export function StatisticsView({
   const ccy = overview?.config.currency || 'BDT';
   const monthlySeries = overview?.monthlySeries || [];
 
+  const isReviewer = user.role === 'admin' || user.role === 'manager';
+
   return (
     <div className="space-y-4 sm:space-y-6">
       <motion.div
@@ -86,6 +88,8 @@ export function StatisticsView({
         contributions={contributions}
         loans={loans}
         config={overview?.config || null}
+        overview={overview}
+        isReviewer={isReviewer}
         loading={loading}
         onNavigate={(target) => onNavigate(target)}
       />
@@ -96,6 +100,7 @@ export function StatisticsView({
         monthlySeries={monthlySeries}
         currency={ccy}
         currentUserId={user.id}
+        isReviewer={isReviewer}
         centralBalance={overview?.treasury.centralBalance || 0}
         projectStartDate={overview?.config.projectStartDate}
         loading={loading}
@@ -107,6 +112,7 @@ export function StatisticsView({
         loans={loans}
         monthlySeries={monthlySeries}
         currency={ccy}
+        isReviewer={isReviewer}
         projectStartDate={overview?.config.projectStartDate}
         loading={loading && monthlySeries.length === 0}
       />

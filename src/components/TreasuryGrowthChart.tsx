@@ -24,7 +24,7 @@ import type {
   LoanRequest,
   MonthlyCashflowPoint,
 } from '../types/coop.ts';
-import { formatBillingMonth, formatMoney } from '../utils/format.ts';
+import { formatBillingMonth, formatMoney, round2 } from '../utils/format.ts';
 import {
   isContributionOnOrAfterProjectStart,
   isIsoRecordOnOrAfterProjectStart,
@@ -38,6 +38,7 @@ interface TreasuryGrowthChartProps {
   monthlySeries: MonthlyCashflowPoint[];
   currency: FundConfig['currency'];
   currentUserId: string;
+  isReviewer?: boolean;
   centralBalance: number;
   projectStartDate?: string;
   loading?: boolean;
@@ -110,6 +111,7 @@ export function TreasuryGrowthChart({
   monthlySeries,
   currency,
   currentUserId,
+  isReviewer = true,
   centralBalance,
   projectStartDate,
   loading = false,
@@ -167,8 +169,11 @@ export function TreasuryGrowthChart({
     });
 
     if (contributions.length > 0) {
+      const canRebuildCoopContributions = isReviewer || monthlySeries.length === 0;
       buckets.forEach((b) => {
-        b.approvedContributions = 0;
+        if (canRebuildCoopContributions) {
+          b.approvedContributions = 0;
+        }
         b.pendingContributions = 0;
         b.myContributions = 0;
       });
@@ -177,12 +182,14 @@ export function TreasuryGrowthChart({
         const ym = c.billingMonth || c.submittedAt.slice(0, 7);
         const b = ensureBucket(ym);
         if (c.status === 'approved') {
-          b.approvedContributions += c.amount;
+          if (canRebuildCoopContributions) {
+            b.approvedContributions = round2(b.approvedContributions + c.amount);
+          }
           if (c.userId === currentUserId) {
-            b.myContributions += c.amount;
+            b.myContributions = round2(b.myContributions + c.amount);
           }
         } else if (c.status === 'pending') {
-          b.pendingContributions += c.amount;
+          b.pendingContributions = round2(b.pendingContributions + c.amount);
         }
       });
     }
@@ -194,13 +201,12 @@ export function TreasuryGrowthChart({
       });
       loans.forEach((l) => {
         if (
-          (l.status === 'approved_pending_disbursement' ||
-            l.status === 'active' ||
-            l.status === 'repaid') &&
+          (l.status === 'active' || l.status === 'repaid') &&
           isLoanOnOrAfterProjectStart(l, effectiveStartDate)
         ) {
           const ym = (l.disbursedAt || l.approvedAt || l.requestedAt).slice(0, 7);
-          ensureBucket(ym).loanOutflow += l.amount;
+          const b = ensureBucket(ym);
+          b.loanOutflow = round2(b.loanOutflow + l.amount);
         }
         l.installments.forEach((inst) => {
           if (
@@ -208,7 +214,8 @@ export function TreasuryGrowthChart({
             inst.paidAt &&
             isIsoRecordOnOrAfterProjectStart(inst.paidAt, effectiveStartDate)
           ) {
-            ensureBucket(inst.paidAt.slice(0, 7)).repaid += inst.paidAmount;
+            const b = ensureBucket(inst.paidAt.slice(0, 7));
+            b.repaid = round2(b.repaid + inst.paidAmount);
           }
         });
       });
@@ -220,22 +227,22 @@ export function TreasuryGrowthChart({
 
     return sortedMonths.map((month) => {
       const b = buckets.get(month)!;
-      runningPool += b.approvedContributions;
-      runningTreasury += b.approvedContributions - b.loanOutflow + b.repaid;
+      runningPool = round2(runningPool + b.approvedContributions);
+      runningTreasury = round2(runningTreasury + b.approvedContributions - b.loanOutflow + b.repaid);
 
       return {
         month,
         monthLabel: formatBillingMonth(month),
-        approvedContributions: b.approvedContributions,
-        pendingContributions: b.pendingContributions,
-        myContributions: b.myContributions,
-        disbursed: b.loanOutflow,
-        repaid: b.repaid,
+        approvedContributions: round2(b.approvedContributions),
+        pendingContributions: round2(b.pendingContributions),
+        myContributions: round2(b.myContributions),
+        disbursed: round2(b.loanOutflow),
+        repaid: round2(b.repaid),
         cumulativePool: runningPool,
         treasuryBalance: runningTreasury,
       };
     });
-  }, [contributions, loans, monthlySeries, currentUserId, projectStartDate]);
+  }, [contributions, loans, monthlySeries, currentUserId, isReviewer, projectStartDate]);
 
   const visibleSeries = useMemo(() => {
     if (range === '6m') return fullSeries.slice(-6);
@@ -257,8 +264,8 @@ export function TreasuryGrowthChart({
     const totalPool = latest?.cumulativePool ?? 0;
     const latestTreasury = latest ? latest.treasuryBalance : centralBalance;
     const prevTreasury = previous?.treasuryBalance ?? 0;
-    const treasuryGrowthDelta = latestTreasury - prevTreasury;
-    const memberTotal = fullSeries.reduce((sum, pt) => sum + pt.myContributions, 0);
+    const treasuryGrowthDelta = round2(latestTreasury - prevTreasury);
+    const memberTotal = round2(fullSeries.reduce((sum, pt) => sum + pt.myContributions, 0));
 
     return {
       latestMonthLabel: latest?.monthLabel || t('currentFallback'),

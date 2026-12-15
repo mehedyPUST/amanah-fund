@@ -17,7 +17,7 @@ import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import type { DashboardOverview, HalalProject, PublicUser } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
-import { formatDateTime, formatMoney, formatShortDate, shortHash } from '../utils/format.ts';
+import { formatDateTime, formatMoney, formatShortDate, round2, shortHash } from '../utils/format.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { StatusText } from './StatusText.tsx';
 import { useToast } from './ToastProvider.tsx';
@@ -237,7 +237,7 @@ export function HalalProjectsView({
       );
       return;
     }
-    const estPool = Math.round((profit * sharePct) / 100);
+    const estPool = round2(profit * (sharePct / 100));
 
     setModal({
       mode: 'confirm',
@@ -371,10 +371,15 @@ export function HalalProjectsView({
           ) : (
             <div className="space-y-4">
               {projects.map((proj) => {
-                const yesVotes = proj.votes.filter((v) => v.decision === 'yes').length;
-                const noVotes = proj.votes.filter((v) => v.decision === 'no').length;
-                const totalEligible = proj.totalEligibleVoters || 1;
-                const reqApprovals = proj.requiredApprovals || Math.ceil((totalEligible * 2) / 3);
+                const yesVotes =
+                  proj.yesCount ?? proj.votes.filter((v) => v.decision === 'yes').length;
+                const noVotes =
+                  proj.noCount ?? proj.votes.filter((v) => v.decision === 'no').length;
+                const totalEligible = Math.max(1, proj.totalEligibleVoters || 1);
+                const reqApprovals = Math.max(
+                  1,
+                  proj.requiredApprovals || Math.ceil((totalEligible * 2) / 3)
+                );
                 const yesPctOfMembers = Math.round((yesVotes / totalEligible) * 100);
                 const progressPct = Math.min(100, Math.round((yesVotes / reqApprovals) * 100));
                 const myVote = proj.votes.find((v) => v.isSelf || v.voterId === user.id);

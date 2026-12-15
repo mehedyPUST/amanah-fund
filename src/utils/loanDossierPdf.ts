@@ -269,11 +269,30 @@ export async function downloadLoanSignedDossierPdf(params: {
   // Section 5: Installment Schedule
   if (loan.installments?.length > 0) {
     ensureSpace(24);
-    drawSafeLine(pdf, 14, y, '4. REPAYMENT INSTALLMENT SCHEDULE (0% QARD HASAN — DUE 10TH MONTHLY)', {
-      bold: true,
-      fontSize: 10,
-      color: [6, 95, 70],
-    });
+    const dueMatch = /^\d{4}-\d{2}-(\d{2})/.exec(loan.installments[0]?.dueDate || '');
+    const dueDay = dueMatch ? Math.min(31, Math.max(1, Number(dueMatch[1]))) : 10;
+    const mod100 = dueDay % 100;
+    const suffix =
+      mod100 >= 11 && mod100 <= 13
+        ? 'TH'
+        : dueDay % 10 === 1
+          ? 'ST'
+          : dueDay % 10 === 2
+            ? 'ND'
+            : dueDay % 10 === 3
+              ? 'RD'
+              : 'TH';
+    drawSafeLine(
+      pdf,
+      14,
+      y,
+      `4. REPAYMENT INSTALLMENT SCHEDULE (0% QARD HASAN — DUE ${dueDay}${suffix} MONTHLY)`,
+      {
+        bold: true,
+        fontSize: 10,
+        color: [6, 95, 70],
+      }
+    );
     y += 6;
     for (const inst of loan.installments) {
       ensureSpace(7);

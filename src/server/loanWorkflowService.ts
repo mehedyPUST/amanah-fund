@@ -317,7 +317,11 @@ export function buildSignedLoanApplicationJson(params: {
 
   const firstInstallmentDueDate =
     loan.installments?.[0]?.dueDate ||
-    computeInstallmentDueDate(loan.disbursedAt || loan.requestedAt, 1);
+    computeInstallmentDueDate(
+      loan.disbursedAt || loan.requestedAt,
+      1,
+      state.fundConfig.monthlyDueDay ?? 10
+    );
 
   const applicationId = loan.applicationId || loan.id;
   const applicantSignature: LoanApplicantSignature = loan.applicantSignature || {

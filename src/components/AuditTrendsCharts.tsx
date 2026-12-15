@@ -24,7 +24,7 @@ import type {
   LoanRequest,
   MonthlyCashflowPoint,
 } from '../types/coop.ts';
-import { formatBillingMonth, formatMoney } from '../utils/format.ts';
+import { formatBillingMonth, formatMoney, round2 } from '../utils/format.ts';
 import {
   isContributionOnOrAfterProjectStart,
   isIsoRecordOnOrAfterProjectStart,
@@ -37,6 +37,7 @@ interface AuditTrendsChartsProps {
   loans: LoanRequest[];
   monthlySeries: MonthlyCashflowPoint[];
   currency: FundConfig['currency'];
+  isReviewer?: boolean;
   projectStartDate?: string;
   loading?: boolean;
 }
@@ -103,6 +104,7 @@ export function AuditTrendsCharts({
   loans,
   monthlySeries,
   currency,
+  isReviewer = true,
   projectStartDate,
   loading = false,
 }: AuditTrendsChartsProps) {
@@ -159,8 +161,11 @@ export function AuditTrendsCharts({
     });
 
     if (contributions.length > 0) {
+      const canRebuildCoopContributions = isReviewer || monthlySeries.length === 0;
       monthBuckets.forEach((b) => {
-        b.monthlyContributions = 0;
+        if (canRebuildCoopContributions) {
+          b.monthlyContributions = 0;
+        }
         b.pendingContributions = 0;
       });
       contributions.forEach((c) => {
@@ -168,18 +173,21 @@ export function AuditTrendsCharts({
         const ym = c.billingMonth || c.submittedAt.slice(0, 7);
         const b = ensureBucket(ym);
         if (c.status === 'approved') {
-          b.monthlyContributions += c.amount;
+          if (canRebuildCoopContributions) {
+            b.monthlyContributions = round2(b.monthlyContributions + c.amount);
+          }
         } else if (c.status === 'pending') {
-          b.pendingContributions += c.amount;
+          b.pendingContributions = round2(b.pendingContributions + c.amount);
         }
       });
     }
 
     loans.forEach((loan) => {
-      if (loan.status === 'rejected') return;
+      if (loan.status !== 'active' && loan.status !== 'repaid') return;
       if (!isLoanOnOrAfterProjectStart(loan, effectiveStartDate)) return;
       const ym = (loan.disbursedAt || loan.approvedAt || loan.requestedAt).slice(0, 7);
-      ensureBucket(ym).monthlyLoanVolume += loan.amount;
+      const b = ensureBucket(ym);
+      b.monthlyLoanVolume = round2(b.monthlyLoanVolume + loan.amount);
     });
 
     if (loans.length > 0) {
@@ -193,7 +201,8 @@ export function AuditTrendsCharts({
             inst.paidAt &&
             isIsoRecordOnOrAfterProjectStart(inst.paidAt, effectiveStartDate)
           ) {
-            ensureBucket(inst.paidAt.slice(0, 7)).monthlyRepaid += inst.paidAmount;
+            const b = ensureBucket(inst.paidAt.slice(0, 7));
+            b.monthlyRepaid = round2(b.monthlyRepaid + inst.paidAmount);
           }
         });
       });
@@ -205,28 +214,30 @@ export function AuditTrendsCharts({
 
     return sortedMonths.map((month) => {
       const b = monthBuckets.get(month)!;
-      runningContributions += b.monthlyContributions;
-      runningLoanVolume += b.monthlyLoanVolume;
+      runningContributions = round2(runningContributions + b.monthlyContributions);
+      runningLoanVolume = round2(runningLoanVolume + b.monthlyLoanVolume);
 
       return {
         month,
         monthLabel: formatBillingMonth(month),
-        monthlyContributions: b.monthlyContributions,
-        pendingContributions: b.pendingContributions,
+        monthlyContributions: round2(b.monthlyContributions),
+        pendingContributions: round2(b.pendingContributions),
         cumulativeContributions: runningContributions,
-        monthlyLoanVolume: b.monthlyLoanVolume,
-        monthlyRepaid: b.monthlyRepaid,
+        monthlyLoanVolume: round2(b.monthlyLoanVolume),
+        monthlyRepaid: round2(b.monthlyRepaid),
         cumulativeLoanVolume: runningLoanVolume,
       };
     });
-  }, [contributions, loans, monthlySeries, projectStartDate]);
+  }, [contributions, loans, monthlySeries, isReviewer, projectStartDate]);
 
   const totals = useMemo(() => {
-    const totalApprovedContrib = chartData.reduce((s, d) => s + d.monthlyContributions, 0);
-    const totalLoanVol = chartData.reduce((s, d) => s + d.monthlyLoanVolume, 0);
-    const totalRepaid = chartData.reduce((s, d) => s + d.monthlyRepaid, 0);
+    const totalApprovedContrib = round2(
+      chartData.reduce((s, d) => s + d.monthlyContributions, 0)
+    );
+    const totalLoanVol = round2(chartData.reduce((s, d) => s + d.monthlyLoanVolume, 0));
+    const totalRepaid = round2(chartData.reduce((s, d) => s + d.monthlyRepaid, 0));
     const recoveryPct =
-      totalLoanVol > 0 ? Math.round((totalRepaid / totalLoanVol) * 100) : 100;
+      totalLoanVol > 0 ? Math.min(100, Math.round((totalRepaid / totalLoanVol) * 100)) : 100;
     return { totalApprovedContrib, totalLoanVol, totalRepaid, recoveryPct };
   }, [chartData]);
 

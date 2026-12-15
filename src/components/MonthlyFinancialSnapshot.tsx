@@ -7,6 +7,7 @@ import { ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDays } from 'lucide-re
 import Skeleton from 'react-loading-skeleton';
 import type {
   Contribution,
+  DashboardOverview,
   DashboardSectionId,
   FundConfig,
   LoanRequest,
@@ -15,6 +16,7 @@ import {
   formatBillingMonth,
   formatMoney,
   getDhakaCurrentYearMonth,
+  round2,
 } from '../utils/format.ts';
 import {
   isContributionOnOrAfterProjectStart,
@@ -28,6 +30,8 @@ interface MonthlyFinancialSnapshotProps {
   contributions: Contribution[];
   loans: LoanRequest[];
   config: FundConfig | null;
+  overview?: DashboardOverview | null;
+  isReviewer?: boolean;
   loading?: boolean;
   onNavigate?: (tab: SnapshotNavTarget) => void;
 }
@@ -36,6 +40,8 @@ export function MonthlyFinancialSnapshot({
   contributions,
   loans,
   config,
+  overview = null,
+  isReviewer = true,
   loading = false,
   onNavigate,
 }: MonthlyFinancialSnapshotProps) {
@@ -54,8 +60,32 @@ export function MonthlyFinancialSnapshot({
     const approvedContribs = monthContribs.filter((c) => c.status === 'approved');
     const pendingContribs = monthContribs.filter((c) => c.status === 'pending');
 
-    const totalContributions = approvedContribs.reduce((sum, c) => sum + c.amount, 0);
-    const pendingContributionsAmount = pendingContribs.reduce((sum, c) => sum + c.amount, 0);
+    const canUseCoopOverview = !isReviewer && Boolean(overview);
+    const overviewMatchesMonth = overview?.treasury.thisMonthKey === currentMonth;
+
+    const totalContributions = canUseCoopOverview
+      ? round2(
+          overviewMatchesMonth
+            ? overview!.treasury.thisMonthContributionCollected
+            : overview!.monthlySeries.find((m) => m.month === currentMonth)?.contributions ?? 0
+        )
+      : round2(approvedContribs.reduce((sum, c) => sum + c.amount, 0));
+
+    const approvedCount = canUseCoopOverview
+      ? overviewMatchesMonth
+        ? overview!.treasury.thisMonthMemberClearance.filter((m) => m.contributedAmount > 0).length
+        : approvedContribs.length
+      : approvedContribs.length;
+
+    const pendingContributionsAmount =
+      canUseCoopOverview && overviewMatchesMonth
+        ? round2(overview!.treasury.pendingContributionsAmount)
+        : round2(pendingContribs.reduce((sum, c) => sum + c.amount, 0));
+
+    const pendingCount =
+      canUseCoopOverview && overviewMatchesMonth
+        ? overview!.treasury.pendingContributionsCount
+        : pendingContribs.length;
 
     const monthWithdrawnLoans = loans.filter((l) => {
       if (l.status !== 'active' && l.status !== 'repaid') return false;
@@ -71,11 +101,13 @@ export function MonthlyFinancialSnapshot({
       return approvedMonth === currentMonth;
     });
 
-    const totalWithdrawnLoans = monthWithdrawnLoans.reduce((sum, l) => sum + l.amount, 0);
-    const awaitingDisbursementAmount = monthAwaitingRelease.reduce((sum, l) => sum + l.amount, 0);
+    const totalWithdrawnLoans = round2(monthWithdrawnLoans.reduce((sum, l) => sum + l.amount, 0));
+    const awaitingDisbursementAmount = round2(
+      monthAwaitingRelease.reduce((sum, l) => sum + l.amount, 0)
+    );
 
-    const netMonthlyFlow = totalContributions - totalWithdrawnLoans;
-    const totalVolume = totalContributions + totalWithdrawnLoans;
+    const netMonthlyFlow = round2(totalContributions - totalWithdrawnLoans);
+    const totalVolume = round2(totalContributions + totalWithdrawnLoans);
     const contribSharePct =
       totalVolume > 0 ? Math.round((totalContributions / totalVolume) * 100) : 0;
     const loanSharePct = totalVolume > 0 ? 100 - contribSharePct : 0;
@@ -84,9 +116,9 @@ export function MonthlyFinancialSnapshot({
       currentMonth,
       monthLabel: formatBillingMonth(currentMonth),
       totalContributions,
-      approvedCount: approvedContribs.length,
+      approvedCount,
       pendingContributionsAmount,
-      pendingCount: pendingContribs.length,
+      pendingCount,
       totalWithdrawnLoans,
       withdrawnCount: monthWithdrawnLoans.length,
       awaitingDisbursementAmount,
@@ -95,7 +127,7 @@ export function MonthlyFinancialSnapshot({
       contribSharePct,
       loanSharePct,
     };
-  }, [contributions, loans, config]);
+  }, [contributions, loans, config, overview, isReviewer]);
 
   if (loading) {
     return (

@@ -8,7 +8,7 @@ import type {
   PublicUser,
 } from '../types/coop.ts';
 import { buildSemanticDownloadFileName } from './fileNames.ts';
-import { formatBillingMonth, formatDateTime, formatShortDate } from './format.ts';
+import { formatBillingMonth, formatDateTime, formatShortDate, round2 } from './format.ts';
 
 export interface PdfStatementInput {
   user: PublicUser;
@@ -21,8 +21,8 @@ export interface PdfStatementInput {
 
 function pdfMoney(amount: number, currency: FundConfig['currency']): string {
   const formatted = new Intl.NumberFormat('en-US', {
-    maximumFractionDigits: 0,
-  }).format(Math.round(amount || 0));
+    maximumFractionDigits: 2,
+  }).format(round2(amount || 0));
   return `${currency} ${formatted}`;
 }
 
@@ -392,20 +392,28 @@ export function downloadContributionAndLoanPdfStatement({
     .slice()
     .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
 
-  const approvedContribTotal = scopedContribs
-    .filter((c) => c.status === 'approved')
-    .reduce((sum, c) => sum + c.amount, 0);
-  const pendingContribTotal = scopedContribs
-    .filter((c) => c.status === 'pending')
-    .reduce((sum, c) => sum + c.amount, 0);
+  const approvedContribTotal = round2(
+    scopedContribs
+      .filter((c) => c.status === 'approved')
+      .reduce((sum, c) => sum + c.amount, 0)
+  );
+  const pendingContribTotal = round2(
+    scopedContribs
+      .filter((c) => c.status === 'pending')
+      .reduce((sum, c) => sum + c.amount, 0)
+  );
 
-  const totalLoanPrincipal = scopedLoans
-    .filter((l) => l.status !== 'rejected')
-    .reduce((sum, l) => sum + l.amount, 0);
-  const totalLoanRepaid = scopedLoans.reduce((sum, l) => sum + l.totalRepaid, 0);
-  const activeLoanBalance = scopedLoans
-    .filter((l) => l.status === 'active')
-    .reduce((sum, l) => sum + l.remainingBalance, 0);
+  const totalLoanPrincipal = round2(
+    scopedLoans
+      .filter((l) => l.status === 'active' || l.status === 'repaid')
+      .reduce((sum, l) => sum + l.amount, 0)
+  );
+  const totalLoanRepaid = round2(scopedLoans.reduce((sum, l) => sum + l.totalRepaid, 0));
+  const activeLoanBalance = round2(
+    scopedLoans
+      .filter((l) => l.status === 'active')
+      .reduce((sum, l) => sum + l.remainingBalance, 0)
+  );
 
   if (locale === 'bn' && typeof document !== 'undefined') {
     printBanglaStatementViaIframe({
