@@ -120,21 +120,6 @@ export function StatisticsIcon({ strokeWidth = 1.7, ...props }: TileIconProps) {
   );
 }
 
-export function ManagerCycleIcon({ strokeWidth = 1.7, ...props }: TileIconProps) {
-  return (
-    <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>
-      <path
-        d="M3.5 9.25h17V7.25a2.5 2.5 0 0 0-2.5-2.5H6a2.5 2.5 0 0 0-2.5 2.5v2Z"
-        stroke="none"
-        className="amanah-icon-accent-fill"
-      />
-      <rect x="3.5" y="4.75" width="17" height="15.5" rx="2.5" className="amanah-icon-duotone" />
-      <path d="M8 2.75v3.5M16 2.75v3.5M3.5 9.5h17" />
-      <path d="M8.5 13.75h4.25m2.75 0h.01M8.5 16.75h.01m2.74 0h4.25" className="amanah-icon-accent-stroke" />
-    </svg>
-  );
-}
-
 export function CommitteesIcon({ strokeWidth = 1.7, ...props }: TileIconProps) {
   return (
     <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>

@@ -670,9 +670,6 @@ export function MobileMfsHome({
       onNavigate('transaction-history')
     ),
     statistics: makeTile('statistics', tNav('statistics'), () => onNavigate('statistics')),
-    'manager-cycle': makeTile('manager-cycle', tNav('managerCycle'), () =>
-      onNavigate('manager-cycle')
-    ),
     committees: makeTile('committees', tNav('committees'), () =>
       onNavigate('committees')
     ),

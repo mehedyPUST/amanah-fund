@@ -18,8 +18,6 @@ import {
   LeaderboardEntry,
   LoanRequest,
   LoanSensitiveDetails,
-  ManagerCycleSchedule,
-  ManagerCycleSlot,
   MemberActivationAdminView,
   MemberPublicProfile,
   MemberSummary,
@@ -1661,127 +1659,6 @@ function addUtcMonthsKeepingDay(dateStr: string, monthsToAdd: number): Date {
   const targetMonth = ((targetMonthTotal % 12) + 12) % 12;
   const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
   return new Date(Date.UTC(targetYear, targetMonth, Math.min(d, daysInTargetMonth)));
-}
-
-export function buildManagerCycleSchedule(
-  state: VaultState,
-  referenceDate = new Date()
-): ManagerCycleSchedule {
-  const cycleMonths = Math.max(
-    1,
-    Math.min(36, Math.round(Number(state.fundConfig.managerCycleMonths) || 3))
-  );
-  const rawStart = state.fundConfig.managerCycleStartDate || resolveProjectStartDate(state.fundConfig);
-  const cycleStartDate = /^\d{4}-\d{2}-\d{2}$/.test(rawStart)
-    ? rawStart
-    : resolveProjectStartDate(state.fundConfig);
-
-  const eligibleMembers = state.users
-    .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))
-    .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.memberCode.localeCompare(b.memberCode));
-
-  const activeDesignatedManagers = eligibleMembers
-    .filter((u) => userHasRole(u, 'manager'))
-    .map((u) => ({
-      id: u.id,
-      name: u.name,
-      memberCode: u.memberCode,
-      photoUrl: u.photoUrl,
-    }));
-
-  if (eligibleMembers.length === 0) {
-    return {
-      cycleMonths,
-      cycleStartDate,
-      eligibleMembersCount: 0,
-      currentCycleNumber: null,
-      currentSlot: null,
-      nextSlot: null,
-      activeDesignatedManagers,
-      slots: [],
-    };
-  }
-
-  const refDateOnly = new Date(
-    Date.UTC(
-      referenceDate.getUTCFullYear(),
-      referenceDate.getUTCMonth(),
-      referenceDate.getUTCDate()
-    )
-  );
-  const startDateObj = addUtcMonthsKeepingDay(cycleStartDate, 0);
-
-  let currentIdx = -1;
-  if (refDateOnly >= startDateObj) {
-    const roughMonths =
-      (refDateOnly.getUTCFullYear() - startDateObj.getUTCFullYear()) * 12 +
-      (refDateOnly.getUTCMonth() - startDateObj.getUTCMonth());
-    let candidate = Math.max(0, Math.floor(roughMonths / cycleMonths));
-    while (addUtcMonthsKeepingDay(cycleStartDate, (candidate + 1) * cycleMonths) <= refDateOnly) {
-      candidate += 1;
-    }
-    while (candidate > 0 && addUtcMonthsKeepingDay(cycleStartDate, candidate * cycleMonths) > refDateOnly) {
-      candidate -= 1;
-    }
-    currentIdx = candidate;
-  }
-
-  const historicalLookback = Math.min(12, Math.max(4, eligibleMembers.length));
-  const upcomingTargetCount = Math.max(
-    eligibleMembers.length * 2,
-    (currentIdx >= 0 ? currentIdx : 0) + Math.max(eligibleMembers.length + 2, 6)
-  );
-  const totalSlots = Math.min(60, Math.max(eligibleMembers.length, upcomingTargetCount));
-  const windowStart = Math.max(0, currentIdx - historicalLookback);
-
-  const slots: ManagerCycleSlot[] = [];
-  for (let i = windowStart; i < totalSlots; i += 1) {
-    const member = eligibleMembers[i % eligibleMembers.length];
-    const slotStart = addUtcMonthsKeepingDay(cycleStartDate, i * cycleMonths);
-    const nextSlotStart = addUtcMonthsKeepingDay(cycleStartDate, (i + 1) * cycleMonths);
-    const slotEnd = new Date(nextSlotStart.getTime() - 24 * 60 * 60 * 1000);
-
-    const status: ManagerCycleSlot['status'] =
-      currentIdx < 0
-        ? i === 0
-          ? 'upcoming'
-          : 'upcoming'
-        : i < currentIdx
-          ? 'completed'
-          : i === currentIdx
-            ? 'current'
-            : 'upcoming';
-
-    slots.push({
-      cycleNumber: i + 1,
-      memberId: member.id,
-      memberName: member.name,
-      memberCode: member.memberCode,
-      currentRole: member.role,
-      joinedAt: member.joinedAt,
-      photoUrl: member.photoUrl,
-      startDate: slotStart.toISOString().slice(0, 10),
-      endDate: slotEnd.toISOString().slice(0, 10),
-      status,
-    });
-  }
-
-  const currentSlot = slots.find((s) => s.status === 'current') || null;
-  const nextSlot =
-    currentSlot
-      ? slots.find((s) => s.cycleNumber === currentSlot.cycleNumber + 1) || null
-      : slots[0] || null;
-
-  return {
-    cycleMonths,
-    cycleStartDate,
-    eligibleMembersCount: eligibleMembers.length,
-    currentCycleNumber: currentSlot ? currentSlot.cycleNumber : null,
-    currentSlot,
-    nextSlot,
-    activeDesignatedManagers,
-    slots,
-  };
 }
 
 export function isSafeUploadedUrl(raw: unknown): boolean {

@@ -10,7 +10,6 @@ import {
   ArrowRight,
   BadgeCheck,
   BellRing,
-  CalendarSync,
   ChartColumn,
   CheckCircle2,
   ChevronLeft,
@@ -51,7 +50,6 @@ import { CommunityView } from './CommunityView.tsx';
 import { MobileDashboardShellSkeleton } from './DashboardSkeletons.tsx';
 import { HeaderNotificationBell } from './HeaderNotificationBell.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
-import { ManagerCycleView } from './ManagerCycleView.tsx';
 import { ManagerDeskView, type ManagerDeskTab } from './ManagerDeskView.tsx';
 import { MemberProfile } from './MemberProfile.tsx';
 import { MemberPublicProfileView } from './MemberPublicProfileView.tsx';
@@ -134,7 +132,6 @@ const MEMBER_NAV_ITEMS: NavItemConfig[] = [
   { id: 'community', label: 'Community', Icon: MessagesSquare, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'committees', label: 'Committees', Icon: Landmark, group: 'cooperativeShura', iconColor: 'emerald' },
-  { id: 'manager-cycle', label: 'Manager Cycle', Icon: CalendarSync, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'statistics', label: 'Statistics', Icon: ChartColumn, group: 'cooperativeShura', iconColor: 'emerald' },
   { id: 'notification', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
   { id: 'my-profile', label: 'Profile', Icon: CircleUserRound, group: 'accountApp', iconColor: 'slate' },
@@ -154,7 +151,6 @@ const ADMIN_PRIMARY_ITEMS: NavItemConfig[] = [
   { id: 'community', label: 'Community', Icon: MessagesSquare, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'committees', label: 'Committees', Icon: Landmark, group: 'cooperativeShura', iconColor: 'emerald' },
-  { id: 'manager-cycle', label: 'Manager Cycle', Icon: CalendarSync, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'notification', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
   { id: 'my-profile', label: 'Profile', Icon: CircleUserRound, group: 'accountApp', iconColor: 'slate' },
 ];
@@ -177,7 +173,6 @@ const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> 
   community: 'sky',
   members: 'sky',
   committees: 'emerald',
-  'manager-cycle': 'amber',
   statistics: 'emerald',
   'manager-desk': 'amber',
   'member-registry': 'sky',
@@ -229,7 +224,6 @@ const SECTION_TONE_MAP: Record<DashboardSectionId, SectionAccentTone> = {
   'transaction-history': 'emerald',
   ballot: 'amber',
   notification: 'amber',
-  'manager-cycle': 'amber',
   committees: 'emerald',
   'manager-desk': 'amber',
   'my-profile': 'emerald',
@@ -1972,15 +1966,6 @@ export function DashboardShell() {
         active: activeSection === 'committees',
         onClick: () => navigateToPage('committees', true),
       },
-      {
-        id: 'manager-cycle',
-        label: tNav('managerCycle'),
-        Icon: CalendarSync,
-        iconColor: 'amber' as NavIconColor,
-        active: activeSection === 'manager-cycle',
-        accent: 'amber' as const,
-        onClick: () => navigateToPage('manager-cycle', true),
-      },
       ...(!isAdmin
         ? [
             {
@@ -2987,24 +2972,11 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {activeSection === 'manager-cycle' && (
-                <section id="manager-cycle" className="space-y-4 pb-8">
-                  <ManagerCycleView
-                    user={user}
-                    config={overview?.config || null}
-                    onViewMemberProfile={handleViewMemberProfile}
-                    onOpenConfig={isAdmin ? () => navigateToPage('site-settings', false) : undefined}
-                    onRefresh={handleRefreshWithAutoSync}
-                  />
-                </section>
-              )}
-
               {activeSection === 'committees' && (
                 <section id="committees" className="space-y-4 pb-8">
                   <CommitteesView
                     user={user}
                     onViewMemberProfile={handleViewMemberProfile}
-                    onOpenManagerCycle={() => navigateToPage('manager-cycle', false)}
                     onRefresh={handleRefreshWithAutoSync}
                   />
                 </section>
@@ -3056,7 +3028,6 @@ export function DashboardShell() {
                     profileChangeRequests={profileChangeRequests}
                     requestedTab={managerDeskTabRequest}
                     onViewMemberProfile={handleViewMemberProfile}
-                    onOpenManagerCycle={() => navigateToPage('manager-cycle', false)}
                     onRefresh={handleRefreshWithAutoSync}
                   />
                 </section>

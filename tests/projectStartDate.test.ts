@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDashboardOverview,
   buildGoogleSheetsBlueprint,
-  buildManagerCycleSchedule,
   buildMemberPublicProfile,
   buildMemberSummaries,
   buildMonthlySheetData,
@@ -41,8 +40,6 @@ function buildFixtureState(projectStartDate: string): VaultState {
     monthlyContributionAmount: 5000,
     maxLoanAmount: 50000,
     loanSavingsCapPct: 75,
-    managerCycleMonths: 3,
-    managerCycleStartDate: undefined,
   };
 
   base.users = [
@@ -402,10 +399,6 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
     expect(summaryTab?.rows.some((r) => r[0] === 'Project Start Date' && r[1] === '2026-03-01')).toBe(true);
     expect(contribTab?.rows.length).toBe(4); // header + 3 post-March contributions
     expect(loansTab?.rows.length).toBe(2); // header + 1 post-March loan
-
-    // Manager cycle falls back to projectStartDate when managerCycleStartDate is unset
-    const schedule = buildManagerCycleSchedule(marState, refDate);
-    expect(schedule.cycleStartDate).toBe('2026-03-01');
 
     // Vault normalization ensures invalid/missing projectStartDate falls back to DEFAULT_PROJECT_START_DATE
     const badState = buildFixtureState('2026-02-31');

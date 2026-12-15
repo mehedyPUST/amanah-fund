@@ -30,8 +30,6 @@ function buildBaseFundConfig(): FundConfig {
     voteThresholdNumerator: 2,
     voteThresholdDenominator: 3,
     maturityDate: '2035-12-31',
-    managerCycleMonths: 3,
-    managerCycleStartDate: '2026-01-01',
     halalInvestmentThesis: 'Post-maturity Halal investments.',
     updatedAt: '2026-01-01T00:00:00.000Z',
     updatedBy: 'Treasury Admin',

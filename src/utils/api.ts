@@ -31,7 +31,6 @@ import type {
   FundConfig,
   HalalProject,
   LoanRequest,
-  ManagerCycleSchedule,
   MaritalStatus,
   MemberGender,
   MemberPrimaryBankInfo,
@@ -891,7 +890,6 @@ export const api = {
     apiRequest<{ profile: MemberPublicProfile }>(
       `/api/members/${encodeURIComponent(memberId)}/profile`
     ),
-  getManagerCycle: () => apiRequest<{ schedule: ManagerCycleSchedule }>('/api/manager-cycle'),
   getCommittees: () =>
     apiRequest<{ committees: CommitteesOverviewPayload }>('/api/committees'),
   createCommitteeTerm: (payload: {

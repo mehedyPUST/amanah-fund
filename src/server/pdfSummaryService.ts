@@ -6,7 +6,8 @@ import {
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
-import { buildDashboardOverview, buildManagerCycleSchedule } from './coopService.ts';
+import { isAdminOnlyUser, userHasRole } from '../utils/roles.ts';
+import { buildDashboardOverview } from './coopService.ts';
 import type { VaultState } from './db.ts';
 
 export interface MonthlyFundSummaryData {
@@ -41,7 +42,6 @@ export interface MonthlyFundSummaryData {
     submittedAt: string;
   }>;
   currentManagerName: string;
-  currentCycleWindow: string;
 }
 
 function fmtMoney(amount: number, currency: string): string {
@@ -108,7 +108,9 @@ export function buildMonthlyFundSummaryData(
     totalRepaid: item.totalRepaid,
   }));
 
-  const cycle = buildManagerCycleSchedule(state);
+  const activeManagers = state.users
+    .filter((u) => u.status === 'active' && !isAdminOnlyUser(u) && userHasRole(u, 'manager'))
+    .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.memberCode.localeCompare(b.memberCode));
 
   return {
     monthKey: targetMonth,
@@ -134,12 +136,10 @@ export function buildMonthlyFundSummaryData(
       status: c.status,
       submittedAt: c.submittedAt.slice(0, 10),
     })),
-    currentManagerName: cycle.currentSlot
-      ? `${cycle.currentSlot.memberName} (${cycle.currentSlot.memberCode})`
-      : 'Unassigned',
-    currentCycleWindow: cycle.currentSlot
-      ? `${cycle.currentSlot.startDate} to ${cycle.currentSlot.endDate}`
-      : 'N/A',
+    currentManagerName:
+      activeManagers.length > 0
+        ? activeManagers.map((m) => `${m.name} (${m.memberCode})`).join(', ')
+        : 'Unassigned',
   };
 }
 
@@ -198,7 +198,7 @@ export function generateMonthlyFundSummaryPdfBuffer(
       'Member Clearance Standing',
       `${summary.clearedMembersCount} / ${summary.contributingMembersCount} members cleared`,
     ],
-    ['Rotating Duty Manager', `${summary.currentManagerName} (${summary.currentCycleWindow})`],
+    ['Designated Manager(s)', summary.currentManagerName],
   ];
 
   const colW = (pageWidth - margin * 2 - 4) / 2;

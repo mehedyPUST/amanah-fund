@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import {
   AlertTriangle,
-  CalendarClock,
   CalendarPlus,
   Check,
   CheckCircle2,
@@ -103,7 +102,6 @@ interface ManagerDeskViewProps {
   profileChangeRequests: ProfileChangeRequest[];
   requestedTab?: { tab: ManagerDeskTab; key: number } | null;
   onViewMemberProfile?: (memberId: string) => void;
-  onOpenManagerCycle?: () => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -121,7 +119,6 @@ export function ManagerDeskView({
   profileChangeRequests,
   requestedTab = null,
   onViewMemberProfile,
-  onOpenManagerCycle,
   onRefresh,
 }: ManagerDeskViewProps) {
   const t = useTranslations('ManagerDesk');
@@ -838,16 +835,6 @@ export function ManagerDeskView({
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {onOpenManagerCycle && (
-              <button
-                type="button"
-                onClick={onOpenManagerCycle}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-teal-50/70 dark:hover:bg-teal-950/30 hover:border-teal-300 dark:hover:border-teal-800 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
-              >
-                <CalendarClock className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
-                <span>{t('rotationTimeline')}</span>
-              </button>
-            )}
             <div className="text-xs font-mono tabular-nums px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-50/90 to-teal-50/90 dark:from-emerald-950/40 dark:to-teal-950/40 text-emerald-800 dark:text-emerald-300">
               {t('availableFundBalanceLabel', { amount: formatMoney(availableLiquidity, ccy) })}
             </div>

@@ -108,7 +108,6 @@ import {
   buildCommitteesOverview,
   buildDashboardOverview,
   buildGoogleSheetsBlueprint,
-  buildManagerCycleSchedule,
   buildMemberPublicProfile,
   buildMemberSummaries,
   buildMonthlySheetData,
@@ -7044,17 +7043,6 @@ apiRouter.get('/members/:id/profile', requireAuth, async (req: AuthenticatedRequ
   }
 });
 
-apiRouter.get('/manager-cycle', requireAuth, async (_req: AuthenticatedRequest, res) => {
-  try {
-    const state = await loadVaultState();
-    const schedule = buildManagerCycleSchedule(state);
-    res.json({ schedule });
-  } catch (err) {
-    console.error('Manager cycle error:', err);
-    res.status(500).json({ error: 'Failed to build manager rotation schedule.' });
-  }
-});
-
 apiRouter.get('/committees', requireAuth, async (_req: AuthenticatedRequest, res) => {
   try {
     const state = await loadVaultState();
@@ -8470,7 +8458,6 @@ apiRouter.patch(
       const maxInstallmentMonths = Number(body.maxInstallmentMonths);
       const guarantorThresholdAmount = Number(body.guarantorThresholdAmount);
       const requiredGuarantorsCount = Number(body.requiredGuarantorsCount);
-      const managerCycleMonths = Number(body.managerCycleMonths);
       const voteThresholdNumerator = Number(body.voteThresholdNumerator);
       const voteThresholdDenominator = Number(body.voteThresholdDenominator);
 
@@ -8616,29 +8603,6 @@ apiRouter.patch(
           .status(400)
           .json({ error: 'Vote quorum numerator cannot exceed the denominator.' });
         return;
-      }
-      if (
-        body.managerCycleMonths !== undefined &&
-        (!Number.isInteger(managerCycleMonths) ||
-          managerCycleMonths < 1 ||
-          managerCycleMonths > 36)
-      ) {
-        res
-          .status(400)
-          .json({ error: 'Manager cycle duration must be an integer between 1 and 36 months.' });
-        return;
-      }
-      if (body.managerCycleStartDate !== undefined) {
-        const parsedStart = Date.parse(`${body.managerCycleStartDate}T00:00:00Z`);
-        if (
-          !/^\d{4}-\d{2}-\d{2}$/.test(body.managerCycleStartDate) ||
-          Number.isNaN(parsedStart)
-        ) {
-          res
-            .status(400)
-            .json({ error: 'Manager cycle start date must be a valid YYYY-MM-DD date.' });
-          return;
-        }
       }
 
       const nextState = await updateVaultState((draft) => {
@@ -8798,26 +8762,6 @@ apiRouter.patch(
         if (body.maturityDate !== undefined && body.maturityDate !== cfg.maturityDate) {
           changes.maturityDate = { from: cfg.maturityDate, to: body.maturityDate };
           cfg.maturityDate = body.maturityDate;
-        }
-        if (
-          body.managerCycleMonths !== undefined &&
-          managerCycleMonths !== cfg.managerCycleMonths
-        ) {
-          changes.managerCycleMonths = {
-            from: cfg.managerCycleMonths ?? 3,
-            to: managerCycleMonths,
-          };
-          cfg.managerCycleMonths = managerCycleMonths;
-        }
-        if (
-          body.managerCycleStartDate !== undefined &&
-          body.managerCycleStartDate !== cfg.managerCycleStartDate
-        ) {
-          changes.managerCycleStartDate = {
-            from: cfg.managerCycleStartDate ?? '2026-01-01',
-            to: body.managerCycleStartDate,
-          };
-          cfg.managerCycleStartDate = body.managerCycleStartDate;
         }
         if (typeof body.halalInvestmentThesis === 'string' && body.halalInvestmentThesis.trim()) {
           const nextThesis = body.halalInvestmentThesis.trim();
@@ -8987,12 +8931,10 @@ apiRouter.patch(
           action: 'FUND_POLICY_UPDATED',
           resourceType: 'config',
           resourceId: cfg.id,
-          summary: `${viewer.name} updated cooperative policy (start ${cfg.projectStartDate ?? DEFAULT_PROJECT_START_DATE}, maturity ${cfg.maturityDate}, quorum ${cfg.voteThresholdNumerator}/${cfg.voteThresholdDenominator}, manager cycle ${cfg.managerCycleMonths ?? 3}m)`,
+          summary: `${viewer.name} updated cooperative policy (start ${cfg.projectStartDate ?? DEFAULT_PROJECT_START_DATE}, maturity ${cfg.maturityDate}, quorum ${cfg.voteThresholdNumerator}/${cfg.voteThresholdDenominator})`,
           payload: {
             projectStartDate: cfg.projectStartDate ?? DEFAULT_PROJECT_START_DATE,
             maturityDate: cfg.maturityDate,
-            managerCycleMonths: cfg.managerCycleMonths ?? 3,
-            managerCycleStartDate: cfg.managerCycleStartDate ?? '2026-01-01',
             voteThresholdNumerator: cfg.voteThresholdNumerator,
             voteThresholdDenominator: cfg.voteThresholdDenominator,
             monthlyContributionAmount: cfg.monthlyContributionAmount,

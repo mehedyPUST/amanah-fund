@@ -211,12 +211,6 @@ export function AdminSiteSettingsView({
   const [voteThresholdDenominator, setVoteThresholdDenominator] = useState(
     String(config?.voteThresholdDenominator ?? 4)
   );
-  const [managerCycleMonths, setManagerCycleMonths] = useState(
-    String(config?.managerCycleMonths ?? 12)
-  );
-  const [managerCycleStartDate, setManagerCycleStartDate] = useState(
-    config?.managerCycleStartDate || '2027-01-01'
-  );
   const [monthlyReportAutoEmail, setMonthlyReportAutoEmail] = useState<boolean>(
     config?.monthlyReportAutoEmail ?? true
   );
@@ -277,8 +271,6 @@ export function AdminSiteSettingsView({
     setRequiredGuarantorsCount(String(cfg.requiredGuarantorsCount ?? 1));
     setVoteThresholdNumerator(String(cfg.voteThresholdNumerator ?? 3));
     setVoteThresholdDenominator(String(cfg.voteThresholdDenominator ?? 4));
-    setManagerCycleMonths(String(cfg.managerCycleMonths ?? 12));
-    setManagerCycleStartDate(cfg.managerCycleStartDate || '2027-01-01');
     setMonthlyReportAutoEmail(cfg.monthlyReportAutoEmail ?? true);
     setHalalThesis(cfg.halalInvestmentThesis);
     setMobileMemberOverviewIcons(
@@ -328,8 +320,6 @@ export function AdminSiteSettingsView({
       Number(requiredGuarantorsCount) !== (config.requiredGuarantorsCount ?? 1) ||
       Number(voteThresholdNumerator) !== (config.voteThresholdNumerator ?? 3) ||
       Number(voteThresholdDenominator) !== (config.voteThresholdDenominator ?? 4) ||
-      Number(managerCycleMonths) !== (config.managerCycleMonths ?? 12) ||
-      managerCycleStartDate !== (config.managerCycleStartDate || '2027-01-01') ||
       monthlyReportAutoEmail !== (config.monthlyReportAutoEmail ?? true) ||
       halalThesis.trim() !== (config.halalInvestmentThesis || '').trim() ||
       !areMobileOverviewConfigsEqual(
@@ -359,8 +349,6 @@ export function AdminSiteSettingsView({
     requiredGuarantorsCount,
     voteThresholdNumerator,
     voteThresholdDenominator,
-    managerCycleMonths,
-    managerCycleStartDate,
     monthlyReportAutoEmail,
     halalThesis,
     mobileMemberOverviewIcons,
@@ -397,19 +385,8 @@ export function AdminSiteSettingsView({
 
   function handleSavePolicy(e: FormEvent) {
     e.preventDefault();
-    const cycleMonthsNum = Math.floor(Number(managerCycleMonths));
     const quorumNum = Math.floor(Number(voteThresholdNumerator));
     const quorumDen = Math.floor(Number(voteThresholdDenominator));
-
-    if (!Number.isFinite(cycleMonthsNum) || cycleMonthsNum < 1 || cycleMonthsNum > 36) {
-      setModal({
-        mode: 'notice',
-        tone: 'red',
-        title: t('invalidCycleTitle'),
-        description: t('invalidCycleDesc'),
-      });
-      return;
-    }
 
     if (
       !Number.isInteger(quorumNum) ||
@@ -499,7 +476,6 @@ export function AdminSiteSettingsView({
             total: Math.max(1, activeMembersCount),
           }),
         },
-        { label: t('detailCycleInterval'), value: t('everyNMonths', { count: cycleMonthsNum }) },
         { label: t('detailProjectStartDate'), value: formatShortDate(projectStartDate) },
         {
           label: t('detailIntakeMaturity'),
@@ -541,8 +517,6 @@ export function AdminSiteSettingsView({
           requiredGuarantorsCount: Number(requiredGuarantorsCount),
           voteThresholdNumerator: quorumNum,
           voteThresholdDenominator: quorumDen,
-          managerCycleMonths: cycleMonthsNum,
-          managerCycleStartDate,
           monthlyReportAutoEmail,
           halalInvestmentThesis: halalThesis,
           mobileMemberOverviewIcons,
@@ -555,7 +529,6 @@ export function AdminSiteSettingsView({
             name: fundName.trim(),
             num: quorumNum,
             den: quorumDen,
-            months: cycleMonthsNum,
           })
         );
       },
@@ -1419,63 +1392,7 @@ export function AdminSiteSettingsView({
                 </div>
               </div>
 
-              {/* Group 4: Manager Rotation Cycle */}
-              <div className="space-y-3">
-                <div className="border-b border-slate-100 dark:border-slate-800 pb-2">
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {t('group4Title')}
-                  </h3>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
-                        {t('labelCycleMonths')}
-                      </label>
-                      <div className="flex items-center gap-1">
-                        {[3, 6, 12].map((preset) => (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => setManagerCycleMonths(String(preset))}
-                            className={`px-1.5 py-0.5 rounded text-xs font-mono border cursor-pointer transition-colors ${
-                              Number(managerCycleMonths) === preset
-                                ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                                : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-emerald-300 dark:hover:border-emerald-700'
-                            }`}
-                          >
-                            {t('presetMonthsShort', { count: preset })}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <input
-                      type="number"
-                      min={1}
-                      max={36}
-                      required
-                      value={managerCycleMonths}
-                      onChange={(e) => setManagerCycleMonths(e.target.value)}
-                      className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      {t('labelCycleStartDate')}
-                    </label>
-                    <DateInput
-                      required
-                      value={managerCycleStartDate}
-                      onChange={setManagerCycleStartDate}
-                      className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Group 5: Default Member Mobile Overview Icons */}
+              {/* Group 4: Default Member Mobile Overview Icons */}
               <div className="space-y-3">
                 <div className="border-b border-slate-100 dark:border-slate-800 pb-2">
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">

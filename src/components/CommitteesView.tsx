@@ -6,7 +6,6 @@ import {
   Archive,
   ArrowRight,
   Building2,
-  CalendarClock,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -45,7 +44,6 @@ import { useToast } from './ToastProvider.tsx';
 interface CommitteesViewProps {
   user: PublicUser;
   onViewMemberProfile?: (memberId: string) => void;
-  onOpenManagerCycle?: () => void;
   onRefresh?: () => Promise<void>;
 }
 
@@ -105,7 +103,6 @@ const COMMITTEE_KEYS: readonly CommitteeKey[] = ['shura', 'accounts', 'bank_hold
 export function CommitteesView({
   user,
   onViewMemberProfile,
-  onOpenManagerCycle,
   onRefresh,
 }: CommitteesViewProps) {
   const t = useTranslations('Committees');
@@ -477,16 +474,6 @@ export function CommitteesView({
               {t('orgStructureDesc')}
             </p>
           </div>
-          {onOpenManagerCycle && (
-            <button
-              type="button"
-              onClick={onOpenManagerCycle}
-              className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#052735] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <CalendarClock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-              <span>{t('openManagerCycleBtn')}</span>
-            </button>
-          )}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">

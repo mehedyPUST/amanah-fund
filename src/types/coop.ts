@@ -17,7 +17,6 @@ export type DashboardSectionId =
   | 'member-registry'
   | 'site-settings'
   | 'member-profile'
-  | 'manager-cycle'
   | 'committees'
   | 'members'
   | 'balance-sheet';
@@ -48,7 +47,6 @@ export type MobileMemberTileId =
   | 'balance-sheet'
   | 'transaction-history'
   | 'statistics'
-  | 'manager-cycle'
   | 'committees'
   | 'voting'
   | 'charter'
@@ -314,8 +312,6 @@ export interface FundConfig {
   monthlyDueDay?: number;
   lateFeeAmount?: number;
   registrationFeeAmount?: number;
-  managerCycleMonths?: number;
-  managerCycleStartDate?: string; // YYYY-MM-DD
   halalInvestmentThesis: string;
   constitutionPdfUrl?: string;
   constitutionPdfName?: string;
@@ -1193,35 +1189,6 @@ export interface MemberPublicProfile {
   about: MemberPublicProfileAbout;
   fundSummary: MemberPublicProfileFundSummary;
   communityPosts: CommunityPost[];
-}
-
-export interface ManagerCycleSlot {
-  cycleNumber: number;
-  memberId: string;
-  memberName: string;
-  memberCode: string;
-  currentRole: UserRole;
-  joinedAt?: string;
-  photoUrl?: string;
-  startDate: string;
-  endDate: string;
-  status: 'completed' | 'current' | 'upcoming';
-}
-
-export interface ManagerCycleSchedule {
-  cycleMonths: number;
-  cycleStartDate: string;
-  eligibleMembersCount: number;
-  currentCycleNumber: number | null;
-  currentSlot: ManagerCycleSlot | null;
-  nextSlot: ManagerCycleSlot | null;
-  activeDesignatedManagers: Array<{
-    id: string;
-    name: string;
-    memberCode: string;
-    photoUrl?: string;
-  }>;
-  slots: ManagerCycleSlot[];
 }
 
 export type NoticePriority = 'normal' | 'important' | 'urgent';

@@ -330,8 +330,6 @@ export function createEmptyVaultState(): VaultState {
     monthlyDueDay: 10,
     lateFeeAmount: 0,
     registrationFeeAmount: 200,
-    managerCycleMonths: 12,
-    managerCycleStartDate: '2027-01-01',
     monthlyReportAutoEmail: true,
     halalInvestmentThesis:
       'VISION-36 (Jan 2027 – Dec 2036): Deploy accumulated Halal capital with 75% member approval into 1 land share per member share, Islamic schools across at least 3 districts, residential housing societies in City Corporations, and Maktab institutions in northern and hill-tract districts as capacity permits.',
@@ -458,11 +456,11 @@ export function normalizeVaultState(state: VaultState): VaultState {
     if (state.fundConfig.requiredGuarantorsCount === undefined) {
       state.fundConfig.requiredGuarantorsCount = 1;
     }
-    if (state.fundConfig.managerCycleMonths === undefined) {
-      state.fundConfig.managerCycleMonths = 12;
+    if ('managerCycleMonths' in state.fundConfig) {
+      delete (state.fundConfig as unknown as Record<string, unknown>).managerCycleMonths;
     }
-    if (!state.fundConfig.managerCycleStartDate) {
-      state.fundConfig.managerCycleStartDate = '2027-01-01';
+    if ('managerCycleStartDate' in state.fundConfig) {
+      delete (state.fundConfig as unknown as Record<string, unknown>).managerCycleStartDate;
     }
     if (!isValidIsoDateYmd(state.fundConfig.projectStartDate)) {
       state.fundConfig.projectStartDate = DEFAULT_PROJECT_START_DATE;

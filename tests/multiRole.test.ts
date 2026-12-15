@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { sanitizeUser, signAuthToken } from '../src/server/auth.ts';
-import { buildManagerCycleSchedule, evaluateLoanEligibility } from '../src/server/coopService.ts';
+import { evaluateLoanEligibility } from '../src/server/coopService.ts';
 import type { StoredUser, VaultState } from '../src/server/db.ts';
 import {
   isAdminOnlyUser,
@@ -177,10 +177,5 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     // Same user after switching session role to member passes role gate
     const dualAsMember = evaluateLoanEligibility(state, dualUser.id, refDate, 'member');
     expect(dualAsMember.eligible).toBe(true);
-
-    // Manager cycle excludes pure admin, includes dual-role member & designates them as manager
-    const schedule = buildManagerCycleSchedule(state, refDate);
-    expect(schedule.eligibleMembersCount).toBe(2);
-    expect(schedule.activeDesignatedManagers.map((m) => m.id)).toEqual(['dual-user']);
   });
 });
