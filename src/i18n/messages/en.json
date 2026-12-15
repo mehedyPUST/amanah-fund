@@ -5221,6 +5221,8 @@
     "secondaryEmailHint": "Optional · Any valid email provider is allowed (Yahoo, Outlook, custom domain).",
     "errSecondaryEmailInvalid": "Please enter a valid secondary email address.",
     "errSecondaryEmailSameAsPrimary": "Secondary Email cannot match your Primary Email address.",
+    "errPrimaryEmailInvalid": "Please enter a valid Primary Email address.",
+    "noChangesDetected": "No changes detected compared to your saved credentials.",
     "labelMobile": "Mobile Number",
     "placeholderMobile": "e.g. 017XXXXXXXX",
     "labelOccupation": "Occupation",

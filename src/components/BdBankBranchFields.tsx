@@ -163,17 +163,19 @@ export function BdBankBranchFields({
 
   useEffect(() => {
     if (resetTrigger > 0) {
-      setCustomBankMode(false);
-      setCustomBranchMode(false);
+      setCustomBankMode(Boolean(trimmedBank && !knownBank));
+      setCustomBranchMode(
+        Boolean(trimmedBank && !knownBank) || Boolean(trimmedBranch && !knownBranch)
+      );
       setBankOpen(false);
       setDistrictOpen(false);
       setBranchOpen(false);
       setBankQuery('');
       setDistrictQuery('');
       setBranchQuery('');
-      setSelectedDistrict('');
+      setSelectedDistrict(matchedBranchEntry?.district || '');
     }
-  }, [resetTrigger]);
+  }, [resetTrigger, trimmedBank, trimmedBranch, knownBank, knownBranch, matchedBranchEntry]);
 
   // Keep synced if external value changes to a known bank/branch (e.g. async profile hydration)
   useEffect(() => {

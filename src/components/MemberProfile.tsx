@@ -67,7 +67,7 @@ import {
   isBdAddressComplete,
 } from '../utils/bdLocations.ts';
 import { formatDateTime, isPdfFileUrl } from '../utils/format.ts';
-import { validateOptionalSecondaryEmail } from '../utils/emailValidation.ts';
+import { isValidEmailSyntax, validateOptionalSecondaryEmail } from '../utils/emailValidation.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import {
   containsBanglaScript,
@@ -200,10 +200,14 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
   const [profile, setProfile] = useState<PublicUser>(user);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloadingAppPdf, setDownloadingAppPdf] = useState(false);
+  const [bankResetTrigger, setBankResetTrigger] = useState(0);
   const [photoBroken, setPhotoBroken] = useState(false);
   const [agreementBroken, setAgreementBroken] = useState(false);
+  const contactSectionRef = useRef<HTMLElement | null>(null);
+  const credErrorBottomRef = useRef<HTMLDivElement | null>(null);
   const [expandedTopics, setExpandedTopics] = useState<{
     credentials: boolean;
     contact: boolean;
@@ -482,38 +486,59 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     if (loaded.notificationPreferences) {
       setPrefs(loaded.notificationPreferences);
     }
+    setBankResetTrigger((prev) => prev + 1);
     setPhotoBroken(false);
     setAgreementBroken(false);
+  }, []);
+
+  const reportCredError = useCallback((message: string) => {
+    setCredError(message);
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        credErrorBottomRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+        });
+      });
+    }
   }, []);
 
   const tRef = useRef(t);
   tRef.current = t;
 
-  const loadProfile = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [res, reqRes, refRes] = await Promise.all([
-        api.getProfile(),
-        api.getProfileChangeRequests().catch(() => ({ requests: [] as ProfileChangeRequest[] })),
-        api.getReferenceMembers().catch(() => ({ members: [] as Array<{ name: string; memberCode: string }> })),
-      ]);
-      populateForm(res.user);
-      setChangeRequests(reqRes.requests.filter((r) => r.userId === user.id));
-      setReferenceOptions(refRes.members || []);
-    } catch (err) {
-      setModal({
-        mode: 'notice',
-        tone: 'red',
-        title: tRef.current('loadFailedTitle'),
-        description: err instanceof Error ? err.message : tRef.current('loadFailedDesc'),
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [populateForm, user.id]);
+  const loadProfile = useCallback(
+    async (silent = false) => {
+      if (silent) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      try {
+        const [res, reqRes, refRes] = await Promise.all([
+          api.getProfile(),
+          api.getProfileChangeRequests().catch(() => ({ requests: [] as ProfileChangeRequest[] })),
+          api.getReferenceMembers().catch(() => ({ members: [] as Array<{ name: string; memberCode: string }> })),
+        ]);
+        populateForm(res.user);
+        setChangeRequests(reqRes.requests.filter((r) => r.userId === user.id));
+        setReferenceOptions(refRes.members || []);
+      } catch (err) {
+        setModal({
+          mode: 'notice',
+          tone: 'red',
+          title: tRef.current('loadFailedTitle'),
+          description: err instanceof Error ? err.message : tRef.current('loadFailedDesc'),
+        });
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [populateForm, user.id]
+  );
 
   useEffect(() => {
-    void loadProfile();
+    void loadProfile(false);
   }, [loadProfile]);
 
   useEffect(() => {
@@ -934,12 +959,17 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       !occupation.trim() ||
       !companyOrganization.trim()
     ) {
-      setCredError(t('missingCredentialsDesc'));
+      reportCredError(t('missingCredentialsDesc'));
+      return;
+    }
+
+    if (!isValidEmailSyntax(email.trim())) {
+      reportCredError(t('errPrimaryEmailInvalid'));
       return;
     }
 
     if (maritalStatus === 'married' && !spouseName.trim()) {
-      setCredError(tSignUp('errSpouseRequired'));
+      reportCredError(tSignUp('errSpouseRequired'));
       return;
     }
 
@@ -953,13 +983,13 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       requiresCompleteBank &&
       (!bankName.trim() || !branchName.trim() || !accountName.trim() || !accountNo.trim())
     ) {
-      setCredError(tSignUp('errBankInfoRequired'));
+      reportCredError(tSignUp('errBankInfoRequired'));
       return;
     }
 
     const secondaryEmailCheck = validateOptionalSecondaryEmail(secondaryEmail, email);
     if (!secondaryEmailCheck.valid) {
-      setCredError(
+      reportCredError(
         secondaryEmailCheck.reason === 'same_as_primary'
           ? t('errSecondaryEmailSameAsPrimary')
           : secondaryEmailCheck.reason === 'bangla'
@@ -993,7 +1023,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     ];
     for (const item of englishOnlyFields) {
       if (item.value && containsBanglaScript(item.value)) {
-        setCredError(tSignUp('errEnglishOnlyField', { field: item.field }));
+        reportCredError(tSignUp('errEnglishOnlyField', { field: item.field }));
         return;
       }
     }
@@ -1006,33 +1036,37 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
     ];
     for (const item of banglaNameFields) {
       if (item.value.trim() && !isValidBanglaName(item.value)) {
-        setCredError(tSignUp('errBanglaNameField', { field: item.field }));
+        reportCredError(tSignUp('errBanglaNameField', { field: item.field }));
         return;
       }
     }
 
     if (!isBdAddressComplete(presentAddressDetails)) {
-      setCredError(tSignUp('errPresentAddressIncomplete'));
+      reportCredError(tSignUp('errPresentAddressIncomplete'));
       return;
     }
     if (!isBdAddressComplete(effectivePermanentAddressDetails)) {
-      setCredError(tSignUp('errPermanentAddressIncomplete'));
+      reportCredError(tSignUp('errPermanentAddressIncomplete'));
       return;
     }
     if (!nidFrontUrl) {
-      setCredError(tSignUp('errApplicantNidFrontRequired'));
+      reportCredError(tSignUp('errApplicantNidFrontRequired'));
       return;
     }
     if (!nidBackUrl) {
-      setCredError(tSignUp('errApplicantNidBackRequired'));
+      reportCredError(tSignUp('errApplicantNidBackRequired'));
       return;
     }
     if (gender !== 'female' && !photoUrl) {
-      setCredError(tSignUp('errPhotoRequired'));
+      reportCredError(tSignUp('errPhotoRequired'));
+      return;
+    }
+    if (pendingSignature) {
+      reportCredError(tSignUp('errSignaturePendingConfirm'));
       return;
     }
     if (!signatureUrl) {
-      setCredError(tSignUp('errSignatureRequired'));
+      reportCredError(tSignUp('errSignatureRequired'));
       return;
     }
 
@@ -1057,12 +1091,12 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         !resolvedRelation ||
         !n.nidOrBirthReg.trim()
       ) {
-        setCredError(tSignUp('errNomineeIncomplete', { prefix }));
+        reportCredError(tSignUp('errNomineeIncomplete', { prefix }));
         return;
       }
 
       if (!isBdAddressComplete(resolvedAddressDetails)) {
-        setCredError(tSignUp('errNomineeAddressIncomplete', { prefix }));
+        reportCredError(tSignUp('errNomineeAddressIncomplete', { prefix }));
         return;
       }
 
@@ -1076,28 +1110,28 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       ];
       for (const item of nomineeEnglishChecks) {
         if (item.value && containsBanglaScript(item.value)) {
-          setCredError(tSignUp('errEnglishOnlyField', { field: item.field }));
+          reportCredError(tSignUp('errEnglishOnlyField', { field: item.field }));
           return;
         }
       }
       if (n.nameBn.trim() && !isValidBanglaName(n.nameBn)) {
-        setCredError(tSignUp('errBanglaNameField', { field: `${prefix} · ${tSignUp('nomineeNameBn')}` }));
+        reportCredError(tSignUp('errBanglaNameField', { field: `${prefix} · ${tSignUp('nomineeNameBn')}` }));
         return;
       }
 
       if (n.gender !== 'female' && !n.photoUrl) {
-        setCredError(tSignUp('errNomineePhotoRequired', { prefix }));
+        reportCredError(tSignUp('errNomineePhotoRequired', { prefix }));
         return;
       }
 
       const nomineeDocLabel =
         n.identityDocType === 'birth_reg' ? tSignUp('docTypeBirthReg') : tSignUp('docTypeNid');
       if (!n.identityFrontUrl) {
-        setCredError(tSignUp('errNomineeIdentityFrontRequired', { prefix, docType: nomineeDocLabel }));
+        reportCredError(tSignUp('errNomineeIdentityFrontRequired', { prefix, docType: nomineeDocLabel }));
         return;
       }
       if (n.identityDocType === 'nid' && !n.identityBackUrl) {
-        setCredError(tSignUp('errNomineeIdentityBackRequired', { prefix }));
+        reportCredError(tSignUp('errNomineeIdentityBackRequired', { prefix }));
         return;
       }
 
@@ -1283,6 +1317,11 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       changedFields.add('nominees');
     }
 
+    if (changedFields.size === 0) {
+      reportCredError(t('noChangesDetected'));
+      return;
+    }
+
     const previewRegistrationDetails: UserRegistrationDetails = {
       nameBn: payload.nameBn || undefined,
       secondaryEmail: payload.secondaryEmail || undefined,
@@ -1361,19 +1400,35 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         setSaving(true);
         try {
           const res = await api.updateProfile(payload);
-          setModal(null);
           if (res.pendingApproval) {
-            await loadProfile();
-            await onRefresh();
+            if (res.request) {
+              const newReq = res.request;
+              setChangeRequests((prev) => [
+                newReq,
+                ...prev.filter((r) => r.status !== 'pending'),
+              ]);
+            }
+            populateForm(res.user);
+            setModal(null);
             toast.success(
               t('updateSubmittedTitle'),
               res.message || t('updateSubmittedDesc')
             );
+            if (typeof window !== 'undefined') {
+              window.requestAnimationFrame(() => {
+                contactSectionRef.current?.scrollIntoView({
+                  behavior: 'smooth',
+                  block: 'start',
+                });
+              });
+            }
+            void Promise.all([loadProfile(true), onRefresh()]);
           } else {
             populateForm(res.user);
             setUser(res.user);
-            await onRefresh();
+            setModal(null);
             toast.success(t('profileSavedTitle'), t('profileSavedDesc'));
+            void Promise.all([loadProfile(true), onRefresh()]);
           }
         } catch (err) {
           setModal({
@@ -1823,10 +1878,14 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
           <button
             type="button"
-            onClick={() => void loadProfile()}
-            className="w-full md:w-auto justify-center min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-stretch md:self-center cursor-pointer transition-all duration-150 active:scale-[0.98]"
+            disabled={refreshing}
+            onClick={() => void loadProfile(true)}
+            className="w-full md:w-auto justify-center min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-stretch md:self-center cursor-pointer transition-all duration-150 active:scale-[0.98]"
           >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
             <span>{t('refreshProfile')}</span>
           </button>
         </div>
@@ -2447,7 +2506,10 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         </section>
 
         {/* Editable Member Credentials Form (Matches User Registration Form without Password) */}
-        <section className={expandableCardClass(expandedTopics.contact)}>
+        <section
+          ref={contactSectionRef}
+          className={expandableCardClass(expandedTopics.contact)}
+        >
           <button
             type="button"
             onClick={() => toggleTopic('contact')}
@@ -2567,14 +2629,25 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
                         role="alert"
-                        className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300 leading-relaxed"
+                        className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300 leading-relaxed flex items-start justify-between gap-2.5"
                       >
-                        {credError}
+                        <div className="flex items-start gap-2 min-w-0">
+                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>{credError}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setCredError(null)}
+                          aria-label={tCommon('close')}
+                          className="p-0.5 rounded hover:bg-rose-200/50 dark:hover:bg-rose-900/50 cursor-pointer shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
                       </motion.div>
                     )}
                   </AnimatePresence>
 
-                  <form onSubmit={handleSaveContactInfo} className="space-y-6">
+                  <form noValidate onSubmit={handleSaveContactInfo} className="space-y-6">
                     {/* 01. Personal & Account Information (without password) */}
                     <div className="space-y-4">
                       <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
@@ -2943,6 +3016,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               )}
                               idPrefix="profile"
                               compact
+                              resetTrigger={bankResetTrigger}
                             />
                           </div>
 
@@ -4081,6 +4155,27 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
                       </div>
                     </div>
+
+                    {credError && (
+                      <div
+                        ref={credErrorBottomRef}
+                        role="alert"
+                        className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300 leading-relaxed flex items-start justify-between gap-2.5"
+                      >
+                        <div className="flex items-start gap-2 min-w-0">
+                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>{credError}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setCredError(null)}
+                          aria-label={tCommon('close')}
+                          className="p-0.5 rounded hover:bg-rose-200/50 dark:hover:bg-rose-900/50 cursor-pointer shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
 
                     <div className="pt-5 border-t border-slate-200/80 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
                       <button

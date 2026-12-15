@@ -5221,6 +5221,8 @@
     "secondaryEmailHint": "ঐচ্ছিক · যেকোনো বৈধ ইমেইল প্রোভাইডার ব্যবহার করা যাবে (Yahoo, Outlook, নিজস্ব ডোমেইন)।",
     "errSecondaryEmailInvalid": "অনুগ্রহ করে একটি বৈধ বিকল্প ইমেইল ঠিকানা লিখুন।",
     "errSecondaryEmailSameAsPrimary": "বিকল্প ইমেইল এবং প্রাথমিক ইমেইল একই হতে পারবে না।",
+    "errPrimaryEmailInvalid": "অনুগ্রহ করে একটি বৈধ প্রাথমিক ইমেইল ঠিকানা লিখুন।",
+    "noChangesDetected": "আপনার সংরক্ষিত তথ্যের সাথে কোনো পরিবর্তন পাওয়া যায়নি।",
     "labelMobile": "মোবাইল নম্বর",
     "placeholderMobile": "যেমন: 017XXXXXXXX",
     "labelOccupation": "পেশা",

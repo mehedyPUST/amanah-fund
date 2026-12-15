@@ -304,7 +304,7 @@ export function ActionModal({
             onClick={(e) => e.stopPropagation()}
             className={`relative z-10 w-full ${
               maxWidthClass || 'max-w-[26rem]'
-            } bg-white/98 dark:bg-[#001E2B]/98 backdrop-blur-xl border border-slate-200/90 dark:border-[#163948] ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_24px_64px_-16px_rgba(15,23,42,0.35)] dark:shadow-[0_24px_64px_-16px_rgba(0,10,15,0.78)] overflow-hidden my-auto flex flex-col max-h-[92vh]`}
+            } bg-white/98 dark:bg-[#001E2B]/98 backdrop-blur-xl border border-slate-200/90 dark:border-[#163948] ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_24px_64px_-16px_rgba(15,23,42,0.35)] dark:shadow-[0_24px_64px_-16px_rgba(0,10,15,0.78)] overflow-hidden my-auto flex flex-col max-h-[92dvh]`}
           >
             {/* Top accent bar */}
             <div
@@ -314,7 +314,7 @@ export function ActionModal({
 
             <form
               onSubmit={handleSubmit}
-              className="relative flex flex-col min-h-0 max-h-[92vh]"
+              className="relative flex-1 flex flex-col min-h-0"
             >
               {/* Soft radial glow behind success icon */}
               {isSuccessNotice && (
