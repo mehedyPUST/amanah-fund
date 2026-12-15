@@ -279,8 +279,8 @@ export function RepaymentSchedule({
         )}
 
         {!activeLoan ? (
-          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-6 text-center space-y-3">
-            <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto">
+          <div className="rounded-xl bg-slate-50/75 dark:bg-slate-950/45 p-5 text-center space-y-3">
+            <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto">
               <ShieldCheck className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
@@ -319,7 +319,7 @@ export function RepaymentSchedule({
         ) : (
           <>
             {/* Remaining Balance & Payoff Progress Block */}
-            <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-4 space-y-3">
+            <div className="pt-3.5 border-t border-slate-100 dark:border-slate-800 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
@@ -401,12 +401,12 @@ export function RepaymentSchedule({
             {/* Next Deadline Spotlight */}
             {nextDueInstallment && nextDueTiming && (
               <div
-                className={`rounded-lg border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                className={`rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
                   nextDueTiming.tone === 'overdue'
-                    ? 'bg-red-50/75 dark:bg-red-950/30 border-red-200 dark:border-red-900/60'
+                    ? 'bg-red-50/80 dark:bg-red-950/35'
                     : nextDueTiming.tone === 'pending' || nextDueTiming.tone === 'soon'
-                      ? 'bg-amber-50/75 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60'
-                      : 'bg-emerald-50/60 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-900/50'
+                      ? 'bg-amber-50/80 dark:bg-amber-950/35'
+                      : 'bg-emerald-50/70 dark:bg-emerald-950/30'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -431,7 +431,7 @@ export function RepaymentSchedule({
             )}
 
             {/* Installment Deadlines Timeline */}
-            <div className="max-h-60 overflow-y-auto scrollbar-subtle divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl">
+            <div className="max-h-60 overflow-y-auto scrollbar-subtle divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800 -mx-5 sm:-mx-6 px-1 sm:px-2">
               {visibleInstallments.length === 0 ? (
                 <div className="p-5 text-center text-[13px] text-slate-500 dark:text-slate-400">
                   {t('allSettled')}

@@ -404,7 +404,11 @@ export function TransactionHistory({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.28 }}
       aria-label={t('memberTxHistoryAria')}
-      className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200"
+      className={
+        compact
+          ? 'amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200'
+          : 'border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none space-y-3 lg:amanah-card-teal lg:backdrop-blur-xl lg:border lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-4 lg:space-y-2.5 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200'
+      }
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="min-w-0">
@@ -490,8 +494,8 @@ export function TransactionHistory({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-3 py-2 border-y border-slate-200/70 dark:border-slate-800/80">
-        <div className="px-2.5 py-1.5 sm:px-0 sm:py-0 rounded-lg bg-white/60 dark:bg-slate-900/45 sm:bg-transparent sm:dark:bg-transparent">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 py-2.5 border-y border-slate-200/70 dark:border-slate-800/80">
+        <div className="min-w-0">
           <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
             {t('approvedContributions')}
           </div>
@@ -506,7 +510,7 @@ export function TransactionHistory({
           </div>
         </div>
 
-        <div className="px-2.5 py-1.5 sm:px-0 sm:py-0 rounded-lg bg-white/60 dark:bg-slate-900/45 sm:bg-transparent sm:dark:bg-transparent">
+        <div className="min-w-0">
           <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
             {t('loanRepaymentsPaid')}
           </div>
@@ -522,7 +526,7 @@ export function TransactionHistory({
           </div>
         </div>
 
-        <div className="px-2.5 py-1.5 sm:px-0 sm:py-0 rounded-lg bg-white/60 dark:bg-slate-900/45 sm:bg-transparent sm:dark:bg-transparent">
+        <div className="min-w-0">
           <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
             {t('activeLoanRemaining')}
           </div>
@@ -534,7 +538,7 @@ export function TransactionHistory({
           </div>
         </div>
 
-        <div className="px-2.5 py-1.5 sm:px-0 sm:py-0 rounded-lg bg-white/60 dark:bg-slate-900/45 sm:bg-transparent sm:dark:bg-transparent">
+        <div className="min-w-0">
           <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
             {t('pendingReview')}
           </div>
@@ -616,7 +620,7 @@ export function TransactionHistory({
       </div>
 
       {!compact && availableMonths.length > 0 && (
-        <div className="px-2.5 py-2 rounded-xl bg-slate-50/90 dark:bg-slate-950/75 border border-slate-200/80 dark:border-slate-800 space-y-2">
+        <div className="px-3 py-2 rounded-xl bg-slate-50/85 dark:bg-slate-950/60 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200 min-w-0">
               <CalendarRange className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
@@ -786,12 +790,12 @@ export function TransactionHistory({
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
                       <span
-                        className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                           row.category === 'contribution'
-                            ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-700 dark:text-emerald-400'
                             : row.category === 'loan_disbursement'
-                              ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-900/60 text-teal-700 dark:text-teal-400'
-                              : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60 text-amber-700 dark:text-amber-400'
+                              ? 'bg-teal-50 dark:bg-teal-950/45 text-teal-700 dark:text-teal-400'
+                              : 'bg-amber-50 dark:bg-amber-950/45 text-amber-700 dark:text-amber-400'
                         }`}
                       >
                         {row.category === 'contribution' ? (

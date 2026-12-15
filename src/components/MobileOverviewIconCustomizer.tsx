@@ -461,7 +461,7 @@ export function MobileOverviewIconEditor({
 
       {/* Live 4-Column Mini Preview */}
       {!isFiltering && (
-        <div className="rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/50 p-2.5 space-y-2">
+        <div className="rounded-2xl bg-slate-50/85 dark:bg-slate-950/55 p-2.5 space-y-2">
           <div className="flex items-center justify-between gap-2 px-0.5">
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
               {t('livePreview')} ·{' '}
@@ -542,7 +542,7 @@ export function MobileOverviewIconEditor({
             {t('noSearchMatches', { query: searchQuery.trim() })}
           </div>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200/85 dark:border-slate-800 overflow-hidden">
+          <div className="border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
             {searchMatches.map((item) => renderSearchRow(item.id, item.placement))}
           </div>
         )
@@ -627,7 +627,7 @@ export function MobileOverviewIconEditor({
                   </button>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200/85 dark:border-slate-800 overflow-hidden">
+                <div className="border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                   {servicesIds.map((id, idx) =>
                     renderActiveGroupRow(id, 'services', idx, servicesIds.length)
                   )}
@@ -653,7 +653,7 @@ export function MobileOverviewIconEditor({
                   </button>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200/85 dark:border-slate-800 overflow-hidden">
+                <div className="border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                   {moreIds.map((id, idx) =>
                     renderActiveGroupRow(id, 'more', idx, moreIds.length)
                   )}
@@ -672,7 +672,7 @@ export function MobileOverviewIconEditor({
                   {t('emptyHidden')}
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200/85 dark:border-slate-800 overflow-hidden">
+                <div className="border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                   {hiddenIds.map((id) => renderAvailableRow(id))}
                 </div>
               )}

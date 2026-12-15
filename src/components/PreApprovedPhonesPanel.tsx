@@ -217,7 +217,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
       {/* Add Pre-Approved Numbers Form */}
       <form
         onSubmit={handleAddSubmit}
-        className="p-3.5 sm:p-4 rounded-xl border border-emerald-200/80 dark:border-emerald-900/55 bg-emerald-50/45 dark:bg-emerald-950/20 space-y-3"
+        className="p-3.5 sm:p-4 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 space-y-3"
       >
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-6">
@@ -273,7 +273,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
 
       {/* Listed Numbers Table / Grid */}
       {loading ? (
-        <div className="border border-slate-200/85 dark:border-slate-800 rounded-xl p-4 space-y-2.5">
+        <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 px-4 sm:px-6 pt-4 space-y-2.5">
           {[1, 2, 3].map((row) => (
             <Skeleton key={row} height={36} borderRadius={10} />
           ))}
@@ -284,16 +284,16 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
           <p className="text-xs text-slate-500 dark:text-slate-400">{t('emptyDesc')}</p>
         </div>
       ) : filteredPhones.length === 0 ? (
-        <div className="p-6 rounded-xl border border-slate-200/85 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+        <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
           {t('noMatch')}
         </div>
       ) : (
-        <div className="border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/70 dark:bg-slate-950/35">
+        <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800">
           <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
             {filteredPhones.map((entry) => (
               <div
                 key={entry.id}
-                className="px-3.5 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-[13px] hover:bg-slate-50/80 dark:hover:bg-slate-900/50 transition-colors"
+                className="px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-[13px] hover:bg-slate-50/80 dark:hover:bg-slate-900/50 transition-colors"
               >
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
                   <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-sm text-slate-900 dark:text-white tabular-nums">

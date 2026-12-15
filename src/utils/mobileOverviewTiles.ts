@@ -295,14 +295,14 @@ const ADMIN_VALID_IDS = new Set<MobileMemberTileId>(
 
 export const DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
-    'pay-monthly-contribution',
-    'quard-hasan',
+    'my-amanah',
+    'transaction-history',
+    'balance-sheet',
     'members',
     'community',
-    'balance-sheet',
-    'transaction-history',
+    'voting',
   ],
-  more: ['statistics', 'committees', 'manager-cycle', 'voting', 'charter'],
+  more: ['statistics', 'committees', 'manager-cycle', 'charter'],
 };
 
 export const DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {

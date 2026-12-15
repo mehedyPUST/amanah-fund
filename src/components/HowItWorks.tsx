@@ -158,13 +158,7 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
   const HeadingTag = embedded ? 'h2' : 'h1';
 
   return (
-    <div
-      className={`w-full text-slate-900 dark:text-slate-100 ${
-        embedded
-          ? 'bg-white/95 dark:bg-[#02232D]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-5 sm:p-7'
-          : ''
-      }`}
-    >
+    <div className="w-full text-slate-900 dark:text-slate-100">
       <section className="space-y-6 sm:space-y-7">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-slate-200/75 dark:border-[#163948]">
           <div className="max-w-2xl space-y-1.5 animate__animated animate__fadeInUp animate__faster">
@@ -245,11 +239,7 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
               return (
                 <div
                   key={step.number}
-                  className={`rounded-xl border border-slate-200/85 dark:border-[#163948] p-5 flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42 ${
-                    embedded
-                      ? 'bg-slate-50/70 dark:bg-[#00151F]/65'
-                      : 'bg-white/95 dark:bg-[#02232D]/94 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.09)]'
-                  }`}
+                  className="rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white/95 dark:bg-[#02232D]/94 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.55)] p-5 flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">

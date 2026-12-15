@@ -1150,7 +1150,7 @@ export function AdminSiteSettingsView({
                     ? monthlyContributionEffectiveMonth
                     : currentMonthYm;
                   return (
-                    <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/45 dark:bg-emerald-950/25 p-3 space-y-2.5 text-xs">
+                    <div className="rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 p-3 space-y-2.5 text-xs">
                       <div className="flex items-start gap-2 text-emerald-900 dark:text-emerald-200">
                         <Calendar className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                         <div className="space-y-0.5 min-w-0">
@@ -1250,7 +1250,7 @@ export function AdminSiteSettingsView({
                   );
                 })()}
 
-                <div className="p-3 rounded-xl border border-slate-200/85 dark:border-slate-800/85 bg-white/55 dark:bg-slate-950/45 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                   <label className="inline-flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1407,7 +1407,7 @@ export function AdminSiteSettingsView({
                   </div>
                 </div>
 
-                <div className="p-2.5 rounded-xl border border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-300">
+                <div className="p-2.5 rounded-xl bg-emerald-50/65 dark:bg-emerald-950/25 flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-300">
                   <Vote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     {t('quorumSummary', {
@@ -1486,7 +1486,7 @@ export function AdminSiteSettingsView({
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-200/85 dark:border-slate-800 bg-white/55 dark:bg-slate-950/40 p-3.5 sm:p-4">
+                <div className="pt-1">
                   <MobileOverviewIconEditor
                     value={mobileMemberOverviewIcons}
                     onChange={setMobileMemberOverviewIcons}
@@ -1613,7 +1613,7 @@ export function AdminSiteSettingsView({
             </div>
 
             {config?.constitutionPdfUrl ? (
-              <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 space-y-3">
+              <div className="rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 p-4 space-y-3">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="space-y-0.5 min-w-0">
                     <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
@@ -1841,7 +1841,7 @@ export function AdminSiteSettingsView({
       {/* TAB 4: INTEGRATIONS & SYSTEM HEALTH */}
       {isAdmin && activeTab === 'integrations' && (
         <div className="space-y-4">
-          <section className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <section className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:amanah-card-teal lg:backdrop-blur-xl lg:border lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-6 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">

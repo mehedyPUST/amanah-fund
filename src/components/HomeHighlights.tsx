@@ -114,9 +114,9 @@ export function HomeHighlights() {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-[#163948] rounded-xl border border-slate-200/80 dark:border-[#163948] bg-slate-50/60 dark:bg-[#00151F]/60">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-[#163948]">
           {cadenceDates.map((item) => (
-            <div key={item.date} className="p-4 sm:p-5 space-y-2">
+            <div key={item.date} className="py-3.5 sm:py-1 sm:px-5 first:pt-0 first:sm:pl-0 last:pb-0 last:sm:pr-0 space-y-2">
               <div className={`font-mono text-xs font-semibold tabular-nums ${item.accentClass}`}>
                 {item.date}
               </div>

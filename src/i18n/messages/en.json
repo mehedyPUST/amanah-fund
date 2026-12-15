@@ -4388,7 +4388,13 @@
     "clearZero": "Clear (0)",
     "overdueCount": "{count} Overdue",
     "zeroRibaFooter": "0% Riba · Mudarabah/Qard Hasan",
-    "openQardHasanArrow": "Open Qard Hasan →"
+    "openQardHasanArrow": "Open Qard Hasan →",
+    "tabOverview": "Overview",
+    "tabContributions": "Contributions",
+    "tabQardHasan": "Qard Hasan",
+    "tablistAria": "My Amanah sections",
+    "openContributionsArrow": "Open Contributions →",
+    "quickActionsSummary": "Manage monthly deposits, standing limits, and 0% Qard Hasan in one workspace"
   },
   "Members": {
     "newMember": "New member",

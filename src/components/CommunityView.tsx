@@ -1786,7 +1786,7 @@ export function CommunityView({
 
                     {/* Optional Poll Builder */}
                     {pollEnabled && (
-                      <div className="p-4 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/40 dark:bg-teal-950/20 space-y-3">
+                      <div className="p-3.5 sm:p-4 rounded-xl bg-teal-50/55 dark:bg-teal-950/25 space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-teal-800 dark:text-teal-300 flex items-center gap-1.5">
                             <BarChart2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1871,7 +1871,7 @@ export function CommunityView({
                     )}
 
                     {(linkBuilderOpen || newLinks.length > 0) && (
-                      <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-3">
+                      <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50/85 dark:bg-slate-950/60 space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                             <Link2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
@@ -1899,10 +1899,10 @@ export function CommunityView({
                               return (
                                 <div
                                   key={item.url}
-                                  className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                                  className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs ${
                                     isFlagged
-                                      ? 'border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/35'
-                                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                                      ? 'bg-rose-50/85 dark:bg-rose-950/40'
+                                      : 'bg-white/90 dark:bg-slate-900/80'
                                   }`}
                                 >
                                   <div className="min-w-0">
@@ -2576,7 +2576,7 @@ export function CommunityView({
                         )}
 
                         {(editLinkBuilderOpen || editLinks.length > 0) && (
-                          <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5">
+                          <div className="p-3.5 rounded-xl bg-slate-50/85 dark:bg-slate-950/60 space-y-2.5">
                             {editLinks.length > 0 && (
                               <div className="space-y-1.5">
                                 {editLinks.map((item) => {
@@ -2587,10 +2587,10 @@ export function CommunityView({
                                   return (
                                     <div
                                       key={item.url}
-                                      className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs ${
+                                      className={`flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-xs ${
                                         isFlagged
-                                          ? 'border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/35'
-                                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                                          ? 'bg-rose-50/85 dark:bg-rose-950/40'
+                                          : 'bg-white/90 dark:bg-slate-900/80'
                                       }`}
                                     >
                                       <div className="min-w-0 truncate">
@@ -2805,7 +2805,7 @@ export function CommunityView({
                           legacyImageUrl={post.imageUrl}
                         />
                         {post.poll && (
-                          <div className="p-4 rounded-xl border border-teal-200/80 dark:border-teal-900/50 bg-teal-50/30 dark:bg-teal-950/20 space-y-3">
+                          <div className="p-3.5 sm:p-4 rounded-xl bg-teal-50/45 dark:bg-teal-950/25 space-y-3">
                             {(() => {
                               const poll = post.poll!;
                               const totalVotes = poll.options.reduce(
@@ -3033,7 +3033,7 @@ export function CommunityView({
                                 )}
 
                                 <div className="min-w-0 flex-1 space-y-1">
-                                  <div className="rounded-2xl bg-slate-100/85 dark:bg-slate-800/65 border border-slate-200/60 dark:border-slate-700/60 px-3.5 py-2 space-y-1">
+                                  <div className="rounded-2xl bg-slate-100/85 dark:bg-slate-800/65 px-3.5 py-2 space-y-1">
                                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
                                       {onViewMemberProfile ? (
                                         <button

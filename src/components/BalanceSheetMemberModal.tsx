@@ -606,7 +606,7 @@ export function BalanceSheetMemberModal({
                 </div>
 
                 {/* Net Balance + Overall Status + Scheduled Installment Strip */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 border border-slate-200/90 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-950/40 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
+                <div className="grid grid-cols-1 sm:grid-cols-3 border-y border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/35 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
                   <div className="px-3.5 py-2.5 flex items-center justify-between sm:block gap-2">
                     <span className="text-xs text-slate-500 dark:text-slate-400 block">
                       {tSheet('cardNetAmanahBalance')}
@@ -693,7 +693,7 @@ export function BalanceSheetMemberModal({
                   </div>
                 ) : profile ? (
                   <>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 border border-slate-200/90 dark:border-slate-800 rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 border-y border-slate-200/80 dark:border-slate-800 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
                       <div className="p-3">
                         <div className="text-xs text-slate-500 dark:text-slate-400">
                           Total Contributed

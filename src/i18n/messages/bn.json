@@ -4388,7 +4388,13 @@
     "clearZero": "মুক্ত (০)",
     "overdueCount": "{count}টি বকেয়া",
     "zeroRibaFooter": "০% সুদ · মুদারাবাহ/কর্জে হাসানা",
-    "openQardHasanArrow": "কর্জে হাসানা খুলুন →"
+    "openQardHasanArrow": "কর্জে হাসানা খুলুন →",
+    "tabOverview": "সারসংক্ষেপ",
+    "tabContributions": "মাসিক জমা",
+    "tabQardHasan": "কর্জে হাসানা",
+    "tablistAria": "আমার আমানাহ্ বিভাগসমূহ",
+    "openContributionsArrow": "মাসিক জমা দেখুন →",
+    "quickActionsSummary": "মাসিক চাঁদা জমা, ব্যক্তিগত স্থিতি এবং ০% কর্জে হাসানা একসাথে পরিচালনা করুন"
   },
   "Members": {
     "newMember": "নতুন সদস্য",

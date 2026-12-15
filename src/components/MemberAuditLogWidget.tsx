@@ -407,9 +407,9 @@ export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidg
 
         {/* Log Stream */}
         {loading && logs.length === 0 ? (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+          <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="p-3 flex items-start gap-2.5">
+              <div key={i} className="px-4 py-3 sm:px-6 flex items-start gap-2.5">
                 <Skeleton width={28} height={28} borderRadius={8} />
                 <div className="flex-1 space-y-1">
                   <Skeleton width="55%" height={12} />
@@ -422,7 +422,7 @@ export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidg
         ) : error ? (
           <div
             role="alert"
-            className="p-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-xs text-rose-800 dark:text-rose-300"
+            className="p-4 rounded-xl border-l-2 border-l-rose-500 bg-rose-50/85 dark:bg-rose-950/30 text-xs text-rose-800 dark:text-rose-300"
           >
             {error}
           </div>
@@ -431,7 +431,7 @@ export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidg
             {t('emptyFiltered')}
           </div>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl bg-white/55 dark:bg-slate-950/35 max-h-[300px] overflow-y-auto scrollbar-subtle">
+          <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 max-h-[300px] overflow-y-auto scrollbar-subtle">
             {visibleLogs.map((entry) => {
               const meta = classifyAction(entry.action, (k) => t(k));
               const Icon = meta.Icon;
@@ -444,7 +444,7 @@ export function MemberAuditLogWidget({ onViewMemberProfile }: MemberAuditLogWidg
               return (
                 <div
                   key={entry.id}
-                  className="p-3 flex items-start gap-2.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                  className="px-4 py-3 sm:px-6 flex items-start gap-2.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
                 >
                   <div
                     className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${meta.iconBgClass} ${meta.toneClass}`}

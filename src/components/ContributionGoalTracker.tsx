@@ -299,14 +299,14 @@ export function ContributionGoalTracker({
 
       {/* Current Month Contribution Status Banner */}
       <div
-        className={`rounded-2xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+        className={`rounded-xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
           currentMonthSummary.state === 'paid'
-            ? 'bg-emerald-50/75 dark:bg-emerald-950/30 border-emerald-200/90 dark:border-emerald-900/60'
+            ? 'bg-emerald-50/75 dark:bg-emerald-950/30'
             : currentMonthSummary.state === 'pending'
-              ? 'bg-amber-50/75 dark:bg-amber-950/30 border-amber-200/90 dark:border-amber-900/60'
+              ? 'bg-amber-50/75 dark:bg-amber-950/30'
               : currentMonthSummary.state === 'rejected'
-                ? 'bg-red-50/75 dark:bg-red-950/30 border-red-200/90 dark:border-red-900/60'
-                : 'bg-slate-50/90 dark:bg-slate-950/60 border-slate-200/85 dark:border-slate-800'
+                ? 'bg-red-50/75 dark:bg-red-950/30'
+                : 'bg-slate-50/85 dark:bg-slate-950/55'
         }`}
       >
         <div className="flex items-start gap-3 min-w-0">
@@ -660,10 +660,10 @@ export function ContributionGoalTracker({
                   key={month.billingMonth}
                   type="button"
                   onClick={() => onSubmitContribution(month.billingMonth)}
-                  className={`text-left py-2.5 px-3 rounded-xl border transition-all duration-200 space-y-1.5 cursor-pointer hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40 ${
+                  className={`text-left py-2.5 px-3 rounded-xl transition-colors duration-200 space-y-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40 ${
                     isCurrentMonth
-                      ? 'bg-emerald-50/75 dark:bg-emerald-950/35 border-emerald-300/90 dark:border-emerald-800/70'
-                      : 'bg-slate-50/70 dark:bg-slate-950/50 border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700/60'
+                      ? 'bg-emerald-50/85 dark:bg-emerald-950/40 ring-1 ring-inset ring-emerald-500/35'
+                      : 'bg-slate-50/80 dark:bg-slate-950/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/25'
                   }`}
                 >
                   {content}
@@ -674,10 +674,10 @@ export function ContributionGoalTracker({
             return (
               <div
                 key={month.billingMonth}
-                className={`py-2.5 px-3 rounded-xl border space-y-1.5 ${
+                className={`py-2.5 px-3 rounded-xl space-y-1.5 ${
                   isCurrentMonth
-                    ? 'bg-emerald-50/75 dark:bg-emerald-950/35 border-emerald-300/90 dark:border-emerald-800/70'
-                    : 'bg-slate-50/70 dark:bg-slate-950/50 border-slate-200/80 dark:border-slate-800'
+                    ? 'bg-emerald-50/85 dark:bg-emerald-950/40 ring-1 ring-inset ring-emerald-500/35'
+                    : 'bg-slate-50/80 dark:bg-slate-950/50'
                 }`}
               >
                 {content}
@@ -702,11 +702,11 @@ export function ContributionGoalTracker({
         </div>
 
         {personalPaymentHistory.length === 0 ? (
-          <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-[13px] text-slate-500 dark:text-slate-400 text-center">
+          <div className="p-4 rounded-xl bg-slate-50/70 dark:bg-slate-950/45 text-[13px] text-slate-500 dark:text-slate-400 text-center">
             {t('noHistoryYet')}
           </div>
         ) : (
-          <div className="overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 rounded-xl max-h-64 overflow-y-auto">
+          <div className="overflow-x-auto border-t border-slate-200/80 dark:border-slate-800 max-h-64 overflow-y-auto -mx-5 sm:-mx-6 px-2 sm:px-3">
             <table className="w-full text-left border-collapse text-[13px]">
               <thead className="sticky top-0 bg-slate-50/95 dark:bg-slate-950/90 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <tr>

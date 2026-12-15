@@ -236,20 +236,20 @@ export function ManagerCycleView({
           </div>
 
           {schedule && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 shrink-0 text-xs">
-              <div className="px-3.5 py-2.5 rounded-xl bg-teal-50/75 dark:bg-teal-950/35 border border-teal-200/80 dark:border-teal-900/50">
+            <div className="pt-3 lg:pt-0 lg:pl-6 border-t lg:border-t-0 lg:border-l border-slate-200/70 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-3 shrink-0 text-xs">
+              <div>
                 <div className="text-xs text-teal-700 dark:text-teal-400">{t('turnDuration')}</div>
                 <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
                   {t('nMonths', { count: schedule.cycleMonths })}
                 </div>
               </div>
-              <div className="px-3.5 py-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800/75">
+              <div>
                 <div className="text-xs text-slate-600 dark:text-slate-400">{t('cycleAnchor')}</div>
                 <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
                   {formatShortDate(schedule.cycleStartDate)}
                 </div>
               </div>
-              <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50/85 dark:bg-emerald-950/35 border border-emerald-200/85 dark:border-emerald-900/60 col-span-2 sm:col-span-1">
+              <div className="col-span-2 sm:col-span-1">
                 <div className="text-xs text-emerald-700 dark:text-emerald-400">{t('rotationPool')}</div>
                 <div className="font-mono font-semibold tabular-nums text-emerald-800 dark:text-emerald-300 mt-0.5">
                   {t('nActiveMembers', { count: schedule.eligibleMembersCount })}
@@ -380,7 +380,7 @@ export function ManagerCycleView({
                     )}
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-900/50 flex flex-wrap items-center justify-between gap-1 text-xs font-mono tabular-nums">
+                  <div className="p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 flex flex-wrap items-center justify-between gap-1 text-xs font-mono tabular-nums">
                     <span className="text-emerald-800 dark:text-emerald-300">{t('activeTermWindow')}</span>
                     <span className="font-semibold text-emerald-900 dark:text-emerald-200">
                       {formatShortDate(schedule.currentSlot.startDate)} →{' '}
@@ -428,7 +428,7 @@ export function ManagerCycleView({
                     )}
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/75 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-1 text-xs font-mono tabular-nums">
+                  <div className="p-2.5 rounded-xl bg-slate-50/85 dark:bg-slate-950/65 flex flex-wrap items-center justify-between gap-1 text-xs font-mono tabular-nums">
                     <span className="text-slate-500 dark:text-slate-400">{t('upcomingTermWindow')}</span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
                       {formatShortDate(schedule.nextSlot.startDate)} →{' '}
@@ -498,13 +498,13 @@ export function ManagerCycleView({
             ) : (
               <>
                 {/* Mobile Rotation Cards (< lg) */}
-                <div className="lg:hidden divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/80 dark:bg-slate-900/60">
+                <div className="lg:hidden -mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                   {schedule.slots.map((slot) => {
                     const isSelf = slot.memberId === user.id;
                     return (
                       <div
                         key={`mobile-${slot.cycleNumber}-${slot.memberId}`}
-                        className={`p-3.5 space-y-2.5 text-xs ${
+                        className={`px-4 py-3.5 sm:px-6 space-y-2.5 text-xs ${
                           slot.status === 'current' ? 'bg-emerald-50/50 dark:bg-emerald-950/20' : ''
                         }`}
                       >
@@ -542,7 +542,7 @@ export function ManagerCycleView({
                           </div>
                         </div>
 
-                        <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/75 dark:border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+                        <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 bg-slate-50/90 dark:bg-slate-950/60 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
                           <span className="text-slate-500 dark:text-slate-400">
                             {t('termLabelMonths', { months: schedule.cycleMonths })}
                           </span>

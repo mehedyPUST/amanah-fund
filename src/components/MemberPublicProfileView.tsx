@@ -538,7 +538,7 @@ export function MemberPublicProfileView({
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
-                <div className="p-3 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-1">
+                <div className="p-3 sm:p-4 rounded-xl bg-slate-50/85 dark:bg-slate-950/65 space-y-1">
                   <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">
                     {t('approvedDeposits', { count: fundSummary.approvedContributionsCount })}
                   </div>
@@ -553,7 +553,7 @@ export function MemberPublicProfileView({
                   </div>
                 </div>
 
-                <div className="p-3 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-1">
+                <div className="p-3 sm:p-4 rounded-xl bg-slate-50/85 dark:bg-slate-950/65 space-y-1">
                   <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                     <HandCoins className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                     <span className="truncate">{t('qardBalanceLabel')}</span>
@@ -619,7 +619,7 @@ export function MemberPublicProfileView({
                 ) : (
                   <>
                     {/* Mobile Compact Rows (< lg) */}
-                    <div className="lg:hidden divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+                    <div className="lg:hidden -mx-4 px-1 divide-y divide-slate-100 dark:divide-slate-800">
                       {fundSummary.recentContributions.map((item) => (
                         <div
                           key={item.id}
@@ -794,7 +794,7 @@ export function MemberPublicProfileView({
                 )}
               </dl>
 
-              <div className="rounded-lg border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/50 dark:bg-teal-950/20 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
+              <div className="rounded-xl bg-teal-50/60 dark:bg-teal-950/25 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
                 <Lock className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
                 <span>{t('kycPrivacyNotice')}</span>
               </div>
@@ -915,7 +915,7 @@ export function MemberPublicProfileView({
                       />
 
                       {poll && (
-                        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 space-y-3">
+                        <div className="rounded-xl bg-slate-50/85 dark:bg-slate-950/65 p-3.5 sm:p-4 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
                               <BarChart2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />

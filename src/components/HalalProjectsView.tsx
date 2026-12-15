@@ -310,14 +310,14 @@ export function HalalProjectsView({
             </p>
           </div>
 
-          <div className="lg:col-span-4 grid grid-cols-2 gap-2.5 sm:gap-3">
-            <div className="amanah-card-emerald backdrop-blur-xl p-3 sm:p-4 rounded-2xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)]">
+          <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-amber-200/70 dark:border-amber-800/50 pt-3 lg:pt-0 lg:pl-6 grid grid-cols-2 divide-x divide-amber-200/70 dark:divide-amber-800/50">
+            <div className="pr-3">
               <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">{t('currentPool')}</div>
               <div className="mt-1 text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                 {formatMoney(overview?.treasury.totalContributionsPool || 0, ccy)}
               </div>
             </div>
-            <div className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl p-3 sm:p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/70 dark:ring-white/5 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)]">
+            <div className="pl-3 sm:pl-4">
               <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">{t('pipelineTarget')}</div>
               <div className="mt-1 text-sm sm:text-base font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
                 {formatMoney(totalTarget, ccy)}
@@ -331,9 +331,9 @@ export function HalalProjectsView({
         <section
           className={`${
             isStaff ? 'xl:col-span-8' : 'xl:col-span-12'
-          } amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]`}
+          } space-y-3 sm:space-y-4`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('proposedSectionTitle')}
@@ -390,7 +390,7 @@ export function HalalProjectsView({
                 return (
                   <article
                     key={proj.id}
-                    className="p-4 sm:p-5 rounded-2xl bg-white/75 dark:bg-slate-950/65 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/70 dark:ring-white/5 hover:border-emerald-300 dark:hover:border-emerald-700/70 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 space-y-3 sm:space-y-4"
+                    className="p-4 sm:p-5 rounded-2xl bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/80 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] hover:border-emerald-300 dark:hover:border-emerald-500/45 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)] transition-all duration-200 space-y-3 sm:space-y-4"
                   >
                     <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 sm:gap-4">
                       <div className="space-y-1.5">
@@ -432,7 +432,7 @@ export function HalalProjectsView({
                       </div>
 
                       {/* Real-time Supermajority Meter */}
-                      <div className="md:w-64 shrink-0 space-y-2 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800/80">
+                      <div className="md:w-64 shrink-0 space-y-2 p-3.5 rounded-xl bg-slate-50/85 dark:bg-slate-950/70">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-medium text-slate-700 dark:text-slate-300">
                             {t('majorityProgress')}
@@ -568,10 +568,10 @@ export function HalalProjectsView({
                                 return (
                                   <div
                                     key={v.voterId}
-                                    className={`p-2.5 rounded-lg border text-xs flex items-start justify-between gap-2 ${
+                                    className={`p-2.5 rounded-lg text-xs flex items-start justify-between gap-2 ${
                                       isSelf
-                                        ? 'bg-emerald-50/50 dark:bg-emerald-950/25 border-emerald-300 dark:border-emerald-800/70'
-                                        : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800'
+                                        ? 'bg-emerald-50/70 dark:bg-emerald-950/35'
+                                        : 'bg-slate-50/85 dark:bg-slate-950/70'
                                     }`}
                                   >
                                     <div className="min-w-0">
@@ -643,7 +643,7 @@ export function HalalProjectsView({
                               exit={{ opacity: 0, height: 0 }}
                               transition={{ duration: 0.22 }}
                               onSubmit={(e) => handleDistributeProfit(e, proj)}
-                              className="p-3.5 sm:p-4 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-white dark:bg-slate-900 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end overflow-hidden"
+                              className="p-3.5 sm:p-4 rounded-xl bg-teal-50/55 dark:bg-[#01141C]/80 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end overflow-hidden"
                             >
                               <div>
                                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
@@ -700,14 +700,14 @@ export function HalalProjectsView({
                         </AnimatePresence>
 
                         {(proj.distributions || []).length > 0 && (
-                          <div className="space-y-2">
+                          <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
                             {(proj.distributions || []).map((dist) => {
                               const myAlloc = dist.allocations.find((a) => a.userId === user.id);
                               const isDistOpen = expandedDistId === dist.id;
                               return (
                                 <div
                                   key={dist.id}
-                                  className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 p-3.5 text-xs space-y-2"
+                                  className="py-3 first:pt-2.5 last:pb-0 text-xs space-y-2"
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex flex-wrap items-center gap-2">
@@ -758,14 +758,14 @@ export function HalalProjectsView({
                                   </div>
 
                                   {isDistOpen && (
-                                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                    <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                       {dist.allocations.map((a) => (
                                         <div
                                           key={a.userId}
-                                          className={`px-2.5 py-1.5 rounded border text-xs flex items-center justify-between gap-2 ${
+                                          className={`px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 ${
                                             a.userId === user.id
-                                              ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20'
-                                              : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950'
+                                              ? 'bg-emerald-50/70 dark:bg-emerald-950/30'
+                                              : 'bg-slate-50/85 dark:bg-slate-950/70'
                                           }`}
                                         >
                                           <span className="truncate font-medium text-slate-800 dark:text-slate-200">

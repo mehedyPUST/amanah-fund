@@ -361,7 +361,7 @@ export function ActiveMembersView({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-1.5 text-xs bg-slate-50/75 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-lg p-2.5">
+                  <div className="pt-1 grid grid-cols-1 gap-1.5 text-xs">
                     <a
                       href={toSafeHref(`mailto:${m.email}`, { allowMailtoTel: true })}
                       className="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-mono truncate hover:underline"

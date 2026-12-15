@@ -466,7 +466,7 @@ export function AdminEmailTemplatesEditor({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 pt-1">
         {/* Left column: Editor form & placeholder tokens */}
         <div className="xl:col-span-6 space-y-4">
-          <div className="p-3.5 rounded-xl bg-white/60 dark:bg-slate-950/45 border border-slate-200/85 dark:border-slate-800/85 space-y-2">
+          <div className="p-3.5 rounded-xl bg-slate-50/85 dark:bg-slate-950/55 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs sm:text-[13px] font-semibold text-slate-900 dark:text-white">
                 {t(`templates.${activeKey}.label` as const)}
@@ -662,8 +662,8 @@ export function AdminEmailTemplatesEditor({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-slate-100/70 dark:bg-slate-950/60 p-3 sm:p-4">
-            <div className="mb-3 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800/85 text-xs">
+          <div className="rounded-2xl bg-slate-100/75 dark:bg-slate-950/55 p-3 sm:p-4">
+            <div className="mb-3 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 text-xs">
               <span className="font-semibold text-slate-500 dark:text-slate-400 mr-1.5">
                 {t('subjectPrefix')}
               </span>
@@ -673,11 +673,11 @@ export function AdminEmailTemplatesEditor({
             </div>
 
             {previewMode === 'text' ? (
-              <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800/85 rounded-xl p-4 overflow-x-auto">
+              <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 rounded-xl p-4 overflow-x-auto">
                 {plainTextPreview}
               </pre>
             ) : (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden shadow-xs text-slate-800 dark:text-slate-200">
+              <div className="bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-xs text-slate-800 dark:text-slate-200">
                 <div
                   className="px-5 py-4 text-white"
                   style={{
@@ -697,20 +697,20 @@ export function AdminEmailTemplatesEditor({
                   <p className="text-slate-700 dark:text-slate-300 whitespace-pre-line">{previewRendered.introBody}</p>
 
                   {activeKey === 'transactionSummary' && (
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-xs">
-                      <div className="flex justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800">
+                    <div className="rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-xs divide-y divide-slate-200/70 dark:divide-slate-800">
+                      <div className="flex justify-between px-3 py-2">
                         <span className="text-slate-500 dark:text-slate-400">{t('previewTxType')}</span>
                         <span className="font-mono font-semibold text-slate-900 dark:text-white">
                           {previewSampleVars.transactionType}
                         </span>
                       </div>
-                      <div className="flex justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800">
+                      <div className="flex justify-between px-3 py-2">
                         <span className="text-slate-500 dark:text-slate-400">{t('previewRefId')}</span>
                         <span className="font-mono font-semibold text-slate-900 dark:text-white">
                           {previewSampleVars.referenceId}
                         </span>
                       </div>
-                      <div className="flex justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800">
+                      <div className="flex justify-between px-3 py-2">
                         <span className="text-slate-500 dark:text-slate-400">{t('previewAmount')}</span>
                         <span className="font-mono font-semibold text-slate-900 dark:text-white">
                           {previewSampleVars.amount}
@@ -726,7 +726,7 @@ export function AdminEmailTemplatesEditor({
                   )}
 
                   {activeKey === 'registrationApproved' && (
-                    <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-4 py-3">
+                    <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3">
                       <div className="text-xs uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                         {t('previewMemberCode')}
                       </div>
@@ -737,7 +737,7 @@ export function AdminEmailTemplatesEditor({
                   )}
 
                   {activeKey === 'tempPassword' && (
-                    <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-4 py-3">
+                    <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3">
                       <div className="text-xs uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                         {t('previewTempPassword')}
                       </div>
@@ -748,14 +748,14 @@ export function AdminEmailTemplatesEditor({
                   )}
 
                   {activeKey === 'registrationPendingAdmin' && (
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-xs">
-                      <div className="flex justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800">
+                    <div className="rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-xs divide-y divide-slate-200/70 dark:divide-slate-800">
+                      <div className="flex justify-between px-3 py-2">
                         <span className="text-slate-500 dark:text-slate-400">{t('previewEmail')}</span>
                         <span className="font-semibold text-slate-900 dark:text-white">
                           {previewSampleVars.applicantEmail}
                         </span>
                       </div>
-                      <div className="flex justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800">
+                      <div className="flex justify-between px-3 py-2">
                         <span className="text-slate-500 dark:text-slate-400">{t('previewMobile')}</span>
                         <span className="font-mono font-semibold text-slate-900 dark:text-white">
                           {previewSampleVars.mobile}
@@ -780,20 +780,20 @@ export function AdminEmailTemplatesEditor({
                   )}
 
                   {activeKey === 'monthlyPdfSummary' && (
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-xs">
-                      <div className="flex justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800">
+                    <div className="rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-950 text-xs divide-y divide-slate-200/70 dark:divide-slate-800">
+                      <div className="flex justify-between px-3 py-2">
                         <span className="text-slate-500 dark:text-slate-400">{t('previewAmanahHeight')}</span>
                         <span className="font-mono font-bold text-slate-900 dark:text-white">
                           {previewSampleVars.amanahHeight}
                         </span>
                       </div>
-                      <div className="flex justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800">
+                      <div className="flex justify-between px-3 py-2">
                         <span className="text-slate-500 dark:text-slate-400">{t('previewAvailableBalance')}</span>
                         <span className="font-mono font-bold text-slate-900 dark:text-white">
                           {previewSampleVars.currentBalance}
                         </span>
                       </div>
-                      <div className="flex justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800">
+                      <div className="flex justify-between px-3 py-2">
                         <span className="text-slate-500 dark:text-slate-400">{t('previewActiveLoanTotal')}</span>
                         <span className="font-mono font-bold text-slate-900 dark:text-white">
                           {previewSampleVars.activeLoanTotal}

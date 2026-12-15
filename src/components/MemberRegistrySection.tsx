@@ -430,9 +430,9 @@ export function MemberRegistrySection({
                 </h3>
               </div>
 
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+              <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 {pendingProfileRequests.map((req) => (
-                  <div key={req.id} className="p-4 space-y-3">
+                  <div key={req.id} className="px-4 py-4 sm:px-6 space-y-3">
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                       <div className="space-y-1 text-xs">
                         <div className="font-semibold text-slate-900 dark:text-white">
@@ -560,7 +560,7 @@ export function MemberRegistrySection({
                 return (
                   <>
                     {isAdmin && inspectingMember.status === 'pending_activation' && act && (
-                      <div className="p-4 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/70 dark:bg-teal-950/35 space-y-2.5">
+                      <div className="p-4 rounded-xl bg-teal-50/75 dark:bg-teal-950/35 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 font-semibold text-teal-800 dark:text-teal-300">
                             <Mail className="w-3.5 h-3.5" aria-hidden="true" />
@@ -571,7 +571,7 @@ export function MemberRegistrySection({
                           </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+                          <div className="p-2.5 rounded-lg bg-white/90 dark:bg-slate-950/80">
                             <div className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                               {t('detailOfficialId')}
                             </div>
@@ -579,7 +579,7 @@ export function MemberRegistrySection({
                               {act.memberCode}
                             </div>
                           </div>
-                          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center gap-2">
+                          <div className="p-2.5 rounded-lg bg-white/90 dark:bg-slate-950/80 flex items-center gap-2">
                             <Lock
                               className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0"
                               aria-hidden="true"
@@ -597,7 +597,7 @@ export function MemberRegistrySection({
                       </div>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+                      <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/70 space-y-2">
                         <div className="font-medium text-slate-700 dark:text-slate-300">
                           {t('applicantPhoto')}
                         </div>
@@ -622,7 +622,7 @@ export function MemberRegistrySection({
                         )}
                       </div>
 
-                      <div className="p-3.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-2.5 flex flex-col justify-between">
+                      <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 space-y-2.5 flex flex-col justify-between">
                         <div className="space-y-2">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-medium text-emerald-900 dark:text-emerald-200 inline-flex items-center gap-1.5">
@@ -712,7 +712,7 @@ export function MemberRegistrySection({
 
                     {(reg?.nidFrontUrl || reg?.nidBackUrl) && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+                        <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/70 space-y-2">
                           <div className="font-medium text-slate-700 dark:text-slate-300">
                             {t('nidFront')}
                           </div>
@@ -737,7 +737,7 @@ export function MemberRegistrySection({
                           )}
                         </div>
 
-                        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+                        <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/70 space-y-2">
                           <div className="font-medium text-slate-700 dark:text-slate-300">
                             {t('nidBack')}
                           </div>
@@ -765,7 +765,7 @@ export function MemberRegistrySection({
                     )}
 
                     {toSafeHref(reg?.signatureUrl) && (
-                      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+                      <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/70 space-y-2">
                         <div className="font-medium text-slate-700 dark:text-slate-300">
                           {t('applicantSignature')}
                         </div>
@@ -786,99 +786,99 @@ export function MemberRegistrySection({
                     )}
 
                     {reg ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                          <div className="text-slate-500 dark:text-slate-400">{t('dob')}</div>
-                          <div className="mt-0.5 font-mono font-semibold text-slate-900 dark:text-white">
+                      <dl className="pt-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-x-5 gap-y-3.5 text-xs sm:text-[13px]">
+                        <div>
+                          <dt className="text-slate-500 dark:text-slate-400">{t('dob')}</dt>
+                          <dd className="mt-0.5 font-mono font-semibold text-slate-900 dark:text-white">
                             {reg.dateOfBirth}
-                          </div>
+                          </dd>
                         </div>
-                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                          <div className="text-slate-500 dark:text-slate-400">
+                        <div>
+                          <dt className="text-slate-500 dark:text-slate-400">
                             {t('referenceMember')}
-                          </div>
-                          <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+                          </dt>
+                          <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                             {reg.referenceMemberName}
-                          </div>
+                          </dd>
                         </div>
-                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                          <div className="text-slate-500 dark:text-slate-400">{t('mobile')}</div>
-                          <div className="mt-0.5 font-mono font-semibold text-slate-900 dark:text-white">
+                        <div>
+                          <dt className="text-slate-500 dark:text-slate-400">{t('mobile')}</dt>
+                          <dd className="mt-0.5 font-mono font-semibold text-slate-900 dark:text-white">
                             {reg.mobile}
-                          </div>
+                          </dd>
                         </div>
-                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                          <div className="text-slate-500 dark:text-slate-400">{t('nid')}</div>
-                          <div className="mt-0.5 font-mono font-semibold text-slate-900 dark:text-white">
+                        <div>
+                          <dt className="text-slate-500 dark:text-slate-400">{t('nid')}</dt>
+                          <dd className="mt-0.5 font-mono font-semibold text-slate-900 dark:text-white break-all">
                             {reg.nid}
-                          </div>
+                          </dd>
                         </div>
-                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                          <div className="text-slate-500 dark:text-slate-400">{t('occupation')}</div>
-                          <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+                        <div>
+                          <dt className="text-slate-500 dark:text-slate-400">{t('occupation')}</dt>
+                          <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                             {reg.occupation}
-                          </div>
+                          </dd>
                         </div>
-                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                          <div className="text-slate-500 dark:text-slate-400">
+                        <div>
+                          <dt className="text-slate-500 dark:text-slate-400">
                             {t('company')}
-                          </div>
-                          <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+                          </dt>
+                          <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                             {reg.companyOrganization}
-                          </div>
+                          </dd>
                         </div>
                         {reg.nameBn && (
-                          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                            <div className="text-slate-500 dark:text-slate-400">নাম (বাংলা)</div>
-                            <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+                          <div>
+                            <dt className="text-slate-500 dark:text-slate-400">নাম (বাংলা)</dt>
+                            <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                               {reg.nameBn}
-                            </div>
+                            </dd>
                           </div>
                         )}
                         {reg.fatherName && (
-                          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                            <div className="text-slate-500 dark:text-slate-400">{t('fatherName')}</div>
-                            <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+                          <div>
+                            <dt className="text-slate-500 dark:text-slate-400">{t('fatherName')}</dt>
+                            <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                               <div>{reg.fatherName}</div>
                               {reg.fatherNameBn && (
                                 <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
                                   {reg.fatherNameBn}
                                 </div>
                               )}
-                            </div>
+                            </dd>
                           </div>
                         )}
                         {reg.motherName && (
-                          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                            <div className="text-slate-500 dark:text-slate-400">{t('motherName')}</div>
-                            <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+                          <div>
+                            <dt className="text-slate-500 dark:text-slate-400">{t('motherName')}</dt>
+                            <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                               <div>{reg.motherName}</div>
                               {reg.motherNameBn && (
                                 <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
                                   {reg.motherNameBn}
                                 </div>
                               )}
-                            </div>
+                            </dd>
                           </div>
                         )}
                         {reg.gender && (
-                          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                            <div className="text-slate-500 dark:text-slate-400">{t('gender')}</div>
-                            <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+                          <div>
+                            <dt className="text-slate-500 dark:text-slate-400">{t('gender')}</dt>
+                            <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                               {reg.gender === 'male'
                                 ? t('genderMale')
                                 : reg.gender === 'female'
                                   ? t('genderFemale')
                                   : t('genderOther')}
-                            </div>
+                            </dd>
                           </div>
                         )}
                         {reg.maritalStatus && (
-                          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                            <div className="text-slate-500 dark:text-slate-400">
+                          <div>
+                            <dt className="text-slate-500 dark:text-slate-400">
                               {t('maritalStatus')}
-                            </div>
-                            <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+                            </dt>
+                            <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                               {reg.maritalStatus === 'single'
                                 ? t('maritalSingle')
                                 : reg.maritalStatus === 'married'
@@ -886,45 +886,47 @@ export function MemberRegistrySection({
                                   : reg.maritalStatus === 'widowed'
                                     ? t('maritalWidowed')
                                     : t('maritalDivorced')}
-                            </div>
+                            </dd>
                           </div>
                         )}
                         {(reg.spouseName || reg.spouseNameBn) && (
-                          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                            <div className="text-slate-500 dark:text-slate-400">{t('spouseName')}</div>
-                            <div className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+                          <div>
+                            <dt className="text-slate-500 dark:text-slate-400">{t('spouseName')}</dt>
+                            <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
                               {reg.spouseName && <div>{reg.spouseName}</div>}
                               {reg.spouseNameBn && (
                                 <div className="text-xs font-normal text-slate-600 dark:text-slate-300">
                                   {reg.spouseNameBn}
                                 </div>
                               )}
-                            </div>
+                            </dd>
                           </div>
                         )}
-                        <div className="sm:col-span-2 p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                          <div className="text-slate-500 dark:text-slate-400">{t('presentAddress')}</div>
-                          <div className="mt-0.5 text-slate-900 dark:text-white">
-                            {reg.presentAddress}
+                        <div className="col-span-2 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <dt className="text-slate-500 dark:text-slate-400">{t('presentAddress')}</dt>
+                            <dd className="mt-0.5 text-slate-900 dark:text-white leading-relaxed">
+                              {reg.presentAddress}
+                            </dd>
                           </div>
-                        </div>
-                        <div className="sm:col-span-2 p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                          <div className="text-slate-500 dark:text-slate-400">
-                            {t('permanentAddress')}
-                          </div>
-                          <div className="mt-0.5 text-slate-900 dark:text-white">
-                            {reg.permanentAddress}
+                          <div>
+                            <dt className="text-slate-500 dark:text-slate-400">
+                              {t('permanentAddress')}
+                            </dt>
+                            <dd className="mt-0.5 text-slate-900 dark:text-white leading-relaxed">
+                              {reg.permanentAddress}
+                            </dd>
                           </div>
                         </div>
                         {(reg.primaryBankInfo?.bankName ||
                           reg.primaryBankInfo?.branchName ||
                           reg.primaryBankInfo?.accountName ||
                           reg.primaryBankInfo?.accountNo) && (
-                          <div className="sm:col-span-2 p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
-                            <div className="text-slate-500 dark:text-slate-400 font-medium">
+                          <div className="col-span-2 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                            <dt className="text-slate-500 dark:text-slate-400 font-medium">
                               {t('primaryBankInfo')}
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            </dt>
+                            <dd className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl bg-slate-50/85 dark:bg-slate-950/55 p-3">
                               <div>
                                 <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {t('bankName')}
@@ -957,17 +959,17 @@ export function MemberRegistrySection({
                                   {reg.primaryBankInfo?.accountNo || '—'}
                                 </div>
                               </div>
-                            </div>
+                            </dd>
                           </div>
                         )}
                         {(reg.socialMedia?.whatsapp ||
                           reg.socialMedia?.facebook ||
                           reg.socialMedia?.linkedin) && (
-                          <div className="sm:col-span-2 p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-1.5">
-                            <div className="text-slate-500 dark:text-slate-400">
+                          <div className="col-span-2 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                            <dt className="text-slate-500 dark:text-slate-400">
                               {t('socialProfiles')}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
+                            </dt>
+                            <dd className="flex flex-wrap items-center gap-2">
                               {reg.socialMedia.whatsapp && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 font-mono text-xs font-medium text-emerald-800 dark:text-emerald-300">
                                   {t('whatsapp')}: {reg.socialMedia.whatsapp}
@@ -995,12 +997,12 @@ export function MemberRegistrySection({
                                   <ExternalLink className="w-3 h-3" aria-hidden="true" />
                                 </a>
                               )}
-                            </div>
+                            </dd>
                           </div>
                         )}
-                      </div>
+                      </dl>
                     ) : (
-                      <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                      <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400">
                         {t('noExtendedKyc')}
                       </div>
                     )}

@@ -618,7 +618,7 @@ export function ContributionsView({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, delay: 0.04 }}
-        className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)]"
+        className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:bg-white/95 lg:dark:bg-[#021923]/94 lg:backdrop-blur-xl lg:border lg:border-slate-200/85 lg:dark:border-[#123342]/90 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/[0.04] lg:rounded-2xl lg:p-6 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)]"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 mb-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -796,7 +796,7 @@ export function ContributionsView({
                       </div>
 
                       {item.status === 'rejected' && (
-                        <div className="p-2.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/75 dark:bg-red-950/30 space-y-2 text-xs">
+                        <div className="p-2.5 rounded-lg border-l-2 border-l-red-500 bg-red-50/75 dark:bg-red-950/30 space-y-2 text-xs">
                           <div className="text-red-800 dark:text-red-300">
                             <span className="font-semibold">
                               {t('deniedByPrefix', { name: item.reviewerName || t('managerFallback') })}
@@ -851,7 +851,7 @@ export function ContributionsView({
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
                             transition={{ duration: 0.2 }}
-                            className="overflow-hidden p-3 rounded-lg bg-teal-50/40 dark:bg-[#01141C]/90 border border-teal-200/80 dark:border-[#163948] text-xs space-y-2"
+                            className="overflow-hidden p-3 rounded-lg bg-teal-50/55 dark:bg-[#01141C]/85 text-xs space-y-2"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-1 text-slate-600 dark:text-slate-400">
                               <span className="inline-flex items-center gap-1.5 font-medium text-teal-800 dark:text-teal-200">
@@ -1005,7 +1005,7 @@ export function ContributionsView({
                             </div>
 
                             {item.status === 'rejected' && (
-                              <div className="mb-2.5 px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/75 dark:bg-red-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <div className="mb-2.5 px-3 py-2 rounded-lg border-l-2 border-l-red-500 bg-red-50/75 dark:bg-red-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <div className="text-red-800 dark:text-red-300">
                                   <span className="font-semibold">
                                     {t('deniedByPrefix', { name: item.reviewerName || t('managerFallback') })}
@@ -1031,7 +1031,7 @@ export function ContributionsView({
                                   animate={{ opacity: 1, height: 'auto' }}
                                   exit={{ opacity: 0, height: 0 }}
                                   transition={{ duration: 0.2 }}
-                                  className="overflow-hidden mb-3 p-3.5 rounded-lg bg-teal-50/40 dark:bg-[#01141C]/90 border border-teal-200/80 dark:border-[#163948] text-xs space-y-2"
+                                  className="overflow-hidden mb-3 p-3.5 rounded-lg bg-teal-50/55 dark:bg-[#01141C]/85 text-xs space-y-2"
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 dark:text-slate-400">
                                     <span className="inline-flex items-center gap-1.5 font-medium text-teal-800 dark:text-teal-200">

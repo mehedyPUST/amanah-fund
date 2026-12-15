@@ -380,7 +380,7 @@ export function GoogleSheetSyncCard({
       {googleAuthError && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300 space-y-2"
+          className="rounded-xl border-l-2 border-l-rose-500 bg-rose-50/85 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300 space-y-2"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-start gap-2">
@@ -433,7 +433,7 @@ export function GoogleSheetSyncCard({
       )}
 
       {/* 8-Tab Blueprint Summary Strip (includes live Balance_Sheet) */}
-      <div className="overflow-x-auto border border-slate-200/85 dark:border-slate-800/85 bg-white/55 dark:bg-slate-950/35 rounded-xl">
+      <div className="-mx-4 sm:-mx-6 overflow-x-auto border-t border-slate-100 dark:border-slate-800">
         <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
           <thead>
             <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -589,7 +589,7 @@ export function GoogleSheetSyncCard({
         </div>
 
         {showLinkInput && (
-          <div className="p-3 rounded-xl border border-slate-200/85 dark:border-slate-800/85 bg-white/60 dark:bg-slate-950/55 flex flex-col sm:flex-row gap-2">
+          <div className="p-3 rounded-xl bg-slate-50/85 dark:bg-slate-950/55 flex flex-col sm:flex-row gap-2">
             <input
               type="text"
               value={manualSheetInput}
@@ -608,8 +608,8 @@ export function GoogleSheetSyncCard({
         )}
 
         {showLivePreview && workspace.connected && config?.googleSheetId && (
-          <div className="rounded-xl border border-slate-200/85 dark:border-slate-800/85 bg-white/95 dark:bg-slate-950/85 overflow-hidden">
-            <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-2">
+          <div className="-mx-4 sm:-mx-6 border-t border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-950/65 overflow-hidden">
+            <div className="px-4 sm:px-6 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                 <Table2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>Live Connected Sheet ({livePreview?.title || config.googleSheetTitle || config.googleSheetId})</span>

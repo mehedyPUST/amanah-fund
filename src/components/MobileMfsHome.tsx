@@ -653,7 +653,9 @@ export function MobileMfsHome({
     'request-loan': makeTile('request-loan', tNav('requestLoan'), () =>
       onOpenLoanModal ? onOpenLoanModal() : onNavigate('quard-hasan')
     ),
-    'my-amanah': makeTile('my-amanah', tNav('myAmanah'), () => onNavigate('my-amanah')),
+    'my-amanah': makeTile('my-amanah', tNav('myAmanah'), () => onNavigate('my-amanah'), {
+      badge: isManager ? pendingBadgeCount('my-amanah') : 0,
+    }),
     members: makeTile('members', tNav('members'), () => onNavigate('members')),
     community: makeTile(
       'community',
@@ -1307,7 +1309,7 @@ export function MobileMfsHome({
           date: formatShortDate(config.maturityDate),
         })}
       >
-        <div className="rounded-xl border border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-3.5 space-y-1.5">
+        <div className="rounded-xl bg-emerald-50/65 dark:bg-emerald-950/25 p-3.5 space-y-1.5">
           <div className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
             {phase === 'qard_hasan'
               ? tDash('phase1Title')
@@ -1318,15 +1320,15 @@ export function MobileMfsHome({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3.5 space-y-2">
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-xl bg-slate-50/85 dark:bg-slate-950/45 p-3 space-y-1.5">
             <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 font-medium">
-              <span>{tDash('sheets.thisMonthContribution')}</span>
-              <MonthlyPulseIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span className="truncate">{tDash('sheets.thisMonthContribution')}</span>
+              <MonthlyPulseIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             </div>
             <div className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white">
               {formatMoney(treasury.thisMonthContributionCollected, ccy)}{' '}
-              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-normal text-slate-500 dark:text-slate-400 block sm:inline">
                 / {formatMoney(treasury.thisMonthContributionTarget, ccy)}
               </span>
             </div>
@@ -1338,7 +1340,7 @@ export function MobileMfsHome({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3.5 space-y-1.5">
+          <div className="rounded-xl bg-slate-50/85 dark:bg-slate-950/45 p-3 space-y-1.5">
             <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">
               {tDash('sheets.thisMonthDue')}
             </div>
@@ -1350,38 +1352,38 @@ export function MobileMfsHome({
               }`}
             >
               {formatMoney(treasury.thisMonthDueRemaining, ccy)}{' '}
-              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-normal text-slate-500 dark:text-slate-400 block sm:inline">
                 / {formatMoney(treasury.thisMonthDueTarget, ccy)}
               </span>
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="text-xs text-slate-500 dark:text-slate-400 leading-snug">
               {treasury.thisMonthDueRemaining === 0
                 ? tDash('sheets.allTargetsCollected')
                 : tDash('sheets.pendingCollectionCycle')}
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3.5 space-y-1.5">
+          <div className="rounded-xl bg-slate-50/85 dark:bg-slate-950/45 p-3 space-y-1.5">
             <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">
               {tDash('sheets.thisMonthHasanInstallment')}
             </div>
             <div className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white">
               {formatMoney(treasury.thisMonthHasanInstallmentCollected, ccy)}{' '}
-              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-normal text-slate-500 dark:text-slate-400 block sm:inline">
                 / {formatMoney(treasury.thisMonthHasanInstallmentNeed, ccy)}
               </span>
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="text-xs text-slate-500 dark:text-slate-400 leading-snug">
               {treasury.thisMonthHasanInstallmentNeed > 0
                 ? tDash('sheets.installmentsDueCollected')
                 : tDash('sheets.noInstallmentsDue')}
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3.5 space-y-2">
+          <div className="rounded-xl bg-slate-50/85 dark:bg-slate-950/45 p-3 space-y-1.5">
             <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 font-medium">
-              <span>{tDash('sheets.thisMonthClearance')}</span>
-              <MembersIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+              <span className="truncate">{tDash('sheets.thisMonthClearance')}</span>
+              <MembersIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={1.75} />
             </div>
             <div className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white">
               {treasury.thisMonthClearanceClearedMembers}{' '}
@@ -1398,8 +1400,8 @@ export function MobileMfsHome({
           </div>
         </div>
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between pb-1">
             <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               {tDash('sheets.thisMonthMemberClearance')}
             </h3>
@@ -1409,11 +1411,11 @@ export function MobileMfsHome({
           </div>
 
           {treasury.thisMonthMemberClearance.length === 0 ? (
-            <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+            <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
               {tDash('sheets.noActiveContributors')}
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
               {treasury.thisMonthMemberClearance.map((entry) => (
                 <button
                   key={entry.userId}
@@ -1424,7 +1426,7 @@ export function MobileMfsHome({
                       onViewMemberProfile(entry.userId);
                     }
                   }}
-                  className="w-full min-h-[54px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
+                  className="w-full min-h-[54px] py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/40 cursor-pointer"
                 >
                   <div className="min-w-0">
                     <div className="text-[13px] font-medium text-slate-900 dark:text-white truncate">
@@ -1468,7 +1470,7 @@ export function MobileMfsHome({
         title={tDash('sheets.queuesTitle')}
         subtitle={tDash('sheets.queuesSubtitle')}
       >
-        <div className="space-y-2.5">
+        <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
           <button
             type="button"
             onClick={() => {
@@ -1476,7 +1478,7 @@ export function MobileMfsHome({
               if (isStaff && onOpenManagerDeskTab) onOpenManagerDeskTab('qard-hasan');
               else onNavigate(isStaff ? 'manager-desk' : 'quard-hasan');
             }}
-            className="w-full min-h-[68px] p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/25 flex items-center justify-between gap-3 text-left cursor-pointer"
+            className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-10 h-10 rounded-xl border border-emerald-700/20 dark:border-[#00ED64]/30 bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:from-amber-950/65 dark:via-[#02232D] dark:to-[#001E2B] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center shrink-0">
@@ -1511,7 +1513,7 @@ export function MobileMfsHome({
               setActiveSheet(null);
               onNavigate('ballot');
             }}
-            className="w-full min-h-[68px] p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/25 flex items-center justify-between gap-3 text-left cursor-pointer"
+            className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-10 h-10 rounded-xl border border-emerald-700/20 dark:border-[#00ED64]/30 bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:from-amber-950/65 dark:via-[#02232D] dark:to-[#001E2B] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center shrink-0">
@@ -1548,7 +1550,7 @@ export function MobileMfsHome({
                       : 'monthly-contribution'
                 );
             }}
-            className="w-full min-h-[68px] p-3.5 rounded-xl border border-emerald-200/80 dark:border-[#00684A] bg-emerald-50/60 dark:bg-[#00684A]/20 flex items-center justify-between gap-3 text-left cursor-pointer"
+            className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-10 h-10 rounded-xl border border-emerald-700/20 dark:border-[#00ED64]/30 bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:from-[#00684A]/55 dark:via-[#02232D] dark:to-[#001E2B] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center shrink-0">
@@ -1582,7 +1584,7 @@ export function MobileMfsHome({
               if (isStaff && onOpenManagerDeskTab) onOpenManagerDeskTab('qard-hasan');
               else onNavigate(isStaff ? 'manager-desk' : 'quard-hasan');
             }}
-            className="w-full min-h-[68px] p-3.5 rounded-xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 flex items-center justify-between gap-3 text-left cursor-pointer"
+            className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-10 h-10 rounded-xl border border-emerald-700/20 dark:border-[#00ED64]/30 bg-gradient-to-br from-teal-50 via-teal-50/85 to-teal-100/95 dark:from-teal-950/70 dark:via-[#02232D] dark:to-[#001E2B] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center shrink-0">
@@ -1623,7 +1625,7 @@ export function MobileMfsHome({
                       : 'quard-hasan'
                 );
             }}
-            className="w-full min-h-[68px] p-3.5 rounded-xl border border-emerald-200/80 dark:border-[#00684A] bg-emerald-50/60 dark:bg-[#00684A]/20 flex items-center justify-between gap-3 text-left cursor-pointer"
+            className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-10 h-10 rounded-xl border border-emerald-700/20 dark:border-[#00ED64]/30 bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:from-[#00684A]/55 dark:via-[#02232D] dark:to-[#001E2B] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center shrink-0">
@@ -1663,11 +1665,11 @@ export function MobileMfsHome({
         })}
       >
         {treasury.activeBorrowers.length === 0 ? (
-          <div className="py-10 text-center text-[13px] text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+          <div className="py-10 text-center text-[13px] text-slate-500 dark:text-slate-400">
             {tDash('sheets.noActiveBorrowers')}
           </div>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
             {treasury.activeBorrowers.map((b) => (
               <button
                 key={b.loanId}

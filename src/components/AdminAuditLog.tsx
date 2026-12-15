@@ -887,10 +887,10 @@ export function AdminAuditLog({
         {verificationNote && (
           <div
             role="status"
-            className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
+            className={`p-3 rounded-xl text-xs flex items-center justify-between gap-3 ${
               chainValid
-                ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300'
-                : 'border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 text-red-800 dark:text-red-300'
+                ? 'bg-emerald-50/80 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-300'
+                : 'bg-red-50/80 dark:bg-red-950/35 text-red-800 dark:text-red-300'
             }`}
           >
             <span className="inline-flex items-center gap-2 font-medium">
@@ -912,7 +912,7 @@ export function AdminAuditLog({
         )}
 
         {streamPaused && queuedLiveEvents > 0 && (
-          <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 flex items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
+          <div className="p-3 rounded-xl bg-amber-50/85 dark:bg-amber-950/35 flex items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
             <span>
               {t('queuedPausedEvents', { count: queuedLiveEvents })}
             </span>
@@ -932,7 +932,7 @@ export function AdminAuditLog({
         {error && (
           <div
             role="alert"
-            className="p-3.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-800 dark:text-red-300"
+            className="p-3.5 rounded-xl border-l-2 border-l-red-500 bg-red-50/85 dark:bg-red-950/35 text-xs text-red-800 dark:text-red-300"
           >
             {error}
           </div>
@@ -1055,9 +1055,9 @@ export function AdminAuditLog({
 
         {/* Live Site Activity Stream */}
         {loading && logs.length === 0 ? (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-2xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+          <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="p-4 flex items-start justify-between gap-3 bg-white/50 dark:bg-slate-900/50">
+              <div key={i} className="px-4 py-4 sm:px-6 flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3 flex-1">
                   <Skeleton width={36} height={36} borderRadius={8} />
                   <div className="flex-1 space-y-1.5">
@@ -1094,7 +1094,7 @@ export function AdminAuditLog({
             )}
           </div>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-2xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+          <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
             {displayedLogs.map((entry) => {
               const isOpen = expandedLogId === entry.id;
               const isJustArrived = newEntryIds.includes(entry.id);
@@ -1105,10 +1105,10 @@ export function AdminAuditLog({
               return (
                 <div
                   key={entry.id}
-                  className={`p-4 transition-colors space-y-3 ${
+                  className={`px-4 py-4 sm:px-6 transition-colors space-y-3 ${
                     isJustArrived
-                      ? 'bg-emerald-50/60 dark:bg-emerald-950/25 ring-1 ring-inset ring-emerald-500/30'
-                      : 'bg-white/50 dark:bg-slate-900/50 hover:bg-slate-50/70 dark:hover:bg-slate-900/75'
+                      ? 'bg-emerald-50/60 dark:bg-emerald-950/25'
+                      : 'hover:bg-slate-50/70 dark:hover:bg-slate-900/75'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -1184,7 +1184,7 @@ export function AdminAuditLog({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
                         transition={{ duration: 0.16 }}
-                        className="ml-0 sm:ml-12 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/90 border border-teal-200/80 dark:border-teal-900/50 space-y-2.5 text-xs"
+                        className="ml-0 sm:ml-12 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/75 border-l-2 border-l-teal-500/70 space-y-2.5 text-xs"
                       >
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 font-mono text-slate-600 dark:text-slate-400 break-all">
                           <div>
@@ -1212,7 +1212,7 @@ export function AdminAuditLog({
                             <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                               {tSys('modifiedFieldsHeader')}
                             </div>
-                            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900">
+                            <div className="overflow-x-auto rounded-lg bg-white/80 dark:bg-slate-900/70">
                               <table className="w-full text-left border-collapse text-xs font-mono">
                                 <thead>
                                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/75 text-slate-500 dark:text-slate-400">
@@ -1252,7 +1252,7 @@ export function AdminAuditLog({
                                 .map(([k, v]) => (
                                   <div
                                     key={k}
-                                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 break-all"
+                                    className="px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-900/70 break-all"
                                   >
                                     <span className="text-slate-500 dark:text-slate-400">{k}:</span>{' '}
                                     <span>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span>

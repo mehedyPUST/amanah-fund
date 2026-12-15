@@ -826,7 +826,7 @@ export function ManagerDeskView({
       className="space-y-3 sm:space-y-5"
     >
       {/* Manager Desk Header + Interactive Queue KPI Cards */}
-      <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-3 sm:space-y-4">
+      <section className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:amanah-card-emerald lg:backdrop-blur-xl lg:border lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-5 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-3 sm:space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
           <div className="space-y-0.5 sm:space-y-1">
             <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
@@ -848,7 +848,7 @@ export function ManagerDeskView({
                 <span>{t('rotationTimeline')}</span>
               </button>
             )}
-            <div className="text-xs font-mono tabular-nums px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/35 dark:to-teal-950/35 border border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300">
+            <div className="text-xs font-mono tabular-nums px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-50/90 to-teal-50/90 dark:from-emerald-950/40 dark:to-teal-950/40 text-emerald-800 dark:text-emerald-300">
               {t('availableFundBalanceLabel', { amount: formatMoney(availableLiquidity, ccy) })}
             </div>
           </div>
@@ -933,11 +933,11 @@ export function ManagerDeskView({
           </div>
 
           {loading ? (
-            <div className="space-y-3">
+            <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
               {[1, 2, 3].map((row) => (
                 <div
                   key={row}
-                  className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                 >
                   <div className="space-y-1.5 flex-1">
                     <Skeleton width={260} height={14} />
@@ -957,13 +957,13 @@ export function ManagerDeskView({
                 : t('noContribMatch')}
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+            <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
               {filteredPendingContributions.map((c) => {
                 const txNo = c.decryptedDetails?.referenceId || c.maskedReference;
                 return (
                   <div
                     key={c.id}
-                    className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 hover:bg-emerald-50/20 dark:hover:bg-slate-800/30 transition-colors"
+                    className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 hover:bg-emerald-50/20 dark:hover:bg-slate-800/30 transition-colors"
                   >
                     <div className="space-y-1 text-xs min-w-0">
                       <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
@@ -1069,11 +1069,11 @@ export function ManagerDeskView({
                 {t('stage1Empty')}
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 {pendingReviewLoans.map((loan) => (
                   <div
                     key={loan.id}
-                    className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                   >
                     <div className="space-y-1 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1147,11 +1147,11 @@ export function ManagerDeskView({
                   {t('guarantorHeading', { count: pendingGuarantorLoans.length })}
                 </h3>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 {pendingGuarantorLoans.map((loan) => (
                   <div
                     key={loan.id}
-                    className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-amber-50/35 dark:bg-amber-950/15"
+                    className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-amber-50/35 dark:bg-amber-950/15"
                   >
                     <div className="space-y-1 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1215,11 +1215,11 @@ export function ManagerDeskView({
                 {t('stage2Empty')}
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 {votingLoans.map((loan) => (
                   <div
                     key={loan.id}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="text-xs space-y-1">
                       <div className="font-semibold text-slate-900 dark:text-white">
@@ -1280,13 +1280,13 @@ export function ManagerDeskView({
                 {t('stage3Empty')}
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 {pendingDisbursementLoans.map((loan) => {
                   const shortLiquidity = loan.amount > availableLiquidity;
                   return (
                     <div
                       key={loan.id}
-                      className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-emerald-50/30 dark:bg-emerald-950/10"
+                      className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-emerald-50/30 dark:bg-emerald-950/10"
                     >
                       <div className="space-y-1 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
@@ -1369,14 +1369,14 @@ export function ManagerDeskView({
               {t('installmentsEmpty')}
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+            <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
               {pendingInstallments.map(({ loan, inst }) => {
                 const key = `${loan.id}#${inst.installmentNumber}`;
                 const txNo = inst.decryptedReceipt?.referenceId || inst.maskedReference;
                 return (
                   <div
                     key={key}
-                    className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                    className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                   >
                     <div className="space-y-1 text-xs">
                       <div className="font-semibold text-slate-900 dark:text-white">
@@ -1593,11 +1593,11 @@ export function ManagerDeskView({
                 {t('noActiveBallots')}
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 {votingLoans.map((loan) => (
                   <div
                     key={loan.id}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="text-xs space-y-1">
                       <div className="font-semibold text-slate-900 dark:text-white">
@@ -1630,7 +1630,7 @@ export function ManagerDeskView({
                 {openPolls.map((poll) => (
                   <div
                     key={poll.id}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="text-xs space-y-1">
                       <div className="font-semibold text-slate-900 dark:text-white">
@@ -1662,7 +1662,7 @@ export function ManagerDeskView({
                 {openProjects.map((proj) => (
                   <div
                     key={proj.id}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="text-xs space-y-1">
                       <div className="font-semibold text-slate-900 dark:text-white">
@@ -1780,11 +1780,11 @@ export function ManagerDeskView({
                 <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   {t('scheduledMeetingsHeading', { count: meetings.length })}
                 </div>
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35 text-xs">
+                <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                   {meetings.slice(0, 8).map((m) => (
                     <div
                       key={m.id}
-                      className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      className="px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="space-y-0.5 min-w-0">
                         <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
@@ -1837,9 +1837,9 @@ export function ManagerDeskView({
                   {t('noProfileRequests')}
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35 text-xs">
+                <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                   {pendingProfileRequests.map((req) => (
-                    <div key={req.id} className="p-4 space-y-2.5">
+                    <div key={req.id} className="px-4 py-4 sm:px-5 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-slate-900 dark:text-white">
                           {onViewMemberProfile ? (
@@ -1862,7 +1862,7 @@ export function ManagerDeskView({
                           {formatShortDate(req.requestedAt)}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200/60 dark:border-slate-800/60 font-mono text-xs space-y-0.5 text-slate-700 dark:text-slate-300">
+                      <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/70 font-mono text-xs space-y-0.5 text-slate-700 dark:text-slate-300">
                         {formatProfileChangeEntries(req.requestedChanges).map((item) => (
                           <div key={item.key}>
                             <span className="text-slate-500 dark:text-slate-400">{item.label}:</span>{' '}
@@ -1928,11 +1928,11 @@ export function ManagerDeskView({
                 {t('noSavedDrafts')}
               </p>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-xl overflow-hidden bg-white/55 dark:bg-slate-950/35">
+              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 {communityDrafts.map((draft) => (
                   <div
                     key={draft.id}
-                    className="p-4 flex flex-col lg:flex-row lg:items-start justify-between gap-3"
+                    className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-start justify-between gap-3"
                   >
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">

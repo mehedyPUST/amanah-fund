@@ -688,7 +688,7 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                      <div className="rounded-lg bg-white/90 dark:bg-slate-950/75 px-3.5 py-2.5 flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-xs uppercase tracking-wider font-medium text-slate-500 dark:text-slate-400">
                             {tAdmin('officialMemberId')}
@@ -711,7 +711,7 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                         </button>
                       </div>
 
-                      <div className="rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950 px-3.5 py-2.5 flex items-center gap-2.5">
+                      <div className="rounded-lg bg-white/90 dark:bg-slate-950/75 px-3.5 py-2.5 flex items-center gap-2.5">
                         <Lock
                           className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0"
                           aria-hidden="true"
@@ -726,7 +726,7 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                         </div>
                       </div>
 
-                      <div className="rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950 px-3.5 py-2.5 flex flex-col justify-between gap-2">
+                      <div className="rounded-lg bg-white/90 dark:bg-slate-950/75 px-3.5 py-2.5 flex flex-col justify-between gap-2">
                         <div className="text-xs text-slate-600 dark:text-slate-400">
                           {act.emailSent ? (
                             <span className="text-emerald-700 dark:text-emerald-400 font-medium">
@@ -919,7 +919,7 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                           <dt className="text-slate-500 dark:text-slate-400 font-medium">
                             {t('primaryBankInfo')}
                           </dt>
-                          <dd className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3">
+                          <dd className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl bg-slate-50/85 dark:bg-slate-950/55 p-3">
                             <div>
                               <div className="text-xs text-slate-500 dark:text-slate-400">
                                 {t('bankName')}
@@ -1043,7 +1043,7 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
                         {t('agreementPaper')}
                       </div>
                       {reg ? (
-                        <div className="rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/50 dark:bg-emerald-950/30 p-2.5 flex flex-col justify-between gap-2 min-h-[108px]">
+                        <div className="rounded-lg bg-emerald-50/65 dark:bg-emerald-950/35 p-2.5 flex flex-col justify-between gap-2 min-h-[108px]">
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                               <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

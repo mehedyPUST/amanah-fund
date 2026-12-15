@@ -283,7 +283,7 @@ export function AdminFaqManager() {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
             onSubmit={handleSaveFaq}
-            className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-white/95 dark:bg-slate-950/80 p-4 space-y-3.5 shadow-sm"
+            className="rounded-xl bg-slate-50/90 dark:bg-slate-950/75 p-4 space-y-3.5"
           >
             <div className="flex items-center justify-between gap-3">
               <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -301,7 +301,7 @@ export function AdminFaqManager() {
             </div>
 
             {formError && (
-              <div className="rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+              <div className="rounded-lg border-l-2 border-l-rose-500 bg-rose-50/85 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
                 {formError}
               </div>
             )}
@@ -506,7 +506,7 @@ export function AdminFaqManager() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+        <div className="rounded-xl border-l-2 border-l-rose-500 bg-rose-50/85 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
           {error}
         </div>
       )}
@@ -535,16 +535,13 @@ export function AdminFaqManager() {
           </button>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
           {filteredFaqs.map((item, idx) => {
             const isOpen = Boolean(openIds[item.id]);
             const localizedFaq = getLocalizedFaqText(item, locale);
             return (
-              <div
-                key={item.id}
-                className="rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/75 dark:bg-slate-950/60 shadow-xs overflow-hidden"
-              >
-                <div className="p-3.5 sm:p-4 flex items-start justify-between gap-3">
+              <div key={item.id}>
+                <div className="px-4 py-3.5 sm:px-6 sm:py-4 flex items-start justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setOpenIds((prev) => ({ ...prev, [item.id]: !prev[item.id] }))}
@@ -616,7 +613,7 @@ export function AdminFaqManager() {
                       transition={{ duration: 0.16 }}
                       className="overflow-hidden"
                     >
-                      <div className="px-4 pb-4 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-xs sm:text-[13px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                      <div className="px-4 sm:px-6 pb-4 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs sm:text-[13px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
                         {localizedFaq.answer}
                       </div>
                     </motion.div>

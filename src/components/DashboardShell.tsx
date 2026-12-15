@@ -9,7 +9,6 @@ import {
   Activity,
   ArrowRight,
   BadgeCheck,
-  Banknote,
   BellRing,
   CalendarSync,
   ChartColumn,
@@ -19,7 +18,6 @@ import {
   CircleUserRound,
   ClipboardCheck,
   FileSpreadsheet,
-  HandCoins,
   Home,
   Landmark,
   LayoutDashboard,
@@ -50,11 +48,9 @@ import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { CommitteesView } from './CommitteesView.tsx';
 import { CommunityView } from './CommunityView.tsx';
-import { ContributionsView } from './ContributionsView.tsx';
 import { MobileDashboardShellSkeleton } from './DashboardSkeletons.tsx';
 import { HeaderNotificationBell } from './HeaderNotificationBell.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
-import { LoansView } from './LoansView.tsx';
 import { ManagerCycleView } from './ManagerCycleView.tsx';
 import { ManagerDeskView, type ManagerDeskTab } from './ManagerDeskView.tsx';
 import { MemberProfile } from './MemberProfile.tsx';
@@ -69,7 +65,7 @@ import {
   NotificationBellIcon,
   TransactionHistoryIcon,
 } from './MobileTileIcons.tsx';
-import { MyAmanahView } from './MyAmanahView.tsx';
+import { MyAmanahView, type MyAmanahTab } from './MyAmanahView.tsx';
 import {
   NotificationBlinkMarker,
   isMeetingOrNoticeBoardNotification,
@@ -131,8 +127,6 @@ interface NavItemConfig {
 
 const MEMBER_NAV_ITEMS: NavItemConfig[] = [
   { id: 'fund-overview', label: 'Overview', Icon: LayoutDashboard, group: 'moneyTreasury', iconColor: 'emerald' },
-  { id: 'monthly-contribution', label: 'Contributions', Icon: Banknote, group: 'moneyTreasury', iconColor: 'emerald' },
-  { id: 'quard-hasan', label: 'Qard Hasan', Icon: HandCoins, group: 'moneyTreasury', iconColor: 'amber' },
   { id: 'my-amanah', label: 'My Amanah', Icon: Wallet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'transaction-history', label: 'Transactions', Icon: ReceiptText, group: 'moneyTreasury', iconColor: 'violet' },
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
@@ -392,6 +386,10 @@ export function DashboardShell() {
   const [profileReturnSection, setProfileReturnSection] =
     useState<DashboardSectionId>('fund-overview');
   const [preselectedBillingMonth, setPreselectedBillingMonth] = useState<string | null>(null);
+  const [myAmanahTabRequest, setMyAmanahTabRequest] = useState<{
+    tab: MyAmanahTab;
+    key: number;
+  } | null>(null);
   const [managerDeskTabRequest, setManagerDeskTabRequest] = useState<{
     tab: ManagerDeskTab;
     key: number;
@@ -960,7 +958,7 @@ export function DashboardShell() {
       const mobileOrder: DashboardSectionId[] = [
         'fund-overview',
         user?.role === 'member' ? 'my-amanah' : 'transaction-history',
-        'community',
+        'balance-sheet',
         'notification',
       ];
       const fromMobileIdx = mobileOrder.indexOf(fromId);
@@ -986,14 +984,26 @@ export function DashboardShell() {
       pushHistory = true,
       preserveBillingMonth = false
     ) => {
-      const targetId = visibleNav.some((item) => item.id === sectionId)
-        ? sectionId
+      const requestedAmanahTab: MyAmanahTab | null =
+        !isAdmin && sectionId === 'monthly-contribution'
+          ? 'contributions'
+          : !isAdmin && sectionId === 'quard-hasan'
+            ? 'qard-hasan'
+            : !isAdmin && sectionId === 'my-amanah'
+              ? 'overview'
+              : null;
+      const mappedSectionId: DashboardSectionId = requestedAmanahTab ? 'my-amanah' : sectionId;
+      const targetId = visibleNav.some((item) => item.id === mappedSectionId)
+        ? mappedSectionId
         : 'fund-overview';
 
       triggerHaptic('nav');
       setNavDirection(resolveNavDirection(activeSectionRef.current, targetId));
       setActiveSection(targetId);
-      if (!preserveBillingMonth && targetId !== 'monthly-contribution') {
+      if (targetId === 'my-amanah' && requestedAmanahTab) {
+        setMyAmanahTabRequest({ tab: requestedAmanahTab, key: Date.now() });
+      }
+      if (!preserveBillingMonth || requestedAmanahTab !== 'contributions') {
         setPreselectedBillingMonth(null);
       }
       if (closeMobile) {
@@ -1001,8 +1011,13 @@ export function DashboardShell() {
       }
       if (pushHistory && typeof window !== 'undefined') {
         const url = new URL(window.location.href);
+        const expectedTabParam =
+          targetId === 'my-amanah' && requestedAmanahTab && requestedAmanahTab !== 'overview'
+            ? requestedAmanahTab
+            : null;
         const alreadyOnTarget =
           url.searchParams.get('page') === targetId &&
+          (url.searchParams.get('tab') || null) === expectedTabParam &&
           !url.searchParams.has('memberId') &&
           !url.searchParams.has('dm');
 
@@ -1012,15 +1027,25 @@ export function DashboardShell() {
             window.history.back();
           } else {
             url.searchParams.set('page', targetId);
+            if (expectedTabParam) {
+              url.searchParams.set('tab', expectedTabParam);
+            } else {
+              url.searchParams.delete('tab');
+            }
             url.searchParams.delete('memberId');
             url.searchParams.delete('dm');
-            window.history.replaceState({ page: targetId }, '', url);
+            window.history.replaceState({ page: targetId, tab: expectedTabParam }, '', url);
           }
         } else if (!alreadyOnTarget) {
           url.searchParams.set('page', targetId);
+          if (expectedTabParam) {
+            url.searchParams.set('tab', expectedTabParam);
+          } else {
+            url.searchParams.delete('tab');
+          }
           url.searchParams.delete('memberId');
           url.searchParams.delete('dm');
-          window.history.pushState({ page: targetId }, '', url);
+          window.history.pushState({ page: targetId, tab: expectedTabParam }, '', url);
         }
       } else if (closeMobile && drawerHistoryPushedRef.current && typeof window !== 'undefined') {
         drawerHistoryPushedRef.current = false;
@@ -1030,7 +1055,7 @@ export function DashboardShell() {
         mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [visibleNav, resolveNavDirection]
+    [isAdmin, visibleNav, resolveNavDirection]
   );
 
   /** Gate the loan application modal on eligibility BEFORE open.
@@ -1172,6 +1197,7 @@ export function DashboardShell() {
 
       const params = new URLSearchParams(window.location.search);
       const rawRequested = params.get('page');
+      const rawTab = params.get('tab');
       const normalizedPage =
         rawRequested === 'monthly-sheet'
           ? 'balance-sheet'
@@ -1179,14 +1205,30 @@ export function DashboardShell() {
             ? 'site-activity'
             : rawRequested === 'email-queue'
               ? 'site-settings'
-              : rawRequested;
+              : !isAdmin && (rawRequested === 'monthly-contribution' || rawRequested === 'quard-hasan')
+                ? 'my-amanah'
+                : rawRequested;
       const requested = normalizedPage as DashboardSectionId | null;
       const requestedMemberId = params.get('memberId');
+      const resolvedAmanahTab: MyAmanahTab | null =
+        !isAdmin && rawRequested === 'monthly-contribution'
+          ? 'contributions'
+          : !isAdmin && rawRequested === 'quard-hasan'
+            ? 'qard-hasan'
+            : normalizedPage === 'my-amanah' &&
+                (rawTab === 'contributions' || rawTab === 'qard-hasan' || rawTab === 'overview')
+              ? rawTab
+              : normalizedPage === 'my-amanah'
+                ? 'overview'
+                : null;
 
       if (normalizedPage && rawRequested !== normalizedPage) {
         const canonicalUrl = new URL(window.location.href);
         canonicalUrl.searchParams.set('page', normalizedPage);
-        window.history.replaceState({ page: normalizedPage }, '', canonicalUrl);
+        if (resolvedAmanahTab && resolvedAmanahTab !== 'overview') {
+          canonicalUrl.searchParams.set('tab', resolvedAmanahTab);
+        }
+        window.history.replaceState({ page: normalizedPage, tab: resolvedAmanahTab }, '', canonicalUrl);
       }
 
       if (requested === 'member-profile' && requestedMemberId) {
@@ -1204,10 +1246,13 @@ export function DashboardShell() {
           : 'fund-overview';
       setNavDirection(resolveNavDirection(activeSectionRef.current, valid));
       setActiveSection(valid);
+      if (valid === 'my-amanah' && resolvedAmanahTab) {
+        setMyAmanahTabRequest({ tab: resolvedAmanahTab, key: Date.now() });
+      }
       if (rawRequested === 'email-queue' && valid === 'site-settings') {
         setSettingsTabRequest({ tab: 'email', key: Date.now() });
       }
-      if (valid !== 'monthly-contribution') {
+      if (valid !== 'my-amanah' || resolvedAmanahTab !== 'contributions') {
         setPreselectedBillingMonth(null);
       }
     };
@@ -1240,7 +1285,7 @@ export function DashboardShell() {
       window.removeEventListener('popstate', syncFromUrl);
       window.removeEventListener('amanah:push-navigate', handlePushNavigate);
     };
-  }, [visibleNav, resolveNavDirection]);
+  }, [isAdmin, visibleNav, resolveNavDirection]);
 
   const grantedRoles = useMemo(
     () => normalizeUserRoles(user?.role, user?.roles),
@@ -1498,7 +1543,7 @@ export function DashboardShell() {
         (isAdmin ? overview.treasury.pendingProfileRequestsCount : 0)
       );
     }
-    if (sectionId === 'monthly-contribution' && isManager) {
+    if ((sectionId === 'monthly-contribution' || sectionId === 'my-amanah') && isManager) {
       return overview.treasury.pendingContributionsCount;
     }
     if (sectionId === 'notification') {
@@ -1865,27 +1910,11 @@ export function DashboardShell() {
             onClick: () => navigateToPage('fund-overview', true),
           },
           {
-            id: 'monthly-contribution',
-            label: tNav('contributions'),
-            Icon: Banknote,
-            iconColor: 'emerald' as NavIconColor,
-            badge: isManager ? pendingBadgeCount('monthly-contribution') : 0,
-            active: activeSection === 'monthly-contribution',
-            onClick: () => navigateToPage('monthly-contribution', true),
-          },
-          {
-            id: 'quard-hasan',
-            label: tNav('qardHasan'),
-            Icon: HandCoins,
-            iconColor: 'amber' as NavIconColor,
-            active: activeSection === 'quard-hasan',
-            onClick: () => navigateToPage('quard-hasan', true),
-          },
-          {
             id: 'my-amanah',
             label: tNav('myAmanah'),
             Icon: Wallet,
             iconColor: 'teal' as NavIconColor,
+            badge: isManager ? pendingBadgeCount('my-amanah') : 0,
             active: activeSection === 'my-amanah',
             onClick: () => navigateToPage('my-amanah', true),
           },
@@ -2825,52 +2854,40 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {!isAdmin && activeSection === 'monthly-contribution' && (
-                <section id="monthly-contribution" className="space-y-4">
-                  <ContributionsView
+              {!isAdmin && activeSection === 'my-amanah' && (
+                <section id="my-amanah" className="space-y-4">
+                  <MyAmanahView
+                    overview={overview}
                     contributions={contributions}
-                    config={overview?.config || null}
-                    user={user}
-                    loading={contributionsLoading}
-                    initialBillingMonth={preselectedBillingMonth}
-                    onRefresh={handleRefreshWithAutoSync}
-                    onViewMemberProfile={handleViewMemberProfile}
-                  />
-                </section>
-              )}
-
-              {!isAdmin && activeSection === 'quard-hasan' && (
-                <section id="quard-hasan" className="space-y-4">
-                  <LoansView
                     loans={loans}
-                    eligibility={overview?.personal.eligibility || null}
-                    config={overview?.config || null}
                     user={user}
-                    loading={loansLoading || overviewLoading}
-                    isShuraMember={Boolean(overview?.personal.isShuraMember)}
-                    isAccountsMember={Boolean(overview?.personal.isAccountsMember)}
-                    availableLiquidity={overview?.treasury.availableLiquidity || 0}
-                    totalPoolAmount={overview?.treasury.totalContributionsPool || 0}
+                    loading={overviewLoading || loansLoading}
+                    contributionsLoading={contributionsLoading}
+                    loansLoading={loansLoading || overviewLoading}
+                    initialBillingMonth={preselectedBillingMonth}
+                    requestedTab={myAmanahTabRequest}
+                    onTabChange={(tab) => {
+                      if (tab !== 'contributions') {
+                        setPreselectedBillingMonth(null);
+                      }
+                      if (typeof window !== 'undefined') {
+                        const url = new URL(window.location.href);
+                        url.searchParams.set('page', 'my-amanah');
+                        if (tab === 'overview') {
+                          url.searchParams.delete('tab');
+                        } else {
+                          url.searchParams.set('tab', tab);
+                        }
+                        window.history.replaceState({ page: 'my-amanah', tab }, '', url);
+                      }
+                    }}
                     onOpenLoanModal={() => void openLoanRequestModal()}
                     onResubmitLoan={(loan) => {
                       setResubmitLoanTarget(loan);
                       setLoanModalOpen(true);
                     }}
-                    onRefresh={handleRefreshWithAutoSync}
                     onViewMemberProfile={handleViewMemberProfile}
-                  />
-                </section>
-              )}
-
-              {!isAdmin && activeSection === 'my-amanah' && (
-                <section id="my-amanah" className="space-y-4">
-                  <MyAmanahView
-                    overview={overview}
-                    loans={loans}
-                    user={user}
-                    loading={overviewLoading || loansLoading}
-                    onNavigate={(sec) => navigateToPage(sec, false)}
-                    onOpenLoanModal={() => void openLoanRequestModal()}
+                    onRefresh={handleRefreshWithAutoSync}
                   />
                 </section>
               )}

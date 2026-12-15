@@ -564,8 +564,8 @@ export function NotificationsView({
       className="space-y-3 sm:space-y-4"
     >
       {upcomingMeetings.length > 0 && (
-        <section className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-3 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
-          <div className="flex items-center gap-2 text-xs font-semibold text-teal-800 dark:text-teal-300">
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2 px-1 text-xs font-semibold text-teal-800 dark:text-teal-300">
             <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t('upcomingMeetingsTitle', { count: upcomingMeetings.length })}</span>
           </div>
@@ -581,7 +581,7 @@ export function NotificationsView({
               return (
                 <div
                   key={m.id}
-                  className={`p-3.5 rounded-xl bg-white/95 dark:bg-slate-900/92 backdrop-blur-md border ring-1 ring-inset ring-white/60 dark:ring-white/5 space-y-1 text-xs ${
+                  className={`p-3.5 sm:p-4 rounded-2xl bg-white/95 dark:bg-slate-900/92 backdrop-blur-md border ring-1 ring-inset ring-white/60 dark:ring-white/5 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] space-y-1 text-xs ${
                     hasUnreadMeetingAlert
                       ? 'border-red-300/90 dark:border-red-800/80'
                       : 'border-emerald-200/80 dark:border-emerald-900/50'
@@ -832,7 +832,7 @@ export function NotificationsView({
               ).map((item) => (
                 <label
                   key={item.key}
-                  className="min-h-[44px] sm:min-h-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:border-teal-300 dark:hover:border-teal-700 transition-colors"
+                  className="min-h-[44px] sm:min-h-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50/85 dark:bg-slate-950/60 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:bg-teal-50/60 dark:hover:bg-teal-950/35 transition-colors"
                 >
                   <span className="font-medium truncate">{item.label}</span>
                   <input
@@ -1088,7 +1088,7 @@ export function NotificationsView({
                                 {group.items.map((rec) => (
                                   <div
                                     key={rec.id}
-                                    className="px-2.5 py-1.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/55 flex items-center justify-between gap-2 text-xs min-w-0"
+                                    className="px-2.5 py-1.5 rounded-lg bg-slate-50/85 dark:bg-slate-950/55 flex items-center justify-between gap-2 text-xs min-w-0"
                                   >
                                     <span className="truncate font-medium text-slate-700 dark:text-slate-200">
                                       {rec.recipientName || rec.recipientEmail}

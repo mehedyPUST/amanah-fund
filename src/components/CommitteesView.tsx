@@ -399,14 +399,14 @@ export function CommitteesView({
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 shrink-0 text-xs">
-            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50/85 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-900/50">
+          <div className="pt-3 lg:pt-0 lg:pl-6 border-t lg:border-t-0 lg:border-l border-slate-200/70 dark:border-[#123342]/80 grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-3 shrink-0 text-xs">
+            <div>
               <div className="text-xs text-emerald-700 dark:text-emerald-400">{t('termLengthLabel')}</div>
               <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
                 {t('oneYearValue')}
               </div>
             </div>
-            <div className="px-3.5 py-2.5 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/80 border border-slate-200/80 dark:border-[#123342]/80">
+            <div>
               <div className="text-xs text-slate-500 dark:text-slate-400">{t('activeWindowLabel')}</div>
               <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
                 {activeTerm
@@ -414,7 +414,7 @@ export function CommitteesView({
                   : t('notFormedShort')}
               </div>
             </div>
-            <div className="px-3.5 py-2.5 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/80 border border-slate-200/80 dark:border-[#123342]/80 col-span-2 sm:col-span-1">
+            <div className="col-span-2 sm:col-span-1">
               <div className="text-xs text-slate-500 dark:text-slate-400">{t('historyCountLabel')}</div>
               <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
                 {t('archivedTermsCount', { count: historyTerms.length })}
@@ -491,7 +491,7 @@ export function CommitteesView({
 
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
           {/* Site Admin */}
-          <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/80 border border-slate-200/80 dark:border-[#123342]/80">
+          <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/75">
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {t('tiers.siteAdmin')}
             </div>
@@ -506,7 +506,7 @@ export function CommitteesView({
           </div>
 
           {/* Current Manager (Retained) */}
-          <div className="p-3 rounded-xl bg-amber-50/75 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-900/50">
+          <div className="p-3 rounded-xl bg-amber-50/75 dark:bg-amber-950/25">
             <div className="text-xs font-medium text-amber-800 dark:text-amber-300">
               {t('tiers.manager')}
             </div>
@@ -521,7 +521,7 @@ export function CommitteesView({
           </div>
 
           {/* General Members */}
-          <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/80 border border-slate-200/80 dark:border-[#123342]/80">
+          <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/75">
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {t('tiers.generalMember')}
             </div>
@@ -534,7 +534,7 @@ export function CommitteesView({
           </div>
 
           {/* Shura Committee (5) */}
-          <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900/50">
+          <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25">
             <div className="text-xs font-medium text-emerald-800 dark:text-emerald-300 truncate">
               {t('committees.shura.shortTitle')}
             </div>
@@ -547,7 +547,7 @@ export function CommitteesView({
           </div>
 
           {/* Accounts Committee (4) */}
-          <div className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/25 border border-teal-200/80 dark:border-teal-900/50">
+          <div className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/25">
             <div className="text-xs font-medium text-teal-800 dark:text-teal-300 truncate">
               {t('committees.accounts.shortTitle')}
             </div>
@@ -560,7 +560,7 @@ export function CommitteesView({
           </div>
 
           {/* Bank Account Holders (3) */}
-          <div className="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200/80 dark:border-sky-900/50">
+          <div className="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/25">
             <div className="text-xs font-medium text-sky-800 dark:text-sky-300 truncate">
               {t('committees.bankHolders.shortTitle')}
             </div>
@@ -905,7 +905,7 @@ export function CommitteesView({
                         return (
                           <div
                             key={`${term.id}-${key}`}
-                            className="p-3.5 rounded-xl bg-slate-50/85 dark:bg-[#01141C]/80 border border-slate-200/80 dark:border-[#123342]/80 space-y-2.5"
+                            className="p-3.5 rounded-xl bg-slate-50/85 dark:bg-[#01141C]/75 space-y-2.5"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-semibold text-slate-900 dark:text-white">

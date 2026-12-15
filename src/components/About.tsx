@@ -230,8 +230,8 @@ export function About({ embedded = false }: { embedded?: boolean }) {
 
   if (embedded) {
     return (
-      <div className="w-full text-slate-900 dark:text-slate-100 bg-gradient-to-b from-white/98 to-slate-50/50 dark:from-[#02232D]/96 dark:to-[#001E2B]/98 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/75 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-6 sm:p-7">
-        <section className="space-y-6 sm:space-y-7">
+      <div className="w-full text-slate-900 dark:text-slate-100">
+        <section className="space-y-5 sm:space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-slate-200/75 dark:border-slate-800">
             <div className="max-w-3xl space-y-2">
               <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
@@ -328,9 +328,9 @@ export function About({ embedded = false }: { embedded?: boolean }) {
         </div>
 
         {/* 4-Column Constitutional Quick Facts Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-[#163948] rounded-xl border border-slate-200/80 dark:border-[#163948] bg-white/80 dark:bg-[#00151F]/65">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-[#163948]">
           {quickFacts.map((fact) => (
-            <div key={fact.key} className="p-4 sm:p-5 space-y-1.5">
+            <div key={fact.key} className="py-3.5 sm:py-1 sm:px-5 first:pt-0 first:sm:pl-0 last:pb-0 last:sm:pr-0 space-y-1.5">
               <div className={`text-xs font-semibold ${fact.accentClass}`}>
                 {fact.label}
               </div>

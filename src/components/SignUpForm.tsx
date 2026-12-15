@@ -1728,7 +1728,7 @@ export function SignUpForm() {
   if (authChecking || (user && !successModalOpen && !activationModalOpen)) {
     return (
       <div className="w-full min-w-0">
-        <div className="w-full bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 rounded-2xl p-6 sm:p-8 lg:p-10 shadow-xs space-y-8">
+        <div className="w-full bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 rounded-2xl p-4 sm:p-8 lg:p-10 shadow-xs space-y-6 sm:space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-6">
             <div className="space-y-2 flex-1">
               <Skeleton width={240} height={14} />
@@ -1770,7 +1770,7 @@ export function SignUpForm() {
         {/* Top Application Header Card */}
         <div
           ref={topCardRef}
-          className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-xs p-5 sm:p-8 lg:p-10 space-y-6"
+          className="scroll-mt-24 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-xs p-4 sm:p-8 lg:p-10 space-y-5 sm:space-y-6"
         >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div className="flex items-start sm:items-center gap-4">
@@ -1813,7 +1813,7 @@ export function SignUpForm() {
             </div>
           </div>
 
-          <div className="px-4 sm:px-5 py-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="px-3.5 sm:px-5 py-3.5 rounded-xl bg-slate-50/85 dark:bg-slate-950/55 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5 min-w-0">
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {t('charterBannerTitle')}
@@ -1975,7 +1975,7 @@ export function SignUpForm() {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              className="p-6 sm:p-8 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/90 dark:bg-emerald-950/45 shadow-sm space-y-4"
+              className="p-4 sm:p-8 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/90 dark:bg-emerald-950/45 shadow-sm space-y-4"
             >
               <div className="flex items-start gap-3 text-emerald-900 dark:text-emerald-200">
                 <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-emerald-600" aria-hidden="true" />
@@ -2057,7 +2057,7 @@ export function SignUpForm() {
                   className="space-y-5"
                 >
                   {/* Step 6 Review & Edit Header Banner */}
-                  <div className="rounded-2xl border border-amber-300/90 dark:border-amber-800/80 bg-amber-50/90 dark:bg-amber-950/35 p-5 sm:p-6 space-y-4 shadow-xs">
+                  <div className="rounded-2xl border border-amber-300/90 dark:border-amber-800/80 bg-amber-50/90 dark:bg-amber-950/35 p-4 sm:p-6 space-y-4 shadow-xs">
                     <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                       <div className="flex items-start gap-3 min-w-0">
                         <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/50 border border-amber-300/80 dark:border-amber-700/60 flex items-center justify-center text-amber-800 dark:text-amber-300 shrink-0">
@@ -2102,7 +2102,7 @@ export function SignUpForm() {
                       </div>
                     </div>
 
-                    <div className="p-3.5 sm:p-4 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-white/80 dark:bg-slate-950/60 flex items-start gap-2.5 text-[13px] text-amber-950 dark:text-amber-100 leading-relaxed">
+                    <div className="p-3 sm:p-4 rounded-xl border-l-2 border-l-amber-500 bg-white/85 dark:bg-slate-950/55 flex items-start gap-2.5 text-[13px] text-amber-950 dark:text-amber-100 leading-relaxed">
                       <ShieldCheck
                         className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -2120,7 +2120,7 @@ export function SignUpForm() {
                     <div className="space-y-4">
                       {/* Summary Card 01: Personal & Account Information */}
                       <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 shadow-xs overflow-hidden">
-                        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
+                        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                               <UserPlus className="w-4 h-4" aria-hidden="true" />
@@ -2147,7 +2147,7 @@ export function SignUpForm() {
                             <span>{t('editThisSectionBtn')}</span>
                           </button>
                         </div>
-                        <dl className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3.5 text-[13px]">
+                        <dl className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3.5 text-[13px]">
                           <div>
                             <dt className="text-xs text-slate-500 dark:text-slate-400">{t('fullName')}</dt>
                             <dd className="font-semibold text-slate-900 dark:text-white mt-0.5 break-words">
@@ -2246,7 +2246,7 @@ export function SignUpForm() {
 
                       {/* Summary Card 02: Reference, Employment & Bank Info */}
                       <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 shadow-xs overflow-hidden">
-                        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
+                        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                               <Briefcase className="w-4 h-4" aria-hidden="true" />
@@ -2271,7 +2271,7 @@ export function SignUpForm() {
                             <span>{t('editThisSectionBtn')}</span>
                           </button>
                         </div>
-                        <dl className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3.5 text-[13px]">
+                        <dl className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3.5 text-[13px]">
                           <div>
                             <dt className="text-xs text-slate-500 dark:text-slate-400">{t('referenceLabel')}</dt>
                             <dd className="font-medium text-slate-900 dark:text-white mt-0.5 break-words">
@@ -2363,7 +2363,7 @@ export function SignUpForm() {
 
                       {/* Summary Card 03: Residential Addresses */}
                       <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 shadow-xs overflow-hidden">
-                        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
+                        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                               <MapPin className="w-4 h-4" aria-hidden="true" />
@@ -2388,8 +2388,8 @@ export function SignUpForm() {
                             <span>{t('editThisSectionBtn')}</span>
                           </button>
                         </div>
-                        <dl className="p-5 grid grid-cols-1 md:grid-cols-2 gap-5 text-[13px]">
-                          <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
+                        <dl className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 text-[13px]">
+                          <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50/75 dark:bg-slate-950/55">
                             <dt className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                               {t('presentAddress')}
                             </dt>
@@ -2397,7 +2397,7 @@ export function SignUpForm() {
                               {previewDraft.registrationDetails.presentAddress}
                             </dd>
                           </div>
-                          <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
+                          <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50/75 dark:bg-slate-950/55">
                             <dt className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                               {t('permanentAddress')}
                             </dt>
@@ -2410,7 +2410,7 @@ export function SignUpForm() {
 
                       {/* Summary Card 04: Identity Documents, Photo & Signature */}
                       <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 shadow-xs overflow-hidden">
-                        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
+                        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                               <FileCheck2 className="w-4 h-4" aria-hidden="true" />
@@ -2435,8 +2435,8 @@ export function SignUpForm() {
                             <span>{t('editThisSectionBtn')}</span>
                           </button>
                         </div>
-                        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                          <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                        <div className="p-4 sm:p-5 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                          <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50/75 dark:bg-slate-950/55 space-y-2">
                             <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                               {t('nidFrontLabel')}
                             </div>
@@ -2447,7 +2447,7 @@ export function SignUpForm() {
                               className="w-full h-24 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                             />
                           </div>
-                          <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                          <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50/75 dark:bg-slate-950/55 space-y-2">
                             <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                               {t('nidBackLabel')}
                             </div>
@@ -2458,7 +2458,7 @@ export function SignUpForm() {
                               className="w-full h-24 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                             />
                           </div>
-                          <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                          <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50/75 dark:bg-slate-950/55 space-y-2">
                             <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                               {t('memberPhoto')}
                             </div>
@@ -2475,7 +2475,7 @@ export function SignUpForm() {
                               />
                             )}
                           </div>
-                          <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                          <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50/75 dark:bg-slate-950/55 space-y-2">
                             <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                               {t('signatureLabel')}
                             </div>
@@ -2493,7 +2493,7 @@ export function SignUpForm() {
 
                       {/* Summary Card 05: Nominee & Digital Agreement */}
                       <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 shadow-xs overflow-hidden">
-                        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
+                        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/55 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                               <Users className="w-4 h-4" aria-hidden="true" />
@@ -2519,7 +2519,7 @@ export function SignUpForm() {
                           </button>
                         </div>
                         {previewDraft.registrationDetails.nominees?.[0] && (
-                          <div className="p-5 space-y-5">
+                          <div className="p-4 sm:p-5 space-y-4 sm:space-y-5">
                             {(() => {
                               const nom = previewDraft.registrationDetails.nominees![0];
                               return (
@@ -2590,8 +2590,8 @@ export function SignUpForm() {
                                     </div>
                                   </dl>
 
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-slate-200/75 dark:border-slate-800/75">
-                                    <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-3 border-t border-slate-200/75 dark:border-slate-800/75">
+                                    <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50/75 dark:bg-slate-950/55 space-y-2">
                                       <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                                         {nom.identityDocType === 'birth_reg'
                                           ? t('birthRegFrontLabel')
@@ -2606,7 +2606,7 @@ export function SignUpForm() {
                                         />
                                       )}
                                     </div>
-                                    <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                                    <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50/75 dark:bg-slate-950/55 space-y-2">
                                       <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                                         {nom.identityDocType === 'birth_reg'
                                           ? t('birthRegBackLabel')
@@ -2625,7 +2625,7 @@ export function SignUpForm() {
                                         </div>
                                       )}
                                     </div>
-                                    <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-2">
+                                    <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50/75 dark:bg-slate-950/55 space-y-2">
                                       <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                                         {t('nomineePhoto')}
                                       </div>
@@ -2644,7 +2644,7 @@ export function SignUpForm() {
                                     </div>
                                   </div>
 
-                                  <div className="p-3.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/55 dark:bg-emerald-950/25 flex items-center gap-2.5 text-xs font-medium text-emerald-900 dark:text-emerald-200">
+                                  <div className="p-3 sm:p-3.5 rounded-xl border-l-2 border-l-emerald-500 bg-emerald-50/65 dark:bg-emerald-950/30 flex items-center gap-2.5 text-xs font-medium text-emerald-900 dark:text-emerald-200">
                                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                                     <span>{t('digitalAgreementTitle')}</span>
                                   </div>
@@ -2657,7 +2657,7 @@ export function SignUpForm() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      <div className="p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 flex flex-wrap items-center gap-2">
+                      <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/92 flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                           {t('jumpToEditSection')}
                         </span>
@@ -2696,7 +2696,7 @@ export function SignUpForm() {
                   )}
 
                   {/* Bottom Final Submit Confirmation & Previous / Final Submit Action Bar */}
-                  <div className="rounded-2xl border border-amber-300/90 dark:border-amber-800/80 bg-white/96 dark:bg-slate-900/95 backdrop-blur-xl p-5 sm:p-6 shadow-sm space-y-4">
+                  <div className="rounded-2xl border border-amber-300/90 dark:border-amber-800/80 bg-white/96 dark:bg-slate-900/95 backdrop-blur-xl p-4 sm:p-6 shadow-sm space-y-4">
                     <div className="flex items-start gap-2.5 text-[13px] text-amber-950 dark:text-amber-100">
                       <AlertTriangle
                         className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
@@ -2712,7 +2712,7 @@ export function SignUpForm() {
                       </div>
                     </div>
 
-                    <label className="flex items-start gap-2.5 p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 cursor-pointer">
+                    <label className="flex items-start gap-2.5 p-3 sm:p-3.5 rounded-xl bg-amber-50/75 dark:bg-amber-950/35 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={finalWarningConfirmed}
@@ -2734,7 +2734,7 @@ export function SignUpForm() {
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
                           role="alert"
-                          className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/45 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
+                          className="p-3.5 rounded-xl border-l-2 border-l-rose-500 bg-rose-50 dark:bg-rose-950/45 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
                         >
                           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                           <span>{reviewError}</span>
@@ -2785,10 +2785,10 @@ export function SignUpForm() {
                 <form
                   onSubmit={handleProceedToReview}
                   noValidate
-                  className="space-y-9 sm:space-y-12"
+                  className="space-y-6 sm:space-y-10"
                 >
                 {editingFromReview && (
-                  <div className="p-4 rounded-2xl border border-emerald-300/85 dark:border-emerald-800/80 bg-emerald-50/90 dark:bg-emerald-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="p-3.5 sm:p-4 rounded-xl border-l-2 border-l-emerald-500 bg-emerald-50/90 dark:bg-emerald-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-2.5 text-[13px] text-emerald-900 dark:text-emerald-200">
                       <Pencil className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                       <p className="leading-relaxed">
@@ -2808,7 +2808,7 @@ export function SignUpForm() {
                 )}
 
                 {locale === 'bn' && (
-                  <div className="p-4 rounded-2xl border border-emerald-200/85 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/35 flex items-start gap-3">
+                  <div className="p-3.5 sm:p-4 rounded-xl border-l-2 border-l-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/35 flex items-start gap-3">
                     <Languages
                       className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
                       aria-hidden="true"
@@ -2825,7 +2825,7 @@ export function SignUpForm() {
                 )}
 
               {isBootstrapSetup && (
-                <div className="p-4 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/85 dark:bg-emerald-950/40 space-y-1">
+                <div className="p-3.5 sm:p-4 rounded-xl border-l-2 border-l-emerald-500 bg-emerald-50/85 dark:bg-emerald-950/40 space-y-1">
                   <p className="text-[13px] font-semibold text-emerald-900 dark:text-emerald-200">
                     {t('bootstrapBannerTitle')}
                   </p>
@@ -2842,7 +2842,7 @@ export function SignUpForm() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     role="alert"
-                    className="p-4 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/45 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
+                    className="p-3.5 sm:p-4 rounded-xl border-l-2 border-l-rose-500 bg-rose-50 dark:bg-rose-950/45 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
                   >
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <div className="space-y-1">
@@ -2868,7 +2868,7 @@ export function SignUpForm() {
                   : 'border-slate-200/90 dark:border-slate-800/90'
               }`}
             >
-              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/65 dark:bg-emerald-950/35 flex items-center justify-between gap-3">
+              <div className="px-4 sm:px-8 py-4 sm:py-5 border-b border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/65 dark:bg-emerald-950/35 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-11 h-11 rounded-xl bg-emerald-600/15 dark:bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
                     <UserPlus className="w-5 h-5" aria-hidden="true" />
@@ -2900,7 +2900,7 @@ export function SignUpForm() {
                   )}
                 </div>
               </div>
-              <div className="p-5 sm:p-8 space-y-6">
+              <div className="p-4 sm:p-8 space-y-5 sm:space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
@@ -3125,7 +3125,7 @@ export function SignUpForm() {
                     </p>
                   )}
                   {mobileCheckLoading && (
-                    <div className="mt-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
+                    <div className="mt-2 p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
                       <Loader2
                         className="w-3.5 h-3.5 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0"
                         aria-hidden="true"
@@ -3139,12 +3139,12 @@ export function SignUpForm() {
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
-                        className={`mt-2 p-2.5 rounded-xl border text-xs flex items-start gap-2 ${
+                        className={`mt-2 p-2.5 rounded-xl border-l-2 text-xs flex items-start gap-2 ${
                           mobileCheckState.status === 'listed'
-                            ? 'border-emerald-200 dark:border-emerald-900/65 bg-emerald-50/85 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
+                            ? 'border-l-emerald-500 bg-emerald-50/85 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
                             : mobileCheckState.status === 'not_listed'
-                              ? 'border-amber-200 dark:border-amber-900/65 bg-amber-50/85 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
-                              : 'border-rose-200 dark:border-rose-900/65 bg-rose-50/85 dark:bg-rose-950/35 text-rose-800 dark:text-rose-300'
+                              ? 'border-l-amber-500 bg-amber-50/85 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
+                              : 'border-l-rose-500 bg-rose-50/85 dark:bg-rose-950/35 text-rose-800 dark:text-rose-300'
                         }`}
                       >
                         {mobileCheckState.status === 'listed' ? (
@@ -3302,7 +3302,7 @@ export function SignUpForm() {
                 </div>
 
                 {/* Live Password Strength Meter & Rules Checklist */}
-                <div className="sm:col-span-2 lg:col-span-3 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/60 space-y-2.5">
+                <div className="sm:col-span-2 lg:col-span-3 p-3.5 sm:p-4 rounded-xl bg-slate-50/85 dark:bg-slate-950/60 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-slate-700 dark:text-slate-300">
                       {t('strengthLabel')}
@@ -3682,7 +3682,7 @@ export function SignUpForm() {
                   : 'border-slate-200/90 dark:border-slate-800/90'
               }`}
             >
-              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-sky-200/70 dark:border-sky-900/50 bg-sky-50/65 dark:bg-sky-950/35 flex items-center justify-between gap-3">
+              <div className="px-4 sm:px-8 py-4 sm:py-5 border-b border-sky-200/70 dark:border-sky-900/50 bg-sky-50/65 dark:bg-sky-950/35 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-11 h-11 rounded-xl bg-sky-600/15 dark:bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-700 dark:text-sky-300 shrink-0">
                     <Briefcase className="w-5 h-5" aria-hidden="true" />
@@ -3714,7 +3714,7 @@ export function SignUpForm() {
                   )}
                 </div>
               </div>
-              <div className="p-5 sm:p-8 space-y-6">
+              <div className="p-4 sm:p-8 space-y-5 sm:space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
@@ -3814,7 +3814,7 @@ export function SignUpForm() {
               </div>
 
               {/* Primary Transaction Bank Info */}
-              <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/55 bg-emerald-50/35 dark:bg-emerald-950/20 p-4 sm:p-5 space-y-4">
+              <div className="rounded-xl bg-emerald-50/45 dark:bg-emerald-950/20 p-3.5 sm:p-5 space-y-4">
                 <div className="flex items-start gap-2.5 min-w-0 border-b border-emerald-200/60 dark:border-emerald-900/40 pb-3">
                   <div className="w-8 h-8 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                     <Landmark className="w-4 h-4" aria-hidden="true" />
@@ -3934,7 +3934,7 @@ export function SignUpForm() {
               </div>
 
               {/* Optional Social Media Profiles (WhatsApp, Facebook, LinkedIn) */}
-              <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/55 dark:bg-slate-950/45 overflow-hidden">
+              <div className="rounded-xl bg-slate-50/70 dark:bg-slate-950/50 overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setShowSocialSection((prev) => !prev)}
@@ -4114,7 +4114,7 @@ export function SignUpForm() {
                   : 'border-slate-200/90 dark:border-slate-800/90'
               }`}
             >
-              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-amber-200/70 dark:border-amber-900/50 bg-amber-50/65 dark:bg-amber-950/25 flex items-center justify-between gap-3">
+              <div className="px-4 sm:px-8 py-4 sm:py-5 border-b border-amber-200/70 dark:border-amber-900/50 bg-amber-50/65 dark:bg-amber-950/25 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-11 h-11 rounded-xl bg-amber-600/15 dark:bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-700 dark:text-amber-300 shrink-0">
                     <MapPin className="w-5 h-5" aria-hidden="true" />
@@ -4146,7 +4146,7 @@ export function SignUpForm() {
                   )}
                 </div>
               </div>
-              <div className="p-5 sm:p-8">
+              <div className="p-4 sm:p-8">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
                 <div className="space-y-1.5">
                   <TeletalkAddressFields
@@ -4206,7 +4206,7 @@ export function SignUpForm() {
                   : 'border-slate-200/90 dark:border-slate-800/90'
               }`}
             >
-              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-indigo-200/70 dark:border-indigo-900/50 bg-indigo-50/65 dark:bg-indigo-950/35 flex items-center justify-between gap-3">
+              <div className="px-4 sm:px-8 py-4 sm:py-5 border-b border-indigo-200/70 dark:border-indigo-900/50 bg-indigo-50/65 dark:bg-indigo-950/35 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-11 h-11 rounded-xl bg-indigo-600/15 dark:bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-700 dark:text-indigo-300 shrink-0">
                     <FileCheck2 className="w-5 h-5" aria-hidden="true" />
@@ -4238,10 +4238,10 @@ export function SignUpForm() {
                   )}
                 </div>
               </div>
-              <div className="p-5 sm:p-8">
+              <div className="p-4 sm:p-8">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                 {/* Applicant NID Front & Back Side Scans (Mandatory, Max 2 MB each) */}
-                <div className="sm:col-span-2 p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-slate-50/75 dark:bg-slate-950/60 space-y-3.5 min-w-0">
+                <div className="sm:col-span-2 pt-1 space-y-3 min-w-0">
                   <div className="space-y-0.5">
                     <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                       {t('applicantNidSectionTitle')} <span className="text-red-500">*</span>
@@ -4254,10 +4254,10 @@ export function SignUpForm() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     {/* NID Front Side */}
                     <div
-                      className={`p-3.5 rounded-xl border bg-white/80 dark:bg-slate-900/75 space-y-2.5 min-w-0 ${
+                      className={`p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-950/55 space-y-2.5 min-w-0 ${
                         getActiveStepFieldError(4, 'nidFrontUrl')
-                          ? 'border-rose-400 dark:border-rose-700'
-                          : 'border-slate-200/80 dark:border-slate-800/80'
+                          ? 'ring-1 ring-rose-400 dark:ring-rose-700'
+                          : ''
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -4331,10 +4331,10 @@ export function SignUpForm() {
 
                     {/* NID Back Side */}
                     <div
-                      className={`p-3.5 rounded-xl border bg-white/80 dark:bg-slate-900/75 space-y-2.5 min-w-0 ${
+                      className={`p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-950/55 space-y-2.5 min-w-0 ${
                         getActiveStepFieldError(4, 'nidBackUrl')
-                          ? 'border-rose-400 dark:border-rose-700'
-                          : 'border-slate-200/80 dark:border-slate-800/80'
+                          ? 'ring-1 ring-rose-400 dark:ring-rose-700'
+                          : ''
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -4410,10 +4410,10 @@ export function SignUpForm() {
 
                 {/* Member Photo (Not required when female) */}
                 <div
-                  className={`p-4 rounded-2xl border bg-slate-50/65 dark:bg-slate-950/55 space-y-3 ${
+                  className={`p-3.5 sm:p-4 rounded-xl bg-slate-50/80 dark:bg-slate-950/55 space-y-3 ${
                     getActiveStepFieldError(4, 'photoUrl')
-                      ? 'border-rose-400 dark:border-rose-700'
-                      : 'border-slate-200/80 dark:border-slate-800/80'
+                      ? 'ring-1 ring-rose-400 dark:ring-rose-700'
+                      : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -4486,10 +4486,10 @@ export function SignUpForm() {
 
                 {/* Applicant Signature 300x80 px (Required) */}
                 <div
-                  className={`p-4 rounded-2xl border bg-slate-50/65 dark:bg-slate-950/55 space-y-3 ${
+                  className={`p-3.5 sm:p-4 rounded-xl bg-slate-50/80 dark:bg-slate-950/55 space-y-3 ${
                     getActiveStepFieldError(4, 'signatureUrl')
-                      ? 'border-rose-400 dark:border-rose-700'
-                      : 'border-slate-200/80 dark:border-slate-800/80'
+                      ? 'ring-1 ring-rose-400 dark:ring-rose-700'
+                      : ''
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4505,7 +4505,7 @@ export function SignUpForm() {
                   </div>
 
                   {pendingSignature ? (
-                    <div className="p-3.5 rounded-xl border border-amber-300/80 dark:border-amber-800/80 bg-amber-50/75 dark:bg-amber-950/30 space-y-3">
+                    <div className="p-3.5 rounded-xl border-l-2 border-l-amber-500 bg-amber-50/75 dark:bg-amber-950/30 space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200">
                           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
@@ -4623,7 +4623,7 @@ export function SignUpForm() {
                     </div>
                   </div>
                   {getActiveStepFieldError(4, 'uploads') && (
-                    <div className="mt-4 p-3 rounded-xl border border-amber-300/80 dark:border-amber-800/80 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                    <div className="mt-4 p-3 rounded-xl border-l-2 border-l-amber-500 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2">
                       <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
                       <span>{getActiveStepFieldError(4, 'uploads')}</span>
                     </div>
@@ -4640,7 +4640,7 @@ export function SignUpForm() {
                   : 'border-slate-200/90 dark:border-slate-800/90'
               }`}
             >
-              <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-teal-200/70 dark:border-teal-900/50 bg-teal-50/65 dark:bg-teal-950/35 flex items-center justify-between gap-3">
+              <div className="px-4 sm:px-8 py-4 sm:py-5 border-b border-teal-200/70 dark:border-teal-900/50 bg-teal-50/65 dark:bg-teal-950/35 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-11 h-11 rounded-xl bg-teal-600/15 dark:bg-teal-500/20 border border-teal-500/30 flex items-center justify-center text-teal-700 dark:text-teal-300 shrink-0">
                     <Users className="w-5 h-5" aria-hidden="true" />
@@ -4672,7 +4672,7 @@ export function SignUpForm() {
                   )}
                 </div>
               </div>
-              <div className="p-5 sm:p-8">
+              <div className="p-4 sm:p-8">
               <div className="space-y-4">
                 <AnimatePresence initial={false}>
                   {nominees.slice(0, 1).map((nominee, idx) => (
@@ -4683,7 +4683,7 @@ export function SignUpForm() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                      className="p-4 sm:p-6 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/50 space-y-5"
+                      className="space-y-5"
                     >
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                       <div>
@@ -5019,10 +5019,10 @@ export function SignUpForm() {
 
                       {/* Nominee Photo (Not required when female) */}
                       <div
-                        className={`lg:col-span-1 p-3.5 rounded-2xl border bg-white/75 dark:bg-slate-900/75 backdrop-blur-sm space-y-2.5 ${
+                        className={`lg:col-span-1 p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-950/55 space-y-2.5 ${
                           getActiveStepFieldError(5, 'nomineePhotoUrl')
-                            ? 'border-rose-400 dark:border-rose-700'
-                            : 'border-slate-200/80 dark:border-slate-800/80'
+                            ? 'ring-1 ring-rose-400 dark:ring-rose-700'
+                            : ''
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -5108,7 +5108,7 @@ export function SignUpForm() {
                     </div>
 
                     {/* Nominee Identity Document (NID Front & Back / Birth Registration, max 2 MB) */}
-                    <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/80 dark:bg-slate-900/75 space-y-3.5 min-w-0">
+                    <div className="pt-5 border-t border-slate-200/80 dark:border-slate-800/80 space-y-3.5 min-w-0">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div className="space-y-0.5 min-w-0">
                           <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 block">
@@ -5151,10 +5151,10 @@ export function SignUpForm() {
 
                       {/* Female Nominee Photo Blur Guidance */}
                       <div
-                        className={`p-3 rounded-xl border flex items-start gap-2.5 text-xs ${
+                        className={`p-3 rounded-xl border-l-2 flex items-start gap-2.5 text-xs ${
                           nominee.gender === 'female'
-                            ? 'border-emerald-300/80 dark:border-emerald-800/80 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
-                            : 'border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300'
+                            ? 'border-l-emerald-500 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
+                            : 'border-l-slate-400 bg-slate-50/85 dark:bg-slate-950/55 text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         <Info
@@ -5176,10 +5176,10 @@ export function SignUpForm() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {/* Nominee Identity Front Side (Required for both NID & Birth Reg) */}
                         <div
-                          className={`p-3 rounded-xl border bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0 ${
+                          className={`p-3 rounded-xl bg-slate-50/80 dark:bg-slate-950/55 space-y-2 min-w-0 ${
                             getActiveStepFieldError(5, 'nomineeIdentityFrontUrl')
-                              ? 'border-rose-400 dark:border-rose-700'
-                              : 'border-slate-200/80 dark:border-slate-800/80'
+                              ? 'ring-1 ring-rose-400 dark:ring-rose-700'
+                              : ''
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -5257,10 +5257,10 @@ export function SignUpForm() {
 
                         {/* Nominee Identity Back Side (Required for NID, Optional for Birth Reg) */}
                         <div
-                          className={`p-3 rounded-xl border bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0 ${
+                          className={`p-3 rounded-xl bg-slate-50/80 dark:bg-slate-950/55 space-y-2 min-w-0 ${
                             getActiveStepFieldError(5, 'nomineeIdentityBackUrl')
-                              ? 'border-rose-400 dark:border-rose-700'
-                              : 'border-slate-200/80 dark:border-slate-800/80'
+                              ? 'ring-1 ring-rose-400 dark:ring-rose-700'
+                              : ''
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -5344,7 +5344,7 @@ export function SignUpForm() {
                       </div>
                     </div>
                     {getActiveStepFieldError(5, 'nomineeUploads') && (
-                      <div className="p-3 rounded-xl border border-amber-300/80 dark:border-amber-800/80 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                      <div className="p-3 rounded-xl border-l-2 border-l-amber-500 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2">
                         <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
                         <span>{getActiveStepFieldError(5, 'nomineeUploads')}</span>
                       </div>
@@ -5359,7 +5359,7 @@ export function SignUpForm() {
             {/* Official Digital Membership Agreement Declaration (Required) */}
             <div
               id="signup-section-agreement"
-              className={`scroll-mt-24 p-5 sm:p-7 rounded-2xl border-2 bg-emerald-50/70 dark:bg-emerald-950/30 shadow-sm space-y-3.5 ${
+              className={`scroll-mt-24 p-4 sm:p-7 rounded-2xl border-2 bg-emerald-50/70 dark:bg-emerald-950/30 shadow-sm space-y-3.5 ${
                 getActiveStepFieldError(5, 'agreedDigitalAgreement')
                   ? 'border-rose-400 dark:border-rose-700'
                   : 'border-emerald-400/80 dark:border-emerald-700/80'
@@ -5397,7 +5397,7 @@ export function SignUpForm() {
             </div>
 
             {/* Bottom Continuous Form Submission Bar */}
-            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl p-5 sm:px-8 sm:py-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl p-4 sm:px-8 sm:py-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
                 <div className="inline-flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
@@ -5543,7 +5543,7 @@ export function SignUpForm() {
                   exit={{ opacity: 0, scale: 0.96, y: 10 }}
                   transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-lg max-h-[92dvh] overflow-y-auto scrollbar-subtle rounded-2xl border border-slate-200/90 dark:border-[#163948] bg-white dark:bg-[#001E2B] shadow-2xl p-5 sm:p-6 space-y-5"
+                  className="w-full max-w-lg max-h-[92dvh] overflow-y-auto scrollbar-subtle rounded-2xl border border-slate-200/90 dark:border-[#163948] bg-white dark:bg-[#001E2B] shadow-2xl p-4 sm:p-6 space-y-5"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
@@ -5591,7 +5591,7 @@ export function SignUpForm() {
                         })}
                       </p>
 
-                      <dl className="divide-y divide-slate-200/80 dark:divide-[#163948] rounded-xl border border-slate-200/80 dark:border-[#163948] bg-slate-50/75 dark:bg-[#00151F]/70 px-4 text-[13px]">
+                      <dl className="-mx-4 sm:-mx-6 divide-y divide-slate-200/80 dark:divide-[#163948] border-y border-slate-200/80 dark:border-[#163948] bg-slate-50/75 dark:bg-[#00151F]/70 px-4 sm:px-6 text-[13px]">
                         <div className="py-2.5 flex items-center justify-between gap-3">
                           <dt className="text-slate-600 dark:text-slate-400">
                             {tAuth('activation.memberName')}
@@ -5671,7 +5671,7 @@ export function SignUpForm() {
                       </p>
 
                       {!activationChallenge.emailSent && activationChallenge.emailReason && (
-                        <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/35 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                        <div className="p-3 rounded-xl border-l-2 border-l-amber-500 bg-amber-50/80 dark:bg-amber-950/35 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
                           {activationChallenge.emailReason}
                         </div>
                       )}
@@ -5683,7 +5683,7 @@ export function SignUpForm() {
                             initial={{ opacity: 0, y: -4 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -4 }}
-                            className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed"
+                            className="p-3 rounded-xl border-l-2 border-l-rose-500 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed"
                           >
                             {activationError}
                           </motion.div>
@@ -5739,7 +5739,7 @@ export function SignUpForm() {
                           />
                         </div>
 
-                        <label className="flex items-start gap-2.5 p-3 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/25 cursor-pointer">
+                        <label className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={activationAgreed}
@@ -5806,7 +5806,7 @@ export function SignUpForm() {
                         </div>
                       </form>
 
-                      <div className="p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/45 flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+                      <div className="p-3 rounded-xl bg-slate-50/85 dark:bg-slate-950/50 flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
                         <Mail
                           className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0 mt-0.5"
                           aria-hidden="true"

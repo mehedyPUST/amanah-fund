@@ -345,7 +345,7 @@ export function AdminEmailQueueView({ onRefreshWorkspace }: AdminEmailQueueViewP
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header Banner */}
-      <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-4">
+      <section className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:amanah-card-emerald lg:backdrop-blur-xl lg:border lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-6 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
@@ -526,7 +526,7 @@ export function AdminEmailQueueView({ onRefreshWorkspace }: AdminEmailQueueViewP
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-200/80 dark:divide-slate-800 border border-slate-200/85 dark:border-slate-800/85 rounded-2xl bg-white/55 dark:bg-slate-950/35 overflow-hidden">
+          <div className="-mx-4 sm:-mx-6 border-t border-slate-200/80 dark:border-slate-800 divide-y divide-slate-200/80 dark:divide-slate-800">
             {filteredItems.map((item) => {
               const isBusy = busyId === item.id;
               const statusBadgeClass =
@@ -539,7 +539,7 @@ export function AdminEmailQueueView({ onRefreshWorkspace }: AdminEmailQueueViewP
               return (
                 <div
                   key={item.id}
-                  className="p-3.5 sm:p-4 hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors flex flex-col lg:flex-row lg:items-start justify-between gap-3 sm:gap-4"
+                  className="px-4 py-3.5 sm:px-6 sm:py-4 hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors flex flex-col lg:flex-row lg:items-start justify-between gap-3 sm:gap-4"
                 >
                   <div className="space-y-2 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -587,7 +587,7 @@ export function AdminEmailQueueView({ onRefreshWorkspace }: AdminEmailQueueViewP
                     </div>
 
                     {item.lastError && (
-                      <div className="rounded-xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/30 px-3 py-2 text-xs font-mono text-rose-800 dark:text-rose-300 break-words">
+                      <div className="rounded-xl border-l-2 border-l-rose-500 bg-rose-50/75 dark:bg-rose-950/30 px-3 py-2 text-xs font-mono text-rose-800 dark:text-rose-300 break-words">
                         {t('errorLabel', { error: item.lastError })}
                       </div>
                     )}

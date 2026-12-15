@@ -53,7 +53,7 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
           return (
             <div
               key={`${nominee.name}-${idx}`}
-              className="rounded-xl border border-slate-200/85 dark:border-slate-800/85 bg-slate-50/75 dark:bg-slate-950/60 p-3.5 space-y-3 text-[13px] shadow-2xs"
+              className="rounded-xl bg-slate-50/80 dark:bg-slate-950/55 p-3.5 space-y-3 text-[13px]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-2">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -162,7 +162,7 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
 
                 {(nominee.identityFrontUrl || nominee.identityBackUrl) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                    <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 p-2 flex items-center justify-between gap-2">
+                    <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 p-2 flex items-center justify-between gap-2">
                       <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                         {t('identityFront')}
                       </span>
@@ -192,7 +192,7 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                       )}
                     </div>
 
-                    <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 p-2 flex items-center justify-between gap-2">
+                    <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 p-2 flex items-center justify-between gap-2">
                       <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                         {t('identityBack')}
                       </span>

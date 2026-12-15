@@ -116,12 +116,12 @@ export function MembershipChecklistSection({
 
   if (variant === 'compact') {
     return (
-      <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/45 dark:bg-emerald-950/20 overflow-hidden">
+      <div className="rounded-xl bg-emerald-50/55 dark:bg-emerald-950/25 overflow-hidden">
         <button
           type="button"
           aria-expanded={compactOpen}
           onClick={() => setCompactOpen((prev) => !prev)}
-          className="w-full min-h-[48px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-emerald-50/75 dark:hover:bg-emerald-950/35 transition-colors cursor-pointer"
+          className="w-full min-h-[48px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-emerald-50/80 dark:hover:bg-emerald-950/35 transition-colors cursor-pointer"
         >
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <ClipboardCheck
@@ -153,16 +153,16 @@ export function MembershipChecklistSection({
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.18 }}
-              className="overflow-hidden border-t border-emerald-200/70 dark:border-emerald-900/50"
+              className="overflow-hidden border-t border-emerald-200/60 dark:border-emerald-900/45"
             >
-              <div className="p-4 sm:p-5 space-y-3.5 bg-white/75 dark:bg-slate-950/55">
+              <div className="p-4 sm:p-5 space-y-3.5 bg-white/65 dark:bg-slate-950/40">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                   {sections.map((sec) => {
                     const Icon = sec.Icon;
                     return (
                       <div
                         key={sec.key}
-                        className="p-3.5 rounded-xl border border-slate-200/85 dark:border-slate-800 bg-white/90 dark:bg-slate-900/75 space-y-2.5"
+                        className="p-3 rounded-xl bg-slate-50/85 dark:bg-slate-900/55 space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
@@ -214,13 +214,7 @@ export function MembershipChecklistSection({
   }
 
   return (
-    <div
-      className={`w-full text-slate-900 dark:text-slate-100 ${
-        embedded
-          ? 'bg-white/95 dark:bg-[#02232D]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-5 sm:p-7'
-          : ''
-      }`}
-    >
+    <div className="w-full text-slate-900 dark:text-slate-100">
       <div className="space-y-6">
         {/* Section Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 pb-4 border-b border-slate-200/75 dark:border-[#163948]">
@@ -248,11 +242,7 @@ export function MembershipChecklistSection({
             return (
               <div
                 key={sec.key}
-                className={`rounded-xl border border-slate-200/85 dark:border-[#163948] p-5 flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42 ${
-                  embedded
-                    ? 'bg-slate-50/70 dark:bg-[#00151F]/65'
-                    : 'bg-white/95 dark:bg-[#02232D]/94 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.09)]'
-                } ${sec.gridSpanClass}`}
+                className={`rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white/95 dark:bg-[#02232D]/94 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.55)] p-5 flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42 ${sec.gridSpanClass}`}
               >
                 <div className="space-y-3.5">
                   <div className="flex items-start justify-between gap-3">

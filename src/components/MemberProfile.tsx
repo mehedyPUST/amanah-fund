@@ -1883,7 +1883,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         </div>
 
         {/* Current Membership Status Strip */}
-        <div className={`p-4 rounded-xl border flex items-start gap-3 ${statusMeta.boxClass}`}>
+        <div className={`p-3.5 sm:p-4 rounded-xl flex items-start gap-3 ${statusMeta.boxClass}`}>
           <StatusIcon className={`w-5 h-5 shrink-0 mt-0.5 ${statusMeta.toneClass}`} aria-hidden="true" />
           <div className="space-y-0.5 min-w-0">
             <div className={`text-xs font-semibold ${statusMeta.toneClass}`}>
@@ -2092,7 +2092,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                           href={toSafeHref(agreementUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 flex items-center justify-between gap-3 hover:border-emerald-400 transition-colors"
+                          className="rounded-xl bg-slate-50/85 dark:bg-slate-950/70 p-3.5 flex items-center justify-between gap-3 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-colors"
                         >
                           <div className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
                             <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -2134,7 +2134,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             href={toSafeHref(reg.nidFrontUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2 space-y-1.5 hover:border-emerald-400 transition-colors"
+                            className="group rounded-lg bg-slate-50/85 dark:bg-slate-950/70 p-2 space-y-1.5 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-colors"
                           >
                             <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
                               <span>{tCommon('nominees.applicantNidFront')}</span>
@@ -2153,7 +2153,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             href={toSafeHref(reg.nidBackUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2 space-y-1.5 hover:border-emerald-400 transition-colors"
+                            className="group rounded-lg bg-slate-50/85 dark:bg-slate-950/70 p-2 space-y-1.5 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-colors"
                           >
                             <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
                               <span>{tCommon('nominees.applicantNidBack')}</span>
@@ -2247,7 +2247,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         <Landmark className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                         <span>{t('primaryBankInfoTitle')}</span>
                       </div>
-                      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3">
+                      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl bg-slate-50/85 dark:bg-slate-950/55 p-3">
                         <div>
                           <dt className="text-xs text-slate-500 dark:text-slate-400">{t('bankName')}</dt>
                           <dd className="font-semibold text-slate-900 dark:text-white">
@@ -2282,7 +2282,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
                   {reg && (
                     <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-                      <div className="p-3.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/45 dark:bg-emerald-950/25 space-y-2.5">
+                      <div className="p-3.5 rounded-xl bg-emerald-50/55 dark:bg-emerald-950/25 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
                             <AmanahLogo size="xs" variant="mark" decorative className="w-5 h-5 rounded-md" />
@@ -2488,7 +2488,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                   )}
 
                   {locale === 'bn' && (
-                    <div className="p-3 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 flex items-start gap-2.5">
+                    <div className="p-3 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/30 flex items-start gap-2.5">
                       <Languages
                         className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -2512,7 +2512,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         .map((item) => item.label)
                         .join(', ');
                       return (
-                        <div className="p-3.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
+                        <div className="p-3.5 rounded-xl bg-amber-50/85 dark:bg-amber-950/35 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
                           <Clock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                           <div className="space-y-0.5">
                             <div className="font-semibold">
@@ -2529,7 +2529,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     }
                     if (latestReq && latestReq.status === 'rejected') {
                       return (
-                        <div className="p-3.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/30 text-xs text-red-800 dark:text-red-300 flex items-start gap-2.5">
+                        <div className="p-3.5 rounded-xl bg-red-50/85 dark:bg-red-950/35 text-xs text-red-800 dark:text-red-300 flex items-start gap-2.5">
                           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                           <div className="space-y-0.5">
                             <div className="font-semibold">
@@ -3004,7 +3004,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/55 dark:bg-slate-950/45 p-3.5 space-y-3">
+                      <div className="rounded-xl bg-slate-50/75 dark:bg-slate-950/50 p-3.5 space-y-3">
                         <div className="flex items-start gap-2.5 min-w-0">
                           <Landmark
                             className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
@@ -3124,7 +3124,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/55 dark:bg-slate-950/45 overflow-hidden">
+                      <div className="rounded-xl bg-slate-50/75 dark:bg-slate-950/50 overflow-hidden">
                         <button
                           type="button"
                           onClick={() => setShowSocialSection((prev) => !prev)}
@@ -3317,7 +3317,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         {nominees.map((nominee, idx) => (
                           <div
                             key={nominee.id}
-                            className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/55 space-y-3.5"
+                            className="p-3.5 sm:p-4 rounded-xl bg-slate-50/75 dark:bg-slate-950/50 space-y-3.5"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-2.5">
                               <div className="flex items-center gap-2">
@@ -3577,7 +3577,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                 />
                               </div>
 
-                              <div className="lg:col-span-1 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/70 space-y-2">
+                              <div className="lg:col-span-1 p-3 rounded-xl bg-white/75 dark:bg-slate-900/60 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
                                     {tSignUp('nomineePhoto')}{' '}
@@ -3656,7 +3656,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             </div>
 
                             {/* Nominee Identity Document (NID Front & Back / Birth Registration, max 2 MB) */}
-                            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-slate-900/70 space-y-3 min-w-0">
+                            <div className="pt-3 border-t border-slate-200/70 dark:border-slate-800/70 space-y-3 min-w-0">
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div className="space-y-0.5 min-w-0">
                                   <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 block">
@@ -3706,10 +3706,10 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div
-                                className={`p-2.5 rounded-lg border flex items-start gap-2 text-xs ${
+                                className={`p-2.5 rounded-lg flex items-start gap-2 text-xs ${
                                   nominee.gender === 'female'
-                                    ? 'border-emerald-300/80 dark:border-emerald-800/80 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
-                                    : 'border-slate-200/80 dark:border-slate-800/80 bg-slate-50/75 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300'
+                                    ? 'bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
+                                    : 'bg-white/75 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300'
                                 }`}
                               >
                                 <Info
@@ -3729,7 +3729,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               </div>
 
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div className="p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0">
+                                <div className="p-2.5 rounded-lg bg-white/75 dark:bg-slate-900/60 space-y-2 min-w-0">
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                                       {nominee.identityDocType === 'birth_reg'
@@ -3809,7 +3809,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                                   )}
                                 </div>
 
-                                <div className="p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/50 space-y-2 min-w-0">
+                                <div className="p-2.5 rounded-lg bg-white/75 dark:bg-slate-900/60 space-y-2 min-w-0">
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                                       {nominee.identityDocType === 'birth_reg'
@@ -3920,7 +3920,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         {/* Applicant NID Front & Back Side Scans (Mandatory, Max 2 MB each) */}
-                        <div className="sm:col-span-2 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 space-y-3 min-w-0">
+                        <div className="sm:col-span-2 p-3.5 rounded-xl bg-slate-50/75 dark:bg-slate-950/50 space-y-3 min-w-0">
                           <div className="space-y-0.5">
                             <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 block">
                               {tSignUp('applicantNidSectionTitle')} <span className="text-red-500">*</span>
@@ -3932,7 +3932,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             {/* NID Front */}
-                            <div className="p-3 rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/75 space-y-2 min-w-0">
+                            <div className="p-3 rounded-lg bg-white/80 dark:bg-slate-900/65 space-y-2 min-w-0">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                                   {tSignUp('nidFrontLabel')} <span className="text-red-500">*</span>
@@ -4002,7 +4002,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             </div>
 
                             {/* NID Back */}
-                            <div className="p-3 rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/75 space-y-2 min-w-0">
+                            <div className="p-3 rounded-lg bg-white/80 dark:bg-slate-900/65 space-y-2 min-w-0">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                                   {tSignUp('nidBackLabel')} <span className="text-red-500">*</span>
@@ -4074,7 +4074,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
 
                         {/* Member Photo (Not required when female) */}
-                        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 space-y-2.5">
+                        <div className="p-3.5 rounded-xl bg-slate-50/75 dark:bg-slate-950/50 space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
                               {tSignUp('memberPhoto')}{' '}
@@ -4139,7 +4139,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         </div>
 
                         {/* Signature 300x80 px */}
-                        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 space-y-2.5">
+                        <div className="p-3.5 rounded-xl bg-slate-50/75 dark:bg-slate-950/50 space-y-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
                               {tSignUp('signatureLabel')} <span className="text-red-500">*</span>
@@ -4646,7 +4646,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         onSubmit={handleDisable2fa}
                         className="space-y-3 pt-1"
                       >
-                        <div className="p-3 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-300">
+                        <div className="p-3 rounded-lg bg-emerald-50/75 dark:bg-emerald-950/30 flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-300">
                           <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                           <span>{t('totpActiveNotice')}</span>
                         </div>
@@ -4695,7 +4695,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                         onSubmit={handleEnable2fa}
                         className="space-y-4 pt-1"
                       >
-                        <div className="flex flex-col sm:flex-row items-start gap-4 p-3.5 rounded-lg bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/60">
+                        <div className="flex flex-col sm:flex-row items-start gap-4 p-3.5 rounded-xl bg-emerald-50/55 dark:bg-emerald-950/25">
                           <img
                             src={totpSetupData.qrDataUrl}
                             alt={t('qrAlt')}

@@ -1621,15 +1621,15 @@ export function BalanceSheetView({
 
   const workbookSection = (
     <section
-      className={`relative balance-sheet-printable bg-white dark:bg-slate-950 overflow-hidden ${
+      className={`relative balance-sheet-printable overflow-hidden ${
         isFullScreen
-          ? 'w-full h-full flex flex-col'
-          : 'rounded-2xl border border-emerald-200/85 dark:border-emerald-900/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-[0_12px_36px_-14px_rgba(16,185,129,0.16)]'
+          ? 'w-full h-full flex flex-col bg-white dark:bg-slate-950'
+          : 'rounded-none border-0 bg-transparent shadow-none ring-0 md:bg-white md:dark:bg-slate-950 md:rounded-2xl md:border md:border-emerald-200/85 md:dark:border-emerald-900/60 md:ring-1 md:ring-inset md:ring-white/75 md:dark:ring-white/5 md:shadow-[0_12px_36px_-14px_rgba(16,185,129,0.16)]'
       }`}
     >
       {/* 1. Period, Freeze, Export & Full Screen Controls */}
       <div
-        className={`relative z-40 shrink-0 bg-slate-50/85 dark:bg-slate-900/75 border-b border-slate-200 dark:border-slate-800 px-2.5 sm:px-4 ${
+        className={`relative z-40 shrink-0 bg-white/95 dark:bg-slate-950/90 md:bg-slate-50/85 md:dark:bg-slate-900/75 border md:border-0 md:border-b border-slate-200/90 dark:border-slate-800 rounded-2xl md:rounded-none px-3 sm:px-4 mb-2.5 md:mb-0 ${
           cssLandscapeFallback
             ? 'py-1.5 flex flex-row items-center justify-between gap-2'
             : 'py-2 sm:py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2'
@@ -2101,12 +2101,12 @@ export function BalanceSheetView({
             {/* Mobile Member Card View (Default on mobile viewports < md) */}
             {mobileViewMode === 'cards' && (
               <div
-                className={`md:hidden bg-slate-50/75 dark:bg-slate-900/40 ${
-                  isFullScreen ? 'flex-1 min-h-0 overflow-y-auto' : ''
+                className={`md:hidden ${
+                  isFullScreen ? 'flex-1 min-h-0 overflow-y-auto px-2.5 pb-4' : ''
                 }`}
               >
                 {/* Compact Period Totals Strip + Search + Status Filter */}
-                <div className="p-3 space-y-2.5 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-950/90">
+                <div className="p-3 space-y-2.5 rounded-2xl border border-slate-200/85 dark:border-slate-800/90 bg-white/95 dark:bg-slate-950/90">
                   <div className="grid grid-cols-3 gap-2 text-xs">
                     <div className="min-w-0">
                       <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
@@ -2199,7 +2199,7 @@ export function BalanceSheetView({
                 </div>
 
                 {/* Member Cards List */}
-                <div className="p-3 space-y-3">
+                <div className="py-3 space-y-2.5">
                   {mobileCardRows.length === 0 ? (
                     <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 p-8 text-center">
                       <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -2398,9 +2398,9 @@ export function BalanceSheetView({
                           </div>
 
                           {/* 2x2 Monthly & Overall Status Matrix */}
-                          <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                          <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
                             {/* This Month Contribution - Due / Paid */}
-                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/80 px-2.5 py-2 min-w-0">
+                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
                               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardThisMonthContrib', { month: shortMonthLabel })}
                               </div>
@@ -2438,7 +2438,7 @@ export function BalanceSheetView({
                             </div>
 
                             {/* This Month Qard Hasan Installment - Due / Paid */}
-                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/80 px-2.5 py-2 min-w-0">
+                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
                               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardThisMonthQardInst', { month: shortMonthLabel })}
                               </div>
@@ -2476,7 +2476,7 @@ export function BalanceSheetView({
                             </div>
 
                             {/* Overall Contribution - Number of Due or Clear */}
-                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/80 px-2.5 py-2 min-w-0">
+                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
                               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardOverallContrib')}
                               </div>
@@ -2501,7 +2501,7 @@ export function BalanceSheetView({
                             </div>
 
                             {/* Overall Qard Hasan - Number of Due or Clear */}
-                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/80 px-2.5 py-2 min-w-0">
+                            <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
                               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardOverallQard')}
                               </div>

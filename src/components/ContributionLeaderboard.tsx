@@ -187,7 +187,7 @@ export function ContributionLeaderboard({
         </div>
 
         {!hasAnyContribution ? (
-          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-6 text-center space-y-3">
+          <div className="rounded-xl bg-slate-50/70 dark:bg-slate-950/45 p-5 text-center space-y-3">
             <Award className="w-8 h-8 text-amber-600 dark:text-amber-400 mx-auto" />
             <div className="space-y-1">
               <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -203,7 +203,7 @@ export function ContributionLeaderboard({
             </button>
           </div>
         ) : (
-          <div className="max-h-72 overflow-y-auto scrollbar-subtle divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl">
+          <div className="max-h-72 overflow-y-auto scrollbar-subtle divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800 -mx-5 sm:-mx-6">
             {ranked.map((entry, idx) => {
               const rank = idx + 1;
               const barPct =

@@ -84,7 +84,7 @@ export function TeletalkAddressFields({
   }
 
   return (
-    <div className="p-4 sm:p-5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/55 space-y-3.5">
+    <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50/75 dark:bg-slate-950/50 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-2.5">
         <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-100">
           <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />

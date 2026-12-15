@@ -771,7 +771,7 @@ export function AdminUserManagementPanel({
   }
 
   return (
-    <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+    <section className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:amanah-card-emerald lg:backdrop-blur-xl lg:border lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-6 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-4 sm:space-y-5">
       {/* Header & Add User CTA */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
@@ -809,11 +809,11 @@ export function AdminUserManagementPanel({
             </span>
           </div>
 
-          <div className="divide-y divide-amber-200/70 dark:divide-amber-900/40 border border-amber-200/80 dark:border-amber-900/50 rounded-lg bg-white/85 dark:bg-slate-900/80">
+          <div className="-mx-4 border-t border-amber-200/70 dark:border-amber-900/40 divide-y divide-amber-200/70 dark:divide-amber-900/40">
             {pendingResetRequests.map((req) => (
               <div
                 key={req.id}
-                className="p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
+                className="px-4 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
               >
                 <div className="space-y-0.5 min-w-0">
                   <div className="font-semibold text-slate-900 dark:text-white">

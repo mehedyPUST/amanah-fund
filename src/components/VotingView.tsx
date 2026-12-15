@@ -1073,8 +1073,8 @@ export function VotingView({
 
                           {/* Full applicant summary for voters */}
                           {loan.status === 'pending_vote' && !isRevealed && (
-                            <div className="mt-3 rounded-lg border border-slate-200 dark:border-[#123342] bg-slate-50/80 dark:bg-[#01141C]/75 divide-y divide-slate-200/70 dark:divide-[#123342] text-xs">
-                              <div className="px-3 py-2 font-semibold text-slate-700 dark:text-slate-200">
+                            <div className="mt-3 pt-2 border-t border-slate-200/70 dark:border-[#123342] divide-y divide-slate-200/60 dark:divide-[#123342]/80 text-xs">
+                              <div className="py-1.5 font-semibold text-slate-700 dark:text-slate-200">
                                 {t('applicantDetailsHeading')}
                               </div>
                               {[
@@ -1101,7 +1101,7 @@ export function VotingView({
                               ].map((row) => (
                                 <div
                                   key={row.label}
-                                  className="px-3 py-1.5 flex items-start justify-between gap-3"
+                                  className="py-1.5 flex items-start justify-between gap-3"
                                 >
                                   <span className="text-slate-500 dark:text-slate-400 shrink-0">
                                     {row.label}
@@ -1115,7 +1115,7 @@ export function VotingView({
                           )}
                         </div>
 
-                        <div className="lg:w-80 shrink-0 space-y-2.5 p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/85 border border-slate-200/80 dark:border-[#123342]/90">
+                        <div className="lg:w-80 shrink-0 space-y-2.5 p-3.5 rounded-xl bg-slate-50/85 dark:bg-[#01141C]/80">
                           {loan.status === 'pending_vote' && !isRevealed && (
                             <div className="flex items-center justify-between gap-2 text-xs pb-2 border-b border-slate-200 dark:border-slate-800">
                               <span className="inline-flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
@@ -1254,7 +1254,7 @@ export function VotingView({
                                 return (
                                   <div
                                     key={`${loan.id}-${v.voterId}`}
-                                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-start justify-between gap-2 text-xs"
+                                    className="px-3 py-2 rounded-lg bg-slate-50/85 dark:bg-slate-950/60 flex items-start justify-between gap-2 text-xs"
                                   >
                                     <div className="min-w-0 space-y-0.5">
                                       <div className="flex items-center gap-1.5 font-medium text-slate-900 dark:text-white">
@@ -1465,7 +1465,7 @@ export function VotingView({
                           )}
                         </div>
 
-                        <div className="lg:w-72 shrink-0 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800/80 space-y-2 text-xs">
+                        <div className="lg:w-72 shrink-0 p-3.5 rounded-xl bg-slate-50/85 dark:bg-slate-950/75 space-y-2 text-xs">
                           <div className="flex items-center justify-between">
                             <span className="text-slate-500 dark:text-slate-400">
                               {t('ballotsCastHeading')}
@@ -1507,7 +1507,7 @@ export function VotingView({
                             return (
                               <div
                                 key={opt.id}
-                                className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 space-y-1.5 text-xs"
+                                className="p-3 rounded-lg bg-slate-50/85 dark:bg-slate-950/75 space-y-1.5 text-xs"
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="font-medium text-slate-900 dark:text-white">
@@ -1555,7 +1555,7 @@ export function VotingView({
                                 return (
                                   <div
                                     key={`${poll.id}-${v.voterId}`}
-                                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs flex items-center justify-between gap-2"
+                                    className="px-3 py-2 rounded-lg bg-slate-50/85 dark:bg-slate-950/75 text-xs flex items-center justify-between gap-2"
                                   >
                                     <div>
                                       <span className="font-medium text-slate-900 dark:text-white">
@@ -1720,7 +1720,7 @@ export function VotingView({
                           </div>
                         </div>
 
-                        <div className="lg:w-72 shrink-0 space-y-2 p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/85 border border-slate-200/80 dark:border-[#123342]/90">
+                        <div className="lg:w-72 shrink-0 space-y-2 p-3.5 rounded-xl bg-slate-50/85 dark:bg-[#01141C]/80">
                           {canSeeTally ? (
                             <>
                               <div className="flex items-center justify-between text-xs">
@@ -1799,7 +1799,7 @@ export function VotingView({
                               {adminLedger.map((v) => (
                                 <div
                                   key={`${proj.id}-${v.voterId}`}
-                                  className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs flex items-center justify-between gap-2"
+                                  className="px-3 py-2 rounded-lg bg-slate-50/85 dark:bg-slate-950/75 text-xs flex items-center justify-between gap-2"
                                 >
                                   <span>{v.voterName}</span>
                                   <span
