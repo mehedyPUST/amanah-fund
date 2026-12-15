@@ -313,7 +313,7 @@ export function Navbar() {
 
         {/* Zone 3: Language, PWA Update, Theme & Primary Action */}
         <div
-          className={`order-2 md:order-none ${isAuthenticated ? 'flex' : 'hidden sm:flex'} ml-auto md:ml-0 items-center gap-1.5 sm:gap-2 shrink-0 md:justify-self-end`}
+          className="order-2 md:order-none hidden sm:flex ml-auto md:ml-0 items-center gap-1.5 sm:gap-2 shrink-0 md:justify-self-end"
         >
           <LanguageSwitcher
             variant="compact"
@@ -344,7 +344,7 @@ export function Navbar() {
                   setMobileBrowseMode(false);
                   setMobileOpen(false);
                 }}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+                className="hidden md:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
               >
                 <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{tNav('dashboard')}</span>
