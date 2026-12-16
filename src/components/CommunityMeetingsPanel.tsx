@@ -7,6 +7,7 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardCopy,
   Clock,
   FileText,
@@ -109,6 +110,30 @@ function formatCountdown(targetIso: string, nowMs: number): string {
   return `${mins}m ${secs}s`;
 }
 
+function computeCountdownBar(
+  scheduledIso: string,
+  createdIso: string | undefined,
+  nowMs: number
+): { pct: number; isImminent: boolean; isPast: boolean } {
+  const targetMs = new Date(scheduledIso).getTime();
+  if (!Number.isFinite(targetMs)) {
+    return { pct: 0, isImminent: false, isPast: false };
+  }
+  const diff = targetMs - nowMs;
+  if (diff <= 0) {
+    return { pct: 100, isImminent: false, isPast: true };
+  }
+  const createdMs = createdIso ? new Date(createdIso).getTime() : NaN;
+  const fallbackStart = targetMs - 7 * 24 * 60 * 60 * 1000;
+  const windowStart =
+    Number.isFinite(createdMs) && createdMs < targetMs - 60_000 ? createdMs : fallbackStart;
+  const totalSpan = Math.max(60_000, targetMs - windowStart);
+  const elapsed = Math.max(0, nowMs - windowStart);
+  const pct = Math.max(6, Math.min(99, Math.round((elapsed / totalSpan) * 100)));
+  const isImminent = diff <= 24 * 60 * 60 * 1000;
+  return { pct, isImminent, isPast: false };
+}
+
 function toLocalInputValue(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -161,6 +186,7 @@ export function CommunityMeetingsPanel({
   const [loading, setLoading] = useState(true);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [activeTab, setActiveTab] = useState<'upcoming' | 'history'>('upcoming');
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [schedulerOpen, setSchedulerOpen] = useState(false);
   const [portalMounted, setPortalMounted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -168,8 +194,8 @@ export function CommunityMeetingsPanel({
   const [rsvpBusyId, setRsvpBusyId] = useState<string | null>(null);
   const [rsvpNote, setRsvpNote] = useState<Record<string, string>>({});
 
-  // Minutes modal state
-  const [minutesMeeting, setMinutesMeeting] = useState<CoopMeeting | null>(null);
+  // Inline minutes editor state (saved directly inside the meeting card)
+  const [editingMinutesId, setEditingMinutesId] = useState<string | null>(null);
   const [minutesText, setMinutesText] = useState('');
   const [keyDecisionsText, setKeyDecisionsText] = useState('');
   const [actionItemsText, setActionItemsText] = useState('');
@@ -181,16 +207,12 @@ export function CommunityMeetingsPanel({
   if (!modalTokenRef.current) {
     modalTokenRef.current = Symbol('CommunityMeetingSchedulerModal');
   }
-  const minutesModalTokenRef = useRef<symbol | null>(null);
-  if (!minutesModalTokenRef.current) {
-    minutesModalTokenRef.current = Symbol('MeetingMinutesModal');
-  }
 
   useEffect(() => {
     setPortalMounted(true);
   }, []);
 
-  useBodyScrollLock((schedulerOpen && canSchedule) || Boolean(minutesMeeting));
+  useBodyScrollLock(schedulerOpen && canSchedule);
 
   useEffect(() => {
     if (!schedulerOpen || !canSchedule || !modalTokenRef.current) return;
@@ -209,24 +231,6 @@ export function CommunityMeetingsPanel({
       window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [schedulerOpen, canSchedule, submitting]);
-
-  useEffect(() => {
-    if (!minutesMeeting || !minutesModalTokenRef.current) return;
-    const token = minutesModalTokenRef.current;
-    const unregister = registerTopModal(token);
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isTopModal(token) && !savingMinutes) {
-        e.preventDefault();
-        e.stopPropagation();
-        setMinutesMeeting(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      unregister();
-      window.removeEventListener('keydown', handleKeyDown, true);
-    };
-  }, [minutesMeeting, savingMinutes]);
 
   // Scheduler form
   const [title, setTitle] = useState('');
@@ -253,6 +257,11 @@ export function CommunityMeetingsPanel({
 
   useEffect(() => {
     void loadMeetings();
+    const handleRefresh = () => {
+      void loadMeetings();
+    };
+    window.addEventListener('amanah:refresh', handleRefresh);
+    return () => window.removeEventListener('amanah:refresh', handleRefresh);
   }, [loadMeetings]);
 
   useEffect(() => {
@@ -335,8 +344,16 @@ export function CommunityMeetingsPanel({
     }
   }
 
-  function openMinutesModal(meeting: CoopMeeting) {
-    setMinutesMeeting(meeting);
+  function toggleCardExpanded(meetingId: string) {
+    setExpandedIds((prev) => ({
+      ...prev,
+      [meetingId]: !prev[meetingId],
+    }));
+  }
+
+  function startEditingMinutes(meeting: CoopMeeting) {
+    setExpandedIds((prev) => ({ ...prev, [meeting.id]: true }));
+    setEditingMinutesId(meeting.id);
     setMinutesText(meeting.minutes || '');
     setKeyDecisionsText(meeting.keyDecisions || '');
     setActionItemsText(meeting.actionItems || '');
@@ -349,6 +366,11 @@ export function CommunityMeetingsPanel({
           : ''
     );
     setMarkCompletedCheck(meeting.status === 'scheduled');
+  }
+
+  function cancelEditingMinutes() {
+    if (savingMinutes) return;
+    setEditingMinutesId(null);
   }
 
   function resetForm() {
@@ -429,9 +451,8 @@ export function CommunityMeetingsPanel({
     }
   }
 
-  async function handleSaveMinutes(e: FormEvent) {
+  async function handleSaveMinutes(e: FormEvent, targetMeeting: CoopMeeting) {
     e.preventDefault();
-    if (!minutesMeeting) return;
     const trimmedMinutes = minutesText.trim();
     if (!trimmedMinutes) {
       toast.error('Minutes required', 'Please enter the meeting discussion notes before saving.');
@@ -450,23 +471,25 @@ export function CommunityMeetingsPanel({
 
     setSavingMinutes(true);
     try {
-      await api.saveMeetingMinutes(minutesMeeting.id, {
+      const shouldComplete = targetMeeting.status === 'scheduled' && markCompletedCheck;
+      await api.saveMeetingMinutes(targetMeeting.id, {
         minutes: trimmedMinutes,
         keyDecisions: keyDecisionsText.trim() || undefined,
         actionItems: actionItemsText.trim() || undefined,
         attendeesCount: parsedAttendees,
-        markCompleted: minutesMeeting.status === 'scheduled' ? markCompletedCheck : false,
+        markCompleted: shouldComplete,
       });
       toast.success(
         'Minutes saved',
-        minutesMeeting.status === 'scheduled' && markCompletedCheck
-          ? 'Meeting moved to History with official minutes.'
-          : 'Official meeting minutes have been updated.'
+        shouldComplete
+          ? 'Meeting moved to Meeting History with official minutes saved inside the card.'
+          : 'Meeting minutes saved directly inside this meeting card.'
       );
-      if (minutesMeeting.status === 'scheduled' && markCompletedCheck) {
+      if (shouldComplete) {
         setActiveTab('history');
       }
-      setMinutesMeeting(null);
+      setEditingMinutesId(null);
+      setExpandedIds((prev) => ({ ...prev, [targetMeeting.id]: true }));
       await loadMeetings();
     } catch (err) {
       toast.error(
@@ -653,35 +676,43 @@ export function CommunityMeetingsPanel({
         ))}
       </div>
 
-      {/* Upcoming / History Segmented Tabs */}
-      <div className="flex items-center gap-1 p-1 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-100/75 dark:bg-slate-900/60 w-fit">
+      {/* Upcoming Meetings / Meeting History Segmented Tabs */}
+      <div
+        role="tablist"
+        aria-label="Meeting views"
+        className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-100/75 dark:bg-slate-900/60 w-full sm:w-fit"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'upcoming'}
           onClick={() => setActiveTab('upcoming')}
-          className={`inline-flex items-center gap-2 min-h-[38px] px-4 rounded-lg text-[13px] font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 sm:px-4 rounded-lg text-[13px] font-semibold transition-all cursor-pointer ${
             activeTab === 'upcoming'
               ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-sm ring-1 ring-slate-200/80 dark:ring-slate-800'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
           }`}
         >
-          <CalendarClock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-          Upcoming
-          <span className="text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+          <CalendarClock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+          <span className="truncate">Upcoming Meetings</span>
+          <span className="text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 shrink-0">
             {upcoming.length}
           </span>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'history'}
           onClick={() => setActiveTab('history')}
-          className={`inline-flex items-center gap-2 min-h-[38px] px-4 rounded-lg text-[13px] font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 sm:px-4 rounded-lg text-[13px] font-semibold transition-all cursor-pointer ${
             activeTab === 'history'
               ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-sm ring-1 ring-slate-200/80 dark:ring-slate-800'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
           }`}
         >
-          <History className="w-4 h-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
-          Meeting History
-          <span className="text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+          <History className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
+          <span className="truncate">Meeting History</span>
+          <span className="text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300 shrink-0">
             {history.length}
           </span>
         </button>
@@ -717,7 +748,7 @@ export function CommunityMeetingsPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {visibleList.map((meeting) => {
             const link = meeting.platformLink || meeting.locationOrLink;
             const myRsvp = (meeting.rsvps || []).find((r) => r.memberId === user.id);
@@ -729,13 +760,19 @@ export function CommunityMeetingsPanel({
               {} as Partial<Record<MeetingRsvpDecision, number>>
             );
             const countdown = formatCountdown(meeting.scheduledFor, nowTick);
-            const isPast = new Date(meeting.scheduledFor).getTime() <= nowTick;
+            const countdownBar = computeCountdownBar(
+              meeting.scheduledFor,
+              meeting.createdAt,
+              nowTick
+            );
             const meetingInPerson = (meeting.platform || '').toLowerCase() === 'in person';
             const isHttpLink =
               /^https?:\/\//i.test(link) || (!meetingInPerson && /^[\w-]+\.[\w.-]+/.test(link));
             const canEditMinutes = canManageMeetingMinutes(meeting);
             const canAssignTaker = isSchedulerOrAdmin(meeting);
             const hasMinutes = Boolean(meeting.minutes && meeting.minutes.trim());
+            const isExpanded = Boolean(expandedIds[meeting.id]);
+            const isEditingThisMinutes = editingMinutesId === meeting.id;
 
             const statusBadgeClass =
               meeting.status === 'completed'
@@ -744,367 +781,643 @@ export function CommunityMeetingsPanel({
                   ? 'bg-slate-100 text-slate-600 dark:bg-slate-900 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                   : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800';
 
+            const statusLabel =
+              meeting.status === 'scheduled'
+                ? 'Upcoming'
+                : meeting.status === 'completed'
+                  ? 'Completed'
+                  : 'Cancelled';
+
             return (
               <article
                 key={meeting.id}
-                className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-950/90 p-5 sm:p-6 space-y-4 shadow-[0_8px_28px_-16px_rgba(15,23,42,0.12)]"
+                className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-950/90 shadow-[0_8px_28px_-16px_rgba(15,23,42,0.12)] overflow-hidden transition-colors"
               >
-                {/* Card Header */}
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0 space-y-1.5 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="font-display text-base sm:text-[17px] font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
-                        {meeting.title}
-                      </h4>
-                      <span
-                        className={`text-xs font-semibold capitalize px-2.5 py-0.5 rounded-md border ${statusBadgeClass}`}
-                      >
-                        {meeting.status}
-                      </span>
-                      {meeting.status === 'completed' && (
-                        <span
-                          className={`text-xs font-semibold px-2.5 py-0.5 rounded-md border inline-flex items-center gap-1 ${
-                            hasMinutes
-                              ? 'bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300 border-sky-200/80 dark:border-sky-800'
-                              : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800'
-                          }`}
-                        >
-                          <FileText className="w-3 h-3" aria-hidden="true" />
-                          {hasMinutes ? 'Minutes Recorded' : 'Minutes Pending'}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed tabular-nums">
-                      Hosted by{' '}
-                      {onViewMemberProfile ? (
-                        <button
-                          type="button"
-                          onClick={() => onViewMemberProfile(meeting.createdById)}
-                          className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
-                        >
-                          {meeting.createdByName}
-                        </button>
-                      ) : (
-                        <span className="font-semibold text-slate-700 dark:text-slate-200">
-                          {meeting.createdByName}
-                        </span>
-                      )}
-                      <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">
-                        •
-                      </span>
-                      {formatDateTime(meeting.scheduledFor)}
-                    </p>
-                  </div>
-
-                  {/* Right Status Box */}
-                  {meeting.status === 'scheduled' ? (
-                    <div
-                      className={`shrink-0 rounded-xl border px-3.5 py-2.5 text-center min-w-[8.75rem] ${
-                        isPast
-                          ? 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900'
-                          : 'border-amber-200/90 dark:border-amber-900/60 bg-amber-50/85 dark:bg-amber-950/30'
-                      }`}
-                    >
-                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                        {isPast ? 'Status' : 'Starts in'}
-                      </div>
-                      <div className="font-mono tabular-nums text-[15px] font-bold tracking-tight text-slate-900 dark:text-white mt-0.5">
-                        {countdown}
-                      </div>
-                    </div>
-                  ) : (
-                    meeting.status === 'completed' &&
-                    typeof meeting.attendeesCount === 'number' && (
-                      <div className="shrink-0 rounded-xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/70 dark:bg-teal-950/30 px-3.5 py-2 text-center min-w-[7rem]">
-                        <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                          Attendance
-                        </div>
-                        <div className="font-display text-lg font-bold tabular-nums text-teal-800 dark:text-teal-300 leading-tight">
-                          {meeting.attendeesCount}
-                        </div>
-                      </div>
-                    )
-                  )}
-                </div>
-
-                {/* Agenda */}
-                {meeting.agenda && (
-                  <div className="rounded-xl bg-slate-50/90 dark:bg-slate-900/55 border border-slate-100 dark:border-slate-800 border-l-2 border-l-emerald-600/80 dark:border-l-emerald-500/80 px-4 py-3 space-y-1">
-                    <div className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
-                      Agenda
-                    </div>
-                    <p className="text-[13.5px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                      {meeting.agenda}
-                    </p>
-                  </div>
-                )}
-
-                {/* Logistics Row */}
-                <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-medium text-slate-700 dark:text-slate-200">
-                    {meetingInPerson ? (
-                      <MapPin
-                        className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Video
-                        className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0"
-                        aria-hidden="true"
-                      />
-                    )}
-                    {meeting.platform || 'Platform'}
-                  </span>
-                  {link &&
-                    meeting.status === 'scheduled' &&
-                    (isHttpLink ? (
-                      <a
-                        href={link.startsWith('http') ? link : `https://${link}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/75 dark:bg-emerald-950/35 font-medium text-emerald-800 dark:text-emerald-300 hover:underline max-w-full"
-                      >
-                        <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{link}</span>
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/75 dark:bg-emerald-950/35 font-medium text-emerald-800 dark:text-emerald-300 max-w-full">
-                        <MapPin className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{link}</span>
-                      </span>
-                    ))}
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 font-medium text-slate-600 dark:text-slate-300 tabular-nums">
-                    <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    {(meeting.rsvps || []).length} RSVP
-                    {(meeting.rsvps || []).length === 1 ? '' : 's'}
-                    {rsvpCounts.will_join ? ` · ${rsvpCounts.will_join} joining` : ''}
-                  </span>
-                  {meeting.minutesAssigneeName && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200 dark:border-sky-900/60 bg-sky-50/75 dark:bg-sky-950/35 font-medium text-sky-800 dark:text-sky-300">
-                      <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      Minutes taker: <span className="font-semibold">{meeting.minutesAssigneeName}</span>
-                    </span>
-                  )}
-                </div>
-
-                {/* Official Meeting Minutes (History Archive) */}
-                {meeting.status === 'completed' && hasMinutes && (
-                  <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-4 sm:p-5 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-slate-800">
-                      <div className="flex items-center gap-2">
-                        <FileText
-                          className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <h5 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                          Official Meeting Minutes
-                        </h5>
-                      </div>
+                {/* Collapsed Card Header (Click to Expand / Collapse Details) */}
+                <button
+                  type="button"
+                  onClick={() => toggleCardExpanded(meeting.id)}
+                  aria-expanded={isExpanded}
+                  aria-controls={`meeting-details-${meeting.id}`}
+                  className="w-full text-left p-4 sm:p-5 space-y-3 hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleCopyMinutes(meeting)}
-                          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+                        <h4 className="font-display text-base sm:text-[17px] font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
+                          {meeting.title}
+                        </h4>
+                        <span
+                          className={`text-xs font-semibold px-2.5 py-0.5 rounded-md border ${statusBadgeClass}`}
                         >
-                          <ClipboardCopy className="w-3.5 h-3.5" aria-hidden="true" />
-                          Copy Minutes
-                        </button>
-                        {canEditMinutes && (
-                          <button
-                            type="button"
-                            onClick={() => openMinutesModal(meeting)}
-                            className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 text-xs font-semibold text-emerald-800 dark:text-emerald-300 transition-colors cursor-pointer"
+                          {statusLabel}
+                        </span>
+                        {(hasMinutes || meeting.status === 'completed') && (
+                          <span
+                            className={`text-xs font-semibold px-2.5 py-0.5 rounded-md border inline-flex items-center gap-1 ${
+                              hasMinutes
+                                ? 'bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300 border-sky-200/80 dark:border-sky-800'
+                                : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800'
+                            }`}
                           >
-                            <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
-                            Edit Minutes
-                          </button>
+                            <FileText className="w-3 h-3" aria-hidden="true" />
+                            {hasMinutes ? 'Minutes Saved' : 'Minutes Pending'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        <span>
+                          Hosted by{' '}
+                          <span className="font-semibold text-slate-700 dark:text-slate-200">
+                            {meeting.createdByName}
+                          </span>
+                        </span>
+                        {meeting.platform && (
+                          <>
+                            <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+                              •
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              {meetingInPerson ? (
+                                <MapPin className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                              ) : (
+                                <Video className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                              )}
+                              {meeting.platform}
+                            </span>
+                          </>
+                        )}
+                        {meeting.status === 'completed' && typeof meeting.attendeesCount === 'number' && (
+                          <>
+                            <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+                              •
+                            </span>
+                            <span className="tabular-nums">{meeting.attendeesCount} attended</span>
+                          </>
                         )}
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <div className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
-                        Discussion Summary
-                      </div>
-                      <p className="text-[13.5px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                        {meeting.minutes}
-                      </p>
-                    </div>
-
-                    {meeting.keyDecisions && (
-                      <div className="rounded-lg bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-900/50 px-3.5 py-3 space-y-1">
-                        <div className="text-xs font-semibold uppercase tracking-[0.06em] text-emerald-800 dark:text-emerald-400 inline-flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          Key Decisions
-                        </div>
-                        <p className="text-[13.5px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                          {meeting.keyDecisions}
-                        </p>
-                      </div>
-                    )}
-
-                    {meeting.actionItems && (
-                      <div className="rounded-lg bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/50 px-3.5 py-3 space-y-1">
-                        <div className="text-xs font-semibold uppercase tracking-[0.06em] text-amber-900 dark:text-amber-400 inline-flex items-center gap-1.5">
-                          <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-                          Action Items &amp; Next Steps
-                        </div>
-                        <p className="text-[13.5px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                          {meeting.actionItems}
-                        </p>
-                      </div>
-                    )}
-
-                    {(meeting.minutesRecordedByName || meeting.minutesRecordedAt) && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-800 tabular-nums">
-                        Minutes recorded
-                        {meeting.minutesRecordedByName ? ` by ${meeting.minutesRecordedByName}` : ''}
-                        {meeting.minutesRecordedAt
-                          ? ` on ${formatDateTime(meeting.minutesRecordedAt)}`
-                          : ''}
-                        .
-                      </p>
-                    )}
+                    <span
+                      className={`shrink-0 inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                        isExpanded
+                          ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <span className="hidden sm:inline">{isExpanded ? 'Hide' : 'Details'}</span>
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform duration-200 ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </span>
                   </div>
-                )}
 
-                {/* Minutes Pending Callout */}
-                {meeting.status === 'completed' && !hasMinutes && (
-                  <div className="rounded-xl border border-dashed border-amber-300/80 dark:border-amber-900/70 bg-amber-50/50 dark:bg-amber-950/20 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-[13px] text-amber-900 dark:text-amber-200">
-                      <span className="font-semibold">Minutes not yet recorded.</span>{' '}
-                      <span className="text-amber-800/90 dark:text-amber-300/80">
-                        {canEditMinutes
-                          ? 'Add official notes, key decisions, and action items for cooperative records.'
-                          : 'The meeting scheduler will post official notes here once finalized.'}
-                      </span>
-                    </div>
-                    {canEditMinutes && (
-                      <button
-                        type="button"
-                        onClick={() => openMinutesModal(meeting)}
-                        className="shrink-0 inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13px] font-semibold transition-colors cursor-pointer"
-                      >
-                        <PenLine className="w-4 h-4" aria-hidden="true" />
-                        Record Minutes
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* RSVP Section (Scheduled Meetings Only) */}
-                {meeting.status === 'scheduled' && (
-                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">
-                        Your Response
-                      </span>
-                      {myRsvp && (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                          Response recorded
-                        </span>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {RSVP_OPTIONS.map((opt) => {
-                        const active = myRsvp?.decision === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            disabled={rsvpBusyId === meeting.id}
-                            onClick={() => void submitRsvp(meeting.id, opt.id)}
-                            className={`text-left rounded-xl border px-3.5 py-3 transition-all cursor-pointer disabled:opacity-60 ${
-                              active
-                                ? opt.tone + ' ring-2 ring-emerald-500/25'
-                                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-emerald-300 dark:hover:border-emerald-700'
+                  {/* Upcoming Meetings: Countdown Bar + Date & Time directly below the bar */}
+                  {meeting.status === 'scheduled' ? (
+                    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/85 dark:bg-slate-900/55 px-3.5 py-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
+                          <Clock
+                            className={`w-3.5 h-3.5 ${
+                              countdownBar.isPast
+                                ? 'text-slate-500 dark:text-slate-400'
+                                : countdownBar.isImminent
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-emerald-600 dark:text-emerald-400'
                             }`}
-                          >
-                            <div className="text-[13.5px] font-semibold text-slate-900 dark:text-slate-50 inline-flex items-center gap-1.5 leading-snug">
-                              {active && (
-                                <Check
-                                  className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
-                                  aria-hidden="true"
-                                />
-                              )}
-                              {opt.label}
-                            </div>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                              {opt.description}
-                            </p>
-                          </button>
-                        );
-                      })}
+                            aria-hidden="true"
+                          />
+                          <span>{countdownBar.isPast ? 'Schedule time reached' : 'Countdown'}</span>
+                        </span>
+                        <span
+                          className={`font-mono tabular-nums text-[13px] font-bold ${
+                            countdownBar.isPast
+                              ? 'text-slate-600 dark:text-slate-300'
+                              : countdownBar.isImminent
+                                ? 'text-amber-700 dark:text-amber-300'
+                                : 'text-emerald-700 dark:text-emerald-300'
+                          }`}
+                        >
+                          {countdown}
+                        </span>
+                      </div>
+
+                      <div
+                        role="progressbar"
+                        aria-valuenow={countdownBar.pct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`Time progress toward ${meeting.title}`}
+                        className="h-2 w-full rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden"
+                      >
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            countdownBar.isPast
+                              ? 'bg-slate-400 dark:bg-slate-600'
+                              : countdownBar.isImminent
+                                ? 'bg-gradient-to-r from-amber-500 to-orange-500'
+                                : 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                          }`}
+                          style={{ width: `${countdownBar.pct}%` }}
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <CalendarClock
+                            className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{formatDateTime(meeting.scheduledFor)}</span>
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {(meeting.rsvps || []).length} RSVP
+                          {(meeting.rsvps || []).length === 1 ? '' : 's'}
+                          {rsvpCounts.will_join ? ` · ${rsvpCounts.will_join} joining` : ''}
+                        </span>
+                      </div>
                     </div>
-                    <textarea
-                      value={rsvpNote[meeting.id] || myRsvp?.note || ''}
-                      onChange={(e) =>
-                        setRsvpNote((prev) => ({ ...prev, [meeting.id]: e.target.value }))
-                      }
-                      rows={2}
-                      placeholder="Optional note (required when requesting a reschedule or selecting Other)…"
-                      className="w-full text-[13.5px] leading-relaxed rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900 px-3.5 py-2.5 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
-                    />
-                  </div>
-                )}
-
-                {/* Scheduler / Admin / Assigned Minutes Taker Actions */}
-                {(canAssignTaker || (meeting.status === 'scheduled' && canEditMinutes)) &&
-                  meeting.status !== 'cancelled' && (
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                      {canAssignTaker ? (
-                        <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 inline-flex items-center gap-1.5 shrink-0">
-                            <UserCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                            Minutes taker
-                          </span>
-                          <select
-                            aria-label="Assign member to record meeting minutes"
-                            disabled={assignBusyId === meeting.id}
-                            value={meeting.minutesAssigneeId || ''}
-                            onChange={(e) => void handleAssignMinutesTaker(meeting, e.target.value)}
-                            className="min-h-[36px] max-w-[14rem] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900 px-2.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60"
-                          >
-                            <option value="">Host / Admin only</option>
-                            {directory.map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.name} ({m.memberCode})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      ) : (
-                        <div />
-                      )}
-
-                      {meeting.status === 'scheduled' && canEditMinutes && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          {canAssignTaker && (
-                            <button
-                              type="button"
-                              disabled={statusBusyId === meeting.id}
-                              onClick={() => void handleUpdateStatus(meeting, 'cancelled')}
-                              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 dark:hover:bg-rose-950/30 dark:hover:text-rose-300 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-60"
-                            >
-                              <Ban className="w-3.5 h-3.5" aria-hidden="true" />
-                              Cancel Meeting
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={statusBusyId === meeting.id}
-                            onClick={() => openMinutesModal(meeting)}
-                            className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
-                          >
-                            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                            Complete &amp; Record Minutes
-                          </button>
-                        </div>
-                      )}
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 tabular-nums pt-0.5">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <CalendarClock
+                          className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{formatDateTime(meeting.scheduledFor)}</span>
+                      </span>
+                      <span className="text-slate-500 dark:text-slate-400">
+                        {(meeting.rsvps || []).length} RSVP
+                        {(meeting.rsvps || []).length === 1 ? '' : 's'}
+                      </span>
                     </div>
                   )}
+                </button>
+
+                {/* Expanded Meeting Details & Inline Minutes */}
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      id={`meeting-details-${meeting.id}`}
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <div className="px-4 pb-5 pt-4 sm:px-6 sm:pb-6 space-y-4 border-t border-slate-100 dark:border-slate-800">
+                        {/* Host Profile & Full Schedule Meta */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-500 dark:text-slate-400 tabular-nums">
+                          <span>
+                            Hosted by{' '}
+                            {onViewMemberProfile ? (
+                              <button
+                                type="button"
+                                onClick={() => onViewMemberProfile(meeting.createdById)}
+                                className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                              >
+                                {meeting.createdByName}
+                              </button>
+                            ) : (
+                              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                {meeting.createdByName}
+                              </span>
+                            )}
+                          </span>
+                          <span>{formatDateTime(meeting.scheduledFor)}</span>
+                        </div>
+
+                        {/* Agenda */}
+                        {meeting.agenda && (
+                          <div className="rounded-xl bg-slate-50/90 dark:bg-slate-900/55 border border-slate-100 dark:border-slate-800 border-l-2 border-l-emerald-600/80 dark:border-l-emerald-500/80 px-4 py-3 space-y-1">
+                            <div className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+                              Agenda
+                            </div>
+                            <p className="text-[13.5px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                              {meeting.agenda}
+                            </p>
+                          </div>
+                        )}
+
+                        {/* Logistics Row */}
+                        <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-medium text-slate-700 dark:text-slate-200">
+                            {meetingInPerson ? (
+                              <MapPin
+                                className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Video
+                                className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
+                            {meeting.platform || 'Platform'}
+                          </span>
+                          {link &&
+                            meeting.status === 'scheduled' &&
+                            (isHttpLink ? (
+                              <a
+                                href={link.startsWith('http') ? link : `https://${link}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/75 dark:bg-emerald-950/35 font-medium text-emerald-800 dark:text-emerald-300 hover:underline max-w-full"
+                              >
+                                <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{link}</span>
+                              </a>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/75 dark:bg-emerald-950/35 font-medium text-emerald-800 dark:text-emerald-300 max-w-full">
+                                <MapPin className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{link}</span>
+                              </span>
+                            ))}
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 font-medium text-slate-600 dark:text-slate-300 tabular-nums">
+                            <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            {(meeting.rsvps || []).length} RSVP
+                            {(meeting.rsvps || []).length === 1 ? '' : 's'}
+                            {rsvpCounts.will_join ? ` · ${rsvpCounts.will_join} joining` : ''}
+                          </span>
+                          {meeting.minutesAssigneeName && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200 dark:border-sky-900/60 bg-sky-50/75 dark:bg-sky-950/35 font-medium text-sky-800 dark:text-sky-300">
+                              <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              Minutes taker:{' '}
+                              <span className="font-semibold">{meeting.minutesAssigneeName}</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Meeting Minutes — Saved & Edited Directly Inside This Meeting Card */}
+                        {isEditingThisMinutes ? (
+                          <form
+                            onSubmit={(e) => void handleSaveMinutes(e, meeting)}
+                            className="rounded-xl border border-teal-200/90 dark:border-teal-800/70 bg-teal-50/35 dark:bg-teal-950/20 p-4 sm:p-5 space-y-4"
+                          >
+                            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-teal-200/60 dark:border-teal-800/50">
+                              <div className="flex items-center gap-2">
+                                <FileText
+                                  className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <h5 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                                  {hasMinutes ? 'Edit Meeting Minutes' : 'Record Meeting Minutes'}
+                                </h5>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={savingMinutes}
+                                onClick={cancelEditingMinutes}
+                                className="h-8 w-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                                aria-label="Close minutes editor"
+                              >
+                                <X className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                            </div>
+
+                            <label className="block space-y-1.5">
+                              <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+                                Discussion Notes / Minutes{' '}
+                                <span className="text-rose-600 dark:text-rose-400">*</span>
+                              </span>
+                              <textarea
+                                required
+                                rows={4}
+                                maxLength={10000}
+                                value={minutesText}
+                                onChange={(e) => setMinutesText(e.target.value)}
+                                placeholder="Summarize the discussion points, member feedback, and key context covered during the meeting…"
+                                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
+                              />
+                            </label>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                              <label className="block space-y-1.5">
+                                <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+                                  Key Decisions{' '}
+                                  <span className="font-normal text-slate-400 dark:text-slate-500">
+                                    (optional)
+                                  </span>
+                                </span>
+                                <textarea
+                                  rows={3}
+                                  maxLength={4000}
+                                  value={keyDecisionsText}
+                                  onChange={(e) => setKeyDecisionsText(e.target.value)}
+                                  placeholder="List each resolution or decision approved…"
+                                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
+                                />
+                              </label>
+
+                              <label className="block space-y-1.5">
+                                <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+                                  Action Items &amp; Next Steps{' '}
+                                  <span className="font-normal text-slate-400 dark:text-slate-500">
+                                    (optional)
+                                  </span>
+                                </span>
+                                <textarea
+                                  rows={3}
+                                  maxLength={4000}
+                                  value={actionItemsText}
+                                  onChange={(e) => setActionItemsText(e.target.value)}
+                                  placeholder="Assign follow-up tasks, owners, and deadlines…"
+                                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
+                                />
+                              </label>
+                            </div>
+
+                            <div className="flex flex-wrap items-end justify-between gap-3">
+                              <label className="block space-y-1.5 w-full sm:max-w-[13rem]">
+                                <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+                                  Total Attendees{' '}
+                                  <span className="font-normal text-slate-400 dark:text-slate-500">
+                                    (optional)
+                                  </span>
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={10000}
+                                  step={1}
+                                  inputMode="numeric"
+                                  value={attendeesInput}
+                                  onChange={(e) => setAttendeesInput(e.target.value)}
+                                  placeholder="e.g. 18"
+                                  className="w-full min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 text-sm tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
+                                />
+                              </label>
+                            </div>
+
+                            {meeting.status === 'scheduled' && (
+                              <label className="flex items-start gap-3 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-white/90 dark:bg-slate-950/80 px-4 py-3 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={markCompletedCheck}
+                                  onChange={(e) => setMarkCompletedCheck(e.target.checked)}
+                                  className="w-4 h-4 mt-0.5 rounded border-slate-300 text-emerald-700 focus:ring-emerald-500 shrink-0"
+                                />
+                                <span className="text-[13px] leading-snug">
+                                  <span className="font-semibold text-emerald-900 dark:text-emerald-200 block">
+                                    Mark meeting as completed
+                                  </span>
+                                  <span className="text-slate-600 dark:text-slate-400">
+                                    Moves this meeting card to Meeting History with its saved minutes.
+                                  </span>
+                                </span>
+                              </label>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                              <button
+                                type="button"
+                                disabled={savingMinutes}
+                                onClick={cancelEditingMinutes}
+                                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 text-[13px] font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={savingMinutes}
+                                className="min-h-[40px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-[13px] font-semibold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                              >
+                                {savingMinutes ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                                )}
+                                {meeting.status === 'scheduled' && markCompletedCheck
+                                  ? 'Complete & Save Minutes'
+                                  : 'Save Minutes in Card'}
+                              </button>
+                            </div>
+                          </form>
+                        ) : hasMinutes ? (
+                          <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-4 sm:p-5 space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-slate-800">
+                              <div className="flex items-center gap-2">
+                                <FileText
+                                  className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <h5 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                                  Meeting Minutes
+                                </h5>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleCopyMinutes(meeting)}
+                                  className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+                                >
+                                  <ClipboardCopy className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Copy Minutes
+                                </button>
+                                {canEditMinutes && (
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditingMinutes(meeting)}
+                                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 text-xs font-semibold text-emerald-800 dark:text-emerald-300 transition-colors cursor-pointer"
+                                  >
+                                    <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
+                                    Edit Minutes
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <div className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+                                Discussion Summary
+                              </div>
+                              <p className="text-[13.5px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                                {meeting.minutes}
+                              </p>
+                            </div>
+
+                            {meeting.keyDecisions && (
+                              <div className="rounded-lg bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-900/50 px-3.5 py-3 space-y-1">
+                                <div className="text-xs font-semibold uppercase tracking-[0.06em] text-emerald-800 dark:text-emerald-400 inline-flex items-center gap-1.5">
+                                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Key Decisions
+                                </div>
+                                <p className="text-[13.5px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                                  {meeting.keyDecisions}
+                                </p>
+                              </div>
+                            )}
+
+                            {meeting.actionItems && (
+                              <div className="rounded-lg bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/50 px-3.5 py-3 space-y-1">
+                                <div className="text-xs font-semibold uppercase tracking-[0.06em] text-amber-900 dark:text-amber-400 inline-flex items-center gap-1.5">
+                                  <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Action Items &amp; Next Steps
+                                </div>
+                                <p className="text-[13.5px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                                  {meeting.actionItems}
+                                </p>
+                              </div>
+                            )}
+
+                            {(meeting.minutesRecordedByName || meeting.minutesRecordedAt) && (
+                              <p className="text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-800 tabular-nums">
+                                Minutes saved
+                                {meeting.minutesRecordedByName ? ` by ${meeting.minutesRecordedByName}` : ''}
+                                {meeting.minutesRecordedAt
+                                  ? ` on ${formatDateTime(meeting.minutesRecordedAt)}`
+                                  : ''}
+                                .
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          meeting.status !== 'cancelled' && (
+                            <div className="rounded-xl border border-dashed border-amber-300/80 dark:border-amber-900/70 bg-amber-50/50 dark:bg-amber-950/20 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                              <div className="text-[13px] text-amber-900 dark:text-amber-200">
+                                <span className="font-semibold">Meeting minutes not saved yet.</span>{' '}
+                                <span className="text-amber-800/90 dark:text-amber-300/80">
+                                  {canEditMinutes
+                                    ? 'Write and save notes, decisions, and action items directly inside this card.'
+                                    : 'Official notes will appear inside this card once posted.'}
+                                </span>
+                              </div>
+                              {canEditMinutes && (
+                                <button
+                                  type="button"
+                                  onClick={() => startEditingMinutes(meeting)}
+                                  className="shrink-0 inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                                >
+                                  <PenLine className="w-4 h-4" aria-hidden="true" />
+                                  Record Minutes
+                                </button>
+                              )}
+                            </div>
+                          )
+                        )}
+
+                        {/* RSVP Section (Scheduled Meetings Only) */}
+                        {meeting.status === 'scheduled' && (
+                          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">
+                                Your Response
+                              </span>
+                              {myRsvp && (
+                                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Response recorded
+                                </span>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              {RSVP_OPTIONS.map((opt) => {
+                                const active = myRsvp?.decision === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    disabled={rsvpBusyId === meeting.id}
+                                    onClick={() => void submitRsvp(meeting.id, opt.id)}
+                                    className={`text-left rounded-xl border px-3.5 py-3 transition-all cursor-pointer disabled:opacity-60 ${
+                                      active
+                                        ? opt.tone + ' ring-2 ring-emerald-500/25'
+                                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-emerald-300 dark:hover:border-emerald-700'
+                                    }`}
+                                  >
+                                    <div className="text-[13.5px] font-semibold text-slate-900 dark:text-slate-50 inline-flex items-center gap-1.5 leading-snug">
+                                      {active && (
+                                        <Check
+                                          className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      {opt.label}
+                                    </div>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                                      {opt.description}
+                                    </p>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <textarea
+                              value={rsvpNote[meeting.id] || myRsvp?.note || ''}
+                              onChange={(e) =>
+                                setRsvpNote((prev) => ({ ...prev, [meeting.id]: e.target.value }))
+                              }
+                              rows={2}
+                              placeholder="Optional note (required when requesting a reschedule or selecting Other)…"
+                              className="w-full text-[13.5px] leading-relaxed rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900 px-3.5 py-2.5 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
+                            />
+                          </div>
+                        )}
+
+                        {/* Scheduler / Admin / Assigned Minutes Taker Actions */}
+                        {(canAssignTaker || (meeting.status === 'scheduled' && canEditMinutes)) &&
+                          meeting.status !== 'cancelled' && (
+                            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                              {canAssignTaker ? (
+                                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 inline-flex items-center gap-1.5 shrink-0">
+                                    <UserCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                                    Minutes taker
+                                  </span>
+                                  <select
+                                    aria-label="Assign member to record meeting minutes"
+                                    disabled={assignBusyId === meeting.id}
+                                    value={meeting.minutesAssigneeId || ''}
+                                    onChange={(e) => void handleAssignMinutesTaker(meeting, e.target.value)}
+                                    className="min-h-[36px] max-w-[14rem] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900 px-2.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60"
+                                  >
+                                    <option value="">Host / Admin only</option>
+                                    {directory.map((m) => (
+                                      <option key={m.id} value={m.id}>
+                                        {m.name} ({m.memberCode})
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              ) : (
+                                <div />
+                              )}
+
+                              {meeting.status === 'scheduled' && canEditMinutes && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {canAssignTaker && (
+                                    <button
+                                      type="button"
+                                      disabled={statusBusyId === meeting.id}
+                                      onClick={() => void handleUpdateStatus(meeting, 'cancelled')}
+                                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 dark:hover:bg-rose-950/30 dark:hover:text-rose-300 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-60"
+                                    >
+                                      <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                                      Cancel Meeting
+                                    </button>
+                                  )}
+                                  {!isEditingThisMinutes && (
+                                    <button
+                                      type="button"
+                                      disabled={statusBusyId === meeting.id}
+                                      onClick={() => startEditingMinutes(meeting)}
+                                      className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                                    >
+                                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                                      Complete &amp; Record Minutes
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </article>
             );
           })}
@@ -1444,188 +1757,6 @@ export function CommunityMeetingsPanel({
           document.body
         )}
 
-      {/* Meeting Minutes modal (portaled to body) */}
-      {portalMounted &&
-        createPortal(
-          <AnimatePresence>
-            {minutesMeeting && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="meeting-minutes-title"
-                className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/55 backdrop-blur-[2px]"
-                onClick={() => !savingMinutes && setMinutesMeeting(null)}
-              >
-                <motion.div
-                  initial={{ y: 24, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: 16, opacity: 0 }}
-                  transition={{ duration: 0.22 }}
-                  onClick={(e) => e.stopPropagation()}
-                  className="w-full sm:max-w-[38rem] max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl overflow-hidden"
-                >
-                  {/* Pinned Header */}
-                  <div className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800/70 flex items-center justify-center shrink-0">
-                        <FileText
-                          className="w-5 h-5 text-teal-700 dark:text-teal-400"
-                          aria-hidden="true"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <h3
-                          id="meeting-minutes-title"
-                          className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-snug"
-                        >
-                          {minutesMeeting.minutes ? 'Edit Meeting Minutes' : 'Record Meeting Minutes'}
-                        </h3>
-                        <p className="text-[13px] text-slate-500 dark:text-slate-400 truncate mt-0.5 tabular-nums">
-                          {minutesMeeting.title} · {formatDateTime(minutesMeeting.scheduledFor)}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => !savingMinutes && setMinutesMeeting(null)}
-                      className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-50 dark:hover:text-slate-200 dark:hover:bg-slate-900 transition-colors cursor-pointer"
-                      aria-label="Close minutes editor"
-                    >
-                      <X className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  {/* Form Body */}
-                  <form
-                    id="meeting-minutes-form"
-                    onSubmit={(e) => void handleSaveMinutes(e)}
-                    className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-4"
-                  >
-                    <label className="block space-y-1.5">
-                      <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-                        Discussion Notes / Minutes{' '}
-                        <span className="text-rose-600 dark:text-rose-400">*</span>
-                      </span>
-                      <textarea
-                        required
-                        rows={5}
-                        maxLength={10000}
-                        value={minutesText}
-                        onChange={(e) => setMinutesText(e.target.value)}
-                        placeholder="Summarize the discussion points, member feedback, and key context covered during the meeting…"
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/75 dark:bg-slate-900 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
-                      />
-                    </label>
-
-                    <label className="block space-y-1.5">
-                      <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-                        Key Decisions{' '}
-                        <span className="font-normal text-slate-400 dark:text-slate-500">
-                          (optional)
-                        </span>
-                      </span>
-                      <textarea
-                        rows={3}
-                        maxLength={4000}
-                        value={keyDecisionsText}
-                        onChange={(e) => setKeyDecisionsText(e.target.value)}
-                        placeholder="List each resolution or decision approved in this session…"
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/75 dark:bg-slate-900 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
-                      />
-                    </label>
-
-                    <label className="block space-y-1.5">
-                      <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-                        Action Items &amp; Next Steps{' '}
-                        <span className="font-normal text-slate-400 dark:text-slate-500">
-                          (optional)
-                        </span>
-                      </span>
-                      <textarea
-                        rows={3}
-                        maxLength={4000}
-                        value={actionItemsText}
-                        onChange={(e) => setActionItemsText(e.target.value)}
-                        placeholder="Assign follow-up tasks, owners, and target deadlines…"
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/75 dark:bg-slate-900 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
-                      />
-                    </label>
-
-                    <label className="block space-y-1.5 max-w-[14rem]">
-                      <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-                        Total Attendees{' '}
-                        <span className="font-normal text-slate-400 dark:text-slate-500">
-                          (optional)
-                        </span>
-                      </span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={10000}
-                        step={1}
-                        inputMode="numeric"
-                        value={attendeesInput}
-                        onChange={(e) => setAttendeesInput(e.target.value)}
-                        placeholder="e.g. 18"
-                        className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/75 dark:bg-slate-900 px-3.5 text-sm tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
-                      />
-                    </label>
-
-                    {minutesMeeting.status === 'scheduled' && (
-                      <label className="flex items-start gap-3 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 px-4 py-3 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={markCompletedCheck}
-                          onChange={(e) => setMarkCompletedCheck(e.target.checked)}
-                          className="w-4 h-4 mt-0.5 rounded border-slate-300 text-emerald-700 focus:ring-emerald-500 shrink-0"
-                        />
-                        <span className="text-[13px] leading-snug">
-                          <span className="font-semibold text-emerald-900 dark:text-emerald-200 block">
-                            Mark meeting as completed
-                          </span>
-                          <span className="text-slate-600 dark:text-slate-400">
-                            Archives this session in Meeting History with its official minutes.
-                          </span>
-                        </span>
-                      </label>
-                    )}
-                  </form>
-
-                  {/* Pinned Footer */}
-                  <div className="shrink-0 flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50">
-                    <button
-                      type="button"
-                      disabled={savingMinutes}
-                      onClick={() => setMinutesMeeting(null)}
-                      className="min-h-[42px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 text-[13.5px] font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      form="meeting-minutes-form"
-                      disabled={savingMinutes}
-                      className="min-h-[42px] px-5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-[13.5px] font-semibold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
-                    >
-                      {savingMinutes ? (
-                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      )}
-                      {minutesMeeting.status === 'scheduled' && markCompletedCheck
-                        ? 'Complete & Save Minutes'
-                        : 'Save Minutes'}
-                    </button>
-                  </div>
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>,
-          document.body
-        )}
     </div>
   );
 }
