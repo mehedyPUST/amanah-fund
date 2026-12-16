@@ -867,11 +867,7 @@ export function DashboardShell() {
     if (!authChecking && !user) {
       setMobileBrowseMode(false);
       const target = isMobileViewport() ? '/' : '/login';
-      if (typeof window !== 'undefined') {
-        window.location.replace(target);
-      } else {
-        router.replace(target);
-      }
+      router.replace(target);
     } else if (!authChecking && user) {
       setMobileBrowseMode(false);
     }

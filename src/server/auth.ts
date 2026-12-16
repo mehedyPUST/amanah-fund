@@ -33,10 +33,26 @@ export function getJwtSecret(): string {
   if (!warnedJwtSecret && process.env.NODE_ENV === 'production') {
     warnedJwtSecret = true;
     console.warn(
-      '[SECURITY] JWT_SECRET is missing or shorter than 16 characters in production! Using ephemeral per-process runtime secret.'
+      '[SECURITY] JWT_SECRET is missing or shorter than 16 characters in production! Using derived fallback secret.'
     );
   }
   if (secret) return secret;
+  const derivedSeed = [
+    process.env.ENCRYPTION_KEY?.trim(),
+    process.env.MONGODB_URI?.trim(),
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim(),
+    process.env.FIREBASE_PRIVATE_KEY?.trim(),
+    process.env.IMAGEKIT_PRIVATE_KEY?.trim(),
+    process.env.SMTP_PASS?.trim(),
+  ]
+    .filter(Boolean)
+    .join('|');
+  if (derivedSeed) {
+    return crypto
+      .createHmac('sha256', 'amanah-coop-jwt-fallback-v1')
+      .update(derivedSeed)
+      .digest('hex');
+  }
   if (!globalThis.__amanahEphemeralJwtSecret) {
     globalThis.__amanahEphemeralJwtSecret = crypto.randomBytes(32).toString('hex');
   }

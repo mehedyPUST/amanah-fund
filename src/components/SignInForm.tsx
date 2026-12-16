@@ -193,10 +193,12 @@ export function SignInForm() {
     }
 
     const shouldGoHome = Boolean(modal.redirectHomeOnClose);
-    setNoticeModal(null);
     if (shouldGoHome) {
       redirectingRef.current = true;
       setMobileBrowseMode(false);
+    }
+    setNoticeModal(null);
+    if (shouldGoHome) {
       router.replace(isMobileViewport() ? '/dashboard' : '/');
     }
   }

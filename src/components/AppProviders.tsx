@@ -159,6 +159,13 @@ export function AppProviders({
   const lastAuthCheckRef = useRef<number>(initialUser ? Date.now() : 0);
   const sessionVersionRef = useRef(0);
   const loggedOutClientSideRef = useRef(false);
+  const tabSenderIdRef = useRef<string | null>(null);
+  if (!tabSenderIdRef.current) {
+    tabSenderIdRef.current =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  }
   const [pushToast, setPushToast] = useState<(IncomingForegroundPush & { id: number }) | null>(null);
   const lastPushDedupRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
   const pushToastTimerRef = useRef<number | null>(null);
@@ -227,7 +234,7 @@ export function AppProviders({
     if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
     try {
       const channel = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
-      channel.postMessage({ type, at: Date.now() });
+      channel.postMessage({ type, at: Date.now(), senderId: tabSenderIdRef.current });
       channel.close();
     } catch {
       // BroadcastChannel may be unavailable in restricted contexts
@@ -544,7 +551,6 @@ export function AppProviders({
       const res = await api.switchRole(nextRole);
       resetRealtimeClient();
       setUser(res.user);
-      broadcastAuthEvent('login');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
@@ -554,7 +560,7 @@ export function AppProviders({
       ]);
       return res.user;
     },
-    [setUser, broadcastAuthEvent, queryClient]
+    [setUser, queryClient]
   );
 
   const clearLocalSessionState = useCallback(() => {
@@ -716,7 +722,10 @@ export function AppProviders({
     if (typeof BroadcastChannel !== 'undefined') {
       try {
         authChannel = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
-        authChannel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+        authChannel.onmessage = (event: MessageEvent<{ type?: string; senderId?: string }>) => {
+          if (event.data?.senderId && event.data.senderId === tabSenderIdRef.current) {
+            return;
+          }
           const msgType = event.data?.type;
           if (msgType === 'logout') {
             handleRemoteSignOut();
