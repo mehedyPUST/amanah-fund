@@ -68,10 +68,13 @@ import {
   CommunityPostLinksList,
   FormattedCommunityText,
 } from './CommunityTextWithLinks.tsx';
+import { CommunityMeetingsPanel } from './CommunityMeetingsPanel.tsx';
 import { useToast } from './ToastProvider.tsx';
 
 interface CommunityViewProps {
   user: PublicUser;
+  isShuraMember?: boolean;
+  isAccountsMember?: boolean;
   onRefreshWorkspace?: () => Promise<unknown>;
   onViewMemberProfile?: (memberId: string) => void;
 }
@@ -197,6 +200,8 @@ function AvatarBadge({
 
 export function CommunityView({
   user,
+  isShuraMember = false,
+  isAccountsMember = false,
   onRefreshWorkspace,
   onViewMemberProfile,
 }: CommunityViewProps) {
@@ -1498,7 +1503,19 @@ export function CommunityView({
         </div>
       </div>
 
-      {/* Facebook-style 2-Column Timeline Body */}
+      
+      {/* Cooperative meetings — schedule + RSVP */}
+      <div className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+        <CommunityMeetingsPanel
+          user={user}
+          isShuraMember={isShuraMember}
+          isAccountsMember={isAccountsMember}
+          directory={directory}
+          onViewMemberProfile={onViewMemberProfile}
+        />
+      </div>
+
+{/* Facebook-style 2-Column Timeline Body */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Sticky Sidebar: Intro & Verified Members Grid */}
         <aside className="lg:col-span-4 2xl:col-span-3 min-w-0 lg:sticky lg:top-3 space-y-4 order-2 lg:order-1">

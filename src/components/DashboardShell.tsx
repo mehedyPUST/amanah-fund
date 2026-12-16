@@ -3294,6 +3294,8 @@ export function DashboardShell() {
                 <section id="community" className="space-y-4 pb-8">
                   <CommunityView
                     user={user}
+                    isShuraMember={isShuraMember}
+                    isAccountsMember={isAccountsMember}
                     onRefreshWorkspace={handleRefreshWithAutoSync}
                     onViewMemberProfile={handleViewMemberProfile}
                   />

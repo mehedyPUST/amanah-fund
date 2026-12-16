@@ -1047,17 +1047,44 @@ export interface DecisionPoll {
   adminVoteLedger?: DecisionPollVote[];
 }
 
+export type MeetingAudience =
+  | 'all_members'
+  | 'shura_committee'
+  | 'accounts_committee'
+  | 'selected_members';
+
+export type MeetingRsvpDecision =
+  | 'will_join'
+  | 'busy_respect'
+  | 'request_reschedule'
+  | 'other';
+
+export interface MeetingRsvp {
+  memberId: string;
+  memberName: string;
+  memberCode: string;
+  decision: MeetingRsvpDecision;
+  note?: string;
+  respondedAt: string;
+}
+
 export interface CoopMeeting {
   id: string;
   title: string;
   agenda: string;
   scheduledFor: string;
+  /** @deprecated Prefer platform + platformLink; kept for older records */
   locationOrLink: string;
-  audience?: 'all_members' | 'shura_committee' | 'accounts_committee';
+  platform?: string;
+  platformLink?: string;
+  audience?: MeetingAudience;
+  /** When audience is selected_members (or mixed targeting), only these members receive the notice */
+  audienceMemberIds?: string[];
   status: 'scheduled' | 'completed' | 'cancelled';
   createdById: string;
   createdByName: string;
   createdAt: string;
+  rsvps?: MeetingRsvp[];
 }
 
 export interface ProfileChangePayload {

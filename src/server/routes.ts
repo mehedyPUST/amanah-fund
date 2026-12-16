@@ -17140,11 +17140,17 @@ apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) =
     const access = getEffectiveMemberCommitteeAccess(state, viewer);
     const meetings = [...(state.meetings || [])]
       .filter((m) => {
+        if (viewer.role === 'admin' || m.createdById === viewer.id) return true;
+        const selected = Array.isArray(m.audienceMemberIds) ? m.audienceMemberIds : [];
+        if (m.audience === 'selected_members' || selected.length > 0) {
+          // Explicit invite list takes priority when present
+          if (selected.length > 0) return selected.includes(viewer.id);
+        }
         if (m.audience === 'shura_committee') {
-          return viewer.role === 'admin' || access.isShuraMember;
+          return access.isShuraMember;
         }
         if (m.audience === 'accounts_committee') {
-          return viewer.role === 'admin' || access.isAccountsMember;
+          return access.isAccountsMember;
         }
         return true;
       })
@@ -17163,19 +17169,45 @@ apiRouter.post(
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
-      const title = String(req.body?.title || '').trim();
-      const agenda = String(req.body?.agenda || '').trim();
+      const title = String(req.body?.title || '').trim().slice(0, 160);
+      const agenda = String(req.body?.agenda || '').trim().slice(0, 4000);
       const scheduledFor = String(req.body?.scheduledFor || '').trim();
-      const locationOrLink = stripCrlf(req.body?.locationOrLink, 320);
+      const platform = stripCrlf(req.body?.platform, 80);
+      const platformLink = stripCrlf(req.body?.platformLink || req.body?.locationOrLink, 480);
+      const locationOrLink = platformLink || stripCrlf(req.body?.locationOrLink, 480);
       const rawAudience = String(req.body?.audience || 'all_members').trim();
       const audience: NonNullable<CoopMeeting['audience']> =
-        rawAudience === 'shura_committee' || rawAudience === 'accounts_committee'
-          ? rawAudience
+        rawAudience === 'shura_committee' ||
+        rawAudience === 'accounts_committee' ||
+        rawAudience === 'selected_members'
+          ? (rawAudience as NonNullable<CoopMeeting['audience']>)
           : 'all_members';
+
+      const rawMemberIds = Array.isArray(req.body?.audienceMemberIds)
+        ? req.body.audienceMemberIds
+        : [];
+      const audienceMemberIds = Array.from(
+        new Set(
+          rawMemberIds
+            .map((id: unknown) => (typeof id === 'string' ? id.trim() : ''))
+            .filter(Boolean)
+        )
+      ).slice(0, 200);
 
       if (!title || !scheduledFor || !locationOrLink) {
         res.status(400).json({
-          error: 'Meeting title, scheduled date/time, and location or meeting link are required.',
+          error:
+            'Meeting title, date/time, and platform link (or location) are required.',
+        });
+        return;
+      }
+      if (Number.isNaN(Date.parse(scheduledFor))) {
+        res.status(400).json({ error: 'Meeting date/time is invalid.' });
+        return;
+      }
+      if (audience === 'selected_members' && audienceMemberIds.length === 0) {
+        res.status(400).json({
+          error: 'Select at least one member who should receive this meeting notice.',
         });
         return;
       }
@@ -17186,11 +17218,15 @@ apiRouter.post(
         agenda: agenda || 'Regular cooperative treasury & member review session.',
         scheduledFor,
         locationOrLink,
+        ...(platform ? { platform } : {}),
+        ...(platformLink ? { platformLink } : {}),
         audience,
+        ...(audienceMemberIds.length > 0 ? { audienceMemberIds } : {}),
         status: 'scheduled',
         createdById: viewer.id,
         createdByName: viewer.name,
         createdAt: new Date().toISOString(),
+        rsvps: [],
       };
 
       await updateVaultState((draft) => {
@@ -17203,33 +17239,40 @@ apiRouter.post(
             ? 'Shura Committee'
             : audience === 'accounts_committee'
               ? 'Accounts Committee'
-              : 'Cooperative';
+              : audience === 'selected_members'
+                ? 'Selected Members'
+                : 'Cooperative';
 
-        const recipients = draft.users.filter((u) => {
-          if (u.status !== 'active') return false;
-          if (audience === 'shura_committee') {
-            return (
+        const activeUsers = draft.users.filter((u) => u.status === 'active');
+        let recipients = activeUsers;
+        if (audienceMemberIds.length > 0) {
+          const allow = new Set(audienceMemberIds);
+          allow.add(viewer.id);
+          recipients = activeUsers.filter((u) => allow.has(u.id));
+        } else if (audience === 'shura_committee') {
+          recipients = activeUsers.filter(
+            (u) =>
               u.id === viewer.id ||
               access.shuraMembers.some((seat) => seat.memberId === u.id)
-            );
-          }
-          if (audience === 'accounts_committee') {
-            return (
+          );
+        } else if (audience === 'accounts_committee') {
+          recipients = activeUsers.filter(
+            (u) =>
               u.id === viewer.id ||
               access.accountsMembers.some((seat) => seat.memberId === u.id)
-            );
-          }
-          return true;
-        });
+          );
+        }
 
+        const whenLabel = scheduledFor;
+        const whereLabel = [platform, platformLink || locationOrLink].filter(Boolean).join(' · ');
         recipients.forEach((member) => {
           queueEmailNotification(draft, {
             type: 'meeting_scheduled',
             recipientEmail: member.email,
             recipientName: member.name,
             recipientUserId: member.id,
-            subject: `${audienceLabel} Meeting Notice: ${title}`,
-            body: `Assalamu Alaikum ${member.name}, ${viewer.name} scheduled a ${audienceLabel.toLowerCase()} meeting "${title}" for ${scheduledFor} (${locationOrLink}). Agenda: ${meeting.agenda}`,
+            subject: `Meeting scheduled: ${title}`,
+            body: `Assalamu Alaikum ${member.name},\n\n${viewer.name} scheduled a meeting for invited members.\n\nTitle: ${title}\nWhen: ${whenLabel}\nPlatform: ${whereLabel}\nAgenda: ${meeting.agenda}\n\nPlease open Community → Meetings to RSVP (InshaAllah join, busy, reschedule request, or other).`,
             relatedId: meeting.id,
           });
         });
@@ -17240,7 +17283,16 @@ apiRouter.post(
           resourceType: 'notification',
           resourceId: meeting.id,
           summary: `${viewer.name} scheduled ${audienceLabel.toLowerCase()} meeting "${title}" for ${scheduledFor}`,
-          payload: { meetingId: meeting.id, title, scheduledFor, locationOrLink, audience },
+          payload: {
+            meetingId: meeting.id,
+            title,
+            scheduledFor,
+            platform,
+            platformLink: platformLink || locationOrLink,
+            audience,
+            audienceMemberIds,
+            recipientCount: recipients.length,
+          },
         });
         return draft;
       });
@@ -17254,6 +17306,121 @@ apiRouter.post(
     }
   }
 );
+
+
+apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const viewer = req.authUser!;
+    if (viewer.status !== 'active') {
+      res.status(403).json({ error: 'Only active members can respond to meeting invitations.' });
+      return;
+    }
+
+    const rawDecision = String(req.body?.decision || '').trim();
+    const decision =
+      rawDecision === 'will_join' ||
+      rawDecision === 'busy_respect' ||
+      rawDecision === 'request_reschedule' ||
+      rawDecision === 'other'
+        ? (rawDecision as import('../types/coop.ts').MeetingRsvpDecision)
+        : null;
+    const note = String(req.body?.note || '').trim().slice(0, 500);
+
+    if (!decision) {
+      res.status(400).json({
+        error:
+          'RSVP decision must be will_join, busy_respect, request_reschedule, or other.',
+      });
+      return;
+    }
+    if (decision === 'other' && !note) {
+      res.status(400).json({ error: 'Please add a short note for "Other" responses.' });
+      return;
+    }
+    if (decision === 'request_reschedule' && !note) {
+      res.status(400).json({
+        error: 'Please share why a reschedule is important to you.',
+      });
+      return;
+    }
+
+    let updated: import('../types/coop.ts').CoopMeeting | null = null;
+
+    await updateVaultState((draft) => {
+      draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
+      const meeting = draft.meetings.find((m) => m.id === id);
+      if (!meeting) return draft;
+      if (meeting.status !== 'scheduled') {
+        throw new Error('MEETING_NOT_OPEN');
+      }
+
+      const selected = Array.isArray(meeting.audienceMemberIds)
+        ? meeting.audienceMemberIds
+        : [];
+      const access = getEffectiveMemberCommitteeAccess(draft, viewer);
+      const canSee =
+        viewer.role === 'admin' ||
+        meeting.createdById === viewer.id ||
+        (selected.length > 0
+          ? selected.includes(viewer.id)
+          : meeting.audience === 'shura_committee'
+            ? access.isShuraMember
+            : meeting.audience === 'accounts_committee'
+              ? access.isAccountsMember
+              : meeting.audience === 'selected_members'
+                ? false
+                : true);
+      if (!canSee) {
+        throw new Error('MEETING_FORBIDDEN');
+      }
+
+      const entry = {
+        memberId: viewer.id,
+        memberName: viewer.name,
+        memberCode: viewer.memberCode || '',
+        decision,
+        ...(note ? { note } : {}),
+        respondedAt: new Date().toISOString(),
+      };
+      const existing = Array.isArray(meeting.rsvps) ? meeting.rsvps : [];
+      const idxExisting = existing.findIndex((r) => r.memberId === viewer.id);
+      if (idxExisting >= 0) existing[idxExisting] = entry;
+      else existing.push(entry);
+      meeting.rsvps = existing;
+      updated = meeting;
+
+      appendAuditLog(draft, {
+        actor: viewer,
+        action: 'MEETING_RSVP',
+        resourceType: 'notification',
+        resourceId: meeting.id,
+        summary: `${viewer.name} RSVP'd "${decision}" for meeting "${meeting.title}"`,
+        payload: { meetingId: meeting.id, decision, note: note || undefined },
+      });
+      return draft;
+    });
+
+    if (!updated) {
+      res.status(404).json({ error: 'Meeting not found.' });
+      return;
+    }
+
+    broadcastRealtimeEvent('meeting:updated', { meetingId: id });
+    res.json({ meeting: updated });
+  } catch (err) {
+    if (err instanceof Error && err.message === 'MEETING_NOT_OPEN') {
+      res.status(409).json({ error: 'This meeting is no longer open for RSVPs.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'MEETING_FORBIDDEN') {
+      res.status(403).json({ error: 'You are not on the invitation list for this meeting.' });
+      return;
+    }
+    console.error('Meeting RSVP error:', err);
+    res.status(500).json({ error: 'Failed to record meeting RSVP.' });
+  }
+});
 
 apiRouter.patch(
   '/meetings/:id/status',

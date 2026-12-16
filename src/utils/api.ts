@@ -1814,10 +1814,21 @@ export const api = {
     title: string;
     agenda?: string;
     scheduledFor: string;
-    locationOrLink: string;
+    locationOrLink?: string;
+    platform?: string;
+    platformLink?: string;
     audience?: CoopMeeting['audience'];
+    audienceMemberIds?: string[];
   }) =>
     apiRequest<{ meeting: CoopMeeting }>('/api/meetings', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  rsvpMeeting: (
+    id: string,
+    payload: { decision: import('../types/coop.ts').MeetingRsvpDecision; note?: string }
+  ) =>
+    apiRequest<{ meeting: CoopMeeting }>(`/api/meetings/${id}/rsvp`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
