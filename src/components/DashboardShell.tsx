@@ -3268,6 +3268,7 @@ export function DashboardShell() {
                     user={user}
                     config={overview?.config || null}
                     onViewMemberProfile={handleViewMemberProfile}
+                    onNavigate={(sec) => navigateToPage(sec, false)}
                   />
                 </section>
               )}
