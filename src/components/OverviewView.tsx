@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   HandCoins,
+  RefreshCw,
   ShieldCheck,
   UserCheck,
   Users,
@@ -39,6 +40,9 @@ interface OverviewViewProps {
   loans: LoanRequest[];
   user: PublicUser;
   loading: boolean;
+  overviewError?: boolean;
+  overviewErrorMessage?: string;
+  onRetryOverview?: () => void;
   onNavigate: (section: DashboardSectionId) => void;
   onOpenManagerDeskTab?: (tab: CommitteeDeskTab) => void;
   onOpenMonthlyRateSettings?: () => void;
@@ -52,6 +56,9 @@ export function OverviewView({
   loans,
   user,
   loading,
+  overviewError = false,
+  overviewErrorMessage,
+  onRetryOverview,
   onNavigate,
   onOpenManagerDeskTab,
   onOpenMonthlyRateSettings,
@@ -74,7 +81,7 @@ export function OverviewView({
     });
   }, [isAdminUser, user.status, user.id, contributions, loans, overviewProjectStartDate]);
 
-  if (loading || !overview) {
+  if (loading && !overviewError) {
     return (
       <div className="space-y-3">
         <div className="bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 rounded-xl sm:rounded-2xl p-3 sm:p-4 space-y-3">
@@ -118,6 +125,50 @@ export function OverviewView({
             <Skeleton width={210} height={18} />
             <Skeleton height={150} borderRadius={10} />
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!overview) {
+    return (
+      <div
+        role="alert"
+        className="rounded-2xl border border-amber-200/90 dark:border-amber-900/60 bg-white/95 dark:bg-[#001E2B]/95 p-6 text-center space-y-3 shadow-xs"
+      >
+        <div className="w-11 h-11 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+          <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+        </div>
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            {tOv('loadErrorTitle')}
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+            {overviewErrorMessage || tOv('loadErrorDesc')}
+          </p>
+        </div>
+        <div className="flex items-center justify-center gap-2.5 pt-1">
+          {onRetryOverview && (
+            <button
+              type="button"
+              onClick={onRetryOverview}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
+              <span>{tCommon('retry')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.location.reload();
+              }
+            }}
+            className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-sm font-medium cursor-pointer"
+          >
+            {tCommon('refreshPage')}
+          </button>
         </div>
       </div>
     );

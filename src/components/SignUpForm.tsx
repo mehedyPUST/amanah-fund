@@ -74,7 +74,11 @@ import {
   validateOptionalSecondaryEmail,
 } from '../utils/emailValidation.ts';
 import { MAX_IDENTITY_DOC_BYTES } from '../utils/imageOptimize.ts';
-import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
+import {
+  isMobileViewport,
+  navigateWithHardFallback,
+  setMobileBrowseMode,
+} from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { evaluatePasswordStrength } from '../utils/passwordStrength.ts';
 import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
@@ -383,10 +387,15 @@ export function SignUpForm() {
     onApply: (optimizedFile: File) => Promise<void>;
   } | null>(null);
   const redirectingRef = useRef(false);
+  const redirectCleanupRef = useRef<(() => void) | null>(null);
   const topCardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setPortalMounted(true);
+    return () => {
+      redirectCleanupRef.current?.();
+      redirectCleanupRef.current = null;
+    };
   }, []);
 
   useBodyScrollLock(activationModalOpen);
@@ -396,7 +405,8 @@ export function SignUpForm() {
     setActivationModalOpen(false);
     if (activationConfirmed) {
       redirectingRef.current = true;
-      router.replace('/dashboard');
+      redirectCleanupRef.current?.();
+      redirectCleanupRef.current = navigateWithHardFallback(router, '/dashboard');
     }
   }, [activating, activationConfirmed, router]);
 
@@ -631,7 +641,7 @@ export function SignUpForm() {
     ) {
       redirectingRef.current = true;
       setMobileBrowseMode(false);
-      router.replace(isMobileViewport() ? '/dashboard' : '/');
+      return navigateWithHardFallback(router, isMobileViewport() ? '/dashboard' : '/');
     }
   }, [authChecking, user, router, successModalOpen, activationModalOpen]);
 
@@ -5515,7 +5525,8 @@ export function SignUpForm() {
           if (bootstrapActivated) {
             redirectingRef.current = true;
             setSuccessModalOpen(false);
-            router.replace('/dashboard');
+            redirectCleanupRef.current?.();
+            redirectCleanupRef.current = navigateWithHardFallback(router, '/dashboard');
           } else if (preApprovedSubmitted) {
             redirectingRef.current = true;
             setSuccessModalOpen(false);
@@ -5656,7 +5667,11 @@ export function SignUpForm() {
                           onClick={() => {
                             redirectingRef.current = true;
                             setActivationModalOpen(false);
-                            router.replace('/dashboard');
+                            redirectCleanupRef.current?.();
+                            redirectCleanupRef.current = navigateWithHardFallback(
+                              router,
+                              '/dashboard'
+                            );
                           }}
                           className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-emerald-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-all"
                         >

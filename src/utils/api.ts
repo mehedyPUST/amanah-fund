@@ -206,6 +206,40 @@ export function clearClientSessionToken(): void {
   setClientSessionToken(null);
 }
 
+const API_REQUEST_TIMEOUT_MS = 20_000;
+const SESSION_CONFIRM_TIMEOUT_MS = 10_000;
+
+function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): { promise: Promise<Response>; cancel: () => void } {
+  const controller = new AbortController();
+  const externalSignal = init.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+
+  const promise = fetch(url, {
+    ...init,
+    signal: controller.signal,
+  }).finally(() => {
+    globalThis.clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  });
+
+  return {
+    promise,
+    cancel: () => controller.abort(),
+  };
+}
+
 async function confirmSessionInvalidOnServer(tokenUsedForRequest: string | null): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   if (pendingSessionCheck) return pendingSessionCheck;
@@ -216,14 +250,19 @@ async function confirmSessionInvalidOnServer(tokenUsedForRequest: string | null)
       if (activeToken !== tokenUsedForRequest) {
         return false;
       }
-      const res = await fetch('/api/auth/me', {
-        credentials: 'include',
-        cache: 'no-store',
-        headers: {
-          'x-amanah-locale': getClientLocaleHeader(),
-          ...(activeToken ? { 'X-Amanah-Session': activeToken } : {}),
+      const { promise } = fetchWithTimeout(
+        '/api/auth/me',
+        {
+          credentials: 'include',
+          cache: 'no-store',
+          headers: {
+            'x-amanah-locale': getClientLocaleHeader(),
+            ...(activeToken ? { 'X-Amanah-Session': activeToken } : {}),
+          },
         },
-      });
+        SESSION_CONFIRM_TIMEOUT_MS
+      );
+      const res = await promise;
       // Only confirm unauthorized when /api/auth/me explicitly returns 401
       // and no fresh login swapped the token while verifying.
       return res.status === 401 && getClientSessionToken() === tokenUsedForRequest;
@@ -241,17 +280,36 @@ async function confirmSessionInvalidOnServer(tokenUsedForRequest: string | null)
 async function apiRequest<T>(path: string, init?: RequestInit, hasRetriedTotp = false): Promise<T> {
   const sessionToken = getClientSessionToken();
   const tokenUsedForRequest = sessionToken;
-  const res = await fetch(path, {
-    credentials: 'include',
-    cache: 'no-store',
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      'x-amanah-locale': getClientLocaleHeader(),
-      ...(sessionToken ? { 'X-Amanah-Session': sessionToken } : {}),
-      ...(init?.headers || {}),
-    },
-  });
+  let res: Response;
+  try {
+    const { promise } = fetchWithTimeout(
+      path,
+      {
+        credentials: 'include',
+        cache: 'no-store',
+        ...init,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-amanah-locale': getClientLocaleHeader(),
+          ...(sessionToken ? { 'X-Amanah-Session': sessionToken } : {}),
+          ...(init?.headers || {}),
+        },
+      },
+      API_REQUEST_TIMEOUT_MS
+    );
+    res = await promise;
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError' && !init?.signal?.aborted) {
+      const timeoutErr = new Error('Request timed out. Please check your connection and try again.') as Error & {
+        code?: string;
+        status?: number;
+      };
+      timeoutErr.code = 'REQUEST_TIMEOUT';
+      timeoutErr.status = 408;
+      throw timeoutErr;
+    }
+    throw err;
+  }
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;

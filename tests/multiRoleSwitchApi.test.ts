@@ -333,12 +333,20 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
         isAccountsMember: boolean;
         isBankHolderMember: boolean;
         isSmsReceiver: boolean;
+        availableSessionRoles?: string[];
       };
     };
     expect(accountsOverview.personal.isAccountsMember).toBe(true);
     expect(accountsOverview.personal.isShuraMember).toBe(false);
     expect(accountsOverview.personal.isBankHolderMember).toBe(false);
     expect(accountsOverview.personal.isSmsReceiver).toBe(false);
+    expect(accountsOverview.personal.availableSessionRoles).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+      'bank_holder',
+      'member',
+    ]);
 
     // Blocked on Shura review, Shura priority change, and SMS-receiver-only central contribution verification
     const blockedShuraRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/shura-review`, {
@@ -513,8 +521,52 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(switchMemberRes.status).toBe(200);
     const memberBody = (await switchMemberRes.json()) as { sessionToken: string; user: PublicUser };
     expect(memberBody.user.activeSessionRole).toBe('member');
-    expect(memberBody.user.availableSessionRoles).toContain('admin');
-    expect(memberBody.user.availableSessionRoles).toContain('shura_member');
+    expect(memberBody.user.availableSessionRoles).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+      'bank_holder',
+      'member',
+    ]);
+
+    const memberMeRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { 'x-amanah-session': memberBody.sessionToken },
+    });
+    expect(memberMeRes.status).toBe(200);
+    const memberMeBody = (await memberMeRes.json()) as { user: PublicUser };
+    expect(memberMeBody.user.activeSessionRole).toBe('member');
+    expect(memberMeBody.user.availableSessionRoles).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+      'bank_holder',
+      'member',
+    ]);
+
+    const memberDashboardRes = await fetch(`${baseUrl}/api/dashboard`, {
+      headers: { 'x-amanah-session': memberBody.sessionToken },
+    });
+    expect(memberDashboardRes.status).toBe(200);
+    const memberDashboard = (await memberDashboardRes.json()) as {
+      personal: {
+        isShuraMember: boolean;
+        isAccountsMember: boolean;
+        isBankHolderMember: boolean;
+        isSmsReceiver: boolean;
+        availableSessionRoles?: string[];
+      };
+    };
+    expect(memberDashboard.personal.isShuraMember).toBe(false);
+    expect(memberDashboard.personal.isAccountsMember).toBe(false);
+    expect(memberDashboard.personal.isBankHolderMember).toBe(false);
+    expect(memberDashboard.personal.isSmsReceiver).toBe(false);
+    expect(memberDashboard.personal.availableSessionRoles).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+      'bank_holder',
+      'member',
+    ]);
 
     const memberMeetingsRes = await fetch(`${baseUrl}/api/meetings`, {
       headers: { 'x-amanah-session': memberBody.sessionToken },

@@ -27,6 +27,7 @@ export interface CommitteeSeatFlags {
   isShuraMember?: boolean;
   isAccountsMember?: boolean;
   isBankHolderMember?: boolean;
+  availableSessionRoles?: unknown;
 }
 
 export function isUserRole(value: unknown): value is UserRole {
@@ -120,7 +121,22 @@ export function resolveAvailableSessionRoles(
     seen.add('admin');
   }
 
-  if (committeeAccess) {
+  const hasExplicitOverviewRoles = Boolean(
+    committeeAccess &&
+      'availableSessionRoles' in committeeAccess &&
+      Array.isArray(committeeAccess.availableSessionRoles)
+  );
+
+  if (hasExplicitOverviewRoles) {
+    const overviewRoles = sanitizeSessionRoleArray(committeeAccess?.availableSessionRoles);
+    const sourceRoles =
+      overviewRoles.length > 0 ? overviewRoles : sanitizeSessionRoleArray(user.availableSessionRoles);
+    for (const sr of sourceRoles) {
+      if (sr === 'admin' && !baseRoles.includes('admin')) continue;
+      if (sr === 'member' && !baseRoles.includes('member')) continue;
+      seen.add(sr);
+    }
+  } else if (committeeAccess) {
     if (committeeAccess.isShuraMember) seen.add('shura_member');
     if (committeeAccess.isAccountsMember) seen.add('accounts_committee');
     if (committeeAccess.isBankHolderMember) seen.add('bank_holder');

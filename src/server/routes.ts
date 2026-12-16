@@ -609,6 +609,32 @@ async function assertStepUpTotp(req: AuthenticatedRequest, res: Response): Promi
   }
 }
 
+async function loadAndSyncOverdueState(): Promise<VaultState> {
+  const state = await loadVaultState();
+  try {
+    const preview = applyOverdueChecksToState(structuredClone(state));
+    if (!preview.changed) {
+      return state;
+    }
+
+    let newlyOverdue: Array<{ loanId: string; borrowerId: string; installmentNumber: number }> = [];
+    const updated = await updateVaultState((draft) => {
+      const res = applyOverdueChecksToState(draft);
+      newlyOverdue = res.newlyOverdue;
+      return draft;
+    });
+
+    if (newlyOverdue.length > 0) {
+      broadcastRealtimeEvent('repayment:overdue', { count: newlyOverdue.length });
+      broadcastRealtimeEvent('notification:created', { type: 'loan_repayment_notice' });
+    }
+    return updated;
+  } catch (err) {
+    console.error('Overdue installment sync skipped due to error:', err);
+    return state;
+  }
+}
+
 export async function syncOverdueInstallments(): Promise<number> {
   const state = await loadVaultState();
   const preview = applyOverdueChecksToState(structuredClone(state));
@@ -4057,8 +4083,7 @@ apiRouter.post(
 
 apiRouter.get('/dashboard', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    await syncOverdueInstallments();
-    const state = await loadVaultState();
+    const state = await loadAndSyncOverdueState();
     const overview = buildDashboardOverview(state, req.authUser!);
     res.json(overview);
   } catch (err) {
@@ -4159,8 +4184,7 @@ apiRouter.get('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest,
 
 apiRouter.get('/p2p-assignments/payer-dues', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    await syncOverdueInstallments();
-    const state = await loadVaultState();
+    const state = await loadAndSyncOverdueState();
     const viewer = req.authUser!;
     if (!hasGovernanceCommitteeAccess(state, viewer)) {
       res.status(403).json({
@@ -5663,8 +5687,7 @@ apiRouter.patch(
 
 apiRouter.get('/loans/eligibility', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    await syncOverdueInstallments();
-    const state = await loadVaultState();
+    const state = await loadAndSyncOverdueState();
     const eligibility = evaluateLoanEligibility(
       state,
       req.authUser!.id,
@@ -5680,8 +5703,7 @@ apiRouter.get('/loans/eligibility', requireAuth, async (req: AuthenticatedReques
 
 apiRouter.get('/loans', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    await syncOverdueInstallments();
-    const state = await loadVaultState();
+    const state = await loadAndSyncOverdueState();
     const viewer = req.authUser!;
     const loans = state.loans.map((l) => hydrateLoanForViewer(l, viewer, state));
     res.json({ loans });

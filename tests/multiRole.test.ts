@@ -210,6 +210,52 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
       'member',
     ]);
 
+    // Masked overview.personal carries explicit availableSessionRoles while active booleans are false
+    const unEnrichedSsrUser = sanitizeUser(
+      makeUser({
+        id: 'user-all-5',
+        role: 'admin',
+        roles: ['admin', 'member'],
+      }),
+      'member'
+    );
+    expect(
+      resolveAvailableSessionRoles(unEnrichedSsrUser, {
+        availableSessionRoles: ALL_SESSION_ROLES,
+        isShuraMember: false,
+        isAccountsMember: false,
+        isBankHolderMember: false,
+      })
+    ).toEqual(ALL_SESSION_ROLES);
+
+    // Enriched user retains all roles even when overview.personal masks inactive committee seats
+    expect(
+      resolveAvailableSessionRoles(
+        { ...unEnrichedSsrUser, availableSessionRoles: ALL_SESSION_ROLES },
+        {
+          availableSessionRoles: ALL_SESSION_ROLES,
+          isShuraMember: false,
+          isAccountsMember: false,
+          isBankHolderMember: false,
+        }
+      )
+    ).toEqual(ALL_SESSION_ROLES);
+
+    // Unmasked committeeAccess without availableSessionRoles reflects revoked committee seats
+    expect(
+      resolveAvailableSessionRoles(
+        {
+          ...unEnrichedSsrUser,
+          availableSessionRoles: ['admin', 'shura_member', 'member'],
+        },
+        {
+          isShuraMember: false,
+          isAccountsMember: false,
+          isBankHolderMember: false,
+        }
+      )
+    ).toEqual(['admin', 'member']);
+
     expect(sessionRoleToBaseRole('admin')).toBe('admin');
     expect(sessionRoleToBaseRole('shura_member')).toBe('member');
     expect(sessionRoleToBaseRole('accounts_committee')).toBe('member');

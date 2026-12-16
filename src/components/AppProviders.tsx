@@ -457,10 +457,21 @@ export function AppProviders({
           .then((res) => {
             setUserState((current) =>
               current?.id === res.user.id
-                ? { ...current, themePreference: res.user.themePreference }
+                ? {
+                    ...current,
+                    ...res.user,
+                    availableSessionRoles:
+                      res.user.availableSessionRoles ?? current.availableSessionRoles,
+                  }
                 : current
             );
-            queryClient.setQueryData(queryKeys.auth.me(), { user: res.user });
+            queryClient.setQueryData<{ user: PublicUser } | null>(queryKeys.auth.me(), (cached) => ({
+              user: {
+                ...res.user,
+                availableSessionRoles:
+                  res.user.availableSessionRoles ?? cached?.user?.availableSessionRoles,
+              },
+            }));
           })
           .catch(() => {
             // Local storage + cookie already preserved this selection
@@ -539,8 +550,23 @@ export function AppProviders({
   useEffect(() => {
     if (loggedOutClientSideRef.current) return;
     if (initialUser) {
-      queryClient.setQueryData(queryKeys.auth.me(), { user: initialUser });
-      syncLocalAccountsWithServerUser(initialUser);
+      const existingMe = queryClient.getQueryData<{ user?: PublicUser }>(queryKeys.auth.me());
+      const hydratedUser =
+        existingMe?.user?.id === initialUser.id &&
+        Array.isArray(existingMe.user.availableSessionRoles) &&
+        existingMe.user.availableSessionRoles.length > 0
+          ? existingMe.user
+          : null;
+      const resolvedInitial = hydratedUser ?? initialUser;
+      if (hydratedUser) {
+        setUserState(hydratedUser);
+      } else {
+        queryClient.setQueryData(queryKeys.auth.me(), { user: initialUser });
+      }
+      syncLocalAccountsWithServerUser(resolvedInitial);
+      if (!resolvedInitial.availableSessionRoles?.length) {
+        void refreshUser();
+      }
       return;
     }
     void refreshUser();

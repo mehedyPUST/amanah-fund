@@ -34,7 +34,11 @@ import {
   setMobileAutoLogoutNotice,
   setSelectedPinAccountId,
 } from '../utils/mobileDeviceAuth.ts';
-import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
+import {
+  isMobileViewport,
+  navigateWithHardFallback,
+  setMobileBrowseMode,
+} from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import {
   resolveAvailableSessionRoles,
@@ -70,6 +74,14 @@ export function SignInForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const redirectingRef = useRef(false);
+  const redirectCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      redirectCleanupRef.current?.();
+      redirectCleanupRef.current = null;
+    };
+  }, []);
 
   const [activationChallenge, setActivationChallenge] =
     useState<ActivationChallengeState | null>(null);
@@ -199,7 +211,11 @@ export function SignInForm() {
     }
     setNoticeModal(null);
     if (shouldGoHome) {
-      router.replace(isMobileViewport() ? '/dashboard' : '/');
+      redirectCleanupRef.current?.();
+      redirectCleanupRef.current = navigateWithHardFallback(
+        router,
+        isMobileViewport() ? '/dashboard' : '/'
+      );
     }
   }
 
@@ -232,7 +248,7 @@ export function SignInForm() {
     if (!authChecking && user && !noticeModal?.redirectHomeOnClose && !redirectingRef.current) {
       redirectingRef.current = true;
       setMobileBrowseMode(false);
-      router.replace(isMobileViewport() ? '/dashboard' : '/');
+      return navigateWithHardFallback(router, isMobileViewport() ? '/dashboard' : '/');
     }
   }, [authChecking, user, router, noticeModal]);
 
@@ -556,7 +572,8 @@ export function SignInForm() {
                 }
                 redirectingRef.current = true;
                 setUser(loggedInUser);
-                router.replace('/dashboard');
+                redirectCleanupRef.current?.();
+                redirectCleanupRef.current = navigateWithHardFallback(router, '/dashboard');
               }}
               onUsePassword={() => setUsePasswordMode(true)}
             />
@@ -954,7 +971,11 @@ export function SignInForm() {
                   }
                   redirectingRef.current = true;
                   setUser(loggedInUser);
-                  router.replace(isMobileViewport() ? '/dashboard' : '/');
+                  redirectCleanupRef.current?.();
+                  redirectCleanupRef.current = navigateWithHardFallback(
+                    router,
+                    isMobileViewport() ? '/dashboard' : '/'
+                  );
                 }}
                 onUsePassword={() => setUsePasswordMode(true)}
               />

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
-import { isMobileBrowseMode } from '../utils/mobileSession.ts';
+import { isMobileBrowseMode, navigateWithHardFallback } from '../utils/mobileSession.ts';
 import { AmanahLoadingLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 
@@ -41,7 +41,7 @@ export function MobileVisitorGate() {
 
   useEffect(() => {
     if (!shouldRedirectAuthenticatedMobileHome) return;
-    router.replace('/dashboard');
+    return navigateWithHardFallback(router, '/dashboard');
   }, [shouldRedirectAuthenticatedMobileHome, router]);
 
   if (!shouldRedirectAuthenticatedMobileHome) {

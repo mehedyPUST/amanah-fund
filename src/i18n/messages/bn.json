@@ -1456,6 +1456,8 @@
       "resetIconsSuccess": "ডিফল্ট মোবাইল শর্টকাট পুনর্বহাল হয়েছে"
     },
     "overviewView": {
+      "loadErrorTitle": "ড্যাশবোর্ড ওভারভিউ লোড করা যায়নি",
+      "loadErrorDesc": "অনুগ্রহ করে আপনার ইন্টারনেট সংযোগ যাচাই করুন এবং লাইভ তথ্য লোড করতে আবার চেষ্টা করুন।",
       "pendingCountBadge": "{count}টি অপেক্ষমাণ",
       "cap20": "২০ সীমা",
       "queueCountBadge": "{count}টি অপেক্ষমাণ",

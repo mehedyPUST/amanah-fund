@@ -4,10 +4,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
@@ -97,6 +99,9 @@ interface MobileDashboardHomeProps {
   switchingRole?: boolean;
   onSwitchRole?: (nextRole: SessionRole) => void | Promise<void>;
   loading: boolean;
+  overviewError?: boolean;
+  overviewErrorMessage?: string;
+  onRetryOverview?: () => void;
   activityLoading?: boolean;
   pendingBadgeCount: (sectionId: DashboardSectionId) => number;
   hasUnreadPriorityNotification?: boolean;
@@ -344,6 +349,9 @@ export function MobileDashboardHome({
   switchingRole = false,
   onSwitchRole,
   loading,
+  overviewError = false,
+  overviewErrorMessage,
+  onRetryOverview,
   activityLoading = false,
   pendingBadgeCount,
   hasUnreadPriorityNotification = false,
@@ -352,6 +360,7 @@ export function MobileDashboardHome({
   onOpenLoanModal,
   onViewMemberProfile,
   onOpenP2pAckWindow,
+  onRefresh,
 }: MobileDashboardHomeProps) {
   const router = useRouter();
   const { setUser, switchSessionRole } = useCoopSession();
@@ -370,7 +379,7 @@ export function MobileDashboardHome({
         availableSessionRoles:
           overview?.personal.availableSessionRoles ?? user.availableSessionRoles,
       },
-      overview?.personal
+      overview?.personal && !overview.personal.availableSessionRoles ? overview.personal : undefined
     );
   const resolvedActiveRole =
     activeSessionRole ??
@@ -491,8 +500,73 @@ export function MobileDashboardHome({
     return list.slice(0, 5);
   }, [contributions, loans, isAdmin, user.id, user.memberCode, tDash, tCommon]);
 
-  if (loading || !overview) {
+  if (loading && !overviewError) {
     return <MobileDashboardHomeSkeleton />;
+  }
+
+  if (!overview) {
+    return (
+      <div className="space-y-3.5">
+        {resolvedAvailableRoles.length > 1 && (
+          <div className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-2xl border border-emerald-200/80 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B]/92 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)]">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
+              {tCommon('activeRole')}
+            </span>
+            <DashboardRoleSwitcher
+              activeRole={resolvedActiveRole}
+              roles={resolvedAvailableRoles}
+              switching={switchingRole}
+              onSwitchRole={handleRoleSwitch}
+              compact
+            />
+          </div>
+        )}
+        <div
+          role="alert"
+          className="rounded-2xl border border-amber-200/90 dark:border-amber-900/60 bg-white/95 dark:bg-[#001E2B]/95 p-5 text-center space-y-3.5 shadow-sm"
+        >
+          <div className="w-11 h-11 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              {tDash('overviewView.loadErrorTitle')}
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              {overviewErrorMessage || tDash('overviewView.loadErrorDesc')}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('selection');
+                if (onRetryOverview) {
+                  onRetryOverview();
+                } else {
+                  void onRefresh();
+                }
+              }}
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{tCommon('retry')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.location.reload();
+                }
+              }}
+              className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium cursor-pointer"
+            >
+              {tCommon('refreshPage')}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const { config, treasury, personal, phase, daysUntilMaturity } = overview;

@@ -33,3 +33,23 @@ export function setMobileBrowseMode(enabled: boolean): void {
     // ignore storage restrictions
   }
 }
+
+export function navigateWithHardFallback(
+  router: { replace: (href: string) => void },
+  target: string,
+  fallbackMs = 2200
+): () => void {
+  router.replace(target);
+  if (typeof window === 'undefined') {
+    return () => undefined;
+  }
+  const targetPath = target.split('?')[0].split('#')[0];
+  const timer = window.setTimeout(() => {
+    if (window.location.pathname !== targetPath) {
+      window.location.replace(target);
+    }
+  }, fallbackMs);
+  return () => {
+    window.clearTimeout(timer);
+  };
+}

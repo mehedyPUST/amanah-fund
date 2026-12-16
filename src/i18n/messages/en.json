@@ -1456,6 +1456,8 @@
       "resetIconsSuccess": "Restored default mobile shortcuts"
     },
     "overviewView": {
+      "loadErrorTitle": "Could not load your dashboard overview",
+      "loadErrorDesc": "Please check your connection and tap Retry to load your live balances and role tools.",
       "pendingCountBadge": "{count} Pending",
       "cap20": "20 Cap",
       "queueCountBadge": "{count} Queue",

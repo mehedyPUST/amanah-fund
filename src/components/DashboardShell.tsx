@@ -100,7 +100,11 @@ import type {
 import { formatDateTime, formatMoney } from '../utils/format.ts';
 import { getWorkspaceToken } from '../utils/googleWorkspace.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
-import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
+import {
+  isMobileViewport,
+  navigateWithHardFallback,
+  setMobileBrowseMode,
+} from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { getDashboardSectionLabel } from '../utils/navigation.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
@@ -867,10 +871,11 @@ export function DashboardShell() {
     if (!authChecking && !user) {
       setMobileBrowseMode(false);
       const target = isMobileViewport() ? '/' : '/login';
-      router.replace(target);
+      return navigateWithHardFallback(router, target);
     } else if (!authChecking && user) {
       setMobileBrowseMode(false);
     }
+    return undefined;
   }, [authChecking, user, router]);
 
   const refreshWorkspace = useCallback(
@@ -1486,7 +1491,7 @@ export function DashboardShell() {
                 overview?.personal.availableSessionRoles ?? user.availableSessionRoles,
             }
           : null,
-        overview?.personal
+        overview?.personal && !overview.personal.availableSessionRoles ? overview.personal : undefined
       ),
     [user, overview?.personal]
   );
@@ -3089,6 +3094,11 @@ export function DashboardShell() {
                       switchingRole={switchingRole}
                       onSwitchRole={handleSwitchSessionRole}
                       loading={overviewLoading}
+                      overviewError={overviewQuery.isError && !overview}
+                      overviewErrorMessage={
+                        overviewQuery.error instanceof Error ? overviewQuery.error.message : undefined
+                      }
+                      onRetryOverview={() => void refreshWorkspace(false)}
                       activityLoading={contributionsLoading || loansLoading}
                       pendingBadgeCount={pendingBadgeCount}
                       hasUnreadPriorityNotification={hasUnreadPriorityNotification}
@@ -3107,6 +3117,11 @@ export function DashboardShell() {
                       loans={loans}
                       user={user}
                       loading={overviewLoading}
+                      overviewError={overviewQuery.isError && !overview}
+                      overviewErrorMessage={
+                        overviewQuery.error instanceof Error ? overviewQuery.error.message : undefined
+                      }
+                      onRetryOverview={() => void refreshWorkspace(false)}
                       onNavigate={(sec) => navigateToPage(sec, false)}
                       onOpenManagerDeskTab={openManagerDeskTab}
                       onOpenMonthlyRateSettings={() => {
