@@ -27,6 +27,7 @@ import { api } from '../utils/api.ts';
 import { formatDateTime } from '../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { useToast } from './ToastProvider.tsx';
+import { MeetingDateTimePicker } from './MeetingDateTimePicker.tsx';
 
 interface DirectoryMember {
   id: string;
@@ -680,18 +681,20 @@ export function CommunityMeetingsPanel({
                       <h4 className="text-xs font-semibold uppercase tracking-[0.07em] text-slate-500 dark:text-slate-400">
                         Date, Time &amp; Location
                       </h4>
-                      <label className="block space-y-1.5">
-                        <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="meeting-datetime-picker"
+                          className="block text-[13px] font-semibold text-slate-800 dark:text-slate-200"
+                        >
                           Date &amp; Time <span className="text-rose-600 dark:text-rose-400">*</span>
-                        </span>
-                        <input
-                          required
-                          type="datetime-local"
+                        </label>
+                        <MeetingDateTimePicker
+                          id="meeting-datetime-picker"
                           value={when}
-                          onChange={(e) => setWhen(e.target.value)}
-                          className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/75 dark:bg-slate-900 px-3.5 text-sm tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
+                          onChange={setWhen}
+                          disabled={submitting}
                         />
-                      </label>
+                      </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <label className="block space-y-1.5">
