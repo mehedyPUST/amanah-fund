@@ -105,6 +105,22 @@ export function Navbar() {
     setMobileOpen(false);
   }, [pathname]);
 
+  // Close drawer when resizing to desktop viewport so body scroll lock never gets stuck
+  useEffect(() => {
+    if (typeof window === 'undefined' || !mobileOpen) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handleChange = () => {
+      if (mq.matches) {
+        setMobileOpen(false);
+      }
+    };
+    handleChange();
+    mq.addEventListener('change', handleChange);
+    return () => {
+      mq.removeEventListener('change', handleChange);
+    };
+  }, [mobileOpen]);
+
   // Allow mobile users to slide left-to-right to open the hamburger menu (and right-to-left to close)
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -139,7 +155,7 @@ export function Navbar() {
     };
 
     const handleTouchStart = (e: TouchEvent) => {
-      if (window.innerWidth >= 768 || e.touches.length !== 1) {
+      if (window.innerWidth >= 1024 || e.touches.length !== 1) {
         tracking = null;
         return;
       }
@@ -247,9 +263,9 @@ export function Navbar() {
 
   return (
     <header ref={headerRef} className="relative shrink-0 z-40 w-full">
-      <div className="relative z-[45] w-full min-h-[54px] sm:min-h-[58px] bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-[#163948] shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-12px_rgba(0,10,15,0.68)] px-3 sm:px-5 lg:px-7 py-2 flex items-center justify-between lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 sm:gap-3 lg:gap-4 animate__animated animate__fadeInDown animate__faster">
-        {/* Mobile Left Hamburger + Brand Cluster (< md), Zone 1 Brand on >= md */}
-        <div className="flex items-center gap-2.5 min-w-0 lg:justify-self-start">
+      <div className="relative z-[45] w-full min-h-[54px] sm:min-h-[58px] bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-[#163948] shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-12px_rgba(0,10,15,0.68)] px-3 sm:px-5 lg:px-6 xl:px-7 py-2 flex items-center justify-between xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 sm:gap-3 lg:gap-4 animate__animated animate__fadeInDown animate__faster">
+        {/* Mobile/Tablet Left Hamburger + Brand Cluster (< lg), Zone 1 Brand on >= lg */}
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 xl:justify-self-start">
           <button
             ref={toggleButtonRef}
             type="button"
@@ -259,7 +275,7 @@ export function Navbar() {
             }}
             aria-label={tCommon('toggleNavigationMenu')}
             aria-expanded={mobileOpen}
-            className="md:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white dark:bg-[#02232D] text-slate-700 dark:text-slate-200 hover:bg-emerald-50/70 dark:hover:bg-[#082B39] active:scale-95 transition-all flex items-center justify-center cursor-pointer shrink-0 shadow-2xs"
+            className="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white dark:bg-[#02232D] text-slate-700 dark:text-slate-200 hover:bg-emerald-50/70 dark:hover:bg-[#082B39] active:scale-95 transition-all flex items-center justify-center cursor-pointer shrink-0 shadow-2xs"
           >
             {mobileOpen ? <X className="w-[18px] h-[18px]" /> : <Menu className="w-[18px] h-[18px]" />}
           </button>
@@ -268,14 +284,14 @@ export function Navbar() {
           <Link
             href="/"
             onClick={() => setMobileOpen(false)}
-            className="inline-flex items-center gap-2.5 shrink-0 group whitespace-nowrap"
+            className="inline-flex items-center gap-2 sm:gap-2.5 min-w-0 group"
           >
             <AmanahLogo
               size="xs"
               decorative
-              className="transition-transform duration-200 group-hover:scale-105"
+              className="shrink-0 transition-transform duration-200 group-hover:scale-105"
             />
-            <span className="font-display font-bold text-[15px] sm:text-base tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+            <span className="font-display font-bold text-[15px] sm:text-base tracking-tight text-slate-900 dark:text-white truncate">
               {tCommon('brandName')}
             </span>
           </Link>
@@ -283,7 +299,7 @@ export function Navbar() {
 
         {/* Zone 2: Centered typographic nav links with subtle highlight */}
         <nav
-          className="hidden md:flex items-center justify-center gap-1 lg:gap-1.5 lg:justify-self-center"
+          className="hidden lg:flex items-center justify-center gap-1 xl:gap-1.5 xl:justify-self-center shrink-0"
           aria-label={tNav('primaryNav')}
         >
           {navLinks.map((link) => {
@@ -315,21 +331,21 @@ export function Navbar() {
 
         {/* Zone 3: Language, PWA Update, Theme & Primary Action */}
         <div
-          className="flex items-center gap-1.5 sm:gap-2 shrink-0 lg:justify-self-end"
+          className="flex items-center gap-1.5 sm:gap-2 shrink-0 xl:justify-self-end"
         >
           <LanguageSwitcher
             variant="compact"
-            className="hidden md:inline-flex"
+            className="hidden lg:inline-flex"
           />
 
-          <PWAUpdateButton compact className="hidden md:inline-flex" />
+          <PWAUpdateButton compact className="hidden lg:inline-flex" />
 
           <button
             type="button"
             onClick={toggleDarkMode}
             title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
             aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-            className="hidden md:flex w-9 h-9 rounded-xl border border-slate-200/85 dark:border-slate-700/85 bg-white/85 dark:bg-slate-900/75 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/75 transition-colors duration-150 items-center justify-center cursor-pointer shrink-0 shadow-2xs"
+            className="hidden lg:flex w-9 h-9 rounded-xl border border-slate-200/85 dark:border-slate-700/85 bg-white/85 dark:bg-slate-900/75 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/75 transition-colors duration-150 items-center justify-center cursor-pointer shrink-0 shadow-2xs"
           >
             {darkMode ? (
               <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
@@ -346,13 +362,13 @@ export function Navbar() {
                   setMobileBrowseMode(false);
                   setMobileOpen(false);
                 }}
-                className="relative inline-flex items-center gap-1.5 h-10 lg:h-9 px-4 lg:px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] dark:hover:from-[#7DFFB3] dark:hover:to-[#13AA52] text-white dark:text-[#00151F] text-sm lg:text-[13px] font-bold shadow-lg shadow-emerald-600/45 ring-2 ring-emerald-200/90 dark:ring-[#00ED64]/80 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+                className="relative inline-flex items-center gap-1.5 h-9 sm:h-10 lg:h-9 px-3 sm:px-4 lg:px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] dark:hover:from-[#7DFFB3] dark:hover:to-[#13AA52] text-white dark:text-[#00151F] text-[13px] sm:text-sm lg:text-[13px] font-bold shadow-lg shadow-emerald-600/45 ring-2 ring-emerald-200/90 dark:ring-[#00ED64]/80 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
               >
                 <span className="lg:hidden absolute -top-1 -right-1 flex h-2.5 w-2.5" aria-hidden="true">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-80" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-400" />
                 </span>
-                <LayoutDashboard className="w-4 h-4 lg:w-3.5 lg:h-3.5" aria-hidden="true" />
+                <LayoutDashboard className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-3.5 lg:h-3.5 shrink-0" aria-hidden="true" />
                 <span>{tNav('dashboard')}</span>
               </Link>
               <button
@@ -405,7 +421,7 @@ export function Navbar() {
                   setMobileOpen(false);
                 }}
                 aria-hidden="true"
-                className="md:hidden fixed inset-0 z-40 bg-slate-950/20 dark:bg-slate-950/45 backdrop-blur-xs"
+                className="lg:hidden fixed inset-0 z-40 bg-slate-950/20 dark:bg-slate-950/45 backdrop-blur-xs"
               />
             )}
             {mobileOpen && (
@@ -420,7 +436,7 @@ export function Navbar() {
                   top: drawerTop,
                   maxHeight: `calc(100dvh - ${drawerTop + 12}px)`,
                 }}
-                className="md:hidden fixed left-2.5 sm:left-3.5 w-[68vw] max-w-[300px] overflow-y-auto z-[50] amanah-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-2xl"
+                className="lg:hidden fixed left-2.5 sm:left-3.5 w-[min(84vw,300px)] overflow-y-auto z-[50] amanah-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-2xl"
               >
             {isAuthenticated && user && (
               <Link
