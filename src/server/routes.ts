@@ -5348,6 +5348,10 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
     const disbursementAccount = String(req.body?.disbursementAccount || '').trim();
     const channel = req.body?.channel === 'mfs' ? 'mfs' : 'bank';
     const provider = String(req.body?.provider || '').trim();
+    const bankBranch =
+      channel === 'bank' ? String(req.body?.bankBranch || '').trim() : '';
+    const bankAccountName =
+      channel === 'bank' ? String(req.body?.bankAccountName || '').trim() : '';
     const authMethodRaw = String(req.body?.authMethod || '').trim().toLowerCase();
     const authMethod: SecretAuthMethod =
       authMethodRaw === 'pin' || authMethodRaw === 'password' ? authMethodRaw : 'auto';
@@ -5399,6 +5403,8 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       disbursementAccount,
       channel,
       provider,
+      ...(bankBranch ? { bankBranch } : {}),
+      ...(bankAccountName ? { bankAccountName } : {}),
     });
 
     let createdLoan: LoanRequest | null = null;
@@ -6071,6 +6077,10 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
     const disbursementAccount = String(req.body?.disbursementAccount || '').trim();
     const channel: 'bank' | 'mfs' = req.body?.channel === 'mfs' ? 'mfs' : 'bank';
     const provider = String(req.body?.provider || '').trim();
+    const bankBranch =
+      channel === 'bank' ? String(req.body?.bankBranch || '').trim() : '';
+    const bankAccountName =
+      channel === 'bank' ? String(req.body?.bankAccountName || '').trim() : '';
     const resubmissionNote = String(req.body?.resubmissionNote || '').trim();
     const authMethodRaw = String(req.body?.authMethod || '').trim().toLowerCase();
     const authMethod: SecretAuthMethod =
@@ -6204,6 +6214,8 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
         disbursementAccount,
         channel,
         provider,
+        ...(bankBranch ? { bankBranch } : {}),
+        ...(bankAccountName ? { bankAccountName } : {}),
       };
 
       const urgencyLevel = req.body?.urgencyLevel

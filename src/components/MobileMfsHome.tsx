@@ -35,9 +35,12 @@ import {
   resolveMemberMobileOverviewIcons,
 } from '../utils/mobileOverviewTiles.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
+import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
+import { resolveProjectStartDate } from '../utils/projectDates.ts';
 import { useCoopSession } from './AppProviders.tsx';
 import type { ManagerDeskTab } from './ManagerDeskView.tsx';
 import { MobileDashboardBanner } from './MobileDashboardBanner.tsx';
+import { P2pRecipientAckDashboardCard } from './P2pRecipientAckWindow.tsx';
 import {
   MOBILE_MEMBER_TILE_ICONS,
   MobileOverviewIconEditor,
@@ -91,6 +94,7 @@ interface MobileMfsHomeProps {
   onOpenManagerDeskTab?: (tab: ManagerDeskTab) => void;
   onOpenLoanModal?: () => void;
   onViewMemberProfile?: (userId: string) => void;
+  onOpenP2pAckWindow?: (focusedKey?: string) => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -333,6 +337,7 @@ export function MobileMfsHome({
   onOpenManagerDeskTab,
   onOpenLoanModal,
   onViewMemberProfile,
+  onOpenP2pAckWindow,
 }: MobileMfsHomeProps) {
   const router = useRouter();
   const { setUser } = useCoopSession();
@@ -369,6 +374,16 @@ export function MobileMfsHome({
   const openCharterPage = () => openPublicRoute('/rules');
 
   const ccy = overview?.config.currency || 'BDT';
+  const projectStartDate = resolveProjectStartDate(overview?.config);
+  const incomingP2pAckItems = useMemo(() => {
+    if (isAdmin || user.status !== 'active') return [];
+    return collectIncomingP2pAckItems({
+      contributions,
+      loans,
+      recipientUserId: user.id,
+      projectStartDate,
+    });
+  }, [isAdmin, user.status, user.id, contributions, loans, projectStartDate]);
 
   const recentActivity = useMemo(() => {
     const list: Array<{
@@ -869,12 +884,33 @@ export function MobileMfsHome({
       )}
 
       {/* 1. Actionable Alerts & Active Loan Stage Tracker */}
-      {(myGuarantorRequests.length > 0 ||
+      {(incomingP2pAckItems.length > 0 ||
+        (!isAdmin && (personal.pendingP2pAckCount || 0) > 0) ||
+        myGuarantorRequests.length > 0 ||
         (!isAdmin && !personal.eligibility.noOverdueInstallments) ||
         (isAdmin && treasury.overdueInstallmentsCount > 0) ||
         (isAdmin && treasury.pendingMembersCount > 0) ||
         loanProgress) && (
         <div className="space-y-2">
+          {!isAdmin &&
+            (incomingP2pAckItems.length > 0 || (personal.pendingP2pAckCount || 0) > 0) && (
+              <P2pRecipientAckDashboardCard
+                compact
+                items={incomingP2pAckItems}
+                pendingCount={personal.pendingP2pAckCount || 0}
+                currency={ccy}
+                onOpenWindow={(focusedKey) => {
+                  if (onOpenP2pAckWindow) {
+                    onOpenP2pAckWindow(focusedKey);
+                  } else {
+                    onNavigate('monthly-contribution');
+                  }
+                }}
+                onNavigateContributions={() => onNavigate('monthly-contribution')}
+                onNavigateLoans={() => onNavigate('quard-hasan')}
+              />
+            )}
+
           {myGuarantorRequests.length > 0 && (
             <button
               type="button"

@@ -4,8 +4,10 @@ import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VaultState } from '../src/server/db.ts';
-import type { FundConfig, P2pPaymentAssignment, PreApprovedPhoneRecord } from '../src/types/coop.ts';
+import type { Contribution, FundConfig, LoanRequest, P2pPaymentAssignment, PreApprovedPhoneRecord } from '../src/types/coop.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
+import { buildDashboardOverview } from '../src/server/coopService.ts';
+import { collectIncomingP2pAckItems, countPendingP2pInstallmentAcks } from '../src/utils/p2pAckItems.ts';
 import { isUserRole, normalizeUserRoles } from '../src/utils/roles.ts';
 
 function buildFundConfig(): FundConfig {
@@ -948,6 +950,33 @@ describe('Accounts Committee P2P routing assignments (masik chada & kisti)', () 
     const subId1 = zaydInst1.partialSubmissions!.find((s) => s.amount === 2000)!.id;
     const subId2 = zaydInst1.partialSubmissions!.find((s) => s.amount === 3000)!.id;
 
+    // Recipient 1 & 2 dashboards and acknowledgement window both surface 2 incoming items (contrib + partial kisti)
+    const recipient2User = mockState.users.find((u) => u.id === 'u-recipient-2')!;
+    expect(countPendingP2pInstallmentAcks(mockState.loans, 'u-recipient')).toBe(1);
+    expect(countPendingP2pInstallmentAcks(mockState.loans, 'u-recipient-2')).toBe(1);
+    expect(buildDashboardOverview(mockState, mockState.users[1]).personal.pendingP2pAckCount).toBe(1);
+    expect(buildDashboardOverview(mockState, recipient2User).personal.pendingP2pAckCount).toBe(1);
+
+    const [rec1ContribsRes, rec1LoansRes] = await Promise.all([
+      fetch(`${baseUrl}/api/contributions`, { headers: { 'x-amanah-session': recipient1Token } }),
+      fetch(`${baseUrl}/api/loans`, { headers: { 'x-amanah-session': recipient1Token } }),
+    ]);
+    const rec1Contribs = ((await rec1ContribsRes.json()) as { contributions: Contribution[] }).contributions;
+    const rec1Loans = ((await rec1LoansRes.json()) as { loans: LoanRequest[] }).loans;
+    const rec1AckItems = collectIncomingP2pAckItems({
+      contributions: rec1Contribs,
+      loans: rec1Loans,
+      recipientUserId: 'u-recipient',
+    });
+    expect(rec1AckItems).toHaveLength(1);
+    expect(rec1AckItems[0]).toMatchObject({
+      kind: 'installment',
+      amount: 2000,
+      txNo: 'TRX-PARTIAL-K1',
+      submissionId: subId1,
+      isPartial: true,
+    });
+
     // Recipient 1 acknowledges their 2000 share
     const ackK1 = await fetch(
       `${baseUrl}/api/loans/loan-zayd-active/installments/1/p2p-acknowledge`,
@@ -958,6 +987,8 @@ describe('Accounts Committee P2P routing assignments (masik chada & kisti)', () 
       }
     );
     expect(ackK1.status).toBe(200);
+    expect(buildDashboardOverview(mockState, mockState.users[1]).personal.pendingP2pAckCount).toBe(0);
+    expect(buildDashboardOverview(mockState, recipient2User).personal.pendingP2pAckCount).toBe(1);
     const instAfterFirstAck = mockState.loans
       .find((l) => l.id === 'loan-zayd-active')!
       .installments.find((i) => i.installmentNumber === 1)!;

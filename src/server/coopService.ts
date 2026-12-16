@@ -56,6 +56,7 @@ import {
   isLoanOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
+import { countPendingP2pInstallmentAcks } from '../utils/p2pAckItems.ts';
 import { getStorageEngine, type StoredUser, type VaultState } from './db.ts';
 import {
   buildSignedLoanApplicationJson,
@@ -918,14 +919,9 @@ export function buildDashboardOverview(
       c.p2pRecipientUserId === currentUser.id &&
       isContributionOnOrAfterProjectStart(c, projectStartDate)
   ).length;
-  const pendingP2pInstAckCount = projectLoans.reduce(
-    (sum, l) =>
-      sum +
-      l.installments.filter(
-        (inst) =>
-          inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === currentUser.id
-      ).length,
-    0
+  const pendingP2pInstAckCount = countPendingP2pInstallmentAcks(
+    projectLoans,
+    currentUser.id
   );
   const pendingP2pAckCount = pendingP2pContribAckCount + pendingP2pInstAckCount;
 

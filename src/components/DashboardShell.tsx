@@ -102,8 +102,11 @@ import { triggerHaptic } from '../utils/haptics.ts';
 import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { getDashboardSectionLabel } from '../utils/navigation.ts';
+import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
+import { resolveProjectStartDate } from '../utils/projectDates.ts';
 import { subscribeRealtimeEvents, type RealtimeStreamStatus } from '../utils/realtimeClient.ts';
 import { normalizeUserRoles } from '../utils/roles.ts';
+import { P2pRecipientAckModal } from './P2pRecipientAckWindow.tsx';
 
 const EMPTY_CONTRIBUTIONS: Contribution[] = [];
 const EMPTY_LOANS: LoanRequest[] = [];
@@ -795,6 +798,47 @@ export function DashboardShell() {
   const [loanGateBusy, setLoanGateBusy] = useState(false);
   const [dismissedLoanAlertIds, setDismissedLoanAlertIds] = useState<string[]>([]);
   const [liveLoanPulseId, setLiveLoanPulseId] = useState<string | null>(null);
+  const [p2pAckModalOpen, setP2pAckModalOpen] = useState(false);
+  const [focusedP2pAckKey, setFocusedP2pAckKey] = useState<string | null>(null);
+  const [dismissedP2pAckKeys, setDismissedP2pAckKeys] = useState<string[]>([]);
+  const dismissedP2pAckKeySet = useMemo(
+    () => new Set(dismissedP2pAckKeys),
+    [dismissedP2pAckKeys]
+  );
+  const projectStartDate = resolveProjectStartDate(overview?.config);
+  const incomingP2pAckItems = useMemo(() => {
+    if (!user || isAdmin || user.status !== 'active') return [];
+    return collectIncomingP2pAckItems({
+      contributions,
+      loans,
+      recipientUserId: user.id,
+      projectStartDate,
+      p2pAssignments,
+    });
+  }, [user, isAdmin, contributions, loans, projectStartDate, p2pAssignments]);
+  const hasUndismissedP2pAck = useMemo(
+    () => incomingP2pAckItems.some((item) => !dismissedP2pAckKeySet.has(item.key)),
+    [incomingP2pAckItems, dismissedP2pAckKeySet]
+  );
+  const p2pAckWindowVisible =
+    !isAdmin &&
+    incomingP2pAckItems.length > 0 &&
+    (p2pAckModalOpen || (hasUndismissedP2pAck && !loanModalOpen && !loanGateNotice));
+  const handleOpenP2pAckWindow = useCallback((focusedKey?: string) => {
+    setFocusedP2pAckKey(focusedKey ?? null);
+    setP2pAckModalOpen(true);
+  }, []);
+  const handleDismissP2pAckWindow = useCallback((keys: string[]) => {
+    setP2pAckModalOpen(false);
+    setFocusedP2pAckKey(null);
+    setDismissedP2pAckKeys((prev) => Array.from(new Set([...prev, ...keys])));
+  }, []);
+  useEffect(() => {
+    if (incomingP2pAckItems.length === 0) {
+      setP2pAckModalOpen(false);
+      setFocusedP2pAckKey(null);
+    }
+  }, [incomingP2pAckItems.length]);
   const autoSyncBusyRef = useRef(false);
   const signingOutRef = useRef(false);
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
@@ -2956,12 +3000,14 @@ export function DashboardShell() {
                       onOpenManagerDeskTab={openManagerDeskTab}
                       onOpenLoanModal={() => void openLoanRequestModal()}
                       onViewMemberProfile={handleViewMemberProfile}
+                      onOpenP2pAckWindow={handleOpenP2pAckWindow}
                       onRefresh={handleRefreshWithAutoSync}
                     />
                   </div>
                   <div className="hidden lg:block space-y-4">
                     <OverviewView
                       overview={overview}
+                      contributions={contributions}
                       loans={loans}
                       user={user}
                       loading={overviewLoading}
@@ -2976,6 +3022,7 @@ export function DashboardShell() {
                         navigateToPage('site-settings', false);
                       }}
                       onViewMemberProfile={handleViewMemberProfile}
+                      onOpenP2pAckWindow={handleOpenP2pAckWindow}
                     />
                   </div>
                 </section>
@@ -3487,6 +3534,17 @@ export function DashboardShell() {
               console.error('Post-loan workspace refresh failed:', err);
             }
           }}
+        />
+      )}
+
+      {!isAdmin && (
+        <P2pRecipientAckModal
+          open={p2pAckWindowVisible}
+          items={incomingP2pAckItems}
+          focusedItemKey={focusedP2pAckKey}
+          currency={overview?.config.currency || 'BDT'}
+          onDismiss={handleDismissP2pAckWindow}
+          onRefresh={handleRefreshWithAutoSync}
         />
       )}
 

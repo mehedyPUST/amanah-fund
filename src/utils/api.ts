@@ -959,6 +959,8 @@ export const api = {
     channel: 'bank' | 'mfs';
     provider: string;
     disbursementAccount: string;
+    bankBranch?: string;
+    bankAccountName?: string;
     guarantorIds?: string[];
     authMethod?: 'pin' | 'password' | 'auto';
     authSecret: string;
@@ -978,6 +980,8 @@ export const api = {
       channel: 'bank' | 'mfs';
       provider: string;
       disbursementAccount: string;
+      bankBranch?: string;
+      bankAccountName?: string;
       resubmissionNote?: string;
       authMethod?: 'pin' | 'password' | 'auto';
       authSecret: string;

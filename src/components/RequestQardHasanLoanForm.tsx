@@ -4,16 +4,20 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
+  Building2,
   Calendar,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Eye,
   EyeOff,
   FileJson,
   KeyRound,
+  Landmark,
   Lock,
   RefreshCw,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   UserCheck,
 } from 'lucide-react';
@@ -25,17 +29,18 @@ import type {
   FundConfig,
   LoanRequest,
   LoanUrgencyLevel,
+  MemberPrimaryBankInfo,
   PublicUser,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import {
-  BANK_PROVIDERS,
   MFS_PROVIDERS,
   computeInstallmentDueDate,
   formatMoney,
   formatShortDate,
 } from '../utils/format.ts';
 import { downloadLoanSignedJson } from '../utils/loanDossierPdf.ts';
+import { BdBankBranchFields } from './BdBankBranchFields.tsx';
 import { ProviderSelect } from './ProviderSelect.tsx';
 import { useToast } from './ToastProvider.tsx';
 
@@ -59,6 +64,8 @@ type LoanSubmitPayload = {
   channel: 'bank' | 'mfs';
   provider: string;
   disbursementAccount: string;
+  bankBranch?: string;
+  bankAccountName?: string;
   guarantorIds?: string[];
   authMethod: 'pin' | 'password';
   authSecret: string;
@@ -131,10 +138,50 @@ export function RequestQardHasanLoanForm({
   }, [eligibilityProp, user.role, user.status, eligibilityRetryKey]);
 
   const isVerifiedMember = user.status === 'active';
-  const initialChannel = resubmitLoan?.decryptedSensitiveNotes?.channel || 'mfs';
-  const initialProvider =
-    resubmitLoan?.decryptedSensitiveNotes?.provider ||
-    (initialChannel === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0]);
+  const [fetchedBankInfo, setFetchedBankInfo] = useState<MemberPrimaryBankInfo | null>(
+    () => user.registrationDetails?.primaryBankInfo || null
+  );
+  const [loadingBankInfo, setLoadingBankInfo] = useState(false);
+
+  const defaultBankInfo = useMemo<MemberPrimaryBankInfo | null>(() => {
+    const raw = user.registrationDetails?.primaryBankInfo ?? fetchedBankInfo;
+    if (!raw || !raw.bankName?.trim() || !raw.accountNo?.trim()) return null;
+    return {
+      bankName: raw.bankName.trim(),
+      branchName: (raw.branchName || '').trim(),
+      accountName: (raw.accountName || '').trim(),
+      accountNo: raw.accountNo.trim(),
+    };
+  }, [user.registrationDetails?.primaryBankInfo, fetchedBankInfo]);
+
+  useEffect(() => {
+    if (user.registrationDetails?.primaryBankInfo) {
+      setFetchedBankInfo(user.registrationDetails.primaryBankInfo);
+      return;
+    }
+    if (!isVerifiedMember || user.role === 'admin') return;
+    let cancelled = false;
+    setLoadingBankInfo(true);
+    api
+      .getProfile()
+      .then((res) => {
+        if (!cancelled) {
+          setFetchedBankInfo(res.user.registrationDetails?.primaryBankInfo || null);
+        }
+      })
+      .catch(() => {
+        // Keep silent; user can still select "Other" bank or MFS
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingBankInfo(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user.id, user.role, user.registrationDetails?.primaryBankInfo, isVerifiedMember]);
+
+  const initialChannel: 'bank' | 'mfs' =
+    resubmitLoan?.decryptedSensitiveNotes?.channel === 'mfs' ? 'mfs' : 'bank';
 
   const [amount, setAmount] = useState(
     resubmitLoan ? String(resubmitLoan.amount) : String(Math.min(20000, maxLoanAmount))
@@ -152,9 +199,48 @@ export function RequestQardHasanLoanForm({
   const [resubmissionNote, setResubmissionNote] = useState('');
   const [rewritingField, setRewritingField] = useState<'purpose' | 'context' | null>(null);
   const [channel, setChannel] = useState<'bank' | 'mfs'>(initialChannel);
-  const [provider, setProvider] = useState<string>(initialProvider);
-  const [disbursementAccount, setDisbursementAccount] = useState(
-    resubmitLoan?.decryptedSensitiveNotes?.disbursementAccount || ''
+  const [bankSource, setBankSource] = useState<'default' | 'other'>(() => {
+    if (resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank') {
+      const prevProvider = (resubmitLoan.decryptedSensitiveNotes.provider || '').trim();
+      const prevAcct = (resubmitLoan.decryptedSensitiveNotes.disbursementAccount || '').trim();
+      const saved = user.registrationDetails?.primaryBankInfo;
+      if (saved && prevProvider === saved.bankName?.trim() && prevAcct === saved.accountNo?.trim()) {
+        return 'default';
+      }
+      return 'other';
+    }
+    return defaultBankInfo ? 'default' : 'other';
+  });
+  const [otherBankName, setOtherBankName] = useState<string>(() =>
+    resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank'
+      ? resubmitLoan.decryptedSensitiveNotes.provider || ''
+      : ''
+  );
+  const [otherBranchName, setOtherBranchName] = useState<string>(() =>
+    resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank'
+      ? resubmitLoan.decryptedSensitiveNotes.bankBranch || ''
+      : ''
+  );
+  const [otherAccountName, setOtherAccountName] = useState<string>(() =>
+    resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank'
+      ? resubmitLoan.decryptedSensitiveNotes.bankAccountName || user.name || ''
+      : user.name || ''
+  );
+  const [otherAccountNo, setOtherAccountNo] = useState<string>(() =>
+    resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank'
+      ? resubmitLoan.decryptedSensitiveNotes.disbursementAccount || ''
+      : ''
+  );
+  const [otherBankResetTrigger, setOtherBankResetTrigger] = useState(0);
+  const [mfsProvider, setMfsProvider] = useState<string>(() =>
+    resubmitLoan?.decryptedSensitiveNotes?.channel === 'mfs'
+      ? resubmitLoan.decryptedSensitiveNotes.provider || MFS_PROVIDERS[0]
+      : MFS_PROVIDERS[0]
+  );
+  const [mfsAccount, setMfsAccount] = useState<string>(() =>
+    resubmitLoan?.decryptedSensitiveNotes?.channel === 'mfs'
+      ? resubmitLoan.decryptedSensitiveNotes.disbursementAccount || ''
+      : ''
   );
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [termsHighlight, setTermsHighlight] = useState(false);
@@ -170,27 +256,63 @@ export function RequestQardHasanLoanForm({
 
   const amountEditedRef = useRef(Boolean(resubmitLoan));
   const monthsEditedRef = useRef(Boolean(resubmitLoan));
+  const bankSourceTouchedRef = useRef(false);
   const submittingRef = useRef(false);
+
+  // When profile primaryBankInfo hydrates asynchronously, pre-select "My default bank"
+  // unless the user already interacted with the bank selector.
+  useEffect(() => {
+    if (!defaultBankInfo || bankSourceTouchedRef.current) return;
+    if (resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank') {
+      const prevProvider = (resubmitLoan.decryptedSensitiveNotes.provider || '').trim();
+      const prevAcct = (resubmitLoan.decryptedSensitiveNotes.disbursementAccount || '').trim();
+      const matchesDefault =
+        prevProvider === defaultBankInfo.bankName && prevAcct === defaultBankInfo.accountNo;
+      setBankSource(matchesDefault ? 'default' : 'other');
+      return;
+    }
+    if (!resubmitLoan) {
+      setBankSource('default');
+    }
+  }, [defaultBankInfo, resubmitLoan]);
 
   useEffect(() => {
     if (!resubmitLoan) return;
     amountEditedRef.current = true;
     monthsEditedRef.current = true;
+    bankSourceTouchedRef.current = false;
     setAmount(String(resubmitLoan.amount));
     setInstallmentMonths(String(resubmitLoan.installmentMonths));
     setPurpose(resubmitLoan.purpose || '');
     setUrgencyLevel(resubmitLoan.urgencyLevel || 'normal');
     setEmergencyContext(resubmitLoan.decryptedSensitiveNotes?.emergencyContext || '');
-    const ch = resubmitLoan.decryptedSensitiveNotes?.channel || 'mfs';
+    const ch: 'bank' | 'mfs' =
+      resubmitLoan.decryptedSensitiveNotes?.channel === 'mfs' ? 'mfs' : 'bank';
     setChannel(ch);
-    setProvider(
-      resubmitLoan.decryptedSensitiveNotes?.provider ||
-        (ch === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0])
-    );
-    setDisbursementAccount(resubmitLoan.decryptedSensitiveNotes?.disbursementAccount || '');
+    if (ch === 'mfs') {
+      setMfsProvider(resubmitLoan.decryptedSensitiveNotes?.provider || MFS_PROVIDERS[0]);
+      setMfsAccount(resubmitLoan.decryptedSensitiveNotes?.disbursementAccount || '');
+    } else {
+      const prevProvider = (resubmitLoan.decryptedSensitiveNotes?.provider || '').trim();
+      const prevAcct = (resubmitLoan.decryptedSensitiveNotes?.disbursementAccount || '').trim();
+      const matchesDefault =
+        Boolean(defaultBankInfo) &&
+        prevProvider === defaultBankInfo!.bankName &&
+        prevAcct === defaultBankInfo!.accountNo;
+      setBankSource(matchesDefault ? 'default' : 'other');
+      if (!matchesDefault) {
+        setOtherBankName(prevProvider);
+        setOtherBranchName(resubmitLoan.decryptedSensitiveNotes?.bankBranch || '');
+        setOtherAccountName(
+          resubmitLoan.decryptedSensitiveNotes?.bankAccountName || user.name || ''
+        );
+        setOtherAccountNo(prevAcct);
+        setOtherBankResetTrigger((n) => n + 1);
+      }
+    }
     setResubmissionNote('');
     setAgreedToTerms(false);
-  }, [resubmitLoan]);
+  }, [resubmitLoan, defaultBankInfo, user.name]);
 
   useEffect(() => {
     if (!config || resubmitLoan) return;
@@ -347,7 +469,37 @@ export function RequestQardHasanLoanForm({
       );
       return;
     }
-    if (!purpose.trim() || !disbursementAccount.trim() || !provider.trim()) {
+    let resolvedProvider = '';
+    let resolvedAccount = '';
+    let resolvedBranch: string | undefined;
+    let resolvedAccountName: string | undefined;
+
+    if (channel === 'bank') {
+      if (bankSource === 'default') {
+        if (!defaultBankInfo) {
+          showError(t('missingFieldsTitle'), t('defaultBankMissingHint'));
+          return;
+        }
+        resolvedProvider = defaultBankInfo.bankName;
+        resolvedAccount = defaultBankInfo.accountNo;
+        resolvedBranch = defaultBankInfo.branchName || undefined;
+        resolvedAccountName = defaultBankInfo.accountName || undefined;
+      } else {
+        if (!otherBankName.trim() || !otherBranchName.trim() || !otherAccountNo.trim()) {
+          showError(t('missingFieldsTitle'), t('missingOtherBankFieldsDesc'));
+          return;
+        }
+        resolvedProvider = otherBankName.trim();
+        resolvedAccount = otherAccountNo.trim();
+        resolvedBranch = otherBranchName.trim();
+        resolvedAccountName = otherAccountName.trim() || undefined;
+      }
+    } else {
+      resolvedProvider = mfsProvider.trim();
+      resolvedAccount = mfsAccount.trim();
+    }
+
+    if (!purpose.trim() || !resolvedAccount || !resolvedProvider) {
       showError(t('missingFieldsTitle'), t('missingFieldsDesc'));
       return;
     }
@@ -398,12 +550,18 @@ export function RequestQardHasanLoanForm({
       urgencyLevel,
       emergencyContext: emergencyContext.trim() || undefined,
       channel,
-      provider: provider.trim() || (channel === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0]),
-      disbursementAccount: disbursementAccount.trim(),
-      guarantorIds: needsGuarantors ? [...validSelectedGuarantorIds] : undefined,
+      provider: resolvedProvider,
+      disbursementAccount: resolvedAccount,
+      ...(resolvedBranch ? { bankBranch: resolvedBranch } : {}),
+      ...(resolvedAccountName ? { bankAccountName: resolvedAccountName } : {}),
+      guarantorIds: needsGuarantorIdsPayload(),
       authMethod,
       authSecret: authSecret.trim(),
     };
+
+    function needsGuarantorIdsPayload() {
+      return needsGuarantors ? [...validSelectedGuarantorIds] : undefined;
+    }
 
     submittingRef.current = true;
     setSubmitting(true);
@@ -418,6 +576,8 @@ export function RequestQardHasanLoanForm({
             channel: payload.channel,
             provider: payload.provider,
             disbursementAccount: payload.disbursementAccount,
+            bankBranch: payload.bankBranch,
+            bankAccountName: payload.bankAccountName,
             resubmissionNote: resubmissionNote.trim() || undefined,
             authMethod: payload.authMethod,
             authSecret: payload.authSecret,
@@ -428,7 +588,8 @@ export function RequestQardHasanLoanForm({
       setPurpose('');
       setUrgencyLevel('normal');
       setEmergencyContext('');
-      setDisbursementAccount('');
+      setOtherAccountNo('');
+      setMfsAccount('');
       setResubmissionNote('');
       setAuthSecret('');
       setSelectedGuarantorIds([]);
@@ -884,68 +1045,304 @@ export function RequestQardHasanLoanForm({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label
-              htmlFor={`qard-loan-channel-${variant}`}
-              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
+        <div className="space-y-3 rounded-xl border border-slate-200/85 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3.5">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
+                {t('payoutChannelLabel')}
+              </span>
+              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                {channel === 'bank' ? t('channelBankDefaultBadge') : t('channelMfsSelectedBadge')}
+              </span>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label={t('payoutChannelLabel')}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2"
             >
-              {t('payoutChannelLabel')}
-            </label>
-            <select
-              id={`qard-loan-channel-${variant}`}
-              disabled={fieldsLocked}
-              value={channel}
-              onChange={(e) => {
-                const ch = e.target.value === 'bank' ? 'bank' : 'mfs';
-                setChannel(ch);
-                setProvider(ch === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0]);
-              }}
-              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-50"
-            >
-              <option value="mfs">{t('channelMfs')}</option>
-              <option value="bank">{t('channelBank')}</option>
-            </select>
-          </div>
-          <div>
-            <label
-              htmlFor={`qard-loan-provider-${variant}`}
-              className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-            >
-              {channel === 'mfs' ? t('mfsProviderLabel') : t('bankProviderLabel')}
-            </label>
-            <ProviderSelect
-              id={`qard-loan-provider-${variant}`}
-              options={channel === 'mfs' ? MFS_PROVIDERS : BANK_PROVIDERS}
-              value={provider}
-              onChange={setProvider}
-              disabled={fieldsLocked}
-              placeholder={
-                channel === 'mfs'
-                  ? t('searchMfs')
-                  : t('searchBanks', { count: BANK_PROVIDERS.length })
-              }
-            />
-          </div>
-        </div>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={channel === 'bank'}
+                disabled={fieldsLocked}
+                onClick={() => {
+                  setChannel('bank');
+                }}
+                className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer disabled:opacity-50 ${
+                  channel === 'bank'
+                    ? 'border-emerald-500/80 dark:border-emerald-500/60 bg-emerald-50/90 dark:bg-emerald-950/45 text-emerald-950 dark:text-emerald-100 ring-1 ring-emerald-500/30 shadow-2xs'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                }`}
+              >
+                <span
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    channel === 'bank'
+                      ? 'bg-emerald-700 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  <Landmark className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold truncate">{t('channelBank')}</span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400 truncate">
+                    {t('channelBankSubtitle')}
+                  </span>
+                </span>
+              </button>
 
-        <div>
-          <label
-            htmlFor={`qard-loan-account-${variant}`}
-            className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-          >
-            {t('payoutAccountLabel')}
-          </label>
-          <input
-            id={`qard-loan-account-${variant}`}
-            type="text"
-            required
-            disabled={fieldsLocked}
-            value={disbursementAccount}
-            onChange={(e) => setDisbursementAccount(e.target.value)}
-            placeholder={channel === 'mfs' ? '017XX-XXXXXX' : t('bankAccountPlaceholder')}
-            className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 disabled:opacity-50"
-          />
+              <button
+                type="button"
+                role="radio"
+                aria-checked={channel === 'mfs'}
+                disabled={fieldsLocked}
+                onClick={() => {
+                  setChannel('mfs');
+                }}
+                className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer disabled:opacity-50 ${
+                  channel === 'mfs'
+                    ? 'border-teal-500/80 dark:border-teal-500/60 bg-teal-50/90 dark:bg-teal-950/45 text-teal-950 dark:text-teal-100 ring-1 ring-teal-500/30 shadow-2xs'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                }`}
+              >
+                <span
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    channel === 'mfs'
+                      ? 'bg-teal-700 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  <Smartphone className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold truncate">{t('channelMfs')}</span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400 truncate">
+                    {t('channelMfsActionHint')}
+                  </span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {channel === 'bank' ? (
+            <div className="space-y-3 pt-1 border-t border-slate-200/70 dark:border-slate-800">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    {t('bankChoiceHeading')}
+                  </span>
+                  {loadingBankInfo && !defaultBankInfo && (
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      {t('loadingSavedBank')}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={fieldsLocked || !defaultBankInfo}
+                    onClick={() => {
+                      bankSourceTouchedRef.current = true;
+                      setBankSource('default');
+                    }}
+                    className={`min-h-[42px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                      bankSource === 'default' && defaultBankInfo
+                        ? 'border-emerald-500/80 dark:border-emerald-500/60 bg-white dark:bg-slate-900 text-emerald-900 dark:text-emerald-100 ring-1 ring-emerald-500/30'
+                        : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <CheckCircle2
+                        className={`w-4 h-4 shrink-0 ${
+                          bankSource === 'default' && defaultBankInfo
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-slate-400'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="text-xs font-semibold truncate">{t('myDefaultBankOption')}</span>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={fieldsLocked}
+                    onClick={() => {
+                      bankSourceTouchedRef.current = true;
+                      setBankSource('other');
+                    }}
+                    className={`min-h-[42px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:opacity-50 ${
+                      bankSource === 'other' || !defaultBankInfo
+                        ? 'border-emerald-500/80 dark:border-emerald-500/60 bg-white dark:bg-slate-900 text-emerald-900 dark:text-emerald-100 ring-1 ring-emerald-500/30'
+                        : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Building2
+                        className={`w-4 h-4 shrink-0 ${
+                          bankSource === 'other' || !defaultBankInfo
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-slate-400'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="text-xs font-semibold truncate">{t('otherBankTransactionOption')}</span>
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {bankSource === 'default' && defaultBankInfo ? (
+                <div className="rounded-xl border border-emerald-200/85 dark:border-emerald-900/60 bg-white/95 dark:bg-slate-900/90 p-3 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                      {t('prefilledDefaultBankTitle')}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={fieldsLocked}
+                      onClick={() => {
+                        bankSourceTouchedRef.current = true;
+                        setBankSource('other');
+                      }}
+                      className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      {t('useAnotherBankLink')}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400 block">
+                        {t('bankProviderLabel')}
+                      </span>
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {defaultBankInfo.bankName}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400 block">
+                        {t('bankBranchLabel')}
+                      </span>
+                      <span className="font-medium text-slate-900 dark:text-white">
+                        {defaultBankInfo.branchName || '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400 block">
+                        {t('bankAccountHolderLabel')}
+                      </span>
+                      <span className="font-medium text-slate-900 dark:text-white">
+                        {defaultBankInfo.accountName || user.name}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400 block">
+                        {t('bankAccountNumberLabel')}
+                      </span>
+                      <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        {defaultBankInfo.accountNo}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-slate-200/85 dark:border-slate-800 bg-white/95 dark:bg-slate-900/90 p-3 space-y-3">
+                  {!defaultBankInfo && !loadingBankInfo && (
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
+                      {t('noSavedBankProfileHint')}
+                    </p>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <BdBankBranchFields
+                      bankName={otherBankName}
+                      branchName={otherBranchName}
+                      onBankNameChange={setOtherBankName}
+                      onBranchNameChange={setOtherBranchName}
+                      required
+                      idPrefix={`qard-other-bank-${variant}`}
+                      compact
+                      resetTrigger={otherBankResetTrigger}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor={`qard-other-account-name-${variant}`}
+                        className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        {t('bankAccountHolderLabel')}
+                      </label>
+                      <input
+                        id={`qard-other-account-name-${variant}`}
+                        type="text"
+                        disabled={fieldsLocked}
+                        value={otherAccountName}
+                        onChange={(e) => setOtherAccountName(e.target.value)}
+                        placeholder={t('bankAccountHolderPlaceholder')}
+                        className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 disabled:opacity-50"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor={`qard-loan-account-${variant}`}
+                        className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        {t('bankAccountNumberLabel')} <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        id={`qard-loan-account-${variant}`}
+                        type="text"
+                        required
+                        disabled={fieldsLocked}
+                        value={otherAccountNo}
+                        onChange={(e) => setOtherAccountNo(e.target.value)}
+                        placeholder={t('bankAccountPlaceholder')}
+                        className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 disabled:opacity-50"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200/70 dark:border-slate-800">
+              <div>
+                <label
+                  htmlFor={`qard-loan-provider-${variant}`}
+                  className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  {t('mfsProviderLabel')}
+                </label>
+                <ProviderSelect
+                  id={`qard-loan-provider-${variant}`}
+                  options={MFS_PROVIDERS}
+                  value={mfsProvider}
+                  onChange={setMfsProvider}
+                  disabled={fieldsLocked}
+                  placeholder={t('searchMfs')}
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor={`qard-loan-account-${variant}`}
+                  className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  {t('mfsWalletAccountLabel')} <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id={`qard-loan-account-${variant}`}
+                  type="text"
+                  required
+                  disabled={fieldsLocked}
+                  value={mfsAccount}
+                  onChange={(e) => setMfsAccount(e.target.value)}
+                  placeholder="017XX-XXXXXX"
+                  className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 disabled:opacity-50"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         <div>

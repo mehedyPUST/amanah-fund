@@ -697,6 +697,8 @@ export interface LoanSensitiveDetails {
   disbursementAccount: string;
   channel: 'bank' | 'mfs';
   provider: string;
+  bankBranch?: string;
+  bankAccountName?: string;
 }
 
 export interface EligibilityCheck {

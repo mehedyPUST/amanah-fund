@@ -4,8 +4,8 @@ import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VaultState } from '../src/server/db.ts';
-import type { FundConfig, LoanRequest, PreApprovedPhoneRecord } from '../src/types/coop.ts';
-import { encryptSensitiveObject } from '../src/server/crypto.ts';
+import type { FundConfig, LoanRequest, LoanSensitiveDetails, PreApprovedPhoneRecord } from '../src/types/coop.ts';
+import { decryptSensitiveObject, encryptSensitiveObject } from '../src/server/crypto.ts';
 import { buildDashboardOverview } from '../src/server/coopService.ts';
 import {
   computeSeparatedFundPools,
@@ -808,16 +808,27 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
         installmentMonths: 2,
         purpose: 'Medical bill payment support',
         urgencyLevel: 'high',
-        channel: 'mfs',
-        provider: 'bKash',
-        disbursementAccount: '01711223344',
+        channel: 'bank',
+        provider: 'Dutch-Bangla Bank PLC',
+        disbursementAccount: '1011000223344',
+        bankBranch: 'Motijheel Branch, Dhaka',
+        bankAccountName: 'Amina Borrower',
         authMethod: 'password',
         authSecret: 'Password123!',
       }),
     });
     expect(loanApplyRes.status).toBe(201);
-    const submittedLoan = (await loanApplyRes.json()).loan;
+    const submittedLoan = (await loanApplyRes.json()).loan as LoanRequest;
     expect(submittedLoan.status).toBe('pending_shura_review');
+    const savedLoanRecord = mockState.loans.find((l) => l.id === submittedLoan.id)!;
+    const savedBankDetails = decryptSensitiveObject<LoanSensitiveDetails>(
+      savedLoanRecord.encryptedSensitiveNotes
+    );
+    expect(savedBankDetails.channel).toBe('bank');
+    expect(savedBankDetails.provider).toBe('Dutch-Bangla Bank PLC');
+    expect(savedBankDetails.disbursementAccount).toBe('1011000223344');
+    expect(savedBankDetails.bankBranch).toBe('Motijheel Branch, Dhaka');
+    expect(savedBankDetails.bankAccountName).toBe('Amina Borrower');
 
     const overviewAfterLoan = buildDashboardOverview(mockState, {
       ...mockState.users[1],

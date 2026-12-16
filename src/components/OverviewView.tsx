@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -17,6 +18,7 @@ import { motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import type {
+  Contribution,
   DashboardOverview,
   DashboardSectionId,
   LoanRequest,
@@ -24,15 +26,18 @@ import type {
 } from '../types/coop.ts';
 import { computeContributionRateReviewStatus } from '../utils/contributionSchedule.ts';
 import { formatBillingMonth, formatMoney, formatShortDate } from '../utils/format.ts';
+import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
 import type { ManagerDeskTab } from './ManagerDeskView.tsx';
 import { MotionCard } from './MotionCard.tsx';
+import { P2pRecipientAckDashboardCard } from './P2pRecipientAckWindow.tsx';
 import { StatusText } from './StatusText.tsx';
 
 export type NavTab = DashboardSectionId;
 
 interface OverviewViewProps {
   overview: DashboardOverview | null;
+  contributions?: Contribution[];
   loans: LoanRequest[];
   user: PublicUser;
   loading: boolean;
@@ -40,10 +45,12 @@ interface OverviewViewProps {
   onOpenManagerDeskTab?: (tab: ManagerDeskTab) => void;
   onOpenMonthlyRateSettings?: () => void;
   onViewMemberProfile?: (userId: string) => void;
+  onOpenP2pAckWindow?: (focusedKey?: string) => void;
 }
 
 export function OverviewView({
   overview,
+  contributions = [],
   loans,
   user,
   loading,
@@ -51,11 +58,23 @@ export function OverviewView({
   onOpenManagerDeskTab,
   onOpenMonthlyRateSettings,
   onViewMemberProfile,
+  onOpenP2pAckWindow,
 }: OverviewViewProps) {
   const t = useTranslations('Dashboard');
   const tOv = useTranslations('Dashboard.overviewView');
   const tNav = useTranslations('Navigation');
   const tCommon = useTranslations('Common');
+  const isAdminUser = user.role === 'admin';
+  const overviewProjectStartDate = resolveProjectStartDate(overview?.config);
+  const incomingP2pAckItems = useMemo(() => {
+    if (isAdminUser || user.status !== 'active') return [];
+    return collectIncomingP2pAckItems({
+      contributions,
+      loans,
+      recipientUserId: user.id,
+      projectStartDate: overviewProjectStartDate,
+    });
+  }, [isAdminUser, user.status, user.id, contributions, loans, overviewProjectStartDate]);
 
   if (loading || !overview) {
     return (
@@ -375,37 +394,23 @@ export function OverviewView({
         </section>
       )}
 
-      {!isAdmin && (personal.pendingP2pAckCount || 0) > 0 && (
-        <section className="bg-sky-50/80 dark:bg-sky-950/35 backdrop-blur-md border border-sky-200/85 dark:border-sky-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div className="flex items-start gap-3">
-            <CheckCircle2 className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-0.5">
-              <div className="text-[13px] font-semibold text-sky-900 dark:text-sky-200">
-                {tOv('p2pAckPendingTitle', { count: personal.pendingP2pAckCount || 0 })}
-              </div>
-              <p className="text-[13px] text-sky-800 dark:text-sky-300">
-                {tOv('p2pAckPendingDesc')}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => onNavigate('monthly-contribution')}
-              className="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-medium whitespace-nowrap cursor-pointer"
-            >
-              {tOv('p2pAckCheckContribBtn')}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('quard-hasan')}
-              className="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-lg border border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-300 hover:bg-sky-100/70 dark:hover:bg-sky-900/40 text-xs font-medium whitespace-nowrap cursor-pointer"
-            >
-              {tOv('p2pAckCheckKistiBtn')}
-            </button>
-          </div>
-        </section>
-      )}
+      {!isAdmin &&
+        (incomingP2pAckItems.length > 0 || (personal.pendingP2pAckCount || 0) > 0) && (
+          <P2pRecipientAckDashboardCard
+            items={incomingP2pAckItems}
+            pendingCount={personal.pendingP2pAckCount || 0}
+            currency={ccy}
+            onOpenWindow={(focusedKey) => {
+              if (onOpenP2pAckWindow) {
+                onOpenP2pAckWindow(focusedKey);
+              } else {
+                onNavigate('monthly-contribution');
+              }
+            }}
+            onNavigateContributions={() => onNavigate('monthly-contribution')}
+            onNavigateLoans={() => onNavigate('quard-hasan')}
+          />
+        )}
 
       {/* Guarantor Co-Sign Alert */}
       {myGuarantorRequests.length > 0 && (
