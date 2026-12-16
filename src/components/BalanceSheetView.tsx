@@ -254,7 +254,10 @@ export function BalanceSheetView({
   const [activeTab, setActiveTab] = useState<WorkbookTab>('balance-sheet');
   const [displayMode, setDisplayMode] = useState<'sheet' | 'summary'>('sheet');
   const [freezeIdentityCols, setFreezeIdentityCols] = useState(true);
-  const [mobileViewMode, setMobileViewMode] = useState<'sheet' | 'cards'>('cards');
+  const [mobileViewMode, setMobileViewMode] = useState<'sheet' | 'cards'>(() => {
+    if (typeof window === 'undefined') return 'sheet';
+    return window.innerWidth < 768 ? 'cards' : 'sheet';
+  });
   const [mobileCardSearch, setMobileCardSearch] = useState('');
   const [mobileCardFilter, setMobileCardFilter] = useState<'all' | 'paid' | 'due' | 'qard'>('all');
   const [sortField, setSortField] = useState<SortField>('serialNo');
@@ -1751,24 +1754,43 @@ export function BalanceSheetView({
                   <span>Freeze A–B</span>
                 </button>
 
-                {/* Desktop Sheet View (default) / Summary Card Toggle */}
+                {/* Cards / Sheet / Summary — available on mobile and desktop */}
                 <div
                   role="group"
                   aria-label="Balance Sheet view mode"
-                  className="hidden md:inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 overflow-hidden shrink-0"
+                  className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 overflow-hidden shrink-0"
                 >
                   <button
                     type="button"
-                    aria-pressed={displayMode === 'sheet'}
-                    onClick={() => setDisplayMode('sheet')}
+                    aria-pressed={displayMode === 'sheet' && mobileViewMode === 'cards'}
+                    onClick={() => {
+                      setDisplayMode('sheet');
+                      setMobileViewMode('cards');
+                    }}
                     className={`h-8 px-2.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                      displayMode === 'sheet'
+                      displayMode === 'sheet' && mobileViewMode === 'cards'
+                        ? 'bg-emerald-600 text-white'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t('viewToggleCards')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={displayMode === 'sheet' && mobileViewMode === 'sheet'}
+                    onClick={() => {
+                      setDisplayMode('sheet');
+                      setMobileViewMode('sheet');
+                    }}
+                    className={`h-8 px-2.5 text-xs font-semibold inline-flex items-center gap-1.5 border-l border-slate-200 dark:border-slate-700 transition-colors cursor-pointer whitespace-nowrap ${
+                      displayMode === 'sheet' && mobileViewMode === 'sheet'
                         ? 'bg-emerald-600 text-white'
                         : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
                     <Table2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Sheet View</span>
+                    <span>{t('viewToggleSheet')}</span>
                   </button>
                   <button
                     type="button"
@@ -1778,52 +1800,6 @@ export function BalanceSheetView({
                       displayMode === 'summary'
                         ? 'bg-emerald-600 text-white'
                         : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Summary Card</span>
-                  </button>
-                </div>
-
-                {/* Mobile Cards / Sheet / Summary Switch */}
-                <div className="inline-flex md:hidden items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDisplayMode('sheet');
-                      setMobileViewMode('cards');
-                    }}
-                    className={`h-8 px-2.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                      displayMode === 'sheet' && mobileViewMode === 'cards'
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t('viewToggleCards')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDisplayMode('sheet');
-                      setMobileViewMode('sheet');
-                    }}
-                    className={`h-8 px-2.5 text-xs font-semibold inline-flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 cursor-pointer whitespace-nowrap ${
-                      displayMode === 'sheet' && mobileViewMode === 'sheet'
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    <Table2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t('viewToggleSheet')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDisplayMode('summary')}
-                    className={`h-8 px-2.5 text-xs font-semibold inline-flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 cursor-pointer whitespace-nowrap ${
-                      displayMode === 'summary'
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <Sigma className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2039,14 +2015,13 @@ export function BalanceSheetView({
         </div>
       </div>
 
-      {/* 3. Authentic Formula Bar (Name Box + fx; hidden in Summary Card or Mobile Cards mode) */}
+      {/* 3. Authentic Formula Bar (Name Box + fx; hidden in Summary Card or Cards mode) */}
       <div
         className={`shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 items-center h-9 print-hidden ${
-          activeTab === 'balance-sheet' && displayMode === 'summary'
+          activeTab === 'balance-sheet' &&
+          (displayMode === 'summary' || mobileViewMode === 'cards')
             ? 'hidden'
-            : activeTab === 'balance-sheet' && mobileViewMode === 'cards'
-              ? 'hidden md:flex'
-              : 'flex'
+            : 'flex'
         }`}
       >
         <div
@@ -2189,10 +2164,10 @@ export function BalanceSheetView({
 
         {activeTab === 'balance-sheet' && displayMode === 'sheet' && (
           <>
-            {/* Mobile Member Card View (Default on mobile viewports < md) */}
+            {/* Member Card View (available on mobile and desktop) */}
             {mobileViewMode === 'cards' && (
               <div
-                className={`md:hidden ${
+                className={`${
                   isFullScreen ? 'flex-1 min-h-0 overflow-y-auto px-2.5 pb-4' : ''
                 }`}
               >
@@ -2289,10 +2264,10 @@ export function BalanceSheetView({
                   </div>
                 </div>
 
-                {/* Member Cards List */}
-                <div className="py-3 space-y-2.5">
+                {/* Member Cards List — single column on mobile, multi-column on desktop */}
+                <div className="py-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 md:gap-3">
                   {mobileCardRows.length === 0 ? (
-                    <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 p-8 text-center">
+                    <div className="md:col-span-2 xl:col-span-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 p-8 text-center">
                       <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                         {t('emptyTitle')}
                       </p>
@@ -2641,10 +2616,10 @@ export function BalanceSheetView({
               </div>
             )}
 
-            {/* Abbreviation Legend Line at Top of Sheet (hidden in Mobile Cards mode) */}
+            {/* Abbreviation Legend Line at Top of Sheet (hidden in Cards mode) */}
             <div
               className={`shrink-0 border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/50 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 items-center justify-between gap-2 ${
-                mobileViewMode === 'cards' ? 'hidden md:flex' : 'flex'
+                mobileViewMode === 'cards' ? 'hidden' : 'flex'
               }`}
             >
               <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
@@ -2687,7 +2662,7 @@ export function BalanceSheetView({
               tabIndex={0}
               onKeyDown={handleGridKeyDown}
               className={`${
-                mobileViewMode === 'cards' ? 'hidden md:block' : 'block'
+                mobileViewMode === 'cards' ? 'hidden' : 'block'
               } overflow-auto ${isFullScreen ? 'flex-1 min-h-0' : 'max-h-[68vh]'} focus:outline-none`}
             >
               <table className="w-full border-collapse text-xs select-none">

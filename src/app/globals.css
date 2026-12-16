@@ -599,6 +599,53 @@ html.dark .amanah-ambient-canvas {
   }
 }
 
+/* Justified body text inside every Amanah card surface app-wide */
+:is(
+  .amanah-card-emerald,
+  .amanah-card-teal,
+  .amanah-card-amber,
+  .amanah-card-sky,
+  .amanah-card-violet,
+  .amanah-card-rose
+) {
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+}
+
+/* Keep controls and short UI chrome left/center aligned inside cards */
+:is(
+  .amanah-card-emerald,
+  .amanah-card-teal,
+  .amanah-card-amber,
+  .amanah-card-sky,
+  .amanah-card-violet,
+  .amanah-card-rose
+) :is(
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  label,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  nav,
+  table,
+  th,
+  td,
+  [role='button'],
+  [role='tab'],
+  [role='menuitem']
+) {
+  text-align: start;
+  hyphens: manual;
+}
+
 /* Tighter section spacing & unified radius on small screens inside app surfaces */
 @media (max-width: 639px) {
   [data-surface='app'] :is(
