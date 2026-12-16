@@ -10,6 +10,7 @@ import {
   ArrowRight,
   BadgeCheck,
   BellRing,
+  CalendarClock,
   ChartColumn,
   CheckCircle2,
   ChevronLeft,
@@ -47,6 +48,7 @@ import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { CommitteesView } from './CommitteesView.tsx';
 import { CommunityView } from './CommunityView.tsx';
+import { MeetingsView } from './MeetingsView.tsx';
 import { MobileDashboardShellSkeleton } from './DashboardSkeletons.tsx';
 import { HeaderNotificationBell } from './HeaderNotificationBell.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
@@ -144,6 +146,7 @@ const MEMBER_NAV_ITEMS: NavItemConfig[] = [
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'community', label: 'Community', Icon: MessagesSquare, group: 'cooperativeShura', iconColor: 'sky' },
+  { id: 'meetings', label: 'Meetings', Icon: CalendarClock, group: 'cooperativeShura', iconColor: 'teal' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'committees', label: 'Committees', Icon: Landmark, group: 'cooperativeShura', iconColor: 'emerald' },
   { id: 'statistics', label: 'Statistics', Icon: ChartColumn, group: 'cooperativeShura', iconColor: 'emerald' },
@@ -163,6 +166,7 @@ const ADMIN_PRIMARY_ITEMS: NavItemConfig[] = [
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'community', label: 'Community', Icon: MessagesSquare, group: 'cooperativeShura', iconColor: 'sky' },
+  { id: 'meetings', label: 'Meetings', Icon: CalendarClock, group: 'cooperativeShura', iconColor: 'teal' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'committees', label: 'Committees', Icon: Landmark, group: 'cooperativeShura', iconColor: 'emerald' },
   { id: 'notifications', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
@@ -185,6 +189,7 @@ const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> 
   'balance-sheet': 'teal',
   voting: 'amber',
   community: 'sky',
+  meetings: 'teal',
   members: 'sky',
   committees: 'emerald',
   statistics: 'emerald',
@@ -245,6 +250,7 @@ const SECTION_TONE_MAP: Record<DashboardSectionId, SectionAccentTone> = {
   'balance-sheet': 'emerald',
   'member-profile': 'emerald',
   community: 'emerald',
+  meetings: 'emerald',
   'member-registry': 'emerald',
   'site-settings': 'emerald',
   'site-activity': 'emerald',
@@ -2215,6 +2221,14 @@ export function DashboardShell() {
         onClick: () => navigateToPage('community', true),
       },
       {
+        id: 'meetings',
+        label: tNav('meetings'),
+        Icon: CalendarClock,
+        iconColor: 'teal' as NavIconColor,
+        active: activeSection === 'meetings',
+        onClick: () => navigateToPage('meetings', true),
+      },
+      {
         id: 'members',
         label: tNav('members'),
         Icon: UsersRound,
@@ -3297,6 +3311,17 @@ export function DashboardShell() {
                     isShuraMember={isShuraMember}
                     isAccountsMember={isAccountsMember}
                     onRefreshWorkspace={handleRefreshWithAutoSync}
+                    onViewMemberProfile={handleViewMemberProfile}
+                  />
+                </section>
+              )}
+
+              {activeSection === 'meetings' && (
+                <section id="meetings" className="space-y-4 pb-8">
+                  <MeetingsView
+                    user={user}
+                    isShuraMember={isShuraMember}
+                    isAccountsMember={isAccountsMember}
                     onViewMemberProfile={handleViewMemberProfile}
                   />
                 </section>

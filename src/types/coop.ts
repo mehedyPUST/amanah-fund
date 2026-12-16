@@ -18,6 +18,7 @@ export type DashboardSectionId =
   | 'voting'
   | 'transaction-history'
   | 'community'
+  | 'meetings'
   | 'committee-desk'
   | 'site-activity'
   | 'member-registry'
