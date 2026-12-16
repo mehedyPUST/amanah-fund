@@ -17187,7 +17187,7 @@ apiRouter.post(
         ? req.body.audienceMemberIds
         : [];
       const audienceMemberIds = Array.from(
-        new Set(
+        new Set<string>(
           rawMemberIds
             .map((id: unknown) => (typeof id === 'string' ? id.trim() : ''))
             .filter(Boolean)

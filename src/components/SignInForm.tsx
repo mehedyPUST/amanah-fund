@@ -35,6 +35,7 @@ import {
   setSelectedPinAccountId,
 } from '../utils/mobileDeviceAuth.ts';
 import {
+  isMobileViewport,
   navigateWithHardFallback,
   setMobileBrowseMode,
 } from '../utils/mobileSession.ts';
@@ -151,6 +152,10 @@ export function SignInForm() {
   const [selectedLoginRole, setSelectedLoginRole] = useState<SessionRole>('member');
   const [roleSwitchBusy, setRoleSwitchBusy] = useState(false);
 
+  function getPostLoginTarget(): string {
+    return isMobileViewport() ? '/' : '/dashboard';
+  }
+
   function openLoginSuccessModal(
     loggedInUser: PublicUser,
     custom?: {
@@ -175,7 +180,9 @@ export function SignInForm() {
         { label: tAuth('memberCodeLabel'), value: loggedInUser.memberCode },
         { label: tAuth('roleLabel'), value: translateRoleLabel(initialSessionRole, locale) },
       ],
-      confirmLabel: custom?.confirmLabel || tAuth('signInPage.homeLabel'),
+      confirmLabel:
+        custom?.confirmLabel ||
+        (isMobileViewport() ? tAuth('signInPage.homeLabel') : tAuth('signInPage.openDashboardNow')),
       redirectHomeOnClose: true,
       availableRoles: roles,
       initialRole: initialSessionRole,
@@ -209,7 +216,7 @@ export function SignInForm() {
     setNoticeModal(null);
     if (shouldGoHome) {
       redirectCleanupRef.current?.();
-      redirectCleanupRef.current = navigateWithHardFallback(router, '/');
+      redirectCleanupRef.current = navigateWithHardFallback(router, getPostLoginTarget());
     }
   }
 
@@ -229,7 +236,12 @@ export function SignInForm() {
       const accounts = getRegisteredMobileAccounts();
       setHasRegisteredPinAccount(accounts.length > 0);
       setAutoLogoutNotice(getMobileAutoLogoutNotice());
-      if (accounts.length === 0) setUsePasswordMode(false);
+      if (accounts.length === 0) {
+        setUsePasswordMode(false);
+      } else if (!isMobileViewport()) {
+        // On desktop, always default to the email/password form instead of trapping users on a mobile PIN pad.
+        setUsePasswordMode(true);
+      }
     };
     syncRegistered();
     window.addEventListener('amanah:mobile-devices-updated', syncRegistered);
@@ -242,7 +254,7 @@ export function SignInForm() {
     if (!authChecking && user && !noticeModal?.redirectHomeOnClose && !redirectingRef.current) {
       redirectingRef.current = true;
       setMobileBrowseMode(false);
-      return navigateWithHardFallback(router, '/');
+      return navigateWithHardFallback(router, getPostLoginTarget());
     }
   }, [authChecking, user, router, noticeModal]);
 
@@ -331,7 +343,9 @@ export function SignInForm() {
               : tAuth('activation.emailQueued'),
           },
         ],
-        confirmLabel: tAuth('signInPage.homeLabel'),
+        confirmLabel: isMobileViewport()
+          ? tAuth('signInPage.homeLabel')
+          : tAuth('signInPage.openDashboardNow'),
       });
       setUser(res.user);
     } catch (err) {
@@ -965,7 +979,7 @@ export function SignInForm() {
                   redirectingRef.current = true;
                   setUser(loggedInUser);
                   redirectCleanupRef.current?.();
-                  redirectCleanupRef.current = navigateWithHardFallback(router, '/');
+                  redirectCleanupRef.current = navigateWithHardFallback(router, getPostLoginTarget());
                 }}
                 onUsePassword={() => setUsePasswordMode(true)}
               />
