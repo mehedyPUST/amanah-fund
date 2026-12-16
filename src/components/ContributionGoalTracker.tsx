@@ -147,7 +147,7 @@ export function ContributionGoalTracker({
     );
     const pendingAmount = round2(
       entries
-        .filter((c) => c.status === 'pending')
+        .filter((c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack')
         .reduce((sum, c) => sum + c.amount, 0)
     );
     const latestEntry = entries[0] || null;

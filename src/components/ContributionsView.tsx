@@ -968,6 +968,11 @@ export function ContributionsView({
                       <span className="font-mono text-emerald-700 dark:text-emerald-400">
                         {formatMoney(directive.assignedAmount, ccy)}
                       </span>
+                      {directive.isPartial && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[10px] font-semibold">
+                          {t('partialBadge')}
+                        </span>
+                      )}
                       {directive.billingMonth && (
                         <>
                           <span>·</span>

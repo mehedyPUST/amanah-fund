@@ -454,6 +454,8 @@ export interface P2pPaymentAssignment {
   recipientAccountMasked?: string;
   recipientAccountFull?: string;
   assignedAmount: number;
+  isPartial?: boolean;
+  batchGroupId?: string;
   billingMonth?: string;
   installmentNumber?: number;
   dueDate?: string;
@@ -469,6 +471,86 @@ export interface P2pPaymentAssignment {
   assignedByCode?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface P2pContributionMonthDueItem {
+  billingMonth: string;
+  targetAmount: number;
+  approvedAmount: number;
+  pendingAmount: number;
+  openAssignedAmount: number;
+  remainingDueBeforeP2p: number;
+  remainingAssignableAmount: number;
+}
+
+export interface P2pInstallmentDueItem {
+  loanId: string;
+  applicationId: string;
+  installmentNumber: number;
+  dueDate: string;
+  dueMonth: string;
+  isOverdue: boolean;
+  isDueInRelevantMonth: boolean;
+  amount: number;
+  paidAmount: number;
+  pendingAmount: number;
+  openAssignedAmount: number;
+  remainingDueBeforeP2p: number;
+  remainingAssignableAmount: number;
+}
+
+export interface P2pOpenCommitmentItem {
+  assignmentId: string;
+  paymentType: P2pAssignmentPaymentType;
+  targetLoanId: string;
+  targetApplicationId?: string;
+  recipientUserId: string;
+  recipientName: string;
+  recipientCode: string;
+  assignedAmount: number;
+  billingMonth?: string;
+  installmentNumber?: number;
+  status: P2pAssignmentStatus;
+  isPartial?: boolean;
+  batchGroupId?: string;
+  createdAt: string;
+}
+
+export interface P2pMemberDuesSummary {
+  memberId: string;
+  memberName: string;
+  memberCode: string;
+  relevantMonth: string;
+  currentMonthContributionTarget: number;
+  currentMonthContributionPaidOrPending: number;
+  currentMonthContributionOpenAssigned: number;
+  currentMonthContributionRemainingDue: number;
+  unpaidContributionMonths: P2pContributionMonthDueItem[];
+  totalContributionDueBeforeP2p: number;
+  openAssignedContributionAmount: number;
+  availableContributionAssignableDue: number;
+  hasActiveLoan: boolean;
+  activeLoanId?: string;
+  activeLoanApplicationId?: string;
+  activeLoanTotalRemainingBalance: number;
+  currentRelevantKistiDueBeforeP2p: number;
+  currentRelevantKistiOpenAssigned: number;
+  availableCurrentRelevantKistiAssignableDue: number;
+  totalKistiDueBeforeP2p: number;
+  openAssignedKistiAmount: number;
+  availableKistiAssignableDue: number;
+  dueInstallments: P2pInstallmentDueItem[];
+  nextUpcomingInstallment?: {
+    installmentNumber: number;
+    dueDate: string;
+    amount: number;
+  };
+  relevantMonthTotalDueBeforeP2p: number;
+  totalDueBeforeP2p: number;
+  totalOpenP2pAssignedAmount: number;
+  totalInFlightP2pSubmittedAmount: number;
+  remainingAssignableTotalDue: number;
+  openCommitments: P2pOpenCommitmentItem[];
 }
 
 export interface Contribution {
@@ -543,11 +625,43 @@ export interface RepaymentReceiptDetails {
   notes?: string;
 }
 
+export interface InstallmentSubmissionEntry {
+  id: string;
+  amount: number;
+  status: 'pending_verification' | 'awaiting_recipient_ack' | 'paid' | 'rejected';
+  settlementChannel: SettlementChannel;
+  p2pAssignmentId?: string;
+  p2pTargetLoanId?: string;
+  p2pTargetApplicationId?: string;
+  p2pRecipientUserId?: string;
+  p2pRecipientName?: string;
+  p2pRecipientCode?: string;
+  p2pRecipientAccountMasked?: string;
+  p2pPayerConfirmedAt?: string;
+  p2pRecipientConfirmedAt?: string;
+  p2pRecipientConfirmedBy?: string;
+  p2pRecipientNote?: string;
+  submittedAt: string;
+  paidAt?: string;
+  repaymentChannel?: 'bank' | 'mfs';
+  repaymentProvider?: string;
+  maskedReference?: string;
+  receiptPhotoUrl?: string;
+  encryptedReceipt?: EncryptedEnvelope;
+  decryptedReceipt?: RepaymentReceiptDetails;
+  verifiedBy?: string;
+  verifierName?: string;
+  rejectionNote?: string;
+  rejectedBy?: string;
+  rejectedAt?: string;
+}
+
 export interface InstallmentItem {
   installmentNumber: number;
   dueDate: string;
   amount: number;
   paidAmount: number;
+  pendingAmount?: number;
   status: 'scheduled' | 'pending_verification' | 'awaiting_recipient_ack' | 'paid' | 'overdue';
   settlementChannel?: SettlementChannel;
   p2pAssignmentId?: string;
@@ -575,6 +689,7 @@ export interface InstallmentItem {
   rejectionNote?: string;
   rejectedBy?: string;
   rejectedAt?: string;
+  partialSubmissions?: InstallmentSubmissionEntry[];
 }
 
 export interface LoanSensitiveDetails {

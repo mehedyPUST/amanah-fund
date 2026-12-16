@@ -582,6 +582,15 @@ export function buildDashboardOverview(
         }
         if (inst.status === 'paid' && (dueInCurrentMonth || paidInCurrentMonth)) {
           thisMonthHasanInstallmentCollected += inst.paidAmount || 0;
+        } else if (Array.isArray(inst.partialSubmissions) && inst.partialSubmissions.length > 0) {
+          thisMonthHasanInstallmentCollected += inst.partialSubmissions
+            .filter(
+              (sub) =>
+                sub.status === 'paid' &&
+                sub.paidAt &&
+                sub.paidAt.slice(0, 7) === currentMonthKey
+            )
+            .reduce((sum, sub) => sum + (sub.amount || 0), 0);
         }
       });
     });
@@ -1066,23 +1075,61 @@ export function hydrateLoanForViewer(
 
   const hydratedInstallments = (loan.installments || []).map((inst) => {
     const isInstP2pRecipient =
-      inst.settlementChannel === 'p2p' && inst.p2pRecipientUserId === viewer.id;
+      (inst.settlementChannel === 'p2p' && inst.p2pRecipientUserId === viewer.id) ||
+      (Array.isArray(inst.partialSubmissions) &&
+        inst.partialSubmissions.some(
+          (sub) => sub.settlementChannel === 'p2p' && sub.p2pRecipientUserId === viewer.id
+        ));
     const canSeeReceipt =
       canDecryptSensitive ||
       isInstP2pRecipient ||
       Boolean(access?.isAccountsMember) ||
       Boolean(access?.isSmsReceiver) ||
       Boolean(access?.isBankHolderMember);
+
+    const hydratedPartialSubmissions = Array.isArray(inst.partialSubmissions)
+      ? inst.partialSubmissions.map((sub) => {
+          const canSeeSubReceipt =
+            canDecryptSensitive ||
+            (sub.settlementChannel === 'p2p' && sub.p2pRecipientUserId === viewer.id) ||
+            Boolean(access?.isAccountsMember) ||
+            Boolean(access?.isSmsReceiver) ||
+            Boolean(access?.isBankHolderMember);
+          if (!sub.encryptedReceipt || !canSeeSubReceipt) {
+            return { ...sub, decryptedReceipt: undefined };
+          }
+          try {
+            const decryptedReceipt = decryptSensitiveObject<RepaymentReceiptDetails>(
+              sub.encryptedReceipt
+            );
+            return { ...sub, decryptedReceipt };
+          } catch {
+            return sub;
+          }
+        })
+      : undefined;
+
     if (!inst.encryptedReceipt || !canSeeReceipt) {
-      return { ...inst, decryptedReceipt: undefined };
+      return {
+        ...inst,
+        decryptedReceipt: undefined,
+        ...(hydratedPartialSubmissions ? { partialSubmissions: hydratedPartialSubmissions } : {}),
+      };
     }
     try {
       const decryptedReceipt = decryptSensitiveObject<RepaymentReceiptDetails>(
         inst.encryptedReceipt
       );
-      return { ...inst, decryptedReceipt };
+      return {
+        ...inst,
+        decryptedReceipt,
+        ...(hydratedPartialSubmissions ? { partialSubmissions: hydratedPartialSubmissions } : {}),
+      };
     } catch {
-      return inst;
+      return {
+        ...inst,
+        ...(hydratedPartialSubmissions ? { partialSubmissions: hydratedPartialSubmissions } : {}),
+      };
     }
   });
 

@@ -38,6 +38,7 @@ import type {
   FundSourceKey,
   FundSourcePoolsSummary,
   InstallmentItem,
+  InstallmentSubmissionEntry,
   LoanRequest,
   MonthlyLiquidityPlanSummary,
   P2pPaymentAssignment,
@@ -54,8 +55,13 @@ import {
   formatMoney,
   formatShortDate,
   isPdfFileUrl,
+  round2,
 } from '../utils/format.ts';
 import { downloadLoanSignedJson } from '../utils/loanDossierPdf.ts';
+import {
+  getInstallmentPendingAmount,
+  getInstallmentRemainingDueBeforeP2p,
+} from '../utils/p2pDues.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { ProviderSelect } from './ProviderSelect.tsx';
@@ -183,7 +189,9 @@ export function LoansView({
     loanId: string;
     installmentNumber: number;
     amount: number;
+    maxAmount: number;
   } | null>(null);
+  const [repayAmount, setRepayAmount] = useState('');
   const [repayChannel, setRepayChannel] = useState<'bank' | 'mfs'>('mfs');
   const [repayProvider, setRepayProvider] = useState<string>(MFS_PROVIDERS[0]);
   const [repayAccount, setRepayAccount] = useState('');
@@ -253,8 +261,10 @@ export function LoansView({
     }
   }
 
-  function openRepayInstallmentForm(loanId: string, installmentNumber: number, amount: number) {
-    setPayingInstallment({ loanId, installmentNumber, amount });
+  function openRepayInstallmentForm(loanId: string, installmentNumber: number, remainingAmount: number) {
+    const cleanAmt = round2(Math.max(0, remainingAmount));
+    setPayingInstallment({ loanId, installmentNumber, amount: cleanAmt, maxAmount: cleanAmt });
+    setRepayAmount(String(cleanAmt));
     setActiveRepayP2pAssignmentId(null);
     setRepaySettlementChannel('central_account');
     setRepayP2pTargetLoanId('');
@@ -270,7 +280,7 @@ export function LoansView({
       return;
     }
     const unpaidInstallments = borrowerLoan.installments.filter(
-      (inst) => inst.status === 'scheduled' || inst.status === 'overdue'
+      (inst) => getInstallmentRemainingDueBeforeP2p(inst) > 0
     );
     const matchedInst =
       (directive.installmentNumber
@@ -281,12 +291,19 @@ export function LoansView({
       return;
     }
 
+    const remainingUnsettled = getInstallmentRemainingDueBeforeP2p(matchedInst);
+    const suggestedAmt = round2(
+      Math.min(remainingUnsettled, directive.assignedAmount || remainingUnsettled)
+    );
+
     setSelectedLoanId(borrowerLoan.id);
     setPayingInstallment({
       loanId: borrowerLoan.id,
       installmentNumber: matchedInst.installmentNumber,
-      amount: directive.assignedAmount || matchedInst.amount,
+      amount: suggestedAmt,
+      maxAmount: remainingUnsettled,
     });
+    setRepayAmount(String(suggestedAmt));
     setActiveRepayP2pAssignmentId(directive.id);
     setRepaySettlementChannel('p2p');
     setRepayP2pTargetLoanId(directive.targetLoanId);
@@ -379,6 +396,19 @@ export function LoansView({
     e.preventDefault();
     if (!payingInstallment) return;
     const target = payingInstallment;
+    const numericRepayAmount = round2(Number(repayAmount));
+    if (
+      !Number.isFinite(numericRepayAmount) ||
+      numericRepayAmount <= 0 ||
+      numericRepayAmount > target.maxAmount
+    ) {
+      showNotice(
+        'red',
+        t('missingRepaymentTitle'),
+        t('repayAmountRangeError', { max: formatMoney(target.maxAmount, ccy) })
+      );
+      return;
+    }
     if (!repayAccount.trim() || !repayRef.trim()) {
       showNotice(
         'red',
@@ -426,7 +456,10 @@ export function LoansView({
           : t('confirmRepaymentDesc'),
       details: [
         { label: t('detailLoanId'), value: target.loanId },
-        { label: t('detailInstallment'), value: `#${target.installmentNumber} · ${formatMoney(target.amount, ccy)}` },
+        {
+          label: t('detailInstallment'),
+          value: `#${target.installmentNumber} · ${formatMoney(numericRepayAmount, ccy)}`,
+        },
         {
           label: t('detailSettlementChannel'),
           value:
@@ -450,6 +483,7 @@ export function LoansView({
       run: async () => {
         const wasP2p = repaySettlementChannel === 'p2p';
         await api.submitInstallmentRepayment(target.loanId, target.installmentNumber, {
+          amount: numericRepayAmount,
           channel: repayChannel,
           providerName: repayProvider,
           senderAccount: repayAccount.trim(),
@@ -461,6 +495,7 @@ export function LoansView({
             wasP2p && activeRepayP2pAssignmentId ? activeRepayP2pAssignmentId : undefined,
         });
         setPayingInstallment(null);
+        setRepayAmount('');
         setRepayAccount('');
         setRepayRef('');
         setRepayReceiptUrl('');
@@ -483,9 +518,17 @@ export function LoansView({
   function confirmP2pInstallmentAck(
     loan: LoanRequest,
     inst: InstallmentItem,
-    decision: 'acknowledge' | 'dispute'
+    decision: 'acknowledge' | 'dispute',
+    submission?: InstallmentSubmissionEntry
   ) {
-    const txNo = inst.decryptedReceipt?.referenceId || inst.maskedReference || '—';
+    const txNo =
+      submission?.decryptedReceipt?.referenceId ||
+      submission?.maskedReference ||
+      inst.decryptedReceipt?.referenceId ||
+      inst.maskedReference ||
+      '—';
+    const providerLabel = submission?.repaymentProvider || inst.repaymentProvider || '—';
+    const ackAmount = submission?.amount ?? inst.amount;
     if (decision === 'acknowledge') {
       setModal({
         mode: 'confirm',
@@ -494,8 +537,8 @@ export function LoansView({
         description: t('p2pAckInstDesc'),
         details: [
           { label: t('detailLoanBorrower'), value: `${loan.id} · ${loan.borrowerName}` },
-          { label: t('detailInstAmount'), value: formatMoney(inst.amount, ccy) },
-          { label: t('detailProvider'), value: inst.repaymentProvider || '—' },
+          { label: t('detailInstAmount'), value: formatMoney(ackAmount, ccy) },
+          { label: t('detailProvider'), value: providerLabel },
           { label: t('detailTxNumber'), value: txNo },
         ],
         inputLabel: t('shuraOptionalNoteLabel'),
@@ -507,15 +550,19 @@ export function LoansView({
             loan.id,
             inst.installmentNumber,
             'acknowledge',
-            note.trim() || undefined
+            note.trim() || undefined,
+            submission?.id
           );
           setModal(null);
-          await onRefresh();
+          await Promise.all([
+            onRefresh(),
+            queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
+          ]);
           toast.success(
             t('p2pAckSuccessTitle'),
             t('p2pAckSuccessDesc', {
               num: inst.installmentNumber,
-              amount: formatMoney(inst.amount, ccy),
+              amount: formatMoney(ackAmount, ccy),
             })
           );
         },
@@ -540,10 +587,14 @@ export function LoansView({
             loan.id,
             inst.installmentNumber,
             'dispute',
-            note.trim()
+            note.trim(),
+            submission?.id
           );
           setModal(null);
-          await onRefresh();
+          await Promise.all([
+            onRefresh(),
+            queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
+          ]);
           toast.warning(
             t('p2pDisputedTitle'),
             t('p2pDisputedDesc', { num: inst.installmentNumber, name: loan.borrowerName })
@@ -660,10 +711,18 @@ export function LoansView({
   function confirmVerifyInstallment(
     loan: LoanRequest,
     installmentNumber: number,
-    decision: 'approve' | 'reject'
+    decision: 'approve' | 'reject',
+    submission?: InstallmentSubmissionEntry
   ) {
     const inst = loan.installments.find((i) => i.installmentNumber === installmentNumber);
-    const txNo = inst?.decryptedReceipt?.referenceId || inst?.maskedReference || '—';
+    const txNo =
+      submission?.decryptedReceipt?.referenceId ||
+      submission?.maskedReference ||
+      inst?.decryptedReceipt?.referenceId ||
+      inst?.maskedReference ||
+      '—';
+    const providerLabel = submission?.repaymentProvider || inst?.repaymentProvider || '—';
+    const amountValue = submission?.amount ?? inst?.amount ?? 0;
     if (decision === 'approve') {
       setModal({
         mode: 'confirm',
@@ -672,13 +731,19 @@ export function LoansView({
         description: t('acceptInstDesc'),
         details: [
           { label: t('detailLoanBorrower'), value: `${loan.id} · ${loan.borrowerName}` },
-          { label: t('detailInstAmount'), value: formatMoney(inst?.amount || 0, ccy) },
-          { label: t('detailProvider'), value: inst?.repaymentProvider || '—' },
+          { label: t('detailInstAmount'), value: formatMoney(amountValue, ccy) },
+          { label: t('detailProvider'), value: providerLabel },
           { label: t('detailTxNumber'), value: txNo },
         ],
         confirmLabel: t('acceptCreditBtn'),
         run: async () => {
-          await api.verifyInstallmentRepayment(loan.id, installmentNumber, 'approve');
+          await api.verifyInstallmentRepayment(
+            loan.id,
+            installmentNumber,
+            'approve',
+            undefined,
+            submission?.id
+          );
           setModal(null);
           await onRefresh();
           toast.success(
@@ -703,7 +768,13 @@ export function LoansView({
         inputMultiline: true,
         confirmLabel: t('denySendNoteBtn'),
         run: async (note) => {
-          await api.verifyInstallmentRepayment(loan.id, installmentNumber, 'reject', note);
+          await api.verifyInstallmentRepayment(
+            loan.id,
+            installmentNumber,
+            'reject',
+            note,
+            submission?.id
+          );
           setModal(null);
           await onRefresh();
           toast.warning(
@@ -982,12 +1053,18 @@ export function LoansView({
   );
 
   const myIncomingP2pInstallments = effectiveLoans.flatMap((loan) =>
-    loan.installments
-      .filter(
-        (inst) =>
-          inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id
-      )
-      .map((inst) => ({ loan, inst }))
+    loan.installments.flatMap((inst) => {
+      const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+      if (subs.length > 0) {
+        return subs
+          .filter((s) => s.status === 'awaiting_recipient_ack' && s.p2pRecipientUserId === user.id)
+          .map((sub) => ({ loan, inst, submission: sub }));
+      }
+      if (inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id) {
+        return [{ loan, inst, submission: undefined as InstallmentSubmissionEntry | undefined }];
+      }
+      return [];
+    })
   );
 
   const myReturnedShuraLoans = !isAdmin
@@ -1151,11 +1228,21 @@ export function LoansView({
             </span>
           </div>
           <div className="divide-y divide-sky-200/60 dark:divide-sky-900/50">
-            {myIncomingP2pInstallments.map(({ loan, inst }) => {
-              const txNo = inst.decryptedReceipt?.referenceId || inst.maskedReference || '—';
+            {myIncomingP2pInstallments.map(({ loan, inst, submission }) => {
+              const txNo =
+                submission?.decryptedReceipt?.referenceId ||
+                submission?.maskedReference ||
+                inst.decryptedReceipt?.referenceId ||
+                inst.maskedReference ||
+                '—';
+              const entryAmount = submission?.amount ?? inst.amount;
+              const channelLabel = (submission?.repaymentChannel || inst.repaymentChannel || 'mfs').toUpperCase();
+              const providerLabel = submission?.repaymentProvider || inst.repaymentProvider || '—';
+              const targetAppLabel =
+                submission?.p2pTargetApplicationId || inst.p2pTargetApplicationId;
               return (
                 <div
-                  key={`${loan.id}#${inst.installmentNumber}`}
+                  key={`${loan.id}#${inst.installmentNumber}#${submission?.id || 'main'}`}
                   className="py-3 first:pt-1 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                 >
                   <div className="space-y-0.5 min-w-0">
@@ -1163,7 +1250,7 @@ export function LoansView({
                       <span>{loan.borrowerName} ({loan.borrowerCode})</span>
                       <span>·</span>
                       <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                        {formatMoney(inst.amount, ccy)}
+                        {formatMoney(entryAmount, ccy)}
                       </span>
                       <span>·</span>
                       <span className="font-mono text-slate-600 dark:text-slate-300">
@@ -1171,15 +1258,15 @@ export function LoansView({
                       </span>
                     </div>
                     <div className="font-mono text-slate-600 dark:text-slate-300">
-                      {(inst.repaymentChannel || 'mfs').toUpperCase()} · {inst.repaymentProvider || '—'} · Tx #{txNo}
-                      {inst.p2pTargetApplicationId ? ` · ${inst.p2pTargetApplicationId}` : ''}
+                      {channelLabel} · {providerLabel} · Tx #{txNo}
+                      {targetAppLabel ? ` · ${targetAppLabel}` : ''}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       disabled={modalBusy}
-                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'acknowledge')}
+                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'acknowledge', submission)}
                       className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1188,7 +1275,7 @@ export function LoansView({
                     <button
                       type="button"
                       disabled={modalBusy}
-                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'dispute')}
+                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'dispute', submission)}
                       className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-600 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1237,6 +1324,11 @@ export function LoansView({
                       <span className="font-mono text-emerald-700 dark:text-emerald-400">
                         {formatMoney(directive.assignedAmount, ccy)}
                       </span>
+                      {directive.isPartial && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[10px] font-semibold">
+                          {t('partialBadge')}
+                        </span>
+                      )}
                       {directive.installmentNumber ? (
                         <>
                           <span>·</span>
@@ -2974,7 +3066,28 @@ export function LoansView({
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                          <div>
+                            <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
+                              {t('repayAmountLabel', { currency: ccy })}
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={payingInstallment.maxAmount}
+                              step="any"
+                              required
+                              value={repayAmount}
+                              onChange={(e) => setRepayAmount(e.target.value)}
+                              className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-[13px] font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            />
+                            <div className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                              {t('repayMaxCapHint', {
+                                amount: formatMoney(payingInstallment.maxAmount, ccy),
+                              })}
+                            </div>
+                          </div>
+
                           <div>
                             <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
                               {t('settlementChannelField')}
@@ -3223,19 +3336,28 @@ export function LoansView({
 
                   <div className="lg:hidden border-t border-slate-100 dark:border-slate-800/80 divide-y divide-slate-100 dark:divide-slate-800/80 -mx-4 px-4">
                     {activeSelectedLoan.installments.map((inst) => {
+                      const remainingUnsettled = getInstallmentRemainingDueBeforeP2p(inst);
+                      const pendingAmt = getInstallmentPendingAmount(inst);
+                      const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+                      const centralVerifySub = subs.find(
+                        (s) => s.status === 'pending_verification' && s.settlementChannel !== 'p2p'
+                      );
+                      const p2pAckSub = subs.find(
+                        (s) => s.status === 'awaiting_recipient_ack' && s.p2pRecipientUserId === user.id
+                      );
                       const canPay =
                         !isAdmin &&
                         activeSelectedLoan.status === 'active' &&
-                        (inst.status === 'scheduled' || inst.status === 'overdue') &&
+                        remainingUnsettled > 0 &&
                         (activeSelectedLoan.borrowerId === user.id || isAccountsMember);
                       const canVerify =
                         canVerifyCentralInstallments &&
-                        inst.status === 'pending_verification' &&
-                        inst.settlementChannel !== 'p2p' &&
+                        (Boolean(centralVerifySub) ||
+                          (inst.status === 'pending_verification' && inst.settlementChannel !== 'p2p')) &&
                         (isAdmin || activeSelectedLoan.borrowerId !== user.id);
                       const canAckP2pInst =
-                        inst.status === 'awaiting_recipient_ack' &&
-                        inst.p2pRecipientUserId === user.id;
+                        Boolean(p2pAckSub) ||
+                        (inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id);
                       const txNumber =
                         inst.decryptedReceipt?.referenceId || inst.maskedReference;
 
@@ -3249,8 +3371,15 @@ export function LoansView({
                               <div className="text-xs font-semibold text-slate-900 dark:text-white font-mono">
                                 {t('installmentRowTitle', { num: inst.installmentNumber })} · {formatShortDate(inst.dueDate)}
                               </div>
-                              <div className="mt-0.5">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                                 <StatusText status={inst.status} />
+                                {(inst.paidAmount > 0 || pendingAmt > 0) && remainingUnsettled > 0 && (
+                                  <span className="text-[11px] font-mono text-amber-700 dark:text-amber-300">
+                                    {t('remainingShortInline', {
+                                      amount: formatMoney(remainingUnsettled, ccy),
+                                    })}
+                                  </span>
+                                )}
                               </div>
                             </div>
                             <div className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white">
@@ -3305,7 +3434,7 @@ export function LoansView({
                                 openRepayInstallmentForm(
                                   activeSelectedLoan.id,
                                   inst.installmentNumber,
-                                  inst.amount
+                                  remainingUnsettled
                                 )
                               }
                               className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-xs font-semibold cursor-pointer"
@@ -3319,7 +3448,7 @@ export function LoansView({
                               <button
                                 type="button"
                                 disabled={modalBusy}
-                                onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'acknowledge')}
+                                onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'acknowledge', p2pAckSub)}
                                 className="min-h-[44px] px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                               >
                                 <Check className="w-4 h-4" aria-hidden="true" />
@@ -3328,7 +3457,7 @@ export function LoansView({
                               <button
                                 type="button"
                                 disabled={modalBusy}
-                                onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'dispute')}
+                                onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'dispute', p2pAckSub)}
                                 className="min-h-[44px] px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                               >
                                 <X className="w-4 h-4" aria-hidden="true" />
@@ -3346,7 +3475,8 @@ export function LoansView({
                                   confirmVerifyInstallment(
                                     activeSelectedLoan,
                                     inst.installmentNumber,
-                                    'approve'
+                                    'approve',
+                                    centralVerifySub
                                   )
                                 }
                                 className="min-h-[44px] px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
@@ -3361,7 +3491,8 @@ export function LoansView({
                                   confirmVerifyInstallment(
                                     activeSelectedLoan,
                                     inst.installmentNumber,
-                                    'reject'
+                                    'reject',
+                                    centralVerifySub
                                   )
                                 }
                                 className="min-h-[44px] px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
@@ -3390,19 +3521,28 @@ export function LoansView({
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-[#123342]/75">
                         {activeSelectedLoan.installments.map((inst) => {
+                          const remainingUnsettled = getInstallmentRemainingDueBeforeP2p(inst);
+                          const pendingAmt = getInstallmentPendingAmount(inst);
+                          const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+                          const centralVerifySub = subs.find(
+                            (s) => s.status === 'pending_verification' && s.settlementChannel !== 'p2p'
+                          );
+                          const p2pAckSub = subs.find(
+                            (s) => s.status === 'awaiting_recipient_ack' && s.p2pRecipientUserId === user.id
+                          );
                           const canPay =
                             !isAdmin &&
                             activeSelectedLoan.status === 'active' &&
-                            (inst.status === 'scheduled' || inst.status === 'overdue') &&
+                            remainingUnsettled > 0 &&
                             (activeSelectedLoan.borrowerId === user.id || isAccountsMember);
                           const canVerify =
                             canVerifyCentralInstallments &&
-                            inst.status === 'pending_verification' &&
-                            inst.settlementChannel !== 'p2p' &&
+                            (Boolean(centralVerifySub) ||
+                              (inst.status === 'pending_verification' && inst.settlementChannel !== 'p2p')) &&
                             (isAdmin || activeSelectedLoan.borrowerId !== user.id);
                           const canAckP2pInst =
-                            inst.status === 'awaiting_recipient_ack' &&
-                            inst.p2pRecipientUserId === user.id;
+                            Boolean(p2pAckSub) ||
+                            (inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id);
                           const txNumber =
                             inst.decryptedReceipt?.referenceId || inst.maskedReference;
 
@@ -3415,7 +3555,14 @@ export function LoansView({
                                 {formatShortDate(inst.dueDate)}
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium">
-                                {formatMoney(inst.amount, ccy)}
+                                <div>{formatMoney(inst.amount, ccy)}</div>
+                                {(inst.paidAmount > 0 || pendingAmt > 0) && remainingUnsettled > 0 && (
+                                  <div className="text-[11px] text-amber-700 dark:text-amber-300">
+                                    {t('remainingShortInline', {
+                                      amount: formatMoney(remainingUnsettled, ccy),
+                                    })}
+                                  </div>
+                                )}
                               </td>
                               <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
                                 {inst.repaymentProvider ? (
@@ -3457,89 +3604,93 @@ export function LoansView({
                                 <StatusText status={inst.status} />
                               </td>
                               <td className="py-2.5 px-3 text-right">
-                                {canPay && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openRepayInstallmentForm(
-                                        activeSelectedLoan.id,
-                                        inst.installmentNumber,
-                                        inst.amount
-                                      )
-                                    }
-                                    className="px-2.5 py-1 rounded border border-emerald-600 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-medium cursor-pointer"
-                                  >
-                                    {inst.status === 'overdue' ? t('payOverdue') : t('payInstallment')}
-                                  </button>
-                                )}
-                                {canAckP2pInst && (
-                                  <div className="inline-flex items-center gap-1">
+                                <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                                  {canPay && (
                                     <button
                                       type="button"
-                                      disabled={modalBusy}
-                                      onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'acknowledge')}
-                                      className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                                    >
-                                      <Check className="w-3 h-3" />
-                                      <span>{t('p2pConfirmReceiptBtn')}</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={modalBusy}
-                                      onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'dispute')}
-                                      className="px-2 py-1 rounded border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs font-semibold cursor-pointer"
-                                    >
-                                      {t('p2pDisputeShortBtn')}
-                                    </button>
-                                  </div>
-                                )}
-                                {canVerify && (
-                                  <div className="inline-flex items-center gap-1">
-                                    <button
-                                      type="button"
-                                      disabled={modalBusy}
                                       onClick={() =>
-                                        confirmVerifyInstallment(
-                                          activeSelectedLoan,
+                                        openRepayInstallmentForm(
+                                          activeSelectedLoan.id,
                                           inst.installmentNumber,
-                                          'approve'
+                                          remainingUnsettled
                                         )
                                       }
-                                      className="p-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                                      title={t('verifyTooltip')}
+                                      className="px-2.5 py-1 rounded border border-emerald-600 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-medium cursor-pointer"
                                     >
-                                      <Check className="w-3.5 h-3.5" />
+                                      {inst.status === 'overdue' ? t('payOverdue') : t('payInstallment')}
                                     </button>
-                                    <button
-                                      type="button"
-                                      disabled={modalBusy}
-                                      onClick={() =>
-                                        confirmVerifyInstallment(
-                                          activeSelectedLoan,
-                                          inst.installmentNumber,
-                                          'reject'
-                                        )
-                                      }
-                                      className="p-1 rounded border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 hover:bg-red-600 hover:text-white hover:border-red-600 transition-all duration-200 cursor-pointer"
-                                      title={t('denyTooltip')}
-                                    >
-                                      <X className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                )}
-                                {!canPay && !canVerify && !canAckP2pInst && (
-                                  <span className="text-slate-500 dark:text-slate-400">
-                                    {inst.status === 'pending_verification' &&
-                                    inst.settlementChannel !== 'p2p' &&
-                                    !canVerifyCentralInstallments
-                                      ? hasDesignatedSmsReceiver
-                                        ? `${t('smsReceiverConfirmOnlyShort')}${smsReceiverMemberName ? ` (${smsReceiverMemberName})` : ''}`
-                                        : t('accountsConfirmOnlyShort')
-                                      : inst.verifierName
-                                        ? t('verifiedBy', { name: inst.verifierName })
-                                        : '—'}
-                                  </span>
-                                )}
+                                  )}
+                                  {canAckP2pInst && (
+                                    <div className="inline-flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        disabled={modalBusy}
+                                        onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'acknowledge', p2pAckSub)}
+                                        className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                      >
+                                        <Check className="w-3 h-3" />
+                                        <span>{t('p2pConfirmReceiptBtn')}</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={modalBusy}
+                                        onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'dispute', p2pAckSub)}
+                                        className="px-2 py-1 rounded border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs font-semibold cursor-pointer"
+                                      >
+                                        {t('p2pDisputeShortBtn')}
+                                      </button>
+                                    </div>
+                                  )}
+                                  {canVerify && (
+                                    <div className="inline-flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        disabled={modalBusy}
+                                        onClick={() =>
+                                          confirmVerifyInstallment(
+                                            activeSelectedLoan,
+                                            inst.installmentNumber,
+                                            'approve',
+                                            centralVerifySub
+                                          )
+                                        }
+                                        className="p-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                                        title={t('verifyTooltip')}
+                                      >
+                                        <Check className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={modalBusy}
+                                        onClick={() =>
+                                          confirmVerifyInstallment(
+                                            activeSelectedLoan,
+                                            inst.installmentNumber,
+                                            'reject',
+                                            centralVerifySub
+                                          )
+                                        }
+                                        className="p-1 rounded border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 hover:bg-red-600 hover:text-white hover:border-red-600 transition-all duration-200 cursor-pointer"
+                                        title={t('denyTooltip')}
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  )}
+                                  {!canPay && !canVerify && !canAckP2pInst && (
+                                    <span className="text-slate-500 dark:text-slate-400">
+                                      {inst.status === 'pending_verification' &&
+                                      inst.settlementChannel !== 'p2p' &&
+                                      !canVerifyCentralInstallments
+                                        ? hasDesignatedSmsReceiver
+                                          ? `${t('smsReceiverConfirmOnlyShort')}${smsReceiverMemberName ? ` (${smsReceiverMemberName})` : ''}`
+                                          : t('accountsConfirmOnlyShort')
+                                        : inst.verifierName
+                                          ? t('verifiedBy', { name: inst.verifierName })
+                                          : '—'}
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           );

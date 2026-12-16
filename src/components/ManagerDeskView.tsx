@@ -39,9 +39,11 @@ import type {
   DecisionPoll,
   FundConfig,
   HalalProject,
+  InstallmentSubmissionEntry,
   LoanRequest,
   P2pAssignmentPaymentType,
   P2pAssignmentStatus,
+  P2pMemberDuesSummary,
   P2pPaymentAssignment,
   ProfileChangeRequest,
   PublicUser,
@@ -54,6 +56,7 @@ import {
   formatMoney,
   formatShortDate,
   getDhakaCurrentYearMonth,
+  round2,
 } from '../utils/format.ts';
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
@@ -206,14 +209,18 @@ export function ManagerDeskView({
 
   // P2P Routing & Payment Assignment state
   const currentMonthKey = getDhakaCurrentYearMonth().monthKey;
-  const [p2pPaymentType, setP2pPaymentType] = useState<P2pAssignmentPaymentType>('contribution');
+  const [p2pRelevantMonth, setP2pRelevantMonth] = useState(currentMonthKey);
+  const [p2pMode, setP2pMode] = useState<'contribution' | 'installment' | 'both'>('contribution');
   const [p2pPayerUserId, setP2pPayerUserId] = useState('');
   const [p2pTargetLoanId, setP2pTargetLoanId] = useState('');
-  const [p2pAssignedAmount, setP2pAssignedAmount] = useState<string>(
+  const [p2pContribAmountMode, setP2pContribAmountMode] = useState<'full' | 'partial'>('full');
+  const [p2pContribAmount, setP2pContribAmount] = useState<string>(
     config?.monthlyContributionAmount ? String(config.monthlyContributionAmount) : ''
   );
   const [p2pBillingMonth, setP2pBillingMonth] = useState(currentMonthKey);
   const [p2pInstallmentNumber, setP2pInstallmentNumber] = useState<string>('');
+  const [p2pKistiAmountMode, setP2pKistiAmountMode] = useState<'full' | 'partial'>('full');
+  const [p2pKistiAmount, setP2pKistiAmount] = useState<string>('');
   const [p2pNote, setP2pNote] = useState('');
   const [p2pSubmitting, setP2pSubmitting] = useState(false);
   const [p2pStatusFilter, setP2pStatusFilter] = useState<'all' | P2pAssignmentStatus>('all');
@@ -229,6 +236,13 @@ export function ManagerDeskView({
     queryKey: ['dashboard', 'p2p-targets'] as const,
     queryFn: () => api.getP2pTargets(),
     enabled: activeTab === 'p2p-routing',
+  });
+  const p2pPayerDuesQuery = useQuery({
+    queryKey: queryKeys.dashboard.p2pPayerDues(p2pRelevantMonth),
+    queryFn: () => api.getP2pPayerDues(p2pRelevantMonth),
+    enabled: activeTab === 'p2p-routing',
+    refetchInterval: activeTab === 'p2p-routing' ? 30_000 : false,
+    refetchIntervalInBackground: false,
   });
   const activeMembersQuery = useQuery({
     queryKey: queryKeys.members.active(),
@@ -276,22 +290,67 @@ export function ManagerDeskView({
     [activeMembersQuery.data?.members]
   );
 
+  const payerDuesList: P2pMemberDuesSummary[] = useMemo(
+    () => p2pPayerDuesQuery.data?.members ?? [],
+    [p2pPayerDuesQuery.data?.members]
+  );
+
+  const payerDuesById = useMemo(
+    () => new Map(payerDuesList.map((m) => [m.memberId, m])),
+    [payerDuesList]
+  );
+
   const selectedTargetLoan = useMemo(
     () => eligibleP2pTargets.find((target) => target.loanId === p2pTargetLoanId) || null,
     [eligibleP2pTargets, p2pTargetLoanId]
   );
 
-  const selectedPayerActiveLoan = useMemo(() => {
-    if (!p2pPayerUserId) return null;
-    return loans.find((l) => l.borrowerId === p2pPayerUserId && l.status === 'active') || null;
-  }, [loans, p2pPayerUserId]);
+  const selectedPayerDues = useMemo(
+    () => (p2pPayerUserId ? payerDuesById.get(p2pPayerUserId) || null : null),
+    [payerDuesById, p2pPayerUserId]
+  );
 
-  const selectedPayerUnpaidInstallments = useMemo(() => {
-    if (!selectedPayerActiveLoan) return [];
-    return selectedPayerActiveLoan.installments.filter(
-      (i) => i.status === 'scheduled' || i.status === 'overdue'
-    );
-  }, [selectedPayerActiveLoan]);
+  const selectableContribMonths = useMemo(
+    () =>
+      (selectedPayerDues?.unpaidContributionMonths ?? []).filter(
+        (m) => m.remainingAssignableAmount > 0
+      ),
+    [selectedPayerDues]
+  );
+
+  const selectableDueInstallments = useMemo(
+    () =>
+      (selectedPayerDues?.dueInstallments ?? []).filter(
+        (inst) => inst.remainingAssignableAmount > 0
+      ),
+    [selectedPayerDues]
+  );
+
+  const canPayerPayContrib =
+    (selectedPayerDues?.availableContributionAssignableDue ?? 0) > 0 &&
+    selectableContribMonths.length > 0;
+  const canPayerPayKisti =
+    (selectedPayerDues?.availableKistiAssignableDue ?? 0) > 0 &&
+    selectableDueInstallments.length > 0;
+  const canPayerPayBoth = canPayerPayContrib && canPayerPayKisti;
+
+  const selectedContribMonthItem = useMemo(
+    () =>
+      selectableContribMonths.find((m) => m.billingMonth === p2pBillingMonth) ||
+      selectableContribMonths[0] ||
+      null,
+    [selectableContribMonths, p2pBillingMonth]
+  );
+
+  const selectedKistiDueItem = useMemo(
+    () =>
+      selectableDueInstallments.find(
+        (inst) => String(inst.installmentNumber) === p2pInstallmentNumber
+      ) ||
+      selectableDueInstallments[0] ||
+      null,
+    [selectableDueInstallments, p2pInstallmentNumber]
+  );
 
   useEffect(() => {
     if (!p2pTargetLoanId && eligibleP2pTargets.length > 0) {
@@ -300,32 +359,153 @@ export function ManagerDeskView({
   }, [eligibleP2pTargets, p2pTargetLoanId]);
 
   useEffect(() => {
-    if (p2pPaymentType === 'contribution') {
-      if (!p2pAssignedAmount && config?.monthlyContributionAmount) {
-        setP2pAssignedAmount(String(config.monthlyContributionAmount));
+    if (selectedTargetLoan && p2pPayerUserId === selectedTargetLoan.borrowerId) {
+      setP2pPayerUserId('');
+    }
+  }, [selectedTargetLoan, p2pPayerUserId]);
+
+  // Synchronize mode, unpaid billing month, due installment, and full defaults whenever payer or dues change
+  useEffect(() => {
+    if (!selectedPayerDues) return;
+
+    if (p2pMode === 'both' && !canPayerPayBoth) {
+      if (canPayerPayContrib) setP2pMode('contribution');
+      else if (canPayerPayKisti) setP2pMode('installment');
+    } else if (p2pMode === 'contribution' && !canPayerPayContrib && canPayerPayKisti) {
+      setP2pMode('installment');
+    } else if (p2pMode === 'installment' && !canPayerPayKisti && canPayerPayContrib) {
+      setP2pMode('contribution');
+    }
+
+    if (selectableContribMonths.length > 0) {
+      const matched = selectableContribMonths.find((m) => m.billingMonth === p2pBillingMonth);
+      const preferred =
+        matched ||
+        selectableContribMonths.find((m) => m.billingMonth === p2pRelevantMonth) ||
+        selectableContribMonths[0];
+      if (!matched) {
+        setP2pBillingMonth(preferred.billingMonth);
       }
+      if (p2pContribAmountMode === 'full') {
+        setP2pContribAmount(String(preferred.remainingAssignableAmount));
+      }
+    } else {
+      setP2pContribAmount('0');
+    }
+
+    if (selectableDueInstallments.length > 0) {
+      const matched = selectableDueInstallments.find(
+        (inst) => String(inst.installmentNumber) === p2pInstallmentNumber
+      );
+      const preferred = matched || selectableDueInstallments[0];
+      if (!matched) {
+        setP2pInstallmentNumber(String(preferred.installmentNumber));
+      }
+      if (p2pKistiAmountMode === 'full') {
+        setP2pKistiAmount(String(preferred.remainingAssignableAmount));
+      }
+    } else {
       setP2pInstallmentNumber('');
-    } else if (p2pPaymentType === 'installment') {
-      if (selectedPayerUnpaidInstallments.length > 0) {
-        const currentMatched = selectedPayerUnpaidInstallments.find(
-          (i) => String(i.installmentNumber) === p2pInstallmentNumber
-        );
-        const inst = currentMatched || selectedPayerUnpaidInstallments[0];
-        if (!currentMatched) {
-          setP2pInstallmentNumber(String(inst.installmentNumber));
-        }
-        const dueAmt = Math.max(0, Number((inst.amount - (inst.paidAmount || 0)).toFixed(2)));
-        setP2pAssignedAmount(String(dueAmt || inst.amount));
-      } else {
-        setP2pInstallmentNumber('');
-      }
+      setP2pKistiAmount('0');
     }
   }, [
-    p2pPaymentType,
-    p2pPayerUserId,
-    selectedPayerUnpaidInstallments,
-    config?.monthlyContributionAmount,
+    selectedPayerDues,
+    p2pMode,
+    canPayerPayBoth,
+    canPayerPayContrib,
+    canPayerPayKisti,
+    selectableContribMonths,
+    selectableDueInstallments,
+    p2pBillingMonth,
+    p2pRelevantMonth,
+    p2pInstallmentNumber,
+    p2pContribAmountMode,
+    p2pKistiAmountMode,
   ]);
+
+  const includeContribInForm = p2pMode === 'contribution' || p2pMode === 'both';
+  const includeKistiInForm = p2pMode === 'installment' || p2pMode === 'both';
+
+  const plannedContribAmount = includeContribInForm
+    ? p2pContribAmountMode === 'full'
+      ? round2(selectedContribMonthItem?.remainingAssignableAmount ?? 0)
+      : round2(Number(p2pContribAmount) || 0)
+    : 0;
+  const plannedKistiAmount = includeKistiInForm
+    ? p2pKistiAmountMode === 'full'
+      ? round2(selectedKistiDueItem?.remainingAssignableAmount ?? 0)
+      : round2(Number(p2pKistiAmount) || 0)
+    : 0;
+  const plannedTotalAmount = round2(plannedContribAmount + plannedKistiAmount);
+
+  const p2pValidationError = useMemo(() => {
+    if (!selectedTargetLoan) return t('p2pSelectRequiredError');
+    if (!p2pPayerUserId) return null;
+    if (!selectedPayerDues) return null;
+    if (selectedPayerDues.remainingAssignableTotalDue <= 0) {
+      return t('p2pNoRemainingDueError', { name: selectedPayerDues.memberName });
+    }
+    if (includeContribInForm) {
+      if (!canPayerPayContrib || !selectedContribMonthItem) {
+        return t('p2pNoContribDueError', { name: selectedPayerDues.memberName });
+      }
+      if (!Number.isFinite(plannedContribAmount) || plannedContribAmount <= 0) {
+        return t('p2pInvalidAmountError');
+      }
+      if (plannedContribAmount > selectedContribMonthItem.remainingAssignableAmount) {
+        return t('p2pContribExceedsCapError', {
+          cap: formatMoney(selectedContribMonthItem.remainingAssignableAmount, ccy),
+          month: formatBillingMonth(selectedContribMonthItem.billingMonth),
+        });
+      }
+    }
+    if (includeKistiInForm) {
+      if (!selectedPayerDues.hasActiveLoan) {
+        return t('p2pPayerNoActiveLoanHint');
+      }
+      if (!canPayerPayKisti || !selectedKistiDueItem) {
+        return t('p2pNoKistiDueError', { name: selectedPayerDues.memberName });
+      }
+      if (!Number.isFinite(plannedKistiAmount) || plannedKistiAmount <= 0) {
+        return t('p2pInvalidAmountError');
+      }
+      if (plannedKistiAmount > selectedKistiDueItem.remainingAssignableAmount) {
+        return t('p2pKistiExceedsCapError', {
+          cap: formatMoney(selectedKistiDueItem.remainingAssignableAmount, ccy),
+          num: selectedKistiDueItem.installmentNumber,
+        });
+      }
+    }
+    if (plannedTotalAmount <= 0) {
+      return t('p2pInvalidAmountError');
+    }
+    if (plannedTotalAmount > selectedPayerDues.remainingAssignableTotalDue) {
+      return t('p2pTotalExceedsHeadroomError', {
+        total: formatMoney(plannedTotalAmount, ccy),
+        headroom: formatMoney(selectedPayerDues.remainingAssignableTotalDue, ccy),
+      });
+    }
+    return null;
+  }, [
+    selectedTargetLoan,
+    p2pPayerUserId,
+    selectedPayerDues,
+    includeContribInForm,
+    includeKistiInForm,
+    canPayerPayContrib,
+    canPayerPayKisti,
+    selectedContribMonthItem,
+    selectedKistiDueItem,
+    plannedContribAmount,
+    plannedKistiAmount,
+    plannedTotalAmount,
+    ccy,
+    t,
+  ]);
+
+  const remainingHeadroomAfterPlan = selectedPayerDues
+    ? Math.max(0, round2(selectedPayerDues.remainingAssignableTotalDue - plannedTotalAmount))
+    : 0;
 
   useEffect(() => {
     if (activeTab !== 'community-drafts') return;
@@ -400,9 +580,18 @@ export function ManagerDeskView({
   const openPolls = polls.filter((p) => p.status === 'open');
   const openProjects = halalProjects.filter((p) => p.votingStatus === 'open');
   const pendingInstallments = loans.flatMap((loan) =>
-    loan.installments
-      .filter((inst) => inst.status === 'pending_verification' && inst.settlementChannel !== 'p2p')
-      .map((inst) => ({ loan, inst }))
+    loan.installments.flatMap((inst) => {
+      const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+      if (subs.length > 0) {
+        return subs
+          .filter((s) => s.status === 'pending_verification' && s.settlementChannel !== 'p2p')
+          .map((sub) => ({ loan, inst, submission: sub }));
+      }
+      if (inst.status === 'pending_verification' && inst.settlementChannel !== 'p2p') {
+        return [{ loan, inst, submission: undefined as InstallmentSubmissionEntry | undefined }];
+      }
+      return [];
+    })
   );
   const pendingProfileRequests =
     user.role === 'admin'
@@ -762,11 +951,19 @@ export function ManagerDeskView({
   function confirmInstallmentDecision(
     loan: LoanRequest,
     installmentNumber: number,
-    decision: 'approve' | 'reject'
+    decision: 'approve' | 'reject',
+    submission?: InstallmentSubmissionEntry
   ) {
     const appId = loan.applicationId || loan.id;
     const inst = loan.installments.find((i) => i.installmentNumber === installmentNumber);
-    const txNo = inst?.decryptedReceipt?.referenceId || inst?.maskedReference || '—';
+    const txNo =
+      submission?.decryptedReceipt?.referenceId ||
+      submission?.maskedReference ||
+      inst?.decryptedReceipt?.referenceId ||
+      inst?.maskedReference ||
+      '—';
+    const providerLabel = submission?.repaymentProvider || inst?.repaymentProvider || '—';
+    const amountValue = submission?.amount ?? inst?.amount ?? 0;
     if (decision === 'approve') {
       setModal({
         mode: 'confirm',
@@ -775,13 +972,19 @@ export function ManagerDeskView({
         description: t('acceptInstDesc'),
         details: [
           { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-          { label: t('installmentAmount'), value: formatMoney(inst?.amount || 0, ccy) },
-          { label: t('provider'), value: inst?.repaymentProvider || '—' },
+          { label: t('installmentAmount'), value: formatMoney(amountValue, ccy) },
+          { label: t('provider'), value: providerLabel },
           { label: t('txNumber'), value: txNo },
         ],
         confirmLabel: t('acceptRestoreBtn'),
         run: async () => {
-          await api.verifyInstallmentRepayment(loan.id, installmentNumber, 'approve');
+          await api.verifyInstallmentRepayment(
+            loan.id,
+            installmentNumber,
+            'approve',
+            undefined,
+            submission?.id
+          );
           setModal(null);
           await onRefresh();
           toast.success(
@@ -806,7 +1009,13 @@ export function ManagerDeskView({
         inputMultiline: true,
         confirmLabel: t('denySendNoteBtn'),
         run: async (note) => {
-          await api.verifyInstallmentRepayment(loan.id, installmentNumber, 'reject', note);
+          await api.verifyInstallmentRepayment(
+            loan.id,
+            installmentNumber,
+            'reject',
+            note,
+            submission?.id
+          );
           setModal(null);
           await onRefresh();
           toast.warning(
@@ -1057,33 +1266,59 @@ export function ManagerDeskView({
   async function handleCreateP2pAssignment(e: FormEvent) {
     e.preventDefault();
     if (!canActAsAccountsCommittee) return;
-    const numericAmount = Number(p2pAssignedAmount);
     if (!p2pPayerUserId || !p2pTargetLoanId) {
       showNotice('red', t('actionFailedTitle'), t('p2pSelectRequiredError'));
       return;
     }
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      showNotice('red', t('actionFailedTitle'), t('p2pInvalidAmountError'));
+    if (p2pValidationError) {
+      showNotice('red', t('actionFailedTitle'), p2pValidationError);
       return;
     }
     setP2pSubmitting(true);
     try {
-      await api.createP2pAssignment({
-        paymentType: p2pPaymentType,
-        payerUserId: p2pPayerUserId,
-        targetLoanId: p2pTargetLoanId,
-        assignedAmount: numericAmount,
-        billingMonth: p2pPaymentType === 'contribution' ? p2pBillingMonth || undefined : undefined,
-        installmentNumber:
-          p2pPaymentType === 'installment' && p2pInstallmentNumber
-            ? Number(p2pInstallmentNumber)
-            : undefined,
-        note: p2pNote.trim() || undefined,
-      });
+      const noteTrimmed = p2pNote.trim() || undefined;
+      if (p2pMode === 'both') {
+        await api.createP2pAssignment({
+          mode: 'both',
+          payerUserId: p2pPayerUserId,
+          targetLoanId: p2pTargetLoanId,
+          contributionAmount: plannedContribAmount,
+          billingMonth: selectedContribMonthItem?.billingMonth || undefined,
+          installmentAmount: plannedKistiAmount,
+          installmentNumber: selectedKistiDueItem?.installmentNumber,
+          dueDate: selectedKistiDueItem?.dueDate,
+          relevantMonth: p2pRelevantMonth,
+          note: noteTrimmed,
+        });
+      } else if (p2pMode === 'contribution') {
+        await api.createP2pAssignment({
+          paymentType: 'contribution',
+          payerUserId: p2pPayerUserId,
+          targetLoanId: p2pTargetLoanId,
+          assignedAmount: plannedContribAmount,
+          billingMonth: selectedContribMonthItem?.billingMonth || undefined,
+          relevantMonth: p2pRelevantMonth,
+          note: noteTrimmed,
+        });
+      } else {
+        await api.createP2pAssignment({
+          paymentType: 'installment',
+          payerUserId: p2pPayerUserId,
+          targetLoanId: p2pTargetLoanId,
+          assignedAmount: plannedKistiAmount,
+          installmentNumber: selectedKistiDueItem?.installmentNumber,
+          dueDate: selectedKistiDueItem?.dueDate,
+          relevantMonth: p2pRelevantMonth,
+          note: noteTrimmed,
+        });
+      }
       setP2pNote('');
+      setP2pContribAmountMode('full');
+      setP2pKistiAmountMode('full');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
         queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-targets'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-payer-dues'] }),
         onRefresh(),
       ]);
       toast.success(t('p2pAssignedToastTitle'), t('p2pAssignedToastDesc'));
@@ -1118,6 +1353,7 @@ export function ManagerDeskView({
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
           queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-targets'] }),
+          queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-payer-dues'] }),
           onRefresh(),
         ]);
         toast.info(t('p2pCancelledToastTitle'), t('p2pCancelledToastDesc'));
@@ -2000,75 +2236,71 @@ export function ManagerDeskView({
                 {t('p2pNoTargets')}
               </div>
             ) : (
-              <form onSubmit={handleCreateP2pAssignment} className="space-y-3.5">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                    {t('p2pPaymentTypeLabel')}
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setP2pPaymentType('contribution')}
-                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                        p2pPaymentType === 'contribution'
-                          ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
-                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-emerald-400'
-                      }`}
+              <form onSubmit={handleCreateP2pAssignment} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-8">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('p2pTargetLoanLabel')}
+                    </label>
+                    <select
+                      required
+                      value={p2pTargetLoanId}
+                      onChange={(e) => setP2pTargetLoanId(e.target.value)}
+                      className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
                     >
-                      {t('p2pTypeContribution')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setP2pPaymentType('installment')}
-                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                        p2pPaymentType === 'installment'
-                          ? 'border-teal-600 bg-teal-600 text-white shadow-xs'
-                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-teal-400'
-                      }`}
-                    >
-                      {t('p2pTypeInstallment')}
-                    </button>
+                      <option value="">{t('p2pSelectTargetPlaceholder')}</option>
+                      {eligibleP2pTargets.map((target) => (
+                        <option key={target.loanId} value={target.loanId}>
+                          {target.borrowerName} ({target.borrowerCode}) · {target.applicationId || target.loanId} ·{' '}
+                          {t('p2pRemainingInline', {
+                            amount: formatMoney(target.remainingToFund, ccy),
+                          })}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-4">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('p2pRelevantMonthLabel')}
+                    </label>
+                    <input
+                      type="month"
+                      max={currentMonthKey}
+                      value={p2pRelevantMonth}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!val || val <= currentMonthKey) {
+                          setP2pRelevantMonth(val || currentMonthKey);
+                        } else {
+                          setP2pRelevantMonth(currentMonthKey);
+                        }
+                      }}
+                      className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+                    />
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    {t('p2pTargetLoanLabel')}
-                  </label>
-                  <select
-                    required
-                    value={p2pTargetLoanId}
-                    onChange={(e) => setP2pTargetLoanId(e.target.value)}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
-                  >
-                    <option value="">{t('p2pSelectTargetPlaceholder')}</option>
-                    {eligibleP2pTargets.map((target) => (
-                      <option key={target.loanId} value={target.loanId}>
-                        {target.borrowerName} ({target.borrowerCode}) · {target.loanId} ·{' '}
-                        {t('p2pRemainingInline', {
-                          amount: formatMoney(target.remainingToFund, ccy),
-                        })}
-                      </option>
-                    ))}
-                  </select>
-                  {selectedTargetLoan && (
-                    <div className="mt-2 p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 text-xs space-y-0.5">
-                      <div className="font-semibold text-slate-900 dark:text-white flex items-center justify-between gap-2">
-                        <span>
-                          {selectedTargetLoan.borrowerName} ({selectedTargetLoan.borrowerCode})
+                {selectedTargetLoan && (
+                  <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 text-xs space-y-0.5">
+                    <div className="font-semibold text-slate-900 dark:text-white flex items-center justify-between gap-2">
+                      <span>
+                        {selectedTargetLoan.borrowerName} ({selectedTargetLoan.borrowerCode}) ·{' '}
+                        <span className="font-mono text-sky-700 dark:text-sky-400">
+                          {selectedTargetLoan.applicationId || selectedTargetLoan.loanId}
                         </span>
-                        <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                          {formatMoney(selectedTargetLoan.remainingToFund, ccy)} /{' '}
-                          {formatMoney(selectedTargetLoan.amount, ccy)}
-                        </span>
-                      </div>
-                      <div className="font-mono text-slate-600 dark:text-slate-400">
-                        {selectedTargetLoan.payoutChannel.toUpperCase()} · {selectedTargetLoan.provider} ·{' '}
-                        {selectedTargetLoan.disbursementAccount || selectedTargetLoan.accountMasked}
-                      </div>
+                      </span>
+                      <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                        {formatMoney(selectedTargetLoan.remainingToFund, ccy)} /{' '}
+                        {formatMoney(selectedTargetLoan.amount, ccy)}
+                      </span>
                     </div>
-                  )}
-                </div>
+                    <div className="font-mono text-slate-600 dark:text-slate-400">
+                      {selectedTargetLoan.payoutChannel.toUpperCase()} · {selectedTargetLoan.provider} ·{' '}
+                      {selectedTargetLoan.disbursementAccount || selectedTargetLoan.accountMasked}
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -2077,110 +2309,602 @@ export function ManagerDeskView({
                   <select
                     required
                     value={p2pPayerUserId}
-                    onChange={(e) => setP2pPayerUserId(e.target.value)}
+                    onChange={(e) => {
+                      setP2pPayerUserId(e.target.value);
+                      setP2pContribAmountMode('full');
+                      setP2pKistiAmountMode('full');
+                    }}
                     className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
                   >
                     <option value="">{t('p2pSelectPayerPlaceholder')}</option>
-                    {activeMemberOptions
-                      .filter(
-                        (m) =>
-                          m.id !== selectedTargetLoan?.borrowerId &&
-                          m.role !== 'admin'
-                      )
-                      .map((member) => {
-                        const hasActiveLoan = loans.some(
-                          (l) => l.borrowerId === member.id && l.status === 'active'
-                        );
-                        return (
-                          <option key={member.id} value={member.id}>
-                            {member.name} ({member.memberCode})
-                            {hasActiveLoan ? ` · ${t('p2pActiveBorrowerTag')}` : ''}
-                          </option>
-                        );
-                      })}
+                    {payerDuesList.length > 0
+                      ? payerDuesList
+                          .filter((m) => m.memberId !== selectedTargetLoan?.borrowerId)
+                          .map((memberDues) => {
+                            const noDueLeft = memberDues.remainingAssignableTotalDue <= 0;
+                            return (
+                              <option
+                                key={memberDues.memberId}
+                                value={memberDues.memberId}
+                                disabled={noDueLeft}
+                              >
+                                {memberDues.memberName} ({memberDues.memberCode}) ·{' '}
+                                {noDueLeft
+                                  ? t('p2pOptionCoveredLabel')
+                                  : t('p2pOptionDueLabel', {
+                                      amount: formatMoney(memberDues.remainingAssignableTotalDue, ccy),
+                                    })}
+                                {memberDues.hasActiveLoan ? ` · ${t('p2pActiveBorrowerTag')}` : ''}
+                              </option>
+                            );
+                          })
+                      : activeMemberOptions
+                          .filter(
+                            (m) =>
+                              m.id !== selectedTargetLoan?.borrowerId &&
+                              m.role !== 'admin'
+                          )
+                          .map((member) => {
+                            const hasActiveLoan = loans.some(
+                              (l) => l.borrowerId === member.id && l.status === 'active'
+                            );
+                            return (
+                              <option key={member.id} value={member.id}>
+                                {member.name} ({member.memberCode})
+                                {hasActiveLoan ? ` · ${t('p2pActiveBorrowerTag')}` : ''}
+                              </option>
+                            );
+                          })}
                   </select>
-                  {p2pPaymentType === 'installment' &&
-                    p2pPayerUserId &&
-                    !selectedPayerActiveLoan && (
-                      <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                        {t('p2pPayerNoActiveLoanHint')}
-                      </p>
-                    )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      {t('p2pAmountLabel', { currency: ccy })}
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      step="any"
-                      required
-                      value={p2pAssignedAmount}
-                      onChange={(e) => setP2pAssignedAmount(e.target.value)}
-                      className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
-                    />
+                {/* Instant Payer Dues & Multi-Assignment Headroom Breakdown */}
+                {p2pPayerUserId && p2pPayerDuesQuery.isPending && !selectedPayerDues && (
+                  <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950/60">
+                    <Skeleton height={86} />
                   </div>
+                )}
 
-                  {p2pPaymentType === 'contribution' ? (
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        {t('billingMonth')}
-                      </label>
-                      <input
-                        type="month"
-                        value={p2pBillingMonth}
-                        onChange={(e) => setP2pBillingMonth(e.target.value)}
-                        className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
-                      />
+                {selectedPayerDues && (
+                  <div className="p-3.5 rounded-2xl border border-sky-200/90 dark:border-sky-800/70 bg-white/85 dark:bg-slate-950/75 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                          <span>
+                            {t('p2pDuesPanelTitle', {
+                              name: selectedPayerDues.memberName,
+                              month: formatBillingMonth(selectedPayerDues.relevantMonth),
+                            })}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {t('p2pDuesPanelSub')}
+                        </p>
+                      </div>
+                      <div className="text-right font-mono">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {t('p2pAssignableHeadroomLabel')}
+                        </div>
+                        <div
+                          className={`text-sm font-bold ${
+                            selectedPayerDues.remainingAssignableTotalDue > 0
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {formatMoney(selectedPayerDues.remainingAssignableTotalDue, ccy)}
+                        </div>
+                      </div>
                     </div>
-                  ) : (
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        {t('p2pInstallmentNumLabel')}
-                      </label>
-                      {selectedPayerUnpaidInstallments.length > 0 ? (
-                        <select
-                          value={p2pInstallmentNumber}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setP2pInstallmentNumber(val);
-                            const matched = selectedPayerUnpaidInstallments.find(
-                              (i) => String(i.installmentNumber) === val
-                            );
-                            if (matched) {
-                              setP2pAssignedAmount(
-                                String(
-                                  Math.max(0, Number((matched.amount - (matched.paidAmount || 0)).toFixed(2))) ||
-                                    matched.amount
-                                )
+
+                    {/* Utilization Progress Bar across Borrowers */}
+                    {selectedPayerDues.totalDueBeforeP2p > 0 && (() => {
+                      const totalDue = selectedPayerDues.totalDueBeforeP2p;
+                      const assignedPct = Math.min(
+                        100,
+                        (selectedPayerDues.totalOpenP2pAssignedAmount / totalDue) * 100
+                      );
+                      const plannedPct = Math.min(
+                        Math.max(0, 100 - assignedPct),
+                        (plannedTotalAmount / totalDue) * 100
+                      );
+                      return (
+                        <div className="space-y-1">
+                          <div className="h-2 w-full rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden flex">
+                            {assignedPct > 0 && (
+                              <div
+                                style={{ width: `${assignedPct}%` }}
+                                className="h-full bg-amber-500 dark:bg-amber-400"
+                              />
+                            )}
+                            {plannedPct > 0 && !p2pValidationError && (
+                              <div
+                                style={{ width: `${plannedPct}%` }}
+                                className="h-full bg-sky-600 dark:bg-sky-400"
+                              />
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-600 dark:text-slate-400">
+                            <span>
+                              {t('p2pTotalDueInline', {
+                                amount: formatMoney(totalDue, ccy),
+                              })}
+                            </span>
+                            <span>
+                              {t('p2pOpenAssignedInline', {
+                                amount: formatMoney(selectedPayerDues.totalOpenP2pAssignedAmount, ccy),
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Two-card breakdown: Monthly Contribution + Loan Kisti */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                      <div className="p-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/45 dark:bg-emerald-950/20 space-y-1">
+                        <div className="flex items-center justify-between gap-2 font-semibold text-emerald-900 dark:text-emerald-200">
+                          <span>{t('p2pTypeContribution')}</span>
+                          <span className="font-mono">
+                            {formatMoney(selectedPayerDues.availableContributionAssignableDue, ccy)}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400 space-y-0.5 font-mono">
+                          <div className="flex justify-between gap-2">
+                            <span>{t('p2pMonthTargetShort')}:</span>
+                            <span>{formatMoney(selectedPayerDues.currentMonthContributionTarget, ccy)}</span>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <span>{t('p2pUnpaidMonthsCountShort')}:</span>
+                            <span>{selectedPayerDues.unpaidContributionMonths.length}</span>
+                          </div>
+                          {selectedPayerDues.openAssignedContributionAmount > 0 && (
+                            <div className="flex justify-between gap-2 text-amber-700 dark:text-amber-300">
+                              <span>{t('p2pAlreadyAssignedShort')}:</span>
+                              <span>
+                                -{formatMoney(selectedPayerDues.openAssignedContributionAmount, ccy)}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/45 dark:bg-teal-950/20 space-y-1">
+                        <div className="flex items-center justify-between gap-2 font-semibold text-teal-900 dark:text-teal-200">
+                          <span>{t('p2pTypeInstallment')}</span>
+                          <span className="font-mono">
+                            {formatMoney(selectedPayerDues.availableKistiAssignableDue, ccy)}
+                          </span>
+                        </div>
+                        {selectedPayerDues.hasActiveLoan ? (
+                          <div className="text-[11px] text-slate-600 dark:text-slate-400 space-y-0.5 font-mono">
+                            <div className="flex justify-between gap-2">
+                              <span>{selectedPayerDues.activeLoanApplicationId || selectedPayerDues.activeLoanId}:</span>
+                              <span>{t('p2pDueKistiCountShort', { count: selectedPayerDues.dueInstallments.length })}</span>
+                            </div>
+                            {selectedPayerDues.dueInstallments.length === 0 &&
+                              selectedPayerDues.nextUpcomingInstallment && (
+                                <div className="text-slate-500 dark:text-slate-400 font-sans">
+                                  {t('p2pNextKistiHint', {
+                                    num: selectedPayerDues.nextUpcomingInstallment.installmentNumber,
+                                    date: formatShortDate(selectedPayerDues.nextUpcomingInstallment.dueDate),
+                                  })}
+                                </div>
+                              )}
+                            {selectedPayerDues.openAssignedKistiAmount > 0 && (
+                              <div className="flex justify-between gap-2 text-amber-700 dark:text-amber-300">
+                                <span>{t('p2pAlreadyAssignedShort')}:</span>
+                                <span>
+                                  -{formatMoney(selectedPayerDues.openAssignedKistiAmount, ccy)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {t('p2pNoActiveLoanBadge')}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Open Multi-Borrower Commitments List */}
+                    {selectedPayerDues.openCommitments.length > 0 && (
+                      <div className="pt-2 border-t border-slate-200/75 dark:border-slate-800 space-y-1.5">
+                        <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                          {t('p2pExistingCommitmentsTitle', {
+                            count: selectedPayerDues.openCommitments.length,
+                          })}
+                        </div>
+                        <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+                          {selectedPayerDues.openCommitments.map((c) => (
+                            <div
+                              key={c.assignmentId}
+                              className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 rounded-lg bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/70 dark:border-amber-900/50 text-[11px]"
+                            >
+                              <span className="text-slate-700 dark:text-slate-300 truncate">
+                                → {c.recipientName} ({c.targetApplicationId || c.targetLoanId}) ·{' '}
+                                {c.paymentType === 'contribution'
+                                  ? c.billingMonth
+                                    ? formatBillingMonth(c.billingMonth)
+                                    : t('p2pTypeContribution')
+                                  : t('p2pInstallmentNumInline', { num: c.installmentNumber || 1 })}
+                                {c.isPartial ? ` (${t('p2pPartialBadge')})` : ''}
+                              </span>
+                              <span className="font-mono font-semibold text-slate-900 dark:text-white shrink-0">
+                                {formatMoney(c.assignedAmount, ccy)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Decision Mode: Contribution Only vs Loan Kisti Only vs Both */}
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                    {t('p2pDecisionModeLabel')}
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      disabled={Boolean(selectedPayerDues && !canPayerPayContrib)}
+                      onClick={() => setP2pMode('contribution')}
+                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        p2pMode === 'contribution'
+                          ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-emerald-400'
+                      }`}
+                    >
+                      {t('p2pModeContribOnly')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(selectedPayerDues && !canPayerPayKisti)}
+                      onClick={() => setP2pMode('installment')}
+                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        p2pMode === 'installment'
+                          ? 'border-teal-600 bg-teal-600 text-white shadow-xs'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-teal-400'
+                      }`}
+                    >
+                      {t('p2pModeKistiOnly')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(!selectedPayerDues || !canPayerPayBoth)}
+                      onClick={() => setP2pMode('both')}
+                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        p2pMode === 'both'
+                          ? 'border-sky-600 bg-sky-600 text-white shadow-xs'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-sky-400'
+                      }`}
+                    >
+                      {t('p2pModeBoth')}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Contribution Component Section */}
+                {includeContribInForm && (
+                  <div className="p-3 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/35 dark:bg-emerald-950/15 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                        {t('p2pContribSectionTitle')}
+                      </span>
+                      <div className="inline-flex rounded-lg border border-emerald-200 dark:border-emerald-800 bg-white/90 dark:bg-slate-950 p-0.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setP2pContribAmountMode('full');
+                            if (selectedContribMonthItem) {
+                              setP2pContribAmount(
+                                String(selectedContribMonthItem.remainingAssignableAmount)
                               );
                             }
                           }}
-                          className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+                          className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                            p2pContribAmountMode === 'full'
+                              ? 'bg-emerald-600 text-white'
+                              : 'text-slate-600 dark:text-slate-300'
+                          }`}
                         >
-                          {selectedPayerUnpaidInstallments.map((inst) => (
-                            <option key={inst.installmentNumber} value={inst.installmentNumber}>
-                              #{inst.installmentNumber} · {formatShortDate(inst.dueDate)} ·{' '}
-                              {formatMoney(inst.amount, ccy)}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
+                          {t('p2pFullDueToggle')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setP2pContribAmountMode('partial');
+                            if (
+                              selectedContribMonthItem &&
+                              (!Number(p2pContribAmount) ||
+                                Number(p2pContribAmount) >=
+                                  selectedContribMonthItem.remainingAssignableAmount)
+                            ) {
+                              const suggested =
+                                selectedTargetLoan &&
+                                selectedTargetLoan.remainingToFund > 0 &&
+                                selectedTargetLoan.remainingToFund <
+                                  selectedContribMonthItem.remainingAssignableAmount
+                                  ? selectedTargetLoan.remainingToFund
+                                  : Math.max(
+                                      1,
+                                      Math.round(
+                                        selectedContribMonthItem.remainingAssignableAmount / 2
+                                      )
+                                    );
+                              setP2pContribAmount(String(suggested));
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                            p2pContribAmountMode === 'partial'
+                              ? 'bg-amber-600 text-white'
+                              : 'text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {t('p2pPartialToggle')}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                          {t('billingMonth')}
+                        </label>
+                        {selectableContribMonths.length > 0 ? (
+                          <select
+                            value={selectedContribMonthItem?.billingMonth || ''}
+                            onChange={(e) => {
+                              const bm = e.target.value;
+                              setP2pBillingMonth(bm);
+                              const matched = selectableContribMonths.find(
+                                (m) => m.billingMonth === bm
+                              );
+                              if (matched && p2pContribAmountMode === 'full') {
+                                setP2pContribAmount(String(matched.remainingAssignableAmount));
+                              }
+                            }}
+                            className="w-full min-h-[40px] sm:min-h-0 px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          >
+                            {selectableContribMonths.map((m) => (
+                              <option key={m.billingMonth} value={m.billingMonth}>
+                                {formatBillingMonth(m.billingMonth)} ·{' '}
+                                {t('p2pDueShortInline', {
+                                  amount: formatMoney(m.remainingAssignableAmount, ccy),
+                                })}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <div className="px-2.5 py-2 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+                            {t('p2pNoUnpaidMonthsHint')}
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                            {t('p2pAmountLabel', { currency: ccy })}
+                          </label>
+                          {selectedContribMonthItem && (
+                            <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+                              {t('p2pMaxCapShort', {
+                                amount: formatMoney(
+                                  selectedContribMonthItem.remainingAssignableAmount,
+                                  ccy
+                                ),
+                              })}
+                            </span>
+                          )}
+                        </div>
                         <input
                           type="number"
                           min={1}
-                          value={p2pInstallmentNumber}
-                          onChange={(e) => setP2pInstallmentNumber(e.target.value)}
-                          placeholder="1"
-                          className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+                          max={selectedContribMonthItem?.remainingAssignableAmount || undefined}
+                          step="any"
+                          readOnly={p2pContribAmountMode === 'full'}
+                          value={
+                            p2pContribAmountMode === 'full'
+                              ? String(selectedContribMonthItem?.remainingAssignableAmount ?? '')
+                              : p2pContribAmount
+                          }
+                          onChange={(e) => {
+                            setP2pContribAmountMode('partial');
+                            setP2pContribAmount(e.target.value);
+                          }}
+                          className={`w-full min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 ${
+                            p2pContribAmountMode === 'full'
+                              ? 'bg-slate-100/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300'
+                              : 'bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/35'
+                          }`}
                         />
-                      )}
+                      </div>
                     </div>
-                  )}
-                </div>
+
+                    {p2pContribAmountMode === 'partial' &&
+                      selectedTargetLoan &&
+                      selectedContribMonthItem &&
+                      selectedTargetLoan.remainingToFund > 0 &&
+                      selectedTargetLoan.remainingToFund <
+                        selectedContribMonthItem.remainingAssignableAmount && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setP2pContribAmount(String(selectedTargetLoan.remainingToFund))
+                          }
+                          className="text-[11px] font-medium text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+                        >
+                          {t('p2pFitTargetRemainingBtn', {
+                            amount: formatMoney(selectedTargetLoan.remainingToFund, ccy),
+                          })}
+                        </button>
+                      )}
+                  </div>
+                )}
+
+                {/* Loan Kisti Component Section */}
+                {includeKistiInForm && (
+                  <div className="p-3 rounded-xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/35 dark:bg-teal-950/15 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-teal-900 dark:text-teal-200">
+                        {t('p2pKistiSectionTitle')}
+                      </span>
+                      <div className="inline-flex rounded-lg border border-teal-200 dark:border-teal-800 bg-white/90 dark:bg-slate-950 p-0.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setP2pKistiAmountMode('full');
+                            if (selectedKistiDueItem) {
+                              setP2pKistiAmount(
+                                String(selectedKistiDueItem.remainingAssignableAmount)
+                              );
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                            p2pKistiAmountMode === 'full'
+                              ? 'bg-teal-600 text-white'
+                              : 'text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {t('p2pFullDueToggle')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setP2pKistiAmountMode('partial');
+                            if (
+                              selectedKistiDueItem &&
+                              (!Number(p2pKistiAmount) ||
+                                Number(p2pKistiAmount) >=
+                                  selectedKistiDueItem.remainingAssignableAmount)
+                            ) {
+                              const suggested =
+                                selectedTargetLoan &&
+                                selectedTargetLoan.remainingToFund > 0 &&
+                                selectedTargetLoan.remainingToFund <
+                                  selectedKistiDueItem.remainingAssignableAmount
+                                  ? selectedTargetLoan.remainingToFund
+                                  : Math.max(
+                                      1,
+                                      Math.round(
+                                        selectedKistiDueItem.remainingAssignableAmount / 2
+                                      )
+                                    );
+                              setP2pKistiAmount(String(suggested));
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                            p2pKistiAmountMode === 'partial'
+                              ? 'bg-amber-600 text-white'
+                              : 'text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {t('p2pPartialToggle')}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                          {t('p2pInstallmentNumLabel')}
+                        </label>
+                        {selectableDueInstallments.length > 0 ? (
+                          <select
+                            value={String(selectedKistiDueItem?.installmentNumber || '')}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setP2pInstallmentNumber(val);
+                              const matched = selectableDueInstallments.find(
+                                (i) => String(i.installmentNumber) === val
+                              );
+                              if (matched && p2pKistiAmountMode === 'full') {
+                                setP2pKistiAmount(String(matched.remainingAssignableAmount));
+                              }
+                            }}
+                            className="w-full min-h-[40px] sm:min-h-0 px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          >
+                            {selectableDueInstallments.map((inst) => (
+                              <option key={inst.installmentNumber} value={inst.installmentNumber}>
+                                #{inst.installmentNumber} · {formatShortDate(inst.dueDate)} ·{' '}
+                                {formatMoney(inst.remainingAssignableAmount, ccy)}
+                                {inst.isOverdue ? ` (${t('p2pOverdueTag')})` : ''}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <div className="px-2.5 py-2 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+                            {selectedPayerDues?.hasActiveLoan
+                              ? t('p2pNoDueKistiNowHint')
+                              : t('p2pPayerNoActiveLoanHint')}
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                            {t('p2pAmountLabel', { currency: ccy })}
+                          </label>
+                          {selectedKistiDueItem && (
+                            <span className="text-[11px] font-mono text-teal-700 dark:text-teal-400">
+                              {t('p2pMaxCapShort', {
+                                amount: formatMoney(
+                                  selectedKistiDueItem.remainingAssignableAmount,
+                                  ccy
+                                ),
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        <input
+                          type="number"
+                          min={1}
+                          max={selectedKistiDueItem?.remainingAssignableAmount || undefined}
+                          step="any"
+                          readOnly={p2pKistiAmountMode === 'full'}
+                          value={
+                            p2pKistiAmountMode === 'full'
+                              ? String(selectedKistiDueItem?.remainingAssignableAmount ?? '')
+                              : p2pKistiAmount
+                          }
+                          onChange={(e) => {
+                            setP2pKistiAmountMode('partial');
+                            setP2pKistiAmount(e.target.value);
+                          }}
+                          className={`w-full min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 ${
+                            p2pKistiAmountMode === 'full'
+                              ? 'bg-slate-100/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300'
+                              : 'bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/35'
+                          }`}
+                        />
+                      </div>
+                    </div>
+
+                    {p2pKistiAmountMode === 'partial' &&
+                      selectedTargetLoan &&
+                      selectedKistiDueItem &&
+                      selectedTargetLoan.remainingToFund > 0 &&
+                      selectedTargetLoan.remainingToFund <
+                        selectedKistiDueItem.remainingAssignableAmount && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setP2pKistiAmount(String(selectedTargetLoan.remainingToFund))
+                          }
+                          className="text-[11px] font-medium text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+                        >
+                          {t('p2pFitTargetRemainingBtn', {
+                            amount: formatMoney(selectedTargetLoan.remainingToFund, ccy),
+                          })}
+                        </button>
+                      )}
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -2196,16 +2920,62 @@ export function ManagerDeskView({
                   />
                 </div>
 
+                {/* Live Summary & Guard Feedback */}
+                {selectedPayerDues && (
+                  <div className="p-2.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/85 dark:bg-slate-950/60 text-xs space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
+                      <span className="text-slate-600 dark:text-slate-400">
+                        {t('p2pPlannedTransferSummary')}:
+                      </span>
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {formatMoney(plannedTotalAmount, ccy)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        {t('p2pRemainingAfterPlan')}:
+                      </span>
+                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                        {formatMoney(remainingHeadroomAfterPlan, ccy)}
+                      </span>
+                    </div>
+                    {selectedTargetLoan &&
+                      plannedTotalAmount > selectedTargetLoan.remainingToFund &&
+                      !p2pValidationError && (
+                        <div className="text-[11px] text-amber-700 dark:text-amber-300 pt-0.5">
+                          {t('p2pExceedsTargetLoanHint', {
+                            amount: formatMoney(selectedTargetLoan.remainingToFund, ccy),
+                          })}
+                        </div>
+                      )}
+                  </div>
+                )}
+
+                {p2pValidationError && p2pPayerUserId && (
+                  <div className="p-2.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/85 dark:bg-rose-950/35 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{p2pValidationError}</span>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={
                     p2pSubmitting ||
-                    (p2pPaymentType === 'installment' && Boolean(p2pPayerUserId) && !selectedPayerActiveLoan)
+                    !p2pPayerUserId ||
+                    !p2pTargetLoanId ||
+                    Boolean(p2pValidationError)
                   }
-                  className="w-full min-h-[44px] sm:min-h-0 py-2.5 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-sm shadow-sky-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
+                  className="w-full min-h-[44px] sm:min-h-0 py-2.5 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm shadow-sky-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
                 >
                   <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{p2pSubmitting ? t('saving') : t('p2pSubmitBtn')}</span>
+                  <span>
+                    {p2pSubmitting
+                      ? t('saving')
+                      : p2pMode === 'both'
+                        ? t('p2pSubmitBothBtn')
+                        : t('p2pSubmitBtn')}
+                  </span>
                 </button>
               </form>
             )}
@@ -2299,6 +3069,16 @@ export function ManagerDeskView({
                           <span className={`px-2 py-0.5 rounded-md border font-semibold ${statusTone}`}>
                             {statusText}
                           </span>
+                          {item.isPartial && (
+                            <span className="px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 font-semibold">
+                              {t('p2pPartialBadge')}
+                            </span>
+                          )}
+                          {item.batchGroupId && (
+                            <span className="px-2 py-0.5 rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50/80 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 font-semibold">
+                              {t('p2pBatchBadge')}
+                            </span>
+                          )}
                           <span className="font-mono font-bold text-slate-900 dark:text-white">
                             {formatMoney(item.assignedAmount, ccy)}
                           </span>
@@ -2337,7 +3117,7 @@ export function ManagerDeskView({
                         </div>
 
                         <div className="font-mono text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span>{item.targetLoanId}</span>
+                          <span>{item.targetApplicationId || item.targetLoanId}</span>
                           {item.billingMonth && (
                             <span>· {formatBillingMonth(item.billingMonth)}</span>
                           )}
@@ -2401,16 +3181,25 @@ export function ManagerDeskView({
             </div>
           ) : (
             <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-              {pendingInstallments.map(({ loan, inst }) => {
-                const key = `${loan.id}#${inst.installmentNumber}`;
-                const txNo = inst.decryptedReceipt?.referenceId || inst.maskedReference;
+              {pendingInstallments.map(({ loan, inst, submission }) => {
+                const key = `${loan.id}#${inst.installmentNumber}#${submission?.id || 'main'}`;
+                const txNo =
+                  submission?.decryptedReceipt?.referenceId ||
+                  submission?.maskedReference ||
+                  inst.decryptedReceipt?.referenceId ||
+                  inst.maskedReference;
+                const providerLabel = submission?.repaymentProvider || inst.repaymentProvider;
+                const channelLabel = submission?.repaymentChannel || inst.repaymentChannel;
+                const receiptUrl = submission?.receiptPhotoUrl || inst.receiptPhotoUrl;
+                const amountValue = submission?.amount ?? inst.amount;
+                const isPartialEntry = Boolean(submission && submission.amount < inst.amount);
                 return (
                   <div
                     key={key}
                     className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                   >
                     <div className="space-y-1 text-xs">
-                      <div className="font-semibold text-slate-900 dark:text-white">
+                      <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
                         {onViewMemberProfile ? (
                           <button
                             type="button"
@@ -2420,24 +3209,32 @@ export function ManagerDeskView({
                             {loan.borrowerName}
                           </button>
                         ) : (
-                          loan.borrowerName
+                          <span>{loan.borrowerName}</span>
                         )}{' '}
-                        ({loan.borrowerCode}) ·{' '}
-                        {t('installmentRowLabel', {
-                          id: loan.applicationId || loan.id,
-                          num: inst.installmentNumber,
-                        })}{' '}
+                        <span>({loan.borrowerCode})</span> ·{' '}
+                        <span>
+                          {t('installmentRowLabel', {
+                            id: loan.applicationId || loan.id,
+                            num: inst.installmentNumber,
+                          })}
+                        </span>{' '}
                         ·{' '}
                         <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                          {formatMoney(inst.amount, ccy)}
+                          {formatMoney(amountValue, ccy)}
+                          {isPartialEntry ? ` / ${formatMoney(inst.amount, ccy)}` : ''}
                         </span>
+                        {isPartialEntry && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-[10px] font-semibold">
+                            {t('p2pPartialBadge')}
+                          </span>
+                        )}
                       </div>
                       <div className="font-mono text-slate-600 dark:text-slate-400">
-                        {inst.repaymentChannel?.toUpperCase()} · {inst.repaymentProvider} · Tx #{txNo}
+                        {channelLabel?.toUpperCase()} · {providerLabel} · Tx #{txNo}
                       </div>
-                      {toSafeHref(inst.receiptPhotoUrl) && (
+                      {toSafeHref(receiptUrl) && (
                         <a
-                          href={toSafeHref(inst.receiptPhotoUrl)}
+                          href={toSafeHref(receiptUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline font-medium"
@@ -2459,7 +3256,12 @@ export function ManagerDeskView({
                             type="button"
                             disabled={modalBusy}
                             onClick={() =>
-                              confirmInstallmentDecision(loan, inst.installmentNumber, 'approve')
+                              confirmInstallmentDecision(
+                                loan,
+                                inst.installmentNumber,
+                                'approve',
+                                submission
+                              )
                             }
                             className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
                           >
@@ -2470,9 +3272,14 @@ export function ManagerDeskView({
                             type="button"
                             disabled={modalBusy}
                             onClick={() =>
-                              confirmInstallmentDecision(loan, inst.installmentNumber, 'reject')
+                              confirmInstallmentDecision(
+                                loan,
+                                inst.installmentNumber,
+                                'reject',
+                                submission
+                              )
                             }
-                            className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
+                            className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
                           >
                             <X className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{t('denyWithNote')}</span>

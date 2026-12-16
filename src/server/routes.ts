@@ -31,6 +31,7 @@ import type {
   FundConfig,
   HalalProject,
   InstallmentItem,
+  InstallmentSubmissionEntry,
   LoanGuarantor,
   LoanRequest,
   LoanVote,
@@ -89,6 +90,14 @@ import {
 import { containsBanglaScript, isValidBanglaName } from '../utils/inputLanguage.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
 import { validateStrongPassword } from '../utils/passwordStrength.ts';
+import {
+  type P2pAllocationRequestItem,
+  computeMemberP2pDuesSummary,
+  getInstallmentPendingAmount,
+  getInstallmentRemainingDueBeforeP2p,
+  resolveRelevantBillingMonth,
+  validateP2pAssignmentAllocations,
+} from '../utils/p2pDues.ts';
 import { normalizeBdMobile, parseMultipleBdMobiles } from '../utils/phoneWhitelist.ts';
 import {
   isContributionOnOrAfterProjectStart,
@@ -4006,55 +4015,195 @@ apiRouter.get('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest,
   }
 });
 
-apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.get('/p2p-assignments/payer-dues', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
+    await syncOverdueInstallments();
+    const state = await loadVaultState();
     const viewer = req.authUser!;
-    const paymentType: P2pAssignmentPaymentType | null =
-      req.body?.paymentType === 'contribution'
-        ? 'contribution'
-        : req.body?.paymentType === 'installment'
-          ? 'installment'
-          : null;
-    const payerUserId = String(req.body?.payerUserId || '').trim();
-    const targetLoanId = String(req.body?.targetLoanId || '').trim();
-    const assignedAmount = Number(req.body?.assignedAmount);
-    const billingMonth = req.body?.billingMonth ? String(req.body.billingMonth).trim() : '';
-    const installmentNumberRaw =
-      req.body?.installmentNumber !== undefined && req.body?.installmentNumber !== ''
-        ? Number(req.body.installmentNumber)
-        : undefined;
-    const dueDate = req.body?.dueDate ? String(req.body.dueDate).trim() : '';
-    const note = String(req.body?.note || '').trim();
-
-    if (!paymentType) {
-      res.status(400).json({
-        error: 'Payment type must be "contribution" (Monthly Contribution) or "installment" (Loan Kisti).',
+    if (!hasGovernanceCommitteeAccess(state, viewer)) {
+      res.status(403).json({
+        error: 'Only seated Accounts/Shura Committee members or administrators can inspect member P2P dues.',
       });
       return;
     }
+
+    const rawMonth = typeof req.query?.month === 'string' ? req.query.month.trim() : undefined;
+    const relevantMonth = resolveRelevantBillingMonth(rawMonth);
+
+    const members = state.users
+      .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))
+      .map((u) => computeMemberP2pDuesSummary(state, u.id, { relevantMonth }))
+      .filter((summary): summary is NonNullable<typeof summary> => Boolean(summary))
+      .sort((a, b) => a.memberCode.localeCompare(b.memberCode));
+
+    res.json({
+      relevantMonth,
+      currentMonthKey: getDhakaCurrentYearMonth().monthKey,
+      members,
+    });
+  } catch (err) {
+    console.error('Load P2P payer dues error:', err);
+    res.status(500).json({ error: 'Failed to compute member P2P dues breakdown.' });
+  }
+});
+
+apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const viewer = req.authUser!;
+    const payerUserId = String(req.body?.payerUserId || '').trim();
+    const targetLoanId = String(req.body?.targetLoanId || '').trim();
+    const note = String(req.body?.note || '').trim();
+    const rawRelevantMonth = req.body?.relevantMonth
+      ? String(req.body.relevantMonth).trim()
+      : '';
+    if (rawRelevantMonth && !/^\d{4}-\d{2}$/.test(rawRelevantMonth)) {
+      res.status(400).json({ error: 'Relevant month must use YYYY-MM format.' });
+      return;
+    }
+    const relevantMonth = resolveRelevantBillingMonth(rawRelevantMonth || undefined);
+
     if (!payerUserId || !targetLoanId) {
       res.status(400).json({
         error: 'Select both the sending member and the receiving borrower loan.',
       });
       return;
     }
-    if (!Number.isFinite(assignedAmount) || assignedAmount <= 0) {
-      res.status(400).json({ error: 'Assigned transfer amount must be greater than zero.' });
-      return;
-    }
-    if (billingMonth && !/^\d{4}-\d{2}$/.test(billingMonth)) {
-      res.status(400).json({ error: 'Billing month must use YYYY-MM format.' });
-      return;
-    }
-    if (
-      installmentNumberRaw !== undefined &&
-      (!Number.isInteger(installmentNumberRaw) || installmentNumberRaw < 1)
-    ) {
-      res.status(400).json({ error: 'Installment number must be a positive integer.' });
-      return;
+
+    const requestedAllocations: P2pAllocationRequestItem[] = [];
+    if (req.body?.mode === 'both') {
+      const contributionAmount = Number(req.body?.contributionAmount);
+      const installmentAmount = Number(req.body?.installmentAmount);
+      const billingMonth = req.body?.billingMonth ? String(req.body.billingMonth).trim() : '';
+      const installmentNumberRaw =
+        req.body?.installmentNumber !== undefined && req.body?.installmentNumber !== ''
+          ? Number(req.body.installmentNumber)
+          : undefined;
+      const dueDate = req.body?.dueDate ? String(req.body.dueDate).trim() : '';
+
+      if (!Number.isFinite(contributionAmount) || contributionAmount <= 0) {
+        res.status(400).json({ error: 'Contribution transfer amount must be greater than zero.' });
+        return;
+      }
+      if (!Number.isFinite(installmentAmount) || installmentAmount <= 0) {
+        res.status(400).json({ error: 'Loan kisti transfer amount must be greater than zero.' });
+        return;
+      }
+      if (billingMonth && !/^\d{4}-\d{2}$/.test(billingMonth)) {
+        res.status(400).json({ error: 'Billing month must use YYYY-MM format.' });
+        return;
+      }
+      if (
+        installmentNumberRaw !== undefined &&
+        (!Number.isInteger(installmentNumberRaw) || installmentNumberRaw < 1)
+      ) {
+        res.status(400).json({ error: 'Installment number must be a positive integer.' });
+        return;
+      }
+      requestedAllocations.push(
+        {
+          paymentType: 'contribution',
+          assignedAmount: contributionAmount,
+          ...(billingMonth ? { billingMonth } : {}),
+        },
+        {
+          paymentType: 'installment',
+          assignedAmount: installmentAmount,
+          ...(installmentNumberRaw !== undefined ? { installmentNumber: installmentNumberRaw } : {}),
+          ...(dueDate ? { dueDate } : {}),
+        }
+      );
+    } else if (Array.isArray(req.body?.allocations)) {
+      const rawList = req.body.allocations as Array<Record<string, unknown>>;
+      if (rawList.length === 0 || rawList.length > 10) {
+        res.status(400).json({ error: 'Provide between 1 and 10 P2P payment allocations.' });
+        return;
+      }
+      for (const entry of rawList) {
+        const pt: P2pAssignmentPaymentType | null =
+          entry?.paymentType === 'contribution'
+            ? 'contribution'
+            : entry?.paymentType === 'installment'
+              ? 'installment'
+              : null;
+        if (!pt) {
+          res.status(400).json({
+            error: 'Each allocation paymentType must be "contribution" or "installment".',
+          });
+          return;
+        }
+        const amt = Number(entry?.assignedAmount);
+        if (!Number.isFinite(amt) || amt <= 0) {
+          res.status(400).json({ error: 'Assigned transfer amount must be greater than zero.' });
+          return;
+        }
+        const bm = entry?.billingMonth ? String(entry.billingMonth).trim() : '';
+        if (bm && !/^\d{4}-\d{2}$/.test(bm)) {
+          res.status(400).json({ error: 'Billing month must use YYYY-MM format.' });
+          return;
+        }
+        const instNum =
+          entry?.installmentNumber !== undefined && entry?.installmentNumber !== ''
+            ? Number(entry.installmentNumber)
+            : undefined;
+        if (instNum !== undefined && (!Number.isInteger(instNum) || instNum < 1)) {
+          res.status(400).json({ error: 'Installment number must be a positive integer.' });
+          return;
+        }
+        const dueDate = entry?.dueDate ? String(entry.dueDate).trim() : '';
+        requestedAllocations.push({
+          paymentType: pt,
+          assignedAmount: amt,
+          ...(bm ? { billingMonth: bm } : {}),
+          ...(instNum !== undefined ? { installmentNumber: instNum } : {}),
+          ...(dueDate ? { dueDate } : {}),
+        });
+      }
+    } else {
+      const paymentType: P2pAssignmentPaymentType | null =
+        req.body?.paymentType === 'contribution'
+          ? 'contribution'
+          : req.body?.paymentType === 'installment'
+            ? 'installment'
+            : null;
+      const assignedAmount = Number(req.body?.assignedAmount);
+      const billingMonth = req.body?.billingMonth ? String(req.body.billingMonth).trim() : '';
+      const installmentNumberRaw =
+        req.body?.installmentNumber !== undefined && req.body?.installmentNumber !== ''
+          ? Number(req.body.installmentNumber)
+          : undefined;
+      const dueDate = req.body?.dueDate ? String(req.body.dueDate).trim() : '';
+
+      if (!paymentType) {
+        res.status(400).json({
+          error: 'Payment type must be "contribution" (Monthly Contribution) or "installment" (Loan Kisti).',
+        });
+        return;
+      }
+      if (!Number.isFinite(assignedAmount) || assignedAmount <= 0) {
+        res.status(400).json({ error: 'Assigned transfer amount must be greater than zero.' });
+        return;
+      }
+      if (billingMonth && !/^\d{4}-\d{2}$/.test(billingMonth)) {
+        res.status(400).json({ error: 'Billing month must use YYYY-MM format.' });
+        return;
+      }
+      if (
+        installmentNumberRaw !== undefined &&
+        (!Number.isInteger(installmentNumberRaw) || installmentNumberRaw < 1)
+      ) {
+        res.status(400).json({ error: 'Installment number must be a positive integer.' });
+        return;
+      }
+      requestedAllocations.push({
+        paymentType,
+        assignedAmount,
+        ...(billingMonth ? { billingMonth } : {}),
+        ...(installmentNumberRaw !== undefined ? { installmentNumber: installmentNumberRaw } : {}),
+        ...(dueDate ? { dueDate } : {}),
+      });
     }
 
-    let createdAssignment: P2pPaymentAssignment | null = null;
+    const createdAssignments: P2pPaymentAssignment[] = [];
     const latestState = await updateVaultState((draft) => {
       if (!hasAccountsCommitteeAccess(draft, viewer)) {
         throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
@@ -4082,125 +4231,157 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         throw new Error('P2P_TARGET_IS_CENTRAL_ONLY');
       }
 
-      let resolvedInstallmentNum = installmentNumberRaw;
-      let resolvedDueDate = dueDate || undefined;
-      if (paymentType === 'installment') {
-        const activeBorrowerLoan = draft.loans.find(
-          (l) => l.borrowerId === payer.id && l.status === 'active'
-        );
-        if (!activeBorrowerLoan) {
-          throw new Error('PAYER_HAS_NO_ACTIVE_LOAN');
-        }
-        if (resolvedInstallmentNum !== undefined) {
-          const matchedInst = activeBorrowerLoan.installments.find(
-            (i) => i.installmentNumber === resolvedInstallmentNum
-          );
-          if (!matchedInst) throw new Error('INSTALLMENT_NOT_FOUND');
-          if (matchedInst.status === 'paid' || matchedInst.status === 'pending_verification' || matchedInst.status === 'awaiting_recipient_ack') {
-            throw new Error('INSTALLMENT_ALREADY_SETTLED');
-          }
-          if (!resolvedDueDate) resolvedDueDate = matchedInst.dueDate;
-        } else {
-          const nextInst = activeBorrowerLoan.installments.find(
-            (i) => i.status === 'scheduled' || i.status === 'overdue'
-          );
-          if (nextInst) {
-            resolvedInstallmentNum = nextInst.installmentNumber;
-            if (!resolvedDueDate) resolvedDueDate = nextInst.dueDate;
-          }
-        }
+      const validation = validateP2pAssignmentAllocations(
+        draft,
+        payer.id,
+        requestedAllocations,
+        { relevantMonth }
+      );
+      if (!validation.ok || 'code' in validation) {
+        const errCode = 'code' in validation ? validation.code : 'INVALID_ALLOCATION';
+        const errMsg = 'message' in validation ? validation.message : 'Invalid P2P allocation.';
+        throw new Error(`DUE_VALIDATION:${errCode}:${errMsg}`);
       }
 
       const payout = resolveLoanPayoutInfo(draft, targetLoan);
       const nowIso = new Date().toISOString();
-      const assignment: P2pPaymentAssignment = {
-        id: `p2p-asn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        paymentType,
-        payerUserId: payer.id,
-        payerName: payer.name,
-        payerCode: payer.memberCode,
-        targetLoanId: targetLoan.id,
-        targetApplicationId: targetLoan.applicationId || targetLoan.id,
-        recipientUserId: targetLoan.borrowerId,
-        recipientName: targetLoan.borrowerName,
-        recipientCode: targetLoan.borrowerCode,
-        recipientChannel: payout.payoutChannel,
-        recipientProvider: payout.provider,
-        recipientAccountMasked: payout.accountMasked,
-        assignedAmount: round2(assignedAmount),
-        ...(billingMonth ? { billingMonth } : {}),
-        ...(resolvedInstallmentNum !== undefined ? { installmentNumber: resolvedInstallmentNum } : {}),
-        ...(resolvedDueDate ? { dueDate: resolvedDueDate } : {}),
-        ...(note ? { note } : {}),
-        status: 'assigned',
-        assignedById: viewer.id,
-        assignedByName: viewer.name,
-        assignedByCode: viewer.memberCode,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
+      const batchGroupId =
+        validation.resolvedItems.length > 1
+          ? `p2p-grp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+          : undefined;
 
       draft.p2pAssignments = Array.isArray(draft.p2pAssignments) ? draft.p2pAssignments : [];
-      draft.p2pAssignments.unshift(assignment);
-      createdAssignment = assignment;
 
-      const paymentTypeLabel =
-        paymentType === 'contribution'
-          ? `Monthly Contribution${billingMonth ? ` (${billingMonth})` : ''}`
-          : `Qard Hasan Installment${resolvedInstallmentNum ? ` #${resolvedInstallmentNum}` : ''}`;
+      for (let idx = 0; idx < validation.resolvedItems.length; idx += 1) {
+        const item = validation.resolvedItems[idx];
+        const assignment: P2pPaymentAssignment = {
+          id: `p2p-asn-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          paymentType: item.paymentType,
+          payerUserId: payer.id,
+          payerName: payer.name,
+          payerCode: payer.memberCode,
+          targetLoanId: targetLoan.id,
+          targetApplicationId: targetLoan.applicationId || targetLoan.id,
+          recipientUserId: targetLoan.borrowerId,
+          recipientName: targetLoan.borrowerName,
+          recipientCode: targetLoan.borrowerCode,
+          recipientChannel: payout.payoutChannel,
+          recipientProvider: payout.provider,
+          recipientAccountMasked: payout.accountMasked,
+          assignedAmount: round2(item.assignedAmount),
+          ...(item.isPartial ? { isPartial: true } : {}),
+          ...(batchGroupId ? { batchGroupId } : {}),
+          ...(item.billingMonth ? { billingMonth: item.billingMonth } : {}),
+          ...(item.resolvedInstallmentNumber !== undefined
+            ? { installmentNumber: item.resolvedInstallmentNumber }
+            : {}),
+          ...(item.resolvedDueDate ? { dueDate: item.resolvedDueDate } : {}),
+          ...(note ? { note } : {}),
+          status: 'assigned',
+          assignedById: viewer.id,
+          assignedByName: viewer.name,
+          assignedByCode: viewer.memberCode,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        draft.p2pAssignments.unshift(assignment);
+        createdAssignments.push(assignment);
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'P2P_PAYMENT_ASSIGNED',
+          resourceType: 'loan',
+          resourceId: assignment.id,
+          summary: `${viewer.name} (Accounts) assigned ${payer.name} to send ${round2(item.assignedAmount)} (${item.paymentType}${item.isPartial ? ', partial' : ''}) via P2P to ${targetLoan.borrowerName} (${targetLoan.applicationId || targetLoan.id})`,
+          payload: {
+            assignmentId: assignment.id,
+            batchGroupId,
+            paymentType: item.paymentType,
+            payerUserId: payer.id,
+            targetLoanId: targetLoan.id,
+            recipientUserId: targetLoan.borrowerId,
+            assignedAmount: assignment.assignedAmount,
+            isPartial: Boolean(item.isPartial),
+            billingMonth: item.billingMonth || undefined,
+            installmentNumber: item.resolvedInstallmentNumber,
+          },
+        });
+      }
+
+      const totalAssignedNow = round2(
+        createdAssignments.reduce((s, a) => s + a.assignedAmount, 0)
+      );
+      const breakdownLabel = createdAssignments
+        .map((a) =>
+          a.paymentType === 'contribution'
+            ? `Monthly Contribution${a.billingMonth ? ` (${a.billingMonth})` : ''}: ${a.assignedAmount}`
+            : `Qard Hasan Kisti${a.installmentNumber ? ` #${a.installmentNumber}` : ''}: ${a.assignedAmount}`
+        )
+        .join(' + ');
 
       queueEmailNotification(draft, {
         type: 'p2p_payment_assigned',
         recipientEmail: payer.email,
         recipientName: payer.name,
         recipientUserId: payer.id,
-        subject: `P2P Payment Instruction (${paymentTypeLabel}): ${round2(assignedAmount)} ${draft.fundConfig.currency}`,
-        body: `Assalamu Alaikum ${payer.name}, Accounts Committee (${viewer.name}) assigned you to send ${round2(assignedAmount)} ${draft.fundConfig.currency} for ${paymentTypeLabel} via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) directly to ${targetLoan.borrowerName} (${targetLoan.borrowerCode}) for ${targetLoan.applicationId || targetLoan.id}. Open your dashboard to view full account details and submit the transfer reference.`,
-        relatedId: assignment.id,
-      });
-
-      appendAuditLog(draft, {
-        actor: viewer,
-        action: 'P2P_PAYMENT_ASSIGNED',
-        resourceType: 'loan',
-        resourceId: assignment.id,
-        summary: `${viewer.name} (Accounts) assigned ${payer.name} to send ${round2(assignedAmount)} (${paymentType}) via P2P to ${targetLoan.borrowerName} (${targetLoan.applicationId || targetLoan.id})`,
-        payload: {
-          assignmentId: assignment.id,
-          paymentType,
-          payerUserId: payer.id,
-          targetLoanId: targetLoan.id,
-          recipientUserId: targetLoan.borrowerId,
-          assignedAmount: assignment.assignedAmount,
-          billingMonth: billingMonth || undefined,
-          installmentNumber: resolvedInstallmentNum,
-        },
+        subject: `P2P Payment Instruction (${createdAssignments.length > 1 ? 'Contribution + Kisti' : createdAssignments[0].paymentType === 'contribution' ? 'Monthly Contribution' : 'Loan Kisti'}): ${totalAssignedNow} ${draft.fundConfig.currency}`,
+        body: `Assalamu Alaikum ${payer.name}, Accounts Committee (${viewer.name}) assigned you to send ${totalAssignedNow} ${draft.fundConfig.currency} (${breakdownLabel}) via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) directly to ${targetLoan.borrowerName} (${targetLoan.borrowerCode}) for ${targetLoan.applicationId || targetLoan.id}. Open your dashboard to view full account details and submit the transfer reference.`,
+        relatedId: createdAssignments[0].id,
       });
 
       return draft;
     });
 
-    broadcastRealtimeEvent('p2p:assignment-updated', {
-      assignmentId: createdAssignment!.id,
-      action: 'assigned',
-      payerUserId,
-      recipientUserId: createdAssignment!.recipientUserId,
-    });
+    for (const item of createdAssignments) {
+      broadcastRealtimeEvent('p2p:assignment-updated', {
+        assignmentId: item.id,
+        action: 'assigned',
+        payerUserId,
+        recipientUserId: item.recipientUserId,
+      });
+      broadcastRealtimeEvent('audit:updated', {
+        action: 'P2P_PAYMENT_ASSIGNED',
+        resourceType: 'loan',
+        resourceId: item.id,
+      });
+    }
     broadcastRealtimeEvent('notification:created', {
       type: 'p2p_payment_assigned',
       recipientUserId: payerUserId,
     });
-    broadcastRealtimeEvent('audit:updated', {
-      action: 'P2P_PAYMENT_ASSIGNED',
-      resourceType: 'loan',
-      resourceId: createdAssignment!.id,
+
+    const hydratedAssignments = createdAssignments.map((a) =>
+      hydrateP2pAssignmentForViewer(a, viewer, latestState)
+    );
+    const updatedPayerDues = computeMemberP2pDuesSummary(latestState, payerUserId, {
+      relevantMonth,
     });
 
     res.status(201).json({
-      assignment: hydrateP2pAssignmentForViewer(createdAssignment!, viewer, latestState),
+      assignment: hydratedAssignments[0],
+      assignments: hydratedAssignments,
+      payerDues: updatedPayerDues,
     });
   } catch (err) {
     if (err instanceof Error) {
+      if (err.message.startsWith('DUE_VALIDATION:')) {
+        const [, code, ...msgParts] = err.message.split(':');
+        const message = msgParts.join(':');
+        if (code === 'PAYER_NOT_FOUND') {
+          res.status(404).json({ error: message, code });
+          return;
+        }
+        if (code === 'PAYER_HAS_NO_ACTIVE_LOAN' || code === 'INSTALLMENT_ALREADY_SETTLED') {
+          res.status(409).json({ error: message, code });
+          return;
+        }
+        if (code === 'INSTALLMENT_NOT_FOUND') {
+          res.status(404).json({ error: message, code });
+          return;
+        }
+        res.status(400).json({ error: message, code });
+        return;
+      }
       if (err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
         res.status(403).json({
           error: 'Only active Accounts Committee members can assign member P2P payments.',
@@ -4427,11 +4608,18 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
     const createdList: Contribution[] = [];
 
     const latestState = await updateVaultState((draft) => {
-      const duplicateMonths = billingMonths.filter((m) =>
-        draft.contributions.some(
-          (c) => c.userId === viewer.id && c.billingMonth === m && c.status !== 'rejected'
-        )
-      );
+      const refDate = new Date();
+      const duplicateMonths = billingMonths.filter((m) => {
+        const monthTarget = resolveMonthlyContributionTarget(draft.fundConfig, m, refDate);
+        const committed = round2(
+          draft.contributions
+            .filter(
+              (c) => c.userId === viewer.id && c.billingMonth === m && c.status !== 'rejected'
+            )
+            .reduce((sum, c) => sum + c.amount, 0)
+        );
+        return committed >= monthTarget;
+      });
       if (duplicateMonths.length > 0) {
         throw new Error(`DUPLICATE_MONTHS:${duplicateMonths.join(', ')}`);
       }
@@ -7814,6 +8002,10 @@ apiRouter.post(
     try {
       const { id, installmentNumber } = req.params;
       const num = Number(installmentNumber);
+      const requestedAmountRaw =
+        req.body?.amount !== undefined && req.body?.amount !== ''
+          ? Number(req.body.amount)
+          : undefined;
       const channel = req.body?.channel === 'mfs' ? 'mfs' : 'bank';
       const providerName = String(req.body?.providerName || '').trim();
       const referenceId = String(req.body?.referenceId || '').trim();
@@ -7827,6 +8019,13 @@ apiRouter.post(
 
       if (!Number.isInteger(num) || num < 1) {
         res.status(400).json({ error: 'Installment number must be a positive integer.' });
+        return;
+      }
+      if (
+        requestedAmountRaw !== undefined &&
+        (!Number.isFinite(requestedAmountRaw) || requestedAmountRaw <= 0)
+      ) {
+        res.status(400).json({ error: 'Installment repayment amount must be greater than zero.' });
         return;
       }
       if (!providerName || !referenceId || !senderAccount) {
@@ -7848,6 +8047,7 @@ apiRouter.post(
 
       const viewer = req.authUser!;
       let updatedLoan: LoanRequest | null = null;
+      let submittedEntryAmount = 0;
 
       const latestState = await updateVaultState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
@@ -7864,11 +8064,8 @@ apiRouter.post(
         if (!inst) {
           throw new Error('INSTALLMENT_NOT_FOUND');
         }
-        if (
-          inst.status === 'paid' ||
-          inst.status === 'pending_verification' ||
-          inst.status === 'awaiting_recipient_ack'
-        ) {
+        const remainingUnsettled = getInstallmentRemainingDueBeforeP2p(inst);
+        if (inst.status === 'paid' || remainingUnsettled <= 0) {
           throw new Error('INSTALLMENT_ALREADY_SUBMITTED');
         }
 
@@ -7891,6 +8088,18 @@ apiRouter.post(
             p2pTargetLoanId = linkedAssignment.targetLoanId;
           }
         }
+
+        const resolvedAmount =
+          requestedAmountRaw !== undefined
+            ? round2(requestedAmountRaw)
+            : linkedAssignment
+              ? round2(Math.min(remainingUnsettled, linkedAssignment.assignedAmount))
+              : remainingUnsettled;
+
+        if (resolvedAmount <= 0 || resolvedAmount > remainingUnsettled) {
+          throw new Error(`INSTALLMENT_AMOUNT_EXCEEDS_DUE:${remainingUnsettled}`);
+        }
+        submittedEntryAmount = resolvedAmount;
 
         let targetLoan: LoanRequest | undefined;
         let targetAccountMasked: string | undefined;
@@ -7925,6 +8134,41 @@ apiRouter.post(
         }
 
         const nowIso = new Date().toISOString();
+        const encryptedReceipt = encryptSensitiveObject({
+          referenceId,
+          senderAccount,
+          notes: notes || `Installment #${num} repayment`,
+        });
+        const maskedRef = maskReference(referenceId);
+        const subEntry: InstallmentSubmissionEntry = {
+          id: `inst-sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          amount: resolvedAmount,
+          status: settlementChannel === 'p2p' ? 'awaiting_recipient_ack' : 'pending_verification',
+          settlementChannel,
+          ...(settlementChannel === 'p2p' && targetLoan
+            ? {
+                ...(linkedAssignment ? { p2pAssignmentId: linkedAssignment.id } : {}),
+                p2pTargetLoanId: targetLoan.id,
+                p2pTargetApplicationId: targetLoan.applicationId || targetLoan.id,
+                p2pRecipientUserId: targetLoan.borrowerId,
+                p2pRecipientName: targetLoan.borrowerName,
+                p2pRecipientCode: targetLoan.borrowerCode,
+                p2pRecipientAccountMasked: targetAccountMasked,
+                p2pPayerConfirmedAt: nowIso,
+              }
+            : {}),
+          submittedAt: nowIso,
+          repaymentChannel: channel,
+          repaymentProvider: providerName,
+          maskedReference: maskedRef,
+          receiptPhotoUrl: receiptPhotoUrl || undefined,
+          encryptedReceipt,
+        };
+
+        inst.partialSubmissions = Array.isArray(inst.partialSubmissions)
+          ? [...inst.partialSubmissions, subEntry]
+          : [subEntry];
+        inst.pendingAmount = getInstallmentPendingAmount(inst);
         inst.status = settlementChannel === 'p2p' ? 'awaiting_recipient_ack' : 'pending_verification';
         inst.settlementChannel = settlementChannel;
         if (settlementChannel === 'p2p' && targetLoan) {
@@ -7938,7 +8182,7 @@ apiRouter.post(
           inst.p2pPayerConfirmedAt = nowIso;
           if (linkedAssignment) {
             linkedAssignment.status = 'submitted';
-            linkedAssignment.linkedTransactionId = `${loan.id}#${num}`;
+            linkedAssignment.linkedTransactionId = `${loan.id}#${num}#${subEntry.id}`;
             linkedAssignment.installmentNumber = num;
             linkedAssignment.submittedAt = nowIso;
             linkedAssignment.updatedAt = nowIso;
@@ -7956,13 +8200,9 @@ apiRouter.post(
         inst.submittedAt = nowIso;
         inst.repaymentChannel = channel;
         inst.repaymentProvider = providerName;
-        inst.maskedReference = maskReference(referenceId);
+        inst.maskedReference = maskedRef;
         inst.receiptPhotoUrl = receiptPhotoUrl || undefined;
-        inst.encryptedReceipt = encryptSensitiveObject({
-          referenceId,
-          senderAccount,
-          notes: notes || `Installment #${num} repayment`,
-        });
+        inst.encryptedReceipt = encryptedReceipt;
 
         updatedLoan = loan;
 
@@ -7974,8 +8214,8 @@ apiRouter.post(
               recipientEmail: recipientUser.email,
               recipientName: recipientUser.name,
               recipientUserId: recipientUser.id,
-              subject: `P2P Kisti Transfer Sent — Please Acknowledge Receipt (${inst.amount} ${draft.fundConfig.currency})`,
-              body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent Qard Hasan installment #${num} (${inst.amount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${inst.maskedReference}) directly to your personal account for ${targetLoan.applicationId || targetLoan.id}. Please acknowledge receipt in the app to post this transaction.`,
+              subject: `P2P Kisti Transfer Sent — Please Acknowledge Receipt (${resolvedAmount} ${draft.fundConfig.currency})`,
+              body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent Qard Hasan installment #${num} (${resolvedAmount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${maskedRef}) directly to your personal account for ${targetLoan.applicationId || targetLoan.id}. Please acknowledge receipt in the app to post this transaction.`,
               relatedId: `${loan.id}#${num}`,
             });
           }
@@ -7988,7 +8228,7 @@ apiRouter.post(
               recipientName: acct.name,
               recipientUserId: acct.id,
               subject: `Central Account Kisti Verification: ${loan.applicationId || loan.id} Installment #${num}`,
-              body: `${viewer.name} submitted installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} to Central Account via ${providerName} (${inst.maskedReference}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
+              body: `${viewer.name} submitted installment #${num} (${resolvedAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} to Central Account via ${providerName} (${maskedRef}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
               relatedId: `${loan.id}#${num}`,
             });
           });
@@ -8002,17 +8242,18 @@ apiRouter.post(
           resourceId: `${loan.id}#${num}`,
           summary:
             settlementChannel === 'p2p' && targetLoan
-              ? `${viewer.name} confirmed P2P installment #${num} (${inst.amount}) directly to ${targetLoan.borrowerName} awaiting recipient acknowledgement`
-              : `${viewer.name} submitted Central installment #${num} repayment (${inst.amount}) via ${providerName}`,
+              ? `${viewer.name} confirmed P2P installment #${num} (${resolvedAmount}) directly to ${targetLoan.borrowerName} awaiting recipient acknowledgement`
+              : `${viewer.name} submitted Central installment #${num} repayment (${resolvedAmount}) via ${providerName}`,
           payload: {
             loanId: loan.id,
             installmentNumber: num,
-            amount: inst.amount,
+            submissionId: subEntry.id,
+            amount: resolvedAmount,
             channel,
             settlementChannel,
             p2pTargetLoanId: targetLoan?.id,
             providerName,
-            maskedReference: inst.maskedReference,
+            maskedReference: maskedRef,
           },
         });
 
@@ -8041,17 +8282,17 @@ apiRouter.post(
                   ? 'P2P Loan Installment Repayment'
                   : 'Loan Installment Repayment',
               referenceId: `${finalLoan.id}#${num}`,
-              amount: instItem.amount,
+              amount: submittedEntryAmount || instItem.amount,
               statusLabel:
                 settlementChannel === 'p2p'
                   ? 'Awaiting Recipient Borrower Acknowledgement'
                   : 'Pending Accounts Committee Verification',
               summaryText:
                 settlementChannel === 'p2p'
-                  ? `Installment #${num} P2P transfer via ${providerName} was sent to ${instItem.p2pRecipientName || 'designated recipient'} and awaits their receipt acknowledgement.`
-                  : `Installment #${num} repayment via ${providerName} has been submitted for Accounts Committee verification.`,
+                  ? `Installment #${num} P2P transfer (${submittedEntryAmount || instItem.amount}) via ${providerName} was sent to ${instItem.p2pRecipientName || 'designated recipient'} and awaits their receipt acknowledgement.`
+                  : `Installment #${num} repayment (${submittedEntryAmount || instItem.amount}) via ${providerName} has been submitted for Accounts Committee verification.`,
               details: [
-                { label: 'Loan ID', value: finalLoan.id },
+                { label: 'Loan ID', value: finalLoan.applicationId || finalLoan.id },
                 {
                   label: 'Settlement Mode',
                   value: settlementChannel === 'p2p' ? 'P2P Direct' : 'Central Account',
@@ -8088,6 +8329,13 @@ apiRouter.post(
       }
       res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
     } catch (err) {
+      if (err instanceof Error && err.message.startsWith('INSTALLMENT_AMOUNT_EXCEEDS_DUE:')) {
+        const rem = err.message.slice('INSTALLMENT_AMOUNT_EXCEEDS_DUE:'.length);
+        res.status(400).json({
+          error: `Repayment amount cannot exceed remaining unpaid installment balance (${rem}).`,
+        });
+        return;
+      }
       if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_FOUND') {
         res.status(404).json({ error: 'Selected P2P payment assignment was not found.' });
         return;
@@ -8158,6 +8406,7 @@ apiRouter.post(
             ? 'dispute'
             : null;
       const note = String(req.body?.note || '').trim();
+      const submissionId = req.body?.submissionId ? String(req.body.submissionId).trim() : '';
 
       if (!Number.isInteger(num) || num < 1) {
         res.status(400).json({ error: 'Installment number must be a positive integer.' });
@@ -8177,6 +8426,7 @@ apiRouter.post(
       const viewer = req.authUser!;
       let updatedLoan: LoanRequest | null = null;
       let syncedAssignmentId: string | undefined;
+      let ackAmount = 0;
 
       const latestState = await updateVaultState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
@@ -8184,81 +8434,249 @@ apiRouter.post(
 
         const inst = loan.installments.find((i) => i.installmentNumber === num);
         if (!inst) throw new Error('INSTALLMENT_NOT_FOUND');
-        if (inst.settlementChannel !== 'p2p') throw new Error('NOT_P2P_INSTALLMENT');
-        if (inst.p2pRecipientUserId !== viewer.id) throw new Error('NOT_P2P_RECIPIENT');
-        if (inst.status !== 'awaiting_recipient_ack') throw new Error('NO_PENDING_P2P_ACK');
 
+        const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+        const hasSubs = subs.length > 0;
         const nowIso = new Date().toISOString();
-        if (decision === 'acknowledge') {
-          inst.status = 'paid';
-          inst.paidAmount = inst.amount;
-          inst.paidAt = nowIso;
-          inst.p2pRecipientConfirmedAt = nowIso;
-          inst.p2pRecipientConfirmedBy = viewer.id;
-          inst.p2pRecipientNote = note || 'P2P kisti receipt acknowledged by borrower recipient.';
-          inst.verifiedBy = viewer.id;
-          inst.verifierName = `${viewer.name} (P2P Recipient)`;
-          inst.rejectionNote = undefined;
-          inst.rejectedBy = undefined;
-          inst.rejectedAt = undefined;
+        const todayYmd = getDhakaTodayYmd();
 
-          loan.totalRepaid =
-            Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
-          loan.remainingBalance = Math.max(
-            0,
-            Math.round((loan.amount - loan.totalRepaid) * 100) / 100
-          );
-          if (loan.remainingBalance <= 0) {
-            loan.status = 'repaid';
-            loan.completedAt = nowIso;
-          }
+        if (hasSubs) {
+          const targetSub = submissionId
+            ? subs.find((s) => s.id === submissionId)
+            : subs.find(
+                (s) => s.status === 'awaiting_recipient_ack' && s.p2pRecipientUserId === viewer.id
+              ) || subs.find((s) => s.status === 'awaiting_recipient_ack');
 
-          if (inst.p2pTargetLoanId) {
-            const targetLoan = draft.loans.find((l) => l.id === inst.p2pTargetLoanId);
-            if (targetLoan) {
-              targetLoan.p2pFundedAmount = round2((targetLoan.p2pFundedAmount || 0) + inst.amount);
+          if (!targetSub) {
+            const anyP2pSub = subs.some((s) => s.settlementChannel === 'p2p');
+            if (!anyP2pSub && inst.settlementChannel !== 'p2p') {
+              throw new Error('NOT_P2P_INSTALLMENT');
             }
+            throw new Error('NO_PENDING_P2P_ACK');
           }
-          if (inst.p2pAssignmentId) {
-            syncedAssignmentId = inst.p2pAssignmentId;
-            const assignment = (draft.p2pAssignments || []).find(
-              (a) => a.id === inst.p2pAssignmentId
+          if (targetSub.settlementChannel !== 'p2p') throw new Error('NOT_P2P_INSTALLMENT');
+          if (targetSub.p2pRecipientUserId !== viewer.id) throw new Error('NOT_P2P_RECIPIENT');
+          if (targetSub.status !== 'awaiting_recipient_ack') throw new Error('NO_PENDING_P2P_ACK');
+
+          ackAmount = targetSub.amount;
+          if (decision === 'acknowledge') {
+            targetSub.status = 'paid';
+            targetSub.paidAt = nowIso;
+            targetSub.p2pRecipientConfirmedAt = nowIso;
+            targetSub.p2pRecipientConfirmedBy = viewer.id;
+            targetSub.p2pRecipientNote = note || 'P2P kisti receipt acknowledged by borrower recipient.';
+            targetSub.verifiedBy = viewer.id;
+            targetSub.verifierName = `${viewer.name} (P2P Recipient)`;
+
+            inst.paidAmount = round2(Math.min(inst.amount, (inst.paidAmount || 0) + targetSub.amount));
+            inst.pendingAmount = getInstallmentPendingAmount(inst);
+            if (inst.paidAmount >= inst.amount) {
+              inst.status = 'paid';
+              inst.paidAt = nowIso;
+              inst.verifiedBy = viewer.id;
+              inst.verifierName = `${viewer.name} (P2P Recipient)`;
+              inst.rejectionNote = undefined;
+              inst.rejectedBy = undefined;
+              inst.rejectedAt = undefined;
+            } else {
+              const nextOpen = subs.find(
+                (s) =>
+                  s.id !== targetSub.id &&
+                  (s.status === 'awaiting_recipient_ack' || s.status === 'pending_verification')
+              );
+              if (nextOpen) {
+                inst.status =
+                  nextOpen.status === 'awaiting_recipient_ack'
+                    ? 'awaiting_recipient_ack'
+                    : 'pending_verification';
+                inst.settlementChannel = nextOpen.settlementChannel;
+                inst.p2pAssignmentId = nextOpen.p2pAssignmentId;
+                inst.p2pTargetLoanId = nextOpen.p2pTargetLoanId;
+                inst.p2pTargetApplicationId = nextOpen.p2pTargetApplicationId;
+                inst.p2pRecipientUserId = nextOpen.p2pRecipientUserId;
+                inst.p2pRecipientName = nextOpen.p2pRecipientName;
+                inst.p2pRecipientCode = nextOpen.p2pRecipientCode;
+                inst.p2pRecipientAccountMasked = nextOpen.p2pRecipientAccountMasked;
+                inst.repaymentProvider = nextOpen.repaymentProvider;
+                inst.maskedReference = nextOpen.maskedReference;
+                inst.encryptedReceipt = nextOpen.encryptedReceipt;
+              } else {
+                inst.status = inst.dueDate < todayYmd ? 'overdue' : 'scheduled';
+                inst.p2pAssignmentId = undefined;
+                inst.p2pTargetLoanId = undefined;
+                inst.p2pTargetApplicationId = undefined;
+                inst.p2pRecipientUserId = undefined;
+                inst.p2pRecipientName = undefined;
+                inst.p2pRecipientCode = undefined;
+                inst.p2pRecipientAccountMasked = undefined;
+              }
+            }
+
+            loan.totalRepaid =
+              Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
+            loan.remainingBalance = Math.max(
+              0,
+              Math.round((loan.amount - loan.totalRepaid) * 100) / 100
             );
-            if (assignment && assignment.status !== 'cancelled') {
-              assignment.status = 'completed';
-              assignment.completedAt = nowIso;
-              assignment.updatedAt = nowIso;
+            if (loan.remainingBalance <= 0) {
+              loan.status = 'repaid';
+              loan.completedAt = nowIso;
+            }
+
+            if (targetSub.p2pTargetLoanId) {
+              const targetLoan = draft.loans.find((l) => l.id === targetSub.p2pTargetLoanId);
+              if (targetLoan) {
+                targetLoan.p2pFundedAmount = round2((targetLoan.p2pFundedAmount || 0) + targetSub.amount);
+              }
+            }
+            if (targetSub.p2pAssignmentId) {
+              syncedAssignmentId = targetSub.p2pAssignmentId;
+              const assignment = (draft.p2pAssignments || []).find(
+                (a) => a.id === targetSub.p2pAssignmentId
+              );
+              if (assignment && assignment.status !== 'cancelled') {
+                assignment.status = 'completed';
+                assignment.completedAt = nowIso;
+                assignment.updatedAt = nowIso;
+              }
+            }
+          } else {
+            targetSub.status = 'rejected';
+            targetSub.p2pRecipientConfirmedAt = nowIso;
+            targetSub.p2pRecipientConfirmedBy = viewer.id;
+            targetSub.p2pRecipientNote = note;
+            targetSub.rejectionNote = note;
+            targetSub.rejectedBy = `${viewer.name} (P2P Recipient)`;
+            targetSub.rejectedAt = nowIso;
+
+            inst.pendingAmount = getInstallmentPendingAmount(inst);
+            inst.rejectionNote = note;
+            inst.rejectedBy = `${viewer.name} (P2P Recipient)`;
+            inst.rejectedAt = nowIso;
+
+            const nextOpen = subs.find(
+              (s) =>
+                s.id !== targetSub.id &&
+                (s.status === 'awaiting_recipient_ack' || s.status === 'pending_verification')
+            );
+            if (nextOpen) {
+              inst.status =
+                nextOpen.status === 'awaiting_recipient_ack'
+                  ? 'awaiting_recipient_ack'
+                  : 'pending_verification';
+              inst.settlementChannel = nextOpen.settlementChannel;
+              inst.p2pAssignmentId = nextOpen.p2pAssignmentId;
+              inst.p2pTargetLoanId = nextOpen.p2pTargetLoanId;
+              inst.p2pTargetApplicationId = nextOpen.p2pTargetApplicationId;
+              inst.p2pRecipientUserId = nextOpen.p2pRecipientUserId;
+              inst.p2pRecipientName = nextOpen.p2pRecipientName;
+              inst.p2pRecipientCode = nextOpen.p2pRecipientCode;
+              inst.p2pRecipientAccountMasked = nextOpen.p2pRecipientAccountMasked;
+              inst.repaymentProvider = nextOpen.repaymentProvider;
+              inst.maskedReference = nextOpen.maskedReference;
+              inst.encryptedReceipt = nextOpen.encryptedReceipt;
+            } else {
+              inst.status = inst.dueDate < todayYmd ? 'overdue' : 'scheduled';
+              inst.submittedAt = undefined;
+              inst.repaymentChannel = undefined;
+              inst.repaymentProvider = undefined;
+              inst.maskedReference = undefined;
+              inst.receiptPhotoUrl = undefined;
+              inst.encryptedReceipt = undefined;
+              inst.p2pAssignmentId = undefined;
+            }
+
+            if (targetSub.p2pAssignmentId) {
+              syncedAssignmentId = targetSub.p2pAssignmentId;
+              const assignment = (draft.p2pAssignments || []).find(
+                (a) => a.id === targetSub.p2pAssignmentId
+              );
+              if (assignment && assignment.status !== 'cancelled') {
+                assignment.status = 'assigned';
+                assignment.submittedAt = undefined;
+                assignment.linkedTransactionId = undefined;
+                assignment.updatedAt = nowIso;
+              }
             }
           }
         } else {
-          const todayYmd = getDhakaTodayYmd();
-          inst.status = inst.dueDate < todayYmd ? 'overdue' : 'scheduled';
-          inst.submittedAt = undefined;
-          inst.repaymentChannel = undefined;
-          inst.repaymentProvider = undefined;
-          inst.maskedReference = undefined;
-          inst.receiptPhotoUrl = undefined;
-          inst.encryptedReceipt = undefined;
-          inst.p2pRecipientConfirmedAt = nowIso;
-          inst.p2pRecipientConfirmedBy = viewer.id;
-          inst.p2pRecipientNote = note;
-          inst.rejectionNote = note;
-          inst.rejectedBy = `${viewer.name} (P2P Recipient)`;
-          inst.rejectedAt = nowIso;
+          if (inst.settlementChannel !== 'p2p') throw new Error('NOT_P2P_INSTALLMENT');
+          if (inst.p2pRecipientUserId !== viewer.id) throw new Error('NOT_P2P_RECIPIENT');
+          if (inst.status !== 'awaiting_recipient_ack') throw new Error('NO_PENDING_P2P_ACK');
 
-          if (inst.p2pAssignmentId) {
-            syncedAssignmentId = inst.p2pAssignmentId;
-            const assignment = (draft.p2pAssignments || []).find(
-              (a) => a.id === inst.p2pAssignmentId
+          ackAmount = round2(Math.max(0, inst.amount - (inst.paidAmount || 0))) || inst.amount;
+          if (decision === 'acknowledge') {
+            inst.status = 'paid';
+            inst.paidAmount = inst.amount;
+            inst.pendingAmount = 0;
+            inst.paidAt = nowIso;
+            inst.p2pRecipientConfirmedAt = nowIso;
+            inst.p2pRecipientConfirmedBy = viewer.id;
+            inst.p2pRecipientNote = note || 'P2P kisti receipt acknowledged by borrower recipient.';
+            inst.verifiedBy = viewer.id;
+            inst.verifierName = `${viewer.name} (P2P Recipient)`;
+            inst.rejectionNote = undefined;
+            inst.rejectedBy = undefined;
+            inst.rejectedAt = undefined;
+
+            loan.totalRepaid =
+              Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
+            loan.remainingBalance = Math.max(
+              0,
+              Math.round((loan.amount - loan.totalRepaid) * 100) / 100
             );
-            if (assignment && assignment.status !== 'cancelled') {
-              assignment.status = 'assigned';
-              assignment.submittedAt = undefined;
-              assignment.linkedTransactionId = undefined;
-              assignment.updatedAt = nowIso;
+            if (loan.remainingBalance <= 0) {
+              loan.status = 'repaid';
+              loan.completedAt = nowIso;
             }
+
+            if (inst.p2pTargetLoanId) {
+              const targetLoan = draft.loans.find((l) => l.id === inst.p2pTargetLoanId);
+              if (targetLoan) {
+                targetLoan.p2pFundedAmount = round2((targetLoan.p2pFundedAmount || 0) + ackAmount);
+              }
+            }
+            if (inst.p2pAssignmentId) {
+              syncedAssignmentId = inst.p2pAssignmentId;
+              const assignment = (draft.p2pAssignments || []).find(
+                (a) => a.id === inst.p2pAssignmentId
+              );
+              if (assignment && assignment.status !== 'cancelled') {
+                assignment.status = 'completed';
+                assignment.completedAt = nowIso;
+                assignment.updatedAt = nowIso;
+              }
+            }
+          } else {
+            inst.status = inst.dueDate < todayYmd ? 'overdue' : 'scheduled';
+            inst.pendingAmount = 0;
+            inst.submittedAt = undefined;
+            inst.repaymentChannel = undefined;
+            inst.repaymentProvider = undefined;
+            inst.maskedReference = undefined;
+            inst.receiptPhotoUrl = undefined;
+            inst.encryptedReceipt = undefined;
+            inst.p2pRecipientConfirmedAt = nowIso;
+            inst.p2pRecipientConfirmedBy = viewer.id;
+            inst.p2pRecipientNote = note;
+            inst.rejectionNote = note;
+            inst.rejectedBy = `${viewer.name} (P2P Recipient)`;
+            inst.rejectedAt = nowIso;
+
+            if (inst.p2pAssignmentId) {
+              syncedAssignmentId = inst.p2pAssignmentId;
+              const assignment = (draft.p2pAssignments || []).find(
+                (a) => a.id === inst.p2pAssignmentId
+              );
+              if (assignment && assignment.status !== 'cancelled') {
+                assignment.status = 'assigned';
+                assignment.submittedAt = undefined;
+                assignment.linkedTransactionId = undefined;
+                assignment.updatedAt = nowIso;
+              }
+            }
+            inst.p2pAssignmentId = undefined;
           }
-          inst.p2pAssignmentId = undefined;
         }
 
         updatedLoan = loan;
@@ -8279,7 +8697,7 @@ apiRouter.post(
                 : `P2P Installment #${num} Disputed (${loan.applicationId || loan.id})`,
             body:
               decision === 'acknowledge'
-                ? `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} confirmed receipt of your P2P installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id}. Your remaining balance is now ${loan.remainingBalance} ${draft.fundConfig.currency}.`
+                ? `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} confirmed receipt of your P2P installment #${num} (${ackAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id}. Your remaining balance is now ${loan.remainingBalance} ${draft.fundConfig.currency}.`
                 : `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} disputed receipt of P2P installment #${num} for ${loan.applicationId || loan.id}. Reason: "${note}".`,
             relatedId: `${loan.id}#${num}`,
           });
@@ -8293,11 +8711,12 @@ apiRouter.post(
               : 'REPAYMENT_P2P_DISPUTED',
           resourceType: 'repayment',
           resourceId: `${loan.id}#${num}`,
-          summary: `${viewer.name} ${decision === 'acknowledge' ? 'acknowledged receipt of' : 'disputed'} P2P installment #${num} (${inst.amount}) from ${loan.borrowerName}`,
+          summary: `${viewer.name} ${decision === 'acknowledge' ? 'acknowledged receipt of' : 'disputed'} P2P installment #${num} (${ackAmount}) from ${loan.borrowerName}`,
           payload: {
             loanId: loan.id,
             installmentNumber: num,
-            amount: inst.amount,
+            submissionId: submissionId || undefined,
+            amount: ackAmount,
             decision,
             note: note || undefined,
             remainingBalance: loan.remainingBalance,
@@ -8377,6 +8796,7 @@ apiRouter.patch(
       const num = Number(installmentNumber);
       const rawDecision = req.body?.decision;
       const reviewNote = String(req.body?.reviewNote || '').trim();
+      const submissionId = req.body?.submissionId ? String(req.body.submissionId).trim() : '';
       if (!Number.isInteger(num) || num < 1) {
         res.status(400).json({ error: 'Installment number must be a positive integer.' });
         return;
@@ -8395,6 +8815,7 @@ apiRouter.patch(
       }
       const viewer = req.authUser!;
       let updatedLoan: LoanRequest | null = null;
+      let verifiedAmount = 0;
 
       const latestState = await updateVaultState((draft) => {
         if (!hasCentralDepositVerifierAccess(draft, viewer)) {
@@ -8416,48 +8837,145 @@ apiRouter.patch(
         if (!inst) {
           throw new Error('INSTALLMENT_NOT_FOUND');
         }
-        if (inst.settlementChannel === 'p2p' || inst.status === 'awaiting_recipient_ack') {
-          throw new Error('P2P_REQUIRES_RECIPIENT_ACK');
-        }
-        if (inst.status !== 'pending_verification') {
-          throw new Error('NO_PENDING_INSTALLMENT');
-        }
 
+        const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+        const hasSubs = subs.length > 0;
         const access = getMemberCommitteeAccess(draft, viewer.id);
         const verifierRoleLabel = access.hasDesignatedSmsReceiver
           ? 'Bank Account Holder (SMS Receiver)'
           : 'Accounts Committee';
+        const nowIso = new Date().toISOString();
+        const todayYmd = getDhakaTodayYmd();
 
-        if (approve) {
-          inst.status = 'paid';
-          inst.paidAmount = inst.amount;
-          inst.paidAt = new Date().toISOString();
-          inst.verifiedBy = viewer.id;
-          inst.verifierName = viewer.name;
-          inst.rejectionNote = undefined;
-          inst.rejectedBy = undefined;
-          inst.rejectedAt = undefined;
+        if (hasSubs) {
+          const targetSub = submissionId
+            ? subs.find((s) => s.id === submissionId)
+            : subs.find((s) => s.status === 'pending_verification' && s.settlementChannel !== 'p2p');
 
-          loan.totalRepaid =
-            Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
-          loan.remainingBalance = Math.max(0, Math.round((loan.amount - loan.totalRepaid) * 100) / 100);
+          if (!targetSub) {
+            if (subs.some((s) => s.status === 'awaiting_recipient_ack' && s.settlementChannel === 'p2p')) {
+              throw new Error('P2P_REQUIRES_RECIPIENT_ACK');
+            }
+            throw new Error('NO_PENDING_INSTALLMENT');
+          }
+          if (targetSub.settlementChannel === 'p2p' || targetSub.status === 'awaiting_recipient_ack') {
+            throw new Error('P2P_REQUIRES_RECIPIENT_ACK');
+          }
+          if (targetSub.status !== 'pending_verification') {
+            throw new Error('NO_PENDING_INSTALLMENT');
+          }
 
-          if (loan.remainingBalance <= 0) {
-            loan.status = 'repaid';
-            loan.completedAt = new Date().toISOString();
+          verifiedAmount = targetSub.amount;
+          if (approve) {
+            targetSub.status = 'paid';
+            targetSub.paidAt = nowIso;
+            targetSub.verifiedBy = viewer.id;
+            targetSub.verifierName = viewer.name;
+
+            inst.paidAmount = round2(Math.min(inst.amount, (inst.paidAmount || 0) + targetSub.amount));
+            inst.pendingAmount = getInstallmentPendingAmount(inst);
+            if (inst.paidAmount >= inst.amount) {
+              inst.status = 'paid';
+              inst.paidAt = nowIso;
+              inst.verifiedBy = viewer.id;
+              inst.verifierName = viewer.name;
+              inst.rejectionNote = undefined;
+              inst.rejectedBy = undefined;
+              inst.rejectedAt = undefined;
+            } else {
+              const nextOpen = subs.find(
+                (s) =>
+                  s.id !== targetSub.id &&
+                  (s.status === 'awaiting_recipient_ack' || s.status === 'pending_verification')
+              );
+              inst.status = nextOpen
+                ? nextOpen.status === 'awaiting_recipient_ack'
+                  ? 'awaiting_recipient_ack'
+                  : 'pending_verification'
+                : inst.dueDate < todayYmd
+                  ? 'overdue'
+                  : 'scheduled';
+            }
+
+            loan.totalRepaid =
+              Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
+            loan.remainingBalance = Math.max(0, Math.round((loan.amount - loan.totalRepaid) * 100) / 100);
+            if (loan.remainingBalance <= 0) {
+              loan.status = 'repaid';
+              loan.completedAt = nowIso;
+            }
+          } else {
+            targetSub.status = 'rejected';
+            targetSub.rejectionNote = reviewNote;
+            targetSub.rejectedBy = viewer.name;
+            targetSub.rejectedAt = nowIso;
+
+            inst.pendingAmount = getInstallmentPendingAmount(inst);
+            const nextOpen = subs.find(
+              (s) =>
+                s.id !== targetSub.id &&
+                (s.status === 'awaiting_recipient_ack' || s.status === 'pending_verification')
+            );
+            inst.status = nextOpen
+              ? nextOpen.status === 'awaiting_recipient_ack'
+                ? 'awaiting_recipient_ack'
+                : 'pending_verification'
+              : inst.dueDate < todayYmd
+                ? 'overdue'
+                : 'scheduled';
+            if (!nextOpen) {
+              inst.submittedAt = undefined;
+              inst.repaymentChannel = undefined;
+              inst.repaymentProvider = undefined;
+              inst.maskedReference = undefined;
+              inst.receiptPhotoUrl = undefined;
+              inst.encryptedReceipt = undefined;
+            }
+            inst.rejectionNote = reviewNote;
+            inst.rejectedBy = viewer.name;
+            inst.rejectedAt = nowIso;
           }
         } else {
-          const todayYmd = getDhakaTodayYmd();
-          inst.status = inst.dueDate < todayYmd ? 'overdue' : 'scheduled';
-          inst.submittedAt = undefined;
-          inst.repaymentChannel = undefined;
-          inst.repaymentProvider = undefined;
-          inst.maskedReference = undefined;
-          inst.receiptPhotoUrl = undefined;
-          inst.encryptedReceipt = undefined;
-          inst.rejectionNote = reviewNote;
-          inst.rejectedBy = viewer.name;
-          inst.rejectedAt = new Date().toISOString();
+          if (inst.settlementChannel === 'p2p' || inst.status === 'awaiting_recipient_ack') {
+            throw new Error('P2P_REQUIRES_RECIPIENT_ACK');
+          }
+          if (inst.status !== 'pending_verification') {
+            throw new Error('NO_PENDING_INSTALLMENT');
+          }
+
+          verifiedAmount = round2(Math.max(0, inst.amount - (inst.paidAmount || 0))) || inst.amount;
+          if (approve) {
+            inst.status = 'paid';
+            inst.paidAmount = inst.amount;
+            inst.pendingAmount = 0;
+            inst.paidAt = nowIso;
+            inst.verifiedBy = viewer.id;
+            inst.verifierName = viewer.name;
+            inst.rejectionNote = undefined;
+            inst.rejectedBy = undefined;
+            inst.rejectedAt = undefined;
+
+            loan.totalRepaid =
+              Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
+            loan.remainingBalance = Math.max(0, Math.round((loan.amount - loan.totalRepaid) * 100) / 100);
+
+            if (loan.remainingBalance <= 0) {
+              loan.status = 'repaid';
+              loan.completedAt = nowIso;
+            }
+          } else {
+            inst.status = inst.dueDate < todayYmd ? 'overdue' : 'scheduled';
+            inst.pendingAmount = 0;
+            inst.submittedAt = undefined;
+            inst.repaymentChannel = undefined;
+            inst.repaymentProvider = undefined;
+            inst.maskedReference = undefined;
+            inst.receiptPhotoUrl = undefined;
+            inst.encryptedReceipt = undefined;
+            inst.rejectionNote = reviewNote;
+            inst.rejectedBy = viewer.name;
+            inst.rejectedAt = nowIso;
+          }
         }
 
         updatedLoan = loan;
@@ -8471,7 +8989,7 @@ apiRouter.patch(
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Repayment Verified: ${loan.applicationId || loan.id} Installment #${num}`,
-              body: `Assalamu Alaikum ${borrower.name}, installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} has been verified by ${verifierRoleLabel} (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
+              body: `Assalamu Alaikum ${borrower.name}, installment #${num} (${verifiedAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} has been verified by ${verifierRoleLabel} (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
               relatedId: `${loan.id}#${num}`,
             });
           } else {
@@ -8492,10 +9010,12 @@ apiRouter.patch(
           action: approve ? 'REPAYMENT_VERIFIED' : 'REPAYMENT_REJECTED',
           resourceType: 'repayment',
           resourceId: `${loan.id}#${num}`,
-          summary: `${viewer.name} (${verifierRoleLabel}) ${approve ? 'verified' : 'rejected'} installment #${num} for ${loan.borrowerName}'s loan`,
+          summary: `${viewer.name} (${verifierRoleLabel}) ${approve ? 'verified' : 'rejected'} installment #${num} (${verifiedAmount}) for ${loan.borrowerName}'s loan`,
           payload: {
             loanId: loan.id,
             installmentNumber: num,
+            submissionId: submissionId || undefined,
+            amount: verifiedAmount,
             approved: approve,
             verifierRole: verifierRoleLabel,
             reviewNote: reviewNote || undefined,

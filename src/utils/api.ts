@@ -52,6 +52,7 @@ import type {
   NotificationPreferences,
   P2pAssignmentPaymentType,
   P2pAssignmentStatus,
+  P2pMemberDuesSummary,
   P2pPaymentAssignment,
   P2pTargetLoanOption,
   PasswordResetRequest,
@@ -848,17 +849,58 @@ export const api = {
       `/api/p2p-assignments${qs ? `?${qs}` : ''}`
     );
   },
-  createP2pAssignment: (payload: {
-    paymentType: P2pAssignmentPaymentType;
-    payerUserId: string;
-    targetLoanId: string;
-    assignedAmount: number;
-    billingMonth?: string;
-    installmentNumber?: number;
-    dueDate?: string;
-    note?: string;
-  }) =>
-    apiRequest<{ assignment: P2pPaymentAssignment }>('/api/p2p-assignments', {
+  getP2pPayerDues: (month?: string) => {
+    const qs = month ? `?month=${encodeURIComponent(month)}` : '';
+    return apiRequest<{
+      relevantMonth: string;
+      currentMonthKey: string;
+      members: P2pMemberDuesSummary[];
+    }>(`/api/p2p-assignments/payer-dues${qs}`);
+  },
+  createP2pAssignment: (
+    payload:
+      | {
+          paymentType: P2pAssignmentPaymentType;
+          payerUserId: string;
+          targetLoanId: string;
+          assignedAmount: number;
+          billingMonth?: string;
+          installmentNumber?: number;
+          dueDate?: string;
+          note?: string;
+          relevantMonth?: string;
+        }
+      | {
+          mode: 'both';
+          payerUserId: string;
+          targetLoanId: string;
+          contributionAmount: number;
+          installmentAmount: number;
+          billingMonth?: string;
+          installmentNumber?: number;
+          dueDate?: string;
+          note?: string;
+          relevantMonth?: string;
+        }
+      | {
+          payerUserId: string;
+          targetLoanId: string;
+          allocations: Array<{
+            paymentType: P2pAssignmentPaymentType;
+            assignedAmount: number;
+            billingMonth?: string;
+            installmentNumber?: number;
+            dueDate?: string;
+          }>;
+          note?: string;
+          relevantMonth?: string;
+        }
+  ) =>
+    apiRequest<{
+      assignment: P2pPaymentAssignment;
+      assignments?: P2pPaymentAssignment[];
+      payerDues?: P2pMemberDuesSummary | null;
+    }>('/api/p2p-assignments', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -1041,6 +1083,7 @@ export const api = {
     loanId: string,
     installmentNumber: number,
     payload: {
+      amount?: number;
       channel: 'bank' | 'mfs';
       providerName: string;
       referenceId: string;
@@ -1063,26 +1106,36 @@ export const api = {
     loanId: string,
     installmentNumber: number,
     decision: 'acknowledge' | 'dispute',
-    note?: string
+    note?: string,
+    submissionId?: string
   ) =>
     apiRequest<{ loan: LoanRequest }>(
       `/api/loans/${loanId}/installments/${installmentNumber}/p2p-acknowledge`,
       {
         method: 'POST',
-        body: JSON.stringify({ decision, note }),
+        body: JSON.stringify({
+          decision,
+          note,
+          ...(submissionId ? { submissionId } : {}),
+        }),
       }
     ),
   verifyInstallmentRepayment: (
     loanId: string,
     installmentNumber: number,
     decision: 'approve' | 'reject',
-    reviewNote?: string
+    reviewNote?: string,
+    submissionId?: string
   ) =>
     apiRequest<{ loan: LoanRequest }>(
       `/api/loans/${loanId}/installments/${installmentNumber}/verify`,
       {
         method: 'PATCH',
-        body: JSON.stringify({ decision, reviewNote }),
+        body: JSON.stringify({
+          decision,
+          reviewNote,
+          ...(submissionId ? { submissionId } : {}),
+        }),
       }
     ),
   requestLoanReschedule: (loanId: string, payload: { requestedMonths: number; reason: string }) =>
