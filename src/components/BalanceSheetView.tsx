@@ -2168,39 +2168,41 @@ export function BalanceSheetView({
             {mobileViewMode === 'cards' && (
               <div
                 className={`${
-                  isFullScreen ? 'flex-1 min-h-0 overflow-y-auto px-2.5 pb-4' : ''
+                  isFullScreen
+                    ? 'flex-1 min-h-0 overflow-y-auto px-2.5 sm:px-4 pb-4'
+                    : 'px-2.5 sm:px-3 pb-3 sm:pb-4'
                 }`}
               >
                 {/* Compact Period Totals Strip + Search + Status Filter */}
-                <div className="p-3 space-y-2.5 rounded-2xl border border-slate-200/85 dark:border-slate-800/90 bg-white/95 dark:bg-slate-950/90">
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    <div className="min-w-0">
+                <div className="p-3 sm:p-3.5 space-y-2.5 sm:space-y-3 rounded-2xl border border-slate-200/85 dark:border-slate-800/90 bg-white/95 dark:bg-slate-950/90">
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3 text-xs">
+                    <div className="min-w-0 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 px-2.5 py-2 sm:px-3">
                       <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                         {shortMonthLabel} {t('mobileCardsCollected')}
                       </div>
-                      <div className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400 truncate">
+                      <div className="font-mono tabular-nums font-bold text-sm text-emerald-700 dark:text-emerald-400 truncate">
                         {formatMoney(sheet.thisMonthOnly.contributionAmount, ccy)}
                       </div>
                       <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                         {collectionRatePct}% · {filterCounts.paid}/{rows.length}
                       </div>
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 rounded-xl bg-slate-50/90 dark:bg-slate-900/55 px-2.5 py-2 sm:px-3">
                       <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                         {t('colClosingSavings')}
                       </div>
-                      <div className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 truncate">
+                      <div className="font-mono tabular-nums font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
                         {formatMoney(sheet.thisMonthSummary.contributionAmount, ccy)}
                       </div>
                       <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                         {t('mobileCardsTargetPerMember', { amount: formatMoney(monthlyTarget, ccy) })}
                       </div>
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 px-2.5 py-2 sm:px-3">
                       <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                         {t('colClosingDue')}
                       </div>
-                      <div className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400 truncate">
+                      <div className="font-mono tabular-nums font-bold text-sm text-amber-700 dark:text-amber-400 truncate">
                         {formatMoney(sheet.thisMonthSummary.dueHasanaAmount, ccy)}
                       </div>
                       <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
@@ -2209,65 +2211,65 @@ export function BalanceSheetView({
                     </div>
                   </div>
 
-                  {/* Mobile Search */}
-                  <div className="relative">
-                    <Search
-                      className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      aria-hidden="true"
-                    />
-                    <input
-                      type="search"
-                      value={mobileCardSearch}
-                      onChange={(e) => setMobileCardSearch(e.target.value)}
-                      placeholder={t('searchPlaceholder')}
-                      aria-label={t('searchAria')}
-                      className="w-full min-h-[40px] pl-8 pr-8 py-1.5 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-                    />
-                    {mobileCardSearch && (
-                      <button
-                        type="button"
-                        onClick={() => setMobileCardSearch('')}
-                        aria-label={t('clearSearchAria')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Mobile Status Filter Bar */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                    {(
-                      [
-                        { id: 'all', label: t('filterAll', { count: filterCounts.all }) },
-                        { id: 'paid', label: t('filterPaid', { count: filterCounts.paid }) },
-                        { id: 'due', label: t('filterDue', { count: filterCounts.due }) },
-                        {
-                          id: 'qard',
-                          label: t('filterQardHasan', { count: filterCounts.qardHasan }),
-                        },
-                      ] as const
-                    ).map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setMobileCardFilter(item.id)}
-                        className={`min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                          mobileCardFilter === item.id
-                            ? 'bg-emerald-700 dark:bg-emerald-600 text-white border-emerald-700 dark:border-emerald-600'
-                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
+                  {/* Search + filters: stacked on phone, single toolbar row from sm up */}
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5">
+                    <div className="relative flex-1 min-w-0">
+                      <Search
+                        className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={mobileCardSearch}
+                        onChange={(e) => setMobileCardSearch(e.target.value)}
+                        placeholder={t('searchPlaceholder')}
+                        aria-label={t('searchAria')}
+                        className="w-full min-h-[40px] pl-8 pr-8 py-1.5 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      />
+                      {mobileCardSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setMobileCardSearch('')}
+                          aria-label={t('clearSearchAria')}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0 sm:shrink-0">
+                      {(
+                        [
+                          { id: 'all', label: t('filterAll', { count: filterCounts.all }) },
+                          { id: 'paid', label: t('filterPaid', { count: filterCounts.paid }) },
+                          { id: 'due', label: t('filterDue', { count: filterCounts.due }) },
+                          {
+                            id: 'qard',
+                            label: t('filterQardHasan', { count: filterCounts.qardHasan }),
+                          },
+                        ] as const
+                      ).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setMobileCardFilter(item.id)}
+                          className={`min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            mobileCardFilter === item.id
+                              ? 'bg-emerald-700 dark:bg-emerald-600 text-white border-emerald-700 dark:border-emerald-600'
+                              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
-                {/* Member Cards List — single column on mobile, multi-column on desktop */}
-                <div className="py-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 md:gap-3">
+                {/* Adaptive card grid: 1 col phone · 2 col tablet/desktop · 3 col ultra-wide only */}
+                <div className="py-3 sm:py-4 grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3 sm:gap-3.5 [grid-auto-rows:1fr]">
                   {mobileCardRows.length === 0 ? (
-                    <div className="md:col-span-2 xl:col-span-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 p-8 text-center">
+                    <div className="sm:col-span-2 2xl:col-span-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 p-8 text-center">
                       <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                         {t('emptyTitle')}
                       </p>
@@ -2338,10 +2340,10 @@ export function BalanceSheetView({
                       return (
                         <article
                           key={row.userId}
-                          className={`rounded-2xl border p-3.5 space-y-3 shadow-[0_2px_10px_-6px_rgba(15,23,42,0.08)] transition-colors ${
+                          className={`h-full flex flex-col rounded-2xl border p-3.5 sm:p-4 space-y-3 shadow-[0_2px_12px_-6px_rgba(15,23,42,0.1)] transition-colors ${
                             isSelfRow
                               ? 'border-emerald-300/90 dark:border-emerald-700/70 bg-emerald-50/35 dark:bg-emerald-950/20'
-                              : 'border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950'
+                              : 'border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-emerald-300/70 dark:hover:border-emerald-700/50'
                           }`}
                         >
                           {/* Header: Avatar + Name + Code + Clean Typographic Status */}
@@ -2593,7 +2595,7 @@ export function BalanceSheetView({
                           </div>
 
                           {/* Card Footer: Target/Qard Note + Inspect Details Button */}
-                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                          <div className="mt-auto flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
                             <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate min-w-0">
                               {row.previousSummary.qardHasanAmount > 0
                                 ? `${t('prevQardShort')}: ${formatMoney(row.previousSummary.qardHasanAmount, ccy)}`
