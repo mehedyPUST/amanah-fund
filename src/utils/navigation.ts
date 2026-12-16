@@ -25,15 +25,15 @@ export function getDashboardSectionLabel(
       return nav.myAmanah;
     case 'monthly-contribution':
       return nav.contributions;
-    case 'quard-hasan':
+    case 'qard-hasan':
       return nav.qardHasan;
     case 'transaction-history':
       return nav.transactions;
     case 'statistics':
       return nav.statistics;
-    case 'ballot':
+    case 'voting':
       return nav.voting;
-    case 'notification':
+    case 'notifications':
       return nav.notifications;
     case 'community':
       return nav.community;
@@ -47,7 +47,7 @@ export function getDashboardSectionLabel(
       return nav.profile;
     case 'member-profile':
       return nav.memberProfile;
-    case 'manager-desk':
+    case 'committee-desk':
       return getDeskLabel(role, locale);
     case 'member-registry':
       return getRegistryLabel(role, locale);

@@ -202,7 +202,7 @@ export function MonthlyFinancialSnapshot({
               </span>
               <button
                 type="button"
-                onClick={() => onNavigate('quard-hasan')}
+                onClick={() => onNavigate('qard-hasan')}
                 className="min-h-[36px] sm:min-h-0 px-3 sm:px-0 py-1 sm:py-0 rounded-xl sm:rounded-none bg-amber-50/80 sm:bg-transparent dark:bg-amber-950/35 sm:dark:bg-transparent text-amber-700 dark:text-amber-400 font-medium hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <span>{t('loanActivity')}</span>

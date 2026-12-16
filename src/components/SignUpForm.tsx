@@ -100,7 +100,7 @@ import { DateInput } from './DateInput.tsx';
 import { IdentityDocOptimizerModal } from './IdentityDocOptimizerModal.tsx';
 import { MemberAgreementPaperPreview } from './MemberAgreementPaperPreview.tsx';
 import { MembershipChecklistSection } from './MembershipChecklistSection.tsx';
-import { TeletalkAddressFields } from './TeletalkAddressFields.tsx';
+import { BangladeshAddressFields } from './BangladeshAddressFields.tsx';
 
 const OTHER_RELATION_VALUE = '__other__';
 
@@ -4148,7 +4148,7 @@ export function SignUpForm() {
               <div className="p-4 sm:p-8">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
                 <div className="space-y-1.5">
-                  <TeletalkAddressFields
+                  <BangladeshAddressFields
                     title={t('presentAddress')}
                     idPrefix="present-addr"
                     value={presentAddressDetails}
@@ -4162,7 +4162,7 @@ export function SignUpForm() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <TeletalkAddressFields
+                  <BangladeshAddressFields
                     title={t('permanentAddress')}
                     idPrefix="permanent-addr"
                     value={effectivePermanentAddressDetails}
@@ -4957,7 +4957,7 @@ export function SignUpForm() {
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-start">
                       <div className="lg:col-span-2 space-y-1.5">
-                        <TeletalkAddressFields
+                        <BangladeshAddressFields
                           title={t('nomineeAddress')}
                           idPrefix={`nominee-${idx}-addr`}
                           value={

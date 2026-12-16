@@ -1,4 +1,4 @@
-import type { ManagerDeskTab } from '../components/ManagerDeskView.tsx';
+import type { CommitteeDeskTab } from '../components/CommitteeDeskView.tsx';
 import type {
   Contribution,
   DashboardOverview,
@@ -39,7 +39,7 @@ export interface BellAlertItem {
   detail: string;
   timestampLabel: string;
   targetTab: DashboardSectionId;
-  managerDeskTab?: ManagerDeskTab;
+  managerDeskTab?: CommitteeDeskTab;
   billingMonth?: string;
   settingsFocus?: 'monthly-contribution';
 }
@@ -166,7 +166,7 @@ export function buildBellAlerts({
         title: resolveTypeTitle(n.type, tNotif('types.loan_approved_confirmation')),
         detail: n.subject,
         timestampLabel,
-        targetTab: user.role === 'admin' ? 'ballot' : 'quard-hasan',
+        targetTab: user.role === 'admin' ? 'voting' : 'qard-hasan',
       });
     } else if (n.type === 'loan_shura_review_requested') {
       list.push({
@@ -179,7 +179,7 @@ export function buildBellAlerts({
         title: resolveTypeTitle('loan_shura_review_requested', n.subject),
         detail: n.subject,
         timestampLabel,
-        targetTab: isStaff ? 'manager-desk' : 'quard-hasan',
+        targetTab: isStaff ? 'committee-desk' : 'qard-hasan',
         managerDeskTab: isStaff ? 'qard-hasan' : undefined,
       });
     } else if (n.type === 'loan_shura_declined') {
@@ -193,7 +193,7 @@ export function buildBellAlerts({
         title: resolveTypeTitle('loan_shura_declined', n.subject),
         detail: n.subject,
         timestampLabel,
-        targetTab: 'quard-hasan',
+        targetTab: 'qard-hasan',
       });
     } else if (n.type === 'loan_shura_all_signed' || n.type === 'loan_accounts_handover') {
       if (n.relatedId) coveredLoanIds.add(n.relatedId);
@@ -207,7 +207,7 @@ export function buildBellAlerts({
         title: resolveTypeTitle(n.type, n.subject),
         detail: n.subject,
         timestampLabel,
-        targetTab: 'quard-hasan',
+        targetTab: 'qard-hasan',
       });
     } else if (n.type === 'loan_rejected_notice') {
       list.push({
@@ -220,7 +220,7 @@ export function buildBellAlerts({
         title: tNotif('types.loan_rejected_notice'),
         detail: n.subject,
         timestampLabel,
-        targetTab: user.role === 'admin' ? 'notification' : 'quard-hasan',
+        targetTab: user.role === 'admin' ? 'notifications' : 'qard-hasan',
       });
     } else if (n.type === 'contribution_placed_manager') {
       list.push({
@@ -233,7 +233,7 @@ export function buildBellAlerts({
         title: tNotif('types.contribution_placed_manager'),
         detail: n.subject,
         timestampLabel,
-        targetTab: isStaff ? 'manager-desk' : 'monthly-contribution',
+        targetTab: isStaff ? 'committee-desk' : 'monthly-contribution',
         managerDeskTab: isStaff ? 'contributions' : undefined,
       });
     } else if (n.type === 'contribution_accepted' || n.type === 'contribution_rejected') {
@@ -250,7 +250,7 @@ export function buildBellAlerts({
           : tNotif('types.contribution_rejected'),
         detail: n.subject,
         timestampLabel,
-        targetTab: user.role === 'admin' ? 'notification' : 'monthly-contribution',
+        targetTab: user.role === 'admin' ? 'notifications' : 'monthly-contribution',
       });
     } else if (n.type === 'monthly_contribution_reminder') {
       hasReminderNotif = true;
@@ -264,7 +264,7 @@ export function buildBellAlerts({
         title: tNotif('bell.pendingContributionReminder'),
         detail: n.subject,
         timestampLabel,
-        targetTab: user.role === 'admin' ? 'notification' : 'monthly-contribution',
+        targetTab: user.role === 'admin' ? 'notifications' : 'monthly-contribution',
         billingMonth: user.role === 'admin' ? undefined : currentMonth,
       });
     } else if (n.type === 'loan_repayment_rejected' || n.type === 'loan_repayment_notice') {
@@ -281,7 +281,7 @@ export function buildBellAlerts({
           : tNotif('types.loan_repayment_notice'),
         detail: n.subject,
         timestampLabel,
-        targetTab: user.role === 'admin' ? 'notification' : 'quard-hasan',
+        targetTab: user.role === 'admin' ? 'notifications' : 'qard-hasan',
       });
     } else if (n.type === 'profit_distribution_notice') {
       list.push({
@@ -308,7 +308,7 @@ export function buildBellAlerts({
         title: tNotif('types.meeting_scheduled'),
         detail: n.subject,
         timestampLabel,
-        targetTab: 'notification',
+        targetTab: 'notifications',
       });
     } else if (n.type === 'cooperative_notice') {
       const isNoticeBoardAlert = isMeetingOrNoticeBoardNotification(n);
@@ -323,7 +323,7 @@ export function buildBellAlerts({
         title: tNotif('types.cooperative_notice'),
         detail: n.subject,
         timestampLabel,
-        targetTab: 'notification',
+        targetTab: 'notifications',
       });
     } else if (n.type === 'loan_guarantor_requested') {
       list.push({
@@ -336,7 +336,7 @@ export function buildBellAlerts({
         title: tNotif('types.loan_guarantor_requested'),
         detail: n.subject,
         timestampLabel,
-        targetTab: 'quard-hasan',
+        targetTab: 'qard-hasan',
       });
     } else if (n.type === 'loan_vote_requested' || n.type === 'decision_vote_requested') {
       const isManagerReviewNotice =
@@ -358,7 +358,7 @@ export function buildBellAlerts({
             : tNotif('types.loan_vote_requested'),
         detail: n.subject,
         timestampLabel,
-        targetTab: isManagerReviewNotice ? 'manager-desk' : 'ballot',
+        targetTab: isManagerReviewNotice ? 'committee-desk' : 'voting',
         managerDeskTab: isManagerReviewNotice ? 'qard-hasan' : undefined,
       });
     } else if (n.type === 'community_post_created' || n.type === 'community_mention') {
@@ -401,7 +401,7 @@ export function buildBellAlerts({
         title: tNotif('types.signup_pending_admin'),
         detail: n.subject,
         timestampLabel,
-        targetTab: isStaff ? 'member-registry' : 'notification',
+        targetTab: isStaff ? 'member-registry' : 'notifications',
       });
     } else if (n.type === 'signup_activation_issued') {
       list.push({
@@ -414,7 +414,7 @@ export function buildBellAlerts({
         title: tNotif('types.signup_activation_issued'),
         detail: n.subject,
         timestampLabel,
-        targetTab: 'notification',
+        targetTab: 'notifications',
       });
     } else if (n.type === 'signup_approved') {
       list.push({
@@ -467,7 +467,7 @@ export function buildBellAlerts({
         title: resolveTypeTitle(n.type, n.subject),
         detail: n.subject || n.body,
         timestampLabel,
-        targetTab: 'notification',
+        targetTab: 'notifications',
       });
     }
   });
@@ -493,7 +493,7 @@ export function buildBellAlerts({
             : tNotif('bell.approvedLoanReadyDisburse'),
         detail: `${l.id} · ${l.borrowerName} · ${formatMoney(l.amount, ccy)}`,
         timestampLabel: formatDateTime(l.approvedAt || l.requestedAt),
-        targetTab: isStaff ? 'manager-desk' : 'quard-hasan',
+        targetTab: isStaff ? 'committee-desk' : 'qard-hasan',
         managerDeskTab: isStaff ? 'qard-hasan' : undefined,
       });
     });
@@ -562,7 +562,7 @@ export function buildBellAlerts({
       title: tNotif('bell.shuraReviewPendingTitle'),
       detail: tNotif('bell.shuraReviewPendingDetail', { count, desk: deskLabel }),
       timestampLabel: tNotif('bell.shuraDeskQueue'),
-      targetTab: 'manager-desk',
+      targetTab: 'committee-desk',
       managerDeskTab: 'qard-hasan',
     });
   }
@@ -583,7 +583,7 @@ export function buildBellAlerts({
         user.role === 'admin'
           ? tNotif('bell.governanceDeskQueue')
           : tNotif('bell.managerDeskQueue'),
-      targetTab: 'manager-desk',
+      targetTab: 'committee-desk',
       managerDeskTab: 'qard-hasan',
     });
   }
@@ -604,7 +604,7 @@ export function buildBellAlerts({
         : tNotif('bell.depositsAwaitingVerificationTitle'),
       detail: tNotif('bell.depositsAwaitingVerificationDetail', { count }),
       timestampLabel: tNotif('bell.managerDeskQueue'),
-      targetTab: 'manager-desk',
+      targetTab: 'committee-desk',
       managerDeskTab: 'contributions',
     });
   }

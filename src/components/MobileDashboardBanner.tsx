@@ -286,7 +286,7 @@ export function MobileDashboardBanner({
               : 'text-emerald-700 mdb-icon-emerald',
         },
         onClick: () =>
-          totalQueueCount > 0 ? onOpenSheet('queues') : onNavigate('manager-desk'),
+          totalQueueCount > 0 ? onOpenSheet('queues') : onNavigate('committee-desk'),
       });
     } else if (personal.dueContributionAmount > 0) {
       list.push({
@@ -327,7 +327,7 @@ export function MobileDashboardBanner({
         },
         onClick: () =>
           onNavigate(
-            loanProgress.loan.status === 'pending_vote' ? 'ballot' : 'quard-hasan'
+            loanProgress.loan.status === 'pending_vote' ? 'voting' : 'qard-hasan'
           ),
       });
     } else {
@@ -371,7 +371,7 @@ export function MobileDashboardBanner({
             'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:from-amber-950/65 dark:via-[#02232D] dark:to-[#001E2B] border-emerald-700/20 dark:border-[#00ED64]/30',
           iconClass: 'text-amber-700 mdb-icon-gold',
         },
-        onClick: () => onNavigate('ballot'),
+        onClick: () => onNavigate('voting'),
       });
     } else {
       list.push({

@@ -47,7 +47,7 @@ type AuditCategoryFilter =
   | 'user_access'
   | 'rejections';
 
-interface AdminAuditLogProps {
+interface AuditLogViewProps {
   user: PublicUser;
   isCommitteeStaff?: boolean;
   initialLogs?: AuditLogEntry[];
@@ -272,7 +272,7 @@ function getAuditVisualMeta(action: string) {
   };
 }
 
-export function AdminAuditLog({
+export function AuditLogView({
   user,
   isCommitteeStaff = false,
   initialLogs,
@@ -280,7 +280,7 @@ export function AdminAuditLog({
   externalLoading,
   onRefreshExternal,
   compactHeader = false,
-}: AdminAuditLogProps) {
+}: AuditLogViewProps) {
   const t = useTranslations('Admin.audit');
   const tSys = useTranslations('Admin.systemAudit');
   const tCommon = useTranslations('Common');

@@ -14,7 +14,7 @@ import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import {
   MobileActivityRowsSkeleton,
-  MobileMfsHomeSkeleton,
+  MobileDashboardHomeSkeleton,
 } from './DashboardSkeletons.tsx';
 import type {
   Contribution,
@@ -43,7 +43,7 @@ import {
   resolveEffectiveActiveSessionRole,
 } from '../utils/roles.ts';
 import { useCoopSession } from './AppProviders.tsx';
-import type { ManagerDeskTab } from './ManagerDeskView.tsx';
+import type { CommitteeDeskTab } from './CommitteeDeskView.tsx';
 import { MobileDashboardBanner } from './MobileDashboardBanner.tsx';
 import { P2pRecipientAckDashboardCard } from './P2pRecipientAckWindow.tsx';
 import { DashboardRoleSwitcher } from './SessionRolePicker.tsx';
@@ -69,7 +69,7 @@ import {
 import { StatusText } from './StatusText.tsx';
 import { useToast } from './ToastProvider.tsx';
 
-export interface MfsIconTile {
+interface DashboardIconTile {
   id: string;
   label: string;
   Icon: TileIconComponent;
@@ -87,7 +87,7 @@ type MobileSheetId =
   | 'customize-icons'
   | null;
 
-interface MobileMfsHomeProps {
+interface MobileDashboardHomeProps {
   overview: DashboardOverview | null;
   contributions: Contribution[];
   loans: LoanRequest[];
@@ -101,7 +101,7 @@ interface MobileMfsHomeProps {
   pendingBadgeCount: (sectionId: DashboardSectionId) => number;
   hasUnreadPriorityNotification?: boolean;
   onNavigate: (section: DashboardSectionId) => void;
-  onOpenManagerDeskTab?: (tab: ManagerDeskTab) => void;
+  onOpenManagerDeskTab?: (tab: CommitteeDeskTab) => void;
   onOpenLoanModal?: () => void;
   onViewMemberProfile?: (userId: string) => void;
   onOpenP2pAckWindow?: (focusedKey?: string) => void;
@@ -267,7 +267,7 @@ function MfsGridTileButton({
   labelWeight = 'medium',
   singleLine = false,
 }: {
-  tile: MfsIconTile;
+  tile: DashboardIconTile;
   compact?: boolean;
   labelWeight?: 'medium' | 'semibold';
   singleLine?: boolean;
@@ -334,7 +334,7 @@ function MfsGridTileButton({
   );
 }
 
-export function MobileMfsHome({
+export function MobileDashboardHome({
   overview,
   contributions,
   loans,
@@ -352,7 +352,7 @@ export function MobileMfsHome({
   onOpenLoanModal,
   onViewMemberProfile,
   onOpenP2pAckWindow,
-}: MobileMfsHomeProps) {
+}: MobileDashboardHomeProps) {
   const router = useRouter();
   const { setUser, switchSessionRole } = useCoopSession();
   const toast = useToast();
@@ -483,7 +483,7 @@ export function MobileMfsHome({
           amount: l.amount,
           status: l.status,
           dateIso: l.approvedAt || l.requestedAt,
-          target: isAdmin ? 'transaction-history' : 'quard-hasan',
+          target: isAdmin ? 'transaction-history' : 'qard-hasan',
         });
       });
 
@@ -492,7 +492,7 @@ export function MobileMfsHome({
   }, [contributions, loans, isAdmin, user.id, user.memberCode, tDash, tCommon]);
 
   if (loading || !overview) {
-    return <MobileMfsHomeSkeleton />;
+    return <MobileDashboardHomeSkeleton />;
   }
 
   const { config, treasury, personal, phase, daysUntilMaturity } = overview;
@@ -643,8 +643,8 @@ export function MobileMfsHome({
     if (isAdmin || isGovernanceCommittee) return cfg;
     const hideGovernanceOnly = (id: MobileMemberTileId) => {
       if (id === 'member-registry') return false;
-      if (!isAccountsMember && id === 'manager-loans' && !isShuraMember) return false;
-      if (isBankHolderMember && !isSmsReceiver && (id === 'manager-contributions' || id === 'manager-installments' || id === 'approval-queues')) {
+      if (!isAccountsMember && id === 'review-qard-hasan' && !isShuraMember) return false;
+      if (isBankHolderMember && !isSmsReceiver && (id === 'verify-contributions' || id === 'verify-installments' || id === 'approval-queues')) {
         return false;
       }
       return true;
@@ -733,14 +733,14 @@ export function MobileMfsHome({
     }
   };
 
-  const notifBadgeCount = pendingBadgeCount('notification');
+  const notifBadgeCount = pendingBadgeCount('notifications');
 
   const makeTile = (
     id: MobileMemberTileId,
     label: string,
     onClick: () => void,
     extras?: { badge?: number; badgeBlink?: 'amber' | 'red' }
-  ): MfsIconTile => {
+  ): DashboardIconTile => {
     const meta = MOBILE_MEMBER_TILE_MAP[id];
     return {
       id,
@@ -754,18 +754,18 @@ export function MobileMfsHome({
     };
   };
 
-  const memberTileById: Record<MobileMemberTileId, MfsIconTile> = {
+  const memberTileById: Record<MobileMemberTileId, DashboardIconTile> = {
     'pay-monthly-contribution': makeTile(
       'pay-monthly-contribution',
       tNav('contributions'),
       () => onNavigate('monthly-contribution'),
       { badge: isCommitteeMember ? pendingBadgeCount('monthly-contribution') : 0 }
     ),
-    'quard-hasan': makeTile('quard-hasan', tNav('qardHasan'), () =>
-      onNavigate('quard-hasan')
+    'qard-hasan': makeTile('qard-hasan', tNav('qardHasan'), () =>
+      onNavigate('qard-hasan')
     ),
     'request-loan': makeTile('request-loan', tNav('requestLoan'), () =>
-      onOpenLoanModal ? onOpenLoanModal() : onNavigate('quard-hasan')
+      onOpenLoanModal ? onOpenLoanModal() : onNavigate('qard-hasan')
     ),
     'my-amanah': makeTile('my-amanah', tNav('myAmanah'), () => onNavigate('my-amanah'), {
       badge: isCommitteeMember ? pendingBadgeCount('my-amanah') : 0,
@@ -787,8 +787,8 @@ export function MobileMfsHome({
     committees: makeTile('committees', tNav('committees'), () =>
       onNavigate('committees')
     ),
-    voting: makeTile('voting', tNav('voting'), () => onNavigate('ballot'), {
-      badge: pendingBadgeCount('ballot'),
+    voting: makeTile('voting', tNav('voting'), () => onNavigate('voting'), {
+      badge: pendingBadgeCount('voting'),
     }),
     'monthly-pulse': makeTile('monthly-pulse', tIconEditor('tiles.monthlyPulse'), () =>
       openSheetWithHaptic('pulse')
@@ -814,10 +814,10 @@ export function MobileMfsHome({
     'public-website': makeTile('public-website', tNav('publicWebsite'), () =>
       openPublicRoute('/')
     ),
-    notification: makeTile(
-      'notification',
+    notifications: makeTile(
+      'notifications',
       tNav('notifications'),
-      () => onNavigate('notification'),
+      () => onNavigate('notifications'),
       {
         badge: notifBadgeCount,
         badgeBlink:
@@ -831,11 +831,11 @@ export function MobileMfsHome({
     'my-profile': makeTile('my-profile', tNav('profile'), () =>
       onNavigate('my-profile')
     ),
-    'manager-desk': makeTile(
-      'manager-desk',
+    'committee-desk': makeTile(
+      'committee-desk',
       isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
-      () => onNavigate('manager-desk'),
-      { badge: pendingBadgeCount('manager-desk') }
+      () => onNavigate('committee-desk'),
+      { badge: pendingBadgeCount('committee-desk') }
     ),
     'member-registry': makeTile(
       'member-registry',
@@ -843,22 +843,22 @@ export function MobileMfsHome({
       () => onNavigate('member-registry'),
       { badge: pendingBadgeCount('member-registry') }
     ),
-    'manager-contributions': makeTile(
-      'manager-contributions',
+    'verify-contributions': makeTile(
+      'verify-contributions',
       tIconEditor('tiles.managerContributions'),
       () =>
         onOpenManagerDeskTab
           ? onOpenManagerDeskTab('contributions')
-          : onNavigate('manager-desk'),
+          : onNavigate('committee-desk'),
       { badge: treasury.pendingContributionsCount }
     ),
-    'manager-loans': makeTile(
-      'manager-loans',
+    'review-qard-hasan': makeTile(
+      'review-qard-hasan',
       tIconEditor('tiles.managerLoans'),
       () =>
         onOpenManagerDeskTab
           ? onOpenManagerDeskTab('qard-hasan')
-          : onNavigate('manager-desk'),
+          : onNavigate('committee-desk'),
       {
         badge:
           treasury.pendingShuraReviewCount +
@@ -866,13 +866,13 @@ export function MobileMfsHome({
           treasury.pendingDisbursementsCount,
       }
     ),
-    'manager-installments': makeTile(
-      'manager-installments',
+    'verify-installments': makeTile(
+      'verify-installments',
       tIconEditor('tiles.managerInstallments'),
       () =>
         onOpenManagerDeskTab
           ? onOpenManagerDeskTab('installments')
-          : onNavigate('manager-desk'),
+          : onNavigate('committee-desk'),
       { badge: treasury.pendingRepaymentsCount }
     ),
     'site-settings': makeTile('site-settings', tNav('siteSettings'), () =>
@@ -884,13 +884,13 @@ export function MobileMfsHome({
     ),
   };
 
-  // 1. Primary Services (4-col bKash-style primary icons)
-  const coreActionTiles: MfsIconTile[] = resolvedMemberIcons.services
+  // 1. Primary Services (4-col quick-action icon grid)
+  const coreActionTiles: DashboardIconTile[] = resolvedMemberIcons.services
     .map((id) => memberTileById[id])
     .filter(Boolean);
 
   // 2. More Section (4-col iconic grid)
-  const functionalPageTiles: MfsIconTile[] = resolvedMemberIcons.more
+  const functionalPageTiles: DashboardIconTile[] = resolvedMemberIcons.more
     .map((id) => memberTileById[id])
     .filter(Boolean);
 
@@ -1000,14 +1000,14 @@ export function MobileMfsHome({
                   }
                 }}
                 onNavigateContributions={() => onNavigate('monthly-contribution')}
-                onNavigateLoans={() => onNavigate('quard-hasan')}
+                onNavigateLoans={() => onNavigate('qard-hasan')}
               />
             )}
 
           {myGuarantorRequests.length > 0 && (
             <button
               type="button"
-              onClick={() => onNavigate('quard-hasan')}
+              onClick={() => onNavigate('qard-hasan')}
               className="w-full min-h-[52px] px-3.5 py-2.5 rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-gradient-to-r from-amber-50/95 to-amber-50/40 dark:from-amber-950/40 dark:to-[#02232D] flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform cursor-pointer animate__animated animate__fadeIn"
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1033,7 +1033,7 @@ export function MobileMfsHome({
             <button
               type="button"
               onClick={() =>
-                isAdmin ? setActiveSheet('borrowers') : onNavigate('quard-hasan')
+                isAdmin ? setActiveSheet('borrowers') : onNavigate('qard-hasan')
               }
               className="w-full min-h-[52px] px-3.5 py-2.5 rounded-2xl border border-rose-200 dark:border-rose-500/30 bg-gradient-to-r from-rose-50/95 to-rose-50/40 dark:from-rose-950/40 dark:to-[#02232D] flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform cursor-pointer animate__animated animate__fadeIn"
             >
@@ -1124,7 +1124,7 @@ export function MobileMfsHome({
                     type="button"
                     onClick={() =>
                       onNavigate(
-                        loanProgress.loan.status === 'pending_vote' ? 'ballot' : 'quard-hasan'
+                        loanProgress.loan.status === 'pending_vote' ? 'voting' : 'qard-hasan'
                       )
                     }
                     className="min-h-[36px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-xs font-semibold shadow-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-all"
@@ -1632,7 +1632,7 @@ export function MobileMfsHome({
             onClick={() => {
               setActiveSheet(null);
               if (isStaff && onOpenManagerDeskTab) onOpenManagerDeskTab('qard-hasan');
-              else onNavigate(isStaff ? 'manager-desk' : 'quard-hasan');
+              else onNavigate(isStaff ? 'committee-desk' : 'qard-hasan');
             }}
             className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
           >
@@ -1667,7 +1667,7 @@ export function MobileMfsHome({
             type="button"
             onClick={() => {
               setActiveSheet(null);
-              onNavigate('ballot');
+              onNavigate('voting');
             }}
             className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
           >
@@ -1700,7 +1700,7 @@ export function MobileMfsHome({
               else
                 onNavigate(
                   isCommitteeMember
-                    ? 'manager-desk'
+                    ? 'committee-desk'
                     : isAdmin
                       ? 'transaction-history'
                       : 'monthly-contribution'
@@ -1738,7 +1738,7 @@ export function MobileMfsHome({
             onClick={() => {
               setActiveSheet(null);
               if (isStaff && onOpenManagerDeskTab) onOpenManagerDeskTab('qard-hasan');
-              else onNavigate(isStaff ? 'manager-desk' : 'quard-hasan');
+              else onNavigate(isStaff ? 'committee-desk' : 'qard-hasan');
             }}
             className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
           >
@@ -1775,10 +1775,10 @@ export function MobileMfsHome({
               else
                 onNavigate(
                   isCommitteeMember
-                    ? 'manager-desk'
+                    ? 'committee-desk'
                     : isAdmin
                       ? 'transaction-history'
-                      : 'quard-hasan'
+                      : 'qard-hasan'
                 );
             }}
             className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
@@ -1875,7 +1875,7 @@ export function MobileMfsHome({
           type="button"
           onClick={() => {
             setActiveSheet(null);
-            onNavigate(isAdmin ? 'ballot' : 'quard-hasan');
+            onNavigate(isAdmin ? 'voting' : 'qard-hasan');
           }}
           className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
         >

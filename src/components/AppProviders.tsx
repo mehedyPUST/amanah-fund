@@ -985,7 +985,7 @@ export function AppProviders({
 
   const navigateFromPushUrl = useCallback((rawUrl: string) => {
     if (typeof window === 'undefined') return;
-    const fallbackUrl = '/dashboard?page=notification';
+    const fallbackUrl = '/dashboard?page=notifications';
     let targetUrl = fallbackUrl;
     const candidate = typeof rawUrl === 'string' ? rawUrl.trim() : '';
     if (candidate) {

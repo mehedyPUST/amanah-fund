@@ -317,7 +317,7 @@ export function RepaymentSchedule({
               {!hideFooterLink && onNavigate && (
                 <button
                   type="button"
-                  onClick={() => onNavigate('quard-hasan')}
+                  onClick={() => onNavigate('qard-hasan')}
                   className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors"
                 >
                   {t('openQardHasan')}
@@ -515,7 +515,7 @@ export function RepaymentSchedule({
           </span>
           <button
             type="button"
-            onClick={() => onNavigate('quard-hasan')}
+            onClick={() => onNavigate('qard-hasan')}
             className="group text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
           >
             <span>{t('openQardHasan')}</span>

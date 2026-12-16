@@ -21,10 +21,6 @@ export function isValidYearMonth(value: unknown): value is string {
   return Number.isInteger(month) && month >= 1 && month <= 12;
 }
 
-export function getUtcYearMonth(referenceDate: Date = new Date()): string {
-  return `${referenceDate.getUTCFullYear()}-${String(referenceDate.getUTCMonth() + 1).padStart(2, '0')}`;
-}
-
 export function shiftYearMonth(ym: string, deltaMonths: number): string {
   if (!isValidYearMonth(ym)) return getDhakaCurrentYearMonth().monthKey;
   const [y, m] = ym.split('-').map(Number);
@@ -115,35 +111,6 @@ export function resolveMonthlyContributionTarget(
   // If targetYm precedes the earliest scheduled milestone, keep the earliest recorded rate
   // (or fallbackAmount if the only entry is in the future relative to current fallback).
   return schedule[0]?.amount ?? fallbackAmount;
-}
-
-/**
- * Returns the latest active rate change entry on or before targetYm (or earliest entry).
- */
-export function getActiveContributionScheduleEntry(
-  config?:
-    | Pick<
-        FundConfig,
-        | 'monthlyContributionAmount'
-        | 'monthlyContributionEffectiveMonth'
-        | 'monthlyContributionSchedule'
-        | 'projectStartDate'
-      >
-    | null,
-  referenceDate: Date = new Date()
-): MonthlyContributionRateEntry | null {
-  const schedule = normalizeContributionScheduleEntries(config?.monthlyContributionSchedule);
-  if (schedule.length === 0) return null;
-  const currentYm = getDhakaCurrentYearMonth(referenceDate).monthKey;
-  let active = schedule[0];
-  for (const entry of schedule) {
-    if (entry.effectiveFromMonth <= currentYm) {
-      active = entry;
-    } else {
-      break;
-    }
-  }
-  return active;
 }
 
 /**

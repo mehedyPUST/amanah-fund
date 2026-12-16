@@ -312,7 +312,7 @@ export async function subscribeForegroundFcmMessages(
     const url =
       payload.data?.url ||
       payload.fcmOptions?.link ||
-      '/dashboard?page=notification';
+      '/dashboard?page=notifications';
     const tag = payload.data?.tag || 'amanah-push';
     onIncoming({
       title,

@@ -90,7 +90,7 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     iconColorClass: MEDALLION_EMERALD_ICON,
   },
   {
-    id: 'quard-hasan',
+    id: 'qard-hasan',
     navKey: 'qardHasan',
     memberOnly: true,
     iconBgClass: MEDALLION_GOLD_BG,
@@ -201,7 +201,7 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     iconColorClass: MEDALLION_SAPPHIRE_ICON,
   },
   {
-    id: 'notification',
+    id: 'notifications',
     navKey: 'notifications',
     iconBgClass: MEDALLION_GOLD_BG,
     iconColorClass: MEDALLION_GOLD_ICON,
@@ -213,7 +213,7 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     iconColorClass: MEDALLION_SLATE_ICON,
   },
   {
-    id: 'manager-desk',
+    id: 'committee-desk',
     navKey: 'managerDesk',
     managerOnly: true,
     iconBgClass: MEDALLION_GOLD_BG,
@@ -227,21 +227,21 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     iconColorClass: MEDALLION_SAPPHIRE_ICON,
   },
   {
-    id: 'manager-contributions',
+    id: 'verify-contributions',
     editorKey: 'tiles.managerContributions',
     managerOnly: true,
     iconBgClass: MEDALLION_EMERALD_BG,
     iconColorClass: MEDALLION_EMERALD_ICON,
   },
   {
-    id: 'manager-loans',
+    id: 'review-qard-hasan',
     editorKey: 'tiles.managerLoans',
     managerOnly: true,
     iconBgClass: MEDALLION_GOLD_BG,
     iconColorClass: MEDALLION_GOLD_ICON,
   },
   {
-    id: 'manager-installments',
+    id: 'verify-installments',
     editorKey: 'tiles.managerInstallments',
     managerOnly: true,
     iconBgClass: MEDALLION_CRIMSON_BG,
@@ -301,7 +301,7 @@ export const DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS: MobileMemberOverviewIconsConf
 export const DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
     'member-registry',
-    'manager-desk',
+    'committee-desk',
     'site-settings',
     'community',
     'members',
@@ -313,16 +313,30 @@ export const DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS: MobileMemberOverviewIconsConfi
     'statistics',
     'balance-sheet',
     'charter',
-    'notification',
+    'notifications',
     'site-activity',
     'my-profile',
   ],
 };
 
 const MANAGER_EXTRA_TILES: readonly MobileMemberTileId[] = [
-  'manager-desk',
+  'committee-desk',
   'member-registry',
 ];
+
+const LEGACY_MOBILE_TILE_ID_MAP: Record<string, MobileMemberTileId> = {
+  'quard-hasan': 'qard-hasan',
+  notification: 'notifications',
+  'manager-desk': 'committee-desk',
+  'manager-contributions': 'verify-contributions',
+  'manager-loans': 'review-qard-hasan',
+  'manager-installments': 'verify-installments',
+};
+
+function resolveCanonicalMobileTileId(rawId: string): MobileMemberTileId {
+  const trimmed = rawId.trim();
+  return LEGACY_MOBILE_TILE_ID_MAP[trimmed] ?? (trimmed as MobileMemberTileId);
+}
 
 export function filterMobileTileCatalog(options?: {
   allowManagerTiles?: boolean;
@@ -346,7 +360,7 @@ export function shouldShowManagerTileBadge(
   if (!meta.managerOnly) return false;
   if (
     options?.allowAdminTiles &&
-    (meta.id === 'member-registry' || meta.id === 'manager-desk')
+    (meta.id === 'member-registry' || meta.id === 'committee-desk')
   ) {
     return false;
   }
@@ -377,7 +391,7 @@ export function sanitizeMobileMemberOverviewIcons(
     const out: MobileMemberTileId[] = [];
     for (const item of arr) {
       if (typeof item !== 'string') continue;
-      const id = item.trim() as MobileMemberTileId;
+      const id = resolveCanonicalMobileTileId(item);
       if (!allowed.has(id) || seen.has(id)) continue;
       seen.add(id);
       out.push(id);
@@ -453,7 +467,7 @@ function sanitizeAnyValidMobileIcons(
     const out: MobileMemberTileId[] = [];
     for (const item of arr) {
       if (typeof item !== 'string') continue;
-      const id = item.trim() as MobileMemberTileId;
+      const id = resolveCanonicalMobileTileId(item);
       if (!ALL_VALID_IDS.has(id) || seen.has(id)) continue;
       seen.add(id);
       out.push(id);

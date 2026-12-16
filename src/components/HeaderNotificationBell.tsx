@@ -38,7 +38,7 @@ import {
   type AlertTone,
   type BellAlertItem,
 } from '../utils/notificationAlerts.ts';
-import type { ManagerDeskTab } from './ManagerDeskView.tsx';
+import type { CommitteeDeskTab } from './CommitteeDeskView.tsx';
 import {
   NotificationBlinkMarker,
   isMeetingOrNoticeBoardNotification,
@@ -53,7 +53,7 @@ interface HeaderNotificationBellProps {
   notifications: EmailNotification[];
   notificationsLoading?: boolean;
   onNavigate: (tab: DashboardSectionId) => void;
-  onOpenManagerDeskTab?: (tab: ManagerDeskTab) => void;
+  onOpenManagerDeskTab?: (tab: CommitteeDeskTab) => void;
   onOpenContributionMonth: (billingMonth: string) => void;
   onOpenMonthlyRateSettings?: () => void;
   onMarkRead: (notificationId: string) => Promise<void>;
@@ -285,7 +285,7 @@ export function HeaderNotificationBell({
     if (alert.notificationId) {
       await onMarkRead(alert.notificationId);
     }
-    if (alert.targetTab === 'manager-desk' && alert.managerDeskTab && onOpenManagerDeskTab) {
+    if (alert.targetTab === 'committee-desk' && alert.managerDeskTab && onOpenManagerDeskTab) {
       onOpenManagerDeskTab(alert.managerDeskTab);
     } else if (alert.targetTab === 'monthly-contribution' && alert.billingMonth) {
       onOpenContributionMonth(alert.billingMonth);
@@ -666,7 +666,7 @@ export function HeaderNotificationBell({
                   type="button"
                   onClick={() => {
                     closeModal(false);
-                    onNavigate('notification');
+                    onNavigate('notifications');
                   }}
                   className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-emerald-700 dark:hover:bg-emerald-100 text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
                 >

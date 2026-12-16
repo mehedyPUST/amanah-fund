@@ -16,28 +16,41 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
   it('filters unknown IDs, enforces uniqueness across sections, and strips manager-only icons unless permitted', () => {
     const cleanedMember = sanitizeMobileMemberOverviewIcons(
       {
-        services: ['my-amanah', 'unknown-tile', 'quard-hasan', 'manager-desk', 'my-amanah'],
-        more: ['quard-hasan', 'notification', 'member-registry', 'voting'],
+        services: ['my-amanah', 'unknown-tile', 'qard-hasan', 'committee-desk', 'my-amanah'],
+        more: ['qard-hasan', 'notifications', 'member-registry', 'voting'],
       },
       { allowManagerTiles: false }
     );
 
     expect(cleanedMember).toEqual({
-      services: ['my-amanah', 'quard-hasan'],
-      more: ['notification', 'voting'],
+      services: ['my-amanah', 'qard-hasan'],
+      more: ['notifications', 'voting'],
     });
 
     const cleanedManager = sanitizeMobileMemberOverviewIcons(
       {
-        services: ['manager-desk', 'quard-hasan'],
-        more: ['member-registry', 'manager-desk'],
+        services: ['committee-desk', 'qard-hasan'],
+        more: ['member-registry', 'committee-desk'],
       },
       { allowManagerTiles: true }
     );
 
     expect(cleanedManager).toEqual({
-      services: ['manager-desk', 'quard-hasan'],
+      services: ['committee-desk', 'qard-hasan'],
       more: ['member-registry'],
+    });
+
+    const migratedLegacy = sanitizeMobileMemberOverviewIcons(
+      {
+        services: ['quard-hasan', 'manager-desk'],
+        more: ['notification', 'manager-contributions', 'manager-loans', 'manager-installments'],
+      },
+      { allowManagerTiles: true }
+    );
+
+    expect(migratedLegacy).toEqual({
+      services: ['qard-hasan', 'committee-desk'],
+      more: ['notifications', 'verify-contributions', 'review-qard-hasan', 'verify-installments'],
     });
   });
 
@@ -57,13 +70,13 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
     expect(nonManagerIds).toContain('about');
     expect(nonManagerIds).toContain('faq');
     expect(nonManagerIds).toContain('public-website');
-    expect(managerIds).toContain('manager-contributions');
-    expect(managerIds).toContain('manager-loans');
-    expect(managerIds).toContain('manager-installments');
+    expect(managerIds).toContain('verify-contributions');
+    expect(managerIds).toContain('review-qard-hasan');
+    expect(managerIds).toContain('verify-installments');
 
     const memberAttemptWithAll = sanitizeMobileMemberOverviewIcons(
       {
-        services: ['request-loan', 'monthly-pulse', 'manager-contributions'],
+        services: ['request-loan', 'monthly-pulse', 'verify-contributions'],
         more: ['how-it-works', 'about', 'faq', 'public-website', 'active-borrowers', 'approval-queues'],
       },
       { allowManagerTiles: false }
@@ -75,14 +88,14 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
 
     const managerAttemptWithAll = sanitizeMobileMemberOverviewIcons(
       {
-        services: ['manager-contributions', 'manager-loans'],
-        more: ['manager-installments', 'request-loan'],
+        services: ['verify-contributions', 'review-qard-hasan'],
+        more: ['verify-installments', 'request-loan'],
       },
       { allowManagerTiles: true }
     );
     expect(managerAttemptWithAll).toEqual({
-      services: ['manager-contributions', 'manager-loans'],
-      more: ['manager-installments', 'request-loan'],
+      services: ['verify-contributions', 'review-qard-hasan'],
+      more: ['verify-installments', 'request-loan'],
     });
   });
 
@@ -105,20 +118,20 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
       coopIcons: null,
       isManager: true,
     });
-    expect(builtInManager.more).toContain('manager-desk');
+    expect(builtInManager.more).toContain('committee-desk');
     expect(builtInManager.more).toContain('member-registry');
 
     const coopOverride = resolveMemberMobileOverviewIcons({
       userIcons: null,
       coopIcons: {
         services: ['my-amanah', 'pay-monthly-contribution'],
-        more: ['voting', 'notification'],
+        more: ['voting', 'notifications'],
       },
       isManager: false,
     });
     expect(coopOverride).toEqual({
       services: ['my-amanah', 'pay-monthly-contribution'],
-      more: ['voting', 'notification'],
+      more: ['voting', 'notifications'],
     });
 
     const personalOverride = resolveMemberMobileOverviewIcons({
@@ -128,7 +141,7 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
       },
       coopIcons: {
         services: ['my-amanah', 'pay-monthly-contribution'],
-        more: ['voting', 'notification'],
+        more: ['voting', 'notifications'],
       },
       isManager: true,
     });
@@ -160,28 +173,28 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
   it('supports admin tile sanitization while filtering member-only and admin-only permissions accurately', () => {
     const cleanedForAdmin = sanitizeMobileMemberOverviewIcons(
       {
-        services: ['site-settings', 'pay-monthly-contribution', 'manager-desk', 'quard-hasan'],
-        more: ['site-activity', 'request-loan', 'my-amanah', 'manager-contributions'],
+        services: ['site-settings', 'pay-monthly-contribution', 'committee-desk', 'qard-hasan'],
+        more: ['site-activity', 'request-loan', 'my-amanah', 'verify-contributions'],
       },
       { allowManagerTiles: true, allowAdminTiles: true }
     );
 
     expect(cleanedForAdmin).toEqual({
-      services: ['site-settings', 'manager-desk'],
-      more: ['site-activity', 'manager-contributions'],
+      services: ['site-settings', 'committee-desk'],
+      more: ['site-activity', 'verify-contributions'],
     });
 
     const cleanedForManager = sanitizeMobileMemberOverviewIcons(
       {
-        services: ['site-settings', 'manager-desk', 'pay-monthly-contribution'],
-        more: ['site-activity', 'manager-loans'],
+        services: ['site-settings', 'committee-desk', 'pay-monthly-contribution'],
+        more: ['site-activity', 'review-qard-hasan'],
       },
       { allowManagerTiles: true, allowAdminTiles: false }
     );
 
     expect(cleanedForManager).toEqual({
-      services: ['manager-desk', 'pay-monthly-contribution'],
-      more: ['manager-loans'],
+      services: ['committee-desk', 'pay-monthly-contribution'],
+      more: ['review-qard-hasan'],
     });
   });
 
@@ -189,7 +202,7 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
     const adminDefault = resolveMemberMobileOverviewIcons({
       userIcons: null,
       coopIcons: {
-        services: ['pay-monthly-contribution', 'quard-hasan'],
+        services: ['pay-monthly-contribution', 'qard-hasan'],
         more: ['my-amanah'],
       },
       isManager: false,
@@ -199,7 +212,7 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
 
     const adminPersonal = resolveMemberMobileOverviewIcons({
       userIcons: {
-        services: ['site-settings', 'member-registry', 'manager-desk'],
+        services: ['site-settings', 'member-registry', 'committee-desk'],
         more: ['site-activity', 'voting'],
       },
       coopIcons: null,
@@ -207,7 +220,7 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
       isAdmin: true,
     });
     expect(adminPersonal).toEqual({
-      services: ['site-settings', 'member-registry', 'manager-desk'],
+      services: ['site-settings', 'member-registry', 'committee-desk'],
       more: ['site-activity', 'voting'],
     });
   });
@@ -217,14 +230,14 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
       (i) => i.id
     );
     expect(memberIds).toContain('pay-monthly-contribution');
-    expect(memberIds).not.toContain('manager-desk');
+    expect(memberIds).not.toContain('committee-desk');
     expect(memberIds).not.toContain('site-settings');
 
     const adminIds = filterMobileTileCatalog({ allowManagerTiles: true, allowAdminTiles: true }).map(
       (i) => i.id
     );
     expect(adminIds).toContain('site-settings');
-    expect(adminIds).toContain('manager-desk');
+    expect(adminIds).toContain('committee-desk');
     expect(adminIds).not.toContain('pay-monthly-contribution');
     expect(adminIds).not.toContain('request-loan');
 
@@ -232,16 +245,16 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
       shouldShowManagerTileBadge({ id: 'member-registry', managerOnly: true }, { allowAdminTiles: true })
     ).toBe(false);
     expect(
-      shouldShowManagerTileBadge({ id: 'manager-desk', managerOnly: true }, { allowAdminTiles: true })
+      shouldShowManagerTileBadge({ id: 'committee-desk', managerOnly: true }, { allowAdminTiles: true })
     ).toBe(false);
     expect(
       shouldShowManagerTileBadge(
-        { id: 'manager-contributions', managerOnly: true },
+        { id: 'verify-contributions', managerOnly: true },
         { allowAdminTiles: true }
       )
     ).toBe(true);
     expect(
-      shouldShowManagerTileBadge({ id: 'manager-desk', managerOnly: true }, { allowAdminTiles: false })
+      shouldShowManagerTileBadge({ id: 'committee-desk', managerOnly: true }, { allowAdminTiles: false })
     ).toBe(true);
   });
 

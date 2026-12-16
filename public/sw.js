@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amanah-pwa-v16';
+const CACHE_NAME = 'amanah-pwa-v17';
 const PRIVATE_NAV_PREFIXES = ['/dashboard', '/community', '/login', '/signup-and-agreement', '/signup'];
 const APP_SHELL_URLS = [
   '/manifest.webmanifest',
@@ -242,7 +242,7 @@ self.addEventListener('push', (event) => {
   const title = notif.title || data.title || 'Amanah Co-op Treasury';
   const body = notif.body || data.body || '';
   const targetUrl =
-    data.url || fcmOptions.link || notif.click_action || '/dashboard?page=notification';
+    data.url || fcmOptions.link || notif.click_action || '/dashboard?page=notifications';
   const tag = notif.tag || data.tag || 'amanah-push';
 
   event.waitUntil(
@@ -295,17 +295,17 @@ self.addEventListener('notificationclick', (event) => {
   const rawUrl =
     typeof rawData.url === 'string' && rawData.url.trim()
       ? rawData.url.trim()
-      : '/dashboard?page=notification';
+      : '/dashboard?page=notifications';
 
-  let targetUrl = '/dashboard?page=notification';
+  let targetUrl = '/dashboard?page=notifications';
   try {
     const resolved = new URL(rawUrl, self.location.origin);
     targetUrl =
       resolved.origin === self.location.origin
         ? `${resolved.pathname}${resolved.search}${resolved.hash}`
-        : '/dashboard?page=notification';
+        : '/dashboard?page=notifications';
   } catch {
-    targetUrl = '/dashboard?page=notification';
+    targetUrl = '/dashboard?page=notifications';
   }
 
   event.waitUntil(

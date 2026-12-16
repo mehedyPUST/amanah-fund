@@ -32,7 +32,7 @@ import {
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
 
-interface ManagerCollectionGoalChartProps {
+interface CollectionGoalChartProps {
   contributions: Contribution[];
   config: FundConfig | null;
   treasury: DashboardOverview['treasury'] | null;
@@ -132,12 +132,12 @@ function getRecentMonthKeys(count: number, anchorMonthKey?: string): string[] {
   return result;
 }
 
-export function ManagerCollectionGoalChart({
+export function CollectionGoalChart({
   contributions,
   config,
   treasury,
   loading = false,
-}: ManagerCollectionGoalChartProps) {
+}: CollectionGoalChartProps) {
   const t = useTranslations('Charts');
   const { darkMode } = useCoopSession();
   const ccy = config?.currency || 'BDT';

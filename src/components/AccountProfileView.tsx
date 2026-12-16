@@ -100,7 +100,7 @@ import { DateInput } from './DateInput.tsx';
 import { IdentityDocOptimizerModal } from './IdentityDocOptimizerModal.tsx';
 import { MemberAgreementPaperPreview } from './MemberAgreementPaperPreview.tsx';
 import { NomineeDetailsList } from './NomineeDetailsList.tsx';
-import { TeletalkAddressFields } from './TeletalkAddressFields.tsx';
+import { BangladeshAddressFields } from './BangladeshAddressFields.tsx';
 import { useToast } from './ToastProvider.tsx';
 
 const ALLOWED_IDENTITY_MIME_TYPES = new Set([
@@ -187,12 +187,12 @@ function AgreementQrThumbnail({
   );
 }
 
-interface MemberProfileProps {
+interface AccountProfileViewProps {
   user: PublicUser;
   onRefresh: () => Promise<void>;
 }
 
-export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
+export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps) {
   const t = useTranslations('Profile');
   const tSignUp = useTranslations('Auth.signUpPage');
   const tAuth = useTranslations('Auth');
@@ -3254,19 +3254,19 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                       </div>
                     </div>
 
-                    {/* 03. Residential Addresses (Teletalk-style) */}
+                    {/* 03. Residential Addresses */}
                     <div className="space-y-4 pt-6 border-t border-slate-200/80 dark:border-slate-800">
                       <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         {tSignUp('sec3')}
                       </h4>
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <TeletalkAddressFields
+                        <BangladeshAddressFields
                           title={tSignUp('presentAddress')}
                           idPrefix="profile-present-addr"
                           value={presentAddressDetails}
                           onChange={setPresentAddressDetails}
                         />
-                        <TeletalkAddressFields
+                        <BangladeshAddressFields
                           title={tSignUp('permanentAddress')}
                           idPrefix="profile-permanent-addr"
                           value={effectivePermanentAddressDetails}
@@ -3484,7 +3484,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
                             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
                               <div className="lg:col-span-2">
-                                <TeletalkAddressFields
+                                <BangladeshAddressFields
                                   title={tSignUp('nomineeAddress')}
                                   idPrefix={`profile-nominee-${idx}-addr`}
                                   value={

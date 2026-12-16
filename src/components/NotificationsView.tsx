@@ -44,7 +44,7 @@ import { scrollFilterButtonWithNeighbors } from '../utils/scrollFilterBar.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { GoogleSignInButton } from './GoogleSignInButton.tsx';
-import type { ManagerDeskTab } from './ManagerDeskView.tsx';
+import type { CommitteeDeskTab } from './CommitteeDeskView.tsx';
 import {
   NotificationBlinkMarker,
   isMeetingOrNoticeBoardNotification,
@@ -63,7 +63,7 @@ interface NotificationsViewProps {
   onConnectGoogle: () => Promise<void>;
   onDisconnectGoogle: () => Promise<void>;
   onNavigate?: (section: DashboardSectionId) => void;
-  onOpenManagerDeskTab?: (tab: ManagerDeskTab) => void;
+  onOpenManagerDeskTab?: (tab: CommitteeDeskTab) => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -1183,7 +1183,7 @@ export function NotificationsView({
                                     if (group.viewerUnreadIds.length > 0) {
                                       void handleMarkGroupRead(group.viewerUnreadIds);
                                     }
-                                    onNavigate('ballot');
+                                    onNavigate('voting');
                                   }}
                                   className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                                 >
@@ -1213,7 +1213,7 @@ export function NotificationsView({
                                     if (group.viewerUnreadIds.length > 0) {
                                       void handleMarkGroupRead(group.viewerUnreadIds);
                                     }
-                                    onNavigate('quard-hasan');
+                                    onNavigate('qard-hasan');
                                   }}
                                   className="px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                                 >

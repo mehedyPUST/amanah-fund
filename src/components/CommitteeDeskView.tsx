@@ -65,14 +65,14 @@ import { toSafeHref } from '../utils/safeUrl.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { DateInput } from './DateInput.tsx';
-import { ManagerCollectionGoalChart } from './ManagerCollectionGoalChart.tsx';
-import { MemberAuditLogWidget } from './MemberAuditLogWidget.tsx';
+import { CollectionGoalChart } from './CollectionGoalChart.tsx';
+import { AuditActivityWidget } from './AuditActivityWidget.tsx';
 import { ProfileChangeDiffPreview } from './ProfileChangeDiffPreview.tsx';
 import { SignedLoanDossierModal } from './SignedLoanDossierModal.tsx';
 import { StatusText } from './StatusText.tsx';
 import { useToast } from './ToastProvider.tsx';
 
-export type ManagerDeskTab =
+export type CommitteeDeskTab =
   | 'contributions'
   | 'qard-hasan'
   | 'p2p-routing'
@@ -112,7 +112,7 @@ type DeskModalState =
       content: string;
     };
 
-interface ManagerDeskViewProps {
+interface CommitteeDeskViewProps {
   user: PublicUser;
   config: FundConfig | null;
   treasury?: DashboardOverview['treasury'] | null;
@@ -133,12 +133,12 @@ interface ManagerDeskViewProps {
   polls: DecisionPoll[];
   meetings: CoopMeeting[];
   profileChangeRequests: ProfileChangeRequest[];
-  requestedTab?: { tab: ManagerDeskTab; key: number } | null;
+  requestedTab?: { tab: CommitteeDeskTab; key: number } | null;
   onViewMemberProfile?: (memberId: string) => void;
   onRefresh: () => Promise<void>;
 }
 
-export function ManagerDeskView({
+export function CommitteeDeskView({
   user,
   config,
   treasury = null,
@@ -161,7 +161,7 @@ export function ManagerDeskView({
   requestedTab = null,
   onViewMemberProfile,
   onRefresh,
-}: ManagerDeskViewProps) {
+}: CommitteeDeskViewProps) {
   const t = useTranslations('ManagerDesk');
   const tCommon = useTranslations('Common');
   const tRoles = useTranslations('Common.roles');
@@ -198,7 +198,7 @@ export function ManagerDeskView({
         return t('pollCategoryGeneral');
     }
   };
-  const [activeTab, setActiveTab] = useState<ManagerDeskTab>(
+  const [activeTab, setActiveTab] = useState<CommitteeDeskTab>(
     requestedTab?.tab || 'contributions'
   );
   const hasUserSelectedTabRef = useRef(Boolean(requestedTab));
@@ -1599,7 +1599,7 @@ export function ManagerDeskView({
   }, [p2pAssignments, p2pStatusFilter, p2pTypeFilter]);
 
   const tabs: Array<{
-    id: ManagerDeskTab;
+    id: CommitteeDeskTab;
     label: string;
     count: number;
     Icon: typeof CreditCard;
@@ -1694,7 +1694,7 @@ export function ManagerDeskView({
       return tabs;
     }
     if (isShuraMember) {
-      const shuraSet = new Set<ManagerDeskTab>([
+      const shuraSet = new Set<CommitteeDeskTab>([
         'qard-hasan',
         'ballots',
         'meetings-profiles',
@@ -1703,7 +1703,7 @@ export function ManagerDeskView({
       return tabs.filter((tabItem) => shuraSet.has(tabItem.id));
     }
     if (isBankHolderMember || isSmsReceiver) {
-      const bankSet = new Set<ManagerDeskTab>(['contributions', 'installments']);
+      const bankSet = new Set<CommitteeDeskTab>(['contributions', 'installments']);
       return tabs.filter((tabItem) => bankSet.has(tabItem.id));
     }
     return tabs;
@@ -4309,7 +4309,7 @@ export function ManagerDeskView({
             isGovernanceStaffRole ? 'xl:col-span-7' : 'xl:col-span-12'
           } flex flex-col [&>section]:flex-1`}
         >
-          <ManagerCollectionGoalChart
+          <CollectionGoalChart
             contributions={contributions}
             config={config}
             treasury={treasury}
@@ -4318,7 +4318,7 @@ export function ManagerDeskView({
         </div>
         {isGovernanceStaffRole && (
           <div className="xl:col-span-5 flex flex-col [&>section]:flex-1">
-            <MemberAuditLogWidget
+            <AuditActivityWidget
               isCommitteeStaff={isAccountsMember || isShuraMember}
               onViewMemberProfile={onViewMemberProfile}
             />

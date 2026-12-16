@@ -56,7 +56,7 @@ import {
 
 export const MOBILE_MEMBER_TILE_ICONS: Record<MobileMemberTileId, TileIconComponent> = {
   'pay-monthly-contribution': ContributionIcon,
-  'quard-hasan': QardHasanIcon,
+  'qard-hasan': QardHasanIcon,
   'request-loan': RequestLoanIcon,
   'my-amanah': MyAmanahIcon,
   members: MembersIcon,
@@ -74,13 +74,13 @@ export const MOBILE_MEMBER_TILE_ICONS: Record<MobileMemberTileId, TileIconCompon
   about: AboutSecurityIcon,
   faq: FaqIcon,
   'public-website': PublicWebsiteIcon,
-  notification: NotificationBellIcon,
+  notifications: NotificationBellIcon,
   'my-profile': ProfileIcon,
-  'manager-desk': ManagerDeskIcon,
+  'committee-desk': ManagerDeskIcon,
   'member-registry': MemberRegistryIcon,
-  'manager-contributions': ManagerContributionsIcon,
-  'manager-loans': ManagerLoansIcon,
-  'manager-installments': ManagerInstallmentsIcon,
+  'verify-contributions': ManagerContributionsIcon,
+  'review-qard-hasan': ManagerLoansIcon,
+  'verify-installments': ManagerInstallmentsIcon,
   'site-settings': SiteSettingsIcon,
   'site-activity': SiteActivityIcon,
 };
@@ -134,7 +134,7 @@ export function MobileOverviewIconEditor({
   const getTileLabel = (meta: MobileMemberTileMeta): string => {
     if (allowAdminTiles) {
       if (meta.id === 'member-registry') return tNav('usersAndRoles');
-      if (meta.id === 'manager-desk') return tNav('governanceDesk');
+      if (meta.id === 'committee-desk') return tNav('governanceDesk');
     }
     if (meta.navKey) return tNav(meta.navKey);
     if (meta.editorKey) return t(meta.editorKey);

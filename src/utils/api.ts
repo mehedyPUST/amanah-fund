@@ -1789,11 +1789,7 @@ export const api = {
       method: 'DELETE',
     }),
 
-  // Frequently Asked Questions & Public Verification
-  verifyAgreement: (token: string) =>
-    apiRequest<{ found: boolean; verification: PublicAgreementVerification }>(
-      `/api/public/verify-agreement/${encodeURIComponent(token.trim())}`
-    ),
+  // Frequently Asked Questions
   getFaqs: () => apiRequest<{ faqs: FaqItem[] }>('/api/faqs'),
   createFaq: (payload: {
     category: FaqCategory;

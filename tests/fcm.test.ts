@@ -109,25 +109,25 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
       '/dashboard?page=monthly-contribution'
     );
     expect(resolveNotificationTargetUrl('contribution_placed_manager', 'admin')).toBe(
-      '/dashboard?page=manager-desk'
+      '/dashboard?page=committee-desk'
     );
     expect(
       resolveNotificationTargetUrl('loan_vote_requested', 'admin', 'Loan Ready to Initiate Vote')
-    ).toBe('/dashboard?page=manager-desk');
+    ).toBe('/dashboard?page=committee-desk');
     expect(resolveNotificationTargetUrl('loan_vote_requested', 'member', 'Vote now on Qard Hasan')).toBe(
-      '/dashboard?page=ballot'
+      '/dashboard?page=voting'
     );
     expect(resolveNotificationTargetUrl('p2p_payment_assigned', 'member', 'P2P Monthly Savings Assigned')).toBe(
       '/dashboard?page=monthly-contribution'
     );
     expect(resolveNotificationTargetUrl('p2p_payment_assigned', 'member', 'P2P Loan Installment Assigned')).toBe(
-      '/dashboard?page=quard-hasan'
+      '/dashboard?page=qard-hasan'
     );
     expect(resolveNotificationTargetUrl('community_mention', 'member')).toBe(
       '/dashboard?page=community'
     );
     expect(resolveNotificationTargetUrl('meeting_scheduled', 'member')).toBe(
-      '/dashboard?page=notification'
+      '/dashboard?page=notifications'
     );
   });
 });

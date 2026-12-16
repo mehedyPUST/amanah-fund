@@ -410,7 +410,7 @@ export async function buildLoanSignedDossierPdf(params: {
       pdf.text(c.label.toUpperCase(), cx + 2.3, y + 3.4);
 
       const valColor = c.valueColor || [15, 23, 42];
-      drawSafeText(docOrPdf(pdf), cx + 2.3, y + 7.4, c.value || '—', {
+      drawSafeText(pdf, cx + 2.3, y + 7.4, c.value || '—', {
         fontSize: 8.2,
         bold: true,
         mono: c.mono,
@@ -1155,10 +1155,6 @@ export async function buildLoanSignedDossierPdf(params: {
   });
 
   return { pdf, filename, totalPages };
-}
-
-function docOrPdf(pdf: jsPDF): jsPDF {
-  return pdf;
 }
 
 export async function downloadLoanSignedDossierPdf(params: {

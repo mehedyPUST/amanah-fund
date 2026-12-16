@@ -41,7 +41,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import { ActiveMembersView } from './ActiveMembersView.tsx';
-import { AdminAuditLog } from './AdminAuditLog.tsx';
+import { AuditLogView } from './AuditLogView.tsx';
 import { AdminSiteSettingsView, type SettingsTabId } from './AdminSiteSettingsView.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
@@ -50,12 +50,12 @@ import { CommunityView } from './CommunityView.tsx';
 import { MobileDashboardShellSkeleton } from './DashboardSkeletons.tsx';
 import { HeaderNotificationBell } from './HeaderNotificationBell.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
-import { ManagerDeskView, type ManagerDeskTab } from './ManagerDeskView.tsx';
-import { MemberProfile } from './MemberProfile.tsx';
+import { CommitteeDeskView, type CommitteeDeskTab } from './CommitteeDeskView.tsx';
+import { AccountProfileView } from './AccountProfileView.tsx';
 import { MemberPublicProfileView } from './MemberPublicProfileView.tsx';
 import { MemberRegistrySection } from './MemberRegistrySection.tsx';
 import { BalanceSheetView } from './BalanceSheetView.tsx';
-import { MobileMfsHome } from './MobileMfsHome.tsx';
+import { MobileDashboardHome } from './MobileDashboardHome.tsx';
 import {
   BalanceSheetIcon,
   HomeTabIcon,
@@ -78,7 +78,7 @@ import { RequestQardHasanModal } from './RequestQardHasanModal.tsx';
 import { DashboardRoleSwitcher } from './SessionRolePicker.tsx';
 import { StatisticsView } from './StatisticsView.tsx';
 import { useToast } from './ToastProvider.tsx';
-import { TransactionHistory } from './TransactionHistory.tsx';
+import { TransactionHistoryView } from './TransactionHistoryView.tsx';
 import { VotingView } from './VotingView.tsx';
 import { translateRoleLabel } from '../i18n/messages.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
@@ -138,17 +138,17 @@ const MEMBER_NAV_ITEMS: NavItemConfig[] = [
   { id: 'my-amanah', label: 'My Amanah', Icon: Wallet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'transaction-history', label: 'Transactions', Icon: ReceiptText, group: 'moneyTreasury', iconColor: 'violet' },
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
-  { id: 'ballot', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
+  { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'community', label: 'Community', Icon: MessagesSquare, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'committees', label: 'Committees', Icon: Landmark, group: 'cooperativeShura', iconColor: 'emerald' },
   { id: 'statistics', label: 'Statistics', Icon: ChartColumn, group: 'cooperativeShura', iconColor: 'emerald' },
-  { id: 'notification', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
+  { id: 'notifications', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
   { id: 'my-profile', label: 'Profile', Icon: CircleUserRound, group: 'accountApp', iconColor: 'slate' },
 ];
 
 const COMMITTEE_NAV_ITEMS: NavItemConfig[] = [
-  { id: 'manager-desk', label: 'Accounts & Governance Desk', Icon: ClipboardCheck, group: 'manager', iconColor: 'amber' },
+  { id: 'committee-desk', label: 'Accounts & Governance Desk', Icon: ClipboardCheck, group: 'manager', iconColor: 'amber' },
   { id: 'member-registry', label: 'Member Registry', Icon: UserCheck, group: 'manager', iconColor: 'sky' },
 ];
 
@@ -157,17 +157,17 @@ const ADMIN_PRIMARY_ITEMS: NavItemConfig[] = [
   { id: 'transaction-history', label: 'Transactions', Icon: ReceiptText, group: 'moneyTreasury', iconColor: 'violet' },
   { id: 'statistics', label: 'Statistics', Icon: ChartColumn, group: 'moneyTreasury', iconColor: 'emerald' },
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
-  { id: 'ballot', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
+  { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'community', label: 'Community', Icon: MessagesSquare, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'committees', label: 'Committees', Icon: Landmark, group: 'cooperativeShura', iconColor: 'emerald' },
-  { id: 'notification', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
+  { id: 'notifications', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
   { id: 'my-profile', label: 'Profile', Icon: CircleUserRound, group: 'accountApp', iconColor: 'slate' },
 ];
 
 const ADMIN_NAV_ITEMS: NavItemConfig[] = [
   { id: 'member-registry', label: 'Users & Roles', Icon: UserCog, group: 'admin', iconColor: 'sky' },
-  { id: 'manager-desk', label: 'Governance Desk', Icon: ShieldCheck, group: 'admin', iconColor: 'amber' },
+  { id: 'committee-desk', label: 'Governance Desk', Icon: ShieldCheck, group: 'admin', iconColor: 'amber' },
   { id: 'site-settings', label: 'Site Settings', Icon: Settings2, group: 'admin', iconColor: 'slate' },
   { id: 'site-activity', label: 'Site Activity', Icon: Activity, group: 'admin', iconColor: 'rose' },
 ];
@@ -175,20 +175,20 @@ const ADMIN_NAV_ITEMS: NavItemConfig[] = [
 const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> = {
   'fund-overview': 'emerald',
   'monthly-contribution': 'emerald',
-  'quard-hasan': 'amber',
+  'qard-hasan': 'amber',
   'my-amanah': 'teal',
   'transaction-history': 'violet',
   'balance-sheet': 'teal',
-  ballot: 'amber',
+  voting: 'amber',
   community: 'sky',
   members: 'sky',
   committees: 'emerald',
   statistics: 'emerald',
-  'manager-desk': 'amber',
+  'committee-desk': 'amber',
   'member-registry': 'sky',
   'site-settings': 'slate',
   'site-activity': 'rose',
-  notification: 'amber',
+  notifications: 'amber',
   'my-profile': 'slate',
 };
 
@@ -229,13 +229,13 @@ const SECTION_TONE_MAP: Record<DashboardSectionId, SectionAccentTone> = {
   'fund-overview': 'emerald',
   'monthly-contribution': 'emerald',
   'my-amanah': 'emerald',
-  'quard-hasan': 'emerald',
+  'qard-hasan': 'emerald',
   statistics: 'emerald',
   'transaction-history': 'emerald',
-  ballot: 'amber',
-  notification: 'amber',
+  voting: 'amber',
+  notifications: 'amber',
   committees: 'emerald',
-  'manager-desk': 'amber',
+  'committee-desk': 'amber',
   'my-profile': 'emerald',
   members: 'emerald',
   'balance-sheet': 'emerald',
@@ -395,7 +395,7 @@ export function DashboardShell() {
     key: number;
   } | null>(null);
   const [managerDeskTabRequest, setManagerDeskTabRequest] = useState<{
-    tab: ManagerDeskTab;
+    tab: CommitteeDeskTab;
     key: number;
   } | null>(null);
   const [settingsTabRequest, setSettingsTabRequest] = useState<{
@@ -644,7 +644,7 @@ export function DashboardShell() {
     refetchInterval:
       activeSection === 'monthly-contribution' ||
       activeSection === 'my-amanah' ||
-      activeSection === 'manager-desk' ||
+      activeSection === 'committee-desk' ||
       activeSection === 'transaction-history' ||
       activeSection === 'fund-overview'
         ? activeSectionPollMs
@@ -656,9 +656,9 @@ export function DashboardShell() {
     queryFn: () => api.getLoans(),
     enabled: workspaceEnabled,
     refetchInterval:
-      activeSection === 'quard-hasan' ||
-      activeSection === 'ballot' ||
-      activeSection === 'manager-desk' ||
+      activeSection === 'qard-hasan' ||
+      activeSection === 'voting' ||
+      activeSection === 'committee-desk' ||
       activeSection === 'my-amanah' ||
       activeSection === 'fund-overview'
         ? activeSectionPollMs
@@ -670,8 +670,8 @@ export function DashboardShell() {
     queryFn: () => api.getHalalProjects(),
     enabled: workspaceEnabled,
     refetchInterval:
-      activeSection === 'ballot' ||
-      activeSection === 'manager-desk' ||
+      activeSection === 'voting' ||
+      activeSection === 'committee-desk' ||
       activeSection === 'fund-overview'
         ? passivePollMs
         : false,
@@ -682,7 +682,7 @@ export function DashboardShell() {
     queryFn: () => api.getNotifications(),
     enabled: workspaceEnabled,
     refetchInterval:
-      activeSection === 'notification'
+      activeSection === 'notifications'
         ? serverlessPollingMode
           ? 25_000
           : 60_000
@@ -694,7 +694,7 @@ export function DashboardShell() {
     queryFn: () => api.getPolls(),
     enabled: workspaceEnabled,
     refetchInterval:
-      activeSection === 'ballot' || activeSection === 'manager-desk'
+      activeSection === 'voting' || activeSection === 'committee-desk'
         ? activeSectionPollMs
         : false,
     refetchIntervalInBackground: false,
@@ -704,7 +704,7 @@ export function DashboardShell() {
     queryFn: () => api.getMeetings(),
     enabled: workspaceEnabled,
     refetchInterval:
-      activeSection === 'manager-desk' || activeSection === 'notification'
+      activeSection === 'committee-desk' || activeSection === 'notifications'
         ? passivePollMs
         : false,
     refetchIntervalInBackground: false,
@@ -715,7 +715,7 @@ export function DashboardShell() {
     enabled: workspaceEnabled,
     refetchInterval:
       activeSection === 'my-profile' ||
-      activeSection === 'manager-desk' ||
+      activeSection === 'committee-desk' ||
       activeSection === 'member-registry'
         ? activeSectionPollMs
         : false,
@@ -726,10 +726,10 @@ export function DashboardShell() {
     queryFn: () => api.getP2pAssignments(),
     enabled: workspaceEnabled,
     refetchInterval:
-      activeSection === 'manager-desk' ||
+      activeSection === 'committee-desk' ||
       activeSection === 'my-amanah' ||
       activeSection === 'monthly-contribution' ||
-      activeSection === 'quard-hasan' ||
+      activeSection === 'qard-hasan' ||
       activeSection === 'fund-overview'
         ? activeSectionPollMs
         : false,
@@ -1139,7 +1139,7 @@ export function DashboardShell() {
         'fund-overview',
         user?.role === 'member' ? 'my-amanah' : 'transaction-history',
         'balance-sheet',
-        'notification',
+        'notifications',
       ];
       const fromMobileIdx = mobileOrder.indexOf(fromId);
       const toMobileIdx = mobileOrder.indexOf(toId);
@@ -1167,7 +1167,7 @@ export function DashboardShell() {
       const requestedAmanahTab: MyAmanahTab | null =
         !isAdmin && sectionId === 'monthly-contribution'
           ? 'contributions'
-          : !isAdmin && sectionId === 'quard-hasan'
+          : !isAdmin && sectionId === 'qard-hasan'
             ? 'qard-hasan'
             : !isAdmin && sectionId === 'my-amanah'
               ? 'overview'
@@ -1323,9 +1323,9 @@ export function DashboardShell() {
   }, [loanGateChecking, user, overview, loans, tDash]);
 
   const openManagerDeskTab = useCallback(
-    (tab: ManagerDeskTab) => {
+    (tab: CommitteeDeskTab) => {
       setManagerDeskTabRequest({ tab, key: Date.now() });
-      navigateToPage('manager-desk', true);
+      navigateToPage('committee-desk', true);
     },
     [navigateToPage]
   );
@@ -1387,15 +1387,26 @@ export function DashboardShell() {
             ? 'site-activity'
             : rawRequested === 'email-queue'
               ? 'site-settings'
-              : !isAdmin && (rawRequested === 'monthly-contribution' || rawRequested === 'quard-hasan')
-                ? 'my-amanah'
-                : rawRequested;
+              : rawRequested === 'manager-desk'
+                ? 'committee-desk'
+                : rawRequested === 'ballot'
+                  ? 'voting'
+                  : rawRequested === 'notification'
+                    ? 'notifications'
+                    : !isAdmin &&
+                        (rawRequested === 'monthly-contribution' ||
+                          rawRequested === 'qard-hasan' ||
+                          rawRequested === 'quard-hasan')
+                      ? 'my-amanah'
+                      : rawRequested === 'quard-hasan'
+                        ? 'qard-hasan'
+                        : rawRequested;
       const requested = normalizedPage as DashboardSectionId | null;
       const requestedMemberId = params.get('memberId');
       const resolvedAmanahTab: MyAmanahTab | null =
         !isAdmin && rawRequested === 'monthly-contribution'
           ? 'contributions'
-          : !isAdmin && rawRequested === 'quard-hasan'
+          : !isAdmin && (rawRequested === 'qard-hasan' || rawRequested === 'quard-hasan')
             ? 'qard-hasan'
             : normalizedPage === 'my-amanah' &&
                 (rawTab === 'contributions' || rawTab === 'qard-hasan' || rawTab === 'overview')
@@ -1676,7 +1687,7 @@ export function DashboardShell() {
   }
 
   async function handleOpenLoanFromDecisionAlert(notificationId: string) {
-    navigateToPage('quard-hasan');
+    navigateToPage('qard-hasan');
     await handleDismissLoanDecisionAlert(notificationId);
   }
 
@@ -1740,7 +1751,7 @@ export function DashboardShell() {
     const openPlacementVotes = halalProjects.filter((p) => p.votingStatus === 'open').length;
     const openPollsCount = polls.filter((p) => p.status === 'open').length;
     const hasDesignatedSmsReceiver = Boolean(overview.personal.hasDesignatedSmsReceiver);
-    if (sectionId === 'ballot') {
+    if (sectionId === 'voting') {
       const staffDisbursements =
         isAdmin || isAccountsMember ? overview.treasury.pendingDisbursementsCount : 0;
       return (
@@ -1750,7 +1761,7 @@ export function DashboardShell() {
         openPollsCount
       );
     }
-    if (sectionId === 'manager-desk' && isStaff) {
+    if (sectionId === 'committee-desk' && isStaff) {
       if (isAdmin) {
         return (
           overview.treasury.pendingContributionsCount +
@@ -1791,7 +1802,7 @@ export function DashboardShell() {
       ).length;
       return assignedP2pCount + (overview.personal.pendingP2pAckCount || 0);
     }
-    if (sectionId === 'notification') {
+    if (sectionId === 'notifications') {
       return notificationsLoaded
         ? userUnreadCount
         : overview.treasury.unreadNotificationsCount;
@@ -1874,7 +1885,7 @@ export function DashboardShell() {
         </span>
         {count > 0 && (
           isMobile ? (
-            item.id === 'notification' ? (
+            item.id === 'notifications' ? (
               <span className="relative z-10 inline-flex items-center gap-1.5 shrink-0">
                 <NotificationBlinkMarker
                   variant={hasUnreadPriorityNotification ? 'red' : 'amber'}
@@ -1897,7 +1908,7 @@ export function DashboardShell() {
             )
           ) : (
             <>
-              {item.id === 'notification' ? (
+              {item.id === 'notifications' ? (
                 <NotificationBlinkMarker
                   variant={hasUnreadPriorityNotification ? 'red' : 'amber'}
                   size="sm"
@@ -1917,7 +1928,7 @@ export function DashboardShell() {
                   }`}
                 />
               )}
-              {item.id === 'notification' ? (
+              {item.id === 'notifications' ? (
                 <span
                   aria-hidden={collapsed || undefined}
                   className={`relative z-10 inline-flex items-center gap-1.5 shrink-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -2184,14 +2195,14 @@ export function DashboardShell() {
 
     const communityItems = [
       {
-        id: 'ballot',
+        id: 'voting',
         label: tNav('voting'),
         Icon: Vote,
         iconColor: 'amber' as NavIconColor,
-        badge: pendingBadgeCount('ballot'),
-        active: activeSection === 'ballot',
+        badge: pendingBadgeCount('voting'),
+        active: activeSection === 'voting',
         accent: 'amber' as const,
-        onClick: () => navigateToPage('ballot', true),
+        onClick: () => navigateToPage('voting', true),
       },
       {
         id: 'community',
@@ -2258,20 +2269,20 @@ export function DashboardShell() {
 
     const accountItems = [
       {
-        id: 'notification',
+        id: 'notifications',
         label: tNav('notifications'),
         Icon: BellRing,
         iconColor: 'amber' as NavIconColor,
-        badge: pendingBadgeCount('notification'),
+        badge: pendingBadgeCount('notifications'),
         blink:
-          pendingBadgeCount('notification') > 0
+          pendingBadgeCount('notifications') > 0
             ? hasUnreadPriorityNotification
               ? ('red' as const)
               : ('amber' as const)
             : undefined,
-        active: activeSection === 'notification',
+        active: activeSection === 'notifications',
         accent: 'amber' as const,
-        onClick: () => navigateToPage('notification', true),
+        onClick: () => navigateToPage('notifications', true),
       },
       {
         id: 'my-profile',
@@ -2944,7 +2955,7 @@ export function DashboardShell() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => navigateToPage('notification', false)}
+                          onClick={() => navigateToPage('notifications', false)}
                           className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-900 transition-colors whitespace-nowrap cursor-pointer"
                         >
                           {tNav('notifications')}
@@ -2975,7 +2986,7 @@ export function DashboardShell() {
                 !l.votes.some((v) => v.isSelf || v.voterId === user.id) &&
                 !dismissedLoanAlertIds.includes(l.id)
             );
-            if (activeSection === 'ballot' || unvotedLoanProposals.length === 0) {
+            if (activeSection === 'voting' || unvotedLoanProposals.length === 0) {
               return null;
             }
             const featuredLoan =
@@ -3025,7 +3036,7 @@ export function DashboardShell() {
                   <button
                     type="button"
                     onClick={() => {
-                      navigateToPage('ballot', false);
+                      navigateToPage('voting', false);
                       setLiveLoanPulseId(null);
                     }}
                     className="group px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium shadow-xs hover:shadow-sm transition-all duration-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
@@ -3072,7 +3083,7 @@ export function DashboardShell() {
               {activeSection === 'fund-overview' && (
                 <section id="fund-overview" className="space-y-4">
                   <div className="lg:hidden">
-                    <MobileMfsHome
+                    <MobileDashboardHome
                       overview={overview}
                       contributions={contributions}
                       loans={loans}
@@ -3157,12 +3168,12 @@ export function DashboardShell() {
 
               {activeSection === 'my-profile' && (
                 <section id="my-profile" className="space-y-4">
-                  <MemberProfile user={user} onRefresh={handleRefreshWithAutoSync} />
+                  <AccountProfileView user={user} onRefresh={handleRefreshWithAutoSync} />
                 </section>
               )}
 
-              {activeSection === 'notification' && (
-                <section id="notification" className="space-y-4">
+              {activeSection === 'notifications' && (
+                <section id="notifications" className="space-y-4">
                   <NotificationsView
                     user={user}
                     isCommitteeStaff={isGovernanceCommittee}
@@ -3193,8 +3204,8 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {activeSection === 'ballot' && (
-                <section id="ballot" className="space-y-4">
+              {activeSection === 'voting' && (
+                <section id="voting" className="space-y-4">
                   <VotingView
                     loans={loans}
                     projects={halalProjects}
@@ -3212,7 +3223,7 @@ export function DashboardShell() {
 
               {activeSection === 'transaction-history' && (
                 <section id="transaction-history" className="space-y-4">
-                  <TransactionHistory
+                  <TransactionHistoryView
                     contributions={contributions}
                     loans={loans}
                     config={overview?.config || null}
@@ -3289,9 +3300,9 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {isStaff && activeSection === 'manager-desk' && (
-                <section id="manager-desk" className="space-y-4 pb-8">
-                  <ManagerDeskView
+              {isStaff && activeSection === 'committee-desk' && (
+                <section id="committee-desk" className="space-y-4 pb-8">
+                  <CommitteeDeskView
                     user={user}
                     config={overview?.config || null}
                     treasury={overview?.treasury || null}
@@ -3329,7 +3340,7 @@ export function DashboardShell() {
 
               {isAdmin && activeSection === 'site-activity' && (
                 <section id="site-activity" className="space-y-4">
-                  <AdminAuditLog user={user} isCommitteeStaff={isCommitteeMember} />
+                  <AuditLogView user={user} isCommitteeStaff={isCommitteeMember} />
                 </section>
               )}
 
@@ -3415,14 +3426,14 @@ export function DashboardShell() {
                 priorityBlink: false,
               },
               {
-                id: 'notification',
+                id: 'notifications',
                 label: tNav('notifications'),
                 Icon: NotificationBellIcon,
-                target: 'notification' as DashboardSectionId,
-                active: activeSection === 'notification',
-                badge: pendingBadgeCount('notification'),
+                target: 'notifications' as DashboardSectionId,
+                active: activeSection === 'notifications',
+                badge: pendingBadgeCount('notifications'),
                 priorityBlink:
-                  pendingBadgeCount('notification') > 0 && hasUnreadPriorityNotification,
+                  pendingBadgeCount('notifications') > 0 && hasUnreadPriorityNotification,
               },
             ] as const
           ).map((tab) => {
@@ -3479,7 +3490,7 @@ export function DashboardShell() {
                     />
                     {tab.badge > 0 && (
                       <span className="absolute -top-1 -right-2 flex items-center justify-center">
-                        {tab.id === 'notification' && (
+                        {tab.id === 'notifications' && (
                           <span
                             aria-hidden="true"
                             className={`absolute inset-0 rounded-full pointer-events-none ${
@@ -3618,7 +3629,7 @@ export function DashboardShell() {
           onSubmitted={async (createdLoan) => {
             setResubmitLoanTarget(null);
             handleLoanCreatedOptimistic(createdLoan);
-            navigateToPage('quard-hasan');
+            navigateToPage('qard-hasan');
             try {
               await handleRefreshWithAutoSync();
             } catch (err) {

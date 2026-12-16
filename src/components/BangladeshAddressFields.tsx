@@ -12,7 +12,7 @@ import {
 } from '../utils/bdLocations.ts';
 import { containsBanglaScript } from '../utils/inputLanguage.ts';
 
-interface TeletalkAddressFieldsProps {
+interface BangladeshAddressFieldsProps {
   title: string;
   value: StructuredBdAddress;
   onChange: (next: StructuredBdAddress) => void;
@@ -23,14 +23,14 @@ interface TeletalkAddressFieldsProps {
 
 const OTHER_UPAZILA_VALUE = '__OTHER__';
 
-export function TeletalkAddressFields({
+export function BangladeshAddressFields({
   title,
   value,
   onChange,
   disabled = false,
   idPrefix,
   headerRight,
-}: TeletalkAddressFieldsProps) {
+}: BangladeshAddressFieldsProps) {
   const t = useTranslations('Auth.signUpPage');
 
   const districts = getDistrictsForDivision(value.division);

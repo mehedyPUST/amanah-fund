@@ -28,12 +28,10 @@ import { computeContributionRateReviewStatus } from '../utils/contributionSchedu
 import { formatBillingMonth, formatMoney, formatShortDate } from '../utils/format.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
-import type { ManagerDeskTab } from './ManagerDeskView.tsx';
+import type { CommitteeDeskTab } from './CommitteeDeskView.tsx';
 import { MotionCard } from './MotionCard.tsx';
 import { P2pRecipientAckDashboardCard } from './P2pRecipientAckWindow.tsx';
 import { StatusText } from './StatusText.tsx';
-
-export type NavTab = DashboardSectionId;
 
 interface OverviewViewProps {
   overview: DashboardOverview | null;
@@ -42,7 +40,7 @@ interface OverviewViewProps {
   user: PublicUser;
   loading: boolean;
   onNavigate: (section: DashboardSectionId) => void;
-  onOpenManagerDeskTab?: (tab: ManagerDeskTab) => void;
+  onOpenManagerDeskTab?: (tab: CommitteeDeskTab) => void;
   onOpenMonthlyRateSettings?: () => void;
   onViewMemberProfile?: (userId: string) => void;
   onOpenP2pAckWindow?: (focusedKey?: string) => void;
@@ -321,7 +319,7 @@ export function OverviewView({
                 {loan.status === 'pending_vote' && (
                   <button
                     type="button"
-                    onClick={() => onNavigate('ballot')}
+                    onClick={() => onNavigate('voting')}
                     className="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-[0.98] transition-all"
                   >
                     <Vote className="w-3.5 h-3.5" aria-hidden="true" />
@@ -330,7 +328,7 @@ export function OverviewView({
                 )}
                 <button
                   type="button"
-                  onClick={() => onNavigate('quard-hasan')}
+                  onClick={() => onNavigate('qard-hasan')}
                   className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-900/15 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-[0.98] transition-all"
                 >
                   <span>{t('alerts.openQardHasan')}</span>
@@ -372,7 +370,7 @@ export function OverviewView({
           <button
             type="button"
             onClick={() =>
-              onOpenManagerDeskTab ? onOpenManagerDeskTab('qard-hasan') : onNavigate('quard-hasan')
+              onOpenManagerDeskTab ? onOpenManagerDeskTab('qard-hasan') : onNavigate('qard-hasan')
             }
             className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
           >
@@ -396,7 +394,7 @@ export function OverviewView({
           </div>
           <button
             type="button"
-            onClick={() => onNavigate('quard-hasan')}
+            onClick={() => onNavigate('qard-hasan')}
             className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
           >
             {t('alerts.openQardHasan')} →
@@ -418,7 +416,7 @@ export function OverviewView({
               }
             }}
             onNavigateContributions={() => onNavigate('monthly-contribution')}
-            onNavigateLoans={() => onNavigate('quard-hasan')}
+            onNavigateLoans={() => onNavigate('qard-hasan')}
           />
         )}
 
@@ -442,7 +440,7 @@ export function OverviewView({
           </div>
           <button
             type="button"
-            onClick={() => onNavigate('quard-hasan')}
+            onClick={() => onNavigate('qard-hasan')}
             className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
           >
             {t('alerts.openQardHasan')} →
@@ -472,7 +470,7 @@ export function OverviewView({
           {!isAdmin && (
             <button
               type="button"
-              onClick={() => onNavigate('quard-hasan')}
+              onClick={() => onNavigate('qard-hasan')}
               className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
             >
               {t('alerts.inspectRepayments')} →
@@ -1076,7 +1074,7 @@ export function OverviewView({
               onClick={() =>
                 isStaff && onOpenManagerDeskTab
                   ? onOpenManagerDeskTab('qard-hasan')
-                  : onNavigate(isStaff ? 'manager-desk' : 'quard-hasan')
+                  : onNavigate(isStaff ? 'committee-desk' : 'qard-hasan')
               }
               className="group amanah-card-amber rounded-xl border text-left p-4 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2 animate__animated animate__fadeInUp amanah-stagger-1 hover:-translate-y-0.5"
             >
@@ -1100,7 +1098,7 @@ export function OverviewView({
 
             <button
               type="button"
-              onClick={() => onNavigate('ballot')}
+              onClick={() => onNavigate('voting')}
               className="group amanah-card-violet rounded-xl border text-left p-4 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2 animate__animated animate__fadeInUp amanah-stagger-2 hover:-translate-y-0.5"
             >
               <div className="flex items-center justify-between gap-2 text-xs text-purple-700 dark:text-purple-400 font-medium">
@@ -1125,7 +1123,7 @@ export function OverviewView({
                 } else {
                   onNavigate(
                     isCommitteeMember
-                      ? 'manager-desk'
+                      ? 'committee-desk'
                       : isAdmin
                         ? 'transaction-history'
                         : 'monthly-contribution'
@@ -1161,7 +1159,7 @@ export function OverviewView({
                 if (isStaff && onOpenManagerDeskTab) {
                   onOpenManagerDeskTab('qard-hasan');
                 } else {
-                  onNavigate(isStaff ? 'manager-desk' : 'quard-hasan');
+                  onNavigate(isStaff ? 'committee-desk' : 'qard-hasan');
                 }
               }}
               className="group amanah-card-sky rounded-xl border text-left p-4 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2 animate__animated animate__fadeInUp amanah-stagger-4 hover:-translate-y-0.5"
@@ -1195,10 +1193,10 @@ export function OverviewView({
                 } else {
                   onNavigate(
                     isCommitteeMember
-                      ? 'manager-desk'
+                      ? 'committee-desk'
                       : isAdmin
                         ? 'transaction-history'
-                        : 'quard-hasan'
+                        : 'qard-hasan'
                   );
                 }
               }}

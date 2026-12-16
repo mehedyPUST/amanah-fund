@@ -52,7 +52,7 @@ import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.
 import { formatMoney, getDhakaCurrentYearMonth, round2 } from '../utils/format.ts';
 import type { WorkspaceSessionInfo } from '../utils/googleWorkspace.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
-import { exportBalanceSheetPdf } from '../utils/monthlySheetPdf.ts';
+import { exportBalanceSheetPdf } from '../utils/balanceSheetPdf.ts';
 import { resolveProjectStartMonth } from '../utils/projectDates.ts';
 import { BalanceSheetMemberModal } from './BalanceSheetMemberModal.tsx';
 import { GoogleSheetConnectModal } from './GoogleSheetConnectModal.tsx';

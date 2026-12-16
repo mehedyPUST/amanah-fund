@@ -25,7 +25,7 @@ import { useCoopSession } from './AppProviders.tsx';
 
 type MemberAuditFilter = 'all' | 'contributions' | 'loans' | 'repayments' | 'members';
 
-interface MemberAuditLogWidgetProps {
+interface AuditActivityWidgetProps {
   isCommitteeStaff?: boolean;
   onViewMemberProfile?: (memberId: string) => void;
 }
@@ -186,10 +186,10 @@ function classifyAction(
   };
 }
 
-export function MemberAuditLogWidget({
+export function AuditActivityWidget({
   isCommitteeStaff = false,
   onViewMemberProfile,
-}: MemberAuditLogWidgetProps) {
+}: AuditActivityWidgetProps) {
   const { user } = useCoopSession();
   const canViewAuditLogs = user?.role === 'admin' || isCommitteeStaff;
   const t = useTranslations('Admin.auditWidget');

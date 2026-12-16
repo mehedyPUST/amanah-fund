@@ -26,7 +26,7 @@ import type {
   LoanRequest,
   PublicUser,
 } from '../types/coop.ts';
-import { downloadContributionAndLoanPdfStatement } from '../utils/pdfStatement.ts';
+import { downloadContributionAndLoanPdfStatement } from '../utils/transactionStatementPdf.ts';
 import {
   escapeCsvCell,
   formatBillingMonth,
@@ -47,9 +47,9 @@ import { useCoopSession } from './AppProviders.tsx';
 import { SignedLoanDossierModal } from './SignedLoanDossierModal.tsx';
 import { StatusText } from './StatusText.tsx';
 
-export type TransactionTabTarget = DashboardSectionId;
+type TransactionTabTarget = DashboardSectionId;
 
-interface TransactionHistoryProps {
+interface TransactionHistoryViewProps {
   contributions: Contribution[];
   loans: LoanRequest[];
   config: FundConfig | null;
@@ -97,7 +97,7 @@ interface LedgerRow {
   batchGroupId?: string;
 }
 
-export function TransactionHistory({
+export function TransactionHistoryView({
   contributions,
   loans,
   config,
@@ -107,7 +107,7 @@ export function TransactionHistory({
   isCommitteeStaff = false,
   onNavigate,
   onViewMemberProfile,
-}: TransactionHistoryProps) {
+}: TransactionHistoryViewProps) {
   const { locale } = useCoopSession();
   const t = useTranslations('Transactions');
   const tCommon = useTranslations('Common');
@@ -786,7 +786,7 @@ export function TransactionHistory({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onNavigate('quard-hasan')}
+                    onClick={() => onNavigate('qard-hasan')}
                     className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                   >
                     <HandCoins className="w-3.5 h-3.5" aria-hidden="true" />
@@ -926,7 +926,7 @@ export function TransactionHistory({
                       {onNavigate && row.category === 'loan_repayment' && row.status === 'scheduled' && (
                         <button
                           type="button"
-                          onClick={() => onNavigate('quard-hasan')}
+                          onClick={() => onNavigate('qard-hasan')}
                           className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-emerald-700/20 active:scale-[0.98] transition-all"
                         >
                           <span>{t('submitRepayment')}</span>
@@ -1182,7 +1182,7 @@ function FragmentRow({
               {onNavigate && row.category === 'loan_repayment' && row.status === 'scheduled' && (
                 <button
                   type="button"
-                  onClick={() => onNavigate('quard-hasan')}
+                  onClick={() => onNavigate('qard-hasan')}
                   className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-center shadow-sm shadow-emerald-700/20 active:scale-[0.98] transition-all"
                 >
                   <span>{t('submitRepayment')}</span>

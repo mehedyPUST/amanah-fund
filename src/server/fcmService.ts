@@ -289,24 +289,24 @@ export function resolveNotificationTargetUrl(
     case 'profile_update_reviewed':
       return '/dashboard?page=my-profile';
     case 'contribution_placed_manager':
-      return isStaff ? '/dashboard?page=manager-desk' : '/dashboard?page=monthly-contribution';
+      return isStaff ? '/dashboard?page=committee-desk' : '/dashboard?page=monthly-contribution';
     case 'p2p_payment_assigned':
       return lower.includes('installment') || subject.includes('কিস্তি')
-        ? '/dashboard?page=quard-hasan'
+        ? '/dashboard?page=qard-hasan'
         : '/dashboard?page=monthly-contribution';
     case 'contribution_accepted':
     case 'contribution_rejected':
     case 'monthly_contribution_reminder':
       return recipientRole === 'admin'
-        ? '/dashboard?page=notification'
+        ? '/dashboard?page=notifications'
         : '/dashboard?page=monthly-contribution';
     case 'loan_vote_requested':
       if (isStaff && (lower.includes('initiate vote') || lower.includes('ready to initiate'))) {
-        return '/dashboard?page=manager-desk';
+        return '/dashboard?page=committee-desk';
       }
-      return '/dashboard?page=ballot';
+      return '/dashboard?page=voting';
     case 'decision_vote_requested':
-      return '/dashboard?page=ballot';
+      return '/dashboard?page=voting';
     case 'loan_guarantor_requested':
     case 'loan_shura_review_requested':
     case 'loan_shura_declined':
@@ -318,8 +318,8 @@ export function resolveNotificationTargetUrl(
     case 'loan_repayment_notice':
     case 'loan_repayment_rejected':
       return recipientRole === 'admin'
-        ? '/dashboard?page=notification'
-        : '/dashboard?page=quard-hasan';
+        ? '/dashboard?page=notifications'
+        : '/dashboard?page=qard-hasan';
     case 'profit_distribution_notice':
       return '/dashboard?page=my-amanah';
     case 'community_post_created':
@@ -329,7 +329,7 @@ export function resolveNotificationTargetUrl(
     case 'meeting_scheduled':
     case 'cooperative_notice':
     default:
-      return '/dashboard?page=notification';
+      return '/dashboard?page=notifications';
   }
 }
 
@@ -604,7 +604,7 @@ export async function sendTestPushToUser(
   const result = await sendMulticastPush(userTokens, {
     title: 'Amanah Push Notifications Active',
     body: `Assalamu Alaikum ${memberName}, real-time cooperative & Qard Hasan push alerts are connected on this device.`,
-    url: '/dashboard?page=notification',
+    url: '/dashboard?page=notifications',
     tag: `amanah-push-test-${userId}`,
     data: {
       type: 'push_test',

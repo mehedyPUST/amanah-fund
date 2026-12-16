@@ -28,7 +28,7 @@ export function MobileActivityRowsSkeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function MobileMfsHomeSkeleton() {
+export function MobileDashboardHomeSkeleton() {
   return (
     <div className="space-y-3.5" aria-hidden="true">
       {/* 1. Sliding Banner Skeleton */}
@@ -156,7 +156,7 @@ export function MobileDashboardShellSkeleton() {
 
       {/* Scrollable Mobile Workspace Skeleton */}
       <main className="flex-1 min-h-0 overflow-hidden pl-2 pr-2 pt-3 pb-4 sm:pl-2.5 sm:pr-2.5 sm:pt-4">
-        <MobileMfsHomeSkeleton />
+        <MobileDashboardHomeSkeleton />
       </main>
 
       {/* Sticky Mobile Footer Nav Skeleton */}

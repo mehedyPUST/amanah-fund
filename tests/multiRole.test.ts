@@ -101,7 +101,7 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
       role: 'admin',
       roles: ['admin', 'member'],
       mobileOverviewIcons: {
-        services: ['site-settings', 'manager-desk', 'community'],
+        services: ['site-settings', 'committee-desk', 'community'],
         more: ['site-activity', 'pay-monthly-contribution'],
       },
     });
@@ -110,13 +110,13 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     expect(asAdmin.role).toBe('admin');
     expect(asAdmin.roles).toEqual(['admin', 'member']);
     expect(asAdmin.mobileOverviewIcons?.services).toContain('site-settings');
-    expect(asAdmin.mobileOverviewIcons?.services).toContain('manager-desk');
+    expect(asAdmin.mobileOverviewIcons?.services).toContain('committee-desk');
 
     const asMember = sanitizeUser(user, 'member');
     expect(asMember.role).toBe('member');
     expect(asMember.roles).toEqual(['admin', 'member']);
     expect(asMember.mobileOverviewIcons?.services).not.toContain('site-settings');
-    expect(asMember.mobileOverviewIcons?.services).not.toContain('manager-desk');
+    expect(asMember.mobileOverviewIcons?.services).not.toContain('committee-desk');
     expect(asMember.mobileOverviewIcons?.services).toContain('community');
     expect(asMember.mobileOverviewIcons?.more).not.toContain('site-activity');
     expect(asMember.mobileOverviewIcons?.more).toContain('pay-monthly-contribution');
