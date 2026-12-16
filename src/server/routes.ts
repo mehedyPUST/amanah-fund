@@ -51,7 +51,9 @@ import type {
   ProfileChangeRequest,
   ProfitDistributionAllocation,
   ProfitDistributionRecord,
+  PublicUser,
   RegisteredDeviceSummary,
+  SessionRole,
   ShuraCommitteeReviewEntry,
   StructuredBdAddress,
   UploadDocumentCategory,
@@ -110,9 +112,14 @@ import {
 } from '../utils/projectDates.ts';
 import {
   isAdminOnlyUser,
+  isSessionRole,
   isUserRole,
   normalizeUserRoles,
+  resolveAvailableSessionRoles,
+  resolveEffectiveActiveSessionRole,
+  resolveEffectiveSessionRole,
   sanitizeRoleArray,
+  sessionRoleToBaseRole,
   userHasRole,
 } from '../utils/roles.ts';
 import {
@@ -197,6 +204,7 @@ import {
   evaluateMonthlyCollectionPriorityPlan,
   extractApplicantProfileForDossier,
   generateUniqueLoanApplicationId,
+  getEffectiveMemberCommitteeAccess,
   getMemberCommitteeAccess,
   normalizeFundingBreakdown,
   normalizeUrgencyLevel,
@@ -358,11 +366,43 @@ function nextLoanId(loans: LoanRequest[], year = getDhakaCurrentYearMonth().year
   return candidate;
 }
 
+function sanitizeUserWithSessionRoles(
+  state: VaultState,
+  user: StoredUser,
+  options?: {
+    activeBaseRole?: UserRole;
+    activeSessionRole?: SessionRole;
+    sessionRoleLocked?: boolean;
+  }
+): PublicUser {
+  const rawAccess = getMemberCommitteeAccess(state, user.id);
+  const availableSessionRoles = resolveAvailableSessionRoles(user, rawAccess);
+  const fallbackBaseRole = options?.activeBaseRole || user.role;
+  const resolvedSessionRole = resolveEffectiveActiveSessionRole(
+    availableSessionRoles,
+    options?.activeSessionRole,
+    fallbackBaseRole
+  );
+  const effectiveBaseRole =
+    options?.activeSessionRole || options?.sessionRoleLocked
+      ? sessionRoleToBaseRole(resolvedSessionRole)
+      : resolveEffectiveSessionRole(
+          normalizeUserRoles(user.role, user.roles),
+          fallbackBaseRole,
+          user.role
+        );
+  return sanitizeUser(user, effectiveBaseRole, {
+    activeSessionRole: resolvedSessionRole,
+    availableSessionRoles,
+    sessionRoleLocked: Boolean(options?.sessionRoleLocked),
+  });
+}
+
 function hasAccountsCommitteeAccess(
   state: VaultState,
-  viewer: { id: string; role: UserRole }
+  viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>
 ): boolean {
-  const access = getMemberCommitteeAccess(state, viewer.id);
+  const access = getEffectiveMemberCommitteeAccess(state, viewer);
   if (access.accountsMembers.length > 0) {
     return access.isAccountsMember;
   }
@@ -371,9 +411,9 @@ function hasAccountsCommitteeAccess(
 
 function hasCentralDepositVerifierAccess(
   state: VaultState,
-  viewer: { id: string; role: UserRole }
+  viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>
 ): boolean {
-  const access = getMemberCommitteeAccess(state, viewer.id);
+  const access = getEffectiveMemberCommitteeAccess(state, viewer);
   if (access.hasDesignatedSmsReceiver) {
     return access.isSmsReceiver;
   }
@@ -401,10 +441,10 @@ function resolveCentralDepositReviewers(state: VaultState): StoredUser[] {
 
 function hasGovernanceCommitteeAccess(
   state: VaultState,
-  viewer: { id: string; role: UserRole }
+  viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>
 ): boolean {
   if (viewer.role === 'admin') return true;
-  const access = getMemberCommitteeAccess(state, viewer.id);
+  const access = getEffectiveMemberCommitteeAccess(state, viewer);
   return access.isAccountsMember || access.isShuraMember;
 }
 
@@ -697,7 +737,7 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
       return;
     }
 
-    const sanitized = sanitizeUser(user);
+    const sanitized = sanitizeUserWithSessionRoles(state, user);
     const token = signAuthToken(user);
     setAuthCookie(req, res, token);
 
@@ -791,7 +831,7 @@ apiRouter.post('/auth/activate-membership', authRateLimiter, async (req, res) =>
 
     const activatedUser = result.user;
     const activatedAt = result.activatedAt;
-    const sanitized = sanitizeUser(activatedUser);
+    const sanitized = sanitizeUserWithSessionRoles(nextState, activatedUser);
     const sessionToken = signAuthToken(activatedUser);
     setAuthCookie(req, res, sessionToken);
 
@@ -2149,8 +2189,23 @@ apiRouter.post('/auth/logout', async (req, res) => {
   res.json({ ok: true });
 });
 
-apiRouter.get('/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
+apiRouter.get('/auth/me', requireAuth, async (req: AuthenticatedRequest, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  try {
+    const state = await loadVaultState();
+    const dbUser = state.users.find((u) => u.id === req.authUser!.id && u.status === 'active');
+    if (dbUser) {
+      const enriched = sanitizeUserWithSessionRoles(state, dbUser, {
+        activeBaseRole: req.authUser!.role,
+        activeSessionRole: req.authUser!.activeSessionRole,
+        sessionRoleLocked: req.authUser!.sessionRoleLocked,
+      });
+      res.json({ user: enriched });
+      return;
+    }
+  } catch {
+    // Fallback to verified session user if vault lookup fails
+  }
   res.json({ user: req.authUser });
 });
 
@@ -2162,8 +2217,11 @@ apiRouter.post(
     try {
       const viewer = req.authUser!;
       const requestedRole = req.body?.role;
-      if (!isUserRole(requestedRole)) {
-        res.status(400).json({ error: 'Select a valid cooperative role (admin or member).' });
+      if (!isSessionRole(requestedRole)) {
+        res.status(400).json({
+          error:
+            'Select a valid cooperative role (admin, shura_member, accounts_committee, bank_holder, or member).',
+        });
         return;
       }
 
@@ -2174,30 +2232,38 @@ apiRouter.post(
         return;
       }
 
-      const grantedRoles = normalizeUserRoles(dbUser.role, dbUser.roles);
-      if (!grantedRoles.includes(requestedRole)) {
+      const rawAccess = getMemberCommitteeAccess(state, dbUser.id);
+      const availableSessionRoles = resolveAvailableSessionRoles(dbUser, rawAccess);
+      if (!availableSessionRoles.includes(requestedRole)) {
         res.status(403).json({
           error: `Your account does not hold the "${requestedRole}" role.`,
         });
         return;
       }
 
-      const sanitized = sanitizeUser(dbUser, requestedRole);
-      const token = signAuthToken(dbUser, requestedRole);
+      const nextBaseRole = sessionRoleToBaseRole(requestedRole);
+      const sanitized = sanitizeUserWithSessionRoles(state, dbUser, {
+        activeBaseRole: nextBaseRole,
+        activeSessionRole: requestedRole,
+        sessionRoleLocked: true,
+      });
+      const token = signAuthToken(dbUser, nextBaseRole, requestedRole);
       setAuthCookie(req, res, token);
 
-      if (viewer.role !== requestedRole) {
+      const previousSessionRole = viewer.activeSessionRole || viewer.role;
+      if (previousSessionRole !== requestedRole || viewer.role !== nextBaseRole) {
         await updateVaultState((draft) => {
           appendAuditLog(draft, {
             actor: sanitized,
             action: 'AUTH_ROLE_SWITCHED',
             resourceType: 'auth',
             resourceId: sanitized.id,
-            summary: `${sanitized.name} (${sanitized.memberCode}) switched session role from ${viewer.role} to ${requestedRole}`,
+            summary: `${sanitized.name} (${sanitized.memberCode}) switched session role from ${previousSessionRole} to ${requestedRole}`,
             payload: {
-              previousRole: viewer.role,
+              previousRole: previousSessionRole,
               activeRole: requestedRole,
-              grantedRoles,
+              baseRole: nextBaseRole,
+              availableSessionRoles,
             },
           });
           return draft;
@@ -2278,7 +2344,11 @@ apiRouter.post('/auth/2fa/enable', requireAuth, async (req: AuthenticatedRequest
         throw new Error('INVALID_CODE');
       }
       user.totpEnabled = true;
-      updatedUser = sanitizeUser(user, viewer.role);
+      updatedUser = sanitizeUserWithSessionRoles(draft, user, {
+        activeBaseRole: viewer.role,
+        activeSessionRole: viewer.activeSessionRole,
+        sessionRoleLocked: viewer.sessionRoleLocked,
+      });
       appendAuditLog(draft, {
         actor: updatedUser,
         action: 'TOTP_2FA_ENABLED',
@@ -2327,7 +2397,11 @@ apiRouter.post('/auth/2fa/disable', requireAuth, async (req: AuthenticatedReques
       }
       user.totpEnabled = false;
       user.encryptedTotpSecret = undefined;
-      updatedUser = sanitizeUser(user, viewer.role);
+      updatedUser = sanitizeUserWithSessionRoles(draft, user, {
+        activeBaseRole: viewer.role,
+        activeSessionRole: viewer.activeSessionRole,
+        sessionRoleLocked: viewer.sessionRoleLocked,
+      });
       appendAuditLog(draft, {
         actor: updatedUser,
         action: 'TOTP_2FA_DISABLED',
@@ -2387,7 +2461,11 @@ apiRouter.post(
         registeredDevice = result.device;
         issuedSecret = result.deviceSecret;
         isUpdate = result.isUpdate;
-        updatedUser = sanitizeUser(user, viewer.role);
+        updatedUser = sanitizeUserWithSessionRoles(draft, user, {
+          activeBaseRole: viewer.role,
+          activeSessionRole: viewer.activeSessionRole,
+          sessionRoleLocked: viewer.sessionRoleLocked,
+        });
 
         appendAuditLog(draft, {
           actor: updatedUser,
@@ -2452,7 +2530,11 @@ apiRouter.delete('/auth/devices/:deviceId', requireAuth, async (req: Authenticat
         throw new Error('DEVICE_NOT_FOUND');
       }
       removedName = removed.deviceName;
-      updatedUser = sanitizeUser(user, viewer.role);
+      updatedUser = sanitizeUserWithSessionRoles(draft, user, {
+        activeBaseRole: viewer.role,
+        activeSessionRole: viewer.activeSessionRole,
+        sessionRoleLocked: viewer.sessionRoleLocked,
+      });
       appendAuditLog(draft, {
         actor: updatedUser,
         action: 'MOBILE_DEVICE_REVOKED',
@@ -2535,7 +2617,7 @@ apiRouter.post('/auth/pin-login', authRateLimiter, async (req, res) => {
 
       const verifiedUser = user!;
       matchedDeviceName = verification.device.deviceName;
-      sanitized = sanitizeUser(verifiedUser);
+      sanitized = sanitizeUserWithSessionRoles(draft, verifiedUser);
       signedToken = signAuthToken(verifiedUser);
 
       appendAuditLog(draft, {
@@ -2656,7 +2738,11 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
       if (parsedThemePreference) {
         target.themePreference = parsedThemePreference;
       }
-      updatedUser = sanitizeUser(target, viewer.role);
+      updatedUser = sanitizeUserWithSessionRoles(draft, target, {
+        activeBaseRole: viewer.role,
+        activeSessionRole: viewer.activeSessionRole,
+        sessionRoleLocked: viewer.sessionRoleLocked,
+      });
       return draft;
     });
 
@@ -2693,7 +2779,11 @@ apiRouter.get('/profile', requireAuth, async (req: AuthenticatedRequest, res) =>
 
     res.json({
       user: {
-        ...sanitizeUser(storedUser, req.authUser!.role),
+        ...sanitizeUserWithSessionRoles(state, storedUser, {
+          activeBaseRole: req.authUser!.role,
+          activeSessionRole: req.authUser!.activeSessionRole,
+          sessionRoleLocked: req.authUser!.sessionRoleLocked,
+        }),
         registrationDetails,
       },
     });
@@ -2731,8 +2821,16 @@ apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedReques
       if (target.authProvider === 'google') {
         target.authProvider = 'both';
       }
-      rotatedSessionToken = signAuthToken(target, viewer.role);
-      updatedUser = sanitizeUser(target, viewer.role);
+      rotatedSessionToken = signAuthToken(
+        target,
+        viewer.role,
+        viewer.sessionRoleLocked ? viewer.activeSessionRole : undefined
+      );
+      updatedUser = sanitizeUserWithSessionRoles(draft, target, {
+        activeBaseRole: viewer.role,
+        activeSessionRole: viewer.activeSessionRole,
+        sessionRoleLocked: viewer.sessionRoleLocked,
+      });
 
       appendAuditLog(draft, {
         actor: updatedUser,
@@ -3292,7 +3390,11 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
           });
         });
 
-        const sanitized = sanitizeUser(target, viewer.role);
+        const sanitized = sanitizeUserWithSessionRoles(draft, target, {
+          activeBaseRole: viewer.role,
+          activeSessionRole: viewer.activeSessionRole,
+          sessionRoleLocked: viewer.sessionRoleLocked,
+        });
         currentProfileUser = { ...sanitized, registrationDetails: regDetails };
 
         appendAuditLog(draft, {
@@ -3440,7 +3542,11 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
 
       target.encryptedRegistrationDetails = encryptSensitiveObject(nextDetails);
 
-      const sanitized = sanitizeUser(target, viewer.role);
+      const sanitized = sanitizeUserWithSessionRoles(draft, target, {
+        activeBaseRole: viewer.role,
+        activeSessionRole: viewer.activeSessionRole,
+        sessionRoleLocked: viewer.sessionRoleLocked,
+      });
       updatedPublicUser = {
         ...sanitized,
         registrationDetails: nextDetails,
@@ -4642,7 +4748,7 @@ apiRouter.get('/contributions', requireAuth, async (req: AuthenticatedRequest, r
   try {
     const state = await loadVaultState();
     const viewer = req.authUser!;
-    const access = getMemberCommitteeAccess(state, viewer.id);
+    const access = getEffectiveMemberCommitteeAccess(state, viewer);
     const isReviewer =
       viewer.role === 'admin' ||
       access.isAccountsMember ||
@@ -6006,7 +6112,7 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
       if (viewer.role === 'admin') {
         throw new Error('ADMIN_CANNOT_SHURA_SIGN');
       }
-      const access = getMemberCommitteeAccess(draft, viewer.id);
+      const access = getEffectiveMemberCommitteeAccess(draft, viewer);
       if (!access.isShuraMember) {
         throw new Error('NOT_SHURA_MEMBER');
       }

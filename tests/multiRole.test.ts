@@ -3,11 +3,16 @@ import jwt from 'jsonwebtoken';
 import { sanitizeUser, signAuthToken } from '../src/server/auth.ts';
 import { evaluateLoanEligibility } from '../src/server/coopService.ts';
 import type { StoredUser, VaultState } from '../src/server/db.ts';
+import { getEffectiveMemberCommitteeAccess } from '../src/server/loanWorkflowService.ts';
 import {
+  ALL_SESSION_ROLES,
   isAdminOnlyUser,
   normalizeUserRoles,
+  resolveAvailableSessionRoles,
+  resolveEffectiveActiveSessionRole,
   resolveEffectiveSessionRole,
   sanitizeRoleArray,
+  sessionRoleToBaseRole,
   userHasRole,
 } from '../src/utils/roles.ts';
 
@@ -181,5 +186,175 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     // Same user after switching session role to member passes role gate
     const dualAsMember = evaluateLoanEligibility(state, dualUser.id, refDate, 'member');
     expect(dualAsMember.eligible).toBe(true);
+  });
+
+  it('resolves all 5 switchable session roles and scopes committee permissions strictly when locked', () => {
+    const multiSeatUser = makeUser({
+      id: 'user-all-5',
+      role: 'admin',
+      roles: ['admin', 'member'],
+      memberCode: 'AC099',
+    });
+
+    const availableAll5 = resolveAvailableSessionRoles(multiSeatUser, {
+      isShuraMember: true,
+      isAccountsMember: true,
+      isBankHolderMember: true,
+    });
+    expect(availableAll5).toEqual(ALL_SESSION_ROLES);
+    expect(availableAll5).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+      'bank_holder',
+      'member',
+    ]);
+
+    expect(sessionRoleToBaseRole('admin')).toBe('admin');
+    expect(sessionRoleToBaseRole('shura_member')).toBe('member');
+    expect(sessionRoleToBaseRole('accounts_committee')).toBe('member');
+    expect(sessionRoleToBaseRole('bank_holder')).toBe('member');
+    expect(sessionRoleToBaseRole('member')).toBe('member');
+
+    // Never escalates to unheld committee or admin roles
+    const memberOnlyAvailable = resolveAvailableSessionRoles(
+      makeUser({ id: 'mem-only', role: 'member', roles: ['member'] }),
+      { isShuraMember: false, isAccountsMember: true, isBankHolderMember: false }
+    );
+    expect(memberOnlyAvailable).toEqual(['accounts_committee', 'member']);
+    expect(resolveEffectiveActiveSessionRole(memberOnlyAvailable, 'admin', 'member')).toBe(
+      'accounts_committee'
+    );
+    expect(resolveEffectiveActiveSessionRole(memberOnlyAvailable, 'shura_member', 'member')).toBe(
+      'accounts_committee'
+    );
+    expect(resolveEffectiveActiveSessionRole(memberOnlyAvailable, 'member', 'member')).toBe(
+      'member'
+    );
+
+    // JWT embeds explicit sessionRole when passed
+    const shuraToken = signAuthToken(multiSeatUser, 'member', 'shura_member');
+    const decodedShura = jwt.decode(shuraToken) as {
+      role?: string;
+      activeRole?: string;
+      sessionRole?: string;
+    } | null;
+    expect(decodedShura?.role).toBe('member');
+    expect(decodedShura?.activeRole).toBe('member');
+    expect(decodedShura?.sessionRole).toBe('shura_member');
+
+    // Legacy 2-arg token omits sessionRole claim so unlocked committee seats remain accessible
+    const legacyMemberToken = signAuthToken(multiSeatUser, 'member');
+    const decodedLegacy = jwt.decode(legacyMemberToken) as { sessionRole?: string } | null;
+    expect(decodedLegacy?.sessionRole).toBeUndefined();
+
+    // Committee permissions on VaultState strictly follow locked sessionRole
+    const state = makeMinimalVault([multiSeatUser]);
+    state.committeeTerms = [
+      {
+        id: 'term-1',
+        termNumber: 1,
+        title: '2026 Committee',
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
+        status: 'active',
+        smsReceiverMemberId: multiSeatUser.id,
+        shuraMembers: [
+          {
+            memberId: multiSeatUser.id,
+            memberCode: multiSeatUser.memberCode,
+            memberName: multiSeatUser.name,
+            role: 'admin',
+            assignedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+        accountsMembers: [
+          {
+            memberId: multiSeatUser.id,
+            memberCode: multiSeatUser.memberCode,
+            memberName: multiSeatUser.name,
+            role: 'admin',
+            assignedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+        bankHolderMembers: [
+          {
+            memberId: multiSeatUser.id,
+            memberCode: multiSeatUser.memberCode,
+            memberName: multiSeatUser.name,
+            role: 'admin',
+            isSmsReceiver: true,
+            assignedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        createdBy: multiSeatUser.id,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+
+    const unlocked = getEffectiveMemberCommitteeAccess(state, {
+      id: multiSeatUser.id,
+      role: 'member',
+    });
+    expect(unlocked.isShuraMember).toBe(true);
+    expect(unlocked.isAccountsMember).toBe(true);
+    expect(unlocked.isBankHolderMember).toBe(true);
+    expect(unlocked.isSmsReceiver).toBe(true);
+
+    const asShura = getEffectiveMemberCommitteeAccess(state, {
+      id: multiSeatUser.id,
+      role: 'member',
+      activeSessionRole: 'shura_member',
+      sessionRoleLocked: true,
+    });
+    expect(asShura.isShuraMember).toBe(true);
+    expect(asShura.isAccountsMember).toBe(false);
+    expect(asShura.isBankHolderMember).toBe(false);
+    expect(asShura.isSmsReceiver).toBe(false);
+
+    const asAccounts = getEffectiveMemberCommitteeAccess(state, {
+      id: multiSeatUser.id,
+      role: 'member',
+      activeSessionRole: 'accounts_committee',
+      sessionRoleLocked: true,
+    });
+    expect(asAccounts.isShuraMember).toBe(false);
+    expect(asAccounts.isAccountsMember).toBe(true);
+    expect(asAccounts.isBankHolderMember).toBe(false);
+    expect(asAccounts.isSmsReceiver).toBe(false);
+
+    const asBankHolder = getEffectiveMemberCommitteeAccess(state, {
+      id: multiSeatUser.id,
+      role: 'member',
+      activeSessionRole: 'bank_holder',
+      sessionRoleLocked: true,
+    });
+    expect(asBankHolder.isShuraMember).toBe(false);
+    expect(asBankHolder.isAccountsMember).toBe(false);
+    expect(asBankHolder.isBankHolderMember).toBe(true);
+    expect(asBankHolder.isSmsReceiver).toBe(true);
+
+    const asGeneralMember = getEffectiveMemberCommitteeAccess(state, {
+      id: multiSeatUser.id,
+      role: 'member',
+      activeSessionRole: 'member',
+      sessionRoleLocked: true,
+    });
+    expect(asGeneralMember.isShuraMember).toBe(false);
+    expect(asGeneralMember.isAccountsMember).toBe(false);
+    expect(asGeneralMember.isBankHolderMember).toBe(false);
+    expect(asGeneralMember.isSmsReceiver).toBe(false);
+
+    const asAdmin = getEffectiveMemberCommitteeAccess(state, {
+      id: multiSeatUser.id,
+      role: 'admin',
+      activeSessionRole: 'admin',
+      sessionRoleLocked: true,
+    });
+    expect(asAdmin.isShuraMember).toBe(false);
+    expect(asAdmin.isAccountsMember).toBe(false);
+    expect(asAdmin.isBankHolderMember).toBe(false);
+    expect(asAdmin.isSmsReceiver).toBe(false);
   });
 });

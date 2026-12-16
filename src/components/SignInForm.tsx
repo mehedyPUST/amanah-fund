@@ -25,7 +25,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import { translateRoleLabel } from '../i18n/messages.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
-import type { PublicUser, UserRole } from '../types/coop.ts';
+import type { PublicUser, SessionRole } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import {
@@ -36,7 +36,10 @@ import {
 } from '../utils/mobileDeviceAuth.ts';
 import { isMobileViewport, setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
-import { normalizeUserRoles } from '../utils/roles.ts';
+import {
+  resolveAvailableSessionRoles,
+  resolveEffectiveActiveSessionRole,
+} from '../utils/roles.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
@@ -131,10 +134,10 @@ export function SignInForm() {
     details?: Array<{ label: string; value: string }>;
     confirmLabel?: string;
     redirectHomeOnClose?: boolean;
-    availableRoles?: UserRole[];
-    initialRole?: UserRole;
+    availableRoles?: SessionRole[];
+    initialRole?: SessionRole;
   } | null>(null);
-  const [selectedLoginRole, setSelectedLoginRole] = useState<UserRole>('member');
+  const [selectedLoginRole, setSelectedLoginRole] = useState<SessionRole>('member');
   const [roleSwitchBusy, setRoleSwitchBusy] = useState(false);
 
   function openLoginSuccessModal(
@@ -147,33 +150,33 @@ export function SignInForm() {
     }
   ) {
     const mobile = isMobileViewport();
-    const roles = normalizeUserRoles(loggedInUser.role, loggedInUser.roles);
-    setSelectedLoginRole(loggedInUser.role);
+    const roles = resolveAvailableSessionRoles(loggedInUser);
+    const initialSessionRole = resolveEffectiveActiveSessionRole(
+      roles,
+      loggedInUser.activeSessionRole,
+      loggedInUser.role
+    );
+    setSelectedLoginRole(initialSessionRole);
     setNoticeModal({
       tone: 'emerald',
       title: custom?.title || tAuth('signedInSuccess'),
       description: custom?.description || tAuth('signedInDesc', { name: loggedInUser.name }),
       details: custom?.details || [
         { label: tAuth('memberCodeLabel'), value: loggedInUser.memberCode },
-        { label: tAuth('roleLabel'), value: translateRoleLabel(loggedInUser.role, locale) },
+        { label: tAuth('roleLabel'), value: translateRoleLabel(initialSessionRole, locale) },
       ],
       confirmLabel:
         custom?.confirmLabel || (mobile ? tAuth('openDashboard') : tAuth('signInPage.homeLabel')),
       redirectHomeOnClose: true,
       availableRoles: roles,
-      initialRole: loggedInUser.role,
+      initialRole: initialSessionRole,
     });
   }
 
   async function finalizeLoginNotice() {
     const modal = noticeModal;
     if (!modal) return;
-    if (
-      modal.availableRoles &&
-      modal.availableRoles.length > 1 &&
-      modal.initialRole &&
-      selectedLoginRole !== modal.initialRole
-    ) {
+    if (modal.availableRoles && modal.availableRoles.length > 1) {
       setRoleSwitchBusy(true);
       try {
         await switchSessionRole(selectedLoginRole);
@@ -536,7 +539,7 @@ export function SignInForm() {
             <MobilePinLoginPanel
               compact
               onSuccess={(loggedInUser) => {
-                const roles = normalizeUserRoles(loggedInUser.role, loggedInUser.roles);
+                const roles = resolveAvailableSessionRoles(loggedInUser);
                 setMobileAutoLogoutNotice(null);
                 setAutoLogoutNotice(null);
                 setMobileBrowseMode(false);
@@ -936,7 +939,7 @@ export function SignInForm() {
             <div className="animate__animated animate__fadeInUp animate__faster">
               <MobilePinLoginPanel
                 onSuccess={(loggedInUser) => {
-                  const roles = normalizeUserRoles(loggedInUser.role, loggedInUser.roles);
+                  const roles = resolveAvailableSessionRoles(loggedInUser);
                   setMobileBrowseMode(false);
                   if (roles.length > 1) {
                     openLoginSuccessModal(loggedInUser);

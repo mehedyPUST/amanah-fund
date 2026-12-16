@@ -24,6 +24,7 @@ import type {
   MobileMemberOverviewIconsConfig,
   MobileMemberTileId,
   PublicUser,
+  SessionRole,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { formatBillingMonth, formatMoney, formatShortDate } from '../utils/format.ts';
@@ -37,10 +38,15 @@ import {
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
+import {
+  resolveAvailableSessionRoles,
+  resolveEffectiveActiveSessionRole,
+} from '../utils/roles.ts';
 import { useCoopSession } from './AppProviders.tsx';
 import type { ManagerDeskTab } from './ManagerDeskView.tsx';
 import { MobileDashboardBanner } from './MobileDashboardBanner.tsx';
 import { P2pRecipientAckDashboardCard } from './P2pRecipientAckWindow.tsx';
+import { DashboardRoleSwitcher } from './SessionRolePicker.tsx';
 import {
   MOBILE_MEMBER_TILE_ICONS,
   MobileOverviewIconEditor,
@@ -86,6 +92,10 @@ interface MobileMfsHomeProps {
   contributions: Contribution[];
   loans: LoanRequest[];
   user: PublicUser;
+  activeSessionRole?: SessionRole;
+  availableSessionRoles?: SessionRole[];
+  switchingRole?: boolean;
+  onSwitchRole?: (nextRole: SessionRole) => void | Promise<void>;
   loading: boolean;
   activityLoading?: boolean;
   pendingBadgeCount: (sectionId: DashboardSectionId) => number;
@@ -329,6 +339,10 @@ export function MobileMfsHome({
   contributions,
   loans,
   user,
+  activeSessionRole,
+  availableSessionRoles,
+  switchingRole = false,
+  onSwitchRole,
   loading,
   activityLoading = false,
   pendingBadgeCount,
@@ -340,7 +354,7 @@ export function MobileMfsHome({
   onOpenP2pAckWindow,
 }: MobileMfsHomeProps) {
   const router = useRouter();
-  const { setUser } = useCoopSession();
+  const { setUser, switchSessionRole } = useCoopSession();
   const toast = useToast();
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('Navigation');
@@ -348,6 +362,30 @@ export function MobileMfsHome({
   const tIconEditor = useTranslations('MobileIconEditor');
   const [activeSheet, setActiveSheet] = useState<MobileSheetId>(null);
   const [moreExpanded, setMoreExpanded] = useState(false);
+  const resolvedAvailableRoles =
+    availableSessionRoles ??
+    resolveAvailableSessionRoles(
+      {
+        ...user,
+        availableSessionRoles:
+          overview?.personal.availableSessionRoles ?? user.availableSessionRoles,
+      },
+      overview?.personal
+    );
+  const resolvedActiveRole =
+    activeSessionRole ??
+    resolveEffectiveActiveSessionRole(
+      resolvedAvailableRoles,
+      user.activeSessionRole ?? overview?.personal.activeSessionRole,
+      user.role
+    );
+  const handleRoleSwitch = async (nextRole: SessionRole): Promise<void> => {
+    if (onSwitchRole) {
+      await onSwitchRole(nextRole);
+      return;
+    }
+    await switchSessionRole(nextRole);
+  };
   const isAdmin = user.role === 'admin';
   const isCommitteeMember = Boolean(
     overview?.personal.isAccountsMember ||
@@ -832,6 +870,21 @@ export function MobileMfsHome({
         onOpenSheet={(sheet) => openSheetWithHaptic(sheet)}
         onNavigate={onNavigate}
       />
+
+      {resolvedAvailableRoles.length > 1 && (
+        <div className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-2xl border border-emerald-200/80 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B]/92 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)]">
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
+            {tCommon('activeRole')}
+          </span>
+          <DashboardRoleSwitcher
+            activeRole={resolvedActiveRole}
+            roles={resolvedAvailableRoles}
+            switching={switchingRole}
+            onSwitchRole={handleRoleSwitch}
+            compact
+          />
+        </div>
+      )}
 
       {/* Personal Member Standing Quick Wallet Bar */}
       {!isAdmin && (

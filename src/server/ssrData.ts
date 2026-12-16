@@ -40,7 +40,11 @@ import {
   type StorageReason,
   type VaultState,
 } from './db.ts';
-import { getMemberCommitteeAccess } from './loanWorkflowService.ts';
+import {
+  resolveAvailableSessionRoles,
+  resolveEffectiveActiveSessionRole,
+} from '../utils/roles.ts';
+import { getEffectiveMemberCommitteeAccess, getMemberCommitteeAccess } from './loanWorkflowService.ts';
 
 export async function getServerSessionUser(): Promise<PublicUser | null> {
   try {
@@ -124,7 +128,7 @@ export function buildDashboardBundleFromState(
   meetings: { meetings: CoopMeeting[] };
   profileChangeRequests: { requests: ProfileChangeRequest[] };
 } {
-  const committeeAccess = getMemberCommitteeAccess(state, viewer.id);
+  const committeeAccess = getEffectiveMemberCommitteeAccess(state, viewer);
   const isStaff =
     viewer.role === 'admin' || committeeAccess.isAccountsMember || committeeAccess.isShuraMember;
 
@@ -330,7 +334,19 @@ export async function prefetchDashboardPageState(): Promise<DehydratedState> {
     }
 
     const state = await loadVaultState();
-    const bundle = buildDashboardBundleFromState(state, user);
+    const rawAccess = getMemberCommitteeAccess(state, user.id);
+    const availableSessionRoles = resolveAvailableSessionRoles(user, rawAccess);
+    const activeSessionRole = resolveEffectiveActiveSessionRole(
+      availableSessionRoles,
+      user.activeSessionRole,
+      user.role
+    );
+    const enrichedUser: PublicUser = {
+      ...user,
+      activeSessionRole,
+      availableSessionRoles,
+    };
+    const bundle = buildDashboardBundleFromState(state, enrichedUser);
     const now = new Date();
     const currentMonthKey = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Dhaka',
@@ -342,7 +358,7 @@ export async function prefetchDashboardPageState(): Promise<DehydratedState> {
     await Promise.all([
       queryClient.prefetchQuery({
         queryKey: queryKeys.auth.me(),
-        queryFn: async () => ({ user }),
+        queryFn: async () => ({ user: enrichedUser }),
       }),
       queryClient.prefetchQuery({
         queryKey: queryKeys.dashboard.overview(),

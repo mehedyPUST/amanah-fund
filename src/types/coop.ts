@@ -1,4 +1,10 @@
 export type UserRole = 'admin' | 'member';
+export type SessionRole =
+  | 'admin'
+  | 'shura_member'
+  | 'accounts_committee'
+  | 'bank_holder'
+  | 'member';
 export type UserStatus = 'pending_approval' | 'pending_activation' | 'active' | 'suspended';
 
 export type DashboardSectionId =
@@ -190,6 +196,9 @@ export interface PublicUser {
   email: string;
   role: UserRole;
   roles?: UserRole[];
+  activeSessionRole?: SessionRole;
+  availableSessionRoles?: SessionRole[];
+  sessionRoleLocked?: boolean;
   memberCode: string;
   status: UserStatus;
   joinedAt: string;
@@ -1419,6 +1428,8 @@ export interface DashboardOverview {
     hasDesignatedSmsReceiver?: boolean;
     smsReceiverMemberName?: string;
     smsReceiverMemberCode?: string;
+    activeSessionRole?: SessionRole;
+    availableSessionRoles?: SessionRole[];
     pendingMyShuraSignatureCount?: number;
     pendingAccountsDisbursementCount?: number;
   };

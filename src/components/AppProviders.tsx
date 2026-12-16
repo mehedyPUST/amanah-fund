@@ -26,7 +26,7 @@ import {
   type AppLocale,
 } from '../i18n/config.ts';
 import { getMessagesForLocale } from '../i18n/messages.ts';
-import type { PublicUser, ThemePreference, UserRole } from '../types/coop.ts';
+import type { PublicUser, SessionRole, ThemePreference } from '../types/coop.ts';
 import {
   api,
   AUTH_BROADCAST_CHANNEL,
@@ -87,7 +87,7 @@ interface CoopSessionContextValue {
   hasVisitedBefore: boolean;
   setUser: (user: PublicUser | null) => void;
   refreshUser: () => Promise<PublicUser | null>;
-  switchSessionRole: (nextRole: UserRole) => Promise<PublicUser>;
+  switchSessionRole: (nextRole: SessionRole) => Promise<PublicUser>;
   logout: () => Promise<void>;
   darkMode: boolean;
   toggleDarkMode: () => void;
@@ -540,7 +540,7 @@ export function AppProviders({
   }, [initialUser, queryClient, refreshUser]);
 
   const switchSessionRole = useCallback(
-    async (nextRole: UserRole): Promise<PublicUser> => {
+    async (nextRole: SessionRole): Promise<PublicUser> => {
       const res = await api.switchRole(nextRole);
       setUser(res.user);
       broadcastAuthEvent('login');

@@ -65,6 +65,7 @@ import type {
   PushTestResponse,
   ReceiptAiExtraction,
   RegisteredDeviceSummary,
+  SessionRole,
   SettlementChannel,
   SignedLoanApplicationDocument,
   StructuredBdAddress,
@@ -380,7 +381,7 @@ export interface RegisterMemberPayload {
 
 export const api = {
   getMe: () => apiRequest<{ user: PublicUser }>('/api/auth/me'),
-  switchRole: async (role: UserRole) => {
+  switchRole: async (role: SessionRole) => {
     const res = await apiRequest<{ user: PublicUser; sessionToken?: string }>(
       '/api/auth/switch-role',
       {

@@ -5,33 +5,61 @@ import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import {
   ArrowLeftRight,
+  Building2,
+  Calculator,
   Check,
   CheckCircle2,
   ChevronDown,
   Loader2,
+  Scale,
   ShieldCheck,
   User,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { translateRoleLabel } from '../i18n/messages.ts';
-import type { UserRole } from '../types/coop.ts';
-import { normalizeUserRoles } from '../utils/roles.ts';
+import type { SessionRole } from '../types/coop.ts';
+import { resolveAvailableSessionRoles, sanitizeSessionRoleArray } from '../utils/roles.ts';
 import { isTopModal, registerTopModal } from '../utils/modalLock.ts';
 import { useCoopSession } from './AppProviders.tsx';
 
-function RoleIcon({ role, className = 'w-4 h-4' }: { role: UserRole; className?: string }) {
-  if (role === 'admin') {
-    return <ShieldCheck className={className} aria-hidden="true" />;
+function RoleIcon({ role, className = 'w-4 h-4' }: { role: SessionRole; className?: string }) {
+  switch (role) {
+    case 'admin':
+      return <ShieldCheck className={className} aria-hidden="true" />;
+    case 'shura_member':
+      return <Scale className={className} aria-hidden="true" />;
+    case 'accounts_committee':
+      return <Calculator className={className} aria-hidden="true" />;
+    case 'bank_holder':
+      return <Building2 className={className} aria-hidden="true" />;
+    case 'member':
+    default:
+      return <User className={className} aria-hidden="true" />;
   }
-  return <User className={className} aria-hidden="true" />;
 }
 
-const ROLE_ICON_TONE: Record<UserRole, string> = {
+const ROLE_ICON_TONE: Record<SessionRole, string> = {
   admin:
     'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-700/50',
+  shura_member:
+    'bg-amber-500/12 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300 border-amber-200/80 dark:border-amber-700/50',
+  accounts_committee:
+    'bg-teal-500/12 text-teal-700 dark:bg-teal-400/15 dark:text-teal-300 border-teal-200/80 dark:border-teal-700/50',
+  bank_holder:
+    'bg-indigo-500/12 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-700/50',
   member:
     'bg-sky-500/12 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300 border-sky-200/80 dark:border-sky-700/50',
 };
+
+function normalizeRoleList(selectedRole: SessionRole, roles?: SessionRole[]): SessionRole[] {
+  const sanitized = sanitizeSessionRoleArray(roles);
+  if (sanitized.length > 0) {
+    return sanitized.includes(selectedRole)
+      ? sanitized
+      : sanitizeSessionRoleArray([...sanitized, selectedRole]);
+  }
+  return resolveAvailableSessionRoles({ role: selectedRole === 'admin' ? 'admin' : 'member', availableSessionRoles: [selectedRole] });
+}
 
 export function SessionRolePicker({
   roles,
@@ -39,14 +67,14 @@ export function SessionRolePicker({
   onSelect,
   disabled = false,
 }: {
-  roles: UserRole[];
-  selectedRole: UserRole;
-  onSelect: (role: UserRole) => void;
+  roles: SessionRole[];
+  selectedRole: SessionRole;
+  onSelect: (role: SessionRole) => void;
   disabled?: boolean;
 }) {
   const { locale } = useCoopSession();
   const tAuth = useTranslations('Auth');
-  const normalized = normalizeUserRoles(selectedRole, roles);
+  const normalized = normalizeRoleList(selectedRole, roles);
 
   return (
     <div className="space-y-2.5 text-left">
@@ -132,9 +160,9 @@ export function DashboardRoleSwitcher({
   collapsed = false,
   className = '',
 }: {
-  activeRole: UserRole;
-  roles?: UserRole[];
-  onSwitchRole: (nextRole: UserRole) => void | Promise<void>;
+  activeRole: SessionRole;
+  roles?: SessionRole[];
+  onSwitchRole: (nextRole: SessionRole) => void | Promise<void>;
   switching?: boolean;
   compact?: boolean;
   fullWidth?: boolean;
@@ -153,7 +181,7 @@ export function DashboardRoleSwitcher({
   if (!modalTokenRef.current) {
     modalTokenRef.current = Symbol('DashboardRoleSwitcherMenu');
   }
-  const grantedRoles = normalizeUserRoles(activeRole, roles);
+  const grantedRoles = normalizeRoleList(activeRole, roles);
 
   useEffect(() => {
     setMounted(true);

@@ -118,6 +118,7 @@ interface ManagerDeskViewProps {
   treasury?: DashboardOverview['treasury'] | null;
   isAccountsMember?: boolean;
   isShuraMember?: boolean;
+  isBankHolderMember?: boolean;
   isSmsReceiver?: boolean;
   hasDesignatedSmsReceiver?: boolean;
   smsReceiverMemberName?: string;
@@ -143,6 +144,7 @@ export function ManagerDeskView({
   treasury = null,
   isAccountsMember = false,
   isShuraMember = false,
+  isBankHolderMember = false,
   isSmsReceiver = false,
   hasDesignatedSmsReceiver = false,
   smsReceiverMemberName,
@@ -1597,6 +1599,40 @@ export function ManagerDeskView({
     },
   ];
 
+  const visibleTabs = useMemo(() => {
+    const isAdminUser = user.role === 'admin';
+    if (isAdminUser || isAccountsMember) {
+      return tabs;
+    }
+    if (isShuraMember) {
+      const shuraSet = new Set<ManagerDeskTab>([
+        'qard-hasan',
+        'ballots',
+        'meetings-profiles',
+        'community-drafts',
+      ]);
+      return tabs.filter((tabItem) => shuraSet.has(tabItem.id));
+    }
+    if (isBankHolderMember || isSmsReceiver) {
+      const bankSet = new Set<ManagerDeskTab>(['contributions', 'installments']);
+      return tabs.filter((tabItem) => bankSet.has(tabItem.id));
+    }
+    return tabs;
+  }, [tabs, user.role, isAccountsMember, isShuraMember, isBankHolderMember, isSmsReceiver]);
+
+  useEffect(() => {
+    if (visibleTabs.length > 0 && !visibleTabs.some((tabItem) => tabItem.id === activeTab)) {
+      setActiveTab(visibleTabs[0].id);
+    }
+  }, [visibleTabs, activeTab]);
+
+  const tabGridColsClass =
+    visibleTabs.length <= 2
+      ? 'grid-cols-2'
+      : visibleTabs.length <= 4
+        ? 'grid-cols-2 sm:grid-cols-4'
+        : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7';
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -1624,8 +1660,8 @@ export function ManagerDeskView({
         </div>
 
         {/* Clickable Queue Counters */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 sm:gap-2.5">
-          {tabs.map((tab) => {
+        <div className={`grid ${tabGridColsClass} gap-2 sm:gap-2.5`}>
+          {visibleTabs.map((tab) => {
             const active = activeTab === tab.id;
             const Icon = tab.Icon;
             return (

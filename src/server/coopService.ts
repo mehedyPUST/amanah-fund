@@ -46,7 +46,13 @@ import {
 } from '../utils/inputLanguage.ts';
 import { computeSha256Hash, decryptSensitiveObject, encryptSensitiveObject } from './crypto.ts';
 import { isNotificationForUser } from '../utils/notificationAlerts.ts';
-import { isAdminOnlyUser, normalizeUserRoles, userHasRole } from '../utils/roles.ts';
+import {
+  isAdminOnlyUser,
+  normalizeUserRoles,
+  resolveAvailableSessionRoles,
+  resolveEffectiveActiveSessionRole,
+  userHasRole,
+} from '../utils/roles.ts';
 import { resolveMonthlyContributionTarget, shiftYearMonth } from '../utils/contributionSchedule.ts';
 import { getDhakaCurrentYearMonth, getDhakaTodayYmd, round2 } from '../utils/format.ts';
 import {
@@ -63,6 +69,7 @@ import {
   canUserViewLoanDossier,
   computeSeparatedFundPools,
   evaluateMonthlyCollectionPriorityPlan,
+  getEffectiveMemberCommitteeAccess,
   getMemberCommitteeAccess,
 } from './loanWorkflowService.ts';
 
@@ -895,7 +902,14 @@ export function buildDashboardOverview(
       return b.approvedMonthsCount - a.approvedMonthsCount;
     });
 
-  const committeeAccess = getMemberCommitteeAccess(state, currentUser.id);
+  const rawCommitteeAccess = getMemberCommitteeAccess(state, currentUser.id);
+  const availableSessionRoles = resolveAvailableSessionRoles(currentUser, rawCommitteeAccess);
+  const activeSessionRole = resolveEffectiveActiveSessionRole(
+    availableSessionRoles,
+    currentUser.activeSessionRole,
+    currentUser.role
+  );
+  const committeeAccess = getEffectiveMemberCommitteeAccess(state, currentUser);
   const pendingMyShuraSignatureCount = committeeAccess.isShuraMember
     ? projectLoans.filter(
         (l) =>
@@ -1010,6 +1024,8 @@ export function buildDashboardOverview(
             smsReceiverMemberCode: committeeAccess.smsReceiverSeat.memberCode,
           }
         : {}),
+      activeSessionRole,
+      availableSessionRoles,
       pendingMyShuraSignatureCount,
       pendingAccountsDisbursementCount,
     },
@@ -1024,7 +1040,7 @@ export function hydrateContributionForViewer(
   viewer: PublicUser,
   state?: VaultState
 ): Contribution {
-  const access = state ? getMemberCommitteeAccess(state, viewer.id) : null;
+  const access = state ? getEffectiveMemberCommitteeAccess(state, viewer) : null;
   const isP2pRecipient =
     contribution.settlementChannel === 'p2p' && contribution.p2pRecipientUserId === viewer.id;
   const canDecrypt =
@@ -1053,7 +1069,7 @@ export function hydrateLoanForViewer(
   viewer: PublicUser,
   state?: VaultState
 ): LoanRequest {
-  const access = state ? getMemberCommitteeAccess(state, viewer.id) : null;
+  const access = state ? getEffectiveMemberCommitteeAccess(state, viewer) : null;
   const canDecryptSensitive = state
     ? canUserViewLoanDossier(state, viewer, loan)
     : viewer.role === 'admin' || viewer.id === loan.borrowerId;

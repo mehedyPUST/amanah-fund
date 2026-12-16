@@ -94,6 +94,7 @@ import type {
   LoanRequest,
   P2pPaymentAssignment,
   ProfileChangeRequest,
+  SessionRole,
   UserRole,
 } from '../types/coop.ts';
 import { formatDateTime, formatMoney } from '../utils/format.ts';
@@ -105,7 +106,11 @@ import { getDashboardSectionLabel } from '../utils/navigation.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
 import { subscribeRealtimeEvents, type RealtimeStreamStatus } from '../utils/realtimeClient.ts';
-import { normalizeUserRoles } from '../utils/roles.ts';
+import {
+  resolveAvailableSessionRoles,
+  resolveEffectiveActiveSessionRole,
+  sessionRoleToBaseRole,
+} from '../utils/roles.ts';
 import { P2pRecipientAckModal } from './P2pRecipientAckWindow.tsx';
 
 const EMPTY_CONTRIBUTIONS: Contribution[] = [];
@@ -732,11 +737,20 @@ export function DashboardShell() {
   });
 
   const overview = overviewQuery.data ?? null;
+  const lockedSessionRole = user?.sessionRoleLocked ? user.activeSessionRole : undefined;
   const isAdmin = user?.role === 'admin';
-  const isAccountsMember = Boolean(overview?.personal.isAccountsMember);
-  const isShuraMember = Boolean(overview?.personal.isShuraMember);
-  const isBankHolderMember = Boolean(overview?.personal.isBankHolderMember);
-  const isSmsReceiver = Boolean(overview?.personal.isSmsReceiver);
+  const isAccountsMember = lockedSessionRole
+    ? lockedSessionRole === 'accounts_committee'
+    : Boolean(overview?.personal.isAccountsMember);
+  const isShuraMember = lockedSessionRole
+    ? lockedSessionRole === 'shura_member'
+    : Boolean(overview?.personal.isShuraMember);
+  const isBankHolderMember = lockedSessionRole
+    ? lockedSessionRole === 'bank_holder'
+    : Boolean(overview?.personal.isBankHolderMember);
+  const isSmsReceiver = lockedSessionRole
+    ? lockedSessionRole === 'bank_holder' && Boolean(overview?.personal.isSmsReceiver)
+    : Boolean(overview?.personal.isSmsReceiver);
   const isCommitteeMember = Boolean(
     user && !isAdmin && (isAccountsMember || isShuraMember || isBankHolderMember || isSmsReceiver)
   );
@@ -1084,11 +1098,13 @@ export function DashboardShell() {
         'notification:created': handleNotificationAlert,
         'email-queue:updated': handleSyncAll,
         'members:updated': handleMembersSync,
-        'committee:updated': () =>
+        'committee:updated': () => {
           invalidateDashboardKeys([
             queryKeys.members.committees(),
             queryKeys.dashboard.overview(),
-          ]),
+          ]);
+          void refreshUser();
+        },
         'sheet:synced': handleSyncAll,
       },
       setRealtimeStatus
@@ -1453,22 +1469,46 @@ export function DashboardShell() {
   }, [isAdmin, visibleNav, resolveNavDirection]);
 
   const grantedRoles = useMemo(
-    () => normalizeUserRoles(user?.role, user?.roles),
-    [user?.role, user?.roles]
+    () =>
+      resolveAvailableSessionRoles(
+        user
+          ? {
+              ...user,
+              availableSessionRoles:
+                overview?.personal.availableSessionRoles ?? user.availableSessionRoles,
+            }
+          : null,
+        overview?.personal
+      ),
+    [user, overview?.personal]
+  );
+
+  const activeSessionRole = useMemo(
+    () =>
+      resolveEffectiveActiveSessionRole(
+        grantedRoles,
+        user?.activeSessionRole ?? overview?.personal.activeSessionRole,
+        user?.role
+      ),
+    [grantedRoles, user?.activeSessionRole, overview?.personal.activeSessionRole, user?.role]
   );
 
   const handleSwitchSessionRole = useCallback(
-    async (nextRole: UserRole) => {
-      if (!user || nextRole === user.role || switchingRole) return;
+    async (nextRole: SessionRole) => {
+      if (!user || nextRole === activeSessionRole || switchingRole) return;
       setSwitchingRole(true);
       try {
         await switchSessionRole(nextRole);
-        const nextNav =
-          nextRole === 'admin'
-            ? [...ADMIN_PRIMARY_ITEMS, ...ADMIN_NAV_ITEMS]
-            : isCommitteeMember
-              ? [...MEMBER_NAV_ITEMS, ...COMMITTEE_NAV_ITEMS]
-              : MEMBER_NAV_ITEMS;
+        const nextIsAdmin = sessionRoleToBaseRole(nextRole) === 'admin';
+        const nextIsCommittee =
+          nextRole === 'shura_member' ||
+          nextRole === 'accounts_committee' ||
+          nextRole === 'bank_holder';
+        const nextNav = nextIsAdmin
+          ? [...ADMIN_PRIMARY_ITEMS, ...ADMIN_NAV_ITEMS]
+          : nextIsCommittee
+            ? [...MEMBER_NAV_ITEMS, ...COMMITTEE_NAV_ITEMS]
+            : MEMBER_NAV_ITEMS;
         if (
           activeSectionRef.current !== 'member-profile' &&
           !nextNav.some((item) => item.id === activeSectionRef.current)
@@ -1497,7 +1537,7 @@ export function DashboardShell() {
         setSwitchingRole(false);
       }
     },
-    [user, switchingRole, switchSessionRole, isCommitteeMember, toast, tCommon, locale]
+    [user, activeSessionRole, switchingRole, switchSessionRole, toast, tCommon, locale]
   );
 
   async function handleSignOut() {
@@ -2314,6 +2354,17 @@ export function DashboardShell() {
             <span>{tNav('home')}</span>
           </Link>
 
+          {grantedRoles.length > 1 && (
+            <DashboardRoleSwitcher
+              activeRole={activeSessionRole}
+              roles={grantedRoles}
+              switching={switchingRole}
+              onSwitchRole={handleSwitchSessionRole}
+              compact
+              className="hidden lg:block"
+            />
+          )}
+
           <LanguageSwitcher
             variant="segmented"
             layoutId="dash-header-lang-pill"
@@ -2449,14 +2500,14 @@ export function DashboardShell() {
                   )}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 truncate whitespace-nowrap">
-                  {translateRoleLabel(user.role, locale)} · <span className="font-mono">{user.memberCode}</span>
+                  {translateRoleLabel(activeSessionRole, locale)} · <span className="font-mono">{user.memberCode}</span>
                 </div>
               </div>
             </button>
 
             {grantedRoles.length > 1 && (
               <DashboardRoleSwitcher
-                activeRole={user.role}
+                activeRole={activeSessionRole}
                 roles={grantedRoles}
                 switching={switchingRole}
                 onSwitchRole={handleSwitchSessionRole}
@@ -2645,7 +2696,7 @@ export function DashboardShell() {
                     {user.name}
                   </div>
                   <div className="mt-0.5 flex items-center gap-1 min-w-0 text-xs text-slate-600 dark:text-slate-400">
-                    <span className="truncate">{translateRoleLabel(user.role, locale)}</span>
+                    <span className="truncate">{translateRoleLabel(activeSessionRole, locale)}</span>
                     {user.status === 'active' ? (
                       <BadgeCheck
                         className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
@@ -2670,7 +2721,7 @@ export function DashboardShell() {
               {grantedRoles.length > 1 && (
                 <div className="px-0.5 pt-0.5 pb-1 shrink-0">
                   <DashboardRoleSwitcher
-                    activeRole={user.role}
+                    activeRole={activeSessionRole}
                     roles={grantedRoles}
                     switching={switchingRole}
                     onSwitchRole={handleSwitchSessionRole}
@@ -2992,6 +3043,10 @@ export function DashboardShell() {
                       contributions={contributions}
                       loans={loans}
                       user={user}
+                      activeSessionRole={activeSessionRole}
+                      availableSessionRoles={grantedRoles}
+                      switchingRole={switchingRole}
+                      onSwitchRole={handleSwitchSessionRole}
                       loading={overviewLoading}
                       activityLoading={contributionsLoading || loansLoading}
                       pendingBadgeCount={pendingBadgeCount}
@@ -3207,6 +3262,7 @@ export function DashboardShell() {
                     treasury={overview?.treasury || null}
                     isAccountsMember={isAccountsMember}
                     isShuraMember={isShuraMember}
+                    isBankHolderMember={isBankHolderMember}
                     isSmsReceiver={isSmsReceiver}
                     hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
                     smsReceiverMemberName={overview?.personal.smsReceiverMemberName}

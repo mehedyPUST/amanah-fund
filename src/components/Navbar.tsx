@@ -454,7 +454,9 @@ export function Navbar() {
                     {user.name}
                   </div>
                   <div className="mt-0.5 flex items-center gap-1 min-w-0 text-[13px] text-slate-600 dark:text-slate-400">
-                    <span className="truncate">{translateRoleLabel(user.role, locale)}</span>
+                    <span className="truncate">
+                      {translateRoleLabel(user.activeSessionRole || user.role, locale)}
+                    </span>
                     {user.status === 'active' && (
                       <BadgeCheck
                         className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"

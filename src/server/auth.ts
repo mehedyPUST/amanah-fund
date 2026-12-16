@@ -1,12 +1,15 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import type { PublicUser, UserRole } from '../types/coop.ts';
+import type { PublicUser, SessionRole, UserRole } from '../types/coop.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
 import {
+  isSessionRole,
   isUserRole,
   normalizeUserRoles,
   resolveEffectiveSessionRole,
+  sanitizeSessionRoleArray,
+  sessionRoleToBaseRole,
 } from '../utils/roles.ts';
 import {
   findActiveUserByIds,
@@ -53,15 +56,41 @@ export const DEFAULT_NOTIFICATION_PREFERENCES = {
   pushAlerts: true,
 };
 
-export function sanitizeUser(user: StoredUser, activeRole?: UserRole): PublicUser {
+export interface SanitizeUserOptions {
+  activeSessionRole?: SessionRole;
+  availableSessionRoles?: SessionRole[];
+  sessionRoleLocked?: boolean;
+}
+
+export function sanitizeUser(
+  user: StoredUser,
+  activeRole?: UserRole,
+  options?: SanitizeUserOptions
+): PublicUser {
   const grantedRoles = normalizeUserRoles(user.role, user.roles);
-  const effectiveRole = resolveEffectiveSessionRole(grantedRoles, activeRole, user.role);
+  const derivedBaseRole = options?.activeSessionRole
+    ? sessionRoleToBaseRole(options.activeSessionRole)
+    : activeRole;
+  const effectiveRole = resolveEffectiveSessionRole(grantedRoles, derivedBaseRole, user.role);
+  const safeSessionRole = options?.activeSessionRole
+    ? options.activeSessionRole === 'admin' && effectiveRole !== 'admin'
+      ? 'member'
+      : options.activeSessionRole
+    : undefined;
+  const availableSessionRoles =
+    options?.availableSessionRoles && options.availableSessionRoles.length > 0
+      ? sanitizeSessionRoleArray(options.availableSessionRoles)
+      : undefined;
+
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     role: effectiveRole,
     roles: grantedRoles,
+    ...(safeSessionRole ? { activeSessionRole: safeSessionRole } : {}),
+    ...(availableSessionRoles && availableSessionRoles.length > 0 ? { availableSessionRoles } : {}),
+    ...(options?.sessionRoleLocked ? { sessionRoleLocked: true } : {}),
     memberCode: user.memberCode,
     status: user.status,
     joinedAt: user.joinedAt,
@@ -96,15 +125,27 @@ export function computeTokenRevocationId(token: string, decodedJti?: string): st
   return `sha:${digest}`;
 }
 
-export function signAuthToken(user: StoredUser, activeRole?: UserRole): string {
+export function signAuthToken(
+  user: StoredUser,
+  activeRole?: UserRole,
+  sessionRole?: SessionRole
+): string {
   const grantedRoles = normalizeUserRoles(user.role, user.roles);
-  const effectiveRole = resolveEffectiveSessionRole(grantedRoles, activeRole, user.role);
+  const derivedBaseRole = sessionRole ? sessionRoleToBaseRole(sessionRole) : activeRole;
+  const effectiveRole = resolveEffectiveSessionRole(grantedRoles, derivedBaseRole, user.role);
+  const safeSessionRole =
+    sessionRole && isSessionRole(sessionRole)
+      ? sessionRole === 'admin' && effectiveRole !== 'admin'
+        ? 'member'
+        : sessionRole
+      : undefined;
   return jwt.sign(
     {
       sub: user.id,
       email: user.email,
       role: effectiveRole,
       activeRole: effectiveRole,
+      ...(safeSessionRole ? { sessionRole: safeSessionRole } : {}),
       tv: user.tokenVersion ?? 0,
     },
     getJwtSecret(),
@@ -311,6 +352,7 @@ interface VerifiedSessionCandidate {
   expiresAt: string;
   tokenVersion: number;
   activeRole?: UserRole;
+  sessionRole?: SessionRole;
 }
 
 function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCandidate[] {
@@ -328,6 +370,7 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
         purpose?: string;
         role?: string;
         activeRole?: string;
+        sessionRole?: string;
         tv?: number;
       };
       // Reject non-session challenge tokens (e.g., member activation challenge JWT)
@@ -339,11 +382,14 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
         typeof decoded.exp === 'number' && Number.isFinite(decoded.exp)
           ? new Date(decoded.exp * 1000).toISOString()
           : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      const claimRole = isUserRole(decoded.activeRole)
-        ? decoded.activeRole
-        : isUserRole(decoded.role)
-          ? decoded.role
-          : undefined;
+      const sessionRole = isSessionRole(decoded.sessionRole) ? decoded.sessionRole : undefined;
+      const claimRole = sessionRole
+        ? sessionRoleToBaseRole(sessionRole)
+        : isUserRole(decoded.activeRole)
+          ? decoded.activeRole
+          : isUserRole(decoded.role)
+            ? decoded.role
+            : undefined;
       const tokenVersion =
         typeof decoded.tv === 'number' && Number.isInteger(decoded.tv) && decoded.tv >= 0
           ? decoded.tv
@@ -354,6 +400,7 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
         expiresAt,
         tokenVersion,
         activeRole: claimRole,
+        sessionRole,
       });
     } catch {
       // Try next candidate token (e.g., valid X-Amanah-Session after stale cookie)
@@ -426,7 +473,13 @@ export async function verifySessionTokensToUser(
     if (!user) return null;
     const matchedSession = findMatchingSessionForUser(validSessions, user);
     if (!matchedSession) return null;
-    return sanitizeUser(user, matchedSession.activeRole);
+    return sanitizeUser(
+      user,
+      matchedSession.activeRole,
+      matchedSession.sessionRole
+        ? { activeSessionRole: matchedSession.sessionRole, sessionRoleLocked: true }
+        : undefined
+    );
   } catch {
     return null;
   }
@@ -477,7 +530,13 @@ export async function requireAuth(
     });
     return;
   }
-  req.authUser = sanitizeUser(user, matchedSession.activeRole);
+  req.authUser = sanitizeUser(
+    user,
+    matchedSession.activeRole,
+    matchedSession.sessionRole
+      ? { activeSessionRole: matchedSession.sessionRole, sessionRoleLocked: true }
+      : undefined
+  );
   next();
 }
 
@@ -511,7 +570,13 @@ export async function resolveOptionalAuthUser(
     if (!user) return null;
     const matchedSession = findMatchingSessionForUser(validSessions, user);
     if (!matchedSession) return null;
-    const sanitized = sanitizeUser(user, matchedSession.activeRole);
+    const sanitized = sanitizeUser(
+      user,
+      matchedSession.activeRole,
+      matchedSession.sessionRole
+        ? { activeSessionRole: matchedSession.sessionRole, sessionRoleLocked: true }
+        : undefined
+    );
     req.authUser = sanitized;
     return sanitized;
   } catch {
