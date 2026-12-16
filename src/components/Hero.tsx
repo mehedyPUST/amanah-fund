@@ -1,11 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, HandCoins, LayoutDashboard } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import heroSanctuaryImg from '../assets/images/hero_amanah_sanctuary_1797403446947.jpg';
-import lifecycleCapitalImg from '../assets/images/lifecycle_halal_capital_1797403444775.jpg';
 import type { FundConfig } from '../types/coop.ts';
 import { formatMoney } from '../utils/format.ts';
 import { AmanahLogo } from './AmanahLogo.tsx';
@@ -205,7 +203,7 @@ export function Hero({
               ) : (
                 <>
                   <img
-                    src={heroSanctuaryImg.src}
+                    src="https://i.ibb.co.com/cc8kRKR3/Qard-Hasan-Banking-can-be-an-alternative.png"
                     alt={tHero('fallbackTitle')}
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImgFailed(true)}
@@ -264,7 +262,20 @@ export function Hero({
 
 export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
   const tLife = useTranslations('Public.hero.lifecycle');
-  const [lifecycleImgFailed, setLifecycleImgFailed] = useState(false);
+  const slides = [
+    'https://miro.medium.com/v2/1*m-SggRQCFQnJv3TL65I6zQ.jpeg',
+    'https://i.ibb.co.com/S4dSNDDf/Gemini-Generated-Image-78977406ad2fca69.jpg',
+  ];
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [slidesFailed, setSlidesFailed] = useState(false);
+
+  useEffect(() => {
+    if (slidesFailed) return;
+    const timer = window.setInterval(() => {
+      setSlideIndex((current) => (current + 1) % slides.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [slidesFailed, slides.length]);
 
   return (
     <MotionCard
@@ -279,7 +290,7 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
         <div className="lg:col-span-5 flex">
           <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-full min-h-[220px] sm:min-h-[250px] rounded-xl overflow-hidden border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/25 dark:ring-white/10 bg-slate-100 dark:bg-[#00151F] shadow-sm">
-            {lifecycleImgFailed ? (
+            {slidesFailed ? (
               <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-500/10 via-slate-100 to-transparent dark:via-slate-900 flex flex-col items-center justify-center text-center gap-2">
                 <HandCoins className="w-9 h-9 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                 <div className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -291,17 +302,32 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
               </div>
             ) : (
               <>
-                <img
-                  src={lifecycleCapitalImg.src}
-                  alt={tLife('caption')}
-                  referrerPolicy="no-referrer"
-                  onError={() => setLifecycleImgFailed(true)}
-                  className="w-full h-full object-cover object-center"
-                />
-                <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 bg-gradient-to-t from-slate-950/88 via-slate-950/45 to-transparent">
+                {slides.map((src, index) => (
+                  <img
+                    key={src}
+                    src={src}
+                    alt={tLife('caption')}
+                    referrerPolicy="no-referrer"
+                    onError={() => setSlidesFailed(true)}
+                    className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700 ${
+                      index === slideIndex ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                ))}
+                <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 bg-gradient-to-t from-slate-950/88 via-slate-950/45 to-transparent flex items-end justify-between gap-3">
                   <span className="text-[13px] font-medium text-white/95">
                     {tLife('caption')}
                   </span>
+                  <div className="flex items-center gap-1.5" aria-hidden="true">
+                    {slides.map((src, index) => (
+                      <span
+                        key={src}
+                        className={`h-1.5 rounded-full transition-all ${
+                          index === slideIndex ? 'w-4 bg-white' : 'w-1.5 bg-white/45'
+                        }`}
+                      />
+                    ))}
+                  </div>
                 </div>
               </>
             )}
