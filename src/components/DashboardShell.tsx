@@ -86,6 +86,7 @@ import { api } from '../utils/api.ts';
 import type {
   Contribution,
   CoopMeeting,
+  CooperativeRole,
   DashboardOverview,
   DashboardSectionId,
   DecisionPoll,
@@ -94,7 +95,6 @@ import type {
   LoanRequest,
   P2pPaymentAssignment,
   ProfileChangeRequest,
-  UserRole,
 } from '../types/coop.ts';
 import { formatDateTime, formatMoney } from '../utils/format.ts';
 import { getWorkspaceToken } from '../utils/googleWorkspace.ts';
@@ -105,7 +105,7 @@ import { getDashboardSectionLabel } from '../utils/navigation.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
 import { subscribeRealtimeEvents, type RealtimeStreamStatus } from '../utils/realtimeClient.ts';
-import { normalizeUserRoles } from '../utils/roles.ts';
+import { normalizeUserRoles, resolveAvailableCooperativeRoles } from '../utils/roles.ts';
 import { P2pRecipientAckModal } from './P2pRecipientAckWindow.tsx';
 
 const EMPTY_CONTRIBUTIONS: Contribution[] = [];
@@ -1452,21 +1452,55 @@ export function DashboardShell() {
     };
   }, [isAdmin, visibleNav, resolveNavDirection]);
 
-  const grantedRoles = useMemo(
-    () => normalizeUserRoles(user?.role, user?.roles),
-    [user?.role, user?.roles]
-  );
+  const availableRoles = useMemo<CooperativeRole[]>(() => {
+    if (user?.availableRoles && user.availableRoles.length > 0) {
+      return user.availableRoles;
+    }
+    return resolveAvailableCooperativeRoles({
+      grantedRoles: normalizeUserRoles(user?.role, user?.roles),
+      isShuraMember,
+      isAccountsMember,
+      isBankHolderMember: isBankHolderMember || isSmsReceiver,
+    });
+  }, [
+    user?.availableRoles,
+    user?.role,
+    user?.roles,
+    isShuraMember,
+    isAccountsMember,
+    isBankHolderMember,
+    isSmsReceiver,
+  ]);
+
+  const activeCooperativeRole = useMemo<CooperativeRole>(() => {
+    if (user?.actingRole && availableRoles.includes(user.actingRole)) {
+      return user.actingRole;
+    }
+    if (user?.role === 'admin') return 'admin';
+    if (isShuraMember) return 'shura';
+    if (isAccountsMember) return 'accounts';
+    if (isBankHolderMember || isSmsReceiver) return 'bank_holder';
+    return 'member';
+  }, [
+    user?.actingRole,
+    user?.role,
+    availableRoles,
+    isShuraMember,
+    isAccountsMember,
+    isBankHolderMember,
+    isSmsReceiver,
+  ]);
 
   const handleSwitchSessionRole = useCallback(
-    async (nextRole: UserRole) => {
-      if (!user || nextRole === user.role || switchingRole) return;
+    async (nextRole: CooperativeRole) => {
+      if (!user || nextRole === activeCooperativeRole || switchingRole) return;
       setSwitchingRole(true);
       try {
         await switchSessionRole(nextRole);
         const nextNav =
           nextRole === 'admin'
             ? [...ADMIN_PRIMARY_ITEMS, ...ADMIN_NAV_ITEMS]
-            : isCommitteeMember
+            : nextRole === 'shura' || nextRole === 'accounts' || nextRole === 'bank_holder'
               ? [...MEMBER_NAV_ITEMS, ...COMMITTEE_NAV_ITEMS]
               : MEMBER_NAV_ITEMS;
         if (
@@ -1497,7 +1531,7 @@ export function DashboardShell() {
         setSwitchingRole(false);
       }
     },
-    [user, switchingRole, switchSessionRole, isCommitteeMember, toast, tCommon, locale]
+    [user, activeCooperativeRole, switchingRole, switchSessionRole, toast, tCommon, locale]
   );
 
   async function handleSignOut() {
@@ -2314,6 +2348,17 @@ export function DashboardShell() {
             <span>{tNav('home')}</span>
           </Link>
 
+          {availableRoles.length > 1 && (
+            <DashboardRoleSwitcher
+              activeRole={activeCooperativeRole}
+              roles={availableRoles}
+              switching={switchingRole}
+              onSwitchRole={handleSwitchSessionRole}
+              compact
+              className="hidden lg:block"
+            />
+          )}
+
           <LanguageSwitcher
             variant="segmented"
             layoutId="dash-header-lang-pill"
@@ -2449,15 +2494,15 @@ export function DashboardShell() {
                   )}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 truncate whitespace-nowrap">
-                  {translateRoleLabel(user.role, locale)} · <span className="font-mono">{user.memberCode}</span>
+                  {translateRoleLabel(activeCooperativeRole, locale)} · <span className="font-mono">{user.memberCode}</span>
                 </div>
               </div>
             </button>
 
-            {grantedRoles.length > 1 && (
+            {availableRoles.length > 1 && (
               <DashboardRoleSwitcher
-                activeRole={user.role}
-                roles={grantedRoles}
+                activeRole={activeCooperativeRole}
+                roles={availableRoles}
                 switching={switchingRole}
                 onSwitchRole={handleSwitchSessionRole}
                 fullWidth
@@ -2645,7 +2690,7 @@ export function DashboardShell() {
                     {user.name}
                   </div>
                   <div className="mt-0.5 flex items-center gap-1 min-w-0 text-xs text-slate-600 dark:text-slate-400">
-                    <span className="truncate">{translateRoleLabel(user.role, locale)}</span>
+                    <span className="truncate">{translateRoleLabel(activeCooperativeRole, locale)}</span>
                     {user.status === 'active' ? (
                       <BadgeCheck
                         className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
@@ -2667,11 +2712,11 @@ export function DashboardShell() {
                 />
               </button>
 
-              {grantedRoles.length > 1 && (
+              {availableRoles.length > 1 && (
                 <div className="px-0.5 pt-0.5 pb-1 shrink-0">
                   <DashboardRoleSwitcher
-                    activeRole={user.role}
-                    roles={grantedRoles}
+                    activeRole={activeCooperativeRole}
+                    roles={availableRoles}
                     switching={switchingRole}
                     onSwitchRole={handleSwitchSessionRole}
                     fullWidth
@@ -2992,6 +3037,10 @@ export function DashboardShell() {
                       contributions={contributions}
                       loans={loans}
                       user={user}
+                      availableRoles={availableRoles}
+                      activeRole={activeCooperativeRole}
+                      switchingRole={switchingRole}
+                      onSwitchRole={handleSwitchSessionRole}
                       loading={overviewLoading}
                       activityLoading={contributionsLoading || loansLoading}
                       pendingBadgeCount={pendingBadgeCount}

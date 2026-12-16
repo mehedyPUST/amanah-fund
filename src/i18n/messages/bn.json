@@ -74,6 +74,9 @@
     "roles": {
       "member": "সদস্য",
       "manager": "হিসাব কমিটি",
+      "shura": "শূরা সদস্য",
+      "accounts": "হিসাব কমিটি সদস্য",
+      "bank_holder": "অ্যাকাউন্ট হোল্ডার",
       "admin": "অ্যাডমিন"
     },
     "activeRole": "সক্রিয় ভূমিকা",
@@ -704,6 +707,9 @@
     "roleDescriptions": {
       "admin": "সিস্টেম সেটিংস, সদস্য অনুমোদন ও অডিট পর্যালোচনা",
       "manager": "হিসাব ও শূরা কমিটি তদারকি, জমা যাচাই ও ঋণ পরিচালনা",
+      "shura": "কর্জে হাসানা আবেদনে ৫-সদস্যের শূরা পর্যালোচনা ও স্বাক্ষর",
+      "accounts": "P2P রাউটিং, ফান্ডের উৎস নির্ধারণ ও ঋণ বিতরণ",
+      "bank_holder": "সেন্ট্রাল ব্যাংক/এমএফএস এসএমএস রসিদ ও জমা যাচাই",
       "member": "ব্যক্তিগত সঞ্চয়, কর্জে হাসানা আবেদন ও ভোটিং"
     },
     "activation": {
@@ -3107,6 +3113,20 @@
     "p2pContribExceedsCapError": "{month} মাসের অবশিষ্ট {cap}-এর বেশি মাসিক চাঁদা বরাদ্দ করা যাবে না।",
     "p2pKistiExceedsCapError": "কিস্তি #{num}-এর অবশিষ্ট {cap}-এর বেশি বরাদ্দ করা যাবে না।",
     "p2pTotalExceedsHeadroomError": "পরিকল্পিত মোট ({total}) এই সদস্যের অবশিষ্ট বকেয়া সীমা ({headroom})-কে অতিক্রম করেছে।",
+    "p2pBorrowerCardsMeta": "{borrowers} জন ঋণগ্রহীতা · {assignments}টি প্রেরক বরাদ্দ",
+    "p2pCardTargetLoan": "ঋণের লক্ষ্যমাত্রা",
+    "p2pCardSettled": "নিষ্পত্তি (স্বীকৃত)",
+    "p2pCardInFlight": "চলমান P2P",
+    "p2pCardUnassigned": "অবরাদ্দকৃত",
+    "p2pCardContribSubtotal": "চাঁদা: {amount}",
+    "p2pCardKistiSubtotal": "কিস্তি: {amount}",
+    "p2pCardPayersCount": "{count} জন প্রেরক",
+    "p2pCardRemainingToSettle": "নিষ্পত্তি বাকি: {amount}",
+    "p2pCardFullyRouted": "১০০% রাউটেড",
+    "p2pCardFullySettled": "১০০% নিষ্পত্তি",
+    "p2pCardAssignMoreBtn": "প্রেরক যোগ করুন",
+    "p2pCardAwaitingAckShort": "{amount} স্বীকার বাকি",
+    "p2pCardOpenAssignedShort": "{amount} নির্ধারিত",
     "smsReceiverOnlyNote": "SMS প্রাপক ({name})-এর অনুমোদন প্রয়োজন",
     "smsReceiverOnlyFallbackNote": "ব্যাংক হোল্ডার (SMS প্রাপক)-এর অনুমোদন প্রয়োজন",
     "accountsCommitteeOnlyNote": "হিসাব কমিটির অনুমোদন প্রয়োজন",

@@ -74,6 +74,9 @@
     "roles": {
       "member": "Member",
       "manager": "Accounts Committee",
+      "shura": "Shura Member",
+      "accounts": "Accounts Committee Member",
+      "bank_holder": "Account Holder",
       "admin": "Administrator"
     },
     "activeRole": "Active Role",
@@ -704,6 +707,9 @@
     "roleDescriptions": {
       "admin": "System settings, member approvals, and audit trails",
       "manager": "Accounts & Shura Treasury oversight and approvals",
+      "shura": "5-signature Shura review of Qard Hasan applications",
+      "accounts": "P2P routing, fund decisions, and loan disbursement",
+      "bank_holder": "Central Bank/MFS SMS receipt & deposit verification",
       "member": "Personal savings, Qard Hasan requests, and voting"
     },
     "activation": {
@@ -3107,6 +3113,20 @@
     "p2pContribExceedsCapError": "Contribution assignment cannot exceed {cap} remaining for {month}.",
     "p2pKistiExceedsCapError": "Kisti assignment cannot exceed {cap} remaining for Installment #{num}.",
     "p2pTotalExceedsHeadroomError": "Planned total ({total}) exceeds this member's remaining assignable due ({headroom}).",
+    "p2pBorrowerCardsMeta": "{borrowers} borrower(s) · {assignments} payer assignment(s)",
+    "p2pCardTargetLoan": "Loan Target",
+    "p2pCardSettled": "Settled (Ack'd)",
+    "p2pCardInFlight": "Pending P2P",
+    "p2pCardUnassigned": "Unassigned",
+    "p2pCardContribSubtotal": "Contrib: {amount}",
+    "p2pCardKistiSubtotal": "Kisti: {amount}",
+    "p2pCardPayersCount": "{count} payer(s)",
+    "p2pCardRemainingToSettle": "To settle: {amount}",
+    "p2pCardFullyRouted": "100% Routed",
+    "p2pCardFullySettled": "100% Settled",
+    "p2pCardAssignMoreBtn": "Assign Payer",
+    "p2pCardAwaitingAckShort": "{amount} ack",
+    "p2pCardOpenAssignedShort": "{amount} assigned",
     "smsReceiverOnlyNote": "SMS Receiver ({name}) Verification Required",
     "smsReceiverOnlyFallbackNote": "Bank Holder (SMS Receiver) Verification Required",
     "accountsCommitteeOnlyNote": "Seated Accounts Committee Action Required",

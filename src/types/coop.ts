@@ -1,4 +1,5 @@
 export type UserRole = 'admin' | 'member';
+export type CooperativeRole = 'admin' | 'shura' | 'accounts' | 'bank_holder' | 'member';
 export type UserStatus = 'pending_approval' | 'pending_activation' | 'active' | 'suspended';
 
 export type DashboardSectionId =
@@ -190,6 +191,8 @@ export interface PublicUser {
   email: string;
   role: UserRole;
   roles?: UserRole[];
+  actingRole?: CooperativeRole;
+  availableRoles?: CooperativeRole[];
   memberCode: string;
   status: UserStatus;
   joinedAt: string;

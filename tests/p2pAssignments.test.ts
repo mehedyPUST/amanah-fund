@@ -4,10 +4,18 @@ import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VaultState } from '../src/server/db.ts';
-import type { Contribution, FundConfig, LoanRequest, P2pPaymentAssignment, PreApprovedPhoneRecord } from '../src/types/coop.ts';
+import type {
+  Contribution,
+  FundConfig,
+  LoanRequest,
+  P2pPaymentAssignment,
+  P2pTargetLoanOption,
+  PreApprovedPhoneRecord,
+} from '../src/types/coop.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
 import { buildDashboardOverview } from '../src/server/coopService.ts';
 import { collectIncomingP2pAckItems, countPendingP2pInstallmentAcks } from '../src/utils/p2pAckItems.ts';
+import { buildP2pBorrowerGroups } from '../src/utils/p2pBorrowerCards.ts';
 import { isUserRole, normalizeUserRoles } from '../src/utils/roles.ts';
 
 function buildFundConfig(): FundConfig {
@@ -1018,3 +1026,259 @@ describe('Accounts Committee P2P routing assignments (masik chada & kisti)', () 
     );
   });
 });
+
+describe('buildP2pBorrowerGroups (1 card per borrower + calculations)', () => {
+  it('aggregates multiple payers and payment types for the same borrower into 1 card with exact totals', () => {
+    const encryptedNotes = encryptSensitiveObject({
+      channel: 'bank',
+      provider: 'Islami Bank',
+      disbursementAccount: '20501111',
+    });
+    const loans: LoanRequest[] = [
+      {
+        id: 'loan-amina-1',
+        applicationId: 'APP-AMINA-1',
+        borrowerId: 'u-amina',
+        borrowerName: 'Amina Borrower',
+        borrowerCode: 'AC-010',
+        amount: 20000,
+        installmentMonths: 4,
+        monthlyInstallment: 5000,
+        purpose: 'Medical',
+        urgencyLevel: 'emergency',
+        priorityScore: 1000,
+        encryptedSensitiveNotes: encryptedNotes,
+        status: 'approved_pending_disbursement',
+        requestedAt: '2026-04-01T00:00:00.000Z',
+        votes: [],
+        requiredApprovals: 5,
+        totalEligibleVoters: 5,
+        shuraReviews: [],
+        p2pFundedAmount: 6000,
+        installments: [],
+        totalRepaid: 0,
+        remainingBalance: 20000,
+        eligibilitySnapshot: {
+          noActiveLoan: true,
+          noOverdueInstallments: true,
+          overdueCount: 0,
+          beforeMaturityDate: true,
+          eligible: true,
+          reasons: [],
+        },
+        entryHash: 'h1',
+      },
+      {
+        id: 'loan-kareem-1',
+        applicationId: 'APP-KAREEM-1',
+        borrowerId: 'u-kareem',
+        borrowerName: 'Kareem Borrower',
+        borrowerCode: 'AC-011',
+        amount: 10000,
+        installmentMonths: 2,
+        monthlyInstallment: 5000,
+        purpose: 'Education',
+        urgencyLevel: 'normal',
+        priorityScore: 2000,
+        encryptedSensitiveNotes: encryptedNotes,
+        status: 'approved_pending_disbursement',
+        requestedAt: '2026-04-02T00:00:00.000Z',
+        votes: [],
+        requiredApprovals: 5,
+        totalEligibleVoters: 5,
+        shuraReviews: [],
+        p2pFundedAmount: 0,
+        installments: [],
+        totalRepaid: 0,
+        remainingBalance: 10000,
+        eligibilitySnapshot: {
+          noActiveLoan: true,
+          noOverdueInstallments: true,
+          overdueCount: 0,
+          beforeMaturityDate: true,
+          eligible: true,
+          reasons: [],
+        },
+        entryHash: 'h2',
+      },
+    ];
+
+    const allAssignments: P2pPaymentAssignment[] = [
+      {
+        id: 'a-1',
+        payerUserId: 'u-p1',
+        payerName: 'Bilal',
+        payerCode: 'AC-001',
+        recipientUserId: 'u-amina',
+        recipientName: 'Amina Borrower',
+        recipientCode: 'AC-010',
+        targetLoanId: 'loan-amina-1',
+        targetApplicationId: 'APP-AMINA-1',
+        paymentType: 'contribution',
+        billingMonth: '2026-04',
+        assignedAmount: 6000,
+        recipientChannel: 'bank',
+        recipientProvider: 'Islami Bank',
+        recipientAccountMasked: '••••1111',
+        status: 'completed',
+        assignedById: 'u-acc',
+        assignedByName: 'Accounts',
+        assignedByCode: 'AC-099',
+        createdAt: '2026-04-03T00:00:00.000Z',
+        updatedAt: '2026-04-03T00:00:00.000Z',
+      },
+      {
+        id: 'a-2',
+        payerUserId: 'u-p2',
+        payerName: 'Zayd',
+        payerCode: 'AC-002',
+        recipientUserId: 'u-amina',
+        recipientName: 'Amina Borrower',
+        recipientCode: 'AC-010',
+        targetLoanId: 'loan-amina-1',
+        targetApplicationId: 'APP-AMINA-1',
+        paymentType: 'installment',
+        installmentNumber: 1,
+        assignedAmount: 5000,
+        recipientChannel: 'bank',
+        recipientProvider: 'Islami Bank',
+        recipientAccountMasked: '••••1111',
+        status: 'submitted',
+        assignedById: 'u-acc',
+        assignedByName: 'Accounts',
+        assignedByCode: 'AC-099',
+        createdAt: '2026-04-04T00:00:00.000Z',
+        updatedAt: '2026-04-04T00:00:00.000Z',
+      },
+      {
+        id: 'a-3',
+        payerUserId: 'u-p3',
+        payerName: 'Tariq',
+        payerCode: 'AC-003',
+        recipientUserId: 'u-amina',
+        recipientName: 'Amina Borrower',
+        recipientCode: 'AC-010',
+        targetLoanId: 'loan-amina-1',
+        targetApplicationId: 'APP-AMINA-1',
+        paymentType: 'contribution',
+        billingMonth: '2026-04',
+        assignedAmount: 3000,
+        recipientChannel: 'bank',
+        recipientProvider: 'Islami Bank',
+        recipientAccountMasked: '••••1111',
+        status: 'assigned',
+        assignedById: 'u-acc',
+        assignedByName: 'Accounts',
+        assignedByCode: 'AC-099',
+        createdAt: '2026-04-05T00:00:00.000Z',
+        updatedAt: '2026-04-05T00:00:00.000Z',
+      },
+      {
+        id: 'a-4-cancelled',
+        payerUserId: 'u-p4',
+        payerName: 'Cancelled Payer',
+        payerCode: 'AC-004',
+        recipientUserId: 'u-amina',
+        recipientName: 'Amina Borrower',
+        recipientCode: 'AC-010',
+        targetLoanId: 'loan-amina-1',
+        targetApplicationId: 'APP-AMINA-1',
+        paymentType: 'contribution',
+        billingMonth: '2026-04',
+        assignedAmount: 3000,
+        recipientChannel: 'bank',
+        recipientProvider: 'Islami Bank',
+        recipientAccountMasked: '••••1111',
+        status: 'cancelled',
+        assignedById: 'u-acc',
+        assignedByName: 'Accounts',
+        assignedByCode: 'AC-099',
+        createdAt: '2026-04-02T00:00:00.000Z',
+        updatedAt: '2026-04-02T00:00:00.000Z',
+      },
+      {
+        id: 'a-5',
+        payerUserId: 'u-p5',
+        payerName: 'Hasan',
+        payerCode: 'AC-005',
+        recipientUserId: 'u-kareem',
+        recipientName: 'Kareem Borrower',
+        recipientCode: 'AC-011',
+        targetLoanId: 'loan-kareem-1',
+        targetApplicationId: 'APP-KAREEM-1',
+        paymentType: 'contribution',
+        billingMonth: '2026-04',
+        assignedAmount: 4000,
+        recipientChannel: 'mfs',
+        recipientProvider: 'bKash',
+        recipientAccountMasked: '••••2222',
+        status: 'assigned',
+        assignedById: 'u-acc',
+        assignedByName: 'Accounts',
+        assignedByCode: 'AC-099',
+        createdAt: '2026-04-06T00:00:00.000Z',
+        updatedAt: '2026-04-06T00:00:00.000Z',
+      },
+    ];
+
+    const targets: P2pTargetLoanOption[] = [
+      {
+        loanId: 'loan-amina-1',
+        applicationId: 'APP-AMINA-1',
+        borrowerId: 'u-amina',
+        borrowerName: 'Amina Borrower',
+        borrowerCode: 'AC-010',
+        amount: 20000,
+        p2pFundedAmount: 6000,
+        remainingToFund: 14000,
+        urgencyLevel: 'emergency',
+        priorityScore: 1000,
+        isDesignatedP2p: true,
+        fundingSource: 'monthly_contributions',
+        payoutChannel: 'bank',
+        provider: 'Islami Bank',
+        disbursementAccount: '20501111',
+        accountMasked: '••••1111',
+      },
+    ];
+
+    const groups = buildP2pBorrowerGroups({
+      allAssignments,
+      filteredAssignments: allAssignments,
+      loans,
+      targets,
+    });
+
+    expect(groups).toHaveLength(2);
+    const aminaGroup = groups.find((g) => g.recipientUserId === 'u-amina')!;
+    expect(aminaGroup.loanTargetAmount).toBe(20000);
+    expect(aminaGroup.settledAmount).toBe(6000);
+    expect(aminaGroup.submittedAmount).toBe(5000);
+    expect(aminaGroup.assignedOpenAmount).toBe(3000);
+    expect(aminaGroup.cancelledAmount).toBe(3000);
+    expect(aminaGroup.totalCommittedAmount).toBe(14000);
+    expect(aminaGroup.remainingUnassignedAmount).toBe(6000);
+    expect(aminaGroup.remainingToSettleAmount).toBe(14000);
+    expect(aminaGroup.contributionRoutedAmount).toBe(9000);
+    expect(aminaGroup.installmentRoutedAmount).toBe(5000);
+    expect(aminaGroup.activePayersCount).toBe(3);
+    expect(aminaGroup.settledPercent).toBe(30);
+    expect(aminaGroup.submittedPercent).toBe(25);
+    expect(aminaGroup.assignedPercent).toBe(15);
+    expect(aminaGroup.canAssignMore).toBe(true);
+    expect(aminaGroup.assignments).toHaveLength(4);
+
+    // Filtered list keeps visible rows scoped while preserving exact borrower totals
+    const submittedOnlyGroups = buildP2pBorrowerGroups({
+      allAssignments,
+      filteredAssignments: allAssignments.filter((a) => a.status === 'submitted'),
+      loans,
+    });
+    expect(submittedOnlyGroups).toHaveLength(1);
+    expect(submittedOnlyGroups[0].recipientUserId).toBe('u-amina');
+    expect(submittedOnlyGroups[0].assignments).toHaveLength(1);
+    expect(submittedOnlyGroups[0].settledAmount).toBe(6000);
+    expect(submittedOnlyGroups[0].remainingUnassignedAmount).toBe(6000);
+  });
+});
+

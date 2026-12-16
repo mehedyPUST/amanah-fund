@@ -24,6 +24,7 @@ import type {
   ContributionRateReviewRecord,
   CoopMeeting,
   CoopNotice,
+  CooperativeRole,
   DecisionPoll,
   EmailTemplateCollection,
   FaqCategory,
@@ -51,6 +52,7 @@ import type {
   ProfileChangeRequest,
   ProfitDistributionAllocation,
   ProfitDistributionRecord,
+  PublicUser,
   RegisteredDeviceSummary,
   ShuraCommitteeReviewEntry,
   StructuredBdAddress,
@@ -105,9 +107,12 @@ import {
 } from '../utils/projectDates.ts';
 import {
   isAdminOnlyUser,
+  isCooperativeRole,
   isUserRole,
   normalizeUserRoles,
+  resolveAvailableCooperativeRoles,
   sanitizeRoleArray,
+  toBaseUserRole,
   userHasRole,
 } from '../utils/roles.ts';
 import {
@@ -119,6 +124,7 @@ import {
   verifyMemberActivationInState,
 } from './activationService.ts';
 import {
+  attachCooperativeRoles,
   type AuthenticatedRequest,
   clearAuthCookie,
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -192,6 +198,7 @@ import {
   evaluateMonthlyCollectionPriorityPlan,
   extractApplicantProfileForDossier,
   generateUniqueLoanApplicationId,
+  getEffectiveCommitteeAccess,
   getMemberCommitteeAccess,
   normalizeFundingBreakdown,
   normalizeUrgencyLevel,
@@ -355,9 +362,9 @@ function nextLoanId(loans: LoanRequest[], year = getDhakaCurrentYearMonth().year
 
 function hasAccountsCommitteeAccess(
   state: VaultState,
-  viewer: { id: string; role: UserRole }
+  viewer: Pick<PublicUser, 'id' | 'role'> & { actingRole?: CooperativeRole }
 ): boolean {
-  const access = getMemberCommitteeAccess(state, viewer.id);
+  const access = getEffectiveCommitteeAccess(state, viewer);
   if (access.accountsMembers.length > 0) {
     return access.isAccountsMember;
   }
@@ -366,9 +373,9 @@ function hasAccountsCommitteeAccess(
 
 function hasCentralDepositVerifierAccess(
   state: VaultState,
-  viewer: { id: string; role: UserRole }
+  viewer: Pick<PublicUser, 'id' | 'role'> & { actingRole?: CooperativeRole }
 ): boolean {
-  const access = getMemberCommitteeAccess(state, viewer.id);
+  const access = getEffectiveCommitteeAccess(state, viewer);
   if (access.hasDesignatedSmsReceiver) {
     return access.isSmsReceiver;
   }
@@ -396,10 +403,10 @@ function resolveCentralDepositReviewers(state: VaultState): StoredUser[] {
 
 function hasGovernanceCommitteeAccess(
   state: VaultState,
-  viewer: { id: string; role: UserRole }
+  viewer: Pick<PublicUser, 'id' | 'role'> & { actingRole?: CooperativeRole }
 ): boolean {
   if (viewer.role === 'admin') return true;
-  const access = getMemberCommitteeAccess(state, viewer.id);
+  const access = getEffectiveCommitteeAccess(state, viewer);
   return access.isAccountsMember || access.isShuraMember;
 }
 
@@ -692,8 +699,10 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
       return;
     }
 
-    const sanitized = sanitizeUser(user);
-    const token = signAuthToken(user);
+    const sanitized = attachCooperativeRoles(sanitizeUser(user), state, {
+      defaultWhenUnset: true,
+    });
+    const token = signAuthToken(user, sanitized.role, sanitized.actingRole);
     setAuthCookie(req, res, token);
 
     await updateVaultState((draft) => {
@@ -786,8 +795,10 @@ apiRouter.post('/auth/activate-membership', authRateLimiter, async (req, res) =>
 
     const activatedUser = result.user;
     const activatedAt = result.activatedAt;
-    const sanitized = sanitizeUser(activatedUser);
-    const sessionToken = signAuthToken(activatedUser);
+    const sanitized = attachCooperativeRoles(sanitizeUser(activatedUser), nextState, {
+      defaultWhenUnset: true,
+    });
+    const sessionToken = signAuthToken(activatedUser, sanitized.role, sanitized.actingRole);
     setAuthCookie(req, res, sessionToken);
 
     let confirmationEmailSent = false;
@@ -2144,9 +2155,14 @@ apiRouter.post('/auth/logout', async (req, res) => {
   res.json({ ok: true });
 });
 
-apiRouter.get('/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
+apiRouter.get('/auth/me', requireAuth, async (req: AuthenticatedRequest, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-  res.json({ user: req.authUser });
+  try {
+    const state = await loadVaultState();
+    res.json({ user: attachCooperativeRoles(req.authUser!, state) });
+  } catch {
+    res.json({ user: req.authUser });
+  }
 });
 
 apiRouter.post(
@@ -2157,8 +2173,11 @@ apiRouter.post(
     try {
       const viewer = req.authUser!;
       const requestedRole = req.body?.role;
-      if (!isUserRole(requestedRole)) {
-        res.status(400).json({ error: 'Select a valid cooperative role (admin or member).' });
+      if (!isCooperativeRole(requestedRole)) {
+        res.status(400).json({
+          error:
+            'Select a valid cooperative role (admin, shura, accounts, bank_holder, or member).',
+        });
         return;
       }
 
@@ -2170,29 +2189,45 @@ apiRouter.post(
       }
 
       const grantedRoles = normalizeUserRoles(dbUser.role, dbUser.roles);
-      if (!grantedRoles.includes(requestedRole)) {
+      const committee = getMemberCommitteeAccess(state, dbUser.id);
+      const availableRoles = resolveAvailableCooperativeRoles({
+        grantedRoles,
+        isShuraMember: committee.isShuraMember,
+        isAccountsMember: committee.isAccountsMember,
+        isBankHolderMember: committee.isBankHolderMember,
+        isSmsReceiver: committee.isSmsReceiver,
+      });
+
+      if (!availableRoles.includes(requestedRole)) {
         res.status(403).json({
           error: `Your account does not hold the "${requestedRole}" role.`,
         });
         return;
       }
 
-      const sanitized = sanitizeUser(dbUser, requestedRole);
-      const token = signAuthToken(dbUser, requestedRole);
+      const targetBaseRole = toBaseUserRole(requestedRole);
+      const sanitized = attachCooperativeRoles(
+        sanitizeUser(dbUser, targetBaseRole, requestedRole),
+        state,
+        { requestedActingRole: requestedRole }
+      );
+      const token = signAuthToken(dbUser, targetBaseRole, requestedRole);
       setAuthCookie(req, res, token);
 
-      if (viewer.role !== requestedRole) {
+      const previousActing = viewer.actingRole || viewer.role;
+      if (previousActing !== requestedRole || viewer.role !== targetBaseRole) {
         await updateVaultState((draft) => {
           appendAuditLog(draft, {
             actor: sanitized,
             action: 'AUTH_ROLE_SWITCHED',
             resourceType: 'auth',
             resourceId: sanitized.id,
-            summary: `${sanitized.name} (${sanitized.memberCode}) switched session role from ${viewer.role} to ${requestedRole}`,
+            summary: `${sanitized.name} (${sanitized.memberCode}) switched session role from ${previousActing} to ${requestedRole}`,
             payload: {
-              previousRole: viewer.role,
+              previousRole: previousActing,
               activeRole: requestedRole,
-              grantedRoles,
+              baseRole: targetBaseRole,
+              availableRoles,
             },
           });
           return draft;
@@ -2273,7 +2308,10 @@ apiRouter.post('/auth/2fa/enable', requireAuth, async (req: AuthenticatedRequest
         throw new Error('INVALID_CODE');
       }
       user.totpEnabled = true;
-      updatedUser = sanitizeUser(user, viewer.role);
+      updatedUser = attachCooperativeRoles(
+        sanitizeUser(user, viewer.role, viewer.actingRole),
+        draft
+      );
       appendAuditLog(draft, {
         actor: updatedUser,
         action: 'TOTP_2FA_ENABLED',
@@ -2322,7 +2360,10 @@ apiRouter.post('/auth/2fa/disable', requireAuth, async (req: AuthenticatedReques
       }
       user.totpEnabled = false;
       user.encryptedTotpSecret = undefined;
-      updatedUser = sanitizeUser(user, viewer.role);
+      updatedUser = attachCooperativeRoles(
+        sanitizeUser(user, viewer.role, viewer.actingRole),
+        draft
+      );
       appendAuditLog(draft, {
         actor: updatedUser,
         action: 'TOTP_2FA_DISABLED',
@@ -2382,7 +2423,10 @@ apiRouter.post(
         registeredDevice = result.device;
         issuedSecret = result.deviceSecret;
         isUpdate = result.isUpdate;
-        updatedUser = sanitizeUser(user, viewer.role);
+        updatedUser = attachCooperativeRoles(
+          sanitizeUser(user, viewer.role, viewer.actingRole),
+          draft
+        );
 
         appendAuditLog(draft, {
           actor: updatedUser,
@@ -2447,7 +2491,10 @@ apiRouter.delete('/auth/devices/:deviceId', requireAuth, async (req: Authenticat
         throw new Error('DEVICE_NOT_FOUND');
       }
       removedName = removed.deviceName;
-      updatedUser = sanitizeUser(user, viewer.role);
+      updatedUser = attachCooperativeRoles(
+        sanitizeUser(user, viewer.role, viewer.actingRole),
+        draft
+      );
       appendAuditLog(draft, {
         actor: updatedUser,
         action: 'MOBILE_DEVICE_REVOKED',
@@ -2530,8 +2577,10 @@ apiRouter.post('/auth/pin-login', authRateLimiter, async (req, res) => {
 
       const verifiedUser = user!;
       matchedDeviceName = verification.device.deviceName;
-      sanitized = sanitizeUser(verifiedUser);
-      signedToken = signAuthToken(verifiedUser);
+      sanitized = attachCooperativeRoles(sanitizeUser(verifiedUser), draft, {
+        defaultWhenUnset: true,
+      });
+      signedToken = signAuthToken(verifiedUser, sanitized.role, sanitized.actingRole);
 
       appendAuditLog(draft, {
         actor: sanitized,
@@ -2609,7 +2658,7 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
         const currentState = await loadVaultState();
         const canUseGovernanceTiles =
           hasGovernanceCommitteeAccess(currentState, viewer) ||
-          getMemberCommitteeAccess(currentState, viewer.id).isSmsReceiver;
+          getEffectiveCommitteeAccess(currentState, viewer).isSmsReceiver;
         const cleanIcons = sanitizeMobileMemberOverviewIcons(body.mobileOverviewIcons, {
           allowManagerTiles: canUseGovernanceTiles,
           allowAdminTiles: viewer.role === 'admin',
@@ -2651,7 +2700,10 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
       if (parsedThemePreference) {
         target.themePreference = parsedThemePreference;
       }
-      updatedUser = sanitizeUser(target, viewer.role);
+      updatedUser = attachCooperativeRoles(
+        sanitizeUser(target, viewer.role, viewer.actingRole),
+        draft
+      );
       return draft;
     });
 
@@ -2688,7 +2740,10 @@ apiRouter.get('/profile', requireAuth, async (req: AuthenticatedRequest, res) =>
 
     res.json({
       user: {
-        ...sanitizeUser(storedUser, req.authUser!.role),
+        ...attachCooperativeRoles(
+          sanitizeUser(storedUser, req.authUser!.role, req.authUser!.actingRole),
+          state
+        ),
         registrationDetails,
       },
     });
@@ -2726,8 +2781,11 @@ apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedReques
       if (target.authProvider === 'google') {
         target.authProvider = 'both';
       }
-      rotatedSessionToken = signAuthToken(target, viewer.role);
-      updatedUser = sanitizeUser(target, viewer.role);
+      rotatedSessionToken = signAuthToken(target, viewer.role, viewer.actingRole);
+      updatedUser = attachCooperativeRoles(
+        sanitizeUser(target, viewer.role, viewer.actingRole),
+        draft
+      );
 
       appendAuditLog(draft, {
         actor: updatedUser,
@@ -4518,7 +4576,7 @@ apiRouter.get('/contributions', requireAuth, async (req: AuthenticatedRequest, r
   try {
     const state = await loadVaultState();
     const viewer = req.authUser!;
-    const access = getMemberCommitteeAccess(state, viewer.id);
+    const access = getEffectiveCommitteeAccess(state, viewer);
     const isReviewer =
       viewer.role === 'admin' ||
       access.isAccountsMember ||
@@ -5150,8 +5208,8 @@ apiRouter.patch(
           throw new Error('ALREADY_REVIEWED');
         }
 
-        const access = getMemberCommitteeAccess(draft, viewer.id);
-        const verifierRoleLabel = access.hasDesignatedSmsReceiver
+        const access = getEffectiveCommitteeAccess(draft, viewer);
+        const verifierRoleLabel = access.isSmsReceiver
           ? 'Bank Account Holder (SMS Receiver)'
           : 'Accounts Committee';
 
@@ -5779,7 +5837,7 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
       if (viewer.role === 'admin') {
         throw new Error('ADMIN_CANNOT_SHURA_SIGN');
       }
-      const access = getMemberCommitteeAccess(draft, viewer.id);
+      const access = getEffectiveCommitteeAccess(draft, viewer);
       if (!access.isShuraMember) {
         throw new Error('NOT_SHURA_MEMBER');
       }
@@ -8852,8 +8910,8 @@ apiRouter.patch(
 
         const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
         const hasSubs = subs.length > 0;
-        const access = getMemberCommitteeAccess(draft, viewer.id);
-        const verifierRoleLabel = access.hasDesignatedSmsReceiver
+        const access = getEffectiveCommitteeAccess(draft, viewer);
+        const verifierRoleLabel = access.isSmsReceiver
           ? 'Bank Account Holder (SMS Receiver)'
           : 'Accounts Committee';
         const nowIso = new Date().toISOString();

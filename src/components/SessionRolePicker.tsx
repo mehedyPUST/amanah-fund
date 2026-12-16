@@ -5,30 +5,47 @@ import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import {
   ArrowLeftRight,
+  Building2,
+  Calculator,
   Check,
   CheckCircle2,
   ChevronDown,
   Loader2,
+  Scale,
   ShieldCheck,
   User,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { translateRoleLabel } from '../i18n/messages.ts';
-import type { UserRole } from '../types/coop.ts';
-import { normalizeUserRoles } from '../utils/roles.ts';
+import type { CooperativeRole } from '../types/coop.ts';
+import { sanitizeCooperativeRoleArray } from '../utils/roles.ts';
 import { isTopModal, registerTopModal } from '../utils/modalLock.ts';
 import { useCoopSession } from './AppProviders.tsx';
 
-function RoleIcon({ role, className = 'w-4 h-4' }: { role: UserRole; className?: string }) {
-  if (role === 'admin') {
-    return <ShieldCheck className={className} aria-hidden="true" />;
+function RoleIcon({ role, className = 'w-4 h-4' }: { role: CooperativeRole; className?: string }) {
+  switch (role) {
+    case 'admin':
+      return <ShieldCheck className={className} aria-hidden="true" />;
+    case 'shura':
+      return <Scale className={className} aria-hidden="true" />;
+    case 'accounts':
+      return <Calculator className={className} aria-hidden="true" />;
+    case 'bank_holder':
+      return <Building2 className={className} aria-hidden="true" />;
+    default:
+      return <User className={className} aria-hidden="true" />;
   }
-  return <User className={className} aria-hidden="true" />;
 }
 
-const ROLE_ICON_TONE: Record<UserRole, string> = {
+const ROLE_ICON_TONE: Record<CooperativeRole, string> = {
   admin:
     'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-700/50',
+  shura:
+    'bg-amber-500/12 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300 border-amber-200/80 dark:border-amber-700/50',
+  accounts:
+    'bg-teal-500/12 text-teal-700 dark:bg-teal-400/15 dark:text-teal-300 border-teal-200/80 dark:border-teal-700/50',
+  bank_holder:
+    'bg-indigo-500/12 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-700/50',
   member:
     'bg-sky-500/12 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300 border-sky-200/80 dark:border-sky-700/50',
 };
@@ -39,14 +56,16 @@ export function SessionRolePicker({
   onSelect,
   disabled = false,
 }: {
-  roles: UserRole[];
-  selectedRole: UserRole;
-  onSelect: (role: UserRole) => void;
+  roles: CooperativeRole[];
+  selectedRole: CooperativeRole;
+  onSelect: (role: CooperativeRole) => void;
   disabled?: boolean;
 }) {
   const { locale } = useCoopSession();
   const tAuth = useTranslations('Auth');
-  const normalized = normalizeUserRoles(selectedRole, roles);
+  const normalized = sanitizeCooperativeRoleArray(
+    roles.includes(selectedRole) ? roles : [selectedRole, ...roles]
+  );
 
   return (
     <div className="space-y-2.5 text-left">
@@ -132,9 +151,9 @@ export function DashboardRoleSwitcher({
   collapsed = false,
   className = '',
 }: {
-  activeRole: UserRole;
-  roles?: UserRole[];
-  onSwitchRole: (nextRole: UserRole) => void | Promise<void>;
+  activeRole: CooperativeRole;
+  roles?: CooperativeRole[];
+  onSwitchRole: (nextRole: CooperativeRole) => void | Promise<void>;
   switching?: boolean;
   compact?: boolean;
   fullWidth?: boolean;
@@ -153,7 +172,10 @@ export function DashboardRoleSwitcher({
   if (!modalTokenRef.current) {
     modalTokenRef.current = Symbol('DashboardRoleSwitcherMenu');
   }
-  const grantedRoles = normalizeUserRoles(activeRole, roles);
+  const rawList = roles && roles.length > 0 ? roles : [activeRole];
+  const grantedRoles = sanitizeCooperativeRoleArray(
+    rawList.includes(activeRole) ? rawList : [activeRole, ...rawList]
+  );
 
   useEffect(() => {
     setMounted(true);

@@ -18,7 +18,11 @@ import type {
   PublicUser,
 } from '../types/coop.ts';
 import { sortFaqItems } from '../utils/faqDefaults.ts';
-import { SESSION_COOKIE_NAME, verifySessionTokensToUser } from './auth.ts';
+import {
+  SESSION_COOKIE_NAME,
+  attachCooperativeRoles,
+  verifySessionTokensToUser,
+} from './auth.ts';
 import {
   buildDashboardOverview,
   buildMonthlySheetData,
@@ -40,7 +44,7 @@ import {
   type StorageReason,
   type VaultState,
 } from './db.ts';
-import { getMemberCommitteeAccess } from './loanWorkflowService.ts';
+import { getEffectiveCommitteeAccess } from './loanWorkflowService.ts';
 
 export async function getServerSessionUser(): Promise<PublicUser | null> {
   try {
@@ -124,7 +128,7 @@ export function buildDashboardBundleFromState(
   meetings: { meetings: CoopMeeting[] };
   profileChangeRequests: { requests: ProfileChangeRequest[] };
 } {
-  const committeeAccess = getMemberCommitteeAccess(state, viewer.id);
+  const committeeAccess = getEffectiveCommitteeAccess(state, viewer);
   const isStaff =
     viewer.role === 'admin' || committeeAccess.isAccountsMember || committeeAccess.isShuraMember;
 
@@ -330,7 +334,8 @@ export async function prefetchDashboardPageState(): Promise<DehydratedState> {
     }
 
     const state = await loadVaultState();
-    const bundle = buildDashboardBundleFromState(state, user);
+    const enrichedUser = attachCooperativeRoles(user, state);
+    const bundle = buildDashboardBundleFromState(state, enrichedUser);
     const now = new Date();
     const currentMonthKey = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Dhaka',
@@ -342,7 +347,7 @@ export async function prefetchDashboardPageState(): Promise<DehydratedState> {
     await Promise.all([
       queryClient.prefetchQuery({
         queryKey: queryKeys.auth.me(),
-        queryFn: async () => ({ user }),
+        queryFn: async () => ({ user: enrichedUser }),
       }),
       queryClient.prefetchQuery({
         queryKey: queryKeys.dashboard.overview(),

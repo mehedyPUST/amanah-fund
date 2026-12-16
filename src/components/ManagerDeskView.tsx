@@ -58,10 +58,12 @@ import {
   getDhakaCurrentYearMonth,
   round2,
 } from '../utils/format.ts';
+import { buildP2pBorrowerGroups } from '../utils/p2pBorrowerCards.ts';
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { translateRoleLabel } from '../i18n/messages.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { DateInput } from './DateInput.tsx';
 import { ManagerCollectionGoalChart } from './ManagerCollectionGoalChart.tsx';
@@ -166,6 +168,7 @@ export function ManagerDeskView({
   const tStatuses = useTranslations('Status');
   const toast = useToast();
   const queryClient = useQueryClient();
+  const locale = useLocale();
   const ccy = config?.currency || 'BDT';
   const canConfirmCentral = hasDesignatedSmsReceiver
     ? Boolean(isSmsReceiver)
@@ -200,6 +203,7 @@ export function ManagerDeskView({
     requestedTab?.tab || 'contributions'
   );
   const hasUserSelectedTabRef = useRef(Boolean(requestedTab));
+  const prevActingRoleRef = useRef(user.actingRole);
   const [contribSearch, setContribSearch] = useState('');
   const [modal, setModal] = useState<DeskModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
@@ -609,7 +613,39 @@ export function ManagerDeskView({
   const meetingsProfilesCount = scheduledMeetings.length + pendingProfileRequests.length;
 
   useEffect(() => {
+    if (user.actingRole !== prevActingRoleRef.current) {
+      prevActingRoleRef.current = user.actingRole;
+      hasUserSelectedTabRef.current = false;
+    }
     if (loading || hasUserSelectedTabRef.current) return;
+    if (user.actingRole === 'shura') {
+      setActiveTab('qard-hasan');
+      return;
+    }
+    if (user.actingRole === 'accounts') {
+      if (pendingDisbursementLoans.length > 0 && activeP2pAssignmentsCount > 0) {
+        setActiveTab('p2p-routing');
+      } else if (qardHasanActionCount > 0) {
+        setActiveTab('qard-hasan');
+      } else if (pendingContributions.length > 0) {
+        setActiveTab('contributions');
+      } else if (pendingInstallments.length > 0) {
+        setActiveTab('installments');
+      } else {
+        setActiveTab('p2p-routing');
+      }
+      return;
+    }
+    if (user.actingRole === 'bank_holder') {
+      if (pendingContributions.length > 0) {
+        setActiveTab('contributions');
+      } else if (pendingInstallments.length > 0) {
+        setActiveTab('installments');
+      } else {
+        setActiveTab('contributions');
+      }
+      return;
+    }
     if (isShuraMember && !canConfirmCentral && shuraPendingLoans.length > 0) {
       setActiveTab('qard-hasan');
       return;
@@ -626,10 +662,13 @@ export function ManagerDeskView({
     }
   }, [
     loading,
+    user.actingRole,
     isShuraMember,
     canConfirmCentral,
     shuraPendingLoans.length,
     pendingContributions.length,
+    pendingDisbursementLoans.length,
+    activeP2pAssignmentsCount,
     qardHasanActionCount,
     pendingInstallments.length,
     ballotsCount,
@@ -1369,6 +1408,17 @@ export function ManagerDeskView({
     });
   }, [p2pAssignments, p2pStatusFilter, p2pTypeFilter]);
 
+  const p2pBorrowerGroups = useMemo(
+    () =>
+      buildP2pBorrowerGroups({
+        allAssignments: p2pAssignments,
+        filteredAssignments: filteredP2pAssignments,
+        loans,
+        targets: eligibleP2pTargets,
+      }),
+    [p2pAssignments, filteredP2pAssignments, loans, eligibleP2pTargets]
+  );
+
   const tabs: Array<{
     id: ManagerDeskTab;
     label: string;
@@ -1479,6 +1529,21 @@ export function ManagerDeskView({
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="text-xs font-medium px-3 py-2 rounded-xl border border-teal-200/75 dark:border-teal-800/55 bg-teal-50/80 dark:bg-teal-950/35 text-teal-800 dark:text-teal-200">
+              {translateRoleLabel(
+                user.actingRole ||
+                  (user.role === 'admin'
+                    ? 'admin'
+                    : isShuraMember
+                      ? 'shura'
+                      : isAccountsMember
+                        ? 'accounts'
+                        : isSmsReceiver
+                          ? 'bank_holder'
+                          : 'member'),
+                locale === 'bn' ? 'bn' : 'en'
+              )}
+            </div>
             <div className="text-xs font-mono tabular-nums px-3.5 py-2 rounded-xl border border-emerald-200/75 dark:border-emerald-800/55 bg-gradient-to-r from-emerald-50/90 to-teal-50/90 dark:from-emerald-950/40 dark:to-teal-950/40 text-emerald-800 dark:text-emerald-300">
               {t('availableFundBalanceLabel', { amount: formatMoney(availableLiquidity, ccy) })}
             </div>
@@ -2985,10 +3050,13 @@ export function ManagerDeskView({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                  {t('p2pLedgerHeading', { count: filteredP2pAssignments.length })}
+                  {t('p2pLedgerHeading', { count: p2pBorrowerGroups.length })}
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  {t('p2pLedgerDesc')}
+                  {t('p2pBorrowerCardsMeta', {
+                    borrowers: p2pBorrowerGroups.length,
+                    assignments: filteredP2pAssignments.length,
+                  })}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -3021,135 +3089,318 @@ export function ManagerDeskView({
 
             {p2pAssignmentsQuery.isPending ? (
               <div className="space-y-2.5">
-                <Skeleton height={76} />
-                <Skeleton height={76} />
+                <Skeleton height={132} borderRadius={16} />
+                <Skeleton height={132} borderRadius={16} />
               </div>
-            ) : filteredP2pAssignments.length === 0 ? (
+            ) : p2pBorrowerGroups.length === 0 ? (
               <div className="p-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
                 {t('p2pNoAssignments')}
               </div>
             ) : (
-              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredP2pAssignments.map((item) => {
-                  const statusTone =
-                    item.status === 'completed'
-                      ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300'
-                      : item.status === 'submitted'
-                        ? 'border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/35 text-sky-700 dark:text-sky-300'
-                        : item.status === 'cancelled'
-                          ? 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-400'
-                          : 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/35 text-amber-700 dark:text-amber-300';
-                  const statusText =
-                    item.status === 'completed'
-                      ? t('p2pStatusCompleted')
-                      : item.status === 'submitted'
-                        ? t('p2pStatusSubmitted')
-                        : item.status === 'cancelled'
-                          ? t('p2pStatusCancelled')
-                          : t('p2pStatusAssigned');
+              <div className="space-y-4">
+                {p2pBorrowerGroups.map((group) => {
+                  const inFlightTotal = round2(group.submittedAmount + group.assignedOpenAmount);
+                  const isFullySettled =
+                    group.loanTargetAmount > 0 && group.remainingToSettleAmount <= 0;
+                  const isFullyRouted =
+                    group.loanTargetAmount > 0 && group.remainingUnassignedAmount <= 0;
 
                   return (
                     <div
-                      key={item.id}
-                      className="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      key={group.recipientUserId}
+                      className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/90 dark:bg-slate-950/75 overflow-hidden shadow-xs"
                     >
-                      <div className="space-y-1 text-xs min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`px-2 py-0.5 rounded-md border font-semibold ${
-                              item.paymentType === 'contribution'
-                                ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
-                                : 'border-teal-200 dark:border-teal-800 bg-teal-50/80 dark:bg-teal-950/30 text-teal-700 dark:text-teal-300'
+                      {/* Borrower Summary Header & Calculations */}
+                      <div className="p-4 border-b border-slate-100 dark:border-slate-800/90 bg-gradient-to-br from-slate-50/90 via-white to-emerald-50/40 dark:from-slate-900/80 dark:via-slate-950 dark:to-emerald-950/20 space-y-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2.5">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {onViewMemberProfile ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onViewMemberProfile(group.recipientUserId)}
+                                  className="text-sm font-bold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                                >
+                                  {group.recipientName}
+                                </button>
+                              ) : (
+                                <span className="text-sm font-bold text-slate-900 dark:text-white">
+                                  {group.recipientName}
+                                </span>
+                              )}
+                              <span className="text-xs font-mono px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300">
+                                {group.recipientCode}
+                              </span>
+                              {group.applicationIds.map((appId) => (
+                                <span
+                                  key={appId}
+                                  className="text-[11px] font-mono px-2 py-0.5 rounded-md border border-sky-200 dark:border-sky-800/70 bg-sky-50/80 dark:bg-sky-950/35 text-sky-700 dark:text-sky-300"
+                                >
+                                  {appId}
+                                </span>
+                              ))}
+                              {isFullySettled ? (
+                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
+                                  {t('p2pCardFullySettled')}
+                                </span>
+                              ) : isFullyRouted ? (
+                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300">
+                                  {t('p2pCardFullyRouted')}
+                                </span>
+                              ) : null}
+                            </div>
+
+                            <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <span>
+                                {(group.payoutChannel || 'bank').toUpperCase()} ·{' '}
+                                {group.payoutProvider} ({group.payoutAccount})
+                              </span>
+                            </div>
+                          </div>
+
+                          {canActAsAccountsCommittee && group.canAssignMore && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setP2pTargetLoanId(group.primaryLoanId);
+                                if (typeof document !== 'undefined') {
+                                  document
+                                    .getElementById('p2p-target-loan')
+                                    ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                }
+                              }}
+                              className="min-h-[34px] px-2.5 py-1 rounded-xl border border-sky-200 dark:border-sky-800/80 bg-sky-50/90 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:bg-sky-600 hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                            >
+                              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{t('p2pCardAssignMoreBtn')}</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {/* 4-Column Financial Calculation Breakdown */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/75 px-2.5 py-2">
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {t('p2pCardTargetLoan')}
+                            </div>
+                            <div className="text-xs sm:text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">
+                              {formatMoney(group.loanTargetAmount, ccy)}
+                            </div>
+                          </div>
+
+                          <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/25 px-2.5 py-2">
+                            <div className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                              {t('p2pCardSettled')}
+                            </div>
+                            <div className="text-xs sm:text-sm font-mono font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">
+                              {formatMoney(group.settledAmount, ccy)}
+                            </div>
+                          </div>
+
+                          <div className="rounded-xl border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/60 dark:bg-sky-950/25 px-2.5 py-2">
+                            <div className="text-[11px] text-sky-700 dark:text-sky-300">
+                              {t('p2pCardInFlight')}
+                            </div>
+                            <div className="text-xs sm:text-sm font-mono font-bold text-sky-800 dark:text-sky-200 mt-0.5">
+                              {formatMoney(inFlightTotal, ccy)}
+                            </div>
+                            {inFlightTotal > 0 && (
+                              <div className="text-[10px] font-mono text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                                {group.submittedAmount > 0 &&
+                                  t('p2pCardAwaitingAckShort', {
+                                    amount: formatMoney(group.submittedAmount, ccy),
+                                  })}
+                                {group.submittedAmount > 0 && group.assignedOpenAmount > 0 ? ' · ' : ''}
+                                {group.assignedOpenAmount > 0 &&
+                                  t('p2pCardOpenAssignedShort', {
+                                    amount: formatMoney(group.assignedOpenAmount, ccy),
+                                  })}
+                              </div>
+                            )}
+                          </div>
+
+                          <div
+                            className={`rounded-xl border px-2.5 py-2 ${
+                              group.remainingUnassignedAmount > 0
+                                ? 'border-amber-200/85 dark:border-amber-900/60 bg-amber-50/65 dark:bg-amber-950/25'
+                                : 'border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20'
                             }`}
                           >
-                            {item.paymentType === 'contribution'
-                              ? t('p2pTypeContribution')
-                              : t('p2pTypeInstallment')}
-                          </span>
-                          <span className={`px-2 py-0.5 rounded-md border font-semibold ${statusTone}`}>
-                            {statusText}
-                          </span>
-                          {item.isPartial && (
-                            <span className="px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 font-semibold">
-                              {t('p2pPartialBadge')}
-                            </span>
-                          )}
-                          {item.batchGroupId && (
-                            <span className="px-2 py-0.5 rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50/80 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 font-semibold">
-                              {t('p2pBatchBadge')}
-                            </span>
-                          )}
-                          <span className="font-mono font-bold text-slate-900 dark:text-white">
-                            {formatMoney(item.assignedAmount, ccy)}
-                          </span>
-                        </div>
-
-                        <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                          {onViewMemberProfile ? (
-                            <button
-                              type="button"
-                              onClick={() => onViewMemberProfile(item.payerUserId)}
-                              className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                            <div
+                              className={`text-[11px] ${
+                                group.remainingUnassignedAmount > 0
+                                  ? 'text-amber-800 dark:text-amber-300'
+                                  : 'text-emerald-700 dark:text-emerald-300'
+                              }`}
                             >
-                              {item.payerName}
-                            </button>
-                          ) : (
-                            <span>{item.payerName}</span>
-                          )}
-                          <span className="font-mono text-slate-500 dark:text-slate-400">
-                            ({item.payerCode})
-                          </span>
-                          <ArrowRight className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-                          {onViewMemberProfile ? (
-                            <button
-                              type="button"
-                              onClick={() => onViewMemberProfile(item.recipientUserId)}
-                              className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                              {t('p2pCardUnassigned')}
+                            </div>
+                            <div
+                              className={`text-xs sm:text-sm font-mono font-bold mt-0.5 ${
+                                group.remainingUnassignedAmount > 0
+                                  ? 'text-amber-800 dark:text-amber-300'
+                                  : 'text-emerald-700 dark:text-emerald-300'
+                              }`}
                             >
-                              {item.recipientName}
-                            </button>
-                          ) : (
-                            <span>{item.recipientName}</span>
-                          )}
-                          <span className="font-mono text-slate-500 dark:text-slate-400">
-                            ({item.recipientCode})
-                          </span>
-                        </div>
-
-                        <div className="font-mono text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span>{item.targetApplicationId || item.targetLoanId}</span>
-                          {item.billingMonth && (
-                            <span>· {formatBillingMonth(item.billingMonth)}</span>
-                          )}
-                          {item.installmentNumber && (
-                            <span>
-                              · {t('p2pInstallmentNumInline', { num: item.installmentNumber })}
-                            </span>
-                          )}
-                          <span>
-                            · {(item.recipientChannel || 'mfs').toUpperCase()} · {item.recipientProvider}{' '}
-                            ({item.recipientAccountFull || item.recipientAccountMasked || '—'})
-                          </span>
-                        </div>
-
-                        {item.note && (
-                          <div className="text-slate-600 dark:text-slate-400">
-                            {item.note}
+                              {formatMoney(group.remainingUnassignedAmount, ccy)}
+                            </div>
+                            {group.remainingToSettleAmount > 0 &&
+                              group.remainingToSettleAmount !== group.remainingUnassignedAmount && (
+                                <div className="text-[10px] font-mono text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                                  {t('p2pCardRemainingToSettle', {
+                                    amount: formatMoney(group.remainingToSettleAmount, ccy),
+                                  })}
+                                </div>
+                              )}
                           </div>
-                        )}
+                        </div>
+
+                        {/* Stacked P2P Progress Bar + Source Mix */}
+                        <div className="space-y-1.5">
+                          <div className="h-2 w-full rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden flex">
+                            {group.settledPercent > 0 && (
+                              <div
+                                className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-300"
+                                style={{ width: `${group.settledPercent}%` }}
+                              />
+                            )}
+                            {group.submittedPercent > 0 && (
+                              <div
+                                className="h-full bg-sky-500 dark:bg-sky-400 transition-all duration-300"
+                                style={{ width: `${group.submittedPercent}%` }}
+                              />
+                            )}
+                            {group.assignedPercent > 0 && (
+                              <div
+                                className="h-full bg-amber-400 dark:bg-amber-500 transition-all duration-300"
+                                style={{ width: `${group.assignedPercent}%` }}
+                              />
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-600 dark:text-slate-400">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                              <span>
+                                {t('p2pCardContribSubtotal', {
+                                  amount: formatMoney(group.contributionRoutedAmount, ccy),
+                                })}
+                              </span>
+                              <span>·</span>
+                              <span>
+                                {t('p2pCardKistiSubtotal', {
+                                  amount: formatMoney(group.installmentRoutedAmount, ccy),
+                                })}
+                              </span>
+                            </div>
+                            <span>
+                              {t('p2pCardPayersCount', { count: group.activePayersCount })}
+                            </span>
+                          </div>
+                        </div>
                       </div>
 
-                      {canActAsAccountsCommittee && (item.status === 'assigned' || item.status === 'submitted') && (
-                        <button
-                          type="button"
-                          disabled={modalBusy}
-                          onClick={() => confirmCancelP2pAssignment(item)}
-                          className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
-                        >
-                          <Ban className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{tCommon('cancel')}</span>
-                        </button>
-                      )}
+                      {/* Assigned Payers List for this Borrower */}
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                        {group.assignments.map((item) => {
+                          const statusTone =
+                            item.status === 'completed'
+                              ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300'
+                              : item.status === 'submitted'
+                                ? 'border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/35 text-sky-700 dark:text-sky-300'
+                                : item.status === 'cancelled'
+                                  ? 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-400'
+                                  : 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/35 text-amber-700 dark:text-amber-300';
+                          const statusText =
+                            item.status === 'completed'
+                              ? t('p2pStatusCompleted')
+                              : item.status === 'submitted'
+                                ? t('p2pStatusSubmitted')
+                                : item.status === 'cancelled'
+                                  ? t('p2pStatusCancelled')
+                                  : t('p2pStatusAssigned');
+
+                          return (
+                            <div
+                              key={item.id}
+                              className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                            >
+                              <div className="space-y-1 text-xs min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-md border font-semibold ${
+                                      item.paymentType === 'contribution'
+                                        ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                                        : 'border-teal-200 dark:border-teal-800 bg-teal-50/80 dark:bg-teal-950/30 text-teal-700 dark:text-teal-300'
+                                    }`}
+                                  >
+                                    {item.paymentType === 'contribution'
+                                      ? t('p2pTypeContribution')
+                                      : t('p2pTypeInstallment')}
+                                  </span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-md border font-semibold ${statusTone}`}
+                                  >
+                                    {statusText}
+                                  </span>
+                                  {item.isPartial && (
+                                    <span className="px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 font-semibold">
+                                      {t('p2pPartialBadge')}
+                                    </span>
+                                  )}
+                                  {item.batchGroupId && (
+                                    <span className="px-2 py-0.5 rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50/80 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 font-semibold">
+                                      {t('p2pBatchBadge')}
+                                    </span>
+                                  )}
+                                  <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                    {formatMoney(item.assignedAmount, ccy)}
+                                  </span>
+                                </div>
+
+                                <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                                  {onViewMemberProfile ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => onViewMemberProfile(item.payerUserId)}
+                                      className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                                    >
+                                      {item.payerName}
+                                    </button>
+                                  ) : (
+                                    <span>{item.payerName}</span>
+                                  )}
+                                  <span className="font-mono text-slate-500 dark:text-slate-400">
+                                    ({item.payerCode})
+                                  </span>
+                                  <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
+                                    {item.billingMonth && `· ${formatBillingMonth(item.billingMonth)}`}
+                                    {item.installmentNumber &&
+                                      `· ${t('p2pInstallmentNumInline', { num: item.installmentNumber })}`}
+                                  </span>
+                                </div>
+
+                                {item.note && (
+                                  <div className="text-slate-600 dark:text-slate-400">
+                                    {item.note}
+                                  </div>
+                                )}
+                              </div>
+
+                              {canActAsAccountsCommittee &&
+                                (item.status === 'assigned' || item.status === 'submitted') && (
+                                  <button
+                                    type="button"
+                                    disabled={modalBusy}
+                                    onClick={() => confirmCancelP2pAssignment(item)}
+                                    className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+                                  >
+                                    <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>{tCommon('cancel')}</span>
+                                  </button>
+                                )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   );
                 })}

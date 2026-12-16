@@ -17,6 +17,7 @@ import type {
   ContributionRateReviewRecord,
   CoopMeeting,
   CoopNotice,
+  CooperativeRole,
   DashboardOverview,
   DecisionPoll,
   DigitalAgreementRecord,
@@ -380,7 +381,7 @@ export interface RegisterMemberPayload {
 
 export const api = {
   getMe: () => apiRequest<{ user: PublicUser }>('/api/auth/me'),
-  switchRole: async (role: UserRole) => {
+  switchRole: async (role: CooperativeRole) => {
     const res = await apiRequest<{ user: PublicUser; sessionToken?: string }>(
       '/api/auth/switch-role',
       {
