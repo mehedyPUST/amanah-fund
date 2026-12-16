@@ -3225,6 +3225,7 @@ export function DashboardShell() {
                     config={overview?.config || null}
                     user={user}
                     isCommitteeStaff={isGovernanceCommittee}
+                    isShuraMember={isShuraMember}
                     loading={loansLoading || halalProjectsLoading || pollsLoading}
                     onRefresh={handleRefreshWithAutoSync}
                     onViewMemberProfile={handleViewMemberProfile}

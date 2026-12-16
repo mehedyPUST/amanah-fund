@@ -706,11 +706,11 @@
     "continueAsRole": "Continue as {role}",
     "roleDescriptions": {
       "admin": "System settings, member approvals, and audit trails",
-      "shura_member": "Shura loan review, ballots, meeting minutes, and community oversight",
+      "shura_member": "Shura loan review, confidential loan ballots, meeting minutes, and community oversight",
       "accounts_committee": "Monthly deposits, installment verification, and P2P treasury routing",
       "bank_holder": "Verify central cooperative bank/MFS deposits and installments",
       "manager": "Accounts & Shura Treasury oversight and approvals",
-      "member": "Personal savings, Qard Hasan requests, and cooperative voting"
+      "member": "Personal savings, Qard Hasan requests, and cooperative participation"
     },
     "activation": {
       "badge": "Account Activation & Final Agreement",

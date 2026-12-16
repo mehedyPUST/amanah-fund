@@ -72,6 +72,7 @@ import {
   canUserViewLoanDossier,
   computeSeparatedFundPools,
   evaluateMonthlyCollectionPriorityPlan,
+  getActiveCommitteeTerm,
   getEffectiveMemberCommitteeAccess,
   getMemberCommitteeAccess,
 } from './loanWorkflowService.ts';
@@ -413,14 +414,22 @@ export function computeRequiredApprovals(state: VaultState): {
   activeVoters: number;
   requiredApprovals: number;
 } {
-  const activeVoters = state.users.filter((u) => u.status === 'active').length;
-  const requiredApprovals = Math.max(
-    1,
-    Math.ceil(
-      (activeVoters * state.fundConfig.voteThresholdNumerator) /
-        state.fundConfig.voteThresholdDenominator
-    )
-  );
+  // Opinion ballots on Qard Hasan loans are cast only by seated Shura members.
+  const activeTerm = getActiveCommitteeTerm(state);
+  const shuraIds = new Set((activeTerm?.shuraMembers || []).map((seat) => seat.memberId));
+  const activeVoters = state.users.filter(
+    (u) => u.status === 'active' && shuraIds.has(u.id)
+  ).length;
+  const requiredApprovals =
+    activeVoters <= 0
+      ? 0
+      : Math.max(
+          1,
+          Math.ceil(
+            (activeVoters * state.fundConfig.voteThresholdNumerator) /
+              state.fundConfig.voteThresholdDenominator
+          )
+        );
   return { activeVoters, requiredApprovals };
 }
 
@@ -1201,17 +1210,6 @@ export function hydrateLoanForViewer(
   });
 
   const safeVotes = loan.votes || [];
-  const anonymizedVotes = safeVotes.map((v, idx) => {
-    const isSelf = v.voterId === viewer.id;
-    return {
-      ...v,
-      isSelf,
-      voterId: isSelf ? viewer.id : `anon-${v.signatureHash.slice(0, 8)}-${idx + 1}`,
-      voterName: isSelf ? 'You (Verified Member)' : `Anonymous Member #${idx + 1}`,
-      voterRole: (isSelf ? v.voterRole : 'member') as UserRole,
-    };
-  });
-
   const isAdmin = viewer.role === 'admin';
   const approveCountRaw = safeVotes.filter((v) => v.decision === 'approve').length;
   const rejectCountRaw = safeVotes.filter((v) => v.decision === 'reject').length;
@@ -1226,7 +1224,21 @@ export function hydrateLoanForViewer(
 
   // Before reveal: everyone sees only the number of ballots cast — not the tally.
   // After reveal (or admin audit): show approve/reject counts.
+  // Voter identities are never exposed to Shura or general members — only a count.
   const showTally = isAdmin || isRevealed;
+
+  const selfVote = safeVotes.find((v) => v.voterId === viewer.id);
+  const selfVotesOnly = selfVote
+    ? [
+        {
+          ...selfVote,
+          isSelf: true,
+          voterId: viewer.id,
+          voterName: 'You (Shura Member)',
+          voterRole: selfVote.voterRole,
+        },
+      ]
+    : [];
 
   const signedApplicationJson = canDecryptSensitive
     ? loan.signedApplicationJson ||
@@ -1241,11 +1253,13 @@ export function hydrateLoanForViewer(
 
   return {
     ...loan,
-    votes: isAdmin ? anonymizedVotes : anonymizedVotes.filter((v) => v.isSelf),
+    // Non-admins: only their own ballot (no peer identities). Admins get an audit ledger separately.
+    votes: isAdmin ? [] : selfVotesOnly,
     voteResultRevealed: isRevealed,
     totalVotesCast: loan.votes.length,
     approveCount: showTally ? approveCountRaw : undefined,
     rejectCount: showTally ? rejectCountRaw : undefined,
+    // Admin-only full ledger for compliance audits — never sent to Shura or members.
     adminVoteLedger: isAdmin
       ? loan.votes.map((v) => ({
           ...v,

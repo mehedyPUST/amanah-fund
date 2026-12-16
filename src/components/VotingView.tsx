@@ -42,6 +42,7 @@ interface VotingViewProps {
   user: PublicUser;
   loading: boolean;
   isCommitteeStaff?: boolean;
+  isShuraMember?: boolean;
   onRefresh: () => Promise<void>;
   onViewMemberProfile?: (userId: string) => void;
 }
@@ -55,6 +56,7 @@ export function VotingView({
   user,
   loading,
   isCommitteeStaff = false,
+  isShuraMember = false,
   onRefresh,
   onViewMemberProfile,
 }: VotingViewProps) {
@@ -66,7 +68,9 @@ export function VotingView({
   const isAdmin = user.role === 'admin';
   const isStaff = isAdmin || isCommitteeStaff;
   const isVerifiedMember = user.status === 'active';
+  // Polls / Halal projects may still use general member ballots; loan opinion ballots are Shura-only.
   const canCastBallot = isVerifiedMember && !isAdmin;
+  const canCastLoanBallot = isVerifiedMember && !isAdmin && isShuraMember;
 
   const formatCategory = (cat: DecisionPoll['category']) => {
     if (cat === 'policy') return t('catPolicy');
@@ -1304,8 +1308,17 @@ export function VotingView({
                         </div>
                       )}
 
-                      {/* Member/Manager Vote Controls — change allowed until deadline */}
-                      {loan.status === 'pending_vote' && !isRevealed && !isAdmin && (
+                      {loan.status === 'pending_vote' && !isRevealed && !isAdmin && !canCastLoanBallot && (
+                        <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/50 px-3.5 py-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                            Loan opinion ballots are reserved for seated Shura committee members.
+                            You can see how many ballots have been cast, but not who voted.
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Shura-only loan ballot controls — change allowed until deadline */}
+                      {loan.status === 'pending_vote' && !isRevealed && !isAdmin && canCastLoanBallot && (
                         <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
                           {myVote && (
                             <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">

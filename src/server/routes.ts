@@ -7129,6 +7129,9 @@ apiRouter.post(
         }
 
         const { activeVoters, requiredApprovals } = computeRequiredApprovals(draft);
+        if (activeVoters <= 0 || requiredApprovals <= 0) {
+          throw new Error('NO_SHURA_SEATED');
+        }
         const nowDate = new Date();
         const now = nowDate.toISOString();
         const deadline = new Date(nowDate.getTime() + durationHours * 60 * 60 * 1000).toISOString();
@@ -7142,8 +7145,16 @@ apiRouter.post(
         loan.requiredApprovals = requiredApprovals;
 
         const overview = buildDashboardOverview(draft, viewer);
+        const shuraAccess = getMemberCommitteeAccess(draft, viewer.id);
+        const shuraIds = new Set((shuraAccess.shuraMembers || []).map((s) => s.memberId));
+        if (shuraIds.size === 0) {
+          throw new Error('NO_SHURA_SEATED');
+        }
         const eligibleVoters = draft.users.filter(
-          (u) => u.status === 'active' && !isAdminOnlyUser(u) && u.id !== loan.borrowerId
+          (u) =>
+            u.status === 'active' &&
+            shuraIds.has(u.id) &&
+            u.id !== loan.borrowerId
         );
         eligibleVoters.forEach((member) => {
           queueEmailNotification(draft, {
@@ -7200,6 +7211,13 @@ apiRouter.post(
         res.status(409).json({ error: 'This loan is not awaiting governance review to start voting.' });
         return;
       }
+      if (err instanceof Error && err.message === 'NO_SHURA_SEATED') {
+        res.status(409).json({
+          error:
+            'Cannot open a loan ballot until at least one active Shura committee member is seated.',
+        });
+        return;
+      }
       console.error('Initiate loan vote error:', err);
       res.status(500).json({ error: 'Failed to initiate Qard Hasan voting.' });
     }
@@ -7246,6 +7264,11 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
       const voterRecord = draft.users.find((u) => u.id === viewer.id);
       if (!voterRecord || voterRecord.status !== 'active') {
         throw new Error('UNVERIFIED_MEMBER');
+      }
+
+      const access = getEffectiveMemberCommitteeAccess(draft, viewer);
+      if (!access.isShuraMember) {
+        throw new Error('SHURA_ONLY_VOTE');
       }
 
       const loan = draft.loans.find((l) => l.id === id);
@@ -7336,6 +7359,13 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
     }
     if (err instanceof Error && err.message === 'CANNOT_VOTE_OWN') {
       res.status(403).json({ error: 'You cannot vote on your own Qard Hasan application.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'SHURA_ONLY_VOTE') {
+      res.status(403).json({
+        error:
+          'Only seated Shura committee members may cast ballots on Qard Hasan loan applications.',
+      });
       return;
     }
     console.error('Vote error:', err);

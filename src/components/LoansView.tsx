@@ -3164,7 +3164,7 @@ export function LoansView({
                           </div>
                         </div>
 
-                        {!isAdmin && user.status === 'active' && !myVote && (
+                        {!isAdmin && user.status === 'active' && isShuraMember && !myVote && (
                           <div className="flex items-center gap-2 shrink-0">
                             <button
                               type="button"
