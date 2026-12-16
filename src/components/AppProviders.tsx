@@ -542,6 +542,7 @@ export function AppProviders({
   const switchSessionRole = useCallback(
     async (nextRole: SessionRole): Promise<PublicUser> => {
       const res = await api.switchRole(nextRole);
+      resetRealtimeClient();
       setUser(res.user);
       broadcastAuthEvent('login');
       await Promise.all([
@@ -549,6 +550,7 @@ export function AppProviders({
         queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.community.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.public.all }),
       ]);
       return res.user;
     },

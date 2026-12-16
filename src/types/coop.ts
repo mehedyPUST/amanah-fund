@@ -878,6 +878,9 @@ export interface LoanRequest {
   purpose: string;
   urgencyLevel?: LoanUrgencyLevel;
   priorityScore?: number;
+  priorityUpdatedBy?: string;
+  priorityUpdatedAt?: string;
+  priorityNote?: string;
   encryptedSensitiveNotes: EncryptedEnvelope;
   decryptedSensitiveNotes?: LoanSensitiveDetails;
   status:
@@ -1050,6 +1053,7 @@ export interface CoopMeeting {
   agenda: string;
   scheduledFor: string;
   locationOrLink: string;
+  audience?: 'all_members' | 'shura_committee' | 'accounts_committee';
   status: 'scheduled' | 'completed' | 'cancelled';
   createdById: string;
   createdByName: string;

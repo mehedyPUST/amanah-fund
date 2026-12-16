@@ -3184,7 +3184,16 @@
     "shuraDeclinedToastDesc": "{id} was declined with your reason and cannot go to the Accounts Committee.",
     "urgencyLabel_emergency": "Emergency Priority",
     "urgencyLabel_high": "High Priority",
-    "urgencyLabel_normal": "Standard Priority"
+    "urgencyLabel_normal": "Standard Priority",
+    "priorityControlLabel": "Shura Priority",
+    "priorityUpdatedTitle": "Loan Priority Updated",
+    "priorityUpdatedDesc": "{id} priority set to {priority}.",
+    "meetingAudienceLabel": "Meeting Audience",
+    "audienceAllMembers": "All Active Members",
+    "audienceShuraCommittee": "Shura Committee Only",
+    "audienceAccountsCommittee": "Accounts Committee Only",
+    "bankHolderOfflineTitle": "Bank Account Holder Duty Notice",
+    "bankHolderOfflineDesc": "Your primary committee duties cover offline bank cheque withdrawals and physical bank deposits with cooperative signatories. Only the designated Bank SMS Receiver can confirm online central deposits and loan repayments."
   },
   "Admin": {
     "approvingPanelTitle": "Member Approving & Activation Panel",

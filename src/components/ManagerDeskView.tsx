@@ -149,7 +149,6 @@ export function ManagerDeskView({
   hasDesignatedSmsReceiver = false,
   smsReceiverMemberName,
   smsReceiverMemberCode,
-  isCommitteeStaff = false,
   hasSeatedAccountsCommittee = false,
   loading = false,
   availableLiquidity,
@@ -206,9 +205,13 @@ export function ManagerDeskView({
   const [contribSearch, setContribSearch] = useState('');
   const [modal, setModal] = useState<DeskModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
+  const [priorityUpdatingId, setPriorityUpdatingId] = useState<string | null>(null);
   const [dossierLoan, setDossierLoan] = useState<LoanRequest | null>(null);
   const [communityDrafts, setCommunityDrafts] = useState<CommunityPost[]>([]);
   const [draftsLoading, setDraftsLoading] = useState(false);
+
+  const activeRoleKey = `${user.role}:${user.activeSessionRole || ''}:${isAccountsMember}:${isShuraMember}:${isBankHolderMember}:${isSmsReceiver}`;
+  const prevRoleKeyRef = useRef(activeRoleKey);
 
   // P2P Routing & Payment Assignment state
   const ALL_DUE_OPTION = '__ALL_DUE__';
@@ -651,11 +654,25 @@ export function ManagerDeskView({
   const [pollClosesAt, setPollClosesAt] = useState('');
 
   // Schedule Meeting state
+  const defaultMeetingAudience: NonNullable<CoopMeeting['audience']> =
+    isShuraMember && user.role !== 'admin' ? 'shura_committee' : 'all_members';
   const [meetingTitle, setMeetingTitle] = useState('');
   const [meetingWhen, setMeetingWhen] = useState('');
   const [meetingWhere, setMeetingWhere] = useState('');
   const [meetingAgenda, setMeetingAgenda] = useState('');
+  const [meetingAudience, setMeetingAudience] =
+    useState<NonNullable<CoopMeeting['audience']>>(defaultMeetingAudience);
   const [rewritingMeeting, setRewritingMeeting] = useState(false);
+
+  useEffect(() => {
+    if (prevRoleKeyRef.current !== activeRoleKey) {
+      prevRoleKeyRef.current = activeRoleKey;
+      if (!requestedTab?.tab) {
+        hasUserSelectedTabRef.current = false;
+      }
+      setMeetingAudience(defaultMeetingAudience);
+    }
+  }, [activeRoleKey, requestedTab?.tab, defaultMeetingAudience]);
 
   const pendingContributions = contributions.filter(
     (c) => c.status === 'pending' && c.settlementChannel !== 'p2p'
@@ -673,15 +690,27 @@ export function ManagerDeskView({
     );
   });
 
-  const shuraPendingLoans = loans.filter((l) => l.status === 'pending_shura_review');
+  const byPriorityDesc = (a: LoanRequest, b: LoanRequest) => {
+    const scoreDiff = (b.priorityScore ?? 0) - (a.priorityScore ?? 0);
+    if (scoreDiff !== 0) return scoreDiff;
+    return String(a.requestedAt || '').localeCompare(String(b.requestedAt || ''));
+  };
+
+  const shuraPendingLoans = loans
+    .filter((l) => l.status === 'pending_shura_review')
+    .sort(byPriorityDesc);
   const pendingGuarantorLoans = loans.filter((l) => l.status === 'pending_guarantor');
-  const pendingReviewLoans = loans.filter((l) => l.status === 'pending_manager_review');
-  const pendingDisbursementLoans = loans.filter(
-    (l) =>
-      l.status === 'pending_accounts_decision' ||
-      l.status === 'approved_pending_disbursement' ||
-      l.status === 'deferred_next_month'
-  );
+  const pendingReviewLoans = loans
+    .filter((l) => l.status === 'pending_manager_review')
+    .sort(byPriorityDesc);
+  const pendingDisbursementLoans = loans
+    .filter(
+      (l) =>
+        l.status === 'pending_accounts_decision' ||
+        l.status === 'approved_pending_disbursement' ||
+        l.status === 'deferred_next_month'
+    )
+    .sort(byPriorityDesc);
   const votingLoans = loans.filter((l) => l.status === 'pending_vote');
   const openPolls = polls.filter((p) => p.status === 'open');
   const openProjects = halalProjects.filter((p) => p.votingStatus === 'open');
@@ -705,25 +734,44 @@ export function ManagerDeskView({
       : [];
   const scheduledMeetings = meetings.filter((m) => m.status === 'scheduled');
 
+  const isGovernanceStaffRole =
+    user.role === 'admin' || isAccountsMember || isShuraMember;
   const qardHasanActionCount =
-    shuraPendingLoans.length +
-    pendingReviewLoans.length +
-    pendingDisbursementLoans.length +
-    votingLoans.length +
-    pendingGuarantorLoans.length;
+    user.role === 'admin'
+      ? shuraPendingLoans.length +
+        pendingReviewLoans.length +
+        pendingDisbursementLoans.length +
+        votingLoans.length +
+        pendingGuarantorLoans.length
+      : isShuraMember
+        ? shuraPendingLoans.length + pendingReviewLoans.length + votingLoans.length
+        : isAccountsMember
+          ? pendingReviewLoans.length + pendingDisbursementLoans.length + votingLoans.length
+          : 0;
   const ballotsCount = votingLoans.length + openPolls.length + openProjects.length;
   const meetingsProfilesCount = scheduledMeetings.length + pendingProfileRequests.length;
 
   useEffect(() => {
     if (loading || hasUserSelectedTabRef.current) return;
-    if (isShuraMember && !canConfirmCentral && shuraPendingLoans.length > 0) {
+    if (isShuraMember && !canConfirmCentral) {
       setActiveTab('qard-hasan');
       return;
     }
-    if (canConfirmCentral && pendingContributions.length > 0) return;
+    if (!isGovernanceStaffRole) {
+      if (pendingContributions.length > 0) {
+        setActiveTab('contributions');
+      } else if (pendingInstallments.length > 0) {
+        setActiveTab('installments');
+      }
+      return;
+    }
+    if (canConfirmCentral && pendingContributions.length > 0) {
+      setActiveTab('contributions');
+      return;
+    }
     if (qardHasanActionCount > 0) {
       setActiveTab('qard-hasan');
-    } else if (pendingInstallments.length > 0) {
+    } else if (pendingInstallments.length > 0 && (canConfirmCentral || user.role === 'admin')) {
       setActiveTab('installments');
     } else if (ballotsCount > 0) {
       setActiveTab('ballots');
@@ -732,7 +780,10 @@ export function ManagerDeskView({
     }
   }, [
     loading,
+    activeRoleKey,
+    user.role,
     isShuraMember,
+    isGovernanceStaffRole,
     canConfirmCentral,
     shuraPendingLoans.length,
     pendingContributions.length,
@@ -964,6 +1015,34 @@ export function ManagerDeskView({
           );
         },
       });
+    }
+  }
+
+  async function handleUpdateLoanPriority(
+    loan: LoanRequest,
+    urgencyLevel: 'normal' | 'high' | 'emergency'
+  ) {
+    if (priorityUpdatingId === loan.id) return;
+    const appId = loan.applicationId || loan.id;
+    setPriorityUpdatingId(loan.id);
+    try {
+      await api.updateLoanPriority(loan.id, { urgencyLevel });
+      await onRefresh();
+      toast.success(
+        t('priorityUpdatedTitle'),
+        t('priorityUpdatedDesc', {
+          id: appId,
+          priority: t(`urgencyLabel_${urgencyLevel}`),
+        })
+      );
+    } catch (err) {
+      showNotice(
+        'red',
+        t('actionFailedTitle'),
+        err instanceof Error ? err.message : t('unexpectedError')
+      );
+    } finally {
+      setPriorityUpdatingId(null);
     }
   }
 
@@ -1230,8 +1309,15 @@ export function ManagerDeskView({
     });
   }
 
+  function meetingAudienceLabel(audience?: CoopMeeting['audience']) {
+    if (audience === 'shura_committee') return t('audienceShuraCommittee');
+    if (audience === 'accounts_committee') return t('audienceAccountsCommittee');
+    return t('audienceAllMembers');
+  }
+
   function handleScheduleMeeting(e: FormEvent) {
     e.preventDefault();
+    const chosenAudience = meetingAudience;
     setModal({
       mode: 'confirm',
       tone: 'emerald',
@@ -1239,6 +1325,7 @@ export function ManagerDeskView({
       description: t('scheduleMeetingDesc'),
       details: [
         { label: t('meetingTitleDetail'), value: meetingTitle.trim() },
+        { label: t('meetingAudienceLabel'), value: meetingAudienceLabel(chosenAudience) },
         { label: t('dateAndTime'), value: formatDateTime(meetingWhen.trim()) },
         { label: t('locationOrLink'), value: meetingWhere.trim() },
       ],
@@ -1249,11 +1336,13 @@ export function ManagerDeskView({
           agenda: meetingAgenda.trim() || undefined,
           scheduledFor: meetingWhen.trim(),
           locationOrLink: meetingWhere.trim(),
+          audience: chosenAudience,
         });
         setMeetingTitle('');
         setMeetingWhen('');
         setMeetingWhere('');
         setMeetingAgenda('');
+        setMeetingAudience(defaultMeetingAudience);
         setModal(null);
         await onRefresh();
         toast.success(t('meetingScheduledTitle'), t('meetingScheduledDesc'));
@@ -1734,6 +1823,15 @@ export function ManagerDeskView({
             </div>
           </div>
 
+          {isBankHolderMember && !isSmsReceiver && (
+            <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/75 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+              <div className="font-semibold">{t('bankHolderOfflineTitle')}</div>
+              <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
+                {t('bankHolderOfflineDesc')}
+              </p>
+            </div>
+          )}
+
           {loading ? (
             <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
               {[1, 2, 3].map((row) => (
@@ -1953,6 +2051,27 @@ export function ManagerDeskView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
+                        {(isShuraMember || user.role === 'admin') && !isSelfBorrower && (
+                          <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                            <span>{t('priorityControlLabel')}:</span>
+                            <select
+                              aria-label={t('priorityControlLabel')}
+                              disabled={priorityUpdatingId === loan.id}
+                              value={urgency}
+                              onChange={(e) =>
+                                void handleUpdateLoanPriority(
+                                  loan,
+                                  e.target.value as 'normal' | 'high' | 'emergency'
+                                )
+                              }
+                              className="min-h-[38px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-800 dark:text-slate-100 cursor-pointer disabled:opacity-50"
+                            >
+                              <option value="normal">{t('urgencyLabel_normal')}</option>
+                              <option value="high">{t('urgencyLabel_high')}</option>
+                              <option value="emergency">{t('urgencyLabel_emergency')}</option>
+                            </select>
+                          </label>
+                        )}
                         <button
                           type="button"
                           onClick={() => setDossierLoan(loan)}
@@ -2273,6 +2392,10 @@ export function ManagerDeskView({
                 {pendingDisbursementLoans.map((loan) => {
                   const shortLiquidity = loan.amount > availableLiquidity;
                   const isDeferred = loan.status === 'deferred_next_month';
+                  const urgency = loan.urgencyLevel || 'normal';
+                  const canAdjustPriority =
+                    (isShuraMember || user.role === 'admin') &&
+                    (user.role === 'admin' || loan.borrowerId !== user.id);
                   return (
                     <div
                       key={loan.id}
@@ -2284,6 +2407,17 @@ export function ManagerDeskView({
                             {loan.applicationId || loan.id}
                           </span>
                           <StatusText status={loan.status} />
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                              urgency === 'emergency'
+                                ? 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                                : urgency === 'high'
+                                  ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                                  : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {t(`urgencyLabel_${urgency}`)}
+                          </span>
                           {isDeferred && (
                             <span className="font-mono text-amber-700 dark:text-amber-400 font-medium">
                               {t('deferredToMonthBadge', {
@@ -2323,6 +2457,28 @@ export function ManagerDeskView({
                           </div>
                         )}
                       </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
+                      {canAdjustPriority && (
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                          <span>{t('priorityControlLabel')}:</span>
+                          <select
+                            aria-label={t('priorityControlLabel')}
+                            disabled={priorityUpdatingId === loan.id}
+                            value={urgency}
+                            onChange={(e) =>
+                              void handleUpdateLoanPriority(
+                                loan,
+                                e.target.value as 'normal' | 'high' | 'emergency'
+                              )
+                            }
+                            className="min-h-[38px] sm:min-h-0 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-800 dark:text-slate-100 cursor-pointer disabled:opacity-50"
+                          >
+                            <option value="normal">{t('urgencyLabel_normal')}</option>
+                            <option value="high">{t('urgencyLabel_high')}</option>
+                            <option value="emergency">{t('urgencyLabel_emergency')}</option>
+                          </select>
+                        </label>
+                      )}
                       {!canActAsAccountsCommittee ? (
                         <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 shrink-0">
                           {t('accountsCommitteeOnlyNote')}
@@ -2368,6 +2524,7 @@ export function ManagerDeskView({
                           </button>
                         </div>
                       )}
+                      </div>
                     </div>
                   );
                 })}
@@ -3424,6 +3581,15 @@ export function ManagerDeskView({
             </h3>
           </div>
 
+          {isBankHolderMember && !isSmsReceiver && (
+            <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/75 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+              <div className="font-semibold">{t('bankHolderOfflineTitle')}</div>
+              <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
+                {t('bankHolderOfflineDesc')}
+              </p>
+            </div>
+          )}
+
           {pendingInstallments.length === 0 ? (
             <div className="p-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
               {t('installmentsEmpty')}
@@ -3850,6 +4016,24 @@ export function ManagerDeskView({
                   className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30 transition-colors"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('meetingAudienceLabel')}
+                </label>
+                <select
+                  value={meetingAudience}
+                  onChange={(e) =>
+                    setMeetingAudience(
+                      e.target.value as NonNullable<CoopMeeting['audience']>
+                    )
+                  }
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30 transition-colors"
+                >
+                  <option value="all_members">{t('audienceAllMembers')}</option>
+                  <option value="shura_committee">{t('audienceShuraCommittee')}</option>
+                  <option value="accounts_committee">{t('audienceAccountsCommittee')}</option>
+                </select>
+              </div>
               <textarea
                 rows={3}
                 value={meetingAgenda}
@@ -3863,7 +4047,7 @@ export function ManagerDeskView({
                   disabled={modalBusy || rewritingMeeting}
                   className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer disabled:opacity-50 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
                 >
-                  {t('scheduleNotifyAllBtn')}
+                  {t('scheduleNotifyBtn')}
                 </button>
                 <button
                   type="button"
@@ -3889,9 +4073,12 @@ export function ManagerDeskView({
                       className="px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="space-y-0.5 min-w-0">
-                        <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                        <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                           <span className="truncate">{m.title}</span>
                           <StatusText status={m.status} />
+                          <span className="px-2 py-0.5 rounded-md border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 text-[11px] font-medium text-teal-700 dark:text-teal-300">
+                            {meetingAudienceLabel(m.audience)}
+                          </span>
                         </div>
                         <div className="font-mono text-slate-500 dark:text-slate-400">
                           {formatDateTime(m.scheduledFor)} · {m.locationOrLink}
@@ -4117,7 +4304,11 @@ export function ManagerDeskView({
 
       {/* Manager Oversight: Monthly Collection Progress vs Goals + Member Audit Log */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
-        <div className="xl:col-span-7 flex flex-col [&>section]:flex-1">
+        <div
+          className={`${
+            isGovernanceStaffRole ? 'xl:col-span-7' : 'xl:col-span-12'
+          } flex flex-col [&>section]:flex-1`}
+        >
           <ManagerCollectionGoalChart
             contributions={contributions}
             config={config}
@@ -4125,12 +4316,14 @@ export function ManagerDeskView({
             loading={loading}
           />
         </div>
-        <div className="xl:col-span-5 flex flex-col [&>section]:flex-1">
-          <MemberAuditLogWidget
-            isCommitteeStaff={isCommitteeStaff || isAccountsMember}
-            onViewMemberProfile={onViewMemberProfile}
-          />
-        </div>
+        {isGovernanceStaffRole && (
+          <div className="xl:col-span-5 flex flex-col [&>section]:flex-1">
+            <MemberAuditLogWidget
+              isCommitteeStaff={isAccountsMember || isShuraMember}
+              onViewMemberProfile={onViewMemberProfile}
+            />
+          </div>
+        )}
       </div>
 
       <ActionModal

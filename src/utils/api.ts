@@ -1010,6 +1010,14 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  updateLoanPriority: (
+    id: string,
+    payload: { urgencyLevel: LoanUrgencyLevel; note?: string }
+  ) =>
+    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/priority`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   accountsPriorityDeferLoans: (payload?: { loanIds?: string[]; note?: string }) =>
     apiRequest<{
       deferredLoans: LoanRequest[];
@@ -1739,6 +1747,7 @@ export const api = {
     agenda?: string;
     scheduledFor: string;
     locationOrLink: string;
+    audience?: CoopMeeting['audience'];
   }) =>
     apiRequest<{ meeting: CoopMeeting }>('/api/meetings', {
       method: 'POST',

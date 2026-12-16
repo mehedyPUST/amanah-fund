@@ -34,6 +34,7 @@ import type {
   InstallmentSubmissionEntry,
   LoanGuarantor,
   LoanRequest,
+  LoanUrgencyLevel,
   LoanVote,
   MaritalStatus,
   MediaSyncReport,
@@ -737,8 +738,15 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
       return;
     }
 
-    const sanitized = sanitizeUserWithSessionRoles(state, user);
-    const token = signAuthToken(user);
+    const initialSanitized = sanitizeUserWithSessionRoles(state, user);
+    const initialSessionRole = initialSanitized.activeSessionRole || 'member';
+    const initialBaseRole = sessionRoleToBaseRole(initialSessionRole);
+    const sanitized = sanitizeUserWithSessionRoles(state, user, {
+      activeBaseRole: initialBaseRole,
+      activeSessionRole: initialSessionRole,
+      sessionRoleLocked: true,
+    });
+    const token = signAuthToken(user, initialBaseRole, initialSessionRole);
     setAuthCookie(req, res, token);
 
     await updateVaultState((draft) => {
@@ -831,8 +839,15 @@ apiRouter.post('/auth/activate-membership', authRateLimiter, async (req, res) =>
 
     const activatedUser = result.user;
     const activatedAt = result.activatedAt;
-    const sanitized = sanitizeUserWithSessionRoles(nextState, activatedUser);
-    const sessionToken = signAuthToken(activatedUser);
+    const initialSanitized = sanitizeUserWithSessionRoles(nextState, activatedUser);
+    const initialSessionRole = initialSanitized.activeSessionRole || 'member';
+    const initialBaseRole = sessionRoleToBaseRole(initialSessionRole);
+    const sanitized = sanitizeUserWithSessionRoles(nextState, activatedUser, {
+      activeBaseRole: initialBaseRole,
+      activeSessionRole: initialSessionRole,
+      sessionRoleLocked: true,
+    });
+    const sessionToken = signAuthToken(activatedUser, initialBaseRole, initialSessionRole);
     setAuthCookie(req, res, sessionToken);
 
     let confirmationEmailSent = false;
@@ -2617,8 +2632,15 @@ apiRouter.post('/auth/pin-login', authRateLimiter, async (req, res) => {
 
       const verifiedUser = user!;
       matchedDeviceName = verification.device.deviceName;
-      sanitized = sanitizeUserWithSessionRoles(draft, verifiedUser);
-      signedToken = signAuthToken(verifiedUser);
+      const initialSanitized = sanitizeUserWithSessionRoles(draft, verifiedUser);
+      const initialSessionRole = initialSanitized.activeSessionRole || 'member';
+      const initialBaseRole = sessionRoleToBaseRole(initialSessionRole);
+      sanitized = sanitizeUserWithSessionRoles(draft, verifiedUser, {
+        activeBaseRole: initialBaseRole,
+        activeSessionRole: initialSessionRole,
+        sessionRoleLocked: true,
+      });
+      signedToken = signAuthToken(verifiedUser, initialBaseRole, initialSessionRole);
 
       appendAuditLog(draft, {
         actor: sanitized,
@@ -2694,9 +2716,11 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
         parsedMobileIcons = null;
       } else {
         const currentState = await loadVaultState();
+        const effectiveAccess = getEffectiveMemberCommitteeAccess(currentState, viewer);
         const canUseGovernanceTiles =
           hasGovernanceCommitteeAccess(currentState, viewer) ||
-          getMemberCommitteeAccess(currentState, viewer.id).isSmsReceiver;
+          effectiveAccess.isBankHolderMember ||
+          effectiveAccess.isSmsReceiver;
         const cleanIcons = sanitizeMobileMemberOverviewIcons(body.mobileOverviewIcons, {
           allowManagerTiles: canUseGovernanceTiles,
           allowAdminTiles: viewer.role === 'admin',
@@ -6395,6 +6419,128 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
     }
     console.error('Shura review error:', err);
     res.status(500).json({ error: 'Failed to submit Shura Committee decision.' });
+  }
+});
+
+/** Shura Committee or Admin sets/updates Qard Hasan loan priority tier. */
+apiRouter.patch('/loans/:id/priority', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const viewer = req.authUser!;
+    const rawUrgency = String(req.body?.urgencyLevel || '').trim().toLowerCase();
+    const urgencyLevel: LoanUrgencyLevel | null =
+      rawUrgency === 'emergency'
+        ? 'emergency'
+        : rawUrgency === 'high'
+          ? 'high'
+          : rawUrgency === 'normal'
+            ? 'normal'
+            : null;
+    if (!urgencyLevel) {
+      res.status(400).json({
+        error: 'Priority urgencyLevel must be "normal", "high", or "emergency".',
+      });
+      return;
+    }
+    const note = String(req.body?.note || '').trim().slice(0, 300);
+
+    let updatedLoan: LoanRequest | null = null;
+    const latestState = await updateVaultState((draft) => {
+      const loan = draft.loans.find((l) => l.id === id);
+      if (!loan) return draft;
+
+      const access = getEffectiveMemberCommitteeAccess(draft, viewer);
+      if (viewer.role !== 'admin' && !access.isShuraMember) {
+        throw new Error('NOT_SHURA_OR_ADMIN');
+      }
+      if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
+        throw new Error('CANNOT_SELF_PRIORITIZE');
+      }
+      if (
+        ![
+          'pending_shura_review',
+          'shura_declined',
+          'pending_manager_review',
+          'pending_vote',
+          'pending_accounts_decision',
+          'approved_pending_disbursement',
+          'deferred_next_month',
+        ].includes(loan.status)
+      ) {
+        throw new Error('CANNOT_UPDATE_PRIORITY_FOR_STATUS');
+      }
+
+      const nowIso = new Date().toISOString();
+      loan.urgencyLevel = urgencyLevel;
+      loan.priorityScore = computeLoanPriorityScore(urgencyLevel, loan.requestedAt);
+      loan.priorityUpdatedBy = viewer.name;
+      loan.priorityUpdatedAt = nowIso;
+      if (note) {
+        loan.priorityNote = note;
+      } else {
+        delete loan.priorityNote;
+      }
+
+      appendAuditLog(draft, {
+        actor: viewer,
+        action: 'LOAN_PRIORITY_UPDATED',
+        resourceType: 'loan',
+        resourceId: loan.id,
+        summary: `${viewer.name} set Qard Hasan priority for ${loan.applicationId || loan.id} to ${urgencyLevel.toUpperCase()}${note ? ` (${note})` : ''}`,
+        payload: {
+          loanId: loan.id,
+          applicationId: loan.applicationId || loan.id,
+          urgencyLevel,
+          priorityScore: loan.priorityScore,
+          note: note || undefined,
+        },
+      });
+
+      updatedLoan = loan;
+      return draft;
+    });
+
+    if (!updatedLoan) {
+      res.status(404).json({ error: 'Loan application not found.' });
+      return;
+    }
+
+    const finalLoan = updatedLoan as LoanRequest;
+    broadcastRealtimeEvent('loan:reviewed', {
+      loanId: finalLoan.id,
+      status: finalLoan.status,
+      urgencyLevel: finalLoan.urgencyLevel,
+    });
+    broadcastRealtimeEvent('audit:updated', {
+      action: 'LOAN_PRIORITY_UPDATED',
+      resourceType: 'loan',
+      resourceId: finalLoan.id,
+    });
+
+    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === 'NOT_SHURA_OR_ADMIN') {
+        res.status(403).json({
+          error: 'Only active Shura Committee members or administrators can update Qard Hasan priority.',
+        });
+        return;
+      }
+      if (err.message === 'CANNOT_SELF_PRIORITIZE') {
+        res.status(403).json({
+          error: 'Shura members cannot alter the priority tier of their own loan application.',
+        });
+        return;
+      }
+      if (err.message === 'CANNOT_UPDATE_PRIORITY_FOR_STATUS') {
+        res.status(409).json({
+          error: 'Priority can only be adjusted before loan disbursement or final rejection.',
+        });
+        return;
+      }
+    }
+    console.error('Loan priority update error:', err);
+    res.status(500).json({ error: 'Failed to update Qard Hasan priority.' });
   }
 });
 
@@ -16879,12 +17025,22 @@ apiRouter.post(
   }
 );
 
-apiRouter.get('/meetings', requireAuth, async (_req: AuthenticatedRequest, res) => {
+apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const state = await loadVaultState();
-    const meetings = [...(state.meetings || [])].sort((a, b) =>
-      b.scheduledFor.localeCompare(a.scheduledFor)
-    );
+    const viewer = req.authUser!;
+    const access = getEffectiveMemberCommitteeAccess(state, viewer);
+    const meetings = [...(state.meetings || [])]
+      .filter((m) => {
+        if (m.audience === 'shura_committee') {
+          return viewer.role === 'admin' || access.isShuraMember;
+        }
+        if (m.audience === 'accounts_committee') {
+          return viewer.role === 'admin' || access.isAccountsMember;
+        }
+        return true;
+      })
+      .sort((a, b) => b.scheduledFor.localeCompare(a.scheduledFor));
     res.json({ meetings });
   } catch (err) {
     console.error('Load meetings error:', err);
@@ -16903,6 +17059,11 @@ apiRouter.post(
       const agenda = String(req.body?.agenda || '').trim();
       const scheduledFor = String(req.body?.scheduledFor || '').trim();
       const locationOrLink = stripCrlf(req.body?.locationOrLink, 320);
+      const rawAudience = String(req.body?.audience || 'all_members').trim();
+      const audience: NonNullable<CoopMeeting['audience']> =
+        rawAudience === 'shura_committee' || rawAudience === 'accounts_committee'
+          ? rawAudience
+          : 'all_members';
 
       if (!title || !scheduledFor || !locationOrLink) {
         res.status(400).json({
@@ -16917,6 +17078,7 @@ apiRouter.post(
         agenda: agenda || 'Regular cooperative treasury & member review session.',
         scheduledFor,
         locationOrLink,
+        audience,
         status: 'scheduled',
         createdById: viewer.id,
         createdByName: viewer.name,
@@ -16927,33 +17089,56 @@ apiRouter.post(
         draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
         draft.meetings.unshift(meeting);
 
-        draft.users
-          .filter((u) => u.status === 'active')
-          .forEach((member) => {
-            queueEmailNotification(draft, {
-              type: 'meeting_scheduled',
-              recipientEmail: member.email,
-              recipientName: member.name,
-              recipientUserId: member.id,
-              subject: `Cooperative Meeting Notice: ${title}`,
-              body: `Assalamu Alaikum ${member.name}, ${viewer.name} scheduled a cooperative meeting "${title}" for ${scheduledFor} (${locationOrLink}). Agenda: ${meeting.agenda}`,
-              relatedId: meeting.id,
-            });
+        const access = getMemberCommitteeAccess(draft, viewer.id);
+        const audienceLabel =
+          audience === 'shura_committee'
+            ? 'Shura Committee'
+            : audience === 'accounts_committee'
+              ? 'Accounts Committee'
+              : 'Cooperative';
+
+        const recipients = draft.users.filter((u) => {
+          if (u.status !== 'active') return false;
+          if (audience === 'shura_committee') {
+            return (
+              u.id === viewer.id ||
+              access.shuraMembers.some((seat) => seat.memberId === u.id)
+            );
+          }
+          if (audience === 'accounts_committee') {
+            return (
+              u.id === viewer.id ||
+              access.accountsMembers.some((seat) => seat.memberId === u.id)
+            );
+          }
+          return true;
+        });
+
+        recipients.forEach((member) => {
+          queueEmailNotification(draft, {
+            type: 'meeting_scheduled',
+            recipientEmail: member.email,
+            recipientName: member.name,
+            recipientUserId: member.id,
+            subject: `${audienceLabel} Meeting Notice: ${title}`,
+            body: `Assalamu Alaikum ${member.name}, ${viewer.name} scheduled a ${audienceLabel.toLowerCase()} meeting "${title}" for ${scheduledFor} (${locationOrLink}). Agenda: ${meeting.agenda}`,
+            relatedId: meeting.id,
           });
+        });
 
         appendAuditLog(draft, {
           actor: viewer,
           action: 'MEETING_SCHEDULED',
           resourceType: 'notification',
           resourceId: meeting.id,
-          summary: `${viewer.name} scheduled cooperative meeting "${title}" for ${scheduledFor}`,
-          payload: { meetingId: meeting.id, title, scheduledFor, locationOrLink },
+          summary: `${viewer.name} scheduled ${audienceLabel.toLowerCase()} meeting "${title}" for ${scheduledFor}`,
+          payload: { meetingId: meeting.id, title, scheduledFor, locationOrLink, audience },
         });
         return draft;
       });
 
-      broadcastRealtimeEvent('meeting:updated', { meetingId: meeting.id });
-      broadcastRealtimeEvent('notification:created', { type: 'meeting_scheduled' });
+      broadcastRealtimeEvent('meeting:updated', { meetingId: meeting.id, audience });
+      broadcastRealtimeEvent('notification:created', { type: 'meeting_scheduled', audience });
       res.status(201).json({ meeting });
     } catch (err) {
       console.error('Schedule meeting error:', err);

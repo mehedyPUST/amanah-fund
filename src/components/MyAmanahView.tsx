@@ -95,29 +95,40 @@ export function MyAmanahView({
     [loans, user.id]
   );
 
+  const lockedSessionRole = user.sessionRoleLocked ? user.activeSessionRole : undefined;
+  const isAccountsMember = lockedSessionRole
+    ? lockedSessionRole === 'accounts_committee'
+    : Boolean(overview?.personal.isAccountsMember);
+  const isShuraMember = lockedSessionRole
+    ? lockedSessionRole === 'shura_member'
+    : Boolean(overview?.personal.isShuraMember);
+  const isSmsReceiver = lockedSessionRole
+    ? lockedSessionRole === 'bank_holder' && Boolean(overview?.personal.isSmsReceiver)
+    : Boolean(overview?.personal.isSmsReceiver);
+
   const contributionsCount = useMemo(() => {
     if (!overview) return 0;
     const p2pAckCount = overview.personal.pendingP2pAckCount || 0;
     const isCentralVerifier = overview.personal.hasDesignatedSmsReceiver
-      ? Boolean(overview.personal.isSmsReceiver)
-      : Boolean(overview.personal.isAccountsMember);
+      ? isSmsReceiver
+      : isAccountsMember;
     if (isCentralVerifier) {
       return (overview.treasury.pendingContributionsCount || 0) + p2pAckCount;
     }
     return (overview.personal.dueContributionMonths || 0) + p2pAckCount;
-  }, [overview]);
+  }, [overview, isSmsReceiver, isAccountsMember]);
 
   const qardHasanCount = useMemo(() => {
     if (!overview) return guarantorActionCount;
     return (
       guarantorActionCount +
-      (overview.personal.isShuraMember ? overview.personal.pendingMyShuraSignatureCount || 0 : 0) +
-      (overview.personal.isAccountsMember
+      (isShuraMember ? overview.personal.pendingMyShuraSignatureCount || 0 : 0) +
+      (isAccountsMember
         ? overview.personal.pendingAccountsDisbursementCount || 0
         : 0) +
       (overview.personal.missedInstallmentsCount || 0)
     );
-  }, [overview, guarantorActionCount]);
+  }, [overview, guarantorActionCount, isShuraMember, isAccountsMember]);
 
   const tabs: Array<{
     id: MyAmanahTab;
@@ -646,8 +657,8 @@ export function MyAmanahView({
             user={user}
             loading={contributionsLoading}
             initialBillingMonth={initialBillingMonth}
-            isAccountsMember={Boolean(overview?.personal.isAccountsMember)}
-            isSmsReceiver={Boolean(overview?.personal.isSmsReceiver)}
+            isAccountsMember={isAccountsMember}
+            isSmsReceiver={isSmsReceiver}
             hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
             smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
             hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
@@ -663,9 +674,9 @@ export function MyAmanahView({
             config={overview?.config || null}
             user={user}
             loading={loansLoading}
-            isShuraMember={Boolean(overview?.personal.isShuraMember)}
-            isAccountsMember={Boolean(overview?.personal.isAccountsMember)}
-            isSmsReceiver={Boolean(overview?.personal.isSmsReceiver)}
+            isShuraMember={isShuraMember}
+            isAccountsMember={isAccountsMember}
+            isSmsReceiver={isSmsReceiver}
             hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
             smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
             hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}

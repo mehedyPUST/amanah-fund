@@ -176,7 +176,11 @@ export function SignInForm() {
   async function finalizeLoginNotice() {
     const modal = noticeModal;
     if (!modal) return;
-    if (modal.availableRoles && modal.availableRoles.length > 1) {
+    if (
+      modal.availableRoles &&
+      modal.availableRoles.length > 1 &&
+      selectedLoginRole !== modal.initialRole
+    ) {
       setRoleSwitchBusy(true);
       try {
         await switchSessionRole(selectedLoginRole);

@@ -43,6 +43,7 @@ import {
 import {
   resolveAvailableSessionRoles,
   resolveEffectiveActiveSessionRole,
+  sessionRoleToBaseRole,
 } from '../utils/roles.ts';
 import { getEffectiveMemberCommitteeAccess, getMemberCommitteeAccess } from './loanWorkflowService.ts';
 
@@ -129,10 +130,16 @@ export function buildDashboardBundleFromState(
   profileChangeRequests: { requests: ProfileChangeRequest[] };
 } {
   const committeeAccess = getEffectiveMemberCommitteeAccess(state, viewer);
-  const isStaff =
+  const isContributionReviewer =
+    viewer.role === 'admin' ||
+    committeeAccess.isAccountsMember ||
+    committeeAccess.isShuraMember ||
+    committeeAccess.isBankHolderMember ||
+    committeeAccess.isSmsReceiver;
+  const isGovernanceStaff =
     viewer.role === 'admin' || committeeAccess.isAccountsMember || committeeAccess.isShuraMember;
 
-  const contributionsList = isStaff
+  const contributionsList = isContributionReviewer
     ? state.contributions
     : state.contributions.filter(
         (c) =>
@@ -140,7 +147,7 @@ export function buildDashboardBundleFromState(
           (c.settlementChannel === 'p2p' && c.p2pRecipientUserId === viewer.id)
       );
 
-  const notificationsList = isStaff
+  const notificationsList = isGovernanceStaff
     ? state.emailNotifications
     : state.emailNotifications.filter(
         (n) =>
@@ -148,9 +155,17 @@ export function buildDashboardBundleFromState(
           n.recipientEmail.toLowerCase() === viewer.email.toLowerCase()
       );
 
-  const meetingsList = [...(state.meetings || [])].sort((a, b) =>
-    b.scheduledFor.localeCompare(a.scheduledFor)
-  );
+  const meetingsList = [...(state.meetings || [])]
+    .filter((m) => {
+      if (m.audience === 'shura_committee') {
+        return viewer.role === 'admin' || committeeAccess.isShuraMember;
+      }
+      if (m.audience === 'accounts_committee') {
+        return viewer.role === 'admin' || committeeAccess.isAccountsMember;
+      }
+      return true;
+    })
+    .sort((a, b) => b.scheduledFor.localeCompare(a.scheduledFor));
 
   const profileRequestsList = hydrateProfileChangeRequestsForViewer(state, viewer);
 
@@ -343,8 +358,10 @@ export async function prefetchDashboardPageState(): Promise<DehydratedState> {
     );
     const enrichedUser: PublicUser = {
       ...user,
+      role: user.sessionRoleLocked ? sessionRoleToBaseRole(activeSessionRole) : user.role,
       activeSessionRole,
       availableSessionRoles,
+      ...(user.sessionRoleLocked ? { sessionRoleLocked: true } : {}),
     };
     const bundle = buildDashboardBundleFromState(state, enrichedUser);
     const now = new Date();

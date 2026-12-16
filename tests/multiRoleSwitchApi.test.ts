@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VaultState } from '../src/server/db.ts';
-import type { PreApprovedPhoneRecord, PublicUser } from '../src/types/coop.ts';
+import type { CoopMeeting, LoanRequest, PreApprovedPhoneRecord, PublicUser } from '../src/types/coop.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
 
 function buildMultiRoleVaultState(): VaultState {
@@ -60,9 +60,43 @@ function buildMultiRoleVaultState(): VaultState {
         passwordHash,
         tokenVersion: 0,
       },
+      {
+        id: 'u-bank-plain',
+        name: 'Second Bank Holder',
+        email: 'bank2@amanah.test',
+        role: 'member',
+        roles: ['member'],
+        memberCode: 'AC-103',
+        status: 'active',
+        joinedAt,
+        phoneMasked: '••••1103',
+        authProvider: 'password',
+        passwordHash,
+        tokenVersion: 0,
+      },
     ],
     preApprovedPhones: [] as PreApprovedPhoneRecord[],
-    contributions: [],
+    contributions: [
+      {
+        id: 'contrib-pending-1',
+        userId: 'u-borrower',
+        memberName: 'Applicant Member',
+        memberCode: 'AC-102',
+        billingMonth: '2026-04',
+        amount: 3000,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '••••8899',
+        encryptedDetails: encryptSensitiveObject({
+          senderAccount: '2050123456',
+          referenceId: 'TXN-8899',
+        }),
+        status: 'pending',
+        settlementChannel: 'central_account',
+        submittedAt: '2026-04-05T10:00:00.000Z',
+        entryHash: 'h-contrib-1',
+      },
+    ],
     loans: [
       {
         id: 'loan-shura-test',
@@ -150,6 +184,14 @@ function buildMultiRoleVaultState(): VaultState {
             assignedAt: joinedAt,
             isSmsReceiver: true,
           },
+          {
+            memberId: 'u-bank-plain',
+            memberName: 'Second Bank Holder',
+            memberCode: 'AC-103',
+            role: 'member',
+            assignedAt: joinedAt,
+            isSmsReceiver: false,
+          },
         ],
       },
     ],
@@ -197,7 +239,7 @@ vi.mock('../src/server/db.ts', () => ({
 const { apiRouter } = await import('../src/server/routes.ts');
 const { signAuthToken } = await import('../src/server/auth.ts');
 
-describe('Multi-role switching API across admin, shura, accounts, bank_holder, and member', () => {
+describe('Multi-role switching & RBAC isolation API across admin, shura_member, accounts_committee, bank_holder, sms_receiver, and member', () => {
   let server: http.Server;
   let baseUrl = '';
 
@@ -228,19 +270,41 @@ describe('Multi-role switching API across admin, shura, accounts, bank_holder, a
     mockState = buildMultiRoleVaultState();
   });
 
-  it('allows switching between all held cooperative roles and enforces acting-role committee isolation', async () => {
+  it('locks initial login session role and isolates committee/SMS receiver powers across every role switch', async () => {
     const multiUser = mockState.users[0];
     const borrowerUser = mockState.users[1];
-    let currentToken = signAuthToken(multiUser, 'admin', 'admin');
+    const secondBankHolder = mockState.users[2];
 
-    // Switch to accounts role -> only isAccountsMember is true on overview
+    // 1. Real password login locks initial session role on server
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: multiUser.email,
+        password: 'Password123!',
+      }),
+    });
+    expect(loginRes.status).toBe(200);
+    const loginBody = (await loginRes.json()) as { sessionToken: string; user: PublicUser };
+    expect(loginBody.user.sessionRoleLocked).toBe(true);
+    expect(loginBody.user.activeSessionRole).toBe('admin');
+    expect(loginBody.user.availableSessionRoles).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+      'bank_holder',
+      'member',
+    ]);
+    let currentToken = loginBody.sessionToken;
+
+    // 2. Switch to accounts_committee -> only isAccountsMember is true on overview; blocked from Shura & SMS-receiver-only central deposits
     const switchAccountsRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-amanah-session': currentToken,
       },
-      body: JSON.stringify({ role: 'accounts' }),
+      body: JSON.stringify({ role: 'accounts_committee' }),
     });
     expect(switchAccountsRes.status).toBe(200);
     const accountsBody = (await switchAccountsRes.json()) as {
@@ -248,11 +312,12 @@ describe('Multi-role switching API across admin, shura, accounts, bank_holder, a
       user: PublicUser;
     };
     expect(accountsBody.user.role).toBe('member');
-    expect(accountsBody.user.actingRole).toBe('accounts');
-    expect(accountsBody.user.availableRoles).toEqual([
+    expect(accountsBody.user.activeSessionRole).toBe('accounts_committee');
+    expect(accountsBody.user.sessionRoleLocked).toBe(true);
+    expect(accountsBody.user.availableSessionRoles).toEqual([
       'admin',
-      'shura',
-      'accounts',
+      'shura_member',
+      'accounts_committee',
       'bank_holder',
       'member',
     ]);
@@ -273,56 +338,104 @@ describe('Multi-role switching API across admin, shura, accounts, bank_holder, a
     expect(accountsOverview.personal.isAccountsMember).toBe(true);
     expect(accountsOverview.personal.isShuraMember).toBe(false);
     expect(accountsOverview.personal.isBankHolderMember).toBe(false);
+    expect(accountsOverview.personal.isSmsReceiver).toBe(false);
 
-    // Shura review is blocked while acting as accounts
+    // Blocked on Shura review, Shura priority change, and SMS-receiver-only central contribution verification
     const blockedShuraRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/shura-review`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-amanah-session': currentToken,
-      },
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
       body: JSON.stringify({ decision: 'approve' }),
     });
     expect(blockedShuraRes.status).toBe(403);
 
-    // Switch to shura -> shura review succeeds and isAccountsMember is false
+    const blockedPriorityRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/priority`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      body: JSON.stringify({ urgencyLevel: 'emergency' }),
+    });
+    expect(blockedPriorityRes.status).toBe(403);
+
+    const blockedContribVerifyByAccounts = await fetch(
+      `${baseUrl}/api/contributions/contrib-pending-1/review`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+        body: JSON.stringify({ decision: 'approved' }),
+      }
+    );
+    expect(blockedContribVerifyByAccounts.status).toBe(403);
+
+    // 3. Switch to shura_member -> can sign loan, adjust priority, and call Shura-only meeting; blocked on Accounts decision
     const switchShuraRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-amanah-session': currentToken,
-      },
-      body: JSON.stringify({ role: 'shura' }),
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      body: JSON.stringify({ role: 'shura_member' }),
     });
     expect(switchShuraRes.status).toBe(200);
     const shuraBody = (await switchShuraRes.json()) as { sessionToken: string; user: PublicUser };
-    expect(shuraBody.user.actingRole).toBe('shura');
+    expect(shuraBody.user.activeSessionRole).toBe('shura_member');
     currentToken = shuraBody.sessionToken;
+
+    const allowedPriorityRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/priority`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      body: JSON.stringify({ urgencyLevel: 'emergency', note: 'Urgent medical care' }),
+    });
+    expect(allowedPriorityRes.status).toBe(200);
+    const prioritizedLoan = (await allowedPriorityRes.json()) as { loan: LoanRequest };
+    expect(prioritizedLoan.loan.urgencyLevel).toBe('emergency');
 
     const allowedShuraRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/shura-review`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-amanah-session': currentToken,
-      },
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
       body: JSON.stringify({ decision: 'approve' }),
     });
     expect(allowedShuraRes.status).toBe(200);
 
-    // Switch to bank_holder -> only bank_holder / sms receiver flags active
+    const shuraMeetingRes = await fetch(`${baseUrl}/api/meetings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      body: JSON.stringify({
+        title: 'Shura Private Deliberation',
+        scheduledFor: '2026-05-01T19:00',
+        locationOrLink: 'Room 1',
+        audience: 'shura_committee',
+      }),
+    });
+    expect(shuraMeetingRes.status).toBe(201);
+    const shuraMeetingBody = (await shuraMeetingRes.json()) as { meeting: CoopMeeting };
+    expect(shuraMeetingBody.meeting.audience).toBe('shura_committee');
+
+    const shuraMeetingsListRes = await fetch(`${baseUrl}/api/meetings`, {
+      headers: { 'x-amanah-session': currentToken },
+    });
+    expect(shuraMeetingsListRes.status).toBe(200);
+    const shuraMeetingsList = (await shuraMeetingsListRes.json()) as { meetings: CoopMeeting[] };
+    expect(shuraMeetingsList.meetings).toHaveLength(1);
+
+    const blockedAccountsDecision = await fetch(
+      `${baseUrl}/api/loans/loan-shura-test/accounts-decision`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+        body: JSON.stringify({ action: 'approve_allocate' }),
+      }
+    );
+    expect(blockedAccountsDecision.status).toBe(403);
+
+    // 4. Switch to bank_holder (as designated SMS receiver u-multi) -> can verify central deposit, denied governance routes
     const switchBankRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-amanah-session': currentToken,
-      },
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
       body: JSON.stringify({ role: 'bank_holder' }),
     });
     expect(switchBankRes.status).toBe(200);
     const bankBody = (await switchBankRes.json()) as { sessionToken: string; user: PublicUser };
-    expect(bankBody.user.actingRole).toBe('bank_holder');
+    expect(bankBody.user.activeSessionRole).toBe('bank_holder');
+    currentToken = bankBody.sessionToken;
+
     const bankOverviewRes = await fetch(`${baseUrl}/api/dashboard`, {
-      headers: { 'x-amanah-session': bankBody.sessionToken },
+      headers: { 'x-amanah-session': currentToken },
     });
     expect(bankOverviewRes.status).toBe(200);
     const bankOverview = (await bankOverviewRes.json()) as {
@@ -338,30 +451,94 @@ describe('Multi-role switching API across admin, shura, accounts, bank_holder, a
     expect(bankOverview.personal.isShuraMember).toBe(false);
     expect(bankOverview.personal.isAccountsMember).toBe(false);
 
-    // Switch to plain member -> all committee flags disabled, availableRoles retained
+    // SMS receiver CAN verify central contribution
+    const allowedSmsVerifyRes = await fetch(
+      `${baseUrl}/api/contributions/contrib-pending-1/review`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+        body: JSON.stringify({ decision: 'approved' }),
+      }
+    );
+    expect(allowedSmsVerifyRes.status).toBe(200);
+
+    // Bank holder is BLOCKED from governance endpoints & Shura-only meetings
+    const blockedMembersRes = await fetch(`${baseUrl}/api/admin/members`, {
+      headers: { 'x-amanah-session': currentToken },
+    });
+    expect(blockedMembersRes.status).toBe(403);
+
+    const blockedAuditRes = await fetch(`${baseUrl}/api/audit-logs`, {
+      headers: { 'x-amanah-session': currentToken },
+    });
+    expect(blockedAuditRes.status).toBe(403);
+
+    const blockedPollCreateRes = await fetch(`${baseUrl}/api/polls`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      body: JSON.stringify({
+        title: 'Unauthorized Poll',
+        category: 'general',
+        options: ['Yes', 'No'],
+      }),
+    });
+    expect(blockedPollCreateRes.status).toBe(403);
+
+    const bankMeetingsRes = await fetch(`${baseUrl}/api/meetings`, {
+      headers: { 'x-amanah-session': currentToken },
+    });
+    expect(bankMeetingsRes.status).toBe(200);
+    const bankMeetingsBody = (await bankMeetingsRes.json()) as { meetings: CoopMeeting[] };
+    expect(bankMeetingsBody.meetings).toHaveLength(0);
+
+    // Non-SMS-receiver Bank Account Holder cannot verify central deposits
+    const secondBankToken = signAuthToken(secondBankHolder, 'member', 'bank_holder');
+    mockState.contributions[0].status = 'pending';
+    const nonSmsVerifyRes = await fetch(
+      `${baseUrl}/api/contributions/contrib-pending-1/review`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': secondBankToken },
+        body: JSON.stringify({ decision: 'approved' }),
+      }
+    );
+    expect(nonSmsVerifyRes.status).toBe(403);
+
+    // 5. Switch to plain member -> all committee flags disabled, availableSessionRoles retained, Shura meetings hidden
     const switchMemberRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-amanah-session': bankBody.sessionToken,
-      },
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
       body: JSON.stringify({ role: 'member' }),
     });
     expect(switchMemberRes.status).toBe(200);
     const memberBody = (await switchMemberRes.json()) as { sessionToken: string; user: PublicUser };
-    expect(memberBody.user.actingRole).toBe('member');
-    expect(memberBody.user.availableRoles).toContain('admin');
-    expect(memberBody.user.availableRoles).toContain('shura');
+    expect(memberBody.user.activeSessionRole).toBe('member');
+    expect(memberBody.user.availableSessionRoles).toContain('admin');
+    expect(memberBody.user.availableSessionRoles).toContain('shura_member');
 
-    // Ordinary member without committee/admin rights gets 403 when trying to switch to shura
+    const memberMeetingsRes = await fetch(`${baseUrl}/api/meetings`, {
+      headers: { 'x-amanah-session': memberBody.sessionToken },
+    });
+    expect(memberMeetingsRes.status).toBe(200);
+    const memberMeetingsBody = (await memberMeetingsRes.json()) as { meetings: CoopMeeting[] };
+    expect(memberMeetingsBody.meetings).toHaveLength(0);
+
+    const deniedContribByMember = await fetch(
+      `${baseUrl}/api/contributions/contrib-pending-1/review`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': memberBody.sessionToken },
+        body: JSON.stringify({ decision: 'approved' }),
+      }
+    );
+    expect(deniedContribByMember.status).toBe(403);
+
+    // 6. Ordinary member without committee/admin rights gets 403 when trying to switch to shura_member
     const borrowerToken = signAuthToken(borrowerUser, 'member', 'member');
     const deniedSwitchRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-amanah-session': borrowerToken,
-      },
-      body: JSON.stringify({ role: 'shura' }),
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': borrowerToken },
+      body: JSON.stringify({ role: 'shura_member' }),
     });
     expect(deniedSwitchRes.status).toBe(403);
   });

@@ -107,7 +107,11 @@ export function sanitizeUser(
     ...(user.mobileOverviewIcons
       ? {
           mobileOverviewIcons: sanitizeMobileMemberOverviewIcons(user.mobileOverviewIcons, {
-            allowManagerTiles: effectiveRole === 'admin',
+            allowManagerTiles:
+              effectiveRole === 'admin' ||
+              safeSessionRole === 'shura_member' ||
+              safeSessionRole === 'accounts_committee' ||
+              safeSessionRole === 'bank_holder',
             allowAdminTiles: effectiveRole === 'admin',
           }),
         }

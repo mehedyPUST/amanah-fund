@@ -387,11 +387,22 @@ export function MobileMfsHome({
     await switchSessionRole(nextRole);
   };
   const isAdmin = user.role === 'admin';
+  const lockedSessionRole = user.sessionRoleLocked ? resolvedActiveRole : undefined;
+  const isAccountsMember = lockedSessionRole
+    ? lockedSessionRole === 'accounts_committee'
+    : Boolean(overview?.personal.isAccountsMember);
+  const isShuraMember = lockedSessionRole
+    ? lockedSessionRole === 'shura_member'
+    : Boolean(overview?.personal.isShuraMember);
+  const isBankHolderMember = lockedSessionRole
+    ? lockedSessionRole === 'bank_holder'
+    : Boolean(overview?.personal.isBankHolderMember);
+  const isSmsReceiver = lockedSessionRole
+    ? lockedSessionRole === 'bank_holder' && Boolean(overview?.personal.isSmsReceiver)
+    : Boolean(overview?.personal.isSmsReceiver);
+  const isGovernanceCommittee = Boolean(!isAdmin && (isAccountsMember || isShuraMember));
   const isCommitteeMember = Boolean(
-    overview?.personal.isAccountsMember ||
-      overview?.personal.isShuraMember ||
-      overview?.personal.isBankHolderMember ||
-      overview?.personal.isSmsReceiver
+    !isAdmin && (isAccountsMember || isShuraMember || isBankHolderMember || isSmsReceiver)
   );
   const isStaff = isAdmin || isCommitteeMember;
   const [iconDraft, setIconDraft] = useState<MobileMemberOverviewIconsConfig>(() =>
@@ -626,19 +637,48 @@ export function MobileMfsHome({
     return { loan, progressPct, stageCaption, barColor };
   })();
 
-  const resolvedMemberIcons = resolveMemberMobileOverviewIcons({
-    userIcons: user.mobileOverviewIcons,
-    coopIcons: config.mobileMemberOverviewIcons,
-    isManager: isCommitteeMember,
-    isAdmin,
-  });
+  const filterRoleRestrictedTiles = (
+    cfg: MobileMemberOverviewIconsConfig
+  ): MobileMemberOverviewIconsConfig => {
+    if (isAdmin || isGovernanceCommittee) return cfg;
+    const hideGovernanceOnly = (id: MobileMemberTileId) => {
+      if (id === 'member-registry') return false;
+      if (!isAccountsMember && id === 'manager-loans' && !isShuraMember) return false;
+      if (isBankHolderMember && !isSmsReceiver && (id === 'manager-contributions' || id === 'manager-installments' || id === 'approval-queues')) {
+        return false;
+      }
+      return true;
+    };
+    return {
+      services: cfg.services.filter(hideGovernanceOnly),
+      more: cfg.more.filter(hideGovernanceOnly),
+    };
+  };
 
-  const coopOrBuiltinDefaultIcons = resolveMemberMobileOverviewIcons({
-    userIcons: null,
-    coopIcons: config.mobileMemberOverviewIcons,
-    isManager: isCommitteeMember,
-    isAdmin,
-  });
+  const resolvedMemberIcons = filterRoleRestrictedTiles(
+    resolveMemberMobileOverviewIcons({
+      userIcons: user.mobileOverviewIcons,
+      coopIcons: config.mobileMemberOverviewIcons,
+      isManager: isCommitteeMember,
+      isAdmin,
+    })
+  );
+
+  const coopOrBuiltinDefaultIcons = filterRoleRestrictedTiles(
+    resolveMemberMobileOverviewIcons({
+      userIcons: null,
+      coopIcons: config.mobileMemberOverviewIcons,
+      isManager: isCommitteeMember,
+      isAdmin,
+    })
+  );
+
+  useEffect(() => {
+    if (activeSheet !== 'customize-icons') {
+      setIconDraft(resolvedMemberIcons);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolvedActiveRole, isCommitteeMember, isGovernanceCommittee, isSmsReceiver, isAdmin, user.mobileOverviewIcons, activeSheet]);
 
   const openSheetWithHaptic = (sheet: Exclude<MobileSheetId, null>) => {
     triggerHaptic('sheet');

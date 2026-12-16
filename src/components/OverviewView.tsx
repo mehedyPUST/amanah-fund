@@ -127,13 +127,23 @@ export function OverviewView({
 
   const { config, treasury, personal, phase, daysUntilMaturity } = overview;
   const ccy = config.currency;
-  const isCommitteeMember = Boolean(
-    personal.isAccountsMember ||
-      personal.isShuraMember ||
-      personal.isBankHolderMember ||
-      personal.isSmsReceiver
-  );
   const isAdmin = user.role === 'admin';
+  const lockedSessionRole = user.sessionRoleLocked ? user.activeSessionRole : undefined;
+  const isAccountsMember = lockedSessionRole
+    ? lockedSessionRole === 'accounts_committee'
+    : Boolean(personal.isAccountsMember);
+  const isShuraMember = lockedSessionRole
+    ? lockedSessionRole === 'shura_member'
+    : Boolean(personal.isShuraMember);
+  const isBankHolderMember = lockedSessionRole
+    ? lockedSessionRole === 'bank_holder'
+    : Boolean(personal.isBankHolderMember);
+  const isSmsReceiver = lockedSessionRole
+    ? lockedSessionRole === 'bank_holder' && Boolean(personal.isSmsReceiver)
+    : Boolean(personal.isSmsReceiver);
+  const isCommitteeMember = Boolean(
+    !isAdmin && (isAccountsMember || isShuraMember || isBankHolderMember || isSmsReceiver)
+  );
   const isStaff = isAdmin || isCommitteeMember;
 
   const myActiveOrPendingLoan = !isAdmin
@@ -346,7 +356,7 @@ export function OverviewView({
       })()}
 
       {/* Shura Committee & Accounts Committee Pending Review Alerts */}
-      {!isAdmin && personal.isShuraMember && (personal.pendingMyShuraSignatureCount || 0) > 0 && (
+      {!isAdmin && isShuraMember && (personal.pendingMyShuraSignatureCount || 0) > 0 && (
         <section className="bg-amber-50/75 dark:bg-amber-950/35 backdrop-blur-md border border-amber-200/80 dark:border-amber-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
           <div className="flex items-start gap-3">
             <ShieldCheck className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
@@ -371,7 +381,7 @@ export function OverviewView({
         </section>
       )}
 
-      {!isAdmin && personal.isAccountsMember && (personal.pendingAccountsDisbursementCount || 0) > 0 && (
+      {!isAdmin && isAccountsMember && (personal.pendingAccountsDisbursementCount || 0) > 0 && (
         <section className="bg-teal-50/75 dark:bg-teal-950/35 backdrop-blur-md border border-teal-200/80 dark:border-teal-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
           <div className="flex items-start gap-3">
             <HandCoins className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5" aria-hidden="true" />

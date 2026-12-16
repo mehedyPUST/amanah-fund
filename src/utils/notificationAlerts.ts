@@ -100,7 +100,11 @@ export function buildBellAlerts({
   tNotif,
   now = new Date(),
 }: {
-  user: Pick<PublicUser, 'id' | 'role'> & { joinedAt?: string };
+  user: Pick<PublicUser, 'id' | 'role'> & {
+    joinedAt?: string;
+    activeSessionRole?: PublicUser['activeSessionRole'];
+    sessionRoleLocked?: boolean;
+  };
   userUnread: EmailNotification[];
   overview: DashboardOverview | null;
   contributions: Contribution[];
@@ -110,14 +114,25 @@ export function buildBellAlerts({
 }): BellAlertItem[] {
   const list: BellAlertItem[] = [];
   const ccy = overview?.config.currency || 'BDT';
-  const isAccountsMember = Boolean(overview?.personal.isAccountsMember);
-  const isShuraMember = Boolean(overview?.personal.isShuraMember);
-  const isBankHolderMember = Boolean(overview?.personal.isBankHolderMember);
-  const isSmsReceiver = Boolean(overview?.personal.isSmsReceiver);
+  const lockedSessionRole = user.sessionRoleLocked ? user.activeSessionRole : undefined;
+  const isAccountsMember = lockedSessionRole
+    ? lockedSessionRole === 'accounts_committee'
+    : Boolean(overview?.personal.isAccountsMember);
+  const isShuraMember = lockedSessionRole
+    ? lockedSessionRole === 'shura_member'
+    : Boolean(overview?.personal.isShuraMember);
+  const isBankHolderMember = lockedSessionRole
+    ? lockedSessionRole === 'bank_holder'
+    : Boolean(overview?.personal.isBankHolderMember);
+  const isSmsReceiver = lockedSessionRole
+    ? lockedSessionRole === 'bank_holder' && Boolean(overview?.personal.isSmsReceiver)
+    : Boolean(overview?.personal.isSmsReceiver);
   const hasDesignatedSmsReceiver = Boolean(overview?.personal.hasDesignatedSmsReceiver);
   const hasSeatedAccountsCommittee = Boolean(overview?.personal.hasSeatedAccountsCommittee);
+  const isGovernanceStaff =
+    user.role === 'admin' || isAccountsMember || isShuraMember;
   const isStaff =
-    user.role === 'admin' || isAccountsMember || isShuraMember || isBankHolderMember || isSmsReceiver;
+    isGovernanceStaff || isBankHolderMember || isSmsReceiver;
   const currentMonth = getDhakaCurrentYearMonth(now).monthKey;
   const currentMonthLabel = formatBillingMonth(currentMonth);
   const coveredLoanIds = new Set<string>();
@@ -552,7 +567,7 @@ export function buildBellAlerts({
     });
   }
 
-  if (isStaff && (overview?.treasury.pendingLoansReviewCount || 0) > 0) {
+  if (isGovernanceStaff && (overview?.treasury.pendingLoansReviewCount || 0) > 0) {
     const count = overview?.treasury.pendingLoansReviewCount || 0;
     const deskLabel =
       user.role === 'admin' ? tNotif('view.governanceDesk') : tNotif('view.managerDesk');

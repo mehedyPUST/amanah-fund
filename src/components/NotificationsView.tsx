@@ -56,6 +56,7 @@ import { useToast } from './ToastProvider.tsx';
 interface NotificationsViewProps {
   user: PublicUser;
   isCommitteeStaff?: boolean;
+  isSmsReceiver?: boolean;
   workspace: WorkspaceSessionInfo;
   meetings?: CoopMeeting[];
   connectingGoogle: boolean;
@@ -154,6 +155,7 @@ const DEFAULT_PREFS: NotificationPreferences = {
 export function NotificationsView({
   user,
   isCommitteeStaff = false,
+  isSmsReceiver = false,
   workspace,
   meetings = [],
   connectingGoogle,
@@ -1150,7 +1152,7 @@ export function NotificationsView({
                               );
                             }
                             if (
-                              isStaff &&
+                              (isStaff || isSmsReceiver) &&
                               group.type === 'contribution_placed_manager' &&
                               onOpenManagerDeskTab
                             ) {

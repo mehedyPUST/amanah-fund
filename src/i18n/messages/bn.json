@@ -3184,7 +3184,16 @@
     "shuraDeclinedToastDesc": "আপনার কারণসহ {id} আবেদনটি প্রত্যাখ্যাত হয়েছে এবং হিসাব কমিটিতে যাবে না।",
     "urgencyLabel_emergency": "জরুরি অগ্রাধিকার",
     "urgencyLabel_high": "উচ্চ অগ্রাধিকার",
-    "urgencyLabel_normal": "সাধারণ অগ্রাধিকার"
+    "urgencyLabel_normal": "সাধারণ অগ্রাধিকার",
+    "priorityControlLabel": "শূরা অগ্রাধিকার",
+    "priorityUpdatedTitle": "ঋণের অগ্রাধিকার হালনাগাদ হয়েছে",
+    "priorityUpdatedDesc": "{id}-এর অগ্রাধিকার '{priority}' হিসেবে নির্ধারিত হয়েছে।",
+    "meetingAudienceLabel": "মিটিংয়ের অংশগ্রহণকারী",
+    "audienceAllMembers": "সকল সক্রিয় সদস্য",
+    "audienceShuraCommittee": "শুধুমাত্র শূরা কমিটি",
+    "audienceAccountsCommittee": "শুধুমাত্র হিসাব কমিটি",
+    "bankHolderOfflineTitle": "ব্যাংক অ্যাকাউন্ট হোল্ডারের দায়িত্ব নির্দেশিকা",
+    "bankHolderOfflineDesc": "আপনার মূল দায়িত্ব হলো অফলাইন ব্যাংক চেকের মাধ্যমে উত্তোলন ও ব্যাংকে আমানত জমা কার্যক্রম পরিচালনা করা। সদস্যদের অনলাইন সেন্ট্রাল ডিপোজিট ও কিস্তি যাচাই শুধুমাত্র নির্ধারিত ব্যাংক SMS প্রাপক অনুমোদন করতে পারেন।"
   },
   "Admin": {
     "approvingPanelTitle": "সদস্য অনুমোদন ও অ্যাক্টিভেশন প্যানেল",

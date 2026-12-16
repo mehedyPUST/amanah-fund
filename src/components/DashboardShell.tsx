@@ -751,6 +751,9 @@ export function DashboardShell() {
   const isSmsReceiver = lockedSessionRole
     ? lockedSessionRole === 'bank_holder' && Boolean(overview?.personal.isSmsReceiver)
     : Boolean(overview?.personal.isSmsReceiver);
+  const isGovernanceCommittee = Boolean(
+    user && !isAdmin && (isAccountsMember || isShuraMember)
+  );
   const isCommitteeMember = Boolean(
     user && !isAdmin && (isAccountsMember || isShuraMember || isBankHolderMember || isSmsReceiver)
   );
@@ -769,18 +772,18 @@ export function DashboardShell() {
   const userUnreadCount = useMemo(() => {
     if (!user) return 0;
     return notifications.filter(
-      (n) => !n.readByRecipient && isNotificationForUser(n, user, isCommitteeMember)
+      (n) => !n.readByRecipient && isNotificationForUser(n, user, isGovernanceCommittee)
     ).length;
-  }, [notifications, user, isCommitteeMember]);
+  }, [notifications, user, isGovernanceCommittee]);
   const hasUnreadPriorityNotification = useMemo(() => {
     if (!user) return false;
     return notifications.some(
       (n) =>
         !n.readByRecipient &&
-        isNotificationForUser(n, user, isCommitteeMember) &&
+        isNotificationForUser(n, user, isGovernanceCommittee) &&
         isMeetingOrNoticeBoardNotification(n)
     );
-  }, [notifications, user, isCommitteeMember]);
+  }, [notifications, user, isGovernanceCommittee]);
 
   const overviewLoading = workspaceEnabled && overviewQuery.isPending && !overview;
   const contributionsLoading =
@@ -899,12 +902,7 @@ export function DashboardShell() {
     async (ov: DashboardOverview | null) => {
       if (autoSyncBusyRef.current) return;
       if (!ov?.config.autoSyncSheet || !ov.config.googleSheetId) return;
-      if (
-        !user ||
-        (user.role !== 'admin' &&
-          !ov.personal.isAccountsMember &&
-          !ov.personal.isShuraMember)
-      ) {
+      if (!user || (!isAdmin && !isAccountsMember && !isShuraMember)) {
         return;
       }
       const token = getWorkspaceToken();
@@ -919,7 +917,7 @@ export function DashboardShell() {
         autoSyncBusyRef.current = false;
       }
     },
-    [user]
+    [user, isAdmin, isAccountsMember, isShuraMember]
   );
 
   useEffect(() => {
@@ -1123,10 +1121,13 @@ export function DashboardShell() {
       return [...ADMIN_PRIMARY_ITEMS, ...ADMIN_NAV_ITEMS];
     }
     if (isCommitteeMember) {
-      return [...MEMBER_NAV_ITEMS, ...COMMITTEE_NAV_ITEMS];
+      const committeeItems = isGovernanceCommittee
+        ? COMMITTEE_NAV_ITEMS
+        : COMMITTEE_NAV_ITEMS.filter((item) => item.id !== 'member-registry');
+      return [...MEMBER_NAV_ITEMS, ...committeeItems];
     }
     return MEMBER_NAV_ITEMS;
-  }, [isAdmin, isCommitteeMember]);
+  }, [isAdmin, isCommitteeMember, isGovernanceCommittee]);
 
   const resolveNavDirection = useCallback(
     (fromId: DashboardSectionId, toId: DashboardSectionId): number => {
@@ -1499,15 +1500,21 @@ export function DashboardShell() {
       setSwitchingRole(true);
       try {
         await switchSessionRole(nextRole);
+        setManagerDeskTabRequest(null);
+        setMyAmanahTabRequest(null);
         const nextIsAdmin = sessionRoleToBaseRole(nextRole) === 'admin';
-        const nextIsCommittee =
-          nextRole === 'shura_member' ||
-          nextRole === 'accounts_committee' ||
-          nextRole === 'bank_holder';
+        const nextIsGovernanceCommittee =
+          nextRole === 'shura_member' || nextRole === 'accounts_committee';
+        const nextIsCommittee = nextIsGovernanceCommittee || nextRole === 'bank_holder';
         const nextNav = nextIsAdmin
           ? [...ADMIN_PRIMARY_ITEMS, ...ADMIN_NAV_ITEMS]
           : nextIsCommittee
-            ? [...MEMBER_NAV_ITEMS, ...COMMITTEE_NAV_ITEMS]
+            ? [
+                ...MEMBER_NAV_ITEMS,
+                ...(nextIsGovernanceCommittee
+                  ? COMMITTEE_NAV_ITEMS
+                  : COMMITTEE_NAV_ITEMS.filter((item) => item.id !== 'member-registry')),
+              ]
             : MEMBER_NAV_ITEMS;
         if (
           activeSectionRef.current !== 'member-profile' &&
@@ -1732,8 +1739,10 @@ export function DashboardShell() {
     if (!overview) return 0;
     const openPlacementVotes = halalProjects.filter((p) => p.votingStatus === 'open').length;
     const openPollsCount = polls.filter((p) => p.status === 'open').length;
+    const hasDesignatedSmsReceiver = Boolean(overview.personal.hasDesignatedSmsReceiver);
     if (sectionId === 'ballot') {
-      const staffDisbursements = isStaff ? overview.treasury.pendingDisbursementsCount : 0;
+      const staffDisbursements =
+        isAdmin || isAccountsMember ? overview.treasury.pendingDisbursementsCount : 0;
       return (
         overview.treasury.pendingVotesCount +
         staffDisbursements +
@@ -1742,14 +1751,39 @@ export function DashboardShell() {
       );
     }
     if (sectionId === 'manager-desk' && isStaff) {
-      return (
-        overview.treasury.pendingContributionsCount +
-        overview.treasury.pendingShuraReviewCount +
-        overview.treasury.pendingLoansReviewCount +
-        overview.treasury.pendingDisbursementsCount +
-        overview.treasury.pendingRepaymentsCount +
-        (isAdmin ? overview.treasury.pendingProfileRequestsCount : 0)
-      );
+      if (isAdmin) {
+        return (
+          overview.treasury.pendingContributionsCount +
+          overview.treasury.pendingShuraReviewCount +
+          overview.treasury.pendingLoansReviewCount +
+          overview.treasury.pendingDisbursementsCount +
+          overview.treasury.pendingRepaymentsCount +
+          overview.treasury.pendingProfileRequestsCount
+        );
+      }
+      if (isShuraMember) {
+        return (
+          overview.treasury.pendingShuraReviewCount +
+          overview.treasury.pendingLoansReviewCount
+        );
+      }
+      if (isAccountsMember) {
+        return (
+          overview.treasury.pendingLoansReviewCount +
+          overview.treasury.pendingDisbursementsCount +
+          (!hasDesignatedSmsReceiver
+            ? overview.treasury.pendingContributionsCount +
+              overview.treasury.pendingRepaymentsCount
+            : 0)
+        );
+      }
+      if (isSmsReceiver) {
+        return (
+          overview.treasury.pendingContributionsCount +
+          overview.treasury.pendingRepaymentsCount
+        );
+      }
+      return 0;
     }
     if ((sectionId === 'monthly-contribution' || sectionId === 'my-amanah') && !isAdmin) {
       const assignedP2pCount = p2pAssignments.filter(
@@ -1762,7 +1796,7 @@ export function DashboardShell() {
         ? userUnreadCount
         : overview.treasury.unreadNotificationsCount;
     }
-    if (sectionId === 'member-registry' && isStaff) {
+    if (sectionId === 'member-registry' && (isAdmin || isGovernanceCommittee)) {
       return (
         (isAdmin ? overview.treasury.pendingMembersCount : 0) +
         (isAdmin ? overview.treasury.pendingProfileRequestsCount : 0)
@@ -3131,7 +3165,8 @@ export function DashboardShell() {
                 <section id="notification" className="space-y-4">
                   <NotificationsView
                     user={user}
-                    isCommitteeStaff={isCommitteeMember}
+                    isCommitteeStaff={isGovernanceCommittee}
+                    isSmsReceiver={isSmsReceiver}
                     workspace={workspace}
                     meetings={meetings}
                     connectingGoogle={connectingGoogle}
@@ -3167,7 +3202,7 @@ export function DashboardShell() {
                     availableLiquidity={overview?.treasury.availableLiquidity || 0}
                     config={overview?.config || null}
                     user={user}
-                    isCommitteeStaff={isCommitteeMember}
+                    isCommitteeStaff={isGovernanceCommittee}
                     loading={loansLoading || halalProjectsLoading || pollsLoading}
                     onRefresh={handleRefreshWithAutoSync}
                     onViewMemberProfile={handleViewMemberProfile}
@@ -3204,7 +3239,7 @@ export function DashboardShell() {
                 <section id="balance-sheet" className="space-y-4 pb-8">
                   <BalanceSheetView
                     user={user}
-                    isCommitteeStaff={isCommitteeMember}
+                    isCommitteeStaff={isGovernanceCommittee}
                     config={overview?.config || null}
                     fundSources={overview?.treasury.fundSources || null}
                     monthlyLiquidityPlan={overview?.treasury.monthlyLiquidityPlan || null}
@@ -3298,11 +3333,11 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {isStaff && activeSection === 'member-registry' && (
+              {(isAdmin || isGovernanceCommittee) && activeSection === 'member-registry' && (
                 <section id="member-registry" className="space-y-4">
                   <MemberRegistrySection
                     user={user}
-                    isCommitteeStaff={isCommitteeMember}
+                    isCommitteeStaff={isGovernanceCommittee}
                     config={overview?.config || null}
                     onRefresh={handleRefreshWithAutoSync}
                   />
