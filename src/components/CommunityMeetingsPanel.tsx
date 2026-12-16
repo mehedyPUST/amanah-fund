@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CalendarClock,
   Check,
@@ -23,6 +24,7 @@ import type {
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime } from '../utils/format.ts';
+import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { useToast } from './ToastProvider.tsx';
 
 interface DirectoryMember {
@@ -117,9 +119,38 @@ export function CommunityMeetingsPanel({
   const [loading, setLoading] = useState(true);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [schedulerOpen, setSchedulerOpen] = useState(false);
+  const [portalMounted, setPortalMounted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [rsvpBusyId, setRsvpBusyId] = useState<string | null>(null);
   const [rsvpNote, setRsvpNote] = useState<Record<string, string>>({});
+  const modalTokenRef = useRef<symbol | null>(null);
+  if (!modalTokenRef.current) {
+    modalTokenRef.current = Symbol('CommunityMeetingSchedulerModal');
+  }
+
+  useEffect(() => {
+    setPortalMounted(true);
+  }, []);
+
+  useBodyScrollLock(schedulerOpen && canSchedule);
+
+  useEffect(() => {
+    if (!schedulerOpen || !canSchedule || !modalTokenRef.current) return;
+    const token = modalTokenRef.current;
+    const unregister = registerTopModal(token);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(token) && !submitting) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSchedulerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      unregister();
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [schedulerOpen, canSchedule, submitting]);
 
   // Scheduler form
   const [title, setTitle] = useState('');
@@ -469,29 +500,37 @@ export function CommunityMeetingsPanel({
         </div>
       )}
 
-      {/* Scheduler modal */}
-      <AnimatePresence>
-        {schedulerOpen && canSchedule && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/50 backdrop-blur-[2px]"
-            onClick={() => !submitting && setSchedulerOpen(false)}
-          >
-            <motion.div
-              initial={{ y: 24, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 16, opacity: 0 }}
-              transition={{ duration: 0.22 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl"
-            >
-              <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Schedule cooperative meeting
-                  </h3>
+      {/* Scheduler modal (portaled to body so backdrop-blur parent never traps z-index) */}
+      {portalMounted &&
+        createPortal(
+          <AnimatePresence>
+            {schedulerOpen && canSchedule && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="schedule-meeting-title"
+                className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/50 backdrop-blur-[2px]"
+                onClick={() => !submitting && setSchedulerOpen(false)}
+              >
+                <motion.div
+                  initial={{ y: 24, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: 16, opacity: 0 }}
+                  transition={{ duration: 0.22 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl"
+                >
+                  <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur">
+                    <div>
+                      <h3
+                        id="schedule-meeting-title"
+                        className="text-sm font-bold text-slate-900 dark:text-white"
+                      >
+                        Schedule cooperative meeting
+                      </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Notices go only to the members you select.
                   </p>
@@ -685,8 +724,10 @@ export function CommunityMeetingsPanel({
               </form>
             </motion.div>
           </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </div>
   );
 }

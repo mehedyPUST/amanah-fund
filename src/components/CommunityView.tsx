@@ -1518,7 +1518,7 @@ export function CommunityView({
 {/* Facebook-style 2-Column Timeline Body */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Sticky Sidebar: Intro & Verified Members Grid */}
-        <aside className="lg:col-span-4 2xl:col-span-3 min-w-0 lg:sticky lg:top-3 space-y-4 order-2 lg:order-1">
+        <aside className="relative z-0 lg:col-span-4 2xl:col-span-3 min-w-0 lg:sticky lg:top-3 space-y-4 order-2 lg:order-1">
           {/* Intro Card */}
           <div className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
@@ -1608,7 +1608,7 @@ export function CommunityView({
         </aside>
 
         {/* Right Main Timeline Stream */}
-        <div className="lg:col-span-8 2xl:col-span-9 min-w-0 space-y-4 order-1 lg:order-2">
+        <div className="relative z-10 lg:col-span-8 2xl:col-span-9 min-w-0 space-y-4 order-1 lg:order-2">
           {user.communityMuted && (
             <div
               role="status"
@@ -2250,7 +2250,7 @@ export function CommunityView({
                   <article
                     key={post.id}
                     className={`relative ${
-                      isMenuOpen ? 'z-30' : 'z-0'
+                      isMenuOpen ? 'z-40' : 'z-0'
                     } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200 ${
                       post.status === 'hidden'
                         ? 'border-amber-300/80 dark:border-amber-800/80 bg-amber-50/75 dark:bg-amber-950/25'
@@ -2388,7 +2388,7 @@ export function CommunityView({
                           {isMenuOpen && (
                             <div
                               role="menu"
-                              className="absolute right-0 mt-1.5 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl shadow-lg py-1.5 z-30 text-xs"
+                              className="absolute right-0 mt-1.5 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl shadow-lg py-1.5 z-50 text-xs"
                             >
                               {onViewMemberProfile && (
                                 <button
