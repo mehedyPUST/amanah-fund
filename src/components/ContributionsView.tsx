@@ -45,6 +45,12 @@ import {
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import {
+  allocateContributionAmountFifo,
+  getMemberOpenP2pAssignedByMonth,
+  listBillingMonthsBetweenInclusive,
+} from '../utils/p2pDues.ts';
+import {
+  computeEffectiveMemberStartMonth,
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
   resolveProjectStartMonth,
@@ -173,34 +179,46 @@ export function ContributionsView({
     }
   }, [initialBillingMonth, isAdmin]);
 
-  const upcomingMonthOptions = useMemo(
-    () => Array.from({ length: 6 }, (_, i) => shiftBillingMonth(billingMonth, i)),
-    [billingMonth]
+  const effectiveProjectStartDate = resolveProjectStartDate(config);
+  const scopedContributions = useMemo(
+    () =>
+      contributions.filter((c) =>
+        isContributionOnOrAfterProjectStart(c, effectiveProjectStartDate)
+      ),
+    [contributions, effectiveProjectStartDate]
   );
 
-  const effectiveBillingMonths = useMemo(() => {
-    if (!advanceMode) return [billingMonth];
-    const unique = Array.from(new Set([billingMonth, ...advanceMonths])).sort();
-    return unique.slice(0, 12);
-  }, [advanceMode, billingMonth, advanceMonths]);
+  const myContributions = useMemo(
+    () => scopedContributions.filter((c) => c.userId === user.id),
+    [scopedContributions, user.id]
+  );
 
-  const expectedAmountForSelection = useMemo(() => {
-    if (!config) return 3000 * effectiveBillingMonths.length;
-    return round2(
-      effectiveBillingMonths.reduce(
-        (sum, ym) => sum + resolveMonthlyContributionTarget(config, ym),
-        0
-      )
-    );
-  }, [config, effectiveBillingMonths]);
+  const p2pAssignmentsQuery = useQuery({
+    queryKey: queryKeys.dashboard.p2pAssignments(),
+    queryFn: () => api.getP2pAssignments(),
+    enabled: !isAdmin,
+  });
 
-  const [amount, setAmount] = useState(String(resolveMonthlyContributionTarget(config, currentMonth)));
-  const amountEditedRef = useRef(false);
-  useEffect(() => {
-    if (config && !amountEditedRef.current) {
-      setAmount(String(expectedAmountForSelection));
-    }
-  }, [config, expectedAmountForSelection]);
+  const allP2pAssignments = useMemo(
+    () => p2pAssignmentsQuery.data?.assignments || [],
+    [p2pAssignmentsQuery.data]
+  );
+
+  const myAssignedP2pContributions = useMemo(
+    () =>
+      allP2pAssignments.filter(
+        (a) =>
+          a.payerUserId === user.id &&
+          a.paymentType === 'contribution' &&
+          a.status === 'assigned'
+      ),
+    [allP2pAssignments, user.id]
+  );
+
+  const openP2pAssignedByMonth = useMemo(
+    () => getMemberOpenP2pAssignedByMonth(allP2pAssignments, user.id),
+    [allP2pAssignments, user.id]
+  );
 
   const [channel, setChannel] = useState<'bank' | 'mfs'>('mfs');
   const [providerName, setProviderName] = useState<string>(MFS_PROVIDERS[0]);
@@ -219,28 +237,115 @@ export function ContributionsView({
   const [receiptNotice, setReceiptNotice] = useState<string | null>(null);
   const senderInputRef = useRef<HTMLInputElement | null>(null);
 
-  const p2pAssignmentsQuery = useQuery({
-    queryKey: queryKeys.dashboard.p2pAssignments(),
-    queryFn: () => api.getP2pAssignments(),
-    enabled: !isAdmin,
-  });
-
-  const myAssignedP2pContributions = useMemo(
-    () =>
-      (p2pAssignmentsQuery.data?.assignments || []).filter(
-        (a) =>
-          a.payerUserId === user.id &&
-          a.paymentType === 'contribution' &&
-          a.status === 'assigned'
-      ),
-    [p2pAssignmentsQuery.data, user.id]
-  );
-
   const activeP2pAssignment = useMemo(
     () =>
       myAssignedP2pContributions.find((a) => a.id === activeP2pAssignmentId) || null,
     [myAssignedP2pContributions, activeP2pAssignmentId]
   );
+
+  const getMonthDueStats = useMemo(() => {
+    return (ym: string) => {
+      const target = config ? resolveMonthlyContributionTarget(config, ym) : 3000;
+      const settledOrPending = round2(
+        myContributions
+          .filter((c) => c.status !== 'rejected' && c.billingMonth === ym)
+          .reduce((sum, c) => sum + c.amount, 0)
+      );
+      const remainingBeforeP2p = round2(Math.max(0, target - settledOrPending));
+      const openP2p = round2(openP2pAssignedByMonth.get(ym) || 0);
+      const remainingCentralPayable = round2(Math.max(0, remainingBeforeP2p - openP2p));
+      return {
+        billingMonth: ym,
+        target,
+        settledOrPending,
+        remainingBeforeP2p,
+        openP2p,
+        remainingCentralPayable,
+      };
+    };
+  }, [config, myContributions, openP2pAssignedByMonth]);
+
+  const unpaidDueMonths = useMemo(() => {
+    if (isAdmin) return [];
+    const memberStartYm = computeEffectiveMemberStartMonth(
+      user.joinedAt,
+      effectiveProjectStartMonth,
+      defaultActiveBillingMonth
+    );
+    const months = listBillingMonthsBetweenInclusive(memberStartYm, defaultActiveBillingMonth);
+    return months
+      .map((ym) => getMonthDueStats(ym))
+      .filter((item) => item.remainingBeforeP2p > 0);
+  }, [isAdmin, user.joinedAt, effectiveProjectStartMonth, defaultActiveBillingMonth, getMonthDueStats]);
+
+  const totalRemainingCentralDue = useMemo(
+    () => round2(unpaidDueMonths.reduce((s, item) => s + item.remainingCentralPayable, 0)),
+    [unpaidDueMonths]
+  );
+
+  const upcomingMonthOptions = useMemo(
+    () => Array.from({ length: 6 }, (_, i) => shiftBillingMonth(billingMonth, i)),
+    [billingMonth]
+  );
+
+  const selectableAdvanceMonthOptions = useMemo(() => {
+    const merged = new Set<string>([
+      billingMonth,
+      ...unpaidDueMonths.map((d) => d.billingMonth),
+      ...upcomingMonthOptions,
+    ]);
+    return Array.from(merged).sort();
+  }, [billingMonth, unpaidDueMonths, upcomingMonthOptions]);
+
+  const effectiveBillingMonths = useMemo(() => {
+    if (!advanceMode) return [billingMonth];
+    const unique = Array.from(new Set([billingMonth, ...advanceMonths])).sort();
+    return unique.slice(0, 12);
+  }, [advanceMode, billingMonth, advanceMonths]);
+
+  const selectionDueStats = useMemo(() => {
+    const perMonth = effectiveBillingMonths.map((ym) => getMonthDueStats(ym));
+    const targetSum = round2(perMonth.reduce((s, m) => s + m.target, 0));
+    const totalRemainingBeforeP2p = round2(
+      perMonth.reduce((s, m) => s + m.remainingBeforeP2p, 0)
+    );
+    const totalOpenP2p = round2(perMonth.reduce((s, m) => s + m.openP2p, 0));
+    const totalRemainingCentral = round2(
+      perMonth.reduce((s, m) => s + m.remainingCentralPayable, 0)
+    );
+    return {
+      perMonth,
+      targetSum,
+      totalRemainingBeforeP2p,
+      totalOpenP2p,
+      totalRemainingCentral,
+    };
+  }, [effectiveBillingMonths, getMonthDueStats]);
+
+  const expectedAmountForSelection = useMemo(() => {
+    if (activeP2pAssignment) return round2(activeP2pAssignment.assignedAmount);
+    if (settlementChannel === 'central_account') {
+      if (selectionDueStats.totalOpenP2p > 0) {
+        return selectionDueStats.totalRemainingCentral;
+      }
+      if (selectionDueStats.totalRemainingBeforeP2p > 0) {
+        return selectionDueStats.totalRemainingBeforeP2p;
+      }
+      return selectionDueStats.targetSum;
+    }
+    if (selectionDueStats.totalRemainingBeforeP2p > 0) {
+      return selectionDueStats.totalRemainingBeforeP2p;
+    }
+    return selectionDueStats.targetSum;
+  }, [activeP2pAssignment, settlementChannel, selectionDueStats]);
+
+  const [amount, setAmount] = useState(String(resolveMonthlyContributionTarget(config, currentMonth)));
+  const amountEditedRef = useRef(false);
+  useEffect(() => {
+    if (config && !amountEditedRef.current) {
+      setAmount(String(expectedAmountForSelection));
+    }
+  }, [config, expectedAmountForSelection]);
 
   useEffect(() => {
     if ((!depositModalOpen && settlementChannel !== 'p2p') || isAdmin) return;
@@ -252,9 +357,19 @@ export function ContributionsView({
         if (cancelled) return;
         const list = res.targets || [];
         setP2pTargets(list);
+        const firstEligible = list.find(
+          (item) => (item.remainingAssignableAmount ?? item.remainingToFund) > 0
+        );
         if (list.length > 0) {
           setP2pTargetLoanId((prev) =>
-            prev && list.some((item) => item.loanId === prev) ? prev : list[0].loanId
+            prev &&
+            list.some(
+              (item) =>
+                item.loanId === prev &&
+                (item.remainingAssignableAmount ?? item.remainingToFund) > 0
+            )
+              ? prev
+              : firstEligible?.loanId || list[0].loanId
           );
         } else {
           setP2pTargetLoanId('');
@@ -315,6 +430,8 @@ export function ContributionsView({
     setAdvanceMonths([resolvedMonth]);
     setAdvanceMode(false);
     setActiveP2pAssignmentId(null);
+    setSettlementChannel('central_account');
+    amountEditedRef.current = false;
     setPrefillBanner(null);
     setDepositModalOpen(true);
     window.setTimeout(() => {
@@ -322,11 +439,26 @@ export function ContributionsView({
     }, 180);
   }
 
+  function selectAllUnpaidMonths() {
+    if (unpaidDueMonths.length === 0) return;
+    const months = unpaidDueMonths.map((d) => d.billingMonth);
+    setBillingMonth(months[0]);
+    setAdvanceMonths(months);
+    setAdvanceMode(months.length > 1);
+    amountEditedRef.current = false;
+  }
+
   function openDepositForP2pDirective(directive: P2pPaymentAssignment) {
-    const targetMonth = directive.billingMonth || defaultActiveBillingMonth;
+    const coveredMonths =
+      Array.isArray(directive.billingMonths) && directive.billingMonths.length > 0
+        ? [...directive.billingMonths].sort()
+        : directive.billingMonth
+          ? [directive.billingMonth]
+          : [defaultActiveBillingMonth];
+    const targetMonth = coveredMonths[0];
     setBillingMonth(targetMonth);
-    setAdvanceMonths([targetMonth]);
-    setAdvanceMode(false);
+    setAdvanceMonths(coveredMonths);
+    setAdvanceMode(coveredMonths.length > 1);
     amountEditedRef.current = true;
     setAmount(String(directive.assignedAmount));
     setActiveP2pAssignmentId(directive.id);
@@ -431,10 +563,30 @@ export function ContributionsView({
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const numericAmount = Number(amount);
+    const numericAmount = round2(Number(amount));
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       showNotice('red', t('invalidAmount'), t('invalidAmountDesc'));
       return;
+    }
+    if (settlementChannel === 'central_account' && selectionDueStats.totalOpenP2p > 0) {
+      if (selectionDueStats.totalRemainingCentral <= 0) {
+        showNotice(
+          'amber',
+          t('p2pReservedMonthTitle'),
+          t('p2pReservedMonthDesc')
+        );
+        return;
+      }
+      if (numericAmount > selectionDueStats.totalRemainingCentral) {
+        showNotice(
+          'red',
+          t('centralExceedsUnassignedTitle'),
+          t('centralExceedsUnassignedDesc', {
+            remaining: formatMoney(selectionDueStats.totalRemainingCentral, ccy),
+          })
+        );
+        return;
+      }
     }
     if (!senderAccount.trim() || !referenceId.trim()) {
       showNotice(
@@ -452,6 +604,20 @@ export function ContributionsView({
       settlementChannel === 'p2p'
         ? p2pTargets.find((target) => target.loanId === p2pTargetLoanId) || null
         : null;
+    if (settlementChannel === 'p2p' && !activeP2pAssignment && selectedP2pTarget) {
+      const targetRemaining =
+        selectedP2pTarget.remainingAssignableAmount ?? selectedP2pTarget.remainingToFund;
+      if (targetRemaining <= 0 || numericAmount > targetRemaining) {
+        showNotice(
+          'red',
+          t('p2pExceedsTargetLoanTitle'),
+          t('p2pExceedsTargetLoanDesc', {
+            remaining: formatMoney(Math.max(0, targetRemaining), ccy),
+          })
+        );
+        return;
+      }
+    }
     const p2pRecipientNameLabel =
       selectedP2pTarget?.borrowerName ||
       activeP2pAssignment?.recipientName ||
@@ -685,19 +851,6 @@ export function ContributionsView({
     }, 180);
   }
 
-  const effectiveProjectStartDate = resolveProjectStartDate(config);
-  const scopedContributions = useMemo(
-    () =>
-      contributions.filter((c) =>
-        isContributionOnOrAfterProjectStart(c, effectiveProjectStartDate)
-      ),
-    [contributions, effectiveProjectStartDate]
-  );
-
-  const myContributions = useMemo(
-    () => scopedContributions.filter((c) => c.userId === user.id),
-    [scopedContributions, user.id]
-  );
   const otherContributions = useMemo(
     () => scopedContributions.filter((c) => c.userId !== user.id),
     [scopedContributions, user.id]
@@ -720,13 +873,30 @@ export function ContributionsView({
   );
   const othersApprovedCount = otherContributions.filter((c) => c.status === 'approved').length;
 
-  const myIncomingP2p = useMemo(
-    () =>
-      scopedContributions.filter(
-        (c) => c.status === 'awaiting_recipient_ack' && c.p2pRecipientUserId === user.id
-      ),
-    [scopedContributions, user.id]
-  );
+  const myIncomingP2p = useMemo(() => {
+    const raw = scopedContributions.filter(
+      (c) => c.status === 'awaiting_recipient_ack' && c.p2pRecipientUserId === user.id
+    );
+    const out: Array<{ item: Contribution; totalAmount: number; months: string[] }> = [];
+    const batchIdxMap = new Map<string, number>();
+    for (const c of raw) {
+      if (c.batchGroupId) {
+        const key = `${c.userId}:${c.batchGroupId}:${c.p2pAssignmentId || c.p2pTargetLoanId || ''}`;
+        const existingIdx = batchIdxMap.get(key);
+        if (existingIdx !== undefined) {
+          out[existingIdx].totalAmount = round2(out[existingIdx].totalAmount + c.amount);
+          if (!out[existingIdx].months.includes(c.billingMonth)) {
+            out[existingIdx].months.push(c.billingMonth);
+            out[existingIdx].months.sort();
+          }
+          continue;
+        }
+        batchIdxMap.set(key, out.length);
+      }
+      out.push({ item: c, totalAmount: c.amount, months: [c.billingMonth] });
+    }
+    return out;
+  }, [scopedContributions, user.id]);
 
   const activeCount = scopedContributions.filter(
     (c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack'
@@ -882,11 +1052,13 @@ export function ContributionsView({
             </div>
           </div>
           <div className="divide-y divide-sky-200/75 dark:divide-sky-900/50 border-t border-sky-200/75 dark:border-sky-900/50 -mx-4 sm:-mx-5 px-4 sm:px-5">
-            {myIncomingP2p.map((item) => {
+            {myIncomingP2p.map(({ item, totalAmount, months }) => {
               const txNumber = item.decryptedDetails?.referenceId || item.maskedReference;
+              const batchItem =
+                months.length > 1 ? { ...item, amount: totalAmount } : item;
               return (
                 <div
-                  key={item.id}
+                  key={item.batchGroupId || item.id}
                   className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                 >
                   <div className="space-y-0.5 min-w-0">
@@ -894,11 +1066,11 @@ export function ContributionsView({
                       <span>{item.memberName} ({item.memberCode})</span>
                       <span>·</span>
                       <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                        {formatMoney(item.amount, ccy)}
+                        {formatMoney(totalAmount, ccy)}
                       </span>
                       <span>·</span>
                       <span className="font-mono text-slate-600 dark:text-slate-300">
-                        {formatBillingMonth(item.billingMonth)}
+                        {months.map(formatBillingMonth).join(', ')}
                       </span>
                     </div>
                     <div className="font-mono text-slate-600 dark:text-slate-300">
@@ -910,7 +1082,7 @@ export function ContributionsView({
                     <button
                       type="button"
                       disabled={modalBusy}
-                      onClick={() => confirmP2pAck(item, 'acknowledge')}
+                      onClick={() => confirmP2pAck(batchItem, 'acknowledge')}
                       className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -919,7 +1091,7 @@ export function ContributionsView({
                     <button
                       type="button"
                       disabled={modalBusy}
-                      onClick={() => confirmP2pAck(item, 'dispute')}
+                      onClick={() => confirmP2pAck(batchItem, 'dispute')}
                       className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-600 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -973,14 +1145,21 @@ export function ContributionsView({
                           {t('partialBadge')}
                         </span>
                       )}
-                      {directive.billingMonth && (
+                      {directive.billingMonths && directive.billingMonths.length > 1 ? (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono text-slate-600 dark:text-slate-300">
+                            {directive.billingMonths.map(formatBillingMonth).join(', ')}
+                          </span>
+                        </>
+                      ) : directive.billingMonth ? (
                         <>
                           <span>·</span>
                           <span className="font-mono text-slate-600 dark:text-slate-300">
                             {formatBillingMonth(directive.billingMonth)}
                           </span>
                         </>
-                      )}
+                      ) : null}
                       <span>·</span>
                       <span className="font-mono text-sky-700 dark:text-sky-400">
                         {directive.targetApplicationId || directive.targetLoanId}
@@ -1032,6 +1211,27 @@ export function ContributionsView({
               );
             })}
           </div>
+          {totalRemainingCentralDue > 0 && (
+            <div className="pt-2 border-t border-emerald-200/75 dark:border-emerald-900/50 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900 dark:text-emerald-200">
+              <span>
+                {t('remainderCentralPayableNotice', {
+                  amount: formatMoney(totalRemainingCentralDue, ccy),
+                })}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const firstCentralMonth =
+                    unpaidDueMonths.find((m) => m.remainingCentralPayable > 0)?.billingMonth ||
+                    defaultActiveBillingMonth;
+                  openDepositModal(firstCentralMonth);
+                }}
+                className="px-3 py-1 rounded-lg border border-emerald-400/70 dark:border-emerald-700 bg-white/90 dark:bg-[#021923] text-emerald-800 dark:text-emerald-300 font-semibold hover:bg-emerald-100/70 cursor-pointer"
+              >
+                {t('payCentralRemainderBtn')}
+              </button>
+            </div>
+          )}
         </section>
       )}
 
@@ -1809,23 +2009,41 @@ export function ContributionsView({
                     </div>
 
                     <div className="space-y-2">
-                      <label className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={advanceMode}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setAdvanceMode(checked);
-                            if (!checked) {
-                              setAdvanceMonths([billingMonth]);
-                            } else {
-                              setAdvanceMonths([billingMonth, shiftBillingMonth(billingMonth, 1)]);
-                            }
-                          }}
-                          className="h-3.5 w-3.5 rounded border-slate-300 dark:border-[#163948] dark:bg-[#01131B] text-emerald-600 focus:ring-emerald-600/30 cursor-pointer"
-                        />
-                        <span>{t('payMultipleAdvance')}</span>
-                      </label>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={advanceMode}
+                            disabled={Boolean(activeP2pAssignment)}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setAdvanceMode(checked);
+                              if (!checked) {
+                                setAdvanceMonths([billingMonth]);
+                              } else if (unpaidDueMonths.length > 1) {
+                                const months = unpaidDueMonths.map((d) => d.billingMonth);
+                                setBillingMonth(months[0]);
+                                setAdvanceMonths(months);
+                              } else {
+                                setAdvanceMonths([billingMonth, shiftBillingMonth(billingMonth, 1)]);
+                              }
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300 dark:border-[#163948] dark:bg-[#01131B] text-emerald-600 focus:ring-emerald-600/30 cursor-pointer disabled:opacity-50"
+                          />
+                          <span>{t('payMultipleAdvance')}</span>
+                        </label>
+                        {!activeP2pAssignment && unpaidDueMonths.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={selectAllUnpaidMonths}
+                            className="px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100/80 cursor-pointer"
+                          >
+                            {t('selectAllDueMonthsBtn', {
+                              count: unpaidDueMonths.length,
+                            })}
+                          </button>
+                        )}
+                      </div>
 
                       <AnimatePresence initial={false}>
                         {advanceMode && (
@@ -1837,14 +2055,14 @@ export function ContributionsView({
                             className="overflow-hidden p-2.5 rounded-xl border border-teal-200/80 dark:border-teal-900/50 bg-teal-50/45 dark:bg-teal-950/25 space-y-2"
                           >
                             <div className="grid grid-cols-3 gap-1.5">
-                              {upcomingMonthOptions.map((m) => {
+                              {selectableAdvanceMonthOptions.map((m) => {
                                 const active = effectiveBillingMonths.includes(m);
                                 const isPrimary = m === billingMonth;
                                 return (
                                   <button
                                     key={m}
                                     type="button"
-                                    disabled={isPrimary}
+                                    disabled={isPrimary || Boolean(activeP2pAssignment)}
                                     onClick={() => toggleAdvanceMonth(m)}
                                     className={`px-2 py-1 rounded-lg text-xs font-mono transition-colors cursor-pointer disabled:cursor-default ${
                                       active
@@ -1858,13 +2076,30 @@ export function ContributionsView({
                               })}
                             </div>
                             <div className="text-xs font-mono tabular-nums text-teal-800 dark:text-teal-300">
-                              {t('monthsSelectedSplit', {
-                                count: effectiveBillingMonths.length,
-                                perMonth: formatMoney(
-                                  Math.round((Number(amount) || 0) / Math.max(1, effectiveBillingMonths.length)),
-                                  ccy
-                                ),
-                              })}
+                              {(() => {
+                                const remMap = new Map<string, number>();
+                                for (const m of selectionDueStats.perMonth) {
+                                  const cap =
+                                    settlementChannel === 'central_account' &&
+                                    selectionDueStats.totalOpenP2p > 0
+                                      ? m.remainingCentralPayable
+                                      : m.remainingBeforeP2p > 0
+                                        ? m.remainingBeforeP2p
+                                        : m.target;
+                                  remMap.set(m.billingMonth, cap);
+                                }
+                                const split = allocateContributionAmountFifo(
+                                  Number(amount) || 0,
+                                  effectiveBillingMonths,
+                                  remMap
+                                );
+                                return split
+                                  .map(
+                                    (s) =>
+                                      `${formatBillingMonth(s.billingMonth)}: ${formatMoney(s.amount, ccy)}`
+                                  )
+                                  .join(' · ');
+                              })()}
                             </div>
                           </motion.div>
                         )}
@@ -1878,7 +2113,12 @@ export function ContributionsView({
                       <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90">
                         <button
                           type="button"
-                          onClick={() => setSettlementChannel('central_account')}
+                          onClick={() => {
+                            setSettlementChannel('central_account');
+                            if (!activeP2pAssignment) {
+                              amountEditedRef.current = false;
+                            }
+                          }}
                           className={`py-1.5 px-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                             settlementChannel === 'central_account'
                               ? 'bg-white dark:bg-[#052735] text-slate-900 dark:text-white shadow-xs ring-1 ring-emerald-500/25'
@@ -1889,7 +2129,12 @@ export function ContributionsView({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setSettlementChannel('p2p')}
+                          onClick={() => {
+                            setSettlementChannel('p2p');
+                            if (!activeP2pAssignment) {
+                              amountEditedRef.current = false;
+                            }
+                          }}
                           className={`py-1.5 px-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                             settlementChannel === 'p2p'
                               ? 'bg-white dark:bg-[#052735] text-slate-900 dark:text-white shadow-xs ring-1 ring-sky-500/30'
@@ -1899,6 +2144,27 @@ export function ContributionsView({
                           {t('settlementP2pLabel')}
                         </button>
                       </div>
+
+                      {settlementChannel === 'central_account' &&
+                        selectionDueStats.totalOpenP2p > 0 && (
+                          <div
+                            className={`p-2.5 rounded-xl border text-xs ${
+                              selectionDueStats.totalRemainingCentral <= 0
+                                ? 'border-amber-300 dark:border-amber-800 bg-amber-50/85 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
+                                : 'border-sky-200 dark:border-sky-800 bg-sky-50/75 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200'
+                            }`}
+                          >
+                            {selectionDueStats.totalRemainingCentral <= 0
+                              ? t('p2pReservedMonthDesc')
+                              : t('p2pPartialCentralMonthInfo', {
+                                  assigned: formatMoney(selectionDueStats.totalOpenP2p, ccy),
+                                  central: formatMoney(
+                                    selectionDueStats.totalRemainingCentral,
+                                    ccy
+                                  ),
+                                })}
+                          </div>
+                        )}
 
                       {settlementChannel === 'p2p' && (
                         <div className="p-3 rounded-xl border border-sky-200/85 dark:border-sky-900/60 bg-sky-50/75 dark:bg-sky-950/30 space-y-2.5">
@@ -2004,13 +2270,21 @@ export function ContributionsView({
                                       {formatMoney(activeP2pAssignment.assignedAmount, ccy)}
                                     </option>
                                   )}
-                                {p2pTargets.map((target) => (
-                                  <option key={target.loanId} value={target.loanId}>
-                                    {target.borrowerName} ({target.borrowerCode}) ·{' '}
-                                    {target.applicationId || target.loanId} · {t('remainingShort')}{' '}
-                                    {formatMoney(target.remainingToFund, ccy)}
-                                  </option>
-                                ))}
+                                {p2pTargets.map((target) => {
+                                  const rem =
+                                    target.remainingAssignableAmount ?? target.remainingToFund;
+                                  return (
+                                    <option
+                                      key={target.loanId}
+                                      value={target.loanId}
+                                      disabled={!activeP2pAssignment && rem <= 0}
+                                    >
+                                      {target.borrowerName} ({target.borrowerCode}) ·{' '}
+                                      {target.applicationId || target.loanId} · {t('remainingShort')}{' '}
+                                      {formatMoney(rem, ccy)}
+                                    </option>
+                                  );
+                                })}
                               </select>
                               {(() => {
                                 const activeTarget = p2pTargets.find(

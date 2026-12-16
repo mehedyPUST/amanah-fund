@@ -1,26 +1,20 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import type { CooperativeRole, PublicUser, UserRole } from '../types/coop.ts';
+import type { PublicUser, UserRole } from '../types/coop.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
 import {
-  isCooperativeRole,
   isUserRole,
   normalizeUserRoles,
-  resolveAvailableCooperativeRoles,
-  resolveEffectiveActingRole,
   resolveEffectiveSessionRole,
-  toBaseUserRole,
 } from '../utils/roles.ts';
 import {
   findActiveUserByIds,
   findRevokedTokenIds,
   revokeSessionTokens,
   type StoredUser,
-  type VaultState,
 } from './db.ts';
 import { sanitizeRegisteredDevices } from './deviceAuthService.ts';
-import { getMemberCommitteeAccess } from './loanWorkflowService.ts';
 
 export const SESSION_COOKIE_NAME = 'amanah_session';
 
@@ -59,32 +53,15 @@ export const DEFAULT_NOTIFICATION_PREFERENCES = {
   pushAlerts: true,
 };
 
-function sanitizeActingRoleForBaseRole(
-  effectiveRole: UserRole,
-  actingRole?: CooperativeRole
-): CooperativeRole | undefined {
-  if (!actingRole || !isCooperativeRole(actingRole)) return undefined;
-  if (effectiveRole === 'admin') {
-    return actingRole === 'admin' ? 'admin' : undefined;
-  }
-  return actingRole === 'admin' ? 'member' : actingRole;
-}
-
-export function sanitizeUser(
-  user: StoredUser,
-  activeRole?: UserRole,
-  actingRole?: CooperativeRole
-): PublicUser {
+export function sanitizeUser(user: StoredUser, activeRole?: UserRole): PublicUser {
   const grantedRoles = normalizeUserRoles(user.role, user.roles);
   const effectiveRole = resolveEffectiveSessionRole(grantedRoles, activeRole, user.role);
-  const safeActingRole = sanitizeActingRoleForBaseRole(effectiveRole, actingRole);
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     role: effectiveRole,
     roles: grantedRoles,
-    ...(safeActingRole ? { actingRole: safeActingRole } : {}),
     memberCode: user.memberCode,
     status: user.status,
     joinedAt: user.joinedAt,
@@ -112,43 +89,6 @@ export function sanitizeUser(
   };
 }
 
-export function attachCooperativeRoles(
-  publicUser: PublicUser,
-  state: Pick<VaultState, 'committeeTerms'>,
-  options?: { defaultWhenUnset?: boolean; requestedActingRole?: CooperativeRole }
-): PublicUser {
-  const grantedRoles = normalizeUserRoles(publicUser.role, publicUser.roles);
-  const committee = getMemberCommitteeAccess(state as VaultState, publicUser.id);
-  const availableRoles = resolveAvailableCooperativeRoles({
-    grantedRoles,
-    isShuraMember: committee.isShuraMember,
-    isAccountsMember: committee.isAccountsMember,
-    isBankHolderMember: committee.isBankHolderMember,
-    isSmsReceiver: committee.isSmsReceiver,
-  });
-
-  const candidateActing = options?.requestedActingRole ?? publicUser.actingRole;
-  let resolvedActingRole: CooperativeRole | undefined;
-  if (candidateActing) {
-    resolvedActingRole = resolveEffectiveActingRole({
-      availableRoles,
-      requestedActingRole: candidateActing,
-      effectiveBaseRole: publicUser.role,
-    });
-  } else if (options?.defaultWhenUnset) {
-    resolvedActingRole = resolveEffectiveActingRole({
-      availableRoles,
-      effectiveBaseRole: publicUser.role,
-    });
-  }
-
-  return {
-    ...publicUser,
-    availableRoles,
-    ...(resolvedActingRole ? { actingRole: resolvedActingRole } : {}),
-  };
-}
-
 export function computeTokenRevocationId(token: string, decodedJti?: string): string {
   const cleanJti = typeof decodedJti === 'string' ? decodedJti.trim() : '';
   if (cleanJti) return `jti:${cleanJti}`;
@@ -156,23 +96,15 @@ export function computeTokenRevocationId(token: string, decodedJti?: string): st
   return `sha:${digest}`;
 }
 
-export function signAuthToken(
-  user: StoredUser,
-  activeRole?: UserRole,
-  actingRole?: CooperativeRole
-): string {
+export function signAuthToken(user: StoredUser, activeRole?: UserRole): string {
   const grantedRoles = normalizeUserRoles(user.role, user.roles);
-  const targetBaseRole =
-    actingRole && isCooperativeRole(actingRole) ? toBaseUserRole(actingRole) : activeRole;
-  const effectiveRole = resolveEffectiveSessionRole(grantedRoles, targetBaseRole, user.role);
-  const safeActingRole = sanitizeActingRoleForBaseRole(effectiveRole, actingRole);
+  const effectiveRole = resolveEffectiveSessionRole(grantedRoles, activeRole, user.role);
   return jwt.sign(
     {
       sub: user.id,
       email: user.email,
       role: effectiveRole,
       activeRole: effectiveRole,
-      ...(safeActingRole ? { actingRole: safeActingRole } : {}),
       tv: user.tokenVersion ?? 0,
     },
     getJwtSecret(),
@@ -379,7 +311,6 @@ interface VerifiedSessionCandidate {
   expiresAt: string;
   tokenVersion: number;
   activeRole?: UserRole;
-  actingRole?: CooperativeRole;
 }
 
 function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCandidate[] {
@@ -397,7 +328,6 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
         purpose?: string;
         role?: string;
         activeRole?: string;
-        actingRole?: string;
         tv?: number;
       };
       // Reject non-session challenge tokens (e.g., member activation challenge JWT)
@@ -414,9 +344,6 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
         : isUserRole(decoded.role)
           ? decoded.role
           : undefined;
-      const claimActingRole = isCooperativeRole(decoded.actingRole)
-        ? decoded.actingRole
-        : undefined;
       const tokenVersion =
         typeof decoded.tv === 'number' && Number.isInteger(decoded.tv) && decoded.tv >= 0
           ? decoded.tv
@@ -427,7 +354,6 @@ function decodeValidSessionCandidates(candidates: string[]): VerifiedSessionCand
         expiresAt,
         tokenVersion,
         activeRole: claimRole,
-        actingRole: claimActingRole,
       });
     } catch {
       // Try next candidate token (e.g., valid X-Amanah-Session after stale cookie)
@@ -500,7 +426,7 @@ export async function verifySessionTokensToUser(
     if (!user) return null;
     const matchedSession = findMatchingSessionForUser(validSessions, user);
     if (!matchedSession) return null;
-    return sanitizeUser(user, matchedSession.activeRole, matchedSession.actingRole);
+    return sanitizeUser(user, matchedSession.activeRole);
   } catch {
     return null;
   }
@@ -551,7 +477,7 @@ export async function requireAuth(
     });
     return;
   }
-  req.authUser = sanitizeUser(user, matchedSession.activeRole, matchedSession.actingRole);
+  req.authUser = sanitizeUser(user, matchedSession.activeRole);
   next();
 }
 
@@ -585,11 +511,7 @@ export async function resolveOptionalAuthUser(
     if (!user) return null;
     const matchedSession = findMatchingSessionForUser(validSessions, user);
     if (!matchedSession) return null;
-    const sanitized = sanitizeUser(
-      user,
-      matchedSession.activeRole,
-      matchedSession.actingRole
-    );
+    const sanitized = sanitizeUser(user, matchedSession.activeRole);
     req.authUser = sanitized;
     return sanitized;
   } catch {

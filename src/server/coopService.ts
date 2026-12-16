@@ -63,7 +63,6 @@ import {
   canUserViewLoanDossier,
   computeSeparatedFundPools,
   evaluateMonthlyCollectionPriorityPlan,
-  getEffectiveCommitteeAccess,
   getMemberCommitteeAccess,
 } from './loanWorkflowService.ts';
 
@@ -896,7 +895,7 @@ export function buildDashboardOverview(
       return b.approvedMonthsCount - a.approvedMonthsCount;
     });
 
-  const committeeAccess = getEffectiveCommitteeAccess(state, currentUser);
+  const committeeAccess = getMemberCommitteeAccess(state, currentUser.id);
   const pendingMyShuraSignatureCount = committeeAccess.isShuraMember
     ? projectLoans.filter(
         (l) =>
@@ -1025,7 +1024,7 @@ export function hydrateContributionForViewer(
   viewer: PublicUser,
   state?: VaultState
 ): Contribution {
-  const access = state ? getEffectiveCommitteeAccess(state, viewer) : null;
+  const access = state ? getMemberCommitteeAccess(state, viewer.id) : null;
   const isP2pRecipient =
     contribution.settlementChannel === 'p2p' && contribution.p2pRecipientUserId === viewer.id;
   const canDecrypt =
@@ -1054,7 +1053,7 @@ export function hydrateLoanForViewer(
   viewer: PublicUser,
   state?: VaultState
 ): LoanRequest {
-  const access = state ? getEffectiveCommitteeAccess(state, viewer) : null;
+  const access = state ? getMemberCommitteeAccess(state, viewer.id) : null;
   const canDecryptSensitive = state
     ? canUserViewLoanDossier(state, viewer, loan)
     : viewer.role === 'admin' || viewer.id === loan.borrowerId;

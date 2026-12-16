@@ -4,18 +4,10 @@ import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VaultState } from '../src/server/db.ts';
-import type {
-  Contribution,
-  FundConfig,
-  LoanRequest,
-  P2pPaymentAssignment,
-  P2pTargetLoanOption,
-  PreApprovedPhoneRecord,
-} from '../src/types/coop.ts';
+import type { Contribution, FundConfig, LoanRequest, P2pPaymentAssignment, PreApprovedPhoneRecord } from '../src/types/coop.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
 import { buildDashboardOverview } from '../src/server/coopService.ts';
 import { collectIncomingP2pAckItems, countPendingP2pInstallmentAcks } from '../src/utils/p2pAckItems.ts';
-import { buildP2pBorrowerGroups } from '../src/utils/p2pBorrowerCards.ts';
 import { isUserRole, normalizeUserRoles } from '../src/utils/roles.ts';
 
 function buildFundConfig(): FundConfig {
@@ -1025,260 +1017,506 @@ describe('Accounts Committee P2P routing assignments (masik chada & kisti)', () 
       'completed'
     );
   });
-});
 
-describe('buildP2pBorrowerGroups (1 card per borrower + calculations)', () => {
-  it('aggregates multiple payers and payment types for the same borrower into 1 card with exact totals', () => {
-    const encryptedNotes = encryptSensitiveObject({
-      channel: 'bank',
-      provider: 'Islami Bank',
-      disbursementAccount: '20501111',
-    });
-    const loans: LoanRequest[] = [
-      {
-        id: 'loan-amina-1',
-        applicationId: 'APP-AMINA-1',
-        borrowerId: 'u-amina',
-        borrowerName: 'Amina Borrower',
-        borrowerCode: 'AC-010',
-        amount: 20000,
-        installmentMonths: 4,
-        monthlyInstallment: 5000,
-        purpose: 'Medical',
-        urgencyLevel: 'emergency',
-        priorityScore: 1000,
-        encryptedSensitiveNotes: encryptedNotes,
-        status: 'approved_pending_disbursement',
-        requestedAt: '2026-04-01T00:00:00.000Z',
-        votes: [],
-        requiredApprovals: 5,
-        totalEligibleVoters: 5,
-        shuraReviews: [],
-        p2pFundedAmount: 6000,
-        installments: [],
-        totalRepaid: 0,
-        remainingBalance: 20000,
-        eligibilitySnapshot: {
-          noActiveLoan: true,
-          noOverdueInstallments: true,
-          overdueCount: 0,
-          beforeMaturityDate: true,
-          eligible: true,
-          reasons: [],
-        },
-        entryHash: 'h1',
-      },
-      {
-        id: 'loan-kareem-1',
-        applicationId: 'APP-KAREEM-1',
-        borrowerId: 'u-kareem',
-        borrowerName: 'Kareem Borrower',
-        borrowerCode: 'AC-011',
-        amount: 10000,
-        installmentMonths: 2,
-        monthlyInstallment: 5000,
-        purpose: 'Education',
-        urgencyLevel: 'normal',
-        priorityScore: 2000,
-        encryptedSensitiveNotes: encryptedNotes,
-        status: 'approved_pending_disbursement',
-        requestedAt: '2026-04-02T00:00:00.000Z',
-        votes: [],
-        requiredApprovals: 5,
-        totalEligibleVoters: 5,
-        shuraReviews: [],
-        p2pFundedAmount: 0,
-        installments: [],
-        totalRepaid: 0,
-        remainingBalance: 10000,
-        eligibilitySnapshot: {
-          noActiveLoan: true,
-          noOverdueInstallments: true,
-          overdueCount: 0,
-          beforeMaturityDate: true,
-          eligible: true,
-          reasons: [],
-        },
-        entryHash: 'h2',
-      },
-    ];
+  it('blocks cancelling a P2P assignment once the payer has submitted payment, and unlocks only if disputed', async () => {
+    const accountsToken = signAuthToken(mockState.users[0], 'member');
+    const recipientToken = signAuthToken(mockState.users[1], 'member');
+    const contribPayerToken = signAuthToken(mockState.users[2], 'member');
+    const kistiPayerToken = signAuthToken(mockState.users[3], 'member');
 
-    const allAssignments: P2pPaymentAssignment[] = [
-      {
-        id: 'a-1',
-        payerUserId: 'u-p1',
-        payerName: 'Bilal',
-        payerCode: 'AC-001',
-        recipientUserId: 'u-amina',
-        recipientName: 'Amina Borrower',
-        recipientCode: 'AC-010',
-        targetLoanId: 'loan-amina-1',
-        targetApplicationId: 'APP-AMINA-1',
+    // A. Contribution assignment -> submitted -> cancel must fail 409 CANNOT_CANCEL_PAID
+    const cAssignRes = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({
         paymentType: 'contribution',
-        billingMonth: '2026-04',
-        assignedAmount: 6000,
-        recipientChannel: 'bank',
-        recipientProvider: 'Islami Bank',
-        recipientAccountMasked: '••••1111',
-        status: 'completed',
-        assignedById: 'u-acc',
-        assignedByName: 'Accounts',
-        assignedByCode: 'AC-099',
-        createdAt: '2026-04-03T00:00:00.000Z',
-        updatedAt: '2026-04-03T00:00:00.000Z',
-      },
-      {
-        id: 'a-2',
-        payerUserId: 'u-p2',
-        payerName: 'Zayd',
-        payerCode: 'AC-002',
-        recipientUserId: 'u-amina',
-        recipientName: 'Amina Borrower',
-        recipientCode: 'AC-010',
-        targetLoanId: 'loan-amina-1',
-        targetApplicationId: 'APP-AMINA-1',
+        payerUserId: 'u-payer-contrib',
+        targetLoanId: 'loan-p2p-target',
+        relevantMonth: '2026-05',
+        billingMonth: '2026-05',
+        assignedAmount: 3000,
+      }),
+    });
+    expect(cAssignRes.status).toBe(201);
+    const cAssign = ((await cAssignRes.json()) as { assignment: P2pPaymentAssignment }).assignment;
+
+    const cPayRes = await fetch(`${baseUrl}/api/contributions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': contribPayerToken },
+      body: JSON.stringify({
+        billingMonths: ['2026-05'],
+        amount: 3000,
+        channel: 'mfs',
+        providerName: 'bKash',
+        referenceId: 'TRX-LOCK-CONTRIB-1',
+        senderAccount: '01811002233',
+        settlementChannel: 'p2p',
+        p2pTargetLoanId: 'loan-p2p-target',
+        p2pAssignmentId: cAssign.id,
+      }),
+    });
+    expect(cPayRes.status).toBe(201);
+
+    const cancelPaidContribRes = await fetch(`${baseUrl}/api/p2p-assignments/${cAssign.id}/cancel`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({ reason: 'Should be blocked' }),
+    });
+    expect(cancelPaidContribRes.status).toBe(409);
+    const cancelPaidContribBody = (await cancelPaidContribRes.json()) as { code?: string };
+    expect(cancelPaidContribBody.code).toBe('CANNOT_CANCEL_PAID');
+    expect(mockState.p2pAssignments?.find((a) => a.id === cAssign.id)?.status).toBe('submitted');
+
+    // B. Kisti assignment -> submitted -> cancel must fail 409 CANNOT_CANCEL_PAID; after dispute it reverts to assigned and can cancel
+    const kAssignRes = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({
         paymentType: 'installment',
+        payerUserId: 'u-payer-kisti',
+        payerLoanId: 'loan-zayd-active',
         installmentNumber: 1,
+        targetLoanId: 'loan-p2p-target',
+        relevantMonth: '2026-05',
         assignedAmount: 5000,
-        recipientChannel: 'bank',
-        recipientProvider: 'Islami Bank',
-        recipientAccountMasked: '••••1111',
-        status: 'submitted',
-        assignedById: 'u-acc',
-        assignedByName: 'Accounts',
-        assignedByCode: 'AC-099',
-        createdAt: '2026-04-04T00:00:00.000Z',
-        updatedAt: '2026-04-04T00:00:00.000Z',
-      },
-      {
-        id: 'a-3',
-        payerUserId: 'u-p3',
-        payerName: 'Tariq',
-        payerCode: 'AC-003',
-        recipientUserId: 'u-amina',
-        recipientName: 'Amina Borrower',
-        recipientCode: 'AC-010',
-        targetLoanId: 'loan-amina-1',
-        targetApplicationId: 'APP-AMINA-1',
-        paymentType: 'contribution',
-        billingMonth: '2026-04',
-        assignedAmount: 3000,
-        recipientChannel: 'bank',
-        recipientProvider: 'Islami Bank',
-        recipientAccountMasked: '••••1111',
-        status: 'assigned',
-        assignedById: 'u-acc',
-        assignedByName: 'Accounts',
-        assignedByCode: 'AC-099',
-        createdAt: '2026-04-05T00:00:00.000Z',
-        updatedAt: '2026-04-05T00:00:00.000Z',
-      },
-      {
-        id: 'a-4-cancelled',
-        payerUserId: 'u-p4',
-        payerName: 'Cancelled Payer',
-        payerCode: 'AC-004',
-        recipientUserId: 'u-amina',
-        recipientName: 'Amina Borrower',
-        recipientCode: 'AC-010',
-        targetLoanId: 'loan-amina-1',
-        targetApplicationId: 'APP-AMINA-1',
-        paymentType: 'contribution',
-        billingMonth: '2026-04',
-        assignedAmount: 3000,
-        recipientChannel: 'bank',
-        recipientProvider: 'Islami Bank',
-        recipientAccountMasked: '••••1111',
-        status: 'cancelled',
-        assignedById: 'u-acc',
-        assignedByName: 'Accounts',
-        assignedByCode: 'AC-099',
-        createdAt: '2026-04-02T00:00:00.000Z',
-        updatedAt: '2026-04-02T00:00:00.000Z',
-      },
-      {
-        id: 'a-5',
-        payerUserId: 'u-p5',
-        payerName: 'Hasan',
-        payerCode: 'AC-005',
-        recipientUserId: 'u-kareem',
-        recipientName: 'Kareem Borrower',
-        recipientCode: 'AC-011',
-        targetLoanId: 'loan-kareem-1',
-        targetApplicationId: 'APP-KAREEM-1',
-        paymentType: 'contribution',
-        billingMonth: '2026-04',
-        assignedAmount: 4000,
-        recipientChannel: 'mfs',
-        recipientProvider: 'bKash',
-        recipientAccountMasked: '••••2222',
-        status: 'assigned',
-        assignedById: 'u-acc',
-        assignedByName: 'Accounts',
-        assignedByCode: 'AC-099',
-        createdAt: '2026-04-06T00:00:00.000Z',
-        updatedAt: '2026-04-06T00:00:00.000Z',
-      },
-    ];
-
-    const targets: P2pTargetLoanOption[] = [
-      {
-        loanId: 'loan-amina-1',
-        applicationId: 'APP-AMINA-1',
-        borrowerId: 'u-amina',
-        borrowerName: 'Amina Borrower',
-        borrowerCode: 'AC-010',
-        amount: 20000,
-        p2pFundedAmount: 6000,
-        remainingToFund: 14000,
-        urgencyLevel: 'emergency',
-        priorityScore: 1000,
-        isDesignatedP2p: true,
-        fundingSource: 'monthly_contributions',
-        payoutChannel: 'bank',
-        provider: 'Islami Bank',
-        disbursementAccount: '20501111',
-        accountMasked: '••••1111',
-      },
-    ];
-
-    const groups = buildP2pBorrowerGroups({
-      allAssignments,
-      filteredAssignments: allAssignments,
-      loans,
-      targets,
+      }),
     });
+    expect(kAssignRes.status).toBe(201);
+    const kAssign = ((await kAssignRes.json()) as { assignment: P2pPaymentAssignment }).assignment;
 
-    expect(groups).toHaveLength(2);
-    const aminaGroup = groups.find((g) => g.recipientUserId === 'u-amina')!;
-    expect(aminaGroup.loanTargetAmount).toBe(20000);
-    expect(aminaGroup.settledAmount).toBe(6000);
-    expect(aminaGroup.submittedAmount).toBe(5000);
-    expect(aminaGroup.assignedOpenAmount).toBe(3000);
-    expect(aminaGroup.cancelledAmount).toBe(3000);
-    expect(aminaGroup.totalCommittedAmount).toBe(14000);
-    expect(aminaGroup.remainingUnassignedAmount).toBe(6000);
-    expect(aminaGroup.remainingToSettleAmount).toBe(14000);
-    expect(aminaGroup.contributionRoutedAmount).toBe(9000);
-    expect(aminaGroup.installmentRoutedAmount).toBe(5000);
-    expect(aminaGroup.activePayersCount).toBe(3);
-    expect(aminaGroup.settledPercent).toBe(30);
-    expect(aminaGroup.submittedPercent).toBe(25);
-    expect(aminaGroup.assignedPercent).toBe(15);
-    expect(aminaGroup.canAssignMore).toBe(true);
-    expect(aminaGroup.assignments).toHaveLength(4);
-
-    // Filtered list keeps visible rows scoped while preserving exact borrower totals
-    const submittedOnlyGroups = buildP2pBorrowerGroups({
-      allAssignments,
-      filteredAssignments: allAssignments.filter((a) => a.status === 'submitted'),
-      loans,
+    const kPayRes = await fetch(`${baseUrl}/api/loans/loan-zayd-active/installments/1/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': kistiPayerToken },
+      body: JSON.stringify({
+        channel: 'mfs',
+        providerName: 'bKash',
+        referenceId: 'TRX-LOCK-KISTI-1',
+        senderAccount: '01911223344',
+        settlementChannel: 'p2p',
+        p2pTargetLoanId: 'loan-p2p-target',
+        p2pAssignmentId: kAssign.id,
+      }),
     });
-    expect(submittedOnlyGroups).toHaveLength(1);
-    expect(submittedOnlyGroups[0].recipientUserId).toBe('u-amina');
-    expect(submittedOnlyGroups[0].assignments).toHaveLength(1);
-    expect(submittedOnlyGroups[0].settledAmount).toBe(6000);
-    expect(submittedOnlyGroups[0].remainingUnassignedAmount).toBe(6000);
+    expect(kPayRes.status).toBe(200);
+
+    const cancelPaidKistiRes = await fetch(`${baseUrl}/api/p2p-assignments/${kAssign.id}/cancel`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({ reason: 'Should also be blocked' }),
+    });
+    expect(cancelPaidKistiRes.status).toBe(409);
+    const cancelPaidKistiBody = (await cancelPaidKistiRes.json()) as { code?: string };
+    expect(cancelPaidKistiBody.code).toBe('CANNOT_CANCEL_PAID');
+
+    // Recipient disputes -> status reverts to 'assigned' and non-rejected submission is cleared/rejected -> now cancellable
+    const disputeRes = await fetch(`${baseUrl}/api/loans/loan-zayd-active/installments/1/p2p-acknowledge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': recipientToken },
+      body: JSON.stringify({ decision: 'dispute', note: 'Funds did not arrive' }),
+    });
+    expect(disputeRes.status).toBe(200);
+
+    const cancelAfterDisputeRes = await fetch(`${baseUrl}/api/p2p-assignments/${kAssign.id}/cancel`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({ reason: 'Disputed by recipient' }),
+    });
+    expect(cancelAfterDisputeRes.status).toBe(200);
+    expect(mockState.p2pAssignments?.find((a) => a.id === kAssign.id)?.status).toBe('cancelled');
+  });
+
+  it('caps P2P assignments and voluntary P2P payments at the borrower demanded loan amount', async () => {
+    const accountsToken = signAuthToken(mockState.users[0], 'member');
+    const contribPayerToken = signAuthToken(mockState.users[2], 'member');
+    const kistiPayerToken = signAuthToken(mockState.users[3], 'member');
+
+    // loan-p2p-target has demanded amount = 20000
+    // 1. Assign 12000 consolidated contribution from Bilal (4 months: 2026-02..2026-05) -> 8000 remaining
+    const a1Res = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({
+        paymentType: 'contribution',
+        consolidated: true,
+        payerUserId: 'u-payer-contrib',
+        targetLoanId: 'loan-p2p-target',
+        relevantMonth: '2026-05',
+        billingMonths: ['2026-02', '2026-03', '2026-04', '2026-05'],
+        assignedAmount: 12000,
+      }),
+    });
+    expect(a1Res.status).toBe(201);
+
+    // Check /api/p2p/targets capacity breakdown
+    const targets1Res = await fetch(`${baseUrl}/api/p2p/targets`, {
+      headers: { 'x-amanah-session': accountsToken },
+    });
+    expect(targets1Res.status).toBe(200);
+    const targets1 = (await targets1Res.json()) as {
+      targets: Array<{
+        loanId: string;
+        amount: number;
+        p2pOpenAssignedAmount?: number;
+        p2pInFlightSubmittedAmount?: number;
+        remainingAssignableAmount?: number;
+      }>;
+    };
+    const t1 = targets1.targets.find((t) => t.loanId === 'loan-p2p-target')!;
+    expect(t1.p2pOpenAssignedAmount).toBe(12000);
+    expect(t1.p2pInFlightSubmittedAmount).toBe(0);
+    expect(t1.remainingAssignableAmount).toBe(8000);
+
+    // 2. Trying to assign 9000 from Zayd (> 8000 remaining demand) must be rejected with 400
+    const overAssignRes = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({
+        paymentType: 'installment',
+        consolidated: true,
+        payerUserId: 'u-payer-kisti',
+        targetLoanId: 'loan-p2p-target',
+        relevantMonth: '2026-05',
+        installmentNumbers: [1, 2],
+        assignedAmount: 9000,
+      }),
+    });
+    expect(overAssignRes.status).toBe(400);
+
+    // 3. Assign exact remaining 8000 from Zayd -> remainingAssignableAmount drops to 0
+    const exactAssignRes = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({
+        paymentType: 'installment',
+        consolidated: true,
+        payerUserId: 'u-payer-kisti',
+        targetLoanId: 'loan-p2p-target',
+        relevantMonth: '2026-05',
+        installmentNumbers: [1, 2],
+        assignedAmount: 8000,
+      }),
+    });
+    expect(exactAssignRes.status).toBe(201);
+
+    const targets2Res = await fetch(`${baseUrl}/api/p2p/targets`, {
+      headers: { 'x-amanah-session': accountsToken },
+    });
+    const targets2 = (await targets2Res.json()) as typeof targets1;
+    const t2 = targets2.targets.find((t) => t.loanId === 'loan-p2p-target')!;
+    expect(t2.p2pOpenAssignedAmount).toBe(20000);
+    expect(t2.remainingAssignableAmount).toBe(0);
+
+    // 4. Unlinked voluntary P2P payment from Tariq toward loan-p2p-target is also blocked once 20000 is fully assigned
+    const tariqToken = signAuthToken(mockState.users[4], 'member');
+    const voluntaryOverContrib = await fetch(`${baseUrl}/api/contributions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': tariqToken },
+      body: JSON.stringify({
+        billingMonths: ['2026-05'],
+        amount: 3000,
+        channel: 'mfs',
+        providerName: 'bKash',
+        referenceId: 'TRX-VOL-OVER-1',
+        senderAccount: '01611223344',
+        settlementChannel: 'p2p',
+        p2pTargetLoanId: 'loan-p2p-target',
+      }),
+    });
+    expect(voluntaryOverContrib.status).toBe(400);
+
+    // 5. Zayd submits his assigned 8000 -> moves from openAssigned to inFlightSubmitted, still capping at 20000 total
+    const zaydAssignment = ((await exactAssignRes.json()) as { assignment: P2pPaymentAssignment }).assignment;
+    const payZaydRes = await fetch(`${baseUrl}/api/loans/loan-zayd-active/installments/submit-consolidated`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': kistiPayerToken },
+      body: JSON.stringify({
+        installmentNumbers: [1, 2],
+        amount: 8000,
+        channel: 'mfs',
+        providerName: 'bKash',
+        referenceId: 'TRX-CAP-ZAYD-8000',
+        senderAccount: '01911223344',
+        settlementChannel: 'p2p',
+        p2pTargetLoanId: 'loan-p2p-target',
+        p2pAssignmentId: zaydAssignment.id,
+      }),
+    });
+    expect(payZaydRes.status).toBe(200);
+
+    const targets3Res = await fetch(`${baseUrl}/api/p2p/targets`, {
+      headers: { 'x-amanah-session': contribPayerToken },
+    });
+    const targets3 = (await targets3Res.json()) as typeof targets1;
+    const t3 = targets3.targets.find((t) => t.loanId === 'loan-p2p-target')!;
+    expect(t3.p2pOpenAssignedAmount).toBe(12000);
+    expect(t3.p2pInFlightSubmittedAmount).toBe(8000);
+    expect(t3.remainingAssignableAmount).toBe(0);
+  });
+
+  it('settles multiple due contributions and multiple due kisti via single consolidated selection, payment, and atomic recipient acknowledgement', async () => {
+    const accountsToken = signAuthToken(mockState.users[0], 'member');
+    const recipientToken = signAuthToken(mockState.users[1], 'member');
+    const contribPayerToken = signAuthToken(mockState.users[2], 'member');
+    const kistiPayerToken = signAuthToken(mockState.users[3], 'member');
+
+    // A. Multiple due contributions (2026-04 + 2026-05) assigned as ONE consolidated directive (5000 partial across 2 months)
+    const cAssignRes = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({
+        paymentType: 'contribution',
+        consolidated: true,
+        payerUserId: 'u-payer-contrib',
+        targetLoanId: 'loan-p2p-target',
+        relevantMonth: '2026-05',
+        billingMonths: ['2026-04', '2026-05'],
+        assignedAmount: 5000,
+      }),
+    });
+    expect(cAssignRes.status).toBe(201);
+    const cAssign = ((await cAssignRes.json()) as { assignment: P2pPaymentAssignment }).assignment;
+    expect(cAssign.billingMonths).toEqual(['2026-04', '2026-05']);
+    expect(cAssign.contributionAllocations).toEqual([
+      { billingMonth: '2026-04', amount: 3000 },
+      { billingMonth: '2026-05', amount: 2000 },
+    ]);
+    expect(cAssign.isPartial).toBe(true);
+
+    // Bilal settles BOTH months in a SINGLE payment submission
+    const cPayRes = await fetch(`${baseUrl}/api/contributions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': contribPayerToken },
+      body: JSON.stringify({
+        billingMonths: ['2026-04', '2026-05'],
+        amount: 5000,
+        channel: 'mfs',
+        providerName: 'bKash',
+        referenceId: 'TRX-CONSOL-CONTRIB-5000',
+        senderAccount: '01811002233',
+        settlementChannel: 'p2p',
+        p2pTargetLoanId: 'loan-p2p-target',
+        p2pAssignmentId: cAssign.id,
+      }),
+    });
+    expect(cPayRes.status).toBe(201);
+    const cPayBody = (await cPayRes.json()) as { contributions: Contribution[] };
+    expect(cPayBody.contributions).toHaveLength(2);
+    expect(cPayBody.contributions.find((c) => c.billingMonth === '2026-04')?.amount).toBe(3000);
+    expect(cPayBody.contributions.find((c) => c.billingMonth === '2026-05')?.amount).toBe(2000);
+    expect(cPayBody.contributions[0].batchGroupId).toBeTruthy();
+    expect(cPayBody.contributions[0].batchGroupId).toBe(cPayBody.contributions[1].batchGroupId);
+
+    // Recipient Amina sees ONE grouped incoming item (5000 across Apr + May)
+    const ackItemsBeforeC = collectIncomingP2pAckItems({
+      contributions: mockState.contributions,
+      loans: mockState.loans,
+      recipientUserId: 'u-recipient',
+    });
+    expect(ackItemsBeforeC).toHaveLength(1);
+    expect(ackItemsBeforeC[0].amount).toBe(5000);
+    expect(ackItemsBeforeC[0].billingMonths).toEqual(['2026-04', '2026-05']);
+
+    // Recipient acknowledges ONCE -> both month records approve atomically & single assignment completes
+    const ackCRes = await fetch(
+      `${baseUrl}/api/contributions/${cPayBody.contributions[0].id}/p2p-acknowledge`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': recipientToken },
+        body: JSON.stringify({ decision: 'acknowledge', note: 'Received combined transfer' }),
+      }
+    );
+    expect(ackCRes.status).toBe(200);
+    expect(mockState.contributions.every((c) => c.status === 'approved')).toBe(true);
+    expect(mockState.p2pAssignments?.find((a) => a.id === cAssign.id)?.status).toBe('completed');
+
+    // B. Multiple due kisti (#1 + #2 = 10000) assigned as ONE consolidated directive (7500 partial -> FIFO #1: 5000, #2: 2500)
+    const kAssignRes = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({
+        paymentType: 'installment',
+        consolidated: true,
+        payerUserId: 'u-payer-kisti',
+        targetLoanId: 'loan-p2p-target',
+        relevantMonth: '2026-05',
+        installmentNumbers: [1, 2],
+        assignedAmount: 7500,
+      }),
+    });
+    expect(kAssignRes.status).toBe(201);
+    const kAssign = ((await kAssignRes.json()) as { assignment: P2pPaymentAssignment }).assignment;
+    expect(kAssign.installmentNumbers).toEqual([1, 2]);
+    expect(kAssign.installmentAllocations).toEqual([
+      { installmentNumber: 1, dueDate: '2026-04-10', amount: 5000 },
+      { installmentNumber: 2, dueDate: '2026-05-10', amount: 2500 },
+    ]);
+
+    // Zayd settles BOTH kisti in ONE consolidated payment
+    const kPayRes = await fetch(`${baseUrl}/api/loans/loan-zayd-active/installments/submit-consolidated`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': kistiPayerToken },
+      body: JSON.stringify({
+        installmentNumbers: [1, 2],
+        amount: 7500,
+        channel: 'mfs',
+        providerName: 'bKash',
+        referenceId: 'TRX-CONSOL-KISTI-7500',
+        senderAccount: '01911223344',
+        settlementChannel: 'p2p',
+        p2pTargetLoanId: 'loan-p2p-target',
+        p2pAssignmentId: kAssign.id,
+      }),
+    });
+    expect(kPayRes.status).toBe(200);
+    expect(countPendingP2pInstallmentAcks(mockState.loans, 'u-recipient')).toBe(1);
+
+    const ackItemsK = collectIncomingP2pAckItems({
+      contributions: [],
+      loans: mockState.loans,
+      recipientUserId: 'u-recipient',
+    });
+    expect(ackItemsK).toHaveLength(1);
+    expect(ackItemsK[0].amount).toBe(7500);
+    expect(ackItemsK[0].installmentNumbers).toEqual([1, 2]);
+
+    // Recipient confirms ONCE -> Inst #1 paid 5000, Inst #2 partial paid 2500, loan totalRepaid = 7500, assignment completed
+    const ackKRes = await fetch(
+      `${baseUrl}/api/loans/loan-zayd-active/installments/${ackItemsK[0].installmentNumber}/p2p-acknowledge`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': recipientToken },
+        body: JSON.stringify({
+          decision: 'acknowledge',
+          submissionId: ackItemsK[0].submissionId,
+          note: 'Confirmed consolidated kisti',
+        }),
+      }
+    );
+    expect(ackKRes.status).toBe(200);
+    const zaydLoan = mockState.loans.find((l) => l.id === 'loan-zayd-active')!;
+    const inst1 = zaydLoan.installments.find((i) => i.installmentNumber === 1)!;
+    const inst2 = zaydLoan.installments.find((i) => i.installmentNumber === 2)!;
+    expect(inst1.status).toBe('paid');
+    expect(inst1.paidAmount).toBe(5000);
+    expect(inst2.paidAmount).toBe(2500);
+    expect(zaydLoan.totalRepaid).toBe(7500);
+    expect(mockState.p2pAssignments?.find((a) => a.id === kAssign.id)?.status).toBe('completed');
+    expect(mockState.loans.find((l) => l.id === 'loan-p2p-target')?.p2pFundedAmount).toBe(12500);
+  });
+
+  it('routes partial assignment remainders cleanly to either a second borrower or by default to the Central Account while protecting open P2P commitments', async () => {
+    setupMultiBorrowerState();
+    const accountsToken = signAuthToken(mockState.users[0], 'member');
+    const contribPayerToken = signAuthToken(mockState.users[2], 'member');
+    const kistiPayerToken = signAuthToken(mockState.users[3], 'member');
+
+    // 1. Accounts Committee assigns partial 1200 of Bilal's 3000 (2026-05) contribution to Borrower 1
+    // Remaining 1800 is unassigned -> payable to Central Account by default (or assignable to Borrower 2)
+    const partialCRes = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({
+        paymentType: 'contribution',
+        payerUserId: 'u-payer-contrib',
+        targetLoanId: 'loan-p2p-target',
+        relevantMonth: '2026-05',
+        billingMonth: '2026-05',
+        assignedAmount: 1200,
+      }),
+    });
+    expect(partialCRes.status).toBe(201);
+
+    // Check payer-dues remainder summary reflects 1800 unassigned for 2026-05
+    const duesRes = await fetch(`${baseUrl}/api/p2p-assignments/payer-dues?month=2026-05`, {
+      headers: { 'x-amanah-session': accountsToken },
+    });
+    const duesJson = (await duesRes.json()) as {
+      members: Array<{
+        memberId: string;
+        remainingCentralContributionPayable: number;
+        unpaidContributionMonths: Array<{ billingMonth: string; remainingAssignableAmount: number }>;
+      }>;
+    };
+    const bilalDues = duesJson.members.find((m) => m.memberId === 'u-payer-contrib')!;
+    expect(
+      bilalDues.unpaidContributionMonths.find((m) => m.billingMonth === '2026-05')?.remainingAssignableAmount
+    ).toBe(1800);
+
+    // Bilal tries to pay 2000 of 2026-05 to Central Account (would encroach on 1200 reserved for P2P) -> blocked 409
+    const overCentralCRes = await fetch(`${baseUrl}/api/contributions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': contribPayerToken },
+      body: JSON.stringify({
+        billingMonths: ['2026-05'],
+        amount: 2000,
+        channel: 'mfs',
+        providerName: 'bKash',
+        referenceId: 'TRX-CENT-OVER-1',
+        senderAccount: '01811002233',
+        settlementChannel: 'central_account',
+      }),
+    });
+    expect(overCentralCRes.status).toBe(409);
+
+    // Bilal pays the unassigned remainder (1800) to the Central Account -> 201 succeeds!
+    const okCentralCRes = await fetch(`${baseUrl}/api/contributions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': contribPayerToken },
+      body: JSON.stringify({
+        billingMonths: ['2026-05'],
+        amount: 1800,
+        channel: 'mfs',
+        providerName: 'bKash',
+        referenceId: 'TRX-CENT-REM-1800',
+        senderAccount: '01811002233',
+        settlementChannel: 'central_account',
+      }),
+    });
+    expect(okCentralCRes.status).toBe(201);
+
+    // 2. Accounts Committee assigns partial 2000 of Zayd's Installment #1 (5000) to Borrower 1
+    const partialKRes = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({
+        paymentType: 'installment',
+        payerUserId: 'u-payer-kisti',
+        targetLoanId: 'loan-p2p-target',
+        relevantMonth: '2026-05',
+        installmentNumber: 1,
+        assignedAmount: 2000,
+      }),
+    });
+    expect(partialKRes.status).toBe(201);
+
+    // Paying 3500 to Central Account on Installment #1 (encroaches on 2000 P2P reservation) -> blocked 409
+    const overCentralKRes = await fetch(`${baseUrl}/api/loans/loan-zayd-active/installments/1/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': kistiPayerToken },
+      body: JSON.stringify({
+        amount: 3500,
+        channel: 'mfs',
+        providerName: 'bKash',
+        referenceId: 'TRX-CENT-KOVER-1',
+        senderAccount: '01911223344',
+        settlementChannel: 'central_account',
+      }),
+    });
+    expect(overCentralKRes.status).toBe(409);
+
+    // Paying exact unassigned remainder (3000) of #1 to Central Account -> 200 succeeds!
+    const okCentralKRes = await fetch(`${baseUrl}/api/loans/loan-zayd-active/installments/1/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': kistiPayerToken },
+      body: JSON.stringify({
+        amount: 3000,
+        channel: 'mfs',
+        providerName: 'bKash',
+        referenceId: 'TRX-CENT-KREM-3000',
+        senderAccount: '01911223344',
+        settlementChannel: 'central_account',
+      }),
+    });
+    expect(okCentralKRes.status).toBe(200);
   });
 });
-

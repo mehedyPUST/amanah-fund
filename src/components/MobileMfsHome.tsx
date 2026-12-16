@@ -18,7 +18,6 @@ import {
 } from './DashboardSkeletons.tsx';
 import type {
   Contribution,
-  CooperativeRole,
   DashboardOverview,
   DashboardSectionId,
   LoanRequest,
@@ -42,7 +41,6 @@ import { useCoopSession } from './AppProviders.tsx';
 import type { ManagerDeskTab } from './ManagerDeskView.tsx';
 import { MobileDashboardBanner } from './MobileDashboardBanner.tsx';
 import { P2pRecipientAckDashboardCard } from './P2pRecipientAckWindow.tsx';
-import { DashboardRoleSwitcher } from './SessionRolePicker.tsx';
 import {
   MOBILE_MEMBER_TILE_ICONS,
   MobileOverviewIconEditor,
@@ -88,10 +86,6 @@ interface MobileMfsHomeProps {
   contributions: Contribution[];
   loans: LoanRequest[];
   user: PublicUser;
-  availableRoles?: CooperativeRole[];
-  activeRole?: CooperativeRole;
-  switchingRole?: boolean;
-  onSwitchRole?: (role: CooperativeRole) => void | Promise<void>;
   loading: boolean;
   activityLoading?: boolean;
   pendingBadgeCount: (sectionId: DashboardSectionId) => number;
@@ -335,10 +329,6 @@ export function MobileMfsHome({
   contributions,
   loans,
   user,
-  availableRoles,
-  activeRole,
-  switchingRole = false,
-  onSwitchRole,
   loading,
   activityLoading = false,
   pendingBadgeCount,
@@ -828,19 +818,6 @@ export function MobileMfsHome({
 
   return (
     <div className="space-y-3.5">
-      {/* Role Switcher Strip for Multi-Role Users */}
-      {availableRoles && availableRoles.length > 1 && activeRole && onSwitchRole && (
-        <div className="flex items-center justify-end">
-          <DashboardRoleSwitcher
-            activeRole={activeRole}
-            roles={availableRoles}
-            switching={switchingRole}
-            onSwitchRole={onSwitchRole}
-            fullWidth
-          />
-        </div>
-      )}
-
       {/* Sliding Cooperative Highlights & Intelligence Banner */}
       <MobileDashboardBanner
         config={config}

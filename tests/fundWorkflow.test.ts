@@ -600,6 +600,7 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
         'x-amanah-session': senderToken,
       },
       body: JSON.stringify({
+        amount: 5000,
         channel: 'mfs',
         providerName: 'bKash',
         senderAccount: '01799001122',

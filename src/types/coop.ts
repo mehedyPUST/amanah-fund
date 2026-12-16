@@ -1,5 +1,4 @@
 export type UserRole = 'admin' | 'member';
-export type CooperativeRole = 'admin' | 'shura' | 'accounts' | 'bank_holder' | 'member';
 export type UserStatus = 'pending_approval' | 'pending_activation' | 'active' | 'suspended';
 
 export type DashboardSectionId =
@@ -191,8 +190,6 @@ export interface PublicUser {
   email: string;
   role: UserRole;
   roles?: UserRole[];
-  actingRole?: CooperativeRole;
-  availableRoles?: CooperativeRole[];
   memberCode: string;
   status: UserStatus;
   joinedAt: string;
@@ -460,7 +457,11 @@ export interface P2pPaymentAssignment {
   isPartial?: boolean;
   batchGroupId?: string;
   billingMonth?: string;
+  billingMonths?: string[];
+  contributionAllocations?: Array<{ billingMonth: string; amount: number }>;
   installmentNumber?: number;
+  installmentNumbers?: number[];
+  installmentAllocations?: Array<{ installmentNumber: number; amount: number; dueDate?: string }>;
   dueDate?: string;
   note?: string;
   status: P2pAssignmentStatus;
@@ -512,7 +513,11 @@ export interface P2pOpenCommitmentItem {
   recipientCode: string;
   assignedAmount: number;
   billingMonth?: string;
+  billingMonths?: string[];
+  contributionAllocations?: Array<{ billingMonth: string; amount: number }>;
   installmentNumber?: number;
+  installmentNumbers?: number[];
+  installmentAllocations?: Array<{ installmentNumber: number; amount: number; dueDate?: string }>;
   status: P2pAssignmentStatus;
   isPartial?: boolean;
   batchGroupId?: string;
@@ -532,6 +537,7 @@ export interface P2pMemberDuesSummary {
   totalContributionDueBeforeP2p: number;
   openAssignedContributionAmount: number;
   availableContributionAssignableDue: number;
+  remainingCentralContributionPayable: number;
   hasActiveLoan: boolean;
   activeLoanId?: string;
   activeLoanApplicationId?: string;
@@ -542,6 +548,7 @@ export interface P2pMemberDuesSummary {
   totalKistiDueBeforeP2p: number;
   openAssignedKistiAmount: number;
   availableKistiAssignableDue: number;
+  remainingCentralKistiPayable: number;
   dueInstallments: P2pInstallmentDueItem[];
   nextUpcomingInstallment?: {
     installmentNumber: number;
@@ -553,6 +560,7 @@ export interface P2pMemberDuesSummary {
   totalOpenP2pAssignedAmount: number;
   totalInFlightP2pSubmittedAmount: number;
   remainingAssignableTotalDue: number;
+  remainingCentralTotalPayable: number;
   openCommitments: P2pOpenCommitmentItem[];
 }
 
@@ -633,6 +641,7 @@ export interface InstallmentSubmissionEntry {
   amount: number;
   status: 'pending_verification' | 'awaiting_recipient_ack' | 'paid' | 'rejected';
   settlementChannel: SettlementChannel;
+  batchGroupId?: string;
   p2pAssignmentId?: string;
   p2pTargetLoanId?: string;
   p2pTargetApplicationId?: string;
@@ -1309,6 +1318,9 @@ export interface P2pTargetLoanOption {
   borrowerCode: string;
   amount: number;
   p2pFundedAmount: number;
+  p2pInFlightSubmittedAmount?: number;
+  p2pOpenAssignedAmount?: number;
+  remainingAssignableAmount?: number;
   remainingToFund: number;
   urgencyLevel: LoanUrgencyLevel;
   priorityScore: number;

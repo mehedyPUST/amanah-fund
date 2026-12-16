@@ -35,14 +35,37 @@ export interface P2pAllocationRequestItem {
   paymentType: P2pAssignmentPaymentType;
   assignedAmount: number;
   billingMonth?: string;
+  billingMonths?: string[];
   installmentNumber?: number;
+  installmentNumbers?: number[];
+  consolidated?: boolean;
   dueDate?: string;
 }
 
 export interface ValidatedP2pAllocationItem extends P2pAllocationRequestItem {
   isPartial: boolean;
+  resolvedBillingMonth?: string;
+  resolvedBillingMonths?: string[];
+  resolvedContributionAllocations?: Array<{ billingMonth: string; amount: number }>;
   resolvedInstallmentNumber?: number;
+  resolvedInstallmentNumbers?: number[];
+  resolvedInstallmentAllocations?: Array<{
+    installmentNumber: number;
+    amount: number;
+    dueDate?: string;
+  }>;
   resolvedDueDate?: string;
+}
+
+export interface TargetLoanP2pFundingSummary {
+  loanId: string;
+  targetAmount: number;
+  settledAmount: number;
+  inFlightSubmittedAmount: number;
+  openAssignedAmount: number;
+  totalCommittedOrFunded: number;
+  remainingToFundBeforeOpen: number;
+  remainingAssignableAmount: number;
 }
 
 export function listBillingMonthsBetweenInclusive(startYm: string, endYm: string): string[] {
@@ -110,6 +133,209 @@ export function resolveRelevantBillingMonth(
   return currentMonthKey;
 }
 
+export function getMemberOpenP2pAssignedByMonth(
+  assignments: ReadonlyArray<P2pPaymentAssignment> | undefined,
+  memberId: string
+): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const a of assignments || []) {
+    if (a.payerUserId !== memberId || a.status !== 'assigned' || a.paymentType !== 'contribution') {
+      continue;
+    }
+    if (Array.isArray(a.contributionAllocations) && a.contributionAllocations.length > 0) {
+      for (const alloc of a.contributionAllocations) {
+        if (alloc.billingMonth && /^\d{4}-\d{2}$/.test(alloc.billingMonth) && alloc.amount > 0) {
+          map.set(
+            alloc.billingMonth,
+            round2((map.get(alloc.billingMonth) || 0) + round2(alloc.amount))
+          );
+        }
+      }
+    } else if (a.billingMonth && /^\d{4}-\d{2}$/.test(a.billingMonth)) {
+      const amt = round2(Math.max(0, Number(a.assignedAmount) || 0));
+      if (amt > 0) {
+        map.set(a.billingMonth, round2((map.get(a.billingMonth) || 0) + amt));
+      }
+    }
+  }
+  return map;
+}
+
+export function getMemberOpenP2pAssignedByInstallment(
+  assignments: ReadonlyArray<P2pPaymentAssignment> | undefined,
+  memberId: string
+): Map<number, number> {
+  const map = new Map<number, number>();
+  for (const a of assignments || []) {
+    if (a.payerUserId !== memberId || a.status !== 'assigned' || a.paymentType !== 'installment') {
+      continue;
+    }
+    if (Array.isArray(a.installmentAllocations) && a.installmentAllocations.length > 0) {
+      for (const alloc of a.installmentAllocations) {
+        if (Number.isInteger(alloc.installmentNumber) && alloc.amount > 0) {
+          map.set(
+            alloc.installmentNumber,
+            round2((map.get(alloc.installmentNumber) || 0) + round2(alloc.amount))
+          );
+        }
+      }
+    } else if (typeof a.installmentNumber === 'number' && Number.isInteger(a.installmentNumber)) {
+      const amt = round2(Math.max(0, Number(a.assignedAmount) || 0));
+      if (amt > 0) {
+        map.set(a.installmentNumber, round2((map.get(a.installmentNumber) || 0) + amt));
+      }
+    }
+  }
+  return map;
+}
+
+export function allocateContributionAmountFifo(
+  totalAmount: number,
+  orderedMonths: ReadonlyArray<string>,
+  remainingDueByMonth: ReadonlyMap<string, number>
+): Array<{ billingMonth: string; amount: number }> {
+  const months = Array.from(new Set(orderedMonths)).sort();
+  if (months.length === 0) return [];
+  const cleanTotal = round2(Math.max(0, totalAmount));
+  if (months.length === 1) {
+    return [{ billingMonth: months[0], amount: cleanTotal }];
+  }
+
+  let left = cleanTotal;
+  const allocated: Array<{ billingMonth: string; amount: number }> = [];
+  for (let idx = 0; idx < months.length; idx += 1) {
+    const bm = months[idx];
+    const isLast = idx === months.length - 1;
+    if (isLast) {
+      if (left > 0) {
+        allocated.push({ billingMonth: bm, amount: round2(left) });
+        left = 0;
+      }
+      break;
+    }
+    const dueForMonth = round2(Math.max(0, remainingDueByMonth.get(bm) ?? 0));
+    const cap = dueForMonth > 0 ? dueForMonth : cleanTotal;
+    const take = round2(Math.min(left, cap));
+    if (take > 0) {
+      allocated.push({ billingMonth: bm, amount: take });
+      left = round2(left - take);
+    }
+    if (left <= 0) break;
+  }
+  return allocated;
+}
+
+export function allocateInstallmentAmountFifo(
+  totalAmount: number,
+  orderedInstallments: ReadonlyArray<{
+    installmentNumber: number;
+    remainingAmount: number;
+    dueDate?: string;
+  }>
+): Array<{ installmentNumber: number; amount: number; dueDate?: string }> {
+  let left = round2(Math.max(0, totalAmount));
+  const out: Array<{ installmentNumber: number; amount: number; dueDate?: string }> = [];
+  for (const inst of orderedInstallments) {
+    if (left <= 0) break;
+    const cap = round2(Math.max(0, inst.remainingAmount));
+    if (cap <= 0) continue;
+    const take = round2(Math.min(left, cap));
+    if (take > 0) {
+      out.push({
+        installmentNumber: inst.installmentNumber,
+        amount: take,
+        ...(inst.dueDate ? { dueDate: inst.dueDate } : {}),
+      });
+      left = round2(left - take);
+    }
+  }
+  return out;
+}
+
+export function computeTargetLoanP2pFundingSummary(
+  source: Pick<P2pDuesCalculationSource, 'contributions' | 'loans' | 'p2pAssignments'>,
+  targetLoanId: string
+): TargetLoanP2pFundingSummary {
+  const loan = source.loans.find((l) => l.id === targetLoanId);
+  const targetAmount = round2(Math.max(0, loan?.amount || 0));
+  const settledAmount = round2(Math.max(0, loan?.p2pFundedAmount || 0));
+
+  const targetAssignments = (source.p2pAssignments || []).filter(
+    (a) => a.targetLoanId === targetLoanId
+  );
+  const openAssignedAmount = round2(
+    targetAssignments
+      .filter((a) => a.status === 'assigned')
+      .reduce((sum, a) => sum + Math.max(0, Number(a.assignedAmount) || 0), 0)
+  );
+  const submittedAssignments = targetAssignments.filter((a) => a.status === 'submitted');
+  const submittedAssignmentIds = new Set(submittedAssignments.map((a) => a.id));
+  const submittedAssignmentAmount = round2(
+    submittedAssignments.reduce(
+      (sum, a) => sum + Math.max(0, Number(a.assignedAmount) || 0),
+      0
+    )
+  );
+
+  let unlinkedInFlightAmount = 0;
+  for (const c of source.contributions || []) {
+    if (
+      c.settlementChannel === 'p2p' &&
+      c.p2pTargetLoanId === targetLoanId &&
+      c.status === 'awaiting_recipient_ack' &&
+      (!c.p2pAssignmentId || !submittedAssignmentIds.has(c.p2pAssignmentId))
+    ) {
+      unlinkedInFlightAmount = round2(unlinkedInFlightAmount + Math.max(0, c.amount || 0));
+    }
+  }
+
+  for (const payerLoan of source.loans || []) {
+    for (const inst of payerLoan.installments || []) {
+      const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+      if (subs.length > 0) {
+        for (const sub of subs) {
+          if (
+            sub.settlementChannel === 'p2p' &&
+            sub.p2pTargetLoanId === targetLoanId &&
+            sub.status === 'awaiting_recipient_ack' &&
+            (!sub.p2pAssignmentId || !submittedAssignmentIds.has(sub.p2pAssignmentId))
+          ) {
+            unlinkedInFlightAmount = round2(
+              unlinkedInFlightAmount + Math.max(0, sub.amount || 0)
+            );
+          }
+        }
+      } else if (
+        inst.settlementChannel === 'p2p' &&
+        inst.p2pTargetLoanId === targetLoanId &&
+        inst.status === 'awaiting_recipient_ack' &&
+        (!inst.p2pAssignmentId || !submittedAssignmentIds.has(inst.p2pAssignmentId))
+      ) {
+        const amt = round2(Math.max(0, inst.amount - (inst.paidAmount || 0)));
+        unlinkedInFlightAmount = round2(unlinkedInFlightAmount + amt);
+      }
+    }
+  }
+
+  const inFlightSubmittedAmount = round2(submittedAssignmentAmount + unlinkedInFlightAmount);
+  const totalCommittedOrFunded = round2(
+    settledAmount + inFlightSubmittedAmount + openAssignedAmount
+  );
+  const remainingToFundBeforeOpen = round2(Math.max(0, targetAmount - settledAmount));
+  const remainingAssignableAmount = round2(Math.max(0, targetAmount - totalCommittedOrFunded));
+
+  return {
+    loanId: targetLoanId,
+    targetAmount,
+    settledAmount,
+    inFlightSubmittedAmount,
+    openAssignedAmount,
+    totalCommittedOrFunded,
+    remainingToFundBeforeOpen,
+    remainingAssignableAmount,
+  };
+}
+
 export function computeMemberP2pDuesSummary(
   source: P2pDuesCalculationSource,
   memberId: string,
@@ -138,18 +364,13 @@ export function computeMemberP2pDuesSummary(
   const openContribAssignedList = openAssignedAssignments.filter(
     (a) => a.paymentType === 'contribution'
   );
-  const openAssignedByMonth = new Map<string, number>();
-  let openAssignedContributionAmount = 0;
-  for (const a of openContribAssignedList) {
-    const amt = round2(Math.max(0, Number(a.assignedAmount) || 0));
-    openAssignedContributionAmount = round2(openAssignedContributionAmount + amt);
-    if (a.billingMonth && /^\d{4}-\d{2}$/.test(a.billingMonth)) {
-      openAssignedByMonth.set(
-        a.billingMonth,
-        round2((openAssignedByMonth.get(a.billingMonth) || 0) + amt)
-      );
-    }
-  }
+  const openAssignedByMonth = getMemberOpenP2pAssignedByMonth(openContribAssignedList, member.id);
+  const openAssignedContributionAmount = round2(
+    openContribAssignedList.reduce(
+      (sum, a) => sum + Math.max(0, Number(a.assignedAmount) || 0),
+      0
+    )
+  );
 
   const effectiveStartYm = computeEffectiveMemberStartMonth(
     member.joinedAt,
@@ -263,18 +484,13 @@ export function computeMemberP2pDuesSummary(
   const openKistiAssignedList = openAssignedAssignments.filter(
     (a) => a.paymentType === 'installment'
   );
-  const openAssignedByInst = new Map<number, number>();
-  let openAssignedKistiAmount = 0;
-  for (const a of openKistiAssignedList) {
-    const amt = round2(Math.max(0, Number(a.assignedAmount) || 0));
-    openAssignedKistiAmount = round2(openAssignedKistiAmount + amt);
-    if (typeof a.installmentNumber === 'number' && Number.isInteger(a.installmentNumber)) {
-      openAssignedByInst.set(
-        a.installmentNumber,
-        round2((openAssignedByInst.get(a.installmentNumber) || 0) + amt)
-      );
-    }
-  }
+  const openAssignedByInst = getMemberOpenP2pAssignedByInstallment(openKistiAssignedList, member.id);
+  const openAssignedKistiAmount = round2(
+    openKistiAssignedList.reduce(
+      (sum, a) => sum + Math.max(0, Number(a.assignedAmount) || 0),
+      0
+    )
+  );
 
   const rawDueInstallments: Array<{
     loanId: string;
@@ -405,7 +621,11 @@ export function computeMemberP2pDuesSummary(
     recipientCode: a.recipientCode,
     assignedAmount: round2(a.assignedAmount),
     billingMonth: a.billingMonth,
+    billingMonths: a.billingMonths,
+    contributionAllocations: a.contributionAllocations,
     installmentNumber: a.installmentNumber,
+    installmentNumbers: a.installmentNumbers,
+    installmentAllocations: a.installmentAllocations,
     status: a.status,
     isPartial: a.isPartial,
     batchGroupId: a.batchGroupId,
@@ -425,6 +645,7 @@ export function computeMemberP2pDuesSummary(
     totalContributionDueBeforeP2p,
     openAssignedContributionAmount,
     availableContributionAssignableDue,
+    remainingCentralContributionPayable: availableContributionAssignableDue,
     hasActiveLoan: Boolean(primaryActiveLoan),
     activeLoanId: primaryActiveLoan?.id,
     activeLoanApplicationId: primaryActiveLoan
@@ -437,6 +658,7 @@ export function computeMemberP2pDuesSummary(
     totalKistiDueBeforeP2p,
     openAssignedKistiAmount,
     availableKistiAssignableDue,
+    remainingCentralKistiPayable: availableKistiAssignableDue,
     dueInstallments,
     nextUpcomingInstallment,
     relevantMonthTotalDueBeforeP2p,
@@ -444,6 +666,7 @@ export function computeMemberP2pDuesSummary(
     totalOpenP2pAssignedAmount,
     totalInFlightP2pSubmittedAmount,
     remainingAssignableTotalDue,
+    remainingCentralTotalPayable: remainingAssignableTotalDue,
     openCommitments,
   };
 }
@@ -494,6 +717,9 @@ export function validateP2pAssignmentAllocations(
   const monthPool = new Map<string, number>(
     dues.unpaidContributionMonths.map((m) => [m.billingMonth, m.remainingAssignableAmount])
   );
+  const monthBeforeP2pMap = new Map<string, number>(
+    dues.unpaidContributionMonths.map((m) => [m.billingMonth, m.remainingDueBeforeP2p])
+  );
   const instPool = new Map<number, P2pInstallmentDueItem>(
     dues.dueInstallments.map((inst) => [inst.installmentNumber, { ...inst }])
   );
@@ -532,8 +758,75 @@ export function validateP2pAssignmentAllocations(
         };
       }
 
-      let isPartial = amount < remainingContribPool;
-      if (item.billingMonth) {
+      const explicitMonths = Array.isArray(item.billingMonths)
+        ? Array.from(new Set(item.billingMonths.map((m) => m.trim()).filter(Boolean))).sort()
+        : [];
+      const isConsolidated = Boolean(item.consolidated) || explicitMonths.length > 1;
+
+      if (isConsolidated || explicitMonths.length === 1) {
+        const candidateMonths =
+          explicitMonths.length > 0
+            ? explicitMonths
+            : dues.unpaidContributionMonths.map((m) => m.billingMonth);
+
+        const futureMonth = candidateMonths.find((bm) => bm > dues.relevantMonth);
+        if (futureMonth) {
+          return {
+            ok: false,
+            code: 'BILLING_MONTH_IN_FUTURE',
+            message: `Billing month ${futureMonth} is ahead of the active collection period (${dues.relevantMonth}) and cannot be assigned before it is due.`,
+          };
+        }
+
+        const scopeRemaining = round2(
+          Math.min(
+            remainingContribPool,
+            candidateMonths.reduce((sum, bm) => sum + Math.max(0, monthPool.get(bm) ?? 0), 0)
+          )
+        );
+        if (scopeRemaining <= 0) {
+          return {
+            ok: false,
+            code: 'BILLING_MONTH_ALREADY_SETTLED',
+            message: `${dues.memberName} has no remaining unpaid contribution due for the selected period.`,
+          };
+        }
+        if (amount > scopeRemaining) {
+          return {
+            ok: false,
+            code: 'P2P_EXCEEDS_MEMBER_DUE',
+            message: `Contribution assignment (${amount}) exceeds ${dues.memberName}'s remaining assignable contribution due (${scopeRemaining}).`,
+          };
+        }
+
+        const contribAllocs = allocateContributionAmountFifo(amount, candidateMonths, monthPool);
+        for (const alloc of contribAllocs) {
+          monthPool.set(
+            alloc.billingMonth,
+            round2(Math.max(0, (monthPool.get(alloc.billingMonth) ?? 0) - alloc.amount))
+          );
+        }
+        remainingContribPool = round2(remainingContribPool - amount);
+
+        const coveredBeforeP2p = round2(
+          candidateMonths.reduce(
+            (sum, bm) => sum + (monthBeforeP2pMap.get(bm) ?? 0),
+            0
+          )
+        );
+        const coveredMonths = contribAllocs.map((a) => a.billingMonth);
+        const isPartial =
+          coveredBeforeP2p > 0 ? amount < coveredBeforeP2p : amount < scopeRemaining;
+
+        resolvedItems.push({
+          ...item,
+          assignedAmount: amount,
+          isPartial,
+          ...(coveredMonths.length === 1 ? { resolvedBillingMonth: coveredMonths[0] } : {}),
+          resolvedBillingMonths: coveredMonths,
+          resolvedContributionAllocations: contribAllocs,
+        });
+      } else if (item.billingMonth) {
         const bm = item.billingMonth.trim();
         if (bm > dues.relevantMonth) {
           return {
@@ -558,16 +851,29 @@ export function validateP2pAssignmentAllocations(
           };
         }
         const monthItem = dues.unpaidContributionMonths.find((m) => m.billingMonth === bm);
-        isPartial = monthItem ? amount < monthItem.remainingDueBeforeP2p : amount < monthRemaining;
+        const isPartial = monthItem
+          ? amount < monthItem.remainingDueBeforeP2p
+          : amount < monthRemaining;
         monthPool.set(bm, round2(monthRemaining - amount));
-      }
+        remainingContribPool = round2(remainingContribPool - amount);
 
-      remainingContribPool = round2(remainingContribPool - amount);
-      resolvedItems.push({
-        ...item,
-        assignedAmount: amount,
-        isPartial,
-      });
+        resolvedItems.push({
+          ...item,
+          assignedAmount: amount,
+          isPartial,
+          resolvedBillingMonth: bm,
+          resolvedBillingMonths: [bm],
+          resolvedContributionAllocations: [{ billingMonth: bm, amount }],
+        });
+      } else {
+        const isPartial = amount < remainingContribPool;
+        remainingContribPool = round2(remainingContribPool - amount);
+        resolvedItems.push({
+          ...item,
+          assignedAmount: amount,
+          isPartial,
+        });
+      }
     } else {
       if (!activeBorrowerLoan) {
         return {
@@ -578,7 +884,112 @@ export function validateP2pAssignmentAllocations(
         };
       }
 
-      if (item.installmentNumber !== undefined) {
+      const explicitInstNumbers = Array.isArray(item.installmentNumbers)
+        ? Array.from(
+            new Set(item.installmentNumbers.filter((n) => Number.isInteger(n) && n >= 1))
+          ).sort((a, b) => a - b)
+        : [];
+      const isConsolidatedKisti =
+        Boolean(item.consolidated) || explicitInstNumbers.length > 1;
+
+      if (isConsolidatedKisti || explicitInstNumbers.length === 1) {
+        const targetNumbers =
+          explicitInstNumbers.length > 0
+            ? explicitInstNumbers
+            : Array.from(instPool.keys()).sort((a, b) => a - b);
+
+        const entries: P2pInstallmentDueItem[] = [];
+        for (const instNum of targetNumbers) {
+          const instOnLoan = activeBorrowerLoan.installments.find(
+            (i) => i.installmentNumber === instNum
+          );
+          if (!instOnLoan) {
+            return {
+              ok: false,
+              code: 'INSTALLMENT_NOT_FOUND',
+              message: 'Selected installment number was not found on the member loan.',
+            };
+          }
+          const dueEntry = instPool.get(instNum);
+          if (!dueEntry) {
+            if (
+              instOnLoan.status === 'paid' ||
+              getInstallmentRemainingDueBeforeP2p(instOnLoan) <= 0
+            ) {
+              return {
+                ok: false,
+                code: 'INSTALLMENT_ALREADY_SETTLED',
+                message: 'That installment is already paid or awaiting confirmation.',
+              };
+            }
+            return {
+              ok: false,
+              code: 'P2P_EXCEEDS_MEMBER_DUE',
+              message: `Installment #${instNum} (due ${instOnLoan.dueDate}) is not due yet for ${dues.relevantMonth}.`,
+            };
+          }
+          if (dueEntry.remainingAssignableAmount > 0) {
+            entries.push(dueEntry);
+          }
+        }
+
+        const scopeRemaining = round2(
+          Math.min(
+            remainingKistiPool,
+            entries.reduce((sum, e) => sum + e.remainingAssignableAmount, 0)
+          )
+        );
+        if (scopeRemaining <= 0) {
+          return {
+            ok: false,
+            code: 'INSTALLMENT_ALREADY_SETTLED',
+            message: `${dues.memberName} has no remaining due loan kisti available to assign.`,
+          };
+        }
+        if (amount > scopeRemaining) {
+          return {
+            ok: false,
+            code: 'P2P_EXCEEDS_MEMBER_DUE',
+            message: `Kisti assignment (${amount}) exceeds ${dues.memberName}'s remaining assignable kisti due (${scopeRemaining}).`,
+          };
+        }
+
+        const instAllocs = allocateInstallmentAmountFifo(
+          amount,
+          entries.map((e) => ({
+            installmentNumber: e.installmentNumber,
+            remainingAmount: e.remainingAssignableAmount,
+            dueDate: e.dueDate,
+          }))
+        );
+
+        for (const alloc of instAllocs) {
+          const poolItem = instPool.get(alloc.installmentNumber);
+          if (poolItem) {
+            poolItem.remainingAssignableAmount = round2(
+              Math.max(0, poolItem.remainingAssignableAmount - alloc.amount)
+            );
+          }
+        }
+        remainingKistiPool = round2(remainingKistiPool - amount);
+
+        const scopeDueBeforeP2p = round2(
+          entries.reduce((sum, e) => sum + e.remainingDueBeforeP2p, 0)
+        );
+        const isPartial =
+          scopeDueBeforeP2p > 0 ? amount < scopeDueBeforeP2p : amount < scopeRemaining;
+        const coveredNums = instAllocs.map((a) => a.installmentNumber);
+
+        resolvedItems.push({
+          ...item,
+          assignedAmount: amount,
+          isPartial,
+          ...(coveredNums.length === 1 ? { resolvedInstallmentNumber: coveredNums[0] } : {}),
+          resolvedInstallmentNumbers: coveredNums,
+          resolvedInstallmentAllocations: instAllocs,
+          resolvedDueDate: item.dueDate || instAllocs[0]?.dueDate,
+        });
+      } else if (item.installmentNumber !== undefined) {
         const instOnLoan = activeBorrowerLoan.installments.find(
           (i) => i.installmentNumber === item.installmentNumber
         );
@@ -631,6 +1042,14 @@ export function validateP2pAssignmentAllocations(
           assignedAmount: amount,
           isPartial,
           resolvedInstallmentNumber: dueEntry.installmentNumber,
+          resolvedInstallmentNumbers: [dueEntry.installmentNumber],
+          resolvedInstallmentAllocations: [
+            {
+              installmentNumber: dueEntry.installmentNumber,
+              amount,
+              dueDate: dueEntry.dueDate,
+            },
+          ],
           resolvedDueDate: item.dueDate || dueEntry.dueDate,
         });
       } else {
@@ -662,6 +1081,14 @@ export function validateP2pAssignmentAllocations(
           assignedAmount: amount,
           isPartial,
           resolvedInstallmentNumber: firstOpenDue.installmentNumber,
+          resolvedInstallmentNumbers: [firstOpenDue.installmentNumber],
+          resolvedInstallmentAllocations: [
+            {
+              installmentNumber: firstOpenDue.installmentNumber,
+              amount,
+              dueDate: firstOpenDue.dueDate,
+            },
+          ],
           resolvedDueDate: item.dueDate || firstOpenDue.dueDate,
         });
       }

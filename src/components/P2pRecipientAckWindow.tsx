@@ -147,14 +147,22 @@ export function P2pRecipientAckDashboardCard({
                   </span>
                   <span className="text-sky-700 dark:text-sky-300 font-medium">
                     {item.kind === 'contribution'
-                      ? t('typeContributionShort', {
-                          month: item.billingMonth
-                            ? formatBillingMonth(item.billingMonth)
-                            : '—',
-                        })
-                      : t('typeInstallmentShort', {
-                          num: item.installmentNumber ?? 1,
-                        })}
+                      ? item.billingMonths && item.billingMonths.length > 1
+                        ? t('typeContributionMultiShort', {
+                            months: item.billingMonths.map(formatBillingMonth).join(', '),
+                          })
+                        : t('typeContributionShort', {
+                            month: item.billingMonth
+                              ? formatBillingMonth(item.billingMonth)
+                              : '—',
+                          })
+                      : item.installmentNumbers && item.installmentNumbers.length > 1
+                        ? t('typeInstallmentMultiShort', {
+                            nums: item.installmentNumbers.map((n) => `#${n}`).join(', '),
+                          })
+                        : t('typeInstallmentShort', {
+                            num: item.installmentNumber ?? 1,
+                          })}
                   </span>
                   {item.isPartial && (
                     <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[10px] font-semibold">
@@ -418,14 +426,22 @@ export function P2pRecipientAckModal({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 text-xs font-semibold">
                         {item.kind === 'contribution'
-                          ? t('typeContributionBadge', {
-                              month: item.billingMonth
-                                ? formatBillingMonth(item.billingMonth)
-                                : '—',
-                            })
-                          : t('typeInstallmentBadge', {
-                              num: item.installmentNumber ?? 1,
-                            })}
+                          ? item.billingMonths && item.billingMonths.length > 1
+                            ? t('typeContributionMultiBadge', {
+                                months: item.billingMonths.map(formatBillingMonth).join(', '),
+                              })
+                            : t('typeContributionBadge', {
+                                month: item.billingMonth
+                                  ? formatBillingMonth(item.billingMonth)
+                                  : '—',
+                              })
+                          : item.installmentNumbers && item.installmentNumbers.length > 1
+                            ? t('typeInstallmentMultiBadge', {
+                                nums: item.installmentNumbers.map((n) => `#${n}`).join(', '),
+                              })
+                            : t('typeInstallmentBadge', {
+                                num: item.installmentNumber ?? 1,
+                              })}
                       </span>
                       {item.isPartial && (
                         <span className="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/45 text-amber-800 dark:text-amber-300 text-xs font-semibold">

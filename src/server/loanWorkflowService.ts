@@ -5,7 +5,6 @@ import type {
   AccountsDisbursementRecord,
   CommitteeMemberSeat,
   CommitteeTerm,
-  CooperativeRole,
   FundSourceAllocationBreakdown,
   FundSourceKey,
   FundSourcePoolsSummary,
@@ -234,73 +233,15 @@ export function getMemberCommitteeAccess(
   };
 }
 
-/**
- * Resolves committee permissions scoped to the user's active session actingRole.
- * When actingRole is unset (legacy tokens / unit tests), all seated committees remain active.
- */
-export function getEffectiveCommitteeAccess(
-  state: VaultState,
-  viewer: Pick<PublicUser, 'id' | 'role'> & { actingRole?: CooperativeRole }
-): CommitteeAccessSummary {
-  const raw = getMemberCommitteeAccess(state, viewer.id);
-  const actingRole = viewer.actingRole;
-  if (!actingRole) {
-    return raw;
-  }
-  switch (actingRole) {
-    case 'admin':
-      return {
-        ...raw,
-        isShuraMember: false,
-        isAccountsMember: false,
-        isBankHolderMember: false,
-        isSmsReceiver: false,
-      };
-    case 'shura':
-      return {
-        ...raw,
-        isShuraMember: raw.isShuraMember,
-        isAccountsMember: false,
-        isBankHolderMember: false,
-        isSmsReceiver: false,
-      };
-    case 'accounts':
-      return {
-        ...raw,
-        isShuraMember: false,
-        isAccountsMember: raw.isAccountsMember,
-        isBankHolderMember: false,
-        isSmsReceiver: false,
-      };
-    case 'bank_holder':
-      return {
-        ...raw,
-        isShuraMember: false,
-        isAccountsMember: false,
-        isBankHolderMember: raw.isBankHolderMember,
-        isSmsReceiver: raw.isSmsReceiver,
-      };
-    case 'member':
-    default:
-      return {
-        ...raw,
-        isShuraMember: false,
-        isAccountsMember: false,
-        isBankHolderMember: false,
-        isSmsReceiver: false,
-      };
-  }
-}
-
 export function canUserViewLoanDossier(
   state: VaultState,
-  viewer: Pick<PublicUser, 'id' | 'role' | 'actingRole'>,
+  viewer: Pick<PublicUser, 'id' | 'role'>,
   loan: LoanRequest
 ): boolean {
   if (viewer.role === 'admin' || viewer.id === loan.borrowerId) {
     return true;
   }
-  const access = getEffectiveCommitteeAccess(state, viewer);
+  const access = getMemberCommitteeAccess(state, viewer.id);
   if (access.isShuraMember || access.isAccountsMember) {
     return true;
   }

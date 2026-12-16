@@ -54,13 +54,16 @@ import {
   formatBillingMonth,
   formatMoney,
   formatShortDate,
+  getDhakaCurrentYearMonth,
   isPdfFileUrl,
   round2,
 } from '../utils/format.ts';
 import { downloadLoanSignedJson } from '../utils/loanDossierPdf.ts';
 import {
+  allocateInstallmentAmountFifo,
   getInstallmentPendingAmount,
   getInstallmentRemainingDueBeforeP2p,
+  getMemberOpenP2pAssignedByInstallment,
 } from '../utils/p2pDues.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
@@ -188,8 +191,17 @@ export function LoansView({
   const [payingInstallment, setPayingInstallment] = useState<{
     loanId: string;
     installmentNumber: number;
+    installmentNumbers?: number[];
     amount: number;
     maxAmount: number;
+    centralMaxAmount: number;
+    openP2pAmount: number;
+    installmentEntries?: Array<{
+      installmentNumber: number;
+      remainingAmount: number;
+      centralRemainingAmount: number;
+      dueDate: string;
+    }>;
   } | null>(null);
   const [repayAmount, setRepayAmount] = useState('');
   const [repayChannel, setRepayChannel] = useState<'bank' | 'mfs'>('mfs');
@@ -216,15 +228,25 @@ export function LoansView({
     enabled: !isAdmin,
   });
 
+  const allP2pAssignments = useMemo(
+    () => p2pAssignmentsQuery.data?.assignments || [],
+    [p2pAssignmentsQuery.data]
+  );
+
   const myAssignedP2pInstallments = useMemo(
     () =>
-      (p2pAssignmentsQuery.data?.assignments || []).filter(
+      allP2pAssignments.filter(
         (a) =>
           a.payerUserId === user.id &&
           a.paymentType === 'installment' &&
           a.status === 'assigned'
       ),
-    [p2pAssignmentsQuery.data, user.id]
+    [allP2pAssignments, user.id]
+  );
+
+  const myOpenP2pByInst = useMemo(
+    () => getMemberOpenP2pAssignedByInstallment(allP2pAssignments, user.id),
+    [allP2pAssignments, user.id]
   );
 
   const activeRepayP2pAssignment = useMemo(
@@ -251,8 +273,17 @@ export function LoansView({
         (item) => item.borrowerId !== user.id && item.loanId !== excludeLoanId
       );
       setP2pTargets(filtered);
+      const firstEligible = filtered.find(
+        (item) => (item.remainingAssignableAmount ?? item.remainingToFund) > 0
+      );
       setRepayP2pTargetLoanId((prev) =>
-        filtered.some((item) => item.loanId === prev) ? prev : filtered[0]?.loanId || ''
+        filtered.some(
+          (item) =>
+            item.loanId === prev &&
+            (item.remainingAssignableAmount ?? item.remainingToFund) > 0
+        )
+          ? prev
+          : firstEligible?.loanId || filtered[0]?.loanId || ''
       );
     } catch {
       setP2pTargets([]);
@@ -261,14 +292,75 @@ export function LoansView({
     }
   }
 
-  function openRepayInstallmentForm(loanId: string, installmentNumber: number, remainingAmount: number) {
-    const cleanAmt = round2(Math.max(0, remainingAmount));
-    setPayingInstallment({ loanId, installmentNumber, amount: cleanAmt, maxAmount: cleanAmt });
-    setRepayAmount(String(cleanAmt));
+  function openRepayInstallmentForm(
+    loanId: string,
+    installmentNumber: number,
+    remainingAmount: number,
+    openP2pForInst = 0
+  ) {
+    const cleanRem = round2(Math.max(0, remainingAmount));
+    const cleanOpenP2p = round2(Math.max(0, openP2pForInst));
+    const centralMax = round2(Math.max(0, cleanRem - cleanOpenP2p));
+    const initialChannel: SettlementChannel =
+      cleanOpenP2p > 0 && centralMax <= 0 ? 'p2p' : 'central_account';
+    const initialAmount = initialChannel === 'central_account' ? centralMax : cleanRem;
+    setPayingInstallment({
+      loanId,
+      installmentNumber,
+      amount: initialAmount,
+      maxAmount: cleanRem,
+      centralMaxAmount: centralMax,
+      openP2pAmount: cleanOpenP2p,
+    });
+    setRepayAmount(String(initialAmount));
     setActiveRepayP2pAssignmentId(null);
-    setRepaySettlementChannel('central_account');
+    setRepaySettlementChannel(initialChannel);
     setRepayP2pTargetLoanId('');
     void loadRepayP2pTargets(loanId);
+  }
+
+  function openConsolidatedRepayForm(loan: LoanRequest, dueInsts: InstallmentItem[]) {
+    if (dueInsts.length === 0) return;
+    const openMap = getMemberOpenP2pAssignedByInstallment(allP2pAssignments, loan.borrowerId);
+    const entries = dueInsts
+      .slice()
+      .sort((a, b) => a.installmentNumber - b.installmentNumber)
+      .map((inst) => {
+        const rem = getInstallmentRemainingDueBeforeP2p(inst);
+        const openP2p = round2(openMap.get(inst.installmentNumber) || 0);
+        const centralRem = round2(Math.max(0, rem - openP2p));
+        return {
+          installmentNumber: inst.installmentNumber,
+          remainingAmount: rem,
+          centralRemainingAmount: centralRem,
+          dueDate: inst.dueDate,
+        };
+      })
+      .filter((e) => e.remainingAmount > 0);
+    if (entries.length === 0) return;
+
+    const totalMax = round2(entries.reduce((s, e) => s + e.remainingAmount, 0));
+    const totalCentralMax = round2(entries.reduce((s, e) => s + e.centralRemainingAmount, 0));
+    const totalOpenP2p = round2(Math.max(0, totalMax - totalCentralMax));
+    const initialChannel: SettlementChannel =
+      totalOpenP2p > 0 && totalCentralMax <= 0 ? 'p2p' : 'central_account';
+    const initialAmount = initialChannel === 'central_account' ? totalCentralMax : totalMax;
+
+    setPayingInstallment({
+      loanId: loan.id,
+      installmentNumber: entries[0].installmentNumber,
+      installmentNumbers: entries.map((e) => e.installmentNumber),
+      amount: initialAmount,
+      maxAmount: totalMax,
+      centralMaxAmount: totalCentralMax,
+      openP2pAmount: totalOpenP2p,
+      installmentEntries: entries,
+    });
+    setRepayAmount(String(initialAmount));
+    setActiveRepayP2pAssignmentId(null);
+    setRepaySettlementChannel(initialChannel);
+    setRepayP2pTargetLoanId('');
+    void loadRepayP2pTargets(loan.id);
   }
 
   function openRepayForP2pDirective(directive: P2pPaymentAssignment) {
@@ -282,16 +374,40 @@ export function LoansView({
     const unpaidInstallments = borrowerLoan.installments.filter(
       (inst) => getInstallmentRemainingDueBeforeP2p(inst) > 0
     );
-    const matchedInst =
-      (directive.installmentNumber
-        ? unpaidInstallments.find((inst) => inst.installmentNumber === directive.installmentNumber)
-        : undefined) || unpaidInstallments[0];
-    if (!matchedInst) {
+    const targetNums =
+      Array.isArray(directive.installmentNumbers) && directive.installmentNumbers.length > 0
+        ? directive.installmentNumbers
+        : Array.isArray(directive.installmentAllocations) &&
+            directive.installmentAllocations.length > 0
+          ? directive.installmentAllocations.map((a) => a.installmentNumber)
+          : directive.installmentNumber
+            ? [directive.installmentNumber]
+            : unpaidInstallments[0]
+              ? [unpaidInstallments[0].installmentNumber]
+              : [];
+
+    const matchedInsts = targetNums
+      .map((num) => unpaidInstallments.find((inst) => inst.installmentNumber === num))
+      .filter((inst): inst is InstallmentItem => Boolean(inst))
+      .sort((a, b) => a.installmentNumber - b.installmentNumber);
+
+    if (matchedInsts.length === 0) {
       showNotice('amber', t('noUnpaidInstForDirectiveTitle'), t('noUnpaidInstForDirectiveDesc'));
       return;
     }
 
-    const remainingUnsettled = getInstallmentRemainingDueBeforeP2p(matchedInst);
+    const entries = matchedInsts.map((inst) => {
+      const rem = getInstallmentRemainingDueBeforeP2p(inst);
+      const openP2p = round2(myOpenP2pByInst.get(inst.installmentNumber) || 0);
+      return {
+        installmentNumber: inst.installmentNumber,
+        remainingAmount: rem,
+        centralRemainingAmount: round2(Math.max(0, rem - openP2p)),
+        dueDate: inst.dueDate,
+      };
+    });
+    const remainingUnsettled = round2(entries.reduce((s, e) => s + e.remainingAmount, 0));
+    const centralMax = round2(entries.reduce((s, e) => s + e.centralRemainingAmount, 0));
     const suggestedAmt = round2(
       Math.min(remainingUnsettled, directive.assignedAmount || remainingUnsettled)
     );
@@ -299,9 +415,13 @@ export function LoansView({
     setSelectedLoanId(borrowerLoan.id);
     setPayingInstallment({
       loanId: borrowerLoan.id,
-      installmentNumber: matchedInst.installmentNumber,
+      installmentNumber: entries[0].installmentNumber,
+      installmentNumbers: entries.length > 1 ? entries.map((e) => e.installmentNumber) : undefined,
       amount: suggestedAmt,
       maxAmount: remainingUnsettled,
+      centralMaxAmount: centralMax,
+      openP2pAmount: round2(Math.max(0, remainingUnsettled - centralMax)),
+      installmentEntries: entries,
     });
     setRepayAmount(String(suggestedAmt));
     setActiveRepayP2pAssignmentId(directive.id);
@@ -397,15 +517,39 @@ export function LoansView({
     if (!payingInstallment) return;
     const target = payingInstallment;
     const numericRepayAmount = round2(Number(repayAmount));
+    const isConsolidated =
+      Boolean(target.installmentNumbers && target.installmentNumbers.length > 1);
+    const effectiveMax =
+      repaySettlementChannel === 'central_account' && !activeRepayP2pAssignment
+        ? target.centralMaxAmount
+        : target.maxAmount;
+
+    if (repaySettlementChannel === 'central_account' && !activeRepayP2pAssignment && target.openP2pAmount > 0) {
+      if (target.centralMaxAmount <= 0) {
+        showNotice('amber', t('p2pReservedInstTitle'), t('p2pReservedInstDesc'));
+        return;
+      }
+      if (numericRepayAmount > target.centralMaxAmount) {
+        showNotice(
+          'red',
+          t('centralExceedsUnassignedInstTitle'),
+          t('centralExceedsUnassignedInstDesc', {
+            remaining: formatMoney(target.centralMaxAmount, ccy),
+          })
+        );
+        return;
+      }
+    }
+
     if (
       !Number.isFinite(numericRepayAmount) ||
       numericRepayAmount <= 0 ||
-      numericRepayAmount > target.maxAmount
+      numericRepayAmount > effectiveMax
     ) {
       showNotice(
         'red',
         t('missingRepaymentTitle'),
-        t('repayAmountRangeError', { max: formatMoney(target.maxAmount, ccy) })
+        t('repayAmountRangeError', { max: formatMoney(effectiveMax, ccy) })
       );
       return;
     }
@@ -430,6 +574,20 @@ export function LoansView({
       );
       return;
     }
+    if (repaySettlementChannel === 'p2p' && !activeRepayP2pAssignment && selectedP2pTarget) {
+      const targetRemaining =
+        selectedP2pTarget.remainingAssignableAmount ?? selectedP2pTarget.remainingToFund;
+      if (targetRemaining <= 0 || numericRepayAmount > targetRemaining) {
+        showNotice(
+          'red',
+          t('p2pExceedsTargetLoanTitle'),
+          t('p2pExceedsTargetLoanDesc', {
+            remaining: formatMoney(Math.max(0, targetRemaining), ccy),
+          })
+        );
+        return;
+      }
+    }
 
     const p2pRecipientNameLabel =
       selectedP2pTarget?.borrowerName || activeRepayP2pAssignment?.recipientName || '';
@@ -445,11 +603,17 @@ export function LoansView({
       selectedP2pTarget?.accountMasked || activeRepayP2pAssignment?.recipientAccountMasked || '—';
     const p2pResolvedTargetLoanId =
       selectedP2pTarget?.loanId || activeRepayP2pAssignment?.targetLoanId || undefined;
+    const installmentNumbersList = isConsolidated
+      ? target.installmentNumbers!
+      : [target.installmentNumber];
+    const installmentLabel = installmentNumbersList.map((n) => `#${n}`).join(', ');
 
     setModal({
       mode: 'confirm',
       tone: 'emerald',
-      title: t('confirmRepaymentTitle', { num: target.installmentNumber }),
+      title: isConsolidated
+        ? t('confirmConsolidatedRepaymentTitle', { count: installmentNumbersList.length })
+        : t('confirmRepaymentTitle', { num: target.installmentNumber }),
       description:
         repaySettlementChannel === 'p2p' && p2pRecipientNameLabel
           ? t('confirmP2pRepaymentDesc', { name: p2pRecipientNameLabel })
@@ -458,7 +622,7 @@ export function LoansView({
         { label: t('detailLoanId'), value: target.loanId },
         {
           label: t('detailInstallment'),
-          value: `#${target.installmentNumber} · ${formatMoney(numericRepayAmount, ccy)}`,
+          value: `${installmentLabel} · ${formatMoney(numericRepayAmount, ccy)}`,
         },
         {
           label: t('detailSettlementChannel'),
@@ -482,18 +646,34 @@ export function LoansView({
       confirmLabel: t('submitRepaymentProofBtn'),
       run: async () => {
         const wasP2p = repaySettlementChannel === 'p2p';
-        await api.submitInstallmentRepayment(target.loanId, target.installmentNumber, {
-          amount: numericRepayAmount,
-          channel: repayChannel,
-          providerName: repayProvider,
-          senderAccount: repayAccount.trim(),
-          referenceId: repayRef.trim(),
-          receiptPhotoUrl: repayReceiptUrl || undefined,
-          settlementChannel: repaySettlementChannel,
-          p2pTargetLoanId: wasP2p ? p2pResolvedTargetLoanId : undefined,
-          p2pAssignmentId:
-            wasP2p && activeRepayP2pAssignmentId ? activeRepayP2pAssignmentId : undefined,
-        });
+        if (isConsolidated) {
+          await api.submitConsolidatedInstallments(target.loanId, {
+            installmentNumbers: installmentNumbersList,
+            amount: numericRepayAmount,
+            channel: repayChannel,
+            providerName: repayProvider,
+            senderAccount: repayAccount.trim(),
+            referenceId: repayRef.trim(),
+            receiptPhotoUrl: repayReceiptUrl || undefined,
+            settlementChannel: repaySettlementChannel,
+            p2pTargetLoanId: wasP2p ? p2pResolvedTargetLoanId : undefined,
+            p2pAssignmentId:
+              wasP2p && activeRepayP2pAssignmentId ? activeRepayP2pAssignmentId : undefined,
+          });
+        } else {
+          await api.submitInstallmentRepayment(target.loanId, target.installmentNumber, {
+            amount: numericRepayAmount,
+            channel: repayChannel,
+            providerName: repayProvider,
+            senderAccount: repayAccount.trim(),
+            referenceId: repayRef.trim(),
+            receiptPhotoUrl: repayReceiptUrl || undefined,
+            settlementChannel: repaySettlementChannel,
+            p2pTargetLoanId: wasP2p ? p2pResolvedTargetLoanId : undefined,
+            p2pAssignmentId:
+              wasP2p && activeRepayP2pAssignmentId ? activeRepayP2pAssignmentId : undefined,
+          });
+        }
         setPayingInstallment(null);
         setRepayAmount('');
         setRepayAccount('');
@@ -1052,20 +1232,58 @@ export function LoansView({
       l.guarantors?.some((g) => g.memberId === user.id && g.status === 'pending')
   );
 
-  const myIncomingP2pInstallments = effectiveLoans.flatMap((loan) =>
-    loan.installments.flatMap((inst) => {
-      const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
-      if (subs.length > 0) {
-        return subs
-          .filter((s) => s.status === 'awaiting_recipient_ack' && s.p2pRecipientUserId === user.id)
-          .map((sub) => ({ loan, inst, submission: sub }));
+  const myIncomingP2pInstallments = (() => {
+    const out: Array<{
+      loan: LoanRequest;
+      inst: InstallmentItem;
+      submission?: InstallmentSubmissionEntry;
+      installmentNumbers: number[];
+      totalAmount: number;
+    }> = [];
+    const batchIdxMap = new Map<string, number>();
+
+    for (const loan of effectiveLoans) {
+      for (const inst of loan.installments) {
+        const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+        if (subs.length > 0) {
+          for (const sub of subs) {
+            if (sub.status !== 'awaiting_recipient_ack' || sub.p2pRecipientUserId !== user.id) {
+              continue;
+            }
+            if (sub.batchGroupId) {
+              const key = `${loan.id}:${sub.batchGroupId}:${sub.p2pAssignmentId || sub.p2pTargetLoanId || ''}`;
+              const existingIdx = batchIdxMap.get(key);
+              if (existingIdx !== undefined) {
+                out[existingIdx].totalAmount = round2(out[existingIdx].totalAmount + sub.amount);
+                if (!out[existingIdx].installmentNumbers.includes(inst.installmentNumber)) {
+                  out[existingIdx].installmentNumbers.push(inst.installmentNumber);
+                  out[existingIdx].installmentNumbers.sort((a, b) => a - b);
+                }
+                continue;
+              }
+              batchIdxMap.set(key, out.length);
+            }
+            out.push({
+              loan,
+              inst,
+              submission: sub,
+              installmentNumbers: [inst.installmentNumber],
+              totalAmount: sub.amount,
+            });
+          }
+        } else if (inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id) {
+          out.push({
+            loan,
+            inst,
+            submission: undefined,
+            installmentNumbers: [inst.installmentNumber],
+            totalAmount: inst.amount,
+          });
+        }
       }
-      if (inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id) {
-        return [{ loan, inst, submission: undefined as InstallmentSubmissionEntry | undefined }];
-      }
-      return [];
-    })
-  );
+    }
+    return out;
+  })();
 
   const myReturnedShuraLoans = !isAdmin
     ? effectiveLoans.filter((l) => isBorrowerLoan(l) && l.status === 'shura_declined')
@@ -1228,21 +1446,25 @@ export function LoansView({
             </span>
           </div>
           <div className="divide-y divide-sky-200/60 dark:divide-sky-900/50">
-            {myIncomingP2pInstallments.map(({ loan, inst, submission }) => {
+            {myIncomingP2pInstallments.map(({ loan, inst, submission, installmentNumbers, totalAmount }) => {
               const txNo =
                 submission?.decryptedReceipt?.referenceId ||
                 submission?.maskedReference ||
                 inst.decryptedReceipt?.referenceId ||
                 inst.maskedReference ||
                 '—';
-              const entryAmount = submission?.amount ?? inst.amount;
+              const entryAmount = totalAmount;
+              const batchSubmission =
+                submission && installmentNumbers.length > 1
+                  ? { ...submission, amount: totalAmount }
+                  : submission;
               const channelLabel = (submission?.repaymentChannel || inst.repaymentChannel || 'mfs').toUpperCase();
               const providerLabel = submission?.repaymentProvider || inst.repaymentProvider || '—';
               const targetAppLabel =
                 submission?.p2pTargetApplicationId || inst.p2pTargetApplicationId;
               return (
                 <div
-                  key={`${loan.id}#${inst.installmentNumber}#${submission?.id || 'main'}`}
+                  key={`${loan.id}#${submission?.batchGroupId || inst.installmentNumber}#${submission?.id || 'main'}`}
                   className="py-3 first:pt-1 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                 >
                   <div className="space-y-0.5 min-w-0">
@@ -1254,7 +1476,9 @@ export function LoansView({
                       </span>
                       <span>·</span>
                       <span className="font-mono text-slate-600 dark:text-slate-300">
-                        {t('installmentRowTitle', { num: inst.installmentNumber })}
+                        {installmentNumbers.length > 1
+                          ? `${t('kistiGroupShort')} ${installmentNumbers.map((n) => `#${n}`).join(', ')}`
+                          : t('installmentRowTitle', { num: inst.installmentNumber })}
                       </span>
                     </div>
                     <div className="font-mono text-slate-600 dark:text-slate-300">
@@ -1266,7 +1490,7 @@ export function LoansView({
                     <button
                       type="button"
                       disabled={modalBusy}
-                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'acknowledge', submission)}
+                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'acknowledge', batchSubmission)}
                       className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1275,7 +1499,7 @@ export function LoansView({
                     <button
                       type="button"
                       disabled={modalBusy}
-                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'dispute', submission)}
+                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'dispute', batchSubmission)}
                       className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-600 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1289,7 +1513,26 @@ export function LoansView({
         </section>
       )}
 
-      {!isAdmin && myAssignedP2pInstallments.length > 0 && (
+      {!isAdmin && myAssignedP2pInstallments.length > 0 && (() => {
+        const myActiveLoan = effectiveLoans.find(
+          (l) => l.borrowerId === user.id && l.status === 'active'
+        );
+        const currentYm = getDhakaCurrentYearMonth().monthKey;
+        const myDueInstsForCentral = myActiveLoan
+          ? myActiveLoan.installments.filter(
+              (inst) =>
+                getInstallmentRemainingDueBeforeP2p(inst) > 0 &&
+                (inst.status === 'overdue' || (inst.dueDate || '').slice(0, 7) <= currentYm)
+            )
+          : [];
+        const totalCentralRemForKisti = round2(
+          myDueInstsForCentral.reduce((s, inst) => {
+            const rem = getInstallmentRemainingDueBeforeP2p(inst);
+            const open = myOpenP2pByInst.get(inst.installmentNumber) || 0;
+            return s + Math.max(0, rem - open);
+          }, 0)
+        );
+        return (
         <section className="rounded-2xl border border-emerald-200/90 dark:border-emerald-900/60 bg-emerald-50/75 dark:bg-emerald-950/25 p-4 sm:p-5 space-y-3 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1329,7 +1572,14 @@ export function LoansView({
                           {t('partialBadge')}
                         </span>
                       )}
-                      {directive.installmentNumber ? (
+                      {directive.installmentNumbers && directive.installmentNumbers.length > 1 ? (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono text-slate-600 dark:text-slate-300">
+                            {t('kistiGroupShort')} {directive.installmentNumbers.map((n) => `#${n}`).join(', ')}
+                          </span>
+                        </>
+                      ) : directive.installmentNumber ? (
                         <>
                           <span>·</span>
                           <span className="font-mono text-slate-600 dark:text-slate-300">
@@ -1388,8 +1638,38 @@ export function LoansView({
               );
             })}
           </div>
+          {myActiveLoan && totalCentralRemForKisti > 0 && (
+            <div className="pt-2 border-t border-emerald-200/75 dark:border-emerald-900/50 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900 dark:text-emerald-200">
+              <span>
+                {t('remainderCentralKistiNotice', {
+                  amount: formatMoney(totalCentralRemForKisti, ccy),
+                })}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedLoanId(myActiveLoan.id);
+                  if (myDueInstsForCentral.length > 1) {
+                    openConsolidatedRepayForm(myActiveLoan, myDueInstsForCentral);
+                  } else if (myDueInstsForCentral[0]) {
+                    const inst = myDueInstsForCentral[0];
+                    openRepayInstallmentForm(
+                      myActiveLoan.id,
+                      inst.installmentNumber,
+                      getInstallmentRemainingDueBeforeP2p(inst),
+                      myOpenP2pByInst.get(inst.installmentNumber) || 0
+                    );
+                  }
+                }}
+                className="px-3 py-1 rounded-lg border border-emerald-400/70 dark:border-emerald-700 bg-white/90 dark:bg-[#021923] text-emerald-800 dark:text-emerald-300 font-semibold hover:bg-emerald-100/70 cursor-pointer"
+              >
+                {t('payCentralKistiRemainderBtn')}
+              </button>
+            </div>
+          )}
         </section>
-      )}
+        );
+      })()}
 
       {myReturnedShuraLoans.length > 0 && (
         <section className="space-y-3">
@@ -2743,6 +3023,40 @@ export function LoansView({
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      {!isAdmin &&
+                        activeSelectedLoan.status === 'active' &&
+                        (activeSelectedLoan.borrowerId === user.id || isAccountsMember) &&
+                        (() => {
+                          const currentYm = getDhakaCurrentYearMonth().monthKey;
+                          const dueInsts = activeSelectedLoan.installments.filter(
+                            (inst) =>
+                              getInstallmentRemainingDueBeforeP2p(inst) > 0 &&
+                              (inst.status === 'overdue' ||
+                                (inst.dueDate || '').slice(0, 7) <= currentYm)
+                          );
+                          if (dueInsts.length <= 1) return null;
+                          const totalDueSum = round2(
+                            dueInsts.reduce(
+                              (s, i) => s + getInstallmentRemainingDueBeforeP2p(i),
+                              0
+                            )
+                          );
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => openConsolidatedRepayForm(activeSelectedLoan, dueInsts)}
+                              className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                            >
+                              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>
+                                {t('payAllDueKistiBtn', {
+                                  count: dueInsts.length,
+                                  amount: formatMoney(totalDueSum, ccy),
+                                })}
+                              </span>
+                            </button>
+                          );
+                        })()}
                       {(activeSelectedLoan.signedApplicationJson ||
                         isBorrowerLoan(activeSelectedLoan) ||
                         isShuraMember ||
@@ -3033,10 +3347,18 @@ export function LoansView({
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-slate-900 dark:text-white">
-                            {t('submitRepayHeading', {
-                              num: payingInstallment.installmentNumber,
-                              amount: formatMoney(payingInstallment.amount, ccy),
-                            })}
+                            {payingInstallment.installmentNumbers &&
+                            payingInstallment.installmentNumbers.length > 1
+                              ? t('submitConsolidatedRepayHeading', {
+                                  nums: payingInstallment.installmentNumbers
+                                    .map((n) => `#${n}`)
+                                    .join(', '),
+                                  amount: formatMoney(Number(repayAmount) || payingInstallment.amount, ccy),
+                                })
+                              : t('submitRepayHeading', {
+                                  num: payingInstallment.installmentNumber,
+                                  amount: formatMoney(payingInstallment.amount, ccy),
+                                })}
                           </span>
                           <div className="flex items-center gap-3">
                             <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-teal-300 dark:border-teal-800 bg-white dark:bg-slate-900 text-xs font-medium text-teal-700 dark:text-teal-400 cursor-pointer">
@@ -3066,26 +3388,81 @@ export function LoansView({
                           </div>
                         </div>
 
+                        {payingInstallment.installmentEntries &&
+                          payingInstallment.installmentEntries.length > 1 && (
+                            <div className="p-2 rounded-lg bg-white/80 dark:bg-[#01131B] border border-teal-200/70 dark:border-teal-800/50 text-xs font-mono text-teal-800 dark:text-teal-300">
+                              {(() => {
+                                const useCentralCaps =
+                                  repaySettlementChannel === 'central_account' &&
+                                  !activeRepayP2pAssignment &&
+                                  payingInstallment.openP2pAmount > 0;
+                                const allocs = allocateInstallmentAmountFifo(
+                                  Number(repayAmount) || 0,
+                                  payingInstallment.installmentEntries.map((entry) => ({
+                                    installmentNumber: entry.installmentNumber,
+                                    remainingAmount: useCentralCaps
+                                      ? entry.centralRemainingAmount
+                                      : entry.remainingAmount,
+                                    dueDate: entry.dueDate,
+                                  }))
+                                );
+                                return allocs
+                                  .map((a) => `#${a.installmentNumber}: ${formatMoney(a.amount, ccy)}`)
+                                  .join(' · ');
+                              })()}
+                            </div>
+                          )}
+
+                        {repaySettlementChannel === 'central_account' &&
+                          !activeRepayP2pAssignment &&
+                          payingInstallment.openP2pAmount > 0 && (
+                            <div
+                              className={`p-2.5 rounded-xl border text-xs ${
+                                payingInstallment.centralMaxAmount <= 0
+                                  ? 'border-amber-300 dark:border-amber-800 bg-amber-50/85 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
+                                  : 'border-sky-200 dark:border-sky-800 bg-sky-50/75 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200'
+                              }`}
+                            >
+                              {payingInstallment.centralMaxAmount <= 0
+                                ? t('p2pReservedInstDesc')
+                                : t('p2pPartialCentralInstInfo', {
+                                    assigned: formatMoney(payingInstallment.openP2pAmount, ccy),
+                                    central: formatMoney(payingInstallment.centralMaxAmount, ccy),
+                                  })}
+                            </div>
+                          )}
+
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                           <div>
                             <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
                               {t('repayAmountLabel', { currency: ccy })}
                             </label>
-                            <input
-                              type="number"
-                              min={1}
-                              max={payingInstallment.maxAmount}
-                              step="any"
-                              required
-                              value={repayAmount}
-                              onChange={(e) => setRepayAmount(e.target.value)}
-                              className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-[13px] font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                            />
-                            <div className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                              {t('repayMaxCapHint', {
-                                amount: formatMoney(payingInstallment.maxAmount, ccy),
-                              })}
-                            </div>
+                            {(() => {
+                              const currentCap =
+                                repaySettlementChannel === 'central_account' &&
+                                !activeRepayP2pAssignment
+                                  ? payingInstallment.centralMaxAmount
+                                  : payingInstallment.maxAmount;
+                              return (
+                                <>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={Math.max(1, currentCap)}
+                                    step="any"
+                                    required
+                                    value={repayAmount}
+                                    onChange={(e) => setRepayAmount(e.target.value)}
+                                    className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-[13px] font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                                  />
+                                  <div className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                                    {t('repayMaxCapHint', {
+                                      amount: formatMoney(currentCap, ccy),
+                                    })}
+                                  </div>
+                                </>
+                              );
+                            })()}
                           </div>
 
                           <div>
@@ -3097,6 +3474,15 @@ export function LoansView({
                               onChange={(e) => {
                                 const next = e.target.value === 'p2p' ? 'p2p' : 'central_account';
                                 setRepaySettlementChannel(next);
+                                if (!activeRepayP2pAssignment) {
+                                  setRepayAmount(
+                                    String(
+                                      next === 'central_account'
+                                        ? payingInstallment.centralMaxAmount
+                                        : payingInstallment.maxAmount
+                                    )
+                                  );
+                                }
                                 if (next === 'p2p' && p2pTargets.length === 0) {
                                   void loadRepayP2pTargets(activeSelectedLoan.id);
                                 }
@@ -3145,11 +3531,19 @@ export function LoansView({
                                         {activeRepayP2pAssignment.recipientName} ({activeRepayP2pAssignment.targetApplicationId || activeRepayP2pAssignment.targetLoanId}) · {formatMoney(activeRepayP2pAssignment.assignedAmount, ccy)}
                                       </option>
                                     )}
-                                  {p2pTargets.map((targetOpt) => (
-                                    <option key={targetOpt.loanId} value={targetOpt.loanId}>
-                                      {targetOpt.borrowerName} ({targetOpt.applicationId}) · {targetOpt.provider} ({targetOpt.accountMasked}) · {formatMoney(targetOpt.remainingToFund, ccy)}
-                                    </option>
-                                  ))}
+                                  {p2pTargets.map((targetOpt) => {
+                                    const rem =
+                                      targetOpt.remainingAssignableAmount ?? targetOpt.remainingToFund;
+                                    return (
+                                      <option
+                                        key={targetOpt.loanId}
+                                        value={targetOpt.loanId}
+                                        disabled={!activeRepayP2pAssignment && rem <= 0}
+                                      >
+                                        {targetOpt.borrowerName} ({targetOpt.applicationId}) · {targetOpt.provider} ({targetOpt.accountMasked}) · {formatMoney(rem, ccy)}
+                                      </option>
+                                    );
+                                  })}
                                 </select>
                               )}
                             </div>
@@ -3338,6 +3732,13 @@ export function LoansView({
                     {activeSelectedLoan.installments.map((inst) => {
                       const remainingUnsettled = getInstallmentRemainingDueBeforeP2p(inst);
                       const pendingAmt = getInstallmentPendingAmount(inst);
+                      const openP2pForInst =
+                        activeSelectedLoan.borrowerId === user.id
+                          ? round2(myOpenP2pByInst.get(inst.installmentNumber) || 0)
+                          : 0;
+                      const centralRemainder = round2(
+                        Math.max(0, remainingUnsettled - openP2pForInst)
+                      );
                       const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
                       const centralVerifySub = subs.find(
                         (s) => s.status === 'pending_verification' && s.settlementChannel !== 'p2p'
@@ -3377,6 +3778,14 @@ export function LoansView({
                                   <span className="text-[11px] font-mono text-amber-700 dark:text-amber-300">
                                     {t('remainingShortInline', {
                                       amount: formatMoney(remainingUnsettled, ccy),
+                                    })}
+                                  </span>
+                                )}
+                                {openP2pForInst > 0 && (
+                                  <span className="text-[11px] font-mono text-sky-700 dark:text-sky-300">
+                                    {t('instOpenP2pCentralInline', {
+                                      p2p: formatMoney(openP2pForInst, ccy),
+                                      central: formatMoney(centralRemainder, ccy),
                                     })}
                                   </span>
                                 )}
@@ -3434,7 +3843,8 @@ export function LoansView({
                                 openRepayInstallmentForm(
                                   activeSelectedLoan.id,
                                   inst.installmentNumber,
-                                  remainingUnsettled
+                                  remainingUnsettled,
+                                  openP2pForInst
                                 )
                               }
                               className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-xs font-semibold cursor-pointer"
@@ -3523,6 +3933,13 @@ export function LoansView({
                         {activeSelectedLoan.installments.map((inst) => {
                           const remainingUnsettled = getInstallmentRemainingDueBeforeP2p(inst);
                           const pendingAmt = getInstallmentPendingAmount(inst);
+                          const openP2pForInst =
+                            activeSelectedLoan.borrowerId === user.id
+                              ? round2(myOpenP2pByInst.get(inst.installmentNumber) || 0)
+                              : 0;
+                          const centralRemainder = round2(
+                            Math.max(0, remainingUnsettled - openP2pForInst)
+                          );
                           const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
                           const centralVerifySub = subs.find(
                             (s) => s.status === 'pending_verification' && s.settlementChannel !== 'p2p'
@@ -3560,6 +3977,14 @@ export function LoansView({
                                   <div className="text-[11px] text-amber-700 dark:text-amber-300">
                                     {t('remainingShortInline', {
                                       amount: formatMoney(remainingUnsettled, ccy),
+                                    })}
+                                  </div>
+                                )}
+                                {openP2pForInst > 0 && (
+                                  <div className="text-[11px] text-sky-700 dark:text-sky-300">
+                                    {t('instOpenP2pCentralInline', {
+                                      p2p: formatMoney(openP2pForInst, ccy),
+                                      central: formatMoney(centralRemainder, ccy),
                                     })}
                                   </div>
                                 )}
@@ -3612,7 +4037,8 @@ export function LoansView({
                                         openRepayInstallmentForm(
                                           activeSelectedLoan.id,
                                           inst.installmentNumber,
-                                          remainingUnsettled
+                                          remainingUnsettled,
+                                          openP2pForInst
                                         )
                                       }
                                       className="px-2.5 py-1 rounded border border-emerald-600 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-medium cursor-pointer"

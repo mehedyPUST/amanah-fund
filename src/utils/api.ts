@@ -17,7 +17,6 @@ import type {
   ContributionRateReviewRecord,
   CoopMeeting,
   CoopNotice,
-  CooperativeRole,
   DashboardOverview,
   DecisionPoll,
   DigitalAgreementRecord,
@@ -381,7 +380,7 @@ export interface RegisterMemberPayload {
 
 export const api = {
   getMe: () => apiRequest<{ user: PublicUser }>('/api/auth/me'),
-  switchRole: async (role: CooperativeRole) => {
+  switchRole: async (role: UserRole) => {
     const res = await apiRequest<{ user: PublicUser; sessionToken?: string }>(
       '/api/auth/switch-role',
       {
@@ -866,7 +865,10 @@ export const api = {
           targetLoanId: string;
           assignedAmount: number;
           billingMonth?: string;
+          billingMonths?: string[];
           installmentNumber?: number;
+          installmentNumbers?: number[];
+          consolidated?: boolean;
           dueDate?: string;
           note?: string;
           relevantMonth?: string;
@@ -878,7 +880,11 @@ export const api = {
           contributionAmount: number;
           installmentAmount: number;
           billingMonth?: string;
+          billingMonths?: string[];
+          contributionConsolidated?: boolean;
           installmentNumber?: number;
+          installmentNumbers?: number[];
+          installmentConsolidated?: boolean;
           dueDate?: string;
           note?: string;
           relevantMonth?: string;
@@ -890,7 +896,10 @@ export const api = {
             paymentType: P2pAssignmentPaymentType;
             assignedAmount: number;
             billingMonth?: string;
+            billingMonths?: string[];
             installmentNumber?: number;
+            installmentNumbers?: number[];
+            consolidated?: boolean;
             dueDate?: string;
           }>;
           note?: string;
@@ -1083,6 +1092,30 @@ export const api = {
     apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/disburse`, {
       method: 'POST',
       body: JSON.stringify(payload || {}),
+    }),
+  submitConsolidatedInstallments: (
+    loanId: string,
+    payload: {
+      installmentNumbers?: number[];
+      amount?: number;
+      channel: 'bank' | 'mfs';
+      providerName: string;
+      referenceId: string;
+      senderAccount: string;
+      notes?: string;
+      receiptPhotoUrl?: string;
+      settlementChannel?: SettlementChannel;
+      p2pTargetLoanId?: string;
+      p2pAssignmentId?: string;
+    }
+  ) =>
+    apiRequest<{
+      loan: LoanRequest;
+      batchGroupId?: string;
+      coveredAllocations?: Array<{ installmentNumber: number; amount: number; dueDate?: string }>;
+    }>(`/api/loans/${loanId}/installments/submit-consolidated`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
   submitInstallmentRepayment: (
     loanId: string,
