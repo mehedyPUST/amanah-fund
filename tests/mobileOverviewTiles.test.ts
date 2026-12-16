@@ -63,6 +63,7 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
     );
 
     expect(nonManagerIds).toContain('request-loan');
+    expect(nonManagerIds).toContain('meetings');
     expect(nonManagerIds).toContain('monthly-pulse');
     expect(nonManagerIds).toContain('active-borrowers');
     expect(nonManagerIds).toContain('approval-queues');
@@ -76,13 +77,13 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
 
     const memberAttemptWithAll = sanitizeMobileMemberOverviewIcons(
       {
-        services: ['request-loan', 'monthly-pulse', 'verify-contributions'],
+        services: ['request-loan', 'meetings', 'monthly-pulse', 'verify-contributions'],
         more: ['how-it-works', 'about', 'faq', 'public-website', 'active-borrowers', 'approval-queues'],
       },
       { allowManagerTiles: false }
     );
     expect(memberAttemptWithAll).toEqual({
-      services: ['request-loan', 'monthly-pulse'],
+      services: ['request-loan', 'meetings', 'monthly-pulse'],
       more: ['how-it-works', 'about', 'faq', 'public-website', 'active-borrowers', 'approval-queues'],
     });
 

@@ -55,6 +55,7 @@ export type MobileMemberTileId =
   | 'transaction-history'
   | 'statistics'
   | 'committees'
+  | 'meetings'
   | 'voting'
   | 'charter'
   | 'how-it-works'

@@ -14,6 +14,7 @@ export type MobileMemberTileNavKey =
   | 'transactions'
   | 'statistics'
   | 'committees'
+  | 'meetings'
   | 'voting'
   | 'charter'
   | 'howItWorks'
@@ -145,6 +146,12 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     navKey: 'committees',
     iconBgClass: MEDALLION_EMERALD_BG,
     iconColorClass: MEDALLION_EMERALD_ICON,
+  },
+  {
+    id: 'meetings',
+    navKey: 'meetings',
+    iconBgClass: MEDALLION_TEAL_BG,
+    iconColorClass: MEDALLION_TEAL_ICON,
   },
   {
     id: 'voting',
@@ -295,7 +302,7 @@ export const DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS: MobileMemberOverviewIconsConf
     'community',
     'voting',
   ],
-  more: ['statistics', 'committees', 'charter'],
+  more: ['statistics', 'committees', 'meetings', 'charter'],
 };
 
 export const DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
@@ -309,6 +316,7 @@ export const DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS: MobileMemberOverviewIconsConfi
   ],
   more: [
     'committees',
+    'meetings',
     'transaction-history',
     'statistics',
     'balance-sheet',

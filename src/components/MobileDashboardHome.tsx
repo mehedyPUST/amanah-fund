@@ -861,6 +861,9 @@ export function MobileDashboardHome({
     committees: makeTile('committees', tNav('committees'), () =>
       onNavigate('committees')
     ),
+    meetings: makeTile('meetings', tNav('meetings'), () => onNavigate('meetings'), {
+      badge: pendingBadgeCount('meetings'),
+    }),
     voting: makeTile('voting', tNav('voting'), () => onNavigate('voting'), {
       badge: pendingBadgeCount('voting'),
     }),

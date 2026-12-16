@@ -133,6 +133,22 @@ export function CommitteesIcon({ strokeWidth = 1.7, ...props }: TileIconProps) {
   );
 }
 
+export function MeetingsIcon({ strokeWidth = 1.7, ...props }: TileIconProps) {
+  return (
+    <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>
+      <path
+        d="M3.5 9.25h17V6.75a2 2 0 0 0-2-2h-13a2 2 0 0 0-2 2v2.5Z"
+        stroke="none"
+        className="amanah-icon-accent-fill"
+      />
+      <rect x="3.5" y="4.75" width="17" height="15.5" rx="2.5" className="amanah-icon-duotone" />
+      <path d="M8 2.75v3.5M16 2.75v3.5M3.5 9.25h17" />
+      <circle cx="12" cy="14.5" r="3.25" className="amanah-icon-duotone-strong" />
+      <path d="M12 13v1.65l1.15.75" className="amanah-icon-accent-stroke" />
+    </svg>
+  );
+}
+
 export function VotingIcon({ strokeWidth = 1.7, ...props }: TileIconProps) {
   return (
     <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>
