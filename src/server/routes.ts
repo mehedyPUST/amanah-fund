@@ -5289,7 +5289,10 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       const { activeVoters, requiredApprovals } = computeRequiredApprovals(draft);
       const nowDate = new Date();
       const id = nextLoanId(draft.loans, getDhakaCurrentYearMonth(nowDate).year);
-      const applicationId = generateUniqueLoanApplicationId(draft.loans, nowDate);
+      const applicationId = generateUniqueLoanApplicationId(draft.loans, nowDate, {
+        memberCode: dbUser.memberCode || viewer.memberCode,
+        projectStartDate: resolveProjectStartDate(draft.fundConfig),
+      });
       const requestedAt = nowDate.toISOString();
       currency = draft.fundConfig.currency;
 
@@ -5981,7 +5984,12 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
         };
       });
 
-      const appId = loan.applicationId || generateUniqueLoanApplicationId(draft.loans, new Date());
+      const appId =
+        loan.applicationId ||
+        generateUniqueLoanApplicationId(draft.loans, new Date(), {
+          memberCode: dbUser.memberCode || viewer.memberCode,
+          projectStartDate: resolveProjectStartDate(draft.fundConfig),
+        });
       const profileExtras = extractApplicantProfileForDossier(dbUser);
       const applicantSignature = buildApplicantSignatureRecord({
         user: dbUser,

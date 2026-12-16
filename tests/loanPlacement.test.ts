@@ -10,6 +10,7 @@ import {
   buildLoanSignedDossierPdf,
   buildOfficialShuraSeatRows,
 } from '../src/utils/loanDossierPdf.ts';
+import { generateUniqueLoanApplicationId } from '../src/server/loanWorkflowService.ts';
 import type {
   CommitteeMemberSeat,
   DashboardOverview,
@@ -328,7 +329,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(data.loan.amount).toBe(15000.46);
     expect(data.loan.installmentMonths).toBe(6);
     expect(data.loan.status).toBe('pending_shura_review');
-    expect(data.loan.applicationId).toMatch(/^APP-QH-\d{8}-[A-F0-9]{6}$/);
+    expect(data.loan.applicationId).toMatch(/^QH001Y\d{4}M\d{2}AC002$/);
     expect(data.loan.applicantSignature?.authMethod).toBe('password');
     expect(data.loan.signedApplicationJson?.applicationId).toBe(data.loan.applicationId);
     expect(data.loan.signedApplicationJson?.documentSha256).toBeTruthy();
@@ -1057,5 +1058,52 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     const bytes = new Uint8Array(pdf.output('arraybuffer'));
     const header = Buffer.from(bytes.slice(0, 5)).toString('ascii');
     expect(header).toBe('%PDF-');
+  });
+
+  it('generates Qard Hasan application IDs in QH{serial}Y{YYYY}M{MM}{AccountID} format with cumulative project serial', () => {
+    const dec2026 = new Date('2026-12-15T10:00:00.000Z');
+    const jan2027 = new Date('2027-01-10T10:00:00.000Z');
+
+    const first = generateUniqueLoanApplicationId([], dec2026, {
+      memberCode: 'AC001',
+      projectStartDate: '2026-01-01',
+    });
+    expect(first).toBe('QH001Y2026M12AC001');
+
+    const existingWithPreProject = [
+      {
+        id: 'legacy-2025-1',
+        applicationId: 'APP-QH-OLD',
+        requestedAt: '2025-11-01T00:00:00.000Z',
+      },
+      {
+        id: 'qh-2026-001',
+        applicationId: 'QH001Y2026M12AC001',
+        requestedAt: '2026-12-15T10:00:00.000Z',
+      },
+    ] as LoanRequest[];
+
+    const second = generateUniqueLoanApplicationId(existingWithPreProject, dec2026, {
+      memberCode: 'AC-002',
+      projectStartDate: '2026-01-01',
+    });
+    expect(second).toBe('QH002Y2026M12AC002');
+
+    const thirdNextYear = generateUniqueLoanApplicationId(
+      [
+        ...existingWithPreProject,
+        {
+          id: 'qh-2026-002',
+          applicationId: second,
+          requestedAt: '2026-12-20T10:00:00.000Z',
+        } as LoanRequest,
+      ],
+      jan2027,
+      {
+        memberCode: 'AC001',
+        projectStartDate: '2026-01-01',
+      }
+    );
+    expect(thirdNextYear).toBe('QH003Y2027M01AC001');
   });
 });

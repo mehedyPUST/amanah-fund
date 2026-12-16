@@ -162,24 +162,74 @@ export function verifyMemberSecretCredential(
   };
 }
 
+export function normalizeLoanApplicantCode(memberCode?: string): string {
+  const cleaned = String(memberCode || '')
+    .trim()
+    .replace(/^AMANAH[-_\s]*/i, '')
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase();
+  return cleaned || 'AC000';
+}
+
 export function generateUniqueLoanApplicationId(
   loans: LoanRequest[],
-  now = new Date()
+  now = new Date(),
+  options?: {
+    memberCode?: string;
+    projectStartDate?: string;
+  }
 ): string {
-  const y = now.getUTCFullYear();
-  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(now.getUTCDate()).padStart(2, '0');
+  const { year, month } = getDhakaCurrentYearMonth(now);
+  const yearStr = String(year);
+  const monthStr = String(month).padStart(2, '0');
+  const accountSegment = normalizeLoanApplicantCode(options?.memberCode);
+  const projectStart = options?.projectStartDate || '';
+
   const existing = new Set<string>();
+  let projectLoansThroughYear = 0;
+  let maxSerial = 0;
+
   for (const loan of loans) {
-    if (loan.applicationId) existing.add(loan.applicationId);
-    if (loan.id) existing.add(loan.id);
+    if (loan.applicationId) existing.add(loan.applicationId.toUpperCase());
+    if (loan.id) existing.add(loan.id.toUpperCase());
+
+    const isProjectLoan = projectStart
+      ? isLoanOnOrAfterProjectStart(loan, projectStart)
+      : true;
+    const reqMs = loan.requestedAt ? Date.parse(loan.requestedAt) : NaN;
+    const loanYear = Number.isFinite(reqMs)
+      ? getDhakaCurrentYearMonth(new Date(reqMs)).year
+      : year;
+    const withinYear = loanYear <= year;
+
+    if (isProjectLoan && withinYear) {
+      projectLoansThroughYear += 1;
+    }
+
+    const qhMatch = /^QH(\d+)Y(\d{4})M(\d{2})/i.exec(loan.applicationId || '');
+    if (qhMatch) {
+      const parsedSerial = Number(qhMatch[1]);
+      const parsedYear = Number(qhMatch[2]);
+      if (
+        Number.isFinite(parsedSerial) &&
+        (!Number.isFinite(parsedYear) || parsedYear <= year) &&
+        parsedSerial > maxSerial
+      ) {
+        maxSerial = parsedSerial;
+      }
+    }
   }
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
-    const candidate = `APP-QH-${y}${m}${d}-${suffix}`;
-    if (!existing.has(candidate)) return candidate;
+
+  let nextSerial = Math.max(projectLoansThroughYear, maxSerial) + 1;
+  while (nextSerial < 1000000) {
+    const serialStr = String(nextSerial).padStart(3, '0');
+    const candidate = `QH${serialStr}Y${yearStr}M${monthStr}${accountSegment}`;
+    if (!existing.has(candidate.toUpperCase())) {
+      return candidate;
+    }
+    nextSerial += 1;
   }
-  return `APP-QH-${y}${m}${d}-${Date.now().toString(36).toUpperCase()}`;
+  return `QH${String(nextSerial).padStart(3, '0')}Y${yearStr}M${monthStr}${accountSegment}`;
 }
 
 export function getActiveCommitteeTerm(state: VaultState): CommitteeTerm | null {

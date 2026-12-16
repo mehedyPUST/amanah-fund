@@ -203,22 +203,22 @@
       "expiresAt": "2026-12-22T20:19:54.000Z"
     },
     {
-      "id": "sha:e0a86fbf8169d97bfc7d2521fac0e8362f667eb7",
-      "userId": "u-2",
-      "revokedAt": "2026-12-15T20:19:54.636Z",
-      "expiresAt": "2026-12-15T20:21:54.000Z"
-    },
-    {
       "id": "jti:c8383493-572b-4351-a385-42fc9603179a",
       "userId": "u-2",
       "revokedAt": "2026-12-15T20:20:31.382Z",
       "expiresAt": "2026-12-22T20:20:31.000Z"
     },
     {
-      "id": "sha:e91395740e8ba11d2e485418d25c7c3cdf8d2680",
+      "id": "jti:7298b0d2-1ab1-47d5-8b1a-db4851cab040",
       "userId": "u-2",
-      "revokedAt": "2026-12-15T20:20:31.382Z",
-      "expiresAt": "2026-12-15T20:22:31.000Z"
+      "revokedAt": "2026-12-16T02:11:38.792Z",
+      "expiresAt": "2026-12-23T02:11:38.000Z"
+    },
+    {
+      "id": "sha:264affd979b0f67012e99a80180aec62183ac321",
+      "userId": "u-2",
+      "revokedAt": "2026-12-16T02:11:38.792Z",
+      "expiresAt": "2026-12-16T02:13:38.000Z"
     }
   ],
   "fcmTokens": [],
