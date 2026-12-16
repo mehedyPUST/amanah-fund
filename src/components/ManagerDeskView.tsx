@@ -17,7 +17,7 @@ import {
   CreditCard,
   ExternalLink,
   Eye,
-  FileJson,
+  FileText,
   HandCoins,
   Plus,
   Search,
@@ -596,8 +596,11 @@ export function ManagerDeskView({
   }
 
   function confirmShuraReview(loan: LoanRequest, decision: 'approve' | 'decline') {
-    const signedCount = (loan.shuraReviews || []).filter((r) => r.decision === 'approve').length;
-    const requiredCount = Math.max(1, loan.shuraRequiredSignatures || 5);
+    const round = loan.shuraReviewRound || 1;
+    const signedCount = (loan.shuraReviews || []).filter(
+      (r) => r.decision === 'approve' && (r.round || 1) === round
+    ).length;
+    const requiredCount = Math.max(5, loan.shuraRequiredSignatures || 5);
     if (decision === 'approve') {
       setModal({
         mode: 'confirm',
@@ -605,7 +608,7 @@ export function ManagerDeskView({
         title: t('shuraApproveTitle', { id: loan.id }),
         description: t('shuraApproveDesc', {
           name: loan.borrowerName,
-          count: signedCount,
+          count: signedCount + 1,
           total: requiredCount,
         }),
         details: [
@@ -1462,9 +1465,14 @@ export function ManagerDeskView({
             ) : (
               <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 {shuraPendingLoans.map((loan) => {
-                  const approvals = (loan.shuraReviews || []).filter((r) => r.decision === 'approve');
-                  const requiredCount = Math.max(1, loan.shuraRequiredSignatures || 5);
-                  const alreadySigned = (loan.shuraReviews || []).some((r) => r.memberId === user.id);
+                  const round = loan.shuraReviewRound || 1;
+                  const approvals = (loan.shuraReviews || []).filter(
+                    (r) => r.decision === 'approve' && (r.round || 1) === round
+                  );
+                  const requiredCount = Math.max(5, loan.shuraRequiredSignatures || 5);
+                  const alreadySigned = (loan.shuraReviews || []).some(
+                    (r) => r.memberId === user.id && (r.round || 1) === round
+                  );
                   const isSelfBorrower = loan.borrowerId === user.id && user.role !== 'admin';
                   const urgency = loan.urgencyLevel || 'normal';
                   return (
@@ -1534,7 +1542,7 @@ export function ManagerDeskView({
                           onClick={() => setDossierLoan(loan)}
                           className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
-                          <FileJson className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                          <FileText className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
                           <span>{t('shuraPreviewDossierBtn')}</span>
                         </button>
 

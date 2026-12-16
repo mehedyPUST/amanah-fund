@@ -6,6 +6,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
 import type { VaultState } from '../src/server/db.ts';
 import { computeInstallmentDueDate } from '../src/utils/format.ts';
+import {
+  buildLoanSignedDossierPdf,
+  buildOfficialShuraSeatRows,
+} from '../src/utils/loanDossierPdf.ts';
 import type {
   CommitteeMemberSeat,
   DashboardOverview,
@@ -949,5 +953,109 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       headers: { 'X-Amanah-Session': freshToken },
     });
     expect(freshRes.status).toBe(200);
+  });
+
+  it('strictly enforces 5-of-5 Shura signatures even when fewer than 5 Shura seats exist and blocks Accounts handover on a single decline after 4 approvals', async () => {
+    // Scenario A: Only 4 Shura Committee seats exist -> still requires 5 of 5 signatures
+    mockState.committeeTerms![0].shuraMembers = mockState.committeeTerms![0].shuraMembers.slice(0, 4);
+
+    const createRes = await fetch(`${baseUrl}/api/loans`, {
+      method: 'POST',
+      headers: authHeaders('u-member-1'),
+      body: JSON.stringify({
+        amount: 15000,
+        installmentMonths: 5,
+        purpose: 'Tuition fee bridge support',
+        channel: 'mfs',
+        provider: 'bKash',
+        disbursementAccount: '01711223344',
+        authMethod: 'password',
+        authSecret: TEST_PASSWORD,
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as { loan: LoanRequest };
+    expect(created.loan.shuraRequiredSignatures).toBe(5);
+
+    for (const shuraId of ['u-shura-1', 'u-shura-2', 'u-shura-3', 'u-shura-4']) {
+      const signRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/shura-review`, {
+        method: 'POST',
+        headers: authHeaders(shuraId),
+        body: JSON.stringify({ decision: 'approve' }),
+      });
+      expect(signRes.status).toBe(200);
+      const partial = (await signRes.json()) as { loan: LoanRequest };
+      expect(partial.loan.status).toBe('pending_shura_review');
+      expect(partial.loan.shuraRequiredSignatures).toBe(5);
+    }
+
+    // Accounts Committee decision/disbursement must be blocked while only 4/5 have signed
+    const blockedDecisionRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/accounts-decision`, {
+      method: 'POST',
+      headers: authHeaders('u-acct-1'),
+      body: JSON.stringify({
+        action: 'approve_allocate',
+        settlementChannel: 'central_account',
+        fundingSource: 'monthly_contributions',
+      }),
+    });
+    expect(blockedDecisionRes.status).toBe(409);
+
+    // Scenario B: Restore 5th Shura seat; even after 4 approvals, 1 decline declines the application
+    mockState.committeeTerms![0].shuraMembers.push(
+      makeSeat('u-shura-5', 'Shura Member 5', 'AC-S05')
+    );
+
+    const fifthDeclineRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/shura-review`, {
+      method: 'POST',
+      headers: authHeaders('u-shura-5'),
+      body: JSON.stringify({
+        decision: 'decline',
+        reason: 'Supporting university tuition invoice is missing.',
+      }),
+    });
+    expect(fifthDeclineRes.status).toBe(200);
+    const declined = (await fifthDeclineRes.json()) as { loan: LoanRequest };
+    expect(declined.loan.status).toBe('shura_declined');
+    expect(declined.loan.shuraDeclineSummary?.declinedById).toBe('u-shura-5');
+    expect(declined.loan.shuraReviews).toHaveLength(5);
+
+    // Accounts Committee remains blocked after the 1 decline
+    const blockedDisburseRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/accounts-disburse`, {
+      method: 'POST',
+      headers: authHeaders('u-acct-1'),
+      body: JSON.stringify({
+        channel: 'mfs',
+        provider: 'bKash',
+        transactionNumber: 'TRX-BLOCKED-AFTER-4-PLUS-1',
+      }),
+    });
+    expect(blockedDisburseRes.status).toBe(409);
+
+    // Official signed document & PDF generation work for declined and approved states
+    const docRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/signed-document`, {
+      headers: authHeaders('u-member-1'),
+    });
+    expect(docRes.status).toBe(200);
+    const { document } = (await docRes.json()) as { document: SignedLoanApplicationDocument };
+    expect(document.shuraRequiredSignatures).toBe(5);
+    expect(document.shuraDeclineSummary?.declinedById).toBe('u-shura-5');
+    expect(document.installments).toHaveLength(5);
+
+    const seatRows = buildOfficialShuraSeatRows(document, declined.loan);
+    expect(seatRows).toHaveLength(5);
+    expect(seatRows.filter((r) => r.status === 'approve')).toHaveLength(4);
+    expect(seatRows.filter((r) => r.status === 'decline')).toHaveLength(1);
+
+    const { pdf, filename, totalPages } = await buildLoanSignedDossierPdf({
+      loan: declined.loan,
+      docData: document,
+      fundName: 'Amanah',
+    });
+    expect(totalPages).toBeGreaterThanOrEqual(1);
+    expect(filename.endsWith('.pdf')).toBe(true);
+    const bytes = new Uint8Array(pdf.output('arraybuffer'));
+    const header = Buffer.from(bytes.slice(0, 5)).toString('ascii');
+    expect(header).toBe('%PDF-');
   });
 });

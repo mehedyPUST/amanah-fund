@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
@@ -9,6 +9,8 @@ import {
   FileJson,
   FileText,
   Landmark,
+  Printer,
+  ShieldAlert,
   ShieldCheck,
   X,
   XCircle,
@@ -19,10 +21,12 @@ import type { LoanRequest, SignedLoanApplicationDocument } from '../types/coop.t
 import { api } from '../utils/api.ts';
 import { formatDateOnly, formatDateTime, formatMoney } from '../utils/format.ts';
 import {
+  buildLoanSignedDossierPdf,
   downloadLoanSignedDossierPdf,
   downloadLoanSignedJson,
 } from '../utils/loanDossierPdf.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
+import { LoanApplicationPaperPreview } from './LoanApplicationPaperPreview.tsx';
 
 interface SignedLoanDossierModalProps {
   open: boolean;
@@ -39,10 +43,15 @@ export function SignedLoanDossierModal({
 }: SignedLoanDossierModalProps) {
   const t = useTranslations('Loans.dossier');
   const [mounted, setMounted] = useState(false);
-  const [tab, setTab] = useState<'preview' | 'json'>('preview');
+  const [tab, setTab] = useState<'pdf' | 'preview' | 'json'>('pdf');
+  const [pdfMode, setPdfMode] = useState<'paper' | 'raw'>('paper');
   const [fetchedDoc, setFetchedDoc] = useState<SignedLoanApplicationDocument | null>(null);
   const [loading, setLoading] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [pdfPreparing, setPdfPreparing] = useState(false);
+  const [pdfPageCount, setPdfPageCount] = useState<number>(1);
+  const pdfIframeRef = useRef<HTMLIFrameElement | null>(null);
   const modalTokenRef = useRef<symbol | null>(null);
   if (!modalTokenRef.current) {
     modalTokenRef.current = Symbol('SignedLoanDossierModal');
@@ -60,7 +69,8 @@ export function SignedLoanDossierModal({
       setLoading(false);
       return;
     }
-    setTab('preview');
+    setTab('pdf');
+    setPdfMode('paper');
     if (loan.signedApplicationJson) {
       setFetchedDoc(loan.signedApplicationJson);
       setLoading(false);
@@ -85,6 +95,85 @@ export function SignedLoanDossierModal({
     };
   }, [open, loan]);
 
+  const rawDocData = fetchedDoc || loan?.signedApplicationJson || null;
+  const normalizedDocData = useMemo<SignedLoanApplicationDocument | null>(() => {
+    if (!rawDocData) return null;
+    const round = rawDocData.shuraReviewRound || loan?.shuraReviewRound || 1;
+    const requiredSigs = Math.max(5, rawDocData.shuraRequiredSignatures || 5);
+    return {
+      ...rawDocData,
+      fundName: rawDocData.fundName || fundName,
+      shuraReviewRound: round,
+      shuraRequiredSignatures: requiredSigs,
+      shuraAssignedMembers:
+        rawDocData.shuraAssignedMembers && rawDocData.shuraAssignedMembers.length > 0
+          ? rawDocData.shuraAssignedMembers
+          : loan?.shuraAssignedMembers,
+      shuraReviews:
+        rawDocData.shuraReviews && rawDocData.shuraReviews.length > 0
+          ? rawDocData.shuraReviews
+          : loan?.shuraReviews || [],
+      shuraDeclineSummary: rawDocData.shuraDeclineSummary || loan?.shuraDeclineSummary,
+      guarantors:
+        rawDocData.guarantors && rawDocData.guarantors.length > 0
+          ? rawDocData.guarantors
+          : loan?.guarantors,
+      installments:
+        rawDocData.installments && rawDocData.installments.length > 0
+          ? rawDocData.installments
+          : loan?.installments,
+    };
+  }, [rawDocData, loan, fundName]);
+
+  useEffect(() => {
+    if (!open || !normalizedDocData) {
+      setPdfBlobUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      setPdfPreparing(false);
+      return;
+    }
+
+    let cancelled = false;
+    let activeUrl: string | null = null;
+    setPdfPreparing(true);
+
+    void buildLoanSignedDossierPdf({
+      loan,
+      docData: normalizedDocData,
+      fundName,
+    })
+      .then(({ pdf, totalPages }) => {
+        if (cancelled) return;
+        const blob = pdf.output('blob');
+        activeUrl = URL.createObjectURL(blob);
+        setPdfPageCount(totalPages);
+        setPdfBlobUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return activeUrl;
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPdfBlobUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return null;
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPdfPreparing(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (activeUrl) {
+        URL.revokeObjectURL(activeUrl);
+      }
+    };
+  }, [open, normalizedDocData, loan, fundName]);
+
   useEffect(() => {
     if (!open || !modalTokenRef.current) return;
     const token = modalTokenRef.current;
@@ -105,8 +194,14 @@ export function SignedLoanDossierModal({
 
   if (!mounted || !loan) return null;
 
-  const docData = fetchedDoc || loan.signedApplicationJson || null;
+  const docData = normalizedDocData;
   const ccy = docData?.request.currency || 'BDT';
+  const activeRound = docData?.shuraReviewRound || loan.shuraReviewRound || 1;
+  const roundReviews = (docData?.shuraReviews || []).filter(
+    (r) => (r.round || 1) === activeRound
+  );
+  const roundApprovals = roundReviews.filter((r) => r.decision === 'approve').length;
+  const requiredSigs = Math.max(5, docData?.shuraRequiredSignatures || 5);
 
   const handleDownloadPdf = async () => {
     if (!docData) return;
@@ -118,6 +213,21 @@ export function SignedLoanDossierModal({
     }
   };
 
+  const handlePrintPdf = () => {
+    if (pdfMode === 'raw' && pdfIframeRef.current?.contentWindow) {
+      try {
+        pdfIframeRef.current.contentWindow.focus();
+        pdfIframeRef.current.contentWindow.print();
+        return;
+      } catch {
+        // Fallback to window.print below
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+    }
+  };
+
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -126,7 +236,7 @@ export function SignedLoanDossierModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-[75] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+          className="fixed inset-0 z-[75] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:static print:bg-white print:p-0"
           onClick={onClose}
         >
           <motion.div
@@ -138,10 +248,10 @@ export function SignedLoanDossierModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="signed-dossier-title"
-            className="w-full max-w-3xl bg-white dark:bg-[#041A24] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden my-auto"
+            className="w-full max-w-4xl bg-white dark:bg-[#041A24] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden my-auto print:border-0 print:shadow-none print:max-w-none"
           >
             {/* Header */}
-            <div className="bg-[#021923] px-5 py-4 flex items-start justify-between gap-3 border-b border-slate-800">
+            <div className="bg-[#021923] px-5 py-4 flex items-start justify-between gap-3 border-b border-slate-800 print:hidden">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold uppercase tracking-wider">
                   <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -165,24 +275,36 @@ export function SignedLoanDossierModal({
             </div>
 
             {/* Action & Tab Strip */}
-            <div className="px-5 py-3 bg-slate-50 dark:bg-[#02141C] border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1">
+            <div className="px-4 sm:px-5 py-3 bg-slate-50 dark:bg-[#02141C] border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 print:hidden">
+              <div className="inline-flex flex-wrap rounded-xl bg-slate-200/75 dark:bg-slate-900 p-1 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setTab('pdf')}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    tab === 'pdf'
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <span>{t('pdfTab')}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setTab('preview')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                     tab === 'preview'
                       ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                  <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t('previewTab')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setTab('json')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                     tab === 'json'
                       ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -195,21 +317,31 @@ export function SignedLoanDossierModal({
 
               {docData && (
                 <div className="flex flex-wrap items-center gap-2">
+                  {tab === 'pdf' && (
+                    <button
+                      type="button"
+                      onClick={handlePrintPdf}
+                      className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" aria-hidden="true" />
+                      <span>{t('printPdf')}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => downloadLoanSignedJson(loan, docData)}
-                    className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer min-h-[38px]"
+                    className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <FileJson className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <FileJson className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                     <span>{t('downloadJson')}</span>
                   </button>
                   <button
                     type="button"
                     disabled={downloadingPdf}
                     onClick={() => void handleDownloadPdf()}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 min-h-[38px]"
+                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{downloadingPdf ? t('preparingPdf') : t('downloadPdf')}</span>
                   </button>
                 </div>
@@ -217,21 +349,97 @@ export function SignedLoanDossierModal({
             </div>
 
             {/* Body */}
-            <div className="p-5 max-h-[70vh] overflow-y-auto space-y-4">
+            <div className="p-3 sm:p-5 max-h-[75vh] overflow-y-auto space-y-4 bg-slate-100/70 dark:bg-slate-950/60 print:max-h-none print:overflow-visible print:bg-white print:p-0">
               {loading && (
-                <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                   {t('loading')}
                 </div>
               )}
 
               {!loading && !docData && (
-                <div className="py-10 text-center text-sm text-rose-600 dark:text-rose-400">
+                <div className="py-12 text-center text-sm text-rose-600 dark:text-rose-400">
                   {t('unavailable')}
                 </div>
               )}
 
+              {!loading && docData && tab === 'pdf' && (
+                <div className="space-y-3">
+                  {/* PDF View Mode Switcher */}
+                  <div className="mx-auto max-w-[794px] flex flex-wrap items-center justify-between gap-2 px-1 print:hidden">
+                    <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setPdfMode('paper')}
+                        className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                          pdfMode === 'paper'
+                            ? 'bg-emerald-700 text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {t('officialFormMode')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPdfMode('raw')}
+                        className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                          pdfMode === 'raw'
+                            ? 'bg-emerald-700 text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {t('rawPdfMode')}
+                      </button>
+                    </div>
+                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                      A4 · {pdfPageCount} {pdfPageCount === 1 ? 'page' : 'pages'}
+                    </span>
+                  </div>
+
+                  {pdfMode === 'paper' ? (
+                    <LoanApplicationPaperPreview
+                      docData={docData}
+                      loan={loan}
+                      fundName={fundName}
+                    />
+                  ) : (
+                    <div className="mx-auto max-w-[794px]">
+                      {pdfPreparing && !pdfBlobUrl ? (
+                        <div className="py-16 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-xs text-slate-500 dark:text-slate-400">
+                          {t('preparingViewer')}
+                        </div>
+                      ) : pdfBlobUrl ? (
+                        <iframe
+                          ref={pdfIframeRef}
+                          src={pdfBlobUrl}
+                          title={`${docData.applicationId || loan.id} Official PDF`}
+                          className="w-full h-[64vh] rounded-xl border border-slate-300 dark:border-slate-700 bg-white shadow-sm"
+                        />
+                      ) : (
+                        <div className="space-y-3">
+                          <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                            <span>{t('viewerFallback')}</span>
+                            <button
+                              type="button"
+                              onClick={() => void handleDownloadPdf()}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-medium cursor-pointer"
+                            >
+                              {t('downloadPdf')}
+                            </button>
+                          </div>
+                          <LoanApplicationPaperPreview
+                            docData={docData}
+                            loan={loan}
+                            fundName={fundName}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {!loading && docData && tab === 'json' && (
-                <div className="space-y-2">
+                <div className="space-y-2 bg-white dark:bg-[#041A24] p-4 rounded-xl border border-slate-200 dark:border-slate-800">
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {t('shaLabel')}: <span className="font-mono break-all">{docData.documentSha256}</span>
                   </p>
@@ -243,8 +451,23 @@ export function SignedLoanDossierModal({
 
               {!loading && docData && tab === 'preview' && (
                 <div className="space-y-4">
+                  {/* Decline Alert Banner if Shura declined */}
+                  {(docData.status === 'shura_declined' || docData.shuraDeclineSummary) &&
+                    docData.shuraDeclineSummary && (
+                      <div className="p-4 rounded-xl border border-rose-300 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 space-y-1">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300">
+                          <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>{t('declinedBannerTitle')}</span>
+                        </div>
+                        <p className="text-xs text-rose-900 dark:text-rose-200 leading-relaxed">
+                          {docData.shuraDeclineSummary.declinedByName} ({docData.shuraDeclineSummary.declinedByCode}): “
+                          {docData.shuraDeclineSummary.reason}”
+                        </p>
+                      </div>
+                    )}
+
                   {/* Application & Eligibility Snapshot */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
                     <div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">{t('appIdLabel')}</div>
                       <div className="text-sm font-mono font-semibold text-slate-900 dark:text-white mt-0.5">
@@ -279,7 +502,7 @@ export function SignedLoanDossierModal({
                   </div>
 
                   {/* Applicant Signature */}
-                  <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20">
+                  <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-white dark:bg-emerald-950/20">
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
                         {t('applicantSigTitle')}
@@ -311,16 +534,15 @@ export function SignedLoanDossierModal({
                       <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                         {t('shuraSigTitle')}
                       </span>
-                      <span className="text-xs font-mono text-slate-600 dark:text-slate-400">
-                        {docData.shuraReviews.filter((r) => r.decision === 'approve').length} /{' '}
-                        {docData.shuraRequiredSignatures}
+                      <span className="text-xs font-mono text-slate-600 dark:text-slate-400 tabular-nums">
+                        {roundApprovals} / {requiredSigs}
                       </span>
                     </div>
-                    {docData.shuraReviews.length === 0 ? (
+                    {roundReviews.length === 0 ? (
                       <p className="text-xs text-slate-500 dark:text-slate-400">{t('shuraPending')}</p>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {docData.shuraReviews.map((rev, idx) => (
+                        {roundReviews.map((rev, idx) => (
                           <div
                             key={`${rev.memberId}-${rev.round}-${idx}`}
                             className={`p-3 rounded-xl border text-xs ${

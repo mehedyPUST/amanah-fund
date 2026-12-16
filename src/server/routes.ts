@@ -179,6 +179,7 @@ import {
   canUserViewLoanDossier,
   computeLoanPriorityScore,
   computeSeparatedFundPools,
+  countShuraApprovalsInRound,
   evaluateMonthlyCollectionPriorityPlan,
   extractApplicantProfileForDossier,
   generateUniqueLoanApplicationId,
@@ -186,6 +187,7 @@ import {
   normalizeFundingBreakdown,
   normalizeUrgencyLevel,
   type SecretAuthMethod,
+  SHURA_REQUIRED_SIGNATURES,
   verifyMemberSecretCredential,
 } from './loanWorkflowService.ts';
 import {
@@ -5322,8 +5324,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
 
       const committeeAccess = getMemberCommitteeAccess(draft, viewer.id);
       const shuraAssignedMembers = committeeAccess.shuraMembers.map((seat) => ({ ...seat }));
-      const shuraRequiredSignatures =
-        shuraAssignedMembers.length > 0 ? Math.min(5, shuraAssignedMembers.length) : 5;
+      const shuraRequiredSignatures = SHURA_REQUIRED_SIGNATURES;
 
       const priorityScore = computeLoanPriorityScore(urgencyLevel, requestedAt);
 
@@ -5677,12 +5678,18 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
           },
         });
       } else {
-        const requiredSignatures = loan.shuraRequiredSignatures || Math.min(5, Math.max(1, access.shuraMembers.length || 5));
-        const approveCount = loan.shuraReviews.filter(
-          (r) => r.decision === 'approve' && r.round === round
-        ).length;
+        const requiredSignatures = Math.max(
+          SHURA_REQUIRED_SIGNATURES,
+          loan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES
+        );
+        loan.shuraRequiredSignatures = requiredSignatures;
+        const { approveCount, hasDecline } = countShuraApprovalsInRound(loan);
 
-        if (approveCount >= requiredSignatures) {
+        if (
+          access.shuraMembers.length >= SHURA_REQUIRED_SIGNATURES &&
+          approveCount >= requiredSignatures &&
+          !hasDecline
+        ) {
           reachedAllSignatures = true;
 
           // Push notification BEFORE forwarding to Accounts Committee
@@ -5990,8 +5997,7 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
       const nextRound = (loan.shuraReviewRound || 1) + 1;
       const committeeAccess = getMemberCommitteeAccess(draft, viewer.id);
       const shuraAssignedMembers = committeeAccess.shuraMembers.map((seat) => ({ ...seat }));
-      const shuraRequiredSignatures =
-        shuraAssignedMembers.length > 0 ? Math.min(5, shuraAssignedMembers.length) : 5;
+      const shuraRequiredSignatures = SHURA_REQUIRED_SIGNATURES;
 
       const updatedEmergencyContext = resubmissionNote
         ? `${emergencyContext || purpose} [Applicant Revision Note: ${resubmissionNote}]`
@@ -7227,6 +7233,15 @@ apiRouter.post(
         ) {
           throw new Error('NOT_READY_FOR_ACCOUNTS_DECISION');
         }
+        if (loan.shuraDeclineSummary) {
+          throw new Error('NOT_READY_FOR_ACCOUNTS_DECISION');
+        }
+        if (Array.isArray(loan.shuraReviews) && loan.shuraReviews.length > 0) {
+          const { approveCount, hasDecline } = countShuraApprovalsInRound(loan);
+          if (hasDecline || approveCount < SHURA_REQUIRED_SIGNATURES) {
+            throw new Error('NOT_READY_FOR_ACCOUNTS_DECISION');
+          }
+        }
 
         const breakdownRes = normalizeFundingBreakdown({
           loanAmount: loan.amount,
@@ -7515,6 +7530,15 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
         loan.status !== 'pending_accounts_decision'
       ) {
         throw new Error('NOT_READY_FOR_DISBURSEMENT');
+      }
+      if (loan.shuraDeclineSummary) {
+        throw new Error('NOT_READY_FOR_DISBURSEMENT');
+      }
+      if (Array.isArray(loan.shuraReviews) && loan.shuraReviews.length > 0) {
+        const { approveCount, hasDecline } = countShuraApprovalsInRound(loan);
+        if (hasDecline || approveCount < SHURA_REQUIRED_SIGNATURES) {
+          throw new Error('NOT_READY_FOR_DISBURSEMENT');
+        }
       }
 
       const finalSettlementChannel: SettlementChannel =

@@ -663,6 +663,7 @@ export interface AccountsCommitteeDecision {
 
 export interface SignedLoanApplicationDocument {
   schemaVersion: '1.0';
+  fundName?: string;
   applicationId: string;
   loanId: string;
   generatedAt: string;
@@ -673,6 +674,8 @@ export interface SignedLoanApplicationDocument {
     memberCode: string;
     email?: string;
     mobile?: string;
+    occupation?: string;
+    district?: string;
     signatureUrl?: string;
   };
   request: {
@@ -698,8 +701,26 @@ export interface SignedLoanApplicationDocument {
     eligible: boolean;
   };
   applicantSignature: LoanApplicantSignature;
+  shuraReviewRound?: number;
+  shuraAssignedMembers?: Array<{ memberId: string; memberName: string; memberCode: string }>;
   shuraReviews: ShuraCommitteeReviewEntry[];
   shuraRequiredSignatures: number;
+  shuraDeclineSummary?: ShuraDeclineSummary;
+  shuraCompletedAt?: string;
+  guarantors?: Array<{
+    memberId: string;
+    memberName: string;
+    memberCode: string;
+    status: LoanGuarantor['status'];
+    respondedAt?: string;
+  }>;
+  installments?: Array<{
+    installmentNumber: number;
+    dueDate: string;
+    amount: number;
+    paidAmount: number;
+    status: InstallmentItem['status'];
+  }>;
   accountsDecision?: AccountsCommitteeDecision;
   accountsDisbursement?: AccountsDisbursementRecord;
   documentSha256: string;

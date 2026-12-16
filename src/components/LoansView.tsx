@@ -749,7 +749,7 @@ export function LoansView({
     const approvalsSoFar = (loan.shuraReviews || []).filter(
       (r) => r.decision === 'approve' && r.round === (loan.shuraReviewRound || 1)
     ).length;
-    const reqSigs = loan.shuraRequiredSignatures || 5;
+    const reqSigs = Math.max(5, loan.shuraRequiredSignatures || 5);
 
     setModal({
       mode: 'confirm',
@@ -1060,7 +1060,7 @@ export function LoansView({
       loanBarColorClass = 'bg-amber-500';
     } else if (myActiveOrPendingLoan.status === 'pending_shura_review') {
       const round = myActiveOrPendingLoan.shuraReviewRound || 1;
-      const reqSigs = myActiveOrPendingLoan.shuraRequiredSignatures || 5;
+      const reqSigs = Math.max(5, myActiveOrPendingLoan.shuraRequiredSignatures || 5);
       const sigs = (myActiveOrPendingLoan.shuraReviews || []).filter(
         (r) => r.decision === 'approve' && r.round === round
       ).length;
@@ -1391,7 +1391,7 @@ export function LoansView({
             {shuraPendingLoans.map((loan) => {
               const appId = loan.applicationId || loan.id;
               const round = loan.shuraReviewRound || 1;
-              const reqSigs = loan.shuraRequiredSignatures || 5;
+              const reqSigs = Math.max(5, loan.shuraRequiredSignatures || 5);
               const roundReviews = (loan.shuraReviews || []).filter((r) => r.round === round);
               const approvalsCount = roundReviews.filter((r) => r.decision === 'approve').length;
               const alreadySigned = roundReviews.some((r) => r.memberId === user.id);
@@ -1449,7 +1449,7 @@ export function LoansView({
                         onClick={() => setDossierLoan(loan)}
                         className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
                       >
-                        <FileJson className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                         <span>{t('previewJsonBtn')}</span>
                       </button>
                       {!alreadySigned ? (

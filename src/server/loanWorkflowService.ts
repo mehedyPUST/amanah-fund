@@ -676,8 +676,30 @@ export function buildApplicantSignatureRecord(params: {
   };
 }
 
+export const SHURA_REQUIRED_SIGNATURES = 5;
+
+export function countShuraApprovalsInRound(
+  loan: Pick<LoanRequest, 'shuraReviews' | 'shuraReviewRound'>
+): { round: number; approveCount: number; hasDecline: boolean } {
+  const round = loan.shuraReviewRound || 1;
+  const reviews = Array.isArray(loan.shuraReviews) ? loan.shuraReviews : [];
+  const approvers = new Set<string>();
+  let hasDecline = false;
+  for (const rev of reviews) {
+    if ((rev.round || 1) !== round) continue;
+    if (rev.decision === 'decline') {
+      hasDecline = true;
+    } else if (rev.decision === 'approve' && rev.memberId) {
+      approvers.add(rev.memberId);
+    }
+  }
+  return { round, approveCount: approvers.size, hasDecline };
+}
+
 export function extractApplicantProfileForDossier(user?: StoredUser): {
   mobile?: string;
+  occupation?: string;
+  district?: string;
   signatureUrl?: string;
 } {
   if (!user) return {};
@@ -691,6 +713,8 @@ export function extractApplicantProfileForDossier(user?: StoredUser): {
   }
   return {
     mobile: reg?.mobile || user.phoneMasked,
+    occupation: reg?.occupation,
+    district: reg?.presentAddressDetails?.district || reg?.permanentAddressDetails?.district,
     signatureUrl: reg?.signatureUrl,
   };
 }
@@ -705,6 +729,7 @@ export function buildSignedLoanApplicationJson(params: {
   const generatedAt = params.nowIso || new Date().toISOString();
   const applicantUser = state.users.find((u) => u.id === loan.borrowerId);
   const profileExtras = extractApplicantProfileForDossier(applicantUser);
+  const committeeAccess = getMemberCommitteeAccess(state, loan.borrowerId);
 
   let sensitive = params.sensitiveNotes;
   if (!sensitive && loan.encryptedSensitiveNotes) {
@@ -760,8 +785,22 @@ export function buildSignedLoanApplicationJson(params: {
         }
       : undefined);
 
+  const shuraAssignedMembers =
+    loan.shuraAssignedMembers && loan.shuraAssignedMembers.length > 0
+      ? loan.shuraAssignedMembers.map((seat) => ({
+          memberId: seat.memberId,
+          memberName: seat.memberName,
+          memberCode: seat.memberCode,
+        }))
+      : committeeAccess.shuraMembers.map((seat) => ({
+          memberId: seat.memberId,
+          memberName: seat.memberName,
+          memberCode: seat.memberCode,
+        }));
+
   const payloadWithoutHash: Omit<SignedLoanApplicationDocument, 'documentSha256'> = {
     schemaVersion: '1.0',
+    fundName: state.fundConfig.fundName,
     applicationId,
     loanId: loan.id,
     generatedAt,
@@ -772,6 +811,8 @@ export function buildSignedLoanApplicationJson(params: {
       memberCode: loan.borrowerCode,
       ...(applicantUser?.email ? { email: applicantUser.email } : {}),
       ...(profileExtras.mobile ? { mobile: profileExtras.mobile } : {}),
+      ...(profileExtras.occupation ? { occupation: profileExtras.occupation } : {}),
+      ...(profileExtras.district ? { district: profileExtras.district } : {}),
       ...(profileExtras.signatureUrl ? { signatureUrl: profileExtras.signatureUrl } : {}),
     },
     request: {
@@ -799,8 +840,37 @@ export function buildSignedLoanApplicationJson(params: {
       eligible: Boolean(loan.eligibilitySnapshot?.eligible ?? true),
     },
     applicantSignature,
+    shuraReviewRound: loan.shuraReviewRound || 1,
+    ...(shuraAssignedMembers.length > 0 ? { shuraAssignedMembers } : {}),
     shuraReviews: [...(loan.shuraReviews || [])],
-    shuraRequiredSignatures: loan.shuraRequiredSignatures || 5,
+    shuraRequiredSignatures: Math.max(
+      SHURA_REQUIRED_SIGNATURES,
+      loan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES
+    ),
+    ...(loan.shuraDeclineSummary ? { shuraDeclineSummary: loan.shuraDeclineSummary } : {}),
+    ...(loan.shuraCompletedAt ? { shuraCompletedAt: loan.shuraCompletedAt } : {}),
+    ...(loan.guarantors && loan.guarantors.length > 0
+      ? {
+          guarantors: loan.guarantors.map((g) => ({
+            memberId: g.memberId,
+            memberName: g.memberName,
+            memberCode: g.memberCode,
+            status: g.status,
+            ...(g.respondedAt ? { respondedAt: g.respondedAt } : {}),
+          })),
+        }
+      : {}),
+    ...(loan.installments && loan.installments.length > 0
+      ? {
+          installments: loan.installments.map((inst) => ({
+            installmentNumber: inst.installmentNumber,
+            dueDate: inst.dueDate,
+            amount: inst.amount,
+            paidAmount: inst.paidAmount,
+            status: inst.status,
+          })),
+        }
+      : {}),
     ...(loan.accountsDecision ? { accountsDecision: loan.accountsDecision } : {}),
     ...(accountsDisbursement ? { accountsDisbursement } : {}),
   };
