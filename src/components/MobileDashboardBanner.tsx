@@ -19,7 +19,6 @@ import type {
   LoanRequest,
   PublicUser,
 } from '../types/coop.ts';
-import lifecycleCapitalImg from '../assets/images/lifecycle_halal_capital_1797403444775.jpg';
 import { formatMoney, formatShortDate } from '../utils/format.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 
@@ -613,7 +612,7 @@ export function MobileDashboardBanner({
                       (!investmentImgFailed ? (
                         <div className="w-[96px] sm:w-[122px] h-[66px] sm:h-[74px] rounded-xl overflow-hidden border border-teal-300/70 dark:border-teal-700/60 bg-slate-100 dark:bg-slate-900 shadow-xs pointer-events-none select-none shrink-0">
                           <img
-                            src={lifecycleCapitalImg.src}
+                            src="https://miro.medium.com/v2/1*m-SggRQCFQnJv3TL65I6zQ.jpeg"
                             alt={tLife('caption')}
                             referrerPolicy="no-referrer"
                             onError={() => setInvestmentImgFailed(true)}
