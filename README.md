@@ -1,6 +1,6 @@
 # Amanah
 
-An encrypted, Shariah-governed cooperative fund management and member community platform built with **Next.js 16 (App Router)**, **Express 4**, **TypeScript**, and **Tailwind CSS v4**. Members contribute monthly via Bank or Mobile Financial Services (MFS), track repayment schedules and participation streaks, democratically vote on 0% interest **Qard Hasan** loans using an anonymized 2/3 supermajority quorum, collaborate in a moderated **Community** hub with encrypted 1-on-1 messaging, and transition accumulated capital into vetted Halal real-economy investments upon reaching a pre-specified maturity date.
+An encrypted, Shariah-governed cooperative fund management and member community platform built with **Next.js 16 (App Router)**, **Express 5**, **TypeScript**, and **Tailwind CSS v4**. Members contribute monthly via Bank or Mobile Financial Services (MFS), track repayment schedules and participation streaks, democratically vote on 0% interest **Qard Hasan** loans using an anonymized 2/3 supermajority quorum, collaborate in a moderated **Community** hub with encrypted 1-on-1 messaging, and transition accumulated capital into vetted Halal real-economy investments upon reaching a pre-specified maturity date.
 
 ---
 

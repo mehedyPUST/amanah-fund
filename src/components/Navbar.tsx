@@ -346,9 +346,13 @@ export function Navbar() {
                   setMobileBrowseMode(false);
                   setMobileOpen(false);
                 }}
-                className="inline-flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+                className="relative inline-flex items-center gap-1.5 h-10 lg:h-9 px-4 lg:px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] dark:hover:from-[#7DFFB3] dark:hover:to-[#13AA52] text-white dark:text-[#00151F] text-sm lg:text-[13px] font-bold shadow-lg shadow-emerald-600/45 ring-2 ring-emerald-200/90 dark:ring-[#00ED64]/80 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
               >
-                <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="lg:hidden absolute -top-1 -right-1 flex h-2.5 w-2.5" aria-hidden="true">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-80" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-400" />
+                </span>
+                <LayoutDashboard className="w-4 h-4 lg:w-3.5 lg:h-3.5" aria-hidden="true" />
                 <span>{tNav('dashboard')}</span>
               </Link>
               <button
@@ -508,7 +512,7 @@ export function Navbar() {
                       setMobileBrowseMode(false);
                       setMobileOpen(false);
                     }}
-                    className="w-full min-h-[44px] py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold shadow-xs flex items-center justify-start gap-2 active:scale-[0.99] transition-all whitespace-nowrap"
+                    className="relative w-full min-h-[48px] py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] text-white dark:text-[#00151F] text-[15px] font-bold shadow-lg shadow-emerald-600/40 ring-2 ring-emerald-200/90 dark:ring-[#00ED64]/70 flex items-center justify-start gap-2 active:scale-[0.99] transition-all whitespace-nowrap"
                   >
                     <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{tNav('dashboard')}</span>

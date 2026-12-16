@@ -130,7 +130,11 @@ export function Footer() {
                 onClick={() => {
                   if (user) setMobileBrowseMode(false);
                 }}
-                className="min-h-[40px] w-full inline-flex items-center justify-between gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all whitespace-nowrap"
+                className={`min-h-[44px] w-full inline-flex items-center justify-between gap-2 px-4 py-2 rounded-xl text-sm font-bold shadow-sm active:scale-[0.98] transition-all whitespace-nowrap ${
+                  user
+                    ? 'bg-gradient-to-r from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] text-white dark:text-[#00151F] shadow-lg shadow-emerald-600/40 ring-2 ring-emerald-200 dark:ring-[#00ED64]/70'
+                    : 'bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-emerald-600/20'
+                }`}
               >
                 <span>{user ? tNav('dashboard') : tNav('signIn')}</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

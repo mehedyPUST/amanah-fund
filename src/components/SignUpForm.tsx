@@ -75,7 +75,6 @@ import {
 } from '../utils/emailValidation.ts';
 import { MAX_IDENTITY_DOC_BYTES } from '../utils/imageOptimize.ts';
 import {
-  isMobileViewport,
   navigateWithHardFallback,
   setMobileBrowseMode,
 } from '../utils/mobileSession.ts';
@@ -641,7 +640,7 @@ export function SignUpForm() {
     ) {
       redirectingRef.current = true;
       setMobileBrowseMode(false);
-      return navigateWithHardFallback(router, isMobileViewport() ? '/dashboard' : '/');
+      return navigateWithHardFallback(router, '/');
     }
   }, [authChecking, user, router, successModalOpen, activationModalOpen]);
 

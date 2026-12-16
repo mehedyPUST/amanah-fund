@@ -35,7 +35,6 @@ import {
   setSelectedPinAccountId,
 } from '../utils/mobileDeviceAuth.ts';
 import {
-  isMobileViewport,
   navigateWithHardFallback,
   setMobileBrowseMode,
 } from '../utils/mobileSession.ts';
@@ -161,7 +160,6 @@ export function SignInForm() {
       confirmLabel?: string;
     }
   ) {
-    const mobile = isMobileViewport();
     const roles = resolveAvailableSessionRoles(loggedInUser);
     const initialSessionRole = resolveEffectiveActiveSessionRole(
       roles,
@@ -177,8 +175,7 @@ export function SignInForm() {
         { label: tAuth('memberCodeLabel'), value: loggedInUser.memberCode },
         { label: tAuth('roleLabel'), value: translateRoleLabel(initialSessionRole, locale) },
       ],
-      confirmLabel:
-        custom?.confirmLabel || (mobile ? tAuth('openDashboard') : tAuth('signInPage.homeLabel')),
+      confirmLabel: custom?.confirmLabel || tAuth('signInPage.homeLabel'),
       redirectHomeOnClose: true,
       availableRoles: roles,
       initialRole: initialSessionRole,
@@ -212,10 +209,7 @@ export function SignInForm() {
     setNoticeModal(null);
     if (shouldGoHome) {
       redirectCleanupRef.current?.();
-      redirectCleanupRef.current = navigateWithHardFallback(
-        router,
-        isMobileViewport() ? '/dashboard' : '/'
-      );
+      redirectCleanupRef.current = navigateWithHardFallback(router, '/');
     }
   }
 
@@ -248,7 +242,7 @@ export function SignInForm() {
     if (!authChecking && user && !noticeModal?.redirectHomeOnClose && !redirectingRef.current) {
       redirectingRef.current = true;
       setMobileBrowseMode(false);
-      return navigateWithHardFallback(router, isMobileViewport() ? '/dashboard' : '/');
+      return navigateWithHardFallback(router, '/');
     }
   }, [authChecking, user, router, noticeModal]);
 
@@ -314,7 +308,6 @@ export function SignInForm() {
         agreedToTerms: true,
       });
 
-      const mobile = isMobileViewport();
       setMobileAutoLogoutNotice(null);
       setAutoLogoutNotice(null);
       setSelectedPinAccountId(res.user.id);
@@ -338,7 +331,7 @@ export function SignInForm() {
               : tAuth('activation.emailQueued'),
           },
         ],
-        confirmLabel: mobile ? tAuth('openDashboard') : tAuth('enterPortal'),
+        confirmLabel: tAuth('signInPage.homeLabel'),
       });
       setUser(res.user);
     } catch (err) {
@@ -573,7 +566,7 @@ export function SignInForm() {
                 redirectingRef.current = true;
                 setUser(loggedInUser);
                 redirectCleanupRef.current?.();
-                redirectCleanupRef.current = navigateWithHardFallback(router, '/dashboard');
+                redirectCleanupRef.current = navigateWithHardFallback(router, '/');
               }}
               onUsePassword={() => setUsePasswordMode(true)}
             />
@@ -972,10 +965,7 @@ export function SignInForm() {
                   redirectingRef.current = true;
                   setUser(loggedInUser);
                   redirectCleanupRef.current?.();
-                  redirectCleanupRef.current = navigateWithHardFallback(
-                    router,
-                    isMobileViewport() ? '/dashboard' : '/'
-                  );
+                  redirectCleanupRef.current = navigateWithHardFallback(router, '/');
                 }}
                 onUsePassword={() => setUsePasswordMode(true)}
               />
