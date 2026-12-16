@@ -10,7 +10,10 @@ import {
   buildLoanSignedDossierPdf,
   buildOfficialShuraSeatRows,
 } from '../src/utils/loanDossierPdf.ts';
-import { generateUniqueLoanApplicationId } from '../src/server/loanWorkflowService.ts';
+import {
+  backfillLegacyLoanApplicationIds,
+  generateUniqueLoanApplicationId,
+} from '../src/server/loanWorkflowService.ts';
 import type {
   CommitteeMemberSeat,
   DashboardOverview,
@@ -547,6 +550,8 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     const memberOv = (await memberOvRes.json()) as DashboardOverview;
     expect(memberOv.personal.eligibility.noActiveLoan).toBe(false);
     expect(memberOv.personal.eligibility.activeLoanId).toBe(loan.id);
+    expect(memberOv.personal.eligibility.activeApplicationId).toBe(loan.applicationId);
+    expect(memberOv.personal.eligibility.activeApplicationId).toMatch(/^QH001Y\d{4}M\d{2}AC002$/);
     expect(memberOv.treasury.pendingShuraReviewCount).toBe(1);
 
     const borrowerLoansRes = await fetch(`${baseUrl}/api/loans`, {
@@ -1105,5 +1110,53 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       }
     );
     expect(thirdNextYear).toBe('QH003Y2027M01AC001');
+  });
+
+  it('backfills legacy or missing loan application IDs while preserving valid QH and custom fixture IDs', () => {
+    const users = [
+      { id: 'u1', memberCode: 'AC-001' },
+      { id: 'u2', memberCode: 'AC-002' },
+    ];
+    const loans = [
+      {
+        id: 'qh-2026-003',
+        borrowerId: 'u1',
+        borrowerCode: 'AC-001',
+        applicationId: 'APP-QH-20261210-ABC123',
+        requestedAt: '2026-12-10T10:00:00.000Z',
+        signedApplicationJson: {
+          applicationId: 'APP-QH-20261210-ABC123',
+          loanId: 'qh-2026-003',
+        } as SignedLoanApplicationDocument,
+      },
+      {
+        id: 'qh-2026-001',
+        borrowerId: 'u1',
+        borrowerCode: 'AC-001',
+        applicationId: 'QH001Y2026M12AC001',
+        requestedAt: '2026-12-01T10:00:00.000Z',
+      },
+      {
+        id: 'qh-2026-002',
+        borrowerId: 'u2',
+        borrowerCode: 'AC-002',
+        requestedAt: '2026-12-05T10:00:00.000Z',
+      },
+      {
+        id: 'loan-fixture-1',
+        borrowerId: 'u2',
+        borrowerCode: 'AC-002',
+        applicationId: 'APP-QH-P2P-1',
+        requestedAt: '2026-12-06T10:00:00.000Z',
+      },
+    ] as LoanRequest[];
+
+    const migrated = backfillLegacyLoanApplicationIds(loans, users, '2026-01-01');
+    expect(migrated[1].applicationId).toBe('QH001Y2026M12AC001');
+    expect(migrated[2].applicationId).toMatch(/^QH\d{3}Y2026M12AC002$/);
+    expect(migrated[0].applicationId).toMatch(/^QH\d{3}Y2026M12AC001$/);
+    expect(migrated[0].applicationId).not.toBe(migrated[2].applicationId);
+    expect(migrated[0].signedApplicationJson?.applicationId).toBe(migrated[0].applicationId);
+    expect(migrated[3].applicationId).toBe('APP-QH-P2P-1');
   });
 });

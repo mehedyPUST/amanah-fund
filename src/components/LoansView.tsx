@@ -1968,7 +1968,7 @@ export function LoansView({
                     <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>
                   </div>
                   <div className="text-slate-600 dark:text-slate-300">
-                    {loan.id} · {loan.purpose} ({t('monthlyInstallmentsCount', { count: loan.installmentMonths })})
+                    {loan.applicationId || loan.id} · {loan.purpose} ({t('monthlyInstallmentsCount', { count: loan.installmentMonths })})
                   </div>
                 </div>
                 <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0 [&>button]:min-h-[44px] sm:[&>button]:min-h-0">
@@ -2121,9 +2121,11 @@ export function LoansView({
                       </div>
                       <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white leading-tight mt-0.5 truncate">
                         {myActiveOrPendingLoan
-                          ? `${myActiveOrPendingLoan.id} · ${formatMoney(myActiveOrPendingLoan.amount, ccy)}`
-                          : hasSyncedEligibilityActive && eligibility?.activeLoanId
-                            ? t('activeRequestLabel', { id: eligibility.activeLoanId })
+                          ? `${myActiveOrPendingLoan.applicationId || myActiveOrPendingLoan.id} · ${formatMoney(myActiveOrPendingLoan.amount, ccy)}`
+                          : hasSyncedEligibilityActive && (eligibility?.activeApplicationId || eligibility?.activeLoanId)
+                            ? t('activeRequestLabel', {
+                                id: eligibility.activeApplicationId || eligibility.activeLoanId || '',
+                              })
                             : t('noActiveRequest')}
                       </div>
                     </div>
@@ -2292,7 +2294,13 @@ export function LoansView({
                 <div className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
                   {eligibility.noActiveLoan
                     ? t('noActiveOnAccount')
-                    : t('activePendingId', { id: eligibility.activeLoanId || '' })}
+                    : t('activePendingId', {
+                        id:
+                          myActiveOrPendingLoan?.applicationId ||
+                          eligibility.activeApplicationId ||
+                          eligibility.activeLoanId ||
+                          '',
+                      })}
                 </div>
               </div>
 
@@ -2523,7 +2531,7 @@ export function LoansView({
                             </span>
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                            {loan.id} · {loan.purpose}
+                            {loan.applicationId || loan.id} · {loan.purpose}
                           </div>
                         </div>
                         <StatusText status={loan.status} />
@@ -2599,7 +2607,7 @@ export function LoansView({
                               </span>
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs">
-                              {loan.id} · {loan.purpose}
+                              {loan.applicationId || loan.id} · {loan.purpose}
                             </div>
                           </td>
                           <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white">

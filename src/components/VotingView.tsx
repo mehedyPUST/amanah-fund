@@ -919,7 +919,7 @@ export function VotingView({
                     <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>
                   </div>
                   <div className="text-slate-600 dark:text-slate-300">
-                    {loan.id} · {loan.purpose}
+                    {loan.applicationId || loan.id} · {loan.purpose}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0 [&>button]:min-h-[44px] sm:[&>button]:min-h-0 [&>button]:justify-center">
@@ -1020,7 +1020,7 @@ export function VotingView({
                         <div className="space-y-1.5 min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                             <span className="font-mono font-medium text-slate-800 dark:text-slate-200">
-                              {loan.id}
+                              {loan.applicationId || loan.id}
                             </span>
                             <span aria-hidden="true">·</span>
                             <span>{t('requestedAt', { date: formatDateTime(loan.requestedAt) })}</span>
@@ -1969,7 +1969,7 @@ export function VotingView({
                     >
                       <div>
                         <span className="font-mono font-medium text-slate-800 dark:text-slate-200">
-                          {loan.id}
+                          {loan.applicationId || loan.id}
                         </span>
                         <span aria-hidden="true"> · </span>
                         <span className="font-medium text-slate-900 dark:text-white">

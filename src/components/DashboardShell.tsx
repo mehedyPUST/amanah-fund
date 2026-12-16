@@ -1516,7 +1516,9 @@ export function DashboardShell() {
               eligible: false,
               noActiveLoan: false,
               activeLoanId: createdLoan.id,
+              activeApplicationId: createdLoan.applicationId || createdLoan.id,
               returnedLoanId: undefined,
+              returnedApplicationId: undefined,
               reasons: [
                 `Existing loan (${createdLoan.applicationId || createdLoan.id}) is currently "${createdLoan.status.replace(/_/g, ' ')}". Only one active or pending Qard Hasan loan is permitted at a time.`,
                 ...(prev.personal.eligibility.reasons || []).filter(
@@ -3424,6 +3426,7 @@ export function DashboardShell() {
                               eligible: true,
                               noActiveLoan: true,
                               activeLoanId: undefined,
+                              activeApplicationId: undefined,
                               reasons: [
                                 'No active or pending Qard Hasan loan.',
                                 ...(prev.personal.eligibility.reasons || []).filter(

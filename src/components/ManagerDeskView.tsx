@@ -536,10 +536,11 @@ export function ManagerDeskView({
   }
 
   function confirmInitiateLoanVote(loan: LoanRequest) {
+    const appId = loan.applicationId || loan.id;
     setModal({
       mode: 'confirm',
       tone: 'emerald',
-      title: t('initiateVoteTitle', { id: loan.id }),
+      title: t('initiateVoteTitle', { id: appId }),
       description: t('initiateVoteDesc'),
       details: [
         { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
@@ -562,17 +563,18 @@ export function ManagerDeskView({
         await onRefresh();
         toast.success(
           t('votingOpenedTitle'),
-          t('votingOpenedDesc', { id: loan.id, hours })
+          t('votingOpenedDesc', { id: appId, hours })
         );
       },
     });
   }
 
   function confirmDeclineLoanReview(loan: LoanRequest) {
+    const appId = loan.applicationId || loan.id;
     setModal({
       mode: 'confirm',
       tone: 'red',
-      title: t('declineLoanTitle', { id: loan.id }),
+      title: t('declineLoanTitle', { id: appId }),
       description: t('declineLoanDesc'),
       details: [
         { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
@@ -589,13 +591,14 @@ export function ManagerDeskView({
         await onRefresh();
         toast.warning(
           t('loanDeclinedTitle'),
-          t('loanDeclinedDesc', { id: loan.id, name: loan.borrowerName })
+          t('loanDeclinedDesc', { id: appId, name: loan.borrowerName })
         );
       },
     });
   }
 
   function confirmShuraReview(loan: LoanRequest, decision: 'approve' | 'decline') {
+    const appId = loan.applicationId || loan.id;
     const round = loan.shuraReviewRound || 1;
     const signedCount = (loan.shuraReviews || []).filter(
       (r) => r.decision === 'approve' && (r.round || 1) === round
@@ -605,7 +608,7 @@ export function ManagerDeskView({
       setModal({
         mode: 'confirm',
         tone: 'emerald',
-        title: t('shuraApproveTitle', { id: loan.id }),
+        title: t('shuraApproveTitle', { id: appId }),
         description: t('shuraApproveDesc', {
           name: loan.borrowerName,
           count: signedCount + 1,
@@ -633,7 +636,7 @@ export function ManagerDeskView({
           await onRefresh();
           toast.success(
             t('shuraSignedToastTitle'),
-            t('shuraSignedToastDesc', { id: loan.id })
+            t('shuraSignedToastDesc', { id: appId })
           );
         },
       });
@@ -641,7 +644,7 @@ export function ManagerDeskView({
       setModal({
         mode: 'confirm',
         tone: 'red',
-        title: t('shuraDeclineTitle', { id: loan.id }),
+        title: t('shuraDeclineTitle', { id: appId }),
         description: t('shuraDeclineDesc', { name: loan.borrowerName }),
         details: [
           { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
@@ -662,7 +665,7 @@ export function ManagerDeskView({
           await onRefresh();
           toast.warning(
             t('shuraDeclinedToastTitle'),
-            t('shuraDeclinedToastDesc', { id: loan.id })
+            t('shuraDeclinedToastDesc', { id: appId })
           );
         },
       });
@@ -670,11 +673,12 @@ export function ManagerDeskView({
   }
 
   function confirmDisbursement(loan: LoanRequest) {
+    const appId = loan.applicationId || loan.id;
     const insufficient = loan.amount > availableLiquidity;
     setModal({
       mode: 'confirm',
       tone: insufficient ? 'amber' : 'emerald',
-      title: t('disburseTitle', { id: loan.id }),
+      title: t('disburseTitle', { id: appId }),
       description: insufficient
         ? t('disburseWarnDesc', {
             amount: formatMoney(loan.amount, ccy),
@@ -704,7 +708,7 @@ export function ManagerDeskView({
           t('loanDisbursedTitle'),
           t('loanDisbursedDesc', {
             amount: formatMoney(loan.amount, ccy),
-            id: loan.id,
+            id: appId,
             txPart: txNo ? ` (Tx #${txNo})` : '',
           })
         );
@@ -736,10 +740,11 @@ export function ManagerDeskView({
   }
 
   function confirmReactivateDeferred(loan: LoanRequest) {
+    const appId = loan.applicationId || loan.id;
     setModal({
       mode: 'confirm',
       tone: 'emerald',
-      title: t('reactivateDeferredTitle', { id: loan.id }),
+      title: t('reactivateDeferredTitle', { id: appId }),
       description: t('reactivateDeferredDesc', { name: loan.borrowerName }),
       confirmLabel: t('reactivateDeferredBtn'),
       run: async () => {
@@ -748,7 +753,7 @@ export function ManagerDeskView({
         await onRefresh();
         toast.success(
           t('loanReactivatedToastTitle'),
-          t('loanReactivatedToastDesc', { id: loan.id })
+          t('loanReactivatedToastDesc', { id: appId })
         );
       },
     });
@@ -759,13 +764,14 @@ export function ManagerDeskView({
     installmentNumber: number,
     decision: 'approve' | 'reject'
   ) {
+    const appId = loan.applicationId || loan.id;
     const inst = loan.installments.find((i) => i.installmentNumber === installmentNumber);
     const txNo = inst?.decryptedReceipt?.referenceId || inst?.maskedReference || '—';
     if (decision === 'approve') {
       setModal({
         mode: 'confirm',
         tone: 'emerald',
-        title: t('acceptInstTitle', { num: installmentNumber, id: loan.id }),
+        title: t('acceptInstTitle', { num: installmentNumber, id: appId }),
         description: t('acceptInstDesc'),
         details: [
           { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
@@ -780,7 +786,7 @@ export function ManagerDeskView({
           await onRefresh();
           toast.success(
             t('instAcceptedTitle'),
-            t('instAcceptedDesc', { num: installmentNumber, id: loan.id, txNo })
+            t('instAcceptedDesc', { num: installmentNumber, id: appId, txNo })
           );
         },
       });
@@ -788,7 +794,7 @@ export function ManagerDeskView({
       setModal({
         mode: 'confirm',
         tone: 'red',
-        title: t('denyInstTitle', { num: installmentNumber, id: loan.id }),
+        title: t('denyInstTitle', { num: installmentNumber, id: appId }),
         description: t('denyInstDesc'),
         details: [
           { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
@@ -814,7 +820,7 @@ export function ManagerDeskView({
 
   function buildLoanApprovalPost(loan: LoanRequest): { title: string; content: string } {
     const amount = formatMoney(loan.amount, ccy);
-    const title = t('loanPostTitle', { name: loan.borrowerName, id: loan.id });
+    const title = t('loanPostTitle', { name: loan.borrowerName, id: loan.applicationId || loan.id });
     const content = t('loanPostContent', {
       name: loan.borrowerName,
       code: loan.borrowerCode,
@@ -1613,7 +1619,7 @@ export function ManagerDeskView({
                     <div className="space-y-1 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                          {loan.id}
+                          {loan.applicationId || loan.id}
                         </span>
                         <StatusText status={loan.status} />
                       </div>
@@ -1691,7 +1697,7 @@ export function ManagerDeskView({
                     <div className="space-y-1 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                          {loan.id}
+                          {loan.applicationId || loan.id}
                         </span>
                         <StatusText status={loan.status} />
                       </div>
@@ -1758,7 +1764,7 @@ export function ManagerDeskView({
                   >
                     <div className="text-xs space-y-1">
                       <div className="font-semibold text-slate-900 dark:text-white">
-                        {loan.id} ·{' '}
+                        {loan.applicationId || loan.id} ·{' '}
                         {onViewMemberProfile ? (
                           <button
                             type="button"
@@ -1787,7 +1793,10 @@ export function ManagerDeskView({
                         confirmRevealBallot(
                           'loan',
                           loan.id,
-                          t('qardHasanBallotTitle', { id: loan.id, name: loan.borrowerName }),
+                          t('qardHasanBallotTitle', {
+                            id: loan.applicationId || loan.id,
+                            name: loan.borrowerName,
+                          }),
                           loan.totalVotesCast ?? loan.votes.length
                         )
                       }
@@ -1862,7 +1871,7 @@ export function ManagerDeskView({
                       <div className="space-y-1 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                            {loan.id}
+                            {loan.applicationId || loan.id}
                           </span>
                           <StatusText status={loan.status} />
                           {isDeferred && (
@@ -2414,7 +2423,11 @@ export function ManagerDeskView({
                           loan.borrowerName
                         )}{' '}
                         ({loan.borrowerCode}) ·{' '}
-                        {t('installmentRowLabel', { id: loan.id, num: inst.installmentNumber })} ·{' '}
+                        {t('installmentRowLabel', {
+                          id: loan.applicationId || loan.id,
+                          num: inst.installmentNumber,
+                        })}{' '}
+                        ·{' '}
                         <span className="font-mono text-emerald-700 dark:text-emerald-400">
                           {formatMoney(inst.amount, ccy)}
                         </span>
@@ -2627,7 +2640,11 @@ export function ManagerDeskView({
                   >
                     <div className="text-xs space-y-1">
                       <div className="font-semibold text-slate-900 dark:text-white">
-                        {t('qardHasanBallotPrefix', { name: loan.borrowerName, id: loan.id })} ·{' '}
+                        {t('qardHasanBallotPrefix', {
+                          name: loan.borrowerName,
+                          id: loan.applicationId || loan.id,
+                        })}{' '}
+                        ·{' '}
                         <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>
                       </div>
                       <div className="text-slate-500 dark:text-slate-400 font-mono">
@@ -2641,7 +2658,10 @@ export function ManagerDeskView({
                         confirmRevealBallot(
                           'loan',
                           loan.id,
-                          t('qardHasanBallotTitle', { id: loan.id, name: loan.borrowerName }),
+                          t('qardHasanBallotTitle', {
+                            id: loan.applicationId || loan.id,
+                            name: loan.borrowerName,
+                          }),
                           loan.totalVotesCast ?? loan.votes.length
                         )
                       }
@@ -3219,7 +3239,7 @@ function LoanApprovedPostModal({
               {t('shareLoanApprovalTitle')}
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              {t('shareLoanApprovalDesc', { id: loan.id })}
+              {t('shareLoanApprovalDesc', { id: loan.applicationId || loan.id })}
             </p>
           </div>
           <button

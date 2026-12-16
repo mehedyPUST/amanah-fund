@@ -589,7 +589,9 @@ export interface EligibilityCheck {
   noOverdueInstallments: boolean;
   overdueCount?: number;
   activeLoanId?: string;
+  activeApplicationId?: string;
   returnedLoanId?: string;
+  returnedApplicationId?: string;
   beforeMaturityDate: boolean;
   memberTotalSavings?: number;
   effectiveMaxLoanAmount?: number;
@@ -1266,6 +1268,7 @@ export interface DashboardOverview {
     totalRepaidPersonal: number;
     lastHasanInstallment: {
       loanId: string;
+      applicationId?: string;
       installmentNumber: number;
       amount: number;
       paidAt: string;
@@ -1654,6 +1657,7 @@ export interface MonthlySheetMemberRow {
   hasQardHasan: boolean;
   qardHasanAmount: number;
   activeLoanId?: string;
+  activeApplicationId?: string;
   dueHasanaAmount: number;
   installmentDueThisMonth: number;
   thisMonthInstallmentStatus?: 'paid' | 'due' | 'partial' | 'pending' | 'none';

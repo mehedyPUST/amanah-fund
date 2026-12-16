@@ -6318,8 +6318,8 @@ apiRouter.post('/loans/:id/guarantor-respond', requireAuth, async (req: Authenti
             recipientEmail: borrower.email,
             recipientName: borrower.name,
             recipientUserId: borrower.id,
-            subject: `Guarantor Declined Qard Hasan Co-Sign: ${loan.id}`,
-            body: `Assalamu Alaikum ${borrower.name}, ${viewer.name} (${viewer.memberCode}) declined the guarantor co-sign request for ${loan.id}.${note ? ` Note: ${note}` : ''}`,
+            subject: `Guarantor Declined Qard Hasan Co-Sign: ${loan.applicationId || loan.id}`,
+            body: `Assalamu Alaikum ${borrower.name}, ${viewer.name} (${viewer.memberCode}) declined the guarantor co-sign request for ${loan.applicationId || loan.id}.${note ? ` Note: ${note}` : ''}`,
             relatedId: loan.id,
           });
         }
@@ -6340,8 +6340,8 @@ apiRouter.post('/loans/:id/guarantor-respond', requireAuth, async (req: Authenti
             recipientEmail: mgr.email,
             recipientName: mgr.name,
             recipientUserId: mgr.id,
-            subject: `Guarantor Accepted — Ready to Initiate Vote: ${loan.borrowerName} (${loan.id})`,
-            body: `All guarantors co-signed ${loan.borrowerName}'s ${loan.amount} ${draft.fundConfig.currency} Qard Hasan request (${loan.id}). Open Accounts & Governance Desk to initiate member voting.`,
+            subject: `Guarantor Accepted — Ready to Initiate Vote: ${loan.borrowerName} (${loan.applicationId || loan.id})`,
+            body: `All guarantors co-signed ${loan.borrowerName}'s ${loan.amount} ${draft.fundConfig.currency} Qard Hasan request (${loan.applicationId || loan.id}). Open Accounts & Governance Desk to initiate member voting.`,
             relatedId: loan.id,
           });
         });
@@ -6354,7 +6354,7 @@ apiRouter.post('/loans/:id/guarantor-respond', requireAuth, async (req: Authenti
         action: decision === 'accept' ? 'LOAN_GUARANTOR_ACCEPTED' : 'LOAN_GUARANTOR_DECLINED',
         resourceType: 'loan',
         resourceId: loan.id,
-        summary: `${viewer.name} ${decision === 'accept' ? 'accepted' : 'declined'} guarantor co-sign for ${loan.borrowerName} (${loan.id})`,
+        summary: `${viewer.name} ${decision === 'accept' ? 'accepted' : 'declined'} guarantor co-sign for ${loan.borrowerName} (${loan.applicationId || loan.id})`,
         payload: {
           loanId: loan.id,
           decision,
@@ -6446,7 +6446,7 @@ apiRouter.post(
             recipientEmail: member.email,
             recipientName: member.name,
             recipientUserId: member.id,
-            subject: `Opinion Ballot Open — Qard Hasan Vote: ${loan.borrowerName} (${loan.id})`,
+            subject: `Opinion Ballot Open — Qard Hasan Vote: ${loan.borrowerName} (${loan.applicationId || loan.id})`,
             body: `${viewer.name} opened voting on ${loan.borrowerName}'s ${loan.amount} ${draft.fundConfig.currency} Qard Hasan application for "${loan.purpose}". Ballot closes at ${deadline}. Cast or change your secret vote in Opinion Ballot until the deadline (Treasury liquidity: ${overview.treasury.availableLiquidity} ${draft.fundConfig.currency}).`,
             relatedId: loan.id,
           });
@@ -6459,7 +6459,7 @@ apiRouter.post(
           action: 'LOAN_VOTE_INITIATED',
           resourceType: 'loan',
           resourceId: loan.id,
-          summary: `${viewer.name} initiated secret Opinion Ballot on ${loan.borrowerName}'s Qard Hasan request (${loan.id}) — ${durationHours}h window`,
+          summary: `${viewer.name} initiated secret Opinion Ballot on ${loan.borrowerName}'s Qard Hasan request (${loan.applicationId || loan.id}) — ${durationHours}h window`,
           payload: {
             loanId: loan.id,
             requiredApprovals,
@@ -6587,8 +6587,8 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
         resourceType: 'vote',
         resourceId: loan.id,
         summary: isChange
-          ? `An anonymized verified ballot was changed on Qard Hasan request ${loan.id} (${loan.votes.length} total ballots)`
-          : `An anonymized verified ballot was cast on Qard Hasan request ${loan.id} (${loan.votes.length} total ballots cast)`,
+          ? `An anonymized verified ballot was changed on Qard Hasan request ${loan.applicationId || loan.id} (${loan.votes.length} total ballots)`
+          : `An anonymized verified ballot was cast on Qard Hasan request ${loan.applicationId || loan.id} (${loan.votes.length} total ballots cast)`,
         payload: {
           loanId: loan.id,
           decision,
@@ -6674,7 +6674,7 @@ apiRouter.post(
           action: 'LOAN_VOTE_DEADLINE_EXTENDED',
           resourceType: 'loan',
           resourceId: loan.id,
-          summary: `${viewer.name} extended ballot deadline on ${loan.id} by ${additionalHours}h (new deadline ${nextDeadline})`,
+          summary: `${viewer.name} extended ballot deadline on ${loan.applicationId || loan.id} by ${additionalHours}h (new deadline ${nextDeadline})`,
           payload: {
             loanId: loan.id,
             additionalHours,
@@ -6751,11 +6751,11 @@ apiRouter.post(
             recipientName: borrower.name,
             recipientUserId: borrower.id,
             subject: passed
-              ? `Qard Hasan Vote Passed (${approveCount} Approve / ${rejectCount} Reject): ${loan.id}`
-              : `Qard Hasan Vote Closed — Not Approved: ${loan.id}`,
+              ? `Qard Hasan Vote Passed (${approveCount} Approve / ${rejectCount} Reject): ${loan.applicationId || loan.id}`
+              : `Qard Hasan Vote Closed — Not Approved: ${loan.applicationId || loan.id}`,
             body: passed
-              ? `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the Qard Hasan vote result for ${loan.id} (${approveCount} approve vs ${rejectCount} reject). Your request is approved and awaiting Accounts Committee disbursement confirmation (fund balance will deduct upon confirmation).`
-              : `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the vote result for ${loan.id} (${approveCount} approve vs ${rejectCount} reject; ${loan.requiredApprovals} required). The request was not approved.`,
+              ? `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the Qard Hasan vote result for ${loan.applicationId || loan.id} (${approveCount} approve vs ${rejectCount} reject). Your request is approved and awaiting Accounts Committee disbursement confirmation (fund balance will deduct upon confirmation).`
+              : `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the vote result for ${loan.applicationId || loan.id} (${approveCount} approve vs ${rejectCount} reject; ${loan.requiredApprovals} required). The request was not approved.`,
             relatedId: loan.id,
           });
         }
@@ -6767,7 +6767,7 @@ apiRouter.post(
           action: passed ? 'LOAN_VOTE_REVEALED_APPROVED' : 'LOAN_VOTE_REVEALED_REJECTED',
           resourceType: 'loan',
           resourceId: loan.id,
-          summary: `${viewer.name} stopped voting and revealed results for ${loan.id}: ${approveCount} approve, ${rejectCount} reject -> ${loan.status}`,
+          summary: `${viewer.name} stopped voting and revealed results for ${loan.applicationId || loan.id}: ${approveCount} approve, ${rejectCount} reject -> ${loan.status}`,
           payload: {
             loanId: loan.id,
             approveCount,
@@ -6911,12 +6911,12 @@ apiRouter.patch(
             recipientUserId: borrower.id,
             subject:
               decision === 'approve'
-                ? `Qard Hasan Approved by Administration: ${loan.id}`
-                : `Qard Hasan Request Declined: ${loan.id}`,
+                ? `Qard Hasan Approved by Administration: ${loan.applicationId || loan.id}`
+                : `Qard Hasan Request Declined: ${loan.applicationId || loan.id}`,
             body:
               decision === 'approve'
-                ? `Assalamu Alaikum ${borrower.name}, your Qard Hasan request (${loan.id}) for ${loan.amount} ${draft.fundConfig.currency} has been approved during administrative review by ${viewer.name} and queued for treasury disbursement.${reviewNote ? ` Note: ${reviewNote}` : ''}`
-                : `Assalamu Alaikum ${borrower.name}, your Qard Hasan request (${loan.id}) for ${loan.amount} ${draft.fundConfig.currency} was declined during administrative review by ${viewer.name}.${reviewNote ? ` Reason: ${reviewNote}` : ''}`,
+                ? `Assalamu Alaikum ${borrower.name}, your Qard Hasan request (${loan.applicationId || loan.id}) for ${loan.amount} ${draft.fundConfig.currency} has been approved during administrative review by ${viewer.name} and queued for treasury disbursement.${reviewNote ? ` Note: ${reviewNote}` : ''}`
+                : `Assalamu Alaikum ${borrower.name}, your Qard Hasan request (${loan.applicationId || loan.id}) for ${loan.amount} ${draft.fundConfig.currency} was declined during administrative review by ${viewer.name}.${reviewNote ? ` Reason: ${reviewNote}` : ''}`,
             relatedId: loan.id,
           });
         }
@@ -6926,7 +6926,7 @@ apiRouter.patch(
           action: decision === 'approve' ? 'LOAN_ADMIN_APPROVED' : 'LOAN_ADMIN_REJECTED',
           resourceType: 'loan',
           resourceId: loan.id,
-          summary: `${viewer.name} ${decision === 'approve' ? 'approved' : 'declined'} ${loan.borrowerName}'s Qard Hasan request (${loan.id}) in administrative review`,
+          summary: `${viewer.name} ${decision === 'approve' ? 'approved' : 'declined'} ${loan.borrowerName}'s Qard Hasan request (${loan.applicationId || loan.id}) in administrative review`,
           payload: {
             loanId: loan.id,
             decision,
@@ -6959,13 +6959,13 @@ apiRouter.patch(
                   ? 'Qard Hasan Approved by Administration'
                   : 'Qard Hasan Declined in Review',
               transactionType: 'Qard Hasan Review',
-              referenceId: finalLoan.id,
+              referenceId: finalLoan.applicationId || finalLoan.id,
               amount: finalLoan.amount,
               statusLabel: decision === 'approve' ? 'Approved Pending Disbursement' : 'Declined',
               summaryText:
                 decision === 'approve'
-                  ? `Your Qard Hasan application (${finalLoan.id}) was approved by ${viewer.name} and queued for disbursement.`
-                  : `Your Qard Hasan application (${finalLoan.id}) was declined by ${viewer.name}.${reviewNote ? ` Note: "${reviewNote}"` : ''}`,
+                  ? `Your Qard Hasan application (${finalLoan.applicationId || finalLoan.id}) was approved by ${viewer.name} and queued for disbursement.`
+                  : `Your Qard Hasan application (${finalLoan.applicationId || finalLoan.id}) was declined by ${viewer.name}.${reviewNote ? ` Note: "${reviewNote}"` : ''}`,
               details: [{ label: 'Reviewed By', value: viewer.name }],
               timestampIso: finalLoan.adminReviewedAt,
             },
@@ -7987,8 +7987,8 @@ apiRouter.post(
               recipientEmail: acct.email,
               recipientName: acct.name,
               recipientUserId: acct.id,
-              subject: `Central Account Kisti Verification: ${loan.id} Installment #${num}`,
-              body: `${viewer.name} submitted installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id} to Central Account via ${providerName} (${inst.maskedReference}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
+              subject: `Central Account Kisti Verification: ${loan.applicationId || loan.id} Installment #${num}`,
+              body: `${viewer.name} submitted installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} to Central Account via ${providerName} (${inst.maskedReference}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
               relatedId: `${loan.id}#${num}`,
             });
           });
@@ -8275,12 +8275,12 @@ apiRouter.post(
             recipientUserId: payerBorrower.id,
             subject:
               decision === 'acknowledge'
-                ? `P2P Installment #${num} Confirmed (${loan.id})`
-                : `P2P Installment #${num} Disputed (${loan.id})`,
+                ? `P2P Installment #${num} Confirmed (${loan.applicationId || loan.id})`
+                : `P2P Installment #${num} Disputed (${loan.applicationId || loan.id})`,
             body:
               decision === 'acknowledge'
-                ? `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} confirmed receipt of your P2P installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id}. Your remaining balance is now ${loan.remainingBalance} ${draft.fundConfig.currency}.`
-                : `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} disputed receipt of P2P installment #${num} for ${loan.id}. Reason: "${note}".`,
+                ? `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} confirmed receipt of your P2P installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id}. Your remaining balance is now ${loan.remainingBalance} ${draft.fundConfig.currency}.`
+                : `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} disputed receipt of P2P installment #${num} for ${loan.applicationId || loan.id}. Reason: "${note}".`,
             relatedId: `${loan.id}#${num}`,
           });
         }
@@ -8470,8 +8470,8 @@ apiRouter.patch(
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
-              subject: `Repayment Verified: ${loan.id} Installment #${num}`,
-              body: `Assalamu Alaikum ${borrower.name}, installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.id} has been verified by ${verifierRoleLabel} (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
+              subject: `Repayment Verified: ${loan.applicationId || loan.id} Installment #${num}`,
+              body: `Assalamu Alaikum ${borrower.name}, installment #${num} (${inst.amount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} has been verified by ${verifierRoleLabel} (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
               relatedId: `${loan.id}#${num}`,
             });
           } else {
@@ -8480,8 +8480,8 @@ apiRouter.patch(
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
-              subject: `Installment #${num} Repayment Denied — Action Needed (${loan.id})`,
-              body: `Assalamu Alaikum ${borrower.name}, your repayment submission for installment #${num} (${loan.id}) was denied by ${viewer.name}. Correction Note: "${reviewNote}". Please verify your TrxID/account and resubmit.`,
+              subject: `Installment #${num} Repayment Denied — Action Needed (${loan.applicationId || loan.id})`,
+              body: `Assalamu Alaikum ${borrower.name}, your repayment submission for installment #${num} (${loan.applicationId || loan.id}) was denied by ${viewer.name}. Correction Note: "${reviewNote}". Please verify your TrxID/account and resubmit.`,
               relatedId: `${loan.id}#${num}`,
             });
           }
@@ -8510,7 +8510,7 @@ apiRouter.patch(
             action: 'LOAN_REPAID_COMPLETED',
             resourceType: 'loan',
             resourceId: loan.id,
-            summary: `Qard Hasan loan ${loan.id} (${loan.borrowerName}) fully repaid and closed`,
+            summary: `Qard Hasan loan ${loan.applicationId || loan.id} (${loan.borrowerName}) fully repaid and closed`,
             payload: {
               loanId: loan.id,
               previousStatus: 'active',
@@ -8551,10 +8551,10 @@ apiRouter.patch(
                   : 'Verified & Credited'
                 : 'Rejected — Needs Correction',
               summaryText: approve
-                ? `Installment #${num} for loan ${finalLoan.id} was verified by ${viewer.name}. Remaining balance: ${finalLoan.remainingBalance} ${latestState.fundConfig.currency}.`
-                : `Installment #${num} for loan ${finalLoan.id} was declined by ${viewer.name}. Correction Note: "${reviewNote}".`,
+                ? `Installment #${num} for loan ${finalLoan.applicationId || finalLoan.id} was verified by ${viewer.name}. Remaining balance: ${finalLoan.remainingBalance} ${latestState.fundConfig.currency}.`
+                : `Installment #${num} for loan ${finalLoan.applicationId || finalLoan.id} was declined by ${viewer.name}. Correction Note: "${reviewNote}".`,
               details: [
-                { label: 'Loan ID', value: finalLoan.id },
+                { label: 'Loan ID', value: finalLoan.applicationId || finalLoan.id },
                 { label: 'Remaining Balance', value: `${finalLoan.remainingBalance} ${latestState.fundConfig.currency}` },
                 { label: 'Verified By', value: viewer.name },
               ],
@@ -8683,8 +8683,8 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
           recipientEmail: mgr.email,
           recipientName: mgr.name,
           recipientUserId: mgr.id,
-          subject: `Loan Reschedule Request: ${loan.id} (${viewer.name})`,
-          body: `${viewer.name} requested rescheduling remaining balance (${loan.remainingBalance} ${draft.fundConfig.currency}) of ${loan.id} across ${requestedMonths} remaining installments. Reason: "${reason}".`,
+          subject: `Loan Reschedule Request: ${loan.applicationId || loan.id} (${viewer.name})`,
+          body: `${viewer.name} requested rescheduling remaining balance (${loan.remainingBalance} ${draft.fundConfig.currency}) of ${loan.applicationId || loan.id} across ${requestedMonths} remaining installments. Reason: "${reason}".`,
           relatedId: loan.id,
         });
       });
@@ -8694,7 +8694,7 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
         action: 'LOAN_RESCHEDULE_REQUESTED',
         resourceType: 'loan',
         resourceId: loan.id,
-        summary: `${viewer.name} requested rescheduling ${loan.id} remaining balance over ${requestedMonths} installments`,
+        summary: `${viewer.name} requested rescheduling ${loan.applicationId || loan.id} remaining balance over ${requestedMonths} installments`,
         payload: { loanId: loan.id, requestedMonths, remainingBalance: loan.remainingBalance },
       });
       return draft;
@@ -8829,11 +8829,11 @@ apiRouter.patch(
             recipientEmail: borrower.email,
             recipientName: borrower.name,
             recipientUserId: borrower.id,
-            subject: `Loan Reschedule ${decision === 'approve' ? 'Approved' : 'Declined'}: ${loan.id}`,
+            subject: `Loan Reschedule ${decision === 'approve' ? 'Approved' : 'Declined'}: ${loan.applicationId || loan.id}`,
             body:
               decision === 'approve'
-                ? `Assalamu Alaikum ${borrower.name}, ${viewer.name} approved rescheduling ${loan.id} across ${loan.rescheduleRequest.requestedMonths} remaining monthly installments.`
-                : `Assalamu Alaikum ${borrower.name}, ${viewer.name} declined the reschedule request for ${loan.id}.${reviewNote ? ` Note: ${reviewNote}` : ''}`,
+                ? `Assalamu Alaikum ${borrower.name}, ${viewer.name} approved rescheduling ${loan.applicationId || loan.id} across ${loan.rescheduleRequest.requestedMonths} remaining monthly installments.`
+                : `Assalamu Alaikum ${borrower.name}, ${viewer.name} declined the reschedule request for ${loan.applicationId || loan.id}.${reviewNote ? ` Note: ${reviewNote}` : ''}`,
             relatedId: loan.id,
           });
         }
@@ -8843,7 +8843,7 @@ apiRouter.patch(
           action: decision === 'approve' ? 'LOAN_RESCHEDULE_APPROVED' : 'LOAN_RESCHEDULE_REJECTED',
           resourceType: 'loan',
           resourceId: loan.id,
-          summary: `${viewer.name} ${decision === 'approve' ? 'approved' : 'declined'} reschedule request for ${loan.id}`,
+          summary: `${viewer.name} ${decision === 'approve' ? 'approved' : 'declined'} reschedule request for ${loan.applicationId || loan.id}`,
           payload: {
             loanId: loan.id,
             decision,
@@ -12745,8 +12745,8 @@ apiRouter.post(
                 recipientEmail: borrower.email,
                 recipientName: borrower.name,
                 recipientUserId: borrower.id,
-                subject: `Upcoming Loan Repayment Reminder: ${loan.id} Installment #${nextScheduled.installmentNumber}`,
-                body: `Assalamu Alaikum ${borrower.name}, installment #${nextScheduled.installmentNumber} (${nextScheduled.amount} ${draft.fundConfig.currency}) for Qard Hasan loan ${loan.id} is scheduled for ${nextScheduled.dueDate}. Verified repayments restore the central fund balance.`,
+                subject: `Upcoming Loan Repayment Reminder: ${loan.applicationId || loan.id} Installment #${nextScheduled.installmentNumber}`,
+                body: `Assalamu Alaikum ${borrower.name}, installment #${nextScheduled.installmentNumber} (${nextScheduled.amount} ${draft.fundConfig.currency}) for Qard Hasan loan ${loan.applicationId || loan.id} is scheduled for ${nextScheduled.dueDate}. Verified repayments restore the central fund balance.`,
                 relatedId: `${loan.id}#${nextScheduled.installmentNumber}`,
               });
               createdCount += 1;

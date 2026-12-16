@@ -369,9 +369,9 @@ export function MyAmanahView({
                       <span>{formatMoney(myPendingLoan.amount, ccy)}</span>
                       <StatusText status={myPendingLoan.status} />
                     </>
-                  ) : hasActiveOrPending && eligibility.activeLoanId ? (
+                  ) : hasActiveOrPending && (eligibility.activeApplicationId || eligibility.activeLoanId) ? (
                     <>
-                      <span>{eligibility.activeLoanId}</span>
+                      <span>{eligibility.activeApplicationId || eligibility.activeLoanId}</span>
                       <StatusText status="pending_manager_review" />
                     </>
                   ) : (
@@ -381,16 +381,16 @@ export function MyAmanahView({
                 <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-snug">
                   {myActiveLoan
                     ? t('repaidPrefix', {
-                        id: myActiveLoan.id,
+                        id: myActiveLoan.applicationId || myActiveLoan.id,
                         amount: formatMoney(myActiveLoan.totalRepaid, ccy),
                       })
                     : myPendingLoan
                       ? t('monthsTerm', {
-                          id: myPendingLoan.id,
+                          id: myPendingLoan.applicationId || myPendingLoan.id,
                           months: myPendingLoan.installmentMonths,
                           purpose: myPendingLoan.purpose,
                         })
-                      : hasActiveOrPending && eligibility.activeLoanId
+                      : hasActiveOrPending && (eligibility.activeApplicationId || eligibility.activeLoanId)
                         ? t('activePendingOnAccount')
                         : t('lifetimeRepaid', {
                             amount: formatMoney(personal.totalRepaidPersonal, ccy),
@@ -409,7 +409,7 @@ export function MyAmanahView({
                 </div>
                 <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono leading-snug">
                   {personal.lastHasanInstallment
-                    ? `${personal.lastHasanInstallment.loanId} #${personal.lastHasanInstallment.installmentNumber} · ${formatDateTime(personal.lastHasanInstallment.paidAt)}`
+                    ? `${personal.lastHasanInstallment.applicationId || personal.lastHasanInstallment.loanId} #${personal.lastHasanInstallment.installmentNumber} · ${formatDateTime(personal.lastHasanInstallment.paidAt)}`
                     : t('noInstallmentRecorded')}
                 </div>
               </div>
@@ -504,7 +504,7 @@ export function MyAmanahView({
                   >
                     {eligibility.noActiveLoan
                       ? t('noneClear')
-                      : eligibility.activeLoanId || t('presentFallback')}
+                      : eligibility.activeApplicationId || eligibility.activeLoanId || t('presentFallback')}
                   </dd>
                 </div>
                 <div className="py-2.5 flex items-center justify-between gap-3">

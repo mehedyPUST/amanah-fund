@@ -31,6 +31,17 @@ import {
   isLoanOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
+import {
+  backfillLegacyLoanApplicationIds,
+  generateUniqueLoanApplicationId,
+  normalizeLoanApplicantCode,
+} from '../utils/loanApplicationId.ts';
+
+export {
+  backfillLegacyLoanApplicationIds,
+  generateUniqueLoanApplicationId,
+  normalizeLoanApplicantCode,
+};
 
 export type SecretAuthMethod = 'pin' | 'password' | 'auto';
 
@@ -162,75 +173,7 @@ export function verifyMemberSecretCredential(
   };
 }
 
-export function normalizeLoanApplicantCode(memberCode?: string): string {
-  const cleaned = String(memberCode || '')
-    .trim()
-    .replace(/^AMANAH[-_\s]*/i, '')
-    .replace(/[^A-Za-z0-9]/g, '')
-    .toUpperCase();
-  return cleaned || 'AC000';
-}
 
-export function generateUniqueLoanApplicationId(
-  loans: LoanRequest[],
-  now = new Date(),
-  options?: {
-    memberCode?: string;
-    projectStartDate?: string;
-  }
-): string {
-  const { year, month } = getDhakaCurrentYearMonth(now);
-  const yearStr = String(year);
-  const monthStr = String(month).padStart(2, '0');
-  const accountSegment = normalizeLoanApplicantCode(options?.memberCode);
-  const projectStart = options?.projectStartDate || '';
-
-  const existing = new Set<string>();
-  let projectLoansThroughYear = 0;
-  let maxSerial = 0;
-
-  for (const loan of loans) {
-    if (loan.applicationId) existing.add(loan.applicationId.toUpperCase());
-    if (loan.id) existing.add(loan.id.toUpperCase());
-
-    const isProjectLoan = projectStart
-      ? isLoanOnOrAfterProjectStart(loan, projectStart)
-      : true;
-    const reqMs = loan.requestedAt ? Date.parse(loan.requestedAt) : NaN;
-    const loanYear = Number.isFinite(reqMs)
-      ? getDhakaCurrentYearMonth(new Date(reqMs)).year
-      : year;
-    const withinYear = loanYear <= year;
-
-    if (isProjectLoan && withinYear) {
-      projectLoansThroughYear += 1;
-    }
-
-    const qhMatch = /^QH(\d+)Y(\d{4})M(\d{2})/i.exec(loan.applicationId || '');
-    if (qhMatch) {
-      const parsedSerial = Number(qhMatch[1]);
-      const parsedYear = Number(qhMatch[2]);
-      if (
-        Number.isFinite(parsedSerial) &&
-        (!Number.isFinite(parsedYear) || parsedYear <= year) &&
-        parsedSerial > maxSerial
-      ) {
-        maxSerial = parsedSerial;
-      }
-    }
-  }
-
-  let nextSerial = Math.max(projectLoansThroughYear, maxSerial) + 1;
-  while (nextSerial < 1000000) {
-    const serialStr = String(nextSerial).padStart(3, '0');
-    const candidate = `QH${serialStr}Y${yearStr}M${monthStr}${accountSegment}`;
-    if (!existing.has(candidate.toUpperCase())) {
-      return candidate;
-    }
-    nextSerial += 1;
-  }
-  return `QH${String(nextSerial).padStart(3, '0')}Y${yearStr}M${monthStr}${accountSegment}`;
-}
 
 export function getActiveCommitteeTerm(state: VaultState): CommitteeTerm | null {
   const terms = [...(state.committeeTerms || [])].sort(

@@ -977,7 +977,7 @@ export function MobileMfsHome({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-white">
                       <QardHasanIcon className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
-                      <span className="font-mono">{loanProgress.loan.id}</span>
+                      <span className="font-mono">{loanProgress.loan.applicationId || loanProgress.loan.id}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">
                         {formatMoney(loanProgress.loan.amount, ccy)}

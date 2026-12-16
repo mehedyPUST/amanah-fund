@@ -38,6 +38,7 @@ import { sortFaqItems } from '../utils/faqDefaults.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
 import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
 import { DEFAULT_PROJECT_START_DATE, isValidIsoDateYmd } from '../utils/projectDates.ts';
+import { backfillLegacyLoanApplicationIds } from '../utils/loanApplicationId.ts';
 import { normalizeUserRoles, resolveEffectiveSessionRole } from '../utils/roles.ts';
 
 export interface StoredRegisteredDevice {
@@ -606,6 +607,11 @@ export function normalizeVaultState(state: VaultState): VaultState {
       }
     }
   }
+  state.loans = backfillLegacyLoanApplicationIds(
+    Array.isArray(state.loans) ? state.loans : [],
+    state.users,
+    state.fundConfig?.projectStartDate
+  );
   const activeVoters = Math.max(1, state.users.filter((u) => u.status === 'active').length);
   const reqApprovals = Math.max(
     1,

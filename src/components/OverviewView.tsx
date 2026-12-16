@@ -265,7 +265,7 @@ export function OverviewView({
                   </span>
                   <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
                   <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                    {loan.id}
+                    {loan.applicationId || loan.id}
                   </span>
                   <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
                   <StatusText status={loan.status} />

@@ -168,8 +168,8 @@ export function applyOverdueChecksToState(
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
-              subject: `Overdue Installment Reminder: ${loan.id} Installment #${inst.installmentNumber}`,
-              body: `Assalamu Alaikum ${borrower.name}, installment #${inst.installmentNumber} (${inst.amount} ${state.fundConfig.currency}) for Qard Hasan loan ${loan.id} passed its due date (${inst.dueDate}). Please submit your Bank/MFS repayment reference in the Qard Hasan tab.`,
+              subject: `Overdue Installment Reminder: ${loan.applicationId || loan.id} Installment #${inst.installmentNumber}`,
+              body: `Assalamu Alaikum ${borrower.name}, installment #${inst.installmentNumber} (${inst.amount} ${state.fundConfig.currency}) for Qard Hasan loan ${loan.applicationId || loan.id} passed its due date (${inst.dueDate}). Please submit your Bank/MFS repayment reference in the Qard Hasan tab.`,
               relatedId: `${loan.id}#${inst.installmentNumber}`,
             });
           }
@@ -330,7 +330,9 @@ export function evaluateLoanEligibility(
     noOverdueInstallments,
     overdueCount,
     activeLoanId: activeOrPendingLoan?.id,
+    activeApplicationId: activeOrPendingLoan?.applicationId || activeOrPendingLoan?.id,
     returnedLoanId: returnedLoan?.id,
+    returnedApplicationId: returnedLoan?.applicationId || returnedLoan?.id,
     beforeMaturityDate,
     memberTotalSavings,
     effectiveMaxLoanAmount,
@@ -700,6 +702,7 @@ export function buildDashboardOverview(
         .filter((inst) => inst.status === 'paid' && inst.paidAt)
         .map((inst) => ({
           loanId: l.id,
+          applicationId: l.applicationId || l.id,
           installmentNumber: inst.installmentNumber,
           amount: inst.paidAmount,
           paidAt: inst.paidAt!,
@@ -2382,6 +2385,7 @@ export function buildMonthlySheetData(
       hasQardHasan,
       qardHasanAmount,
       activeLoanId: activeLoanForMonth?.id,
+      activeApplicationId: activeLoanForMonth?.applicationId || activeLoanForMonth?.id,
       dueHasanaAmount: closingDueRounded,
       installmentDueThisMonth: round2(installmentDueThisMonth),
       thisMonthInstallmentStatus,
