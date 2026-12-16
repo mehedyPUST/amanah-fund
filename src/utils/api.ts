@@ -1352,7 +1352,11 @@ export const api = {
     nid?: string;
     dateOfBirth?: string;
   }) =>
-    apiRequest<{ members: MemberSummary[] }>('/api/admin/members', {
+    apiRequest<{
+      members: MemberSummary[];
+      createdMemberCode?: string;
+      createdUser?: { id: string; memberCode: string };
+    }>('/api/admin/members', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

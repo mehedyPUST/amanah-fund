@@ -83,27 +83,56 @@ export function isValidSixDigitOtp(value: string): boolean {
   return /^\d{6}$/.test(value);
 }
 
-/**
- * Generates the next unique official Amanah Member ID in the format AC001, AC002, etc.,
- * scanning existing users (supporting AC001, legacy AC-001, and legacy AMANAH-AC-01 codes).
- */
-export function generateNextAmanahMemberId(
+export const SELF_REG_MEMBER_CODE_MIN = 1;
+export const SELF_REG_MEMBER_CODE_MAX = 25;
+export const ADMIN_CREATED_MEMBER_CODE_MIN = 50;
+export const ADMIN_CREATED_MEMBER_CODE_MAX = 100;
+
+function formatAcMemberCode(num: number): string {
+  return `AC${String(num).padStart(3, '0')}`;
+}
+
+function parseAcMemberCodeNumber(code: string): number | null {
+  const normalized = normalizeMemberIdInput(code);
+  const match = normalized.match(/^(?:AMANAH-)?AC-?(\d+)$/i);
+  if (!match) return null;
+  const parsed = Number(match[1]);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function generateRangeScopedAmanahMemberId(
   users: StoredUser[],
-  options?: { excludeUserId?: string; customCode?: string }
+  params: {
+    minNum: number;
+    maxNum: number;
+    exhaustedErrorCode: string;
+    excludeUserId?: string;
+    customCode?: string;
+  }
 ): string {
-  const excludeId = options?.excludeUserId;
+  const excludeId = params.excludeUserId;
   const takenCodes = new Set<string>();
+  const occupiedNumsInRange = new Set<number>();
+  let maxNumInRange = params.minNum - 1;
 
   for (const u of users) {
     if (excludeId && u.id === excludeId) continue;
-    if (u.memberCode) takenCodes.add(normalizeMemberIdInput(u.memberCode));
-    if (u.activationMeta?.memberCode) {
-      takenCodes.add(normalizeMemberIdInput(u.activationMeta.memberCode));
+    const candidates = [u.memberCode, u.activationMeta?.memberCode].filter(Boolean) as string[];
+    for (const rawCode of candidates) {
+      const normalized = normalizeMemberIdInput(rawCode);
+      takenCodes.add(normalized);
+      const parsed = parseAcMemberCodeNumber(normalized);
+      if (parsed !== null && parsed >= params.minNum && parsed <= params.maxNum) {
+        occupiedNumsInRange.add(parsed);
+        if (parsed > maxNumInRange) {
+          maxNumInRange = parsed;
+        }
+      }
     }
   }
 
-  if (options?.customCode && options.customCode.trim()) {
-    const normalized = normalizeMemberIdInput(options.customCode);
+  if (params.customCode && params.customCode.trim()) {
+    const normalized = normalizeMemberIdInput(params.customCode);
     if (!/^[A-Z0-9-]{3,32}$/.test(normalized)) {
       throw new Error('INVALID_MEMBER_CODE');
     }
@@ -113,28 +142,56 @@ export function generateNextAmanahMemberId(
     return normalized;
   }
 
-  let maxNum = 0;
-  for (const u of users) {
-    if (excludeId && u.id === excludeId && u.status === 'pending_approval') continue;
-    const candidates = [u.memberCode, u.activationMeta?.memberCode].filter(Boolean) as string[];
-    for (const code of candidates) {
-      const match = code.match(/(?:AMANAH-)?AC-?(\d+)$/i) || code.match(/(\d+)$/);
-      if (match) {
-        const parsed = Number(match[1]);
-        if (Number.isFinite(parsed) && parsed > maxNum) {
-          maxNum = parsed;
-        }
-      }
+  // First try strictly sequential numbers above the highest assigned ID in this pool.
+  for (let num = maxNumInRange + 1; num <= params.maxNum; num += 1) {
+    const candidate = formatAcMemberCode(num);
+    if (!occupiedNumsInRange.has(num) && !takenCodes.has(candidate)) {
+      return candidate;
     }
   }
 
-  let nextNum = Math.max(1, maxNum + 1);
-  let candidate = `AC${String(nextNum).padStart(3, '0')}`;
-  while (takenCodes.has(candidate)) {
-    nextNum += 1;
-    candidate = `AC${String(nextNum).padStart(3, '0')}`;
+  // If the ceiling of the range is reached, fill any unoccupied slot within the pool.
+  for (let num = params.minNum; num <= Math.min(maxNumInRange, params.maxNum); num += 1) {
+    const candidate = formatAcMemberCode(num);
+    if (!occupiedNumsInRange.has(num) && !takenCodes.has(candidate)) {
+      return candidate;
+    }
   }
-  return candidate;
+
+  throw new Error(params.exhaustedErrorCode);
+}
+
+/**
+ * Generates the next unique official Amanah Member ID reserved for self-registration
+ * and applicant approval/activation strictly within AC001–AC025.
+ */
+export function generateNextAmanahMemberId(
+  users: StoredUser[],
+  options?: { excludeUserId?: string; customCode?: string }
+): string {
+  return generateRangeScopedAmanahMemberId(users, {
+    minNum: SELF_REG_MEMBER_CODE_MIN,
+    maxNum: SELF_REG_MEMBER_CODE_MAX,
+    exhaustedErrorCode: 'SELF_REG_MEMBER_CODE_EXHAUSTED',
+    excludeUserId: options?.excludeUserId,
+    customCode: options?.customCode,
+  });
+}
+
+/**
+ * Generates the next unique Amanah Member ID reserved for accounts created directly
+ * by an administrator in the Admin Panel, sequentially within AC050–AC100.
+ */
+export function generateNextAdminCreatedMemberId(
+  users: StoredUser[],
+  options?: { excludeUserId?: string }
+): string {
+  return generateRangeScopedAmanahMemberId(users, {
+    minNum: ADMIN_CREATED_MEMBER_CODE_MIN,
+    maxNum: ADMIN_CREATED_MEMBER_CODE_MAX,
+    exhaustedErrorCode: 'ADMIN_MEMBER_CODE_EXHAUSTED',
+    excludeUserId: options?.excludeUserId,
+  });
 }
 
 /**

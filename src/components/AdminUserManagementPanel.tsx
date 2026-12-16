@@ -678,6 +678,9 @@ export function AdminUserManagementPanel({
               role: rolesLabel(createdRoles),
             }),
             details: [
+              ...(res.createdMemberCode
+                ? [{ label: t('memberCodeLabel'), value: res.createdMemberCode }]
+                : []),
               { label: t('name'), value: createdName },
               { label: t('email'), value: createdEmail },
               { label: t('assignedRoles'), value: rolesLabel(createdRoles) },
@@ -1407,6 +1410,9 @@ export function AdminUserManagementPanel({
             </div>
 
             <form onSubmit={handleCreateUserSubmit} className="p-4 sm:p-6 space-y-4 text-xs sm:text-[13px]">
+              <p className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200">
+                {t('memberIdAutoRangeNote')}
+              </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">

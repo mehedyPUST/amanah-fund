@@ -5,18 +5,35 @@ import { HomeHighlights } from '../../components/HomeHighlights.tsx';
 import { HomeNoticeBoardSection } from '../../components/HomeNoticeBoardSection.tsx';
 import { HowItWorks } from '../../components/HowItWorks.tsx';
 import { MembershipChecklistSection } from '../../components/MembershipChecklistSection.tsx';
+import { loadFundConfigOnly } from '../../server/db.ts';
 import { prefetchHomePageState } from '../../server/ssrData.ts';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const dehydratedState = await prefetchHomePageState();
+  const [dehydratedState, fundConfig] = await Promise.all([
+    prefetchHomePageState(),
+    loadFundConfigOnly().catch(() => null),
+  ]);
 
   return (
     <HydrationBoundary state={dehydratedState}>
       <div className="space-y-8 sm:space-y-12">
         <section id="overview" className="scroll-mt-2">
-          <Hero includeLifecycle={false} embedded />
+          <Hero
+            includeLifecycle={false}
+            embedded
+            publicTerms={
+              fundConfig
+                ? {
+                    monthlyContributionAmount: fundConfig.monthlyContributionAmount,
+                    maxLoanAmount: fundConfig.maxLoanAmount,
+                    maxInstallmentMonths: fundConfig.maxInstallmentMonths,
+                    currency: fundConfig.currency,
+                  }
+                : undefined
+            }
+          />
         </section>
 
         <HomeNoticeBoardSection embedded />

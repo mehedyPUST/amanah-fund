@@ -127,6 +127,7 @@ import {
   buildDigitalAgreementRecord,
   decryptActivationOtpForEmailDelivery,
   decryptAdminActivationView,
+  generateNextAdminCreatedMemberId,
   generateNextAmanahMemberId,
   issueMemberActivationInState,
   verifyMemberActivationInState,
@@ -323,29 +324,6 @@ function encodeBase64Url(input: string): string {
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
-}
-
-function nextMemberCode(users: StoredUser[]): string {
-  const taken = new Set<string>();
-  let maxNum = 0;
-  for (const u of users) {
-    const candidates = [u.memberCode, u.activationMeta?.memberCode].filter(Boolean) as string[];
-    for (const code of candidates) {
-      taken.add(code.trim().toUpperCase());
-      const match = code.match(/(?:AMANAH-)?AC-?(\d+)$/i) || code.match(/(\d+)$/);
-      if (match) {
-        const num = Number(match[1]);
-        if (Number.isFinite(num) && num > maxNum) maxNum = num;
-      }
-    }
-  }
-  let nextNum = Math.max(1, maxNum + 1);
-  let candidate = `AC${String(nextNum).padStart(3, '0')}`;
-  while (taken.has(candidate)) {
-    nextNum += 1;
-    candidate = `AC${String(nextNum).padStart(3, '0')}`;
-  }
-  return candidate;
 }
 
 function nextLoanId(loans: LoanRequest[], year = getDhakaCurrentYearMonth().year): string {
@@ -1971,7 +1949,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
         authProvider,
         role: isBootstrapAdmin ? 'admin' : 'member',
         roles: [isBootstrapAdmin ? 'admin' : 'member'],
-        memberCode: nextMemberCode(draft.users),
+        memberCode: generateNextAmanahMemberId(draft.users),
         status: isBootstrapAdmin ? 'active' : 'pending_approval',
         joinedAt: joinedAtIso,
         phoneMasked: maskReference(canonicalMobile),
@@ -2182,6 +2160,13 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     }
     if (err instanceof Error && err.message === 'REFERENCE_REQUIRED') {
       res.status(400).json({ error: 'A reference cooperative member name is required.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'SELF_REG_MEMBER_CODE_EXHAUSTED') {
+      res.status(409).json({
+        error:
+          'All self-registration Member IDs (AC001–AC025) are currently allocated. Contact a cooperative administrator.',
+      });
       return;
     }
     console.error('Register error:', err);
@@ -11334,7 +11319,12 @@ apiRouter.get(
           }
           return new Date(b.joinedAt).getTime() - new Date(a.joinedAt).getTime();
         });
-      const suggestedNextMemberCode = generateNextAmanahMemberId(state.users);
+      let suggestedNextMemberCode: string | undefined;
+      try {
+        suggestedNextMemberCode = generateNextAmanahMemberId(state.users);
+      } catch {
+        suggestedNextMemberCode = undefined;
+      }
       res.json({ registrations, suggestedNextMemberCode });
     } catch (err) {
       console.error('Pending registrations load error:', err);
@@ -11447,10 +11437,17 @@ apiRouter.post(
         resourceId: id,
       });
 
+      let suggestedNextMemberCode: string | undefined;
+      try {
+        suggestedNextMemberCode = generateNextAmanahMemberId(nextState.users);
+      } catch {
+        suggestedNextMemberCode = undefined;
+      }
+
       res.json({
         members: allMembers,
         registrations,
-        suggestedNextMemberCode: generateNextAmanahMemberId(nextState.users),
+        suggestedNextMemberCode,
         memberCode: info.memberCode,
         issuedAt: info.issuedAt,
         emailSent,
@@ -11479,6 +11476,13 @@ apiRouter.post(
         if (err.message === 'MEMBER_CODE_IN_USE') {
           res.status(409).json({
             error: 'That Member ID is already assigned to another member. Choose a unique Member ID.',
+          });
+          return;
+        }
+        if (err.message === 'SELF_REG_MEMBER_CODE_EXHAUSTED') {
+          res.status(409).json({
+            error:
+              'All self-registration Member IDs (AC001–AC025) are already allocated. Specify a custom Member ID to issue activation.',
           });
           return;
         }
@@ -11886,7 +11890,7 @@ apiRouter.post(
           passwordHash,
           role,
           roles: assignedRoles,
-          memberCode: nextMemberCode(draft.users),
+          memberCode: generateNextAdminCreatedMemberId(draft.users),
           status,
           joinedAt: new Date().toISOString(),
           phoneMasked: mobile ? maskReference(mobile) : undefined,
@@ -11911,7 +11915,14 @@ apiRouter.post(
           resourceType: 'auth',
           resourceId: newUser.id,
           summary: `${viewer.name} created user ${newUser.name} (${newUser.memberCode}, roles: ${assignedRoles.join(', ')}, status: ${status})`,
-          payload: { targetUserId: newUser.id, email: newUser.email, role, roles: assignedRoles, status },
+          payload: {
+            targetUserId: newUser.id,
+            memberCode: newUser.memberCode,
+            email: newUser.email,
+            role,
+            roles: assignedRoles,
+            status,
+          },
         });
         return draft;
       });
@@ -11922,10 +11933,23 @@ apiRouter.post(
         resourceType: 'auth',
         resourceId: newUser.id,
       });
-      res.status(201).json({ members: buildMemberSummaries(nextState, true) });
+      res.status(201).json({
+        members: buildMemberSummaries(nextState, true),
+        createdMemberCode: newUser.memberCode,
+        createdUser: {
+          id: newUser.id,
+          memberCode: newUser.memberCode,
+        },
+      });
     } catch (err) {
       if (err instanceof Error && err.message === 'EMAIL_IN_USE') {
         res.status(409).json({ error: 'A user with this email already exists.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'ADMIN_MEMBER_CODE_EXHAUSTED') {
+        res.status(409).json({
+          error: 'All admin-created Member IDs (AC050–AC100) are already allocated.',
+        });
         return;
       }
       console.error('Admin create member error:', err);
