@@ -1082,6 +1082,16 @@ export interface CoopMeeting {
   /** When audience is selected_members (or mixed targeting), only these members receive the notice */
   audienceMemberIds?: string[];
   status: 'scheduled' | 'completed' | 'cancelled';
+  completedAt?: string;
+  minutes?: string;
+  keyDecisions?: string;
+  actionItems?: string;
+  attendeesCount?: number;
+  minutesRecordedById?: string;
+  minutesRecordedByName?: string;
+  minutesRecordedAt?: string;
+  minutesAssigneeId?: string;
+  minutesAssigneeName?: string;
   createdById: string;
   createdByName: string;
   createdAt: string;

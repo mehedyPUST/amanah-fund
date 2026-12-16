@@ -1819,6 +1819,7 @@ export const api = {
     platformLink?: string;
     audience?: CoopMeeting['audience'];
     audienceMemberIds?: string[];
+    minutesAssigneeId?: string;
   }) =>
     apiRequest<{ meeting: CoopMeeting }>('/api/meetings', {
       method: 'POST',
@@ -1836,6 +1837,25 @@ export const api = {
     apiRequest<{ meeting: CoopMeeting }>(`/api/meetings/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
+    }),
+  saveMeetingMinutes: (
+    id: string,
+    payload: {
+      minutes: string;
+      keyDecisions?: string;
+      actionItems?: string;
+      attendeesCount?: number;
+      markCompleted?: boolean;
+    }
+  ) =>
+    apiRequest<{ meeting: CoopMeeting }>(`/api/meetings/${id}/minutes`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  assignMeetingMinutesTaker: (id: string, minutesAssigneeId: string | null) =>
+    apiRequest<{ meeting: CoopMeeting }>(`/api/meetings/${id}/minutes-assignee`, {
+      method: 'PATCH',
+      body: JSON.stringify({ minutesAssigneeId }),
     }),
 
   // Cooperative Notice Board (Authenticated members view; Admin/Manager manage)

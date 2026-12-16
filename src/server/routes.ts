@@ -17212,6 +17212,11 @@ apiRouter.post(
         return;
       }
 
+      const rawMinutesAssigneeId =
+        typeof req.body?.minutesAssigneeId === 'string'
+          ? req.body.minutesAssigneeId.trim()
+          : '';
+
       const meeting: CoopMeeting = {
         id: `mtg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title,
@@ -17230,6 +17235,15 @@ apiRouter.post(
       };
 
       await updateVaultState((draft) => {
+        if (rawMinutesAssigneeId) {
+          const assignee = (draft.users || []).find(
+            (u) => u.id === rawMinutesAssigneeId && u.status === 'active'
+          );
+          if (assignee) {
+            meeting.minutesAssigneeId = assignee.id;
+            meeting.minutesAssigneeName = assignee.name;
+          }
+        }
         draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
         draft.meetings.unshift(meeting);
 
@@ -17441,6 +17455,9 @@ apiRouter.patch(
         const target = draft.meetings.find((m) => m.id === id);
         if (!target) return draft;
         target.status = status;
+        if (status === 'completed' && !target.completedAt) {
+          target.completedAt = new Date().toISOString();
+        }
         updated = target;
         return draft;
       });
@@ -17455,6 +17472,198 @@ apiRouter.patch(
     } catch (err) {
       console.error('Update meeting status error:', err);
       res.status(500).json({ error: 'Failed to update meeting status.' });
+    }
+  }
+);
+
+apiRouter.patch(
+  '/meetings/:id/minutes',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const actor = req.authUser;
+      if (!actor) {
+        res.status(401).json({ error: 'Authentication required.' });
+        return;
+      }
+
+      const minutes = typeof req.body?.minutes === 'string' ? req.body.minutes.trim() : '';
+      const keyDecisions =
+        typeof req.body?.keyDecisions === 'string' ? req.body.keyDecisions.trim() : '';
+      const actionItems =
+        typeof req.body?.actionItems === 'string' ? req.body.actionItems.trim() : '';
+      const markCompleted = Boolean(req.body?.markCompleted);
+      const rawAttendees = req.body?.attendeesCount;
+      let attendeesCount: number | undefined;
+
+      if (rawAttendees !== undefined && rawAttendees !== null && rawAttendees !== '') {
+        const parsed = Number(rawAttendees);
+        if (!Number.isInteger(parsed) || parsed < 0 || parsed > 10000) {
+          res.status(400).json({ error: 'Attendance count must be a valid non-negative integer.' });
+          return;
+        }
+        attendeesCount = parsed;
+      }
+
+      if (!minutes) {
+        res.status(400).json({ error: 'Meeting minutes are required.' });
+        return;
+      }
+      if (minutes.length > 10000) {
+        res.status(400).json({ error: 'Meeting minutes must be 10,000 characters or fewer.' });
+        return;
+      }
+      if (keyDecisions.length > 4000) {
+        res.status(400).json({ error: 'Key decisions must be 4,000 characters or fewer.' });
+        return;
+      }
+      if (actionItems.length > 4000) {
+        res.status(400).json({ error: 'Action items must be 4,000 characters or fewer.' });
+        return;
+      }
+
+      let found = false;
+      let forbidden = false;
+      let updated: CoopMeeting | null = null;
+
+      await updateVaultState((draft) => {
+        draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
+        const target = draft.meetings.find((m) => m.id === id);
+        if (!target) return draft;
+        found = true;
+
+        const isScheduler = target.createdById === actor.id;
+        const isAdminActor = actor.role === 'admin';
+        const isMinutesAssignee = Boolean(
+          target.minutesAssigneeId && target.minutesAssigneeId === actor.id
+        );
+        if (!isScheduler && !isAdminActor && !isMinutesAssignee) {
+          forbidden = true;
+          return draft;
+        }
+
+        const nowIso = new Date().toISOString();
+        target.minutes = minutes;
+        target.keyDecisions = keyDecisions || undefined;
+        target.actionItems = actionItems || undefined;
+        target.attendeesCount = attendeesCount;
+        target.minutesRecordedById = actor.id;
+        target.minutesRecordedByName = actor.name;
+        target.minutesRecordedAt = nowIso;
+
+        if (markCompleted) {
+          target.status = 'completed';
+          target.completedAt = target.completedAt || nowIso;
+        }
+
+        updated = target;
+        return draft;
+      });
+
+      if (!found) {
+        res.status(404).json({ error: 'Meeting not found.' });
+        return;
+      }
+      if (forbidden) {
+        res.status(403).json({
+          error:
+            'Only the meeting scheduler, the assigned minutes taker, or an admin can record meeting minutes.',
+        });
+        return;
+      }
+
+      broadcastRealtimeEvent('meeting:updated', {
+        meetingId: id,
+        status: (updated as CoopMeeting | null)?.status,
+      });
+      res.json({ meeting: updated });
+    } catch (err) {
+      console.error('Save meeting minutes error:', err);
+      res.status(500).json({ error: 'Failed to save meeting minutes.' });
+    }
+  }
+);
+
+apiRouter.patch(
+  '/meetings/:id/minutes-assignee',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const actor = req.authUser;
+      if (!actor) {
+        res.status(401).json({ error: 'Authentication required.' });
+        return;
+      }
+
+      const rawAssigneeId =
+        typeof req.body?.minutesAssigneeId === 'string'
+          ? req.body.minutesAssigneeId.trim()
+          : '';
+
+      let found = false;
+      let forbidden = false;
+      let invalidAssignee = false;
+      let updated: CoopMeeting | null = null;
+
+      await updateVaultState((draft) => {
+        draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
+        const target = draft.meetings.find((m) => m.id === id);
+        if (!target) return draft;
+        found = true;
+
+        const isScheduler = target.createdById === actor.id;
+        const isAdminActor = actor.role === 'admin';
+        if (!isScheduler && !isAdminActor) {
+          forbidden = true;
+          return draft;
+        }
+
+        if (!rawAssigneeId) {
+          delete target.minutesAssigneeId;
+          delete target.minutesAssigneeName;
+          updated = target;
+          return draft;
+        }
+
+        const member = (draft.users || []).find(
+          (u) => u.id === rawAssigneeId && u.status === 'active'
+        );
+        if (!member) {
+          invalidAssignee = true;
+          return draft;
+        }
+
+        target.minutesAssigneeId = member.id;
+        target.minutesAssigneeName = member.name;
+        updated = target;
+        return draft;
+      });
+
+      if (!found) {
+        res.status(404).json({ error: 'Meeting not found.' });
+        return;
+      }
+      if (forbidden) {
+        res.status(403).json({
+          error: 'Only the meeting scheduler or an admin can assign a minutes taker.',
+        });
+        return;
+      }
+      if (invalidAssignee) {
+        res.status(400).json({ error: 'Selected member is not active or does not exist.' });
+        return;
+      }
+
+      broadcastRealtimeEvent('meeting:updated', {
+        meetingId: id,
+        status: (updated as CoopMeeting | null)?.status,
+      });
+      res.json({ meeting: updated });
+    } catch (err) {
+      console.error('Assign meeting minutes taker error:', err);
+      res.status(500).json({ error: 'Failed to assign minutes taker.' });
     }
   }
 );
