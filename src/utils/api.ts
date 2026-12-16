@@ -395,16 +395,22 @@ export const api = {
     return res;
   },
   getProfile: () => apiRequest<{ user: PublicUser }>('/api/profile'),
-  updateProfile: (payload: ProfileChangePayload) =>
-    apiRequest<{
+  updateProfile: async (payload: ProfileChangePayload) => {
+    const res = await apiRequest<{
       pendingApproval?: boolean;
       user: PublicUser;
+      sessionToken?: string;
       request?: ProfileChangeRequest;
       message?: string;
     }>('/api/profile', {
       method: 'PATCH',
       body: JSON.stringify(payload),
-    }),
+    });
+    if (res.sessionToken) {
+      setClientSessionToken(res.sessionToken);
+    }
+    return res;
+  },
   changePassword: async (currentPassword: string, newPassword: string) => {
     const res = await apiRequest<{ ok: boolean; user: PublicUser; sessionToken?: string }>(
       '/api/profile/password',

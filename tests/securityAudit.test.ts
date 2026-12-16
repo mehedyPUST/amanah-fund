@@ -782,4 +782,476 @@ describe('Security Hardening Regression Suite', () => {
     });
     expect(adminViewingPendingRes.status).toBe(200);
   });
+
+  it('rejects ?sessionToken= query parameter auth on non-GET requests and non-download routes', async () => {
+    const admin = mockState.users[0];
+    const adminToken = signAuthToken(admin, 'admin');
+
+    const postWithQueryTokenRes = await fetch(
+      `${baseUrl}/api/events?sessionToken=${encodeURIComponent(adminToken)}`,
+      { method: 'POST' }
+    );
+    expect(postWithQueryTokenRes.status).toBe(404);
+
+    const postReportQueryTokenRes = await fetch(
+      `${baseUrl}/api/reports/monthly-pdf/download?sessionToken=${encodeURIComponent(adminToken)}`,
+      { method: 'POST' }
+    );
+    expect([401, 404]).toContain(postReportQueryTokenRes.status);
+
+    const getNotificationsWithQueryTokenRes = await fetch(
+      `${baseUrl}/api/notifications?sessionToken=${encodeURIComponent(adminToken)}`
+    );
+    expect(getNotificationsWithQueryTokenRes.status).toBe(401);
+  });
+
+  it('isolates private member notifications from committee staff and prevents cross-user mark-read or Gmail dispatch', async () => {
+    const admin = mockState.users[0];
+    const member = mockState.users[1];
+    const shuraUser = {
+      ...member,
+      id: 'shura-1',
+      name: 'Shura Reviewer',
+      email: 'shura@amanah.test',
+      role: 'member' as const,
+      roles: ['member' as const],
+      memberCode: 'AC-003',
+    };
+    mockState.users.push(shuraUser);
+    mockState.committeeTerms = [
+      {
+        id: 'term-sec-1',
+        termNumber: 1,
+        title: 'Security Audit Term',
+        startDate: '2026-01-01',
+        endDate: '2027-12-31',
+        status: 'active',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        createdBy: 'Treasury Admin',
+        shuraMembers: [
+          {
+            memberId: shuraUser.id,
+            memberName: shuraUser.name,
+            memberCode: shuraUser.memberCode,
+            role: 'member',
+            assignedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+        accountsMembers: [],
+        bankHolderMembers: [],
+      },
+    ];
+
+    mockState.emailNotifications.push(
+      {
+        id: 'notif-private-member',
+        type: 'signup_activation_issued',
+        recipientUserId: member.id,
+        recipientEmail: member.email,
+        recipientName: member.name,
+        subject: 'Your Activation Code',
+        body: 'OTP: 998877',
+        createdAt: '2026-06-01T00:00:00.000Z',
+        deliveryChannel: 'in_app_outbox',
+        deliveryStatus: 'queued',
+      },
+      {
+        id: 'notif-broadcast-meeting',
+        type: 'meeting_scheduled',
+        recipientUserId: member.id,
+        recipientEmail: member.email,
+        recipientName: member.name,
+        subject: 'Monthly Shura & General Meeting',
+        body: 'Meeting scheduled on Saturday.',
+        createdAt: '2026-06-01T01:00:00.000Z',
+        deliveryChannel: 'in_app_outbox',
+        deliveryStatus: 'queued',
+      }
+    );
+
+    const shuraToken = signAuthToken(shuraUser, 'member');
+    const adminToken = signAuthToken(admin, 'admin');
+    const memberToken = signAuthToken(member, 'member');
+
+    const shuraListRes = await fetch(`${baseUrl}/api/notifications`, {
+      headers: { 'x-amanah-session': shuraToken },
+    });
+    expect(shuraListRes.status).toBe(200);
+    const shuraListBody = (await shuraListRes.json()) as {
+      notifications: Array<{ id: string }>;
+    };
+    expect(shuraListBody.notifications.some((n) => n.id === 'notif-private-member')).toBe(false);
+    expect(shuraListBody.notifications.some((n) => n.id === 'notif-broadcast-meeting')).toBe(false);
+
+    const adminListRes = await fetch(`${baseUrl}/api/notifications`, {
+      headers: { 'x-amanah-session': adminToken },
+    });
+    expect(adminListRes.status).toBe(200);
+    const adminListBody = (await adminListRes.json()) as {
+      notifications: Array<{ id: string }>;
+    };
+    expect(adminListBody.notifications.some((n) => n.id === 'notif-private-member')).toBe(false);
+    expect(adminListBody.notifications.some((n) => n.id === 'notif-broadcast-meeting')).toBe(true);
+
+    const crossReadRes = await fetch(
+      `${baseUrl}/api/notifications/notif-private-member/read`,
+      {
+        method: 'PATCH',
+        headers: { 'x-amanah-session': shuraToken },
+      }
+    );
+    expect(crossReadRes.status).toBe(403);
+
+    const ownReadRes = await fetch(
+      `${baseUrl}/api/notifications/notif-private-member/read`,
+      {
+        method: 'PATCH',
+        headers: { 'x-amanah-session': memberToken },
+      }
+    );
+    expect(ownReadRes.status).toBe(200);
+
+    const shuraGmailRes = await fetch(`${baseUrl}/api/workspace/gmail/send`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-amanah-session': shuraToken,
+        Authorization: 'Bearer fake-google-token',
+      },
+      body: JSON.stringify({ notificationIds: ['notif-private-member'] }),
+    });
+    expect(shuraGmailRes.status).toBe(200);
+    const shuraGmailBody = (await shuraGmailRes.json()) as { sentCount: number };
+    expect(shuraGmailBody.sentCount).toBe(0);
+  });
+
+  it('prevents dual-role admins from self-reviewing contributions or self-approving/disbursing their own loans', async () => {
+    const admin = mockState.users[0];
+    const adminToken = signAuthToken(admin, 'admin');
+
+    mockState.contributions.push({
+      id: 'contrib-admin-self',
+      userId: admin.id,
+      memberName: admin.name,
+      memberCode: admin.memberCode,
+      billingMonth: '2026-06',
+      amount: 2000,
+      submittedAt: '2026-06-05T00:00:00.000Z',
+      channel: 'bank',
+      providerName: 'Islami Bank',
+      maskedReference: '••••LF-1',
+      encryptedDetails: encryptSensitiveObject({
+        senderAccount: '2050123456',
+        referenceId: 'TRX-SELF-1',
+      }),
+      status: 'pending',
+      entryHash: 'hash-contrib-self',
+    });
+
+    mockState.loans.push({
+      id: 'loan-admin-self',
+      borrowerId: admin.id,
+      borrowerName: admin.name,
+      borrowerCode: admin.memberCode,
+      amount: 10000,
+      purpose: 'Personal medical need',
+      installmentMonths: 5,
+      monthlyInstallment: 2000,
+      encryptedSensitiveNotes: encryptSensitiveObject({
+        channel: 'bank',
+        provider: 'Islami Bank',
+        disbursementAccount: '2050123456',
+      }),
+      eligibilitySnapshot: {
+        noActiveLoan: true,
+        noOverdueInstallments: true,
+        overdueCount: 0,
+        beforeMaturityDate: true,
+        eligible: true,
+        reasons: [],
+      },
+      status: 'pending_manager_review',
+      requestedAt: '2026-06-05T00:00:00.000Z',
+      votes: [],
+      requiredApprovals: 1,
+      totalEligibleVoters: 2,
+      installments: [],
+      totalRepaid: 0,
+      remainingBalance: 10000,
+      entryHash: 'hash-loan-self',
+    });
+
+    const contribReviewRes = await fetch(
+      `${baseUrl}/api/contributions/contrib-admin-self/review`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-amanah-session': adminToken,
+        },
+        body: JSON.stringify({ decision: 'approved' }),
+      }
+    );
+    expect(contribReviewRes.status).toBe(403);
+
+    const priorityRes = await fetch(`${baseUrl}/api/loans/loan-admin-self/priority`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-amanah-session': adminToken,
+      },
+      body: JSON.stringify({ urgencyLevel: 'emergency' }),
+    });
+    expect(priorityRes.status).toBe(403);
+
+    const initiateVoteRes = await fetch(
+      `${baseUrl}/api/loans/loan-admin-self/initiate-vote`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-amanah-session': adminToken,
+        },
+        body: JSON.stringify({ durationHours: 48 }),
+      }
+    );
+    expect(initiateVoteRes.status).toBe(403);
+
+    const adminReviewRes = await fetch(
+      `${baseUrl}/api/loans/loan-admin-self/admin-review`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-amanah-session': adminToken,
+        },
+        body: JSON.stringify({ decision: 'approve' }),
+      }
+    );
+    expect(adminReviewRes.status).toBe(403);
+
+    const accountsDecisionRes = await fetch(
+      `${baseUrl}/api/loans/loan-admin-self/accounts-decision`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-amanah-session': adminToken,
+        },
+        body: JSON.stringify({ action: 'approve_allocate' }),
+      }
+    );
+    expect(accountsDecisionRes.status).toBe(403);
+
+    const disburseRes = await fetch(`${baseUrl}/api/loans/loan-admin-self/disburse`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-amanah-session': adminToken,
+      },
+      body: JSON.stringify({ transactionNumber: 'DISB-SELF-1' }),
+    });
+    expect(disburseRes.status).toBe(403);
+  });
+
+  it('keeps other members community drafts private from admins and blocks non-author publishing', async () => {
+    const admin = mockState.users[0];
+    const member = mockState.users[1];
+    const adminToken = signAuthToken(admin, 'admin');
+
+    mockState.communityPosts.push({
+      id: 'post-draft-member',
+      authorId: member.id,
+      authorName: member.name,
+      authorCode: member.memberCode,
+      authorRole: 'member',
+      category: 'General',
+      title: 'Private Draft Thoughts',
+      content: 'Unpublished member draft text',
+      createdAt: '2026-06-05T00:00:00.000Z',
+      updatedAt: '2026-06-05T00:00:00.000Z',
+      status: 'draft',
+      isPinned: false,
+      commentsLocked: false,
+      reactions: [],
+      comments: [],
+    });
+
+    const listRes = await fetch(`${baseUrl}/api/community/posts`, {
+      headers: { 'x-amanah-session': adminToken },
+    });
+    expect(listRes.status).toBe(200);
+    const listBody = (await listRes.json()) as { posts: Array<{ id: string }> };
+    expect(listBody.posts.some((p) => p.id === 'post-draft-member')).toBe(false);
+
+    const publishRes = await fetch(
+      `${baseUrl}/api/community/posts/post-draft-member/publish`,
+      {
+        method: 'POST',
+        headers: { 'x-amanah-session': adminToken },
+      }
+    );
+    expect(publishRes.status).toBe(403);
+  });
+
+  it('invalidates prior sessions when email changes and rotates admin self-update token', async () => {
+    const admin = mockState.users[0];
+    const member = mockState.users[1];
+    const staleMemberToken = signAuthToken(member, 'member');
+    const staleAdminToken = signAuthToken(admin, 'admin');
+
+    const adminUpdateMemberRes = await fetch(`${baseUrl}/api/admin/members/${member.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-amanah-session': staleAdminToken,
+      },
+      body: JSON.stringify({ email: 'tariq.new@amanah.test' }),
+    });
+    expect(adminUpdateMemberRes.status).toBe(200);
+
+    const memberAfterEmailChangeRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { 'x-amanah-session': staleMemberToken },
+    });
+    expect(memberAfterEmailChangeRes.status).toBe(401);
+
+    const adminSelfProfileRes = await fetch(`${baseUrl}/api/profile`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-amanah-session': staleAdminToken,
+      },
+      body: JSON.stringify({
+        email: 'admin.rotated@amanah.test',
+        mobile: '01711110001',
+        presentAddress: 'House 1, Road 1, Dhaka',
+        permanentAddress: 'House 1, Road 1, Dhaka',
+      }),
+    });
+    expect(adminSelfProfileRes.status).toBe(200);
+    const adminSelfBody = (await adminSelfProfileRes.json()) as {
+      sessionToken?: string;
+    };
+    expect(typeof adminSelfBody.sessionToken).toBe('string');
+
+    const staleAdminMeRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { 'x-amanah-session': staleAdminToken },
+    });
+    expect(staleAdminMeRes.status).toBe(401);
+
+    const rotatedAdminMeRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { 'x-amanah-session': adminSelfBody.sessionToken! },
+    });
+    expect(rotatedAdminMeRes.status).toBe(200);
+  });
+
+  it('blocks committee staff from routing a borrower P2P repayment back to the same borrower loan and minimizes public bootstrap diagnostics', async () => {
+    const admin = mockState.users[0];
+    const member = mockState.users[1];
+    const adminToken = signAuthToken(admin, 'admin');
+
+    mockState.loans.push(
+      {
+        id: 'loan-borrower-active',
+        borrowerId: member.id,
+        borrowerName: member.name,
+        borrowerCode: member.memberCode,
+        amount: 4000,
+        purpose: 'Active loan',
+        installmentMonths: 2,
+        monthlyInstallment: 2000,
+        encryptedSensitiveNotes: encryptSensitiveObject({
+          channel: 'bank',
+          provider: 'Islami Bank',
+          disbursementAccount: '2050123456',
+        }),
+        eligibilitySnapshot: {
+          noActiveLoan: true,
+          noOverdueInstallments: true,
+          overdueCount: 0,
+          beforeMaturityDate: true,
+          eligible: true,
+          reasons: [],
+        },
+        status: 'active',
+        requestedAt: '2026-05-01T00:00:00.000Z',
+        votes: [],
+        requiredApprovals: 1,
+        totalEligibleVoters: 2,
+        installments: [
+          {
+            installmentNumber: 1,
+            dueDate: '2026-06-10',
+            amount: 2000,
+            paidAmount: 0,
+            status: 'scheduled',
+          },
+        ],
+        totalRepaid: 0,
+        remainingBalance: 4000,
+        entryHash: 'hash-loan-active',
+      },
+      {
+        id: 'loan-borrower-pending',
+        borrowerId: member.id,
+        borrowerName: member.name,
+        borrowerCode: member.memberCode,
+        amount: 6000,
+        purpose: 'Second loan pending disbursement',
+        installmentMonths: 3,
+        monthlyInstallment: 2000,
+        encryptedSensitiveNotes: encryptSensitiveObject({
+          channel: 'bank',
+          provider: 'Islami Bank',
+          disbursementAccount: '2050123456',
+        }),
+        eligibilitySnapshot: {
+          noActiveLoan: true,
+          noOverdueInstallments: true,
+          overdueCount: 0,
+          beforeMaturityDate: true,
+          eligible: true,
+          reasons: [],
+        },
+        status: 'approved_pending_disbursement',
+        requestedAt: '2026-06-01T00:00:00.000Z',
+        votes: [],
+        requiredApprovals: 1,
+        totalEligibleVoters: 2,
+        installments: [],
+        totalRepaid: 0,
+        remainingBalance: 6000,
+        entryHash: 'hash-loan-pending',
+      }
+    );
+
+    const selfP2pRes = await fetch(
+      `${baseUrl}/api/loans/loan-borrower-active/installments/1/submit`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-amanah-session': adminToken,
+        },
+        body: JSON.stringify({
+          amount: 2000,
+          channel: 'bank',
+          providerName: 'Islami Bank',
+          referenceId: 'TRX-LOOP-1',
+          senderAccount: 'ACC-1',
+          settlementChannel: 'p2p',
+          p2pTargetLoanId: 'loan-borrower-pending',
+        }),
+      }
+    );
+    expect(selfP2pRes.status).toBe(403);
+
+    const bootstrapRes = await fetch(`${baseUrl}/api/auth/bootstrap-status`);
+    expect(bootstrapRes.status).toBe(200);
+    const bootstrapBody = (await bootstrapRes.json()) as Record<string, unknown>;
+    expect(bootstrapBody.storageReason).toBeUndefined();
+    expect(bootstrapBody.connectionErrorCode).toBeUndefined();
+  });
 });
+

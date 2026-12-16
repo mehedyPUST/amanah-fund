@@ -62,6 +62,7 @@ export function IdentityDocOptimizerModal({
   } | null>(null);
   const previewUrlRef = useRef<string | null>(null);
   const renderSeqRef = useRef(0);
+  const debounceTimerRef = useRef<number | null>(null);
   const modalTokenRef = useRef<symbol | null>(null);
   if (!modalTokenRef.current) {
     modalTokenRef.current = Symbol('IdentityDocOptimizerModal');
@@ -107,6 +108,10 @@ export function IdentityDocOptimizerModal({
 
   // Load new file & run initial smart auto-fit under maxBytes
   useEffect(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
     if (!isActive || !file) {
       if (loadedImgRef.current) {
         URL.revokeObjectURL(loadedImgRef.current.objectUrl);
@@ -169,12 +174,20 @@ export function IdentityDocOptimizerModal({
 
     return () => {
       cancelled = true;
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
     };
   }, [file, isActive, maxBytes, replaceOptimizedPreview, t]);
 
-  // Cleanup preview/source URLs on unmount
+  // Cleanup preview/source URLs and timers on unmount
   useEffect(() => {
     return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
       if (loadedImgRef.current) {
         URL.revokeObjectURL(loadedImgRef.current.objectUrl);
         loadedImgRef.current = null;
@@ -190,9 +203,14 @@ export function IdentityDocOptimizerModal({
     (nextDim: number, nextQuality: number, nextEnhance: boolean) => {
       const loaded = loadedImgRef.current;
       if (!loaded) return;
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
       const seq = ++renderSeqRef.current;
       setRendering(true);
-      window.setTimeout(async () => {
+      debounceTimerRef.current = window.setTimeout(async () => {
+        debounceTimerRef.current = null;
         if (seq !== renderSeqRef.current) return;
         try {
           const result = await renderOptimizedIdentityImage({
@@ -224,6 +242,10 @@ export function IdentityDocOptimizerModal({
   const handleAutoFit = useCallback(async () => {
     const loaded = loadedImgRef.current;
     if (!loaded || decoding || uploading) return;
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
     const seq = ++renderSeqRef.current;
     setRendering(true);
     try {

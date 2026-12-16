@@ -45,7 +45,10 @@ import {
   normalizeRelationToEnglish,
 } from '../utils/inputLanguage.ts';
 import { computeSha256Hash, decryptSensitiveObject, encryptSensitiveObject } from './crypto.ts';
-import { isNotificationForUser } from '../utils/notificationAlerts.ts';
+import {
+  isMeetingOrNoticeBoardNotification,
+  isNotificationForUser,
+} from '../utils/notificationAlerts.ts';
 import {
   isAdminOnlyUser,
   normalizeUserRoles,
@@ -101,6 +104,58 @@ export function queueEmailNotification(
   };
   state.emailNotifications.unshift(notif);
   return notif;
+}
+
+const ADMIN_OUTBOX_BROADCAST_TYPES = new Set<NotificationType>([
+  'meeting_scheduled',
+  'cooperative_notice',
+  'decision_vote_requested',
+  'loan_vote_requested',
+  'community_post_created',
+  'monthly_contribution_reminder',
+  'profit_distribution_notice',
+  'signup_pending_admin',
+  'profile_update_requested',
+  'contribution_placed_manager',
+  'loan_repayment_notice',
+]);
+
+export function filterNotificationsForViewer(
+  state: VaultState,
+  viewer: Pick<
+    PublicUser,
+    'id' | 'email' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'
+  >
+): EmailNotification[] {
+  const viewerEmail = (viewer.email || '').trim().toLowerCase();
+  const isAdmin = viewer.role === 'admin';
+  const access = getEffectiveMemberCommitteeAccess(state, viewer);
+  const isGovernanceStaff = isAdmin || access.isAccountsMember || access.isShuraMember;
+
+  return (state.emailNotifications || []).filter((n) => {
+    const isDirectRecipient =
+      n.recipientUserId === viewer.id ||
+      (Boolean(n.recipientEmail) &&
+        Boolean(viewerEmail) &&
+        n.recipientEmail.trim().toLowerCase() === viewerEmail);
+    if (isDirectRecipient) {
+      return true;
+    }
+
+    const isUnaddressed = !n.recipientUserId && !n.recipientEmail;
+    if (isGovernanceStaff && isUnaddressed) {
+      return true;
+    }
+
+    if (isAdmin && ADMIN_OUTBOX_BROADCAST_TYPES.has(n.type)) {
+      if (n.type === 'cooperative_notice' && !isMeetingOrNoticeBoardNotification(n)) {
+        return false;
+      }
+      return true;
+    }
+
+    return false;
+  });
 }
 
 export function appendAuditLog(

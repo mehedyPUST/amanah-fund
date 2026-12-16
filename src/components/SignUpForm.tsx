@@ -622,12 +622,18 @@ export function SignUpForm() {
   ].filter(Boolean).length;
 
   useEffect(() => {
-    if (!authChecking && user && !successModalOpen && !redirectingRef.current) {
+    if (
+      !authChecking &&
+      user &&
+      !successModalOpen &&
+      !activationModalOpen &&
+      !redirectingRef.current
+    ) {
       redirectingRef.current = true;
       setMobileBrowseMode(false);
       router.replace(isMobileViewport() ? '/dashboard' : '/');
     }
-  }, [authChecking, user, router, successModalOpen]);
+  }, [authChecking, user, router, successModalOpen, activationModalOpen]);
 
   useEffect(() => {
     return () => {

@@ -250,9 +250,12 @@ export function extractSessionTokenCandidates(req: Request): string[] {
     pushUnique(rawCookieVal);
   }
 
-  // Allow query token fallback strictly for SSE EventSource and direct browser file downloads
+  // Allow query token fallback strictly for GET SSE EventSource and direct browser file downloads
   // that cannot attach custom headers when third-party iframe cookies are blocked.
-  if (req.path === '/events' || req.path.startsWith('/reports/')) {
+  if (
+    (req.method || 'GET').toUpperCase() === 'GET' &&
+    (req.path === '/events' || req.path.startsWith('/reports/'))
+  ) {
     pushUnique(req.query?.sessionToken);
   }
 
@@ -271,9 +274,12 @@ export function extractSessionToken(req: Request): string | null {
     return headerToken.trim();
   }
 
-  // Allow query token fallback strictly for SSE EventSource and direct browser file downloads
+  // Allow query token fallback strictly for GET SSE EventSource and direct browser file downloads
   // that cannot attach custom headers when third-party iframe cookies are blocked.
-  if (req.path === '/events' || req.path.startsWith('/reports/')) {
+  if (
+    (req.method || 'GET').toUpperCase() === 'GET' &&
+    (req.path === '/events' || req.path.startsWith('/reports/'))
+  ) {
     const queryToken = req.query?.sessionToken;
     if (typeof queryToken === 'string' && queryToken.trim()) {
       return queryToken.trim();

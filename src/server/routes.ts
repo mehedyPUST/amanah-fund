@@ -165,6 +165,7 @@ import {
   extractGoogleSpreadsheetId,
   extractMentionedUsers,
   extractPreviousProfileValues,
+  filterNotificationsForViewer,
   hydrateContributionForViewer,
   hydrateDecisionPollForViewer,
   hydrateHalalProjectForViewer,
@@ -1558,8 +1559,6 @@ apiRouter.get('/auth/bootstrap-status', async (_req, res) => {
       hasMembers: summary.hasMembers,
       activeMembersCount: summary.activeMembersCount,
       storageEngine: diag.storageEngine,
-      storageReason: diag.storageReason,
-      ...(diag.connectionErrorCode ? { connectionErrorCode: diag.connectionErrorCode } : {}),
     });
   } catch (err) {
     console.error('Bootstrap status error:', err);
@@ -3443,6 +3442,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
     let updatedPublicUser: (ReturnType<typeof sanitizeUser> & {
       registrationDetails?: UserRegistrationDetails;
     }) | null = null;
+    let rotatedSessionToken: string | undefined;
     const replacedAdminUrls: string[] = [];
 
     const nextDirectState = await updateVaultState((draft) => {
@@ -3450,6 +3450,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
       if (!target) return draft;
 
       const prevTopPhoto = target.photoUrl;
+      let emailChanged = false;
 
       if (email && email !== target.email.toLowerCase()) {
         const duplicate = draft.users.some(
@@ -3459,6 +3460,8 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
           throw new Error('EMAIL_IN_USE');
         }
         target.email = email;
+        target.tokenVersion = (target.tokenVersion ?? 0) + 1;
+        emailChanged = true;
       }
 
       if (name) {
@@ -3556,6 +3559,13 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
         activeSessionRole: viewer.activeSessionRole,
         sessionRoleLocked: viewer.sessionRoleLocked,
       });
+      if (emailChanged) {
+        rotatedSessionToken = signAuthToken(
+          target,
+          viewer.role,
+          viewer.sessionRoleLocked ? viewer.activeSessionRole : undefined
+        );
+      }
       updatedPublicUser = {
         ...sanitized,
         registrationDetails: nextDetails,
@@ -3589,13 +3599,21 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
       );
     }
 
+    if (rotatedSessionToken) {
+      setAuthCookie(req, res, rotatedSessionToken);
+    }
+
     broadcastRealtimeEvent('members:updated', { userId: viewer.id });
     broadcastRealtimeEvent('audit:updated', {
       action: 'MEMBER_PROFILE_UPDATED',
       resourceType: 'auth',
       resourceId: viewer.id,
     });
-    res.json({ pendingApproval: false, user: updatedPublicUser });
+    res.json({
+      pendingApproval: false,
+      user: updatedPublicUser,
+      ...(rotatedSessionToken ? { sessionToken: rotatedSessionToken } : {}),
+    });
   } catch (err) {
     if (err instanceof Error && err.message === 'EMAIL_IN_USE') {
       res.status(409).json({ error: 'Another member account already uses that email address.' });
@@ -3674,6 +3692,7 @@ apiRouter.patch(
               throw new Error('EMAIL_IN_USE');
             }
             member.email = ch.email;
+            member.tokenVersion = (member.tokenVersion ?? 0) + 1;
           }
           if (ch.name) {
             member.name = ch.name;
@@ -5482,7 +5501,7 @@ apiRouter.patch(
         if (idx === -1) return draft;
 
         const target = draft.contributions[idx];
-        if (viewer.role !== 'admin' && target.userId === viewer.id) {
+        if (target.userId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
         if (target.settlementChannel === 'p2p') {
@@ -6438,7 +6457,7 @@ apiRouter.patch('/loans/:id/priority', requireAuth, async (req: AuthenticatedReq
       if (viewer.role !== 'admin' && !access.isShuraMember) {
         throw new Error('NOT_SHURA_OR_ADMIN');
       }
-      if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
+      if (loan.borrowerId === viewer.id) {
         throw new Error('CANNOT_SELF_PRIORITIZE');
       }
       if (
@@ -7080,7 +7099,7 @@ apiRouter.post(
       await updateVaultState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
-        if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
+        if (loan.borrowerId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
         if (loan.status !== 'pending_manager_review') {
@@ -7538,7 +7557,7 @@ apiRouter.patch(
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
 
-        if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
+        if (loan.borrowerId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
         if (loan.status !== 'pending_vote' && loan.status !== 'pending_manager_review') {
@@ -7713,7 +7732,7 @@ apiRouter.post(
         for (const candidate of candidates) {
           const loan = draft.loans.find((l) => l.id === candidate.loanId);
           if (!loan) continue;
-          if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) continue;
+          if (loan.borrowerId === viewer.id) continue;
 
           loan.status = 'deferred_next_month';
           loan.deferredFromMonth = plan.monthKey;
@@ -7860,7 +7879,7 @@ apiRouter.post(
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
 
-        if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
+        if (loan.borrowerId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
 
@@ -8194,7 +8213,7 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
         throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
       }
 
-      if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
+      if (loan.borrowerId === viewer.id) {
         throw new Error('CANNOT_SELF_REVIEW');
       }
       if (
@@ -8665,7 +8684,11 @@ apiRouter.post(
           if (!targetLoan) {
             throw new Error('P2P_TARGET_LOAN_NOT_FOUND');
           }
-          if (targetLoan.borrowerId === viewer.id || targetLoan.id === loan.id) {
+          if (
+            targetLoan.borrowerId === viewer.id ||
+            targetLoan.borrowerId === loan.borrowerId ||
+            targetLoan.id === loan.id
+          ) {
             throw new Error('P2P_SELF_TRANSFER_FORBIDDEN');
           }
           if (
@@ -9143,7 +9166,11 @@ apiRouter.post(
           if (!targetLoan) {
             throw new Error('P2P_TARGET_LOAN_NOT_FOUND');
           }
-          if (targetLoan.borrowerId === viewer.id || targetLoan.id === loan.id) {
+          if (
+            targetLoan.borrowerId === viewer.id ||
+            targetLoan.borrowerId === loan.borrowerId ||
+            targetLoan.id === loan.id
+          ) {
             throw new Error('P2P_SELF_TRANSFER_FORBIDDEN');
           }
           if (
@@ -9940,7 +9967,7 @@ apiRouter.patch(
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
 
-        if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
+        if (loan.borrowerId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
         const inst = loan.installments.find((i) => i.installmentNumber === num);
@@ -10431,7 +10458,7 @@ apiRouter.patch(
       await updateVaultState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
-        if (viewer.role !== 'admin' && loan.borrowerId === viewer.id) {
+        if (loan.borrowerId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
         if (!loan.rescheduleRequest || loan.rescheduleRequest.status !== 'pending') {
@@ -12057,18 +12084,19 @@ apiRouter.patch(
           throw new Error('INVALID_SECONDARY_EMAIL');
         }
 
+        let shouldInvalidateSessions = false;
         if (email && email !== user.email.toLowerCase()) {
           if (draft.users.some((u) => u.id !== id && u.email.toLowerCase() === email)) {
             throw new Error('EMAIL_IN_USE');
           }
           changes.email = { from: prevEmail, to: email };
           user.email = email;
+          shouldInvalidateSessions = true;
         }
         if (name && name !== prevName) {
           changes.name = { from: prevName, to: name };
           user.name = name;
         }
-        let shouldInvalidateSessions = false;
         if (newPassword && newPassword.length >= 6) {
           user.passwordHash = bcrypt.hashSync(newPassword, 10);
           changes.password = { from: '[redacted]', to: '[updated]' };
@@ -14338,15 +14366,7 @@ apiRouter.get('/notifications', requireAuth, async (req: AuthenticatedRequest, r
   try {
     const state = await loadVaultState();
     const viewer = req.authUser!;
-    const isStaff = hasGovernanceCommitteeAccess(state, viewer);
-
-    const notifications = isStaff
-      ? state.emailNotifications
-      : state.emailNotifications.filter(
-          (n) =>
-            n.recipientUserId === viewer.id ||
-            n.recipientEmail.toLowerCase() === viewer.email.toLowerCase()
-        );
+    const notifications = filterNotificationsForViewer(state, viewer);
 
     res.json({ notifications });
   } catch (err) {
@@ -14365,11 +14385,14 @@ apiRouter.patch('/notifications/:id/read', requireAuth, async (req: Authenticate
       const isStaff = hasGovernanceCommitteeAccess(draft, viewer);
       const notif = draft.emailNotifications.find((n) => n.id === id);
       if (!notif) return draft;
-      if (
-        !isStaff &&
-        notif.recipientUserId !== viewer.id &&
-        notif.recipientEmail.toLowerCase() !== viewer.email.toLowerCase()
-      ) {
+      const isDirectRecipient =
+        notif.recipientUserId === viewer.id ||
+        (Boolean(notif.recipientEmail) &&
+          Boolean(viewer.email) &&
+          notif.recipientEmail.trim().toLowerCase() === viewer.email.trim().toLowerCase());
+      const isUnaddressedForStaff =
+        isStaff && !notif.recipientUserId && !notif.recipientEmail;
+      if (!isDirectRecipient && !isUnaddressedForStaff) {
         throw new Error('FORBIDDEN');
       }
       notif.readByRecipient = true;
@@ -14477,7 +14500,7 @@ apiRouter.post(
       });
       res.json({
         createdCount,
-        notifications: nextState.emailNotifications,
+        notifications: filterNotificationsForViewer(nextState, viewer),
       });
     } catch (err) {
       console.error('Reminders error:', err);
@@ -15211,7 +15234,8 @@ apiRouter.post(
         : null;
 
       const state = await loadVaultState();
-      const targets = state.emailNotifications
+      const visibleNotifications = filterNotificationsForViewer(state, viewer);
+      const targets = visibleNotifications
         .filter((n) => {
           if (notificationIds && notificationIds.length > 0) {
             return notificationIds.includes(n.id);
@@ -15221,7 +15245,12 @@ apiRouter.post(
         .slice(0, 15);
 
       if (targets.length === 0) {
-        res.json({ sentCount: 0, failedCount: 0, errors: [], notifications: state.emailNotifications });
+        res.json({
+          sentCount: 0,
+          failedCount: 0,
+          errors: [],
+          notifications: visibleNotifications,
+        });
         return;
       }
 
@@ -15305,7 +15334,7 @@ apiRouter.post(
         sentCount: sentIds.length,
         failedCount: errors.length,
         errors,
-        notifications: nextState.emailNotifications,
+        notifications: filterNotificationsForViewer(nextState, viewer),
       });
     } catch (err) {
       console.error('Gmail dispatch error:', err);
@@ -15678,7 +15707,7 @@ apiRouter.get('/community/posts', requireAuth, async (req: AuthenticatedRequest,
     const isAdmin = viewer.role === 'admin';
 
     const visiblePosts = (state.communityPosts || [])
-      .filter((post) => isAdmin || post.status === 'active')
+      .filter((post) => post.status === 'active' || (isAdmin && post.status === 'hidden'))
       .map((post) => hydrateCommunityPost(post, state.users))
       .sort((a, b) => {
         if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
@@ -15926,7 +15955,7 @@ apiRouter.post(
       await updateVaultState((draft) => {
         const post = (draft.communityPosts || []).find((p) => p.id === id);
         if (!post) return draft;
-        if (post.authorId !== viewer.id && viewer.role !== 'admin') {
+        if (post.authorId !== viewer.id) {
           throw new Error('NOT_AUTHORIZED');
         }
         if (post.status !== 'draft') {
@@ -16480,6 +16509,9 @@ apiRouter.patch(
       const nextState = await updateVaultState((draft) => {
         const post = draft.communityPosts.find((p) => p.id === postId);
         if (!post) return draft;
+        if (post.status === 'draft' || (post.status === 'hidden' && viewer.role !== 'admin')) {
+          return draft;
+        }
         const comment = (post.comments || []).find((c) => c.id === commentId);
         if (!comment) return draft;
         commentFound = true;

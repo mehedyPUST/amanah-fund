@@ -22,6 +22,7 @@ import { SESSION_COOKIE_NAME, verifySessionTokensToUser } from './auth.ts';
 import {
   buildDashboardOverview,
   buildMonthlySheetData,
+  filterNotificationsForViewer,
   hydrateContributionForViewer,
   hydrateDecisionPollForViewer,
   hydrateHalalProjectForViewer,
@@ -30,14 +31,13 @@ import {
   verifyDigitalAgreementByToken,
 } from './coopService.ts';
 import {
-  getStorageDiagnostic,
+  getStorageEngine,
   loadFaqsOnly,
   loadFundConfigOnly,
   loadNoticesOnly,
   loadUserBootstrapSummary,
   loadVaultState,
   type StorageEngine,
-  type StorageReason,
   type VaultState,
 } from './db.ts';
 import {
@@ -91,16 +91,11 @@ export function buildBootstrapStatusFromState(state: VaultState): {
   hasMembers: boolean;
   activeMembersCount: number;
   storageEngine: StorageEngine;
-  storageReason: StorageReason;
-  connectionErrorCode?: string;
 } {
-  const diag = getStorageDiagnostic();
   return {
     hasMembers: state.users.length > 0,
     activeMembersCount: state.users.filter((u) => u.status === 'active').length,
-    storageEngine: diag.storageEngine,
-    storageReason: diag.storageReason,
-    ...(diag.connectionErrorCode ? { connectionErrorCode: diag.connectionErrorCode } : {}),
+    storageEngine: getStorageEngine(),
   };
 }
 
@@ -136,24 +131,7 @@ export function buildDashboardBundleFromState(
     committeeAccess.isShuraMember ||
     committeeAccess.isBankHolderMember ||
     committeeAccess.isSmsReceiver;
-  const isGovernanceStaff =
-    viewer.role === 'admin' || committeeAccess.isAccountsMember || committeeAccess.isShuraMember;
-
-  const contributionsList = isContributionReviewer
-    ? state.contributions
-    : state.contributions.filter(
-        (c) =>
-          c.userId === viewer.id ||
-          (c.settlementChannel === 'p2p' && c.p2pRecipientUserId === viewer.id)
-      );
-
-  const notificationsList = isGovernanceStaff
-    ? state.emailNotifications
-    : state.emailNotifications.filter(
-        (n) =>
-          n.recipientUserId === viewer.id ||
-          n.recipientEmail.toLowerCase() === viewer.email.toLowerCase()
-      );
+  const notificationsList = filterNotificationsForViewer(state, viewer);
 
   const meetingsList = [...(state.meetings || [])]
     .filter((m) => {
@@ -166,6 +144,14 @@ export function buildDashboardBundleFromState(
       return true;
     })
     .sort((a, b) => b.scheduledFor.localeCompare(a.scheduledFor));
+
+  const contributionsList = isContributionReviewer
+    ? state.contributions
+    : state.contributions.filter(
+        (c) =>
+          c.userId === viewer.id ||
+          (c.settlementChannel === 'p2p' && c.p2pRecipientUserId === viewer.id)
+      );
 
   const profileRequestsList = hydrateProfileChangeRequestsForViewer(state, viewer);
 
@@ -282,7 +268,6 @@ export async function prefetchSignUpPageState(): Promise<DehydratedState> {
       loadUserBootstrapSummary(),
       loadFundConfigOnly(),
     ]);
-    const diag = getStorageDiagnostic();
     const constitution: ConstitutionDocumentInfo = {
       constitutionPdfUrl: fundConfig.constitutionPdfUrl || null,
       constitutionPdfName: fundConfig.constitutionPdfName || null,
@@ -303,9 +288,7 @@ export async function prefetchSignUpPageState(): Promise<DehydratedState> {
         queryFn: async () => ({
           hasMembers: summary.hasMembers,
           activeMembersCount: summary.activeMembersCount,
-          storageEngine: diag.storageEngine,
-          storageReason: diag.storageReason,
-          ...(diag.connectionErrorCode ? { connectionErrorCode: diag.connectionErrorCode } : {}),
+          storageEngine: getStorageEngine(),
         }),
       }),
       queryClient.prefetchQuery({
@@ -323,15 +306,12 @@ export async function prefetchLoginPageState(): Promise<DehydratedState> {
   const queryClient = makeQueryClient();
   try {
     const summary = await loadUserBootstrapSummary();
-    const diag = getStorageDiagnostic();
     await queryClient.prefetchQuery({
       queryKey: queryKeys.auth.bootstrapStatus(),
       queryFn: async () => ({
         hasMembers: summary.hasMembers,
         activeMembersCount: summary.activeMembersCount,
-        storageEngine: diag.storageEngine,
-        storageReason: diag.storageReason,
-        ...(diag.connectionErrorCode ? { connectionErrorCode: diag.connectionErrorCode } : {}),
+        storageEngine: getStorageEngine(),
       }),
     });
   } catch (err) {
