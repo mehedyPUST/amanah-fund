@@ -322,4 +322,67 @@ describe('Organizational structure & 1-year committees', () => {
       removeCommitteeMemberInState(state, actor, term.id, 'accounts', 'm-8')
     ).toThrow(/not currently assigned/i);
   });
+
+  it('allows setting automatic 1-year or custom effective period only when all 12 committee seats are filled', () => {
+    const members = Array.from({ length: 8 }, (_, idx) =>
+      makeUser({
+        id: `m-${idx + 1}`,
+        name: `Member ${idx + 1}`,
+        memberCode: `AC00${idx + 1}`,
+      })
+    );
+    const state = makeVault(members);
+    const actor = makeActor();
+
+    // Create active term with 11/12 seats (Accounts has 3/4)
+    const term = createCommitteeTermInState(state, actor, {
+      title: 'Term #1',
+      startDate: '2026-01-01',
+      shuraMemberIds: ['m-1', 'm-2', 'm-3', 'm-4', 'm-5'],
+      accountsMemberIds: ['m-2', 'm-3', 'm-4'],
+      bankHolderMemberIds: ['m-5', 'm-6', 'm-7'],
+    });
+
+    // Partial roster cannot update effective period dates
+    expect(() =>
+      updateCommitteeTermInState(state, actor, term.id, {
+        startDate: '2026-03-01',
+        endDateMode: 'auto',
+      })
+    ).toThrow(/all 12 committee seats must be filled/i);
+
+    // Updating title/notes without touching dates on a partial roster remains allowed
+    const renamed = updateCommitteeTermInState(state, actor, term.id, {
+      title: 'Term #1 Draft',
+    });
+    expect(renamed.title).toBe('Term #1 Draft');
+
+    // Fill the 12th seat AND set automatic 1-year effective period in the same update
+    const autoFull = updateCommitteeTermInState(state, actor, term.id, {
+      accountsMemberIds: ['m-2', 'm-3', 'm-4', 'm-8'],
+      startDate: '2026-04-01',
+      endDateMode: 'auto',
+    });
+    expect(autoFull.accountsMembers).toHaveLength(4);
+    expect(autoFull.startDate).toBe('2026-04-01');
+    expect(autoFull.endDate).toBe('2027-03-31');
+
+    // Full 12/12 committee can set a custom effective end date
+    const customFull = updateCommitteeTermInState(state, actor, term.id, {
+      startDate: '2026-04-01',
+      endDate: '2027-06-30',
+      endDateMode: 'custom',
+    });
+    expect(customFull.startDate).toBe('2026-04-01');
+    expect(customFull.endDate).toBe('2027-06-30');
+
+    // Custom end date earlier than start date is rejected
+    expect(() =>
+      updateCommitteeTermInState(state, actor, term.id, {
+        startDate: '2026-04-01',
+        endDate: '2026-03-15',
+        endDateMode: 'custom',
+      })
+    ).toThrow(/earlier than start date/i);
+  });
 });

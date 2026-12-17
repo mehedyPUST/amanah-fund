@@ -1314,6 +1314,7 @@ export const api = {
     title?: string;
     startDate?: string;
     endDate?: string;
+    endDateMode?: 'auto' | 'custom';
     notes?: string;
     shuraMemberIds?: string[];
     accountsMemberIds?: string[];
@@ -1331,6 +1332,7 @@ export const api = {
       title?: string;
       startDate?: string;
       endDate?: string;
+      endDateMode?: 'auto' | 'custom';
       notes?: string;
       shuraMemberIds?: string[];
       accountsMemberIds?: string[];
@@ -1358,6 +1360,7 @@ export const api = {
       title?: string;
       startDate?: string;
       endDate?: string;
+      endDateMode?: 'auto' | 'custom';
       notes?: string;
       shuraMemberIds?: string[];
       accountsMemberIds?: string[];

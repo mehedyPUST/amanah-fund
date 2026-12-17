@@ -11219,6 +11219,7 @@ apiRouter.post(
         title?: string;
         startDate?: string;
         endDate?: string;
+        endDateMode?: 'auto' | 'custom';
         notes?: string;
         shuraMemberIds?: string[];
         accountsMemberIds?: string[];
@@ -11244,7 +11245,7 @@ apiRouter.post(
       const status =
         /already exists/i.test(message)
           ? 409
-          : /limit|duplicate|general member|format|earlier|invalid|active account|sms receiver|bank account holder|1 person|only 1/i.test(
+          : /limit|duplicate|general member|format|earlier|invalid|active account|sms receiver|bank account holder|1 person|only 1|end date mode|custom end date|filled|effective period/i.test(
                 message
               )
             ? 400
@@ -11265,6 +11266,7 @@ apiRouter.patch(
         title?: string;
         startDate?: string;
         endDate?: string;
+        endDateMode?: 'auto' | 'custom';
         notes?: string;
         shuraMemberIds?: string[];
         accountsMemberIds?: string[];
@@ -11286,7 +11288,7 @@ apiRouter.patch(
       const message = err instanceof Error ? err.message : 'Failed to update committee term.';
       const status = /not found/i.test(message)
         ? 404
-        : /archived|limit|duplicate|general member|format|earlier|invalid|active account|sms receiver|bank account holder|1 person|only 1/i.test(
+        : /archived|limit|duplicate|general member|format|earlier|invalid|active account|sms receiver|bank account holder|1 person|only 1|end date mode|custom end date|filled|effective period/i.test(
               message
             )
           ? 400
@@ -11350,6 +11352,7 @@ apiRouter.post(
         title?: string;
         startDate?: string;
         endDate?: string;
+        endDateMode?: 'auto' | 'custom';
         notes?: string;
         shuraMemberIds?: string[];
         accountsMemberIds?: string[];
@@ -11377,7 +11380,7 @@ apiRouter.post(
       const message = err instanceof Error ? err.message : 'Failed to renew 1-year committee.';
       const status = /not found/i.test(message)
         ? 404
-        : /active|limit|duplicate|general member|format|earlier|invalid|active account|sms receiver|bank account holder|1 person|only 1/i.test(
+        : /active|limit|duplicate|general member|format|earlier|invalid|active account|sms receiver|bank account holder|1 person|only 1|end date mode|custom end date|filled|effective period/i.test(
               message
             )
           ? 400

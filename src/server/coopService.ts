@@ -1,8 +1,10 @@
 import {
+  areAllCommitteeSeatsFilled,
   COMMITTEE_SEAT_LIMITS,
   type ActiveBorrowerSummary,
   type AuditLogEntry,
   type CommitteeEligibleMember,
+  type CommitteeEndDateMode,
   type CommitteeKey,
   type CommitteeMemberSeat,
   type CommitteesOverviewPayload,
@@ -3108,6 +3110,7 @@ export interface CommitteeTermMutationInput {
   title?: string;
   startDate?: string;
   endDate?: string;
+  endDateMode?: CommitteeEndDateMode;
   notes?: string;
   shuraMemberIds?: string[];
   accountsMemberIds?: string[];
@@ -3131,14 +3134,30 @@ export function createCommitteeTermInState(
     throw new Error('An active committee term already exists. Archive and renew it instead.');
   }
 
+  if (
+    input.endDateMode !== undefined &&
+    input.endDateMode !== 'auto' &&
+    input.endDateMode !== 'custom'
+  ) {
+    throw new Error('Invalid end date mode.');
+  }
+
   const startDate =
     typeof input.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.startDate.trim())
       ? input.startDate.trim()
       : nowIso.slice(0, 10);
+  if (
+    input.endDateMode === 'custom' &&
+    !(typeof input.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim()))
+  ) {
+    throw new Error('Custom end date must use YYYY-MM-DD format.');
+  }
   const endDate =
-    typeof input.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim())
-      ? input.endDate.trim()
-      : calculateCommitteeEndDate(startDate);
+    input.endDateMode === 'auto'
+      ? calculateCommitteeEndDate(startDate)
+      : typeof input.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim())
+        ? input.endDate.trim()
+        : calculateCommitteeEndDate(startDate);
 
   if (endDate < startDate) {
     throw new Error('End date cannot be earlier than start date.');
@@ -3240,6 +3259,14 @@ export function updateCommitteeTermInState(
     throw new Error('Archived committee history records cannot be modified.');
   }
 
+  if (
+    input.endDateMode !== undefined &&
+    input.endDateMode !== 'auto' &&
+    input.endDateMode !== 'custom'
+  ) {
+    throw new Error('Invalid end date mode.');
+  }
+
   const nowIso = now.toISOString();
   const nextStartDate =
     input.startDate !== undefined
@@ -3249,14 +3276,22 @@ export function updateCommitteeTermInState(
             throw new Error('Start date must use YYYY-MM-DD format.');
           })()
       : target.startDate;
+  if (
+    input.endDateMode === 'custom' &&
+    !(typeof input.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim()))
+  ) {
+    throw new Error('Custom end date must use YYYY-MM-DD format.');
+  }
   const nextEndDate =
-    input.endDate !== undefined
-      ? /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim())
-        ? input.endDate.trim()
-        : (() => {
-            throw new Error('End date must use YYYY-MM-DD format.');
-          })()
-      : target.endDate;
+    input.endDateMode === 'auto'
+      ? calculateCommitteeEndDate(nextStartDate)
+      : input.endDate !== undefined
+        ? /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim())
+          ? input.endDate.trim()
+          : (() => {
+              throw new Error('End date must use YYYY-MM-DD format.');
+            })()
+        : target.endDate;
 
   if (nextEndDate < nextStartDate) {
     throw new Error('End date cannot be earlier than start date.');
@@ -3286,6 +3321,18 @@ export function updateCommitteeTermInState(
           target.bankHolderMembers
         )
       : target.bankHolderMembers;
+
+  const seatsAreFull = areAllCommitteeSeatsFilled({
+    shuraCount: nextShuraMembers.length,
+    accountsCount: nextAccountsMembers.length,
+    bankHolderCount: nextBankHolderRaw.length,
+  });
+  const effectiveDatesChanged = nextStartDate !== target.startDate || nextEndDate !== target.endDate;
+  if ((effectiveDatesChanged || input.endDateMode !== undefined) && !seatsAreFull) {
+    throw new Error(
+      'All 12 committee seats must be filled (Shura 5/5, Accounts 4/4, Bank Holders 3/3) before setting or updating the effective period.'
+    );
+  }
 
   let nextSmsReceiverId: string | undefined;
   if (input.smsReceiverMemberId !== undefined || input.smsReceiverMemberIds !== undefined) {
@@ -3441,6 +3488,14 @@ export function archiveAndRenewCommitteeTermInState(
     throw new Error('Only the active committee term can be archived and renewed.');
   }
 
+  if (
+    input.endDateMode !== undefined &&
+    input.endDateMode !== 'auto' &&
+    input.endDateMode !== 'custom'
+  ) {
+    throw new Error('Invalid end date mode.');
+  }
+
   const nowIso = now.toISOString();
   const defaultNextStart = /^\d{4}-\d{2}-\d{2}$/.test(target.endDate)
     ? addUtcDaysYmd(target.endDate, 1)
@@ -3450,10 +3505,18 @@ export function archiveAndRenewCommitteeTermInState(
     typeof input.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.startDate.trim())
       ? input.startDate.trim()
       : defaultNextStart;
+  if (
+    input.endDateMode === 'custom' &&
+    !(typeof input.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim()))
+  ) {
+    throw new Error('Custom end date must use YYYY-MM-DD format.');
+  }
   const nextEndDate =
-    typeof input.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim())
-      ? input.endDate.trim()
-      : calculateCommitteeEndDate(nextStartDate);
+    input.endDateMode === 'auto'
+      ? calculateCommitteeEndDate(nextStartDate)
+      : typeof input.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.endDate.trim())
+        ? input.endDate.trim()
+        : calculateCommitteeEndDate(nextStartDate);
 
   if (nextEndDate < nextStartDate) {
     throw new Error('New term end date cannot be earlier than start date.');

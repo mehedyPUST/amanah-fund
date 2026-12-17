@@ -6,6 +6,7 @@ import {
   Archive,
   ArrowRight,
   Building2,
+  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -13,6 +14,7 @@ import {
   Clock,
   History,
   Landmark,
+  Lock,
   Pencil,
   Plus,
   RefreshCw,
@@ -28,13 +30,18 @@ import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import type {
   CommitteeEligibleMember,
+  CommitteeEndDateMode,
   CommitteeKey,
   CommitteeMemberSeat,
   CommitteesOverviewPayload,
   CommitteeTerm,
   PublicUser,
 } from '../types/coop.ts';
-import { COMMITTEE_SEAT_LIMITS } from '../types/coop.ts';
+import {
+  areAllCommitteeSeatsFilled,
+  COMMITTEE_SEAT_LIMITS,
+  TOTAL_COMMITTEE_SEATS,
+} from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime, formatShortDate, getDhakaTodayYmd } from '../utils/format.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
@@ -143,6 +150,13 @@ export function CommitteesView({
   } | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
 
+  // Inline effective period controls (when active committee seats are 100% filled)
+  const [inlineStartDate, setInlineStartDate] = useState('');
+  const [inlineEndDate, setInlineEndDate] = useState('');
+  const [inlineEndMode, setInlineEndMode] = useState<CommitteeEndDateMode>('auto');
+  const [inlineSaving, setInlineSaving] = useState(false);
+  const [inlineError, setInlineError] = useState<string | null>(null);
+
   const loadCommittees = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     setLoadError(null);
@@ -191,7 +205,7 @@ export function CommitteesView({
         setTermTitleInput(active.title);
         setStartDateInput(active.startDate);
         setEndDateInput(active.endDate);
-        setEndDateManual(true);
+        setEndDateManual(active.endDate !== addOneYearMinusOneDayClient(active.startDate));
         setNotesInput(active.notes || '');
         setShuraIds(active.shuraMembers.map((m) => m.memberId));
         setAccountsIds(active.accountsMembers.map((m) => m.memberId));
@@ -328,10 +342,22 @@ export function CommitteesView({
     try {
       const normalizedSmsId =
         smsReceiverId && bankHolderIds.includes(smsReceiverId) ? smsReceiverId : null;
+      const modalSeatsFull = areAllCommitteeSeatsFilled({
+        shuraCount: shuraIds.length,
+        accountsCount: accountsIds.length,
+        bankHolderCount: bankHolderIds.length,
+      });
+      const resolvedEndDate =
+        modalSeatsFull && !endDateManual
+          ? addOneYearMinusOneDayClient(startDateInput)
+          : endDateInput;
       const payload = {
         title: termTitleInput.trim() || undefined,
         startDate: startDateInput,
-        endDate: endDateInput,
+        endDate: resolvedEndDate,
+        ...(modalSeatsFull
+          ? { endDateMode: (endDateManual ? 'custom' : 'auto') as CommitteeEndDateMode }
+          : {}),
         notes: notesInput.trim(),
         shuraMemberIds: shuraIds,
         accountsMemberIds: accountsIds,
@@ -439,6 +465,114 @@ export function CommitteesView({
 
   const activeTerm = data?.activeTerm ?? null;
   const historyTerms = data?.historyTerms ?? [];
+
+  useEffect(() => {
+    if (!activeTerm) {
+      setInlineStartDate('');
+      setInlineEndDate('');
+      setInlineEndMode('auto');
+      setInlineError(null);
+      return;
+    }
+    setInlineStartDate(activeTerm.startDate);
+    setInlineEndDate(activeTerm.endDate);
+    const autoEnd = addOneYearMinusOneDayClient(activeTerm.startDate);
+    setInlineEndMode(activeTerm.endDate === autoEnd ? 'auto' : 'custom');
+    setInlineError(null);
+  }, [activeTerm]);
+
+  const activeSeatStatus = useMemo(() => {
+    if (!activeTerm) {
+      return {
+        filledTotal: 0,
+        isFull: false,
+        firstOpenKey: 'shura' as CommitteeKey,
+      };
+    }
+    const shuraCount = activeTerm.shuraMembers.length;
+    const accountsCount = activeTerm.accountsMembers.length;
+    const bankHolderCount = activeTerm.bankHolderMembers.length;
+    const filledTotal = shuraCount + accountsCount + bankHolderCount;
+    const isFull = areAllCommitteeSeatsFilled({
+      shuraCount,
+      accountsCount,
+      bankHolderCount,
+    });
+    const firstOpenKey: CommitteeKey =
+      shuraCount < COMMITTEE_SEAT_LIMITS.shura
+        ? 'shura'
+        : accountsCount < COMMITTEE_SEAT_LIMITS.accounts
+          ? 'accounts'
+          : 'bank_holders';
+    return {
+      filledTotal,
+      isFull,
+      firstOpenKey,
+    };
+  }, [activeTerm]);
+
+  function handleInlineStartDateChange(nextStart: string) {
+    setInlineStartDate(nextStart);
+    setInlineError(null);
+    if (inlineEndMode === 'auto' && /^\d{4}-\d{2}-\d{2}$/.test(nextStart)) {
+      setInlineEndDate(addOneYearMinusOneDayClient(nextStart));
+    }
+  }
+
+  function handleInlineEndModeChange(mode: CommitteeEndDateMode) {
+    triggerHaptic('selection');
+    setInlineEndMode(mode);
+    setInlineError(null);
+    if (mode === 'auto' && /^\d{4}-\d{2}-\d{2}$/.test(inlineStartDate)) {
+      setInlineEndDate(addOneYearMinusOneDayClient(inlineStartDate));
+    }
+  }
+
+  async function handleSaveInlineEffectivePeriod(e: FormEvent) {
+    e.preventDefault();
+    if (!activeTerm || !activeSeatStatus.isFull) return;
+
+    const targetEnd =
+      inlineEndMode === 'auto'
+        ? addOneYearMinusOneDayClient(inlineStartDate)
+        : inlineEndDate;
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(inlineStartDate) || !/^\d{4}-\d{2}-\d{2}$/.test(targetEnd)) {
+      setInlineError(t('invalidDateRange'));
+      return;
+    }
+    if (targetEnd < inlineStartDate) {
+      setInlineError(t('endBeforeStart'));
+      return;
+    }
+
+    setInlineSaving(true);
+    setInlineError(null);
+    try {
+      const res = await api.updateCommitteeTerm(activeTerm.id, {
+        startDate: inlineStartDate,
+        endDate: targetEnd,
+        endDateMode: inlineEndMode,
+      });
+      triggerHaptic('success');
+      setData(res.committees);
+      toast.success(
+        t('toastEffectivePeriodTitle'),
+        t('toastEffectivePeriodDesc', {
+          start: formatShortDate(inlineStartDate),
+          end: formatShortDate(targetEnd),
+        })
+      );
+      if (onRefresh) {
+        await onRefresh();
+      }
+    } catch (err) {
+      triggerHaptic('error');
+      setInlineError(err instanceof Error ? err.message : t('saveFailed'));
+    } finally {
+      setInlineSaving(false);
+    }
+  }
 
   function committeeTitle(key: CommitteeKey): string {
     if (key === 'shura') return t('committees.shura.title');
@@ -747,6 +881,162 @@ export function CommitteesView({
                 ) : null}
               </div>
             </section>
+
+            {/* Admin Effective Period Card: unlocked when all 12 committee seats are filled */}
+            {isAdmin && (
+              activeSeatStatus.isFull ? (
+                <section className="amanah-card-emerald border rounded-2xl p-4 sm:p-5 space-y-3.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Calendar className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {t('effectivePeriodTitle')}
+                        </h4>
+                        <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                          · {t('seatsFilledBadge', {
+                            filled: activeSeatStatus.filledTotal,
+                            total: TOTAL_COMMITTEE_SEATS,
+                          })}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        {t('effectivePeriodReadyHint')}
+                      </p>
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => void handleSaveInlineEffectivePeriod(e)}
+                    className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-3 items-end"
+                  >
+                    <div className="xl:col-span-3">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        {t('effectiveFromLabel')}
+                      </label>
+                      <DateInput
+                        required
+                        value={inlineStartDate}
+                        onChange={handleInlineStartDateChange}
+                        className="w-full min-h-[42px] px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#01141C] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      />
+                    </div>
+
+                    <div className="xl:col-span-4">
+                      <div className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        {t('effectiveEndModeLabel')}
+                      </div>
+                      <div
+                        role="group"
+                        aria-label={t('effectiveEndModeLabel')}
+                        className="grid grid-cols-2 p-1 rounded-xl bg-slate-100/90 dark:bg-[#01141C] border border-slate-200/85 dark:border-slate-700 min-h-[42px]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleInlineEndModeChange('auto')}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            inlineEndMode === 'auto'
+                              ? 'bg-emerald-700 text-white dark:bg-emerald-600'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {t('effectiveEndModeAuto')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleInlineEndModeChange('custom')}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            inlineEndMode === 'custom'
+                              ? 'bg-emerald-700 text-white dark:bg-emerald-600'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {t('effectiveEndModeCustom')}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="xl:col-span-3">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        {t('effectiveToLabel')}
+                      </label>
+                      <DateInput
+                        required
+                        min={inlineStartDate || undefined}
+                        disabled={inlineEndMode === 'auto'}
+                        value={
+                          inlineEndMode === 'auto' && /^\d{4}-\d{2}-\d{2}$/.test(inlineStartDate)
+                            ? addOneYearMinusOneDayClient(inlineStartDate)
+                            : inlineEndDate
+                        }
+                        onChange={(val) => {
+                          setInlineError(null);
+                          setInlineEndDate(val);
+                        }}
+                        className={`w-full min-h-[42px] px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#01141C] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${
+                          inlineEndMode === 'auto' ? 'opacity-75 cursor-not-allowed' : ''
+                        }`}
+                      />
+                    </div>
+
+                    <div className="xl:col-span-2">
+                      <button
+                        type="submit"
+                        disabled={
+                          inlineSaving ||
+                          (inlineStartDate === activeTerm.startDate &&
+                            (inlineEndMode === 'auto'
+                              ? addOneYearMinusOneDayClient(inlineStartDate)
+                              : inlineEndDate) === activeTerm.endDate)
+                        }
+                        className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium shadow-sm shadow-emerald-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{inlineSaving ? tCommon('saving') : t('saveEffectivePeriodBtn')}</span>
+                      </button>
+                    </div>
+                  </form>
+
+                  {inlineEndMode === 'auto' && /^\d{4}-\d{2}-\d{2}$/.test(inlineStartDate) && (
+                    <p className="text-xs text-emerald-800/85 dark:text-emerald-300/85">
+                      {t('effectiveAutoHint')} ({formatShortDate(inlineStartDate)} –{' '}
+                      {formatShortDate(addOneYearMinusOneDayClient(inlineStartDate))})
+                    </p>
+                  )}
+
+                  {inlineError && (
+                    <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/35 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300">
+                      {inlineError}
+                    </div>
+                  )}
+                </section>
+              ) : (
+                <section className="amanah-card-slate border rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500 mt-0.5 shrink-0" aria-hidden="true" />
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        {t('effectivePeriodLockedTitle', {
+                          filled: activeSeatStatus.filledTotal,
+                          total: TOTAL_COMMITTEE_SEATS,
+                        })}
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {t('effectivePeriodLockedHint')}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openEditorModal('edit', activeSeatStatus.firstOpenKey)}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#01141C] hover:bg-slate-50 dark:hover:bg-[#052735] text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t('assignOpenSeatsBtn')}</span>
+                  </button>
+                </section>
+              )
+            )}
 
             {/* 3 Committee Panels: Shura (5), Accounts (4), Bank Account Holders (3) */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -1126,6 +1416,14 @@ export function CommitteesView({
         startDateInput={startDateInput}
         onChangeStartDate={handleStartDateChange}
         endDateInput={endDateInput}
+        endDateManual={endDateManual}
+        onChangeEndDateMode={(manual) => {
+          triggerHaptic('selection');
+          setEndDateManual(manual);
+          if (!manual && /^\d{4}-\d{2}-\d{2}$/.test(startDateInput)) {
+            setEndDateInput(addOneYearMinusOneDayClient(startDateInput));
+          }
+        }}
         onChangeEndDate={(val) => {
           setEndDateManual(true);
           setEndDateInput(val);
@@ -1204,6 +1502,8 @@ interface CommitteeEditorModalProps {
   startDateInput: string;
   onChangeStartDate: (val: string) => void;
   endDateInput: string;
+  endDateManual: boolean;
+  onChangeEndDateMode: (manual: boolean) => void;
   onChangeEndDate: (val: string) => void;
   notesInput: string;
   onChangeNotes: (val: string) => void;
@@ -1235,6 +1535,8 @@ function CommitteeEditorModal({
   startDateInput,
   onChangeStartDate,
   endDateInput,
+  endDateManual,
+  onChangeEndDateMode,
   onChangeEndDate,
   notesInput,
   onChangeNotes,
@@ -1372,9 +1674,9 @@ function CommitteeEditorModal({
                 </div>
               )}
 
-              {/* Term Metadata */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-3">
+              {/* Term Metadata (Title & Notes) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('modal.termTitleLabel')}
                   </label>
@@ -1386,28 +1688,6 @@ function CommitteeEditorModal({
                     onChange={(e) => onChangeTermTitle(e.target.value)}
                     placeholder={t('modal.termTitlePlaceholder')}
                     className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#01141C] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    {t('modal.startDateLabel')}
-                  </label>
-                  <DateInput
-                    required
-                    value={startDateInput}
-                    onChange={onChangeStartDate}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#01141C] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    {t('modal.endDateLabel')}
-                  </label>
-                  <DateInput
-                    required
-                    value={endDateInput}
-                    onChange={onChangeEndDate}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#01141C] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                   />
                 </div>
                 <div>
@@ -1629,6 +1909,145 @@ function CommitteeEditorModal({
                   )}
                 </div>
               </div>
+
+              {/* Committee Effective Period: unlocked when all 12 seats are filled */}
+              {(() => {
+                const totalSelectedSeats =
+                  shuraIds.length + accountsIds.length + bankHolderIds.length;
+                const allSeatsFilled = areAllCommitteeSeatsFilled({
+                  shuraCount: shuraIds.length,
+                  accountsCount: accountsIds.length,
+                  bankHolderCount: bankHolderIds.length,
+                });
+                const displayedEndDate = !endDateManual && /^\d{4}-\d{2}-\d{2}$/.test(startDateInput)
+                  ? addOneYearMinusOneDayClient(startDateInput)
+                  : endDateInput;
+
+                return (
+                  <div
+                    className={`rounded-xl border p-3.5 space-y-3 transition-colors ${
+                      allSeatsFilled
+                        ? 'border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/45 dark:bg-emerald-950/20'
+                        : 'border-slate-200/85 dark:border-[#123342] bg-slate-50/80 dark:bg-[#01141C]/65'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
+                        {allSeatsFilled ? (
+                          <Calendar
+                            className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Lock
+                            className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{t('modal.effectivePeriodSectionTitle')}</span>
+                      </div>
+                      <span
+                        className={`font-mono text-xs font-semibold tabular-nums ${
+                          allSeatsFilled
+                            ? 'text-emerald-700 dark:text-emerald-300'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {t('seatsFilledBadge', {
+                          filled: totalSelectedSeats,
+                          total: TOTAL_COMMITTEE_SEATS,
+                        })}
+                      </span>
+                    </div>
+
+                    <p
+                      className={`text-xs leading-relaxed ${
+                        allSeatsFilled
+                          ? 'text-emerald-800/90 dark:text-emerald-200/85'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {allSeatsFilled
+                        ? t('modal.effectivePeriodUnlockedNote')
+                        : t('modal.effectivePeriodLockedNote', {
+                            filled: totalSelectedSeats,
+                            total: TOTAL_COMMITTEE_SEATS,
+                          })}
+                    </p>
+
+                    <div
+                      className={`grid grid-cols-1 sm:grid-cols-12 gap-3 items-end ${
+                        allSeatsFilled ? '' : 'opacity-55 pointer-events-none'
+                      }`}
+                    >
+                      <div className="sm:col-span-4">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                          {t('modal.startDateLabel')}
+                        </label>
+                        <DateInput
+                          required
+                          disabled={!allSeatsFilled}
+                          value={startDateInput}
+                          onChange={onChangeStartDate}
+                          className="w-full min-h-[42px] px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#01141C] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-4">
+                        <div className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                          {t('effectiveEndModeLabel')}
+                        </div>
+                        <div
+                          role="group"
+                          aria-label={t('effectiveEndModeLabel')}
+                          className="grid grid-cols-2 p-1 rounded-xl bg-slate-100/90 dark:bg-[#01141C] border border-slate-200/85 dark:border-slate-700 min-h-[42px]"
+                        >
+                          <button
+                            type="button"
+                            disabled={!allSeatsFilled}
+                            onClick={() => onChangeEndDateMode(false)}
+                            className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                              !endDateManual
+                                ? 'bg-emerald-700 text-white dark:bg-emerald-600'
+                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {t('effectiveEndModeAuto')}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!allSeatsFilled}
+                            onClick={() => onChangeEndDateMode(true)}
+                            className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                              endDateManual
+                                ? 'bg-emerald-700 text-white dark:bg-emerald-600'
+                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {t('effectiveEndModeCustom')}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="sm:col-span-4">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                          {t('modal.endDateLabel')}
+                        </label>
+                        <DateInput
+                          required
+                          min={startDateInput || undefined}
+                          disabled={!allSeatsFilled || !endDateManual}
+                          value={displayedEndDate}
+                          onChange={onChangeEndDate}
+                          className={`w-full min-h-[42px] px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#01141C] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${
+                            !allSeatsFilled || !endDateManual ? 'opacity-75 cursor-not-allowed' : ''
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {formError && (
                 <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/35 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300">

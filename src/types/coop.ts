@@ -1886,6 +1886,25 @@ export const COMMITTEE_SEAT_LIMITS: Record<CommitteeKey, number> = {
   bank_holders: 3,
 };
 
+export const TOTAL_COMMITTEE_SEATS =
+  COMMITTEE_SEAT_LIMITS.shura +
+  COMMITTEE_SEAT_LIMITS.accounts +
+  COMMITTEE_SEAT_LIMITS.bank_holders;
+
+export type CommitteeEndDateMode = 'auto' | 'custom';
+
+export function areAllCommitteeSeatsFilled(counts: {
+  shuraCount: number;
+  accountsCount: number;
+  bankHolderCount: number;
+}): boolean {
+  return (
+    counts.shuraCount >= COMMITTEE_SEAT_LIMITS.shura &&
+    counts.accountsCount >= COMMITTEE_SEAT_LIMITS.accounts &&
+    counts.bankHolderCount >= COMMITTEE_SEAT_LIMITS.bank_holders
+  );
+}
+
 export interface CommitteeMemberSeat {
   memberId: string;
   memberName: string;
