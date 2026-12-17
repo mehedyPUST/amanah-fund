@@ -934,7 +934,7 @@ export function AuditLogView({
         {error && (
           <div
             role="alert"
-            className="p-3.5 rounded-xl border-l-2 border-l-red-500 bg-red-50/85 dark:bg-red-950/35 text-xs text-red-800 dark:text-red-300"
+            className="p-3.5 rounded-xl border border-red-200 dark:border-red-800/70 bg-red-50/85 dark:bg-red-950/35 text-xs text-red-800 dark:text-red-300"
           >
             {error}
           </div>
@@ -942,7 +942,7 @@ export function AuditLogView({
 
         {/* Filter Bar: Activity Categories + Role, Actor, Date Range & Search */}
         <div className="space-y-3 pt-1">
-          <div className="flex flex-nowrap xl:flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/75 dark:border-slate-700/75 rounded-xl overflow-x-auto no-scrollbar w-full xl:w-fit">
+          <div className="flex flex-nowrap xl:flex-wrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#00151F]/80 border border-slate-200/75 dark:border-[#163948] rounded-xl overflow-x-auto no-scrollbar w-full xl:w-fit">
             {(
               [
                 { id: 'all', label: t('tabAll', { count: metrics.total }) },
@@ -972,7 +972,7 @@ export function AuditLogView({
                     <motion.span
                       layoutId="audit-category-pill"
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 bg-white dark:bg-slate-900 rounded-lg shadow-xs ring-1 ring-emerald-500/20"
+                      className="absolute inset-0 bg-white dark:bg-[#02232D] rounded-lg shadow-xs ring-1 ring-emerald-500/20"
                     />
                   )}
                   <span className="relative z-10">{tab.label}</span>
@@ -989,7 +989,7 @@ export function AuditLogView({
                 setRoleFilter(e.target.value as 'all' | UserRole);
                 setVisibleLimit(25);
               }}
-              className="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"
+              className="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"
             >
               <option value="all">{t('roleAll')}</option>
               <option value="admin">{t('roleAdmin')}</option>
@@ -1003,7 +1003,7 @@ export function AuditLogView({
                 setActorFilter(e.target.value);
                 setVisibleLimit(25);
               }}
-              className="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"
+              className="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"
             >
               <option value="all">{tSys('allAdminsManagers')}</option>
               {actorOptions.map((actor) => (
@@ -1021,7 +1021,7 @@ export function AuditLogView({
                 setDateFrom(val);
                 setVisibleLimit(25);
               }}
-              className="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"
+              className="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs font-mono rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"
             />
 
             <DateInput
@@ -1032,7 +1032,7 @@ export function AuditLogView({
                 setDateTo(val);
                 setVisibleLimit(25);
               }}
-              className="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"
+              className="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs font-mono rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"
             />
 
             <div className="relative col-span-2 lg:col-span-1">
@@ -1048,7 +1048,7 @@ export function AuditLogView({
                   setVisibleLimit(25);
                 }}
                 placeholder={t('searchPlaceholder')}
-                className="w-full pl-8 pr-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"
+                className="w-full pl-8 pr-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500 transition-colors"
               />
             </div>
           </div>
@@ -1056,7 +1056,7 @@ export function AuditLogView({
 
         {/* Live Site Activity Stream */}
         {loading && logs.length === 0 ? (
-          <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-[#163948] divide-y divide-slate-100 dark:divide-[#163948]">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="px-4 py-4 sm:px-6 flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3 flex-1">
@@ -1072,7 +1072,7 @@ export function AuditLogView({
             ))}
           </div>
         ) : filteredLogs.length === 0 ? (
-          <div className="p-8 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/55 dark:bg-slate-950/40 text-center space-y-2.5">
+          <div className="p-8 rounded-2xl border border-slate-200/85 dark:border-[#163948] bg-white/55 dark:bg-[#00151F]/50 text-center space-y-2.5">
             <div className="text-sm font-medium text-slate-800 dark:text-slate-200">
               {t('emptyTitle')}
             </div>
@@ -1088,14 +1088,14 @@ export function AuditLogView({
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-[#1c4b5e] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#082B39] cursor-pointer transition-colors"
               >
                 {tCommon('resetFilters')}
               </button>
             )}
           </div>
         ) : (
-          <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-[#163948] divide-y divide-slate-100 dark:divide-[#163948]">
             {displayedLogs.map((entry) => {
               const isOpen = expandedLogId === entry.id;
               const isJustArrived = newEntryIds.includes(entry.id);
@@ -1109,7 +1109,7 @@ export function AuditLogView({
                   className={`px-4 py-4 sm:px-6 transition-colors space-y-3 ${
                     isJustArrived
                       ? 'bg-emerald-50/60 dark:bg-emerald-950/25'
-                      : 'hover:bg-slate-50/70 dark:hover:bg-slate-900/75'
+                      : 'hover:bg-slate-50/70 dark:hover:bg-[#02232D]/65'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -1167,7 +1167,7 @@ export function AuditLogView({
                     <button
                       type="button"
                       onClick={() => setExpandedLogId(isOpen ? null : entry.id)}
-                      className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer self-start transition-colors"
+                      className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-xl border border-slate-200 dark:border-[#1c4b5e] text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#082B39] inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer self-start transition-colors"
                     >
                       <span>{isOpen ? t('hideEnvelope') : t('inspectEnvelope')}</span>
                       {isOpen ? (
@@ -1185,7 +1185,7 @@ export function AuditLogView({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
                         transition={{ duration: 0.16 }}
-                        className="ml-0 sm:ml-12 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/75 border-l-2 border-l-teal-500/70 space-y-2.5 text-xs"
+                        className="ml-0 sm:ml-12 p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#00151F]/75 border border-teal-200/80 dark:border-teal-800/60 space-y-2.5 text-xs"
                       >
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 font-mono text-slate-600 dark:text-slate-400 break-all">
                           <div>

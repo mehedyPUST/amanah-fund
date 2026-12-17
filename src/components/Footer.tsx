@@ -48,10 +48,10 @@ export function Footer() {
 
   return (
     <footer
-      className={`${isLoginPage ? 'hidden lg:block ' : ''}w-full bg-white/95 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] classic:border-[#e5e7eb] rounded-2xl shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden`}
+      className={`${isLoginPage ? 'hidden lg:block ' : ''}w-full bg-white/95 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] classic:border-[#e5e7eb] rounded-2xl shadow-[0_2px_10px_-6px_rgba(15,23,42,0.06)] dark:shadow-[0_6px_22px_-12px_rgba(0,10,15,0.58)] overflow-hidden`}
     >
       <div
-        className="h-[2px] w-full bg-gradient-to-r from-emerald-600/80 via-teal-500/55 to-transparent dark:from-[#00ED64]/75 dark:via-[#13AA52]/45 dark:to-transparent"
+        className="h-px w-full bg-gradient-to-r from-emerald-600/65 via-teal-500/40 to-transparent dark:from-[#00ED64]/55 dark:via-[#13AA52]/30 dark:to-transparent"
         aria-hidden="true"
       />
 
@@ -133,7 +133,7 @@ export function Footer() {
                 }}
                 className={`min-h-[44px] w-full inline-flex items-center justify-between gap-2 px-4 py-2 rounded-xl text-sm font-bold shadow-sm active:scale-[0.98] transition-all whitespace-nowrap ${
                   user
-                    ? 'bg-gradient-to-r from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] text-white dark:text-[#00151F] shadow-lg shadow-emerald-600/40 ring-2 ring-emerald-200 dark:ring-[#00ED64]/70'
+                    ? 'bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] dark:hover:from-[#7DFFB3] dark:hover:to-[#13AA52] text-white dark:text-[#00151F] shadow-emerald-600/20'
                     : 'bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-emerald-600/20'
                 }`}
               >

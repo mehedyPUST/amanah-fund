@@ -426,7 +426,7 @@ export function AuditActivityWidget({
         ) : error ? (
           <div
             role="alert"
-            className="p-4 rounded-xl border-l-2 border-l-rose-500 bg-rose-50/85 dark:bg-rose-950/30 text-xs text-rose-800 dark:text-rose-300"
+            className="p-4 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/85 dark:bg-rose-950/30 text-xs text-rose-800 dark:text-rose-300"
           >
             {error}
           </div>

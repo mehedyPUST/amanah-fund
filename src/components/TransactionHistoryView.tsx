@@ -432,8 +432,8 @@ export function TransactionHistoryView({
       aria-label={t('memberTxHistoryAria')}
       className={
         compact
-          ? 'amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200'
-          : 'border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none space-y-3 lg:amanah-card-teal lg:backdrop-blur-xl lg:border lg:border-teal-200/85 dark:lg:border-teal-800/60 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-4 lg:space-y-2.5 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200'
+          ? 'amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200'
+          : 'border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none space-y-3 lg:amanah-card-teal lg:backdrop-blur-xl lg:border lg:border-teal-200/85 dark:lg:border-teal-800/60 lg:rounded-2xl lg:p-4 lg:space-y-2.5 lg:shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] lg:dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200'
       }
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -449,7 +449,7 @@ export function TransactionHistoryView({
 
         <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto shrink-0">
           {!compact && isStaff && !isAdmin && (
-            <div className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth max-w-full items-center gap-1 p-0.5 bg-slate-100/90 dark:bg-slate-800/80 border border-teal-200/75 dark:border-teal-800/60 rounded-xl flex-1 sm:flex-none">
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth max-w-full items-center gap-1 p-0.5 bg-slate-100/90 dark:bg-[#00151F]/80 border border-teal-200/75 dark:border-teal-800/60 rounded-xl flex-1 sm:flex-none">
               {(
                 [
                   { id: 'mine', label: t('myTransactions') },

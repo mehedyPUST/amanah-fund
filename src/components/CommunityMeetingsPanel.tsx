@@ -1006,7 +1006,7 @@ export function CommunityMeetingsPanel({
 
                         {/* Agenda */}
                         {meeting.agenda && (
-                          <div className="rounded-xl bg-slate-50/90 dark:bg-slate-900/55 border border-slate-100 dark:border-slate-800 border-l-2 border-l-emerald-600/80 dark:border-l-emerald-500/80 px-4 py-3 space-y-1">
+                          <div className="rounded-xl bg-slate-50/90 dark:bg-[#00151F]/65 border border-emerald-200/80 dark:border-[#163948] px-4 py-3 space-y-1">
                             <div className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
                               Agenda
                             </div>

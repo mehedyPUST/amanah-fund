@@ -942,7 +942,7 @@ export function ContributionsView({
           <MotionCard
             hue="emerald"
             delay={0.02}
-            className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
+            className="backdrop-blur-xl border rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_26px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200"
           >
             <div className="text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">{t('ownSummary')}</div>
             {loading ? (
@@ -970,7 +970,7 @@ export function ContributionsView({
         <MotionCard
           hue="teal"
           delay={0.06}
-          className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
+          className="backdrop-blur-xl border rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_26px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200"
         >
           <div className="text-xs sm:text-[13px] font-medium text-teal-700 dark:text-teal-400">
             {isAdmin ? t('allMembersApprovedPool') : t('otherMembersSummary')}
@@ -995,7 +995,7 @@ export function ContributionsView({
         <MotionCard
           hue="amber"
           delay={0.1}
-          className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
+          className="backdrop-blur-xl border rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_26px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200"
         >
           <div className="text-xs sm:text-[13px] font-medium text-amber-700 dark:text-amber-400">{t('activeRequests')}</div>
           {loading ? (
@@ -1018,7 +1018,7 @@ export function ContributionsView({
         <MotionCard
           hue="rose"
           delay={0.14}
-          className={`backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200 ${isAdmin ? 'col-span-2 sm:col-span-1' : ''}`}
+          className={`backdrop-blur-xl border rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_26px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200 ${isAdmin ? 'col-span-2 sm:col-span-1' : ''}`}
         >
           <div className="text-xs sm:text-[13px] font-medium text-rose-700 dark:text-rose-400">{t('deniedRequests')}</div>
           {loading ? (
@@ -1239,7 +1239,7 @@ export function ContributionsView({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, delay: 0.04 }}
-        className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:bg-white/95 lg:dark:bg-[#021923]/94 lg:backdrop-blur-xl lg:border lg:border-slate-200/85 lg:dark:border-[#123342]/90 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/[0.04] lg:rounded-2xl lg:p-6 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)]"
+        className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:bg-white/95 lg:dark:bg-[#001E2B]/94 lg:backdrop-blur-xl lg:border lg:border-slate-200/85 lg:dark:border-[#163948] lg:rounded-2xl lg:p-6 lg:shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] lg:dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)]"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 mb-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1269,11 +1269,11 @@ export function ContributionsView({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t('searchPlaceholder')}
-                  className="w-full pl-8 pr-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs rounded-xl border border-slate-200/90 dark:border-[#163948] bg-white/95 dark:bg-[#01131B]/90 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  className="w-full pl-8 pr-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-sm sm:text-xs rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#00151F] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                 />
               </div>
 
-              <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90 w-full sm:w-fit">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#00151F]/80 rounded-xl border border-slate-200/75 dark:border-[#163948] w-full sm:w-fit">
                 {(
                   [
                     { id: 'all', label: t('tabAllCount', { count: scopedContributions.length }) },
@@ -1298,7 +1298,7 @@ export function ContributionsView({
                         <motion.span
                           layoutId="contrib-filter-pill"
                           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
+                          className="absolute inset-0 rounded-lg bg-white dark:bg-[#02232D] shadow-xs ring-1 ring-emerald-500/25"
                         />
                       )}
                       <span className="relative z-10">
@@ -1355,7 +1355,7 @@ export function ContributionsView({
                   return (
                     <div
                       key={item.id}
-                      className="rounded-2xl border border-slate-200/85 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021923]/94 p-3.5 sm:p-4 space-y-2.5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_26px_-14px_rgba(0,0,0,0.45)]"
+                      className="rounded-2xl border border-slate-200/85 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B]/94 p-3.5 sm:p-4 space-y-2.5 shadow-[0_6px_22px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_26px_-14px_rgba(0,10,15,0.62)]"
                     >
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="min-w-0">

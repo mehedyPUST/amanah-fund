@@ -404,7 +404,7 @@ export function SignInForm() {
   if (authChecking || (user && !noticeModal?.redirectHomeOnClose)) {
     return (
       <div className="py-4 sm:py-8">
-        <div className="lg:hidden w-full max-w-sm mx-auto rounded-3xl bg-white/92 dark:bg-[#021923]/92 border border-slate-200/80 dark:border-slate-800/80 overflow-hidden shadow-[0_24px_60px_-16px_rgba(15,23,42,0.16)]">
+        <div className="lg:hidden w-full max-w-sm mx-auto rounded-3xl bg-white/95 dark:bg-[#001E2B]/96 border border-slate-200/80 dark:border-[#163948] overflow-hidden shadow-[0_16px_44px_-16px_rgba(15,23,42,0.14)]">
           <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 px-5 py-4">
             <Skeleton width={160} height={22} baseColor="rgba(255,255,255,0.2)" highlightColor="rgba(255,255,255,0.35)" />
           </div>
@@ -414,7 +414,7 @@ export function SignInForm() {
             <Skeleton height={48} borderRadius={16} />
           </div>
         </div>
-        <div className="hidden lg:grid grid-cols-12 gap-6 items-stretch bg-white/88 dark:bg-slate-900/82 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-6 sm:p-8 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.14)]">
+        <div className="hidden lg:grid grid-cols-12 gap-6 items-stretch bg-white/92 dark:bg-[#001E2B]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-2xl p-6 sm:p-8 shadow-[0_8px_28px_-14px_rgba(15,23,42,0.1)]">
           <div className="lg:col-span-6 space-y-4">
             <Skeleton width={200} height={14} />
             <Skeleton width="75%" height={34} />
@@ -437,7 +437,7 @@ export function SignInForm() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-        className="lg:hidden w-full max-w-sm mx-auto rounded-3xl bg-white/96 dark:bg-[#021923]/96 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/80 dark:ring-white/10 shadow-[0_24px_60px_-16px_rgba(15,23,42,0.18)] dark:shadow-[0_24px_60px_-16px_rgba(0,0,0,0.65)] overflow-hidden"
+        className="lg:hidden w-full max-w-sm mx-auto rounded-3xl bg-white/96 dark:bg-[#001E2B]/96 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] shadow-[0_16px_44px_-16px_rgba(15,23,42,0.14)] dark:shadow-[0_20px_50px_-16px_rgba(0,10,15,0.65)] overflow-hidden"
       >
         {/* Brand Header */}
         <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 text-white px-4 sm:px-5 py-3.5 sm:py-4">
@@ -670,7 +670,7 @@ export function SignInForm() {
                       if (error) setError(null);
                     }}
                     placeholder={tAuth('emailPlaceholder')}
-                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                   />
                 </div>
 
@@ -693,7 +693,7 @@ export function SignInForm() {
                         if (error) setError(null);
                       }}
                       placeholder={tAuth('passwordPlaceholder')}
-                      className="w-full min-h-[44px] pl-3.5 pr-11 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                      className="w-full min-h-[44px] pl-3.5 pr-11 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                     />
                     <button
                       type="button"
@@ -744,7 +744,7 @@ export function SignInForm() {
             </div>
           )}
 
-          <div className="h-px bg-slate-200/80 dark:bg-slate-800" aria-hidden="true" />
+          <div className="h-px bg-slate-200/80 dark:bg-[#163948]" aria-hidden="true" />
 
           {/* New to Amanah Section */}
           <div className="space-y-2.5">
@@ -756,11 +756,11 @@ export function SignInForm() {
               <Link
                 href="/rules"
                 onClick={() => triggerHaptic('nav')}
-                className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium flex items-center justify-between gap-3 active:scale-[0.99] transition-all"
+                className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-[#1c4b5e] bg-slate-50/80 dark:bg-[#02232D] hover:bg-slate-100 dark:hover:bg-[#082B39] text-slate-800 dark:text-slate-100 text-sm font-medium flex items-center justify-between gap-3 active:scale-[0.99] transition-all"
               >
                 <span className="inline-flex items-center gap-2.5">
                   <BookOpen
-                    className="w-4.5 h-4.5 text-emerald-700 dark:text-emerald-400"
+                    className="w-4.5 h-4.5 text-emerald-700 dark:text-[#00ED64]"
                     aria-hidden="true"
                   />
                   <span>{tAuth('mobileGate.browseRules')}</span>
@@ -789,7 +789,7 @@ export function SignInForm() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
-        className="hidden lg:grid amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 rounded-2xl p-6 sm:p-9 shadow-[0_10px_36px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_16px_44px_-16px_rgba(0,0,0,0.6)] grid-cols-12 gap-8 lg:gap-12 items-center"
+        className="hidden lg:grid amanah-card-emerald backdrop-blur-xl border rounded-2xl p-6 sm:p-9 grid-cols-12 gap-8 lg:gap-12 items-center"
       >
         {/* Left Institutional Context Column */}
         <div className="lg:col-span-6 space-y-6 animate__animated animate__fadeIn">
@@ -817,7 +817,7 @@ export function SignInForm() {
             </p>
           </div>
 
-          <dl className="divide-y divide-slate-200/80 dark:divide-slate-800 border-t border-b border-slate-200/80 dark:border-slate-800 text-[13px]">
+          <dl className="divide-y divide-slate-200/80 dark:divide-[#163948] border-t border-b border-slate-200/80 dark:border-[#163948] text-[13px]">
             <div className="py-3 flex items-center justify-between gap-4">
               <dt className="text-slate-600 dark:text-slate-300">{tAuth('signInPage.sessionSecurity')}</dt>
               <dd className="font-mono font-medium text-slate-900 dark:text-slate-100">
@@ -1057,7 +1057,7 @@ export function SignInForm() {
                       if (error) setError(null);
                     }}
                     placeholder={tAuth('emailPlaceholder')}
-                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
+                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 rounded-xl border border-slate-300/90 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
                   />
                 </div>
 
@@ -1090,7 +1090,7 @@ export function SignInForm() {
                         if (error) setError(null);
                       }}
                       placeholder={tAuth('passwordPlaceholder')}
-                      className="w-full pl-3.5 pr-11 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
+                      className="w-full pl-3.5 pr-11 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 rounded-xl border border-slate-300/90 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 transition-colors"
                     />
                     <button
                       type="button"
@@ -1137,7 +1137,7 @@ export function SignInForm() {
             </div>
           )}
 
-          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 text-[13px] text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
+          <div className="pt-4 border-t border-slate-200/80 dark:border-[#163948] text-[13px] text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
             <span>{tAuth('signInPage.applyPrompt')}</span>
             <Link
               href="/signup-and-agreement"
@@ -1170,7 +1170,7 @@ export function SignInForm() {
                   exit={{ opacity: 0, scale: 0.96, y: 8 }}
                   transition={{ duration: 0.16 }}
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-md rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/96 dark:bg-slate-900/96 backdrop-blur-xl ring-1 ring-inset ring-white/80 dark:ring-white/10 p-6 shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)] space-y-4"
+                  className="w-full max-w-md rounded-2xl border border-slate-200/85 dark:border-[#163948] bg-white/98 dark:bg-[#001E2B]/98 backdrop-blur-xl p-6 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.26)] dark:shadow-[0_24px_56px_-14px_rgba(0,10,15,0.72)] space-y-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5">

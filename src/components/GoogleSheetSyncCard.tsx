@@ -380,7 +380,7 @@ export function GoogleSheetSyncCard({
       {googleAuthError && (
         <div
           role="alert"
-          className="rounded-xl border-l-2 border-l-rose-500 bg-rose-50/85 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300 space-y-2"
+          className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/85 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300 space-y-2"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-start gap-2">

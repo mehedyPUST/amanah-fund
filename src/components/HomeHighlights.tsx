@@ -98,7 +98,7 @@ export function HomeHighlights() {
   return (
     <div className="w-full space-y-8 sm:space-y-10">
       {/* Monthly Constitutional Cadence (Articles 5, 13–16) */}
-      <section className="amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl p-5 sm:p-7 space-y-5">
+      <section className="amanah-card-slate backdrop-blur-xl border rounded-2xl p-5 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-slate-200/75 dark:border-[#163948]">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
@@ -183,7 +183,7 @@ export function HomeHighlights() {
                   delay={idx * 0.04}
                   inView
                   interactive
-                  className="w-full rounded-2xl backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 p-5 sm:p-6 hover:shadow-[0_12px_30px_-14px_rgba(15,23,42,0.12)] flex flex-col justify-between gap-5 transition-all duration-200"
+                  className="w-full rounded-2xl backdrop-blur-xl border p-5 sm:p-6 hover:shadow-[0_8px_22px_-12px_rgba(15,23,42,0.1)] flex flex-col justify-between gap-5 transition-all duration-200"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-3">

@@ -309,7 +309,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
       aria-labelledby="faq-section-heading"
       className={`scroll-mt-4 w-full space-y-6 sm:space-y-7 text-slate-900 dark:text-slate-100 ${
         embedded
-          ? 'pt-6 sm:pt-8 border-t border-slate-200/80 dark:border-slate-800/80'
+          ? 'pt-6 sm:pt-8 border-t border-slate-200/80 dark:border-[#163948]'
           : ''
       }`}
     >
@@ -350,7 +350,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
             type="button"
             onClick={toggleExpandAll}
             disabled={loading || filteredItems.length === 0}
-            className="px-3.5 py-2 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white/95 dark:bg-slate-950/75 hover:bg-slate-50 dark:hover:bg-slate-800 text-[13px] font-medium text-slate-800 dark:text-slate-100 shadow-2xs transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            className="min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-300/90 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#02232D] hover:bg-slate-50 dark:hover:bg-[#082B39] text-[13px] font-medium text-slate-800 dark:text-slate-100 shadow-2xs transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
           >
             {allVisibleExpanded ? tFaq('collapseAll') : tFaq('expandAll')}
           </button>
@@ -406,7 +406,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                   id="faq-editor-category"
                   value={categoryInput}
                   onChange={(e) => setCategoryInput(e.target.value as FaqCategory)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F]"
                 >
                   {FAQ_CATEGORIES.filter((c) => c.key !== 'all').map((cat) => (
                     <option key={cat.key} value={cat.key}>
@@ -430,7 +430,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                   value={articleRefInput}
                   onChange={(e) => setArticleRefInput(e.target.value)}
                   placeholder={tFaq('policyRefPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F]"
                 />
               </div>
 
@@ -448,7 +448,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                   value={articleRefBnInput}
                   onChange={(e) => setArticleRefBnInput(e.target.value)}
                   placeholder={tFaq('policyRefBnPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F]"
                 />
               </div>
             </div>
@@ -469,7 +469,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                   value={questionInput}
                   onChange={(e) => setQuestionInput(e.target.value)}
                   placeholder={tFaq('questionPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F]"
                 />
               </div>
 
@@ -487,7 +487,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                   value={questionBnInput}
                   onChange={(e) => setQuestionBnInput(e.target.value)}
                   placeholder={tFaq('questionBnPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F]"
                 />
               </div>
             </div>
@@ -508,7 +508,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                   value={answerInput}
                   onChange={(e) => setAnswerInput(e.target.value)}
                   placeholder={tFaq('answerPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] leading-relaxed"
                 />
               </div>
 
@@ -526,7 +526,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                   value={answerBnInput}
                   onChange={(e) => setAnswerBnInput(e.target.value)}
                   placeholder={tFaq('answerBnPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] leading-relaxed"
                 />
               </div>
             </div>
@@ -536,7 +536,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                 type="button"
                 onClick={closeComposer}
                 disabled={submitting}
-                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#02232D] text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#082B39] cursor-pointer"
               >
                 {tCommon('cancel')}
               </button>
@@ -557,7 +557,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
         <div
           role="tablist"
           aria-label={tFaq('topicCategory')}
-          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-950/70 self-start"
+          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-slate-100/80 dark:bg-[#00151F]/80 self-start"
         >
           {FAQ_CATEGORIES.map((cat) => {
             const selected = cat.key === activeCategory;
@@ -571,14 +571,14 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                 className={`relative px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                   selected
                     ? 'text-slate-900 dark:text-white'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {selected && (
                   <motion.span
                     layoutId="faq-category-tab"
                     transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                    className="absolute inset-0 rounded-lg bg-white dark:bg-slate-800 shadow-xs border border-slate-200/70 dark:border-slate-700/70"
+                    className="absolute inset-0 rounded-lg bg-white dark:bg-[#082B39] shadow-xs border border-slate-200/70 dark:border-[#1c4b5e]"
                     aria-hidden="true"
                   />
                 )}
@@ -599,7 +599,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={tFaq('searchPlaceholder')}
             aria-label={tFaq('searchAria')}
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/75 text-[13px] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500"
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-white/90 dark:bg-[#02232D] text-[13px] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-500"
           />
         </div>
       </div>
@@ -681,7 +681,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                 hue="slate"
                 delay={Math.min(idx * 0.025, 0.16)}
                 inView
-                className="backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 rounded-2xl transition-all duration-200"
+                className="backdrop-blur-xl border rounded-2xl transition-all duration-200"
               >
                 <div className="p-5 flex items-start justify-between gap-2.5">
                   <button
@@ -714,8 +714,8 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                     <span
                       className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                         isOpen
-                          ? 'border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-100/75 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
-                          : 'border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400'
+                          ? 'border-emerald-300/80 dark:border-emerald-700/70 bg-emerald-100/75 dark:bg-emerald-950/50 text-emerald-700 dark:text-[#00ED64]'
+                          : 'border-slate-200/80 dark:border-[#1c4b5e] bg-white/80 dark:bg-[#02232D] text-slate-500 dark:text-slate-400'
                       }`}
                       aria-hidden="true"
                     >
@@ -732,7 +732,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                         onClick={() => openEditComposer(item)}
                         title={tFaq('editTitle')}
                         aria-label={tFaq('editAria', { question: localizedFaq.question })}
-                        className="w-7 h-7 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/80 hover:border-emerald-400 dark:hover:border-emerald-600 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center justify-center transition-colors cursor-pointer"
+                        className="w-7 h-7 rounded-lg border border-slate-200/80 dark:border-[#1c4b5e] bg-white/85 dark:bg-[#02232D] hover:border-emerald-400 dark:hover:border-emerald-600 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-[#00ED64] flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -759,7 +759,7 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
                       transition={{ duration: 0.18 }}
                       className="overflow-hidden"
                     >
-                      <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 dark:border-slate-800/80">
+                      <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 dark:border-[#163948]">
                         <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
                           {localizedFaq.answer}
                         </p>
@@ -774,20 +774,20 @@ export function FAQSection({ embedded = true }: { embedded?: boolean }) {
       )}
 
       {/* Footer CTA Row */}
-      <div className="pt-4 border-t border-slate-200/75 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="pt-4 border-t border-slate-200/75 dark:border-[#163948] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-[13px] text-slate-600 dark:text-slate-400">
           {tFaq('footerNote')}
         </p>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <Link
             href="/rules"
-            className="px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+            className="min-h-[40px] inline-flex items-center px-4 py-2 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#02232D] text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#082B39] active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
           >
             {tFaq('readFullCharter')}
           </Link>
           <Link
             href={user ? '/dashboard' : '/signup-and-agreement'}
-            className="group px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+            className="group min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-emerald-600/20 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
           >
             <span>{user ? tNav('dashboard') : tNav('joinAmanah')}</span>
             <ArrowRight

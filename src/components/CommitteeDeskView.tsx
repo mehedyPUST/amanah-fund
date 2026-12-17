@@ -2001,15 +2001,16 @@ export function CommitteeDeskView({
                           </span>
                           <StatusText status={loan.status} />
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                            className={`inline-flex items-center gap-1 text-xs font-semibold ${
                               urgency === 'emergency'
-                                ? 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                                ? 'text-rose-700 dark:text-rose-400'
                                 : urgency === 'high'
-                                  ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
-                                  : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300'
+                                  ? 'text-amber-700 dark:text-amber-400'
+                                  : 'text-slate-500 dark:text-slate-400 font-medium'
                             }`}
                           >
-                            {t(`urgencyLabel_${urgency}`)}
+                            <span aria-hidden="true">·</span>
+                            <span>{t(`urgencyLabel_${urgency}`)}</span>
                           </span>
                           <span className="font-mono font-semibold text-amber-700 dark:text-amber-300">
                             {t('shuraSignaturesProgress', {
@@ -2408,15 +2409,16 @@ export function CommitteeDeskView({
                           </span>
                           <StatusText status={loan.status} />
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                            className={`inline-flex items-center gap-1 text-xs font-semibold ${
                               urgency === 'emergency'
-                                ? 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                                ? 'text-rose-700 dark:text-rose-400'
                                 : urgency === 'high'
-                                  ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
-                                  : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300'
+                                  ? 'text-amber-700 dark:text-amber-400'
+                                  : 'text-slate-500 dark:text-slate-400 font-medium'
                             }`}
                           >
-                            {t(`urgencyLabel_${urgency}`)}
+                            <span aria-hidden="true">·</span>
+                            <span>{t(`urgencyLabel_${urgency}`)}</span>
                           </span>
                           {isDeferred && (
                             <span className="font-mono text-amber-700 dark:text-amber-400 font-medium">

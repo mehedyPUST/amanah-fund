@@ -200,7 +200,7 @@ function MobileBottomSheet({
                 onClose();
               }
             }}
-            className="relative z-10 w-full max-h-[88dvh] bg-white/98 dark:bg-slate-900/98 backdrop-blur-xl rounded-t-3xl border-t border-slate-200/90 dark:border-slate-800/90 ring-1 ring-inset ring-white/80 dark:ring-white/5 shadow-2xl flex flex-col overflow-hidden"
+            className="relative z-10 w-full max-h-[88dvh] bg-white/98 dark:bg-[#001E2B]/98 backdrop-blur-xl rounded-t-3xl border-t border-slate-200/90 dark:border-[#163948] shadow-2xl flex flex-col overflow-hidden"
           >
             <div
               onPointerDown={(e) => dragControls.start(e)}
@@ -208,12 +208,12 @@ function MobileBottomSheet({
             >
               <div className="pt-2.5 pb-1">
                 <div
-                  className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto"
+                  className="w-10 h-1 rounded-full bg-slate-300 dark:bg-[#1c4b5e] mx-auto"
                   aria-hidden="true"
                 />
               </div>
 
-              <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="px-4 py-2 border-b border-slate-100 dark:border-[#163948] flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                     {title}
@@ -232,7 +232,7 @@ function MobileBottomSheet({
                   }}
                   onPointerDown={(e) => e.stopPropagation()}
                   aria-label={tCommon('closeItem', { title })}
-                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer shrink-0"
+                  className="min-w-[44px] min-h-[44px] -mr-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#082B39] flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -244,7 +244,7 @@ function MobileBottomSheet({
             </div>
 
             {footer && (
-              <div className="px-4 py-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] border-t border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shrink-0">
+              <div className="px-4 py-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] border-t border-slate-200/80 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-md shrink-0">
                 {footer}
               </div>
             )}
@@ -290,7 +290,7 @@ function MfsGridTileButton({
       transition={MFS_TAP_SPRING}
       className={`group relative ${
         compact ? 'mfs-tile-compact gap-1.5 rounded-2xl' : 'mfs-tile gap-2 rounded-2xl'
-      } border ring-1 ring-inset ring-white dark:ring-white/[0.05] shadow-[0_4px_14px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.52)] hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.18)] flex flex-col items-center justify-center transition-all cursor-pointer ${TILE_SURFACE_CLASS}`}
+      } border shadow-[0_4px_14px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_6px_18px_-8px_rgba(0,10,15,0.58)] hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.18)] flex flex-col items-center justify-center transition-all cursor-pointer ${TILE_SURFACE_CLASS}`}
     >
       {typeof tile.badge === 'number' && tile.badge > 0 && (
         <span className="absolute top-1.5 right-1.5 z-10 flex items-center justify-center">
@@ -1298,7 +1298,7 @@ export function MobileDashboardHome({
             onClick={() => openSheetWithHaptic('pulse')}
             whileTap={{ scale: 0.96, y: 1.5 }}
             transition={MFS_TAP_SPRING}
-            className="min-h-[104px] p-3.5 rounded-2xl amanah-card-emerald border ring-1 ring-inset ring-white/80 dark:ring-white/[0.05] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
+            className="min-h-[104px] p-3.5 rounded-2xl amanah-card-emerald border shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2 w-full">
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -1332,7 +1332,7 @@ export function MobileDashboardHome({
             onClick={() => onNavigate('transaction-history')}
             whileTap={{ scale: 0.96, y: 1.5 }}
             transition={MFS_TAP_SPRING}
-            className="min-h-[104px] p-3.5 rounded-2xl amanah-card-sky border ring-1 ring-inset ring-white/80 dark:ring-white/5 shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
+            className="min-h-[104px] p-3.5 rounded-2xl amanah-card-sky border shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2 w-full">
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -1376,7 +1376,7 @@ export function MobileDashboardHome({
           <button
             type="button"
             onClick={openCustomizeSheet}
-            className="w-full min-h-[56px] p-3.5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/60 dark:bg-slate-900/50 text-xs text-slate-600 dark:text-slate-300 text-center hover:bg-white dark:hover:bg-slate-900 transition-colors cursor-pointer"
+            className="w-full min-h-[56px] p-3.5 rounded-2xl border border-dashed border-slate-300 dark:border-[#1c4b5e] bg-white/60 dark:bg-[#001E2B]/65 text-xs text-slate-600 dark:text-slate-300 text-center hover:bg-white dark:hover:bg-[#02232D] transition-colors cursor-pointer"
           >
             {tDash('mobile.noServicesSelected')}
           </button>
@@ -1409,7 +1409,7 @@ export function MobileDashboardHome({
               }}
               aria-expanded={moreExpanded}
               aria-controls="mfs-more-grid"
-              className="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/80 dark:ring-white/5 shadow-[0_2px_10px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_14px_-8px_rgba(0,0,0,0.4)] hover:bg-slate-50 dark:hover:bg-slate-800/75 active:scale-[0.99] flex items-center justify-between gap-2 transition-all cursor-pointer"
+              className="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white/95 dark:bg-[#001E2B]/94 border border-slate-200/80 dark:border-[#163948] shadow-[0_2px_10px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_14px_-8px_rgba(0,10,15,0.55)] hover:bg-slate-50 dark:hover:bg-[#02232D] active:scale-[0.99] flex items-center justify-between gap-2 transition-all cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate">
@@ -1476,7 +1476,7 @@ export function MobileDashboardHome({
           </button>
         </div>
 
-        <div className="rounded-2xl bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/80 dark:ring-white/5 shadow-[0_4px_18px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_6px_20px_-10px_rgba(0,0,0,0.45)] divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+        <div className="rounded-2xl bg-white/95 dark:bg-[#001E2B]/94 border border-slate-200/80 dark:border-[#163948] shadow-[0_4px_16px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_6px_20px_-10px_rgba(0,10,15,0.55)] divide-y divide-slate-100 dark:divide-[#163948] overflow-hidden">
           {activityLoading && recentActivity.length === 0 ? (
             <MobileActivityRowsSkeleton rows={3} />
           ) : recentActivity.length === 0 ? (
@@ -1489,7 +1489,7 @@ export function MobileDashboardHome({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.target)}
-                className="w-full min-h-[60px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 active:bg-slate-100 dark:active:bg-slate-800 transition-colors cursor-pointer"
+                className="w-full min-h-[60px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-[#02232D] active:bg-slate-100 dark:active:bg-[#082B39] transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <span

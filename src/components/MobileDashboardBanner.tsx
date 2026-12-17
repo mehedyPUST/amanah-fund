@@ -21,6 +21,7 @@ import type {
 } from '../types/coop.ts';
 import { formatMoney, formatShortDate } from '../utils/format.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
+import lifecycleHalalCapitalImg from '../assets/images/lifecycle_halal_capital_1797403444775.jpg';
 
 type BannerHue = 'emerald' | 'teal' | 'amber' | 'sky';
 
@@ -610,11 +611,10 @@ export function MobileDashboardBanner({
                   <div className="flex items-center gap-1.5 shrink-0">
                     {slide.visual.kind === 'investment' &&
                       (!investmentImgFailed ? (
-                        <div className="w-[96px] sm:w-[122px] h-[66px] sm:h-[74px] rounded-xl overflow-hidden border border-teal-300/70 dark:border-teal-700/60 bg-slate-100 dark:bg-slate-900 shadow-xs pointer-events-none select-none shrink-0">
+                        <div className="w-[96px] sm:w-[122px] h-[66px] sm:h-[74px] rounded-xl overflow-hidden border border-teal-300/70 dark:border-[#114B59] bg-slate-100 dark:bg-[#02232D] shadow-xs pointer-events-none select-none shrink-0">
                           <img
-                            src="https://miro.medium.com/v2/1*m-SggRQCFQnJv3TL65I6zQ.jpeg"
+                            src={lifecycleHalalCapitalImg.src}
                             alt={tLife('caption')}
-                            referrerPolicy="no-referrer"
                             onError={() => setInvestmentImgFailed(true)}
                             className="w-full h-full object-cover"
                           />

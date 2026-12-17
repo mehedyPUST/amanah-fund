@@ -2340,7 +2340,7 @@ export function DashboardShell() {
       }`}
     >
       {/* GRID 1 */}
-      <div className="hidden lg:flex lg:col-start-1 lg:row-start-1 h-[60px] shrink-0 items-center justify-start gap-2.5 px-[21px] overflow-hidden bg-white/98 dark:bg-slate-900/92 classic:bg-white backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-slate-800/85 classic:border-[#e5e7eb] classic:border-t-2 classic:border-t-[#f85606] ring-1 ring-inset ring-white dark:ring-white/5 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] z-30">
+      <div className="hidden lg:flex lg:col-start-1 lg:row-start-1 h-[60px] shrink-0 items-center justify-start gap-2.5 px-[21px] overflow-hidden bg-white/98 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] classic:border-t-2 classic:border-t-[#f85606] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_-12px_rgba(0,10,15,0.62)] z-30">
         <AmanahLogo size="sm" decorative />
         <div
           aria-hidden={sidebarCollapsed || undefined}
@@ -2360,14 +2360,14 @@ export function DashboardShell() {
       </div>
 
       {/* GRID 2 */}
-      <header className="lg:col-start-2 lg:row-start-1 h-[54px] sm:h-[56px] lg:h-[60px] shrink-0 bg-white/98 dark:bg-slate-900/92 classic:bg-white backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-300/80 dark:border-slate-800/85 classic:border-[#e5e7eb] classic:border-t-2 classic:border-t-[#f85606] lg:ring-1 lg:ring-inset lg:ring-white lg:dark:ring-white/5 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
+      <header className="lg:col-start-2 lg:row-start-1 h-[54px] sm:h-[56px] lg:h-[60px] shrink-0 bg-white/98 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] classic:border-t-2 classic:border-t-[#f85606] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_-12px_rgba(0,10,15,0.62)] px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => (mobileNavOpen ? closeMobileDrawer() : openMobileDrawer())}
             aria-label={mobileNavOpen ? tCommon('closeNavigationMenu') : tCommon('openNavigationMenu')}
             aria-expanded={mobileNavOpen}
-            className="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200/85 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 hover:bg-emerald-50/70 dark:hover:bg-slate-800 active:scale-95 flex items-center justify-center transition-all cursor-pointer shrink-0 shadow-2xs"
+            className="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200/85 dark:border-[#1c4b5e] bg-white/90 dark:bg-[#02232D] text-slate-700 dark:text-slate-200 hover:bg-emerald-50/70 dark:hover:bg-[#082B39] active:scale-95 flex items-center justify-center transition-all cursor-pointer shrink-0 shadow-2xs"
           >
             {mobileNavOpen ? (
               <X className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -2405,7 +2405,7 @@ export function DashboardShell() {
               if (isMobileViewport()) setMobileBrowseMode(true);
             }}
             title={tNav('publicWebsite')}
-            className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200/85 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/75 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white shadow-2xs transition-colors whitespace-nowrap shrink-0"
+            className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200/85 dark:border-[#1c4b5e] bg-white/85 dark:bg-[#02232D] text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-[#082B39] hover:text-slate-900 dark:hover:text-white shadow-2xs transition-colors whitespace-nowrap shrink-0"
           >
             <Home className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{tNav('home')}</span>
@@ -2475,7 +2475,7 @@ export function DashboardShell() {
             disabled={dataLoading}
             title={tCommon('refreshDashboardTitle')}
             aria-label={tCommon('refreshDashboard')}
-            className="hidden lg:flex w-9 h-9 rounded-xl border border-slate-200/85 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/75 text-slate-600 dark:text-slate-300 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 hover:border-emerald-300 dark:hover:border-emerald-800 hover:text-emerald-700 dark:hover:text-emerald-300 active:scale-95 shadow-2xs transition-all items-center justify-center cursor-pointer shrink-0 disabled:opacity-70"
+            className="hidden lg:flex w-9 h-9 rounded-xl border border-slate-200/85 dark:border-[#1c4b5e] bg-white/85 dark:bg-[#02232D] text-slate-600 dark:text-slate-300 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 hover:border-emerald-300 dark:hover:border-emerald-800 hover:text-emerald-700 dark:hover:text-emerald-300 active:scale-95 shadow-2xs transition-all items-center justify-center cursor-pointer shrink-0 disabled:opacity-70"
           >
             <RefreshCw
               className={`w-4 h-4 shrink-0 ${dataLoading ? 'animate-spin text-emerald-600 dark:text-emerald-400' : ''}`}
@@ -2498,7 +2498,7 @@ export function DashboardShell() {
       <div className="group/sidebar relative hidden lg:flex lg:col-start-1 lg:row-start-2 min-h-0 h-full z-30">
         <aside
           id="dashboard-desktop-sidebar"
-          className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-white/98 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] ring-1 ring-inset ring-white dark:ring-white/[0.05] shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]"
+          className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-white/98 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]"
         >
           <nav
             className="flex-1 min-h-0 px-2.5 py-3.5 overflow-y-auto overflow-x-hidden scrollbar-subtle"
@@ -2507,7 +2507,7 @@ export function DashboardShell() {
             {renderDashboardNavItems(false)}
           </nav>
 
-          <div className="border-t border-slate-200/75 dark:border-slate-800/80 p-2.5 space-y-2">
+          <div className="border-t border-slate-200/75 dark:border-[#163948] p-2.5 space-y-2">
             <button
               type="button"
               onClick={() => navigateToPage('my-profile', false)}
@@ -2515,8 +2515,8 @@ export function DashboardShell() {
               aria-label={sidebarCollapsed ? user.name : undefined}
               className={`w-full text-left min-w-0 rounded-xl border px-[10px] py-2 flex items-center gap-2.5 overflow-hidden transition-[background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
                 sidebarCollapsed
-                  ? 'border-transparent bg-transparent hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
-                  : 'border-slate-200/75 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-950/45 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+                  ? 'border-transparent bg-transparent hover:bg-slate-100/80 dark:hover:bg-[#082B39]'
+                  : 'border-slate-200/75 dark:border-[#163948] bg-slate-50/80 dark:bg-[#00151F]/65 hover:bg-slate-100/80 dark:hover:bg-[#082B39]'
               }`}
             >
               <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-700 to-teal-700 dark:from-emerald-600 dark:to-teal-600 classic:from-[#F85606] classic:to-[#C43C00] text-white text-xs font-bold flex items-center justify-center shadow-2xs shrink-0">
@@ -2664,13 +2664,13 @@ export function DashboardShell() {
                 exit={{ opacity: 0, x: -24 }}
                 transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 aria-label={tCommon('dashboardMenuAria')}
-                className="fixed left-3 sm:left-4 top-[60px] sm:top-[64px] w-[72vw] max-w-[300px] max-h-[calc(100dvh-70px)] sm:max-h-[calc(100dvh-76px)] z-[50] lg:hidden amanah-card-emerald backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 p-2.5 flex flex-col gap-1.5 shadow-2xl"
+                className="fixed left-3 sm:left-4 top-[60px] sm:top-[64px] w-[72vw] max-w-[300px] max-h-[calc(100dvh-70px)] sm:max-h-[calc(100dvh-76px)] z-[50] lg:hidden amanah-card-emerald backdrop-blur-xl rounded-2xl border p-2.5 flex flex-col gap-1.5 shadow-xl"
               >
               {/* Compact User Profile Header */}
               <button
                 type="button"
                 onClick={() => navigateToPage('my-profile', true)}
-                className="w-full text-left flex items-center gap-2.5 px-1.5 pb-2.5 pt-0.5 border-b border-slate-200/80 dark:border-slate-800 min-w-0 shrink-0 hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer"
+                className="w-full text-left flex items-center gap-2.5 px-1.5 pb-2.5 pt-0.5 border-b border-slate-200/80 dark:border-[#163948] min-w-0 shrink-0 hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer"
               >
                 {(() => {
                   const drawerPhotoUrl = user.registrationDetails?.photoUrl || user.photoUrl;
@@ -2742,7 +2742,7 @@ export function DashboardShell() {
                 {renderMobileDrawerNav()}
               </nav>
 
-              <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800 flex flex-col gap-1.5 shrink-0">
+              <div className="pt-1.5 border-t border-slate-200/80 dark:border-[#163948] flex flex-col gap-1.5 shrink-0">
                 <Link
                   href="/?browse=1"
                   onClick={() => {
@@ -2751,7 +2751,7 @@ export function DashboardShell() {
                     setMobileBrowseMode(true);
                     setMobileNavOpen(false);
                   }}
-                  className="w-full min-h-[40px] py-2 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 text-[13.5px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center justify-start gap-2 whitespace-nowrap"
+                  className="w-full min-h-[40px] py-2 px-2.5 rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white/80 dark:bg-[#02232D] text-[13.5px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#082B39] transition-colors flex items-center justify-start gap-2 whitespace-nowrap"
                 >
                   <Home className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
                   <span className="truncate">{tNav('home')}</span>
@@ -2770,7 +2770,7 @@ export function DashboardShell() {
                   <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">{tNav('signOut')}</span>
                 </button>
-                <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-slate-800/80 flex items-center gap-1.5">
+                <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-[#163948] flex items-center gap-1.5">
                   <LanguageSwitcher variant="compact" className="h-9 px-2.5 text-[12.5px] gap-1.5" />
                   <ThemeSwitcher variant="labeled" className="flex-1 min-w-0 h-9 text-[12.5px]" />
                 </div>
@@ -2784,7 +2784,7 @@ export function DashboardShell() {
       {/* GRID 4: Multi-Page Dashboard Content */}
       <main
         data-surface="app"
-        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-[#eaf0f6]/95 lg:dark:bg-[#001E2B]/94 classic:lg:bg-[#eff0f5] lg:backdrop-blur-xl lg:rounded-2xl lg:border lg:border-slate-300/80 lg:dark:border-[#163948] classic:lg:border-[#e5e7eb] lg:ring-1 lg:ring-inset lg:ring-white/80 lg:dark:ring-white/[0.05] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_28px_-14px_rgba(15,23,42,0.1)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
+        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-[#eaf0f6]/95 lg:dark:bg-[#001E2B]/94 classic:lg:bg-[#eff0f5] lg:backdrop-blur-xl lg:rounded-2xl lg:border lg:border-slate-300/80 lg:dark:border-[#163948] classic:lg:border-[#e5e7eb] lg:shadow-[0_8px_26px_-14px_rgba(15,23,42,0.09)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
       >
         <div
           ref={mainScrollRef}
@@ -2823,7 +2823,7 @@ export function DashboardShell() {
                       initial={{ opacity: 0, y: -6 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.18 }}
-                      className={`rounded-xl border backdrop-blur-md p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs transition-all duration-200 hover:shadow-md ${isApproved
+                      className={`rounded-xl border backdrop-blur-md p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs transition-colors duration-200 ${isApproved
                         ? 'bg-emerald-50/75 dark:bg-emerald-950/40 border-emerald-200/80 dark:border-emerald-900/60'
                         : 'bg-red-50/75 dark:bg-red-950/40 border-red-200/80 dark:border-red-900/60'
                         }`}
@@ -2902,7 +2902,7 @@ export function DashboardShell() {
                         <button
                           type="button"
                           onClick={() => navigateToPage('notifications', false)}
-                          className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+                          className="px-3 py-2 rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white/80 dark:bg-[#02232D] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-[#082B39] transition-colors whitespace-nowrap cursor-pointer"
                         >
                           {tNav('notifications')}
                         </button>
@@ -2911,7 +2911,7 @@ export function DashboardShell() {
                           onClick={() => void handleDismissLoanDecisionAlert(alert.id)}
                           aria-label={tDash('alerts.markReadDismiss')}
                           title={tDash('alerts.markReadDismiss')}
-                          className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 transition-colors cursor-pointer"
+                          className="p-2 rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white/80 dark:bg-[#02232D] text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-[#082B39] transition-colors cursor-pointer"
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -2947,7 +2947,7 @@ export function DashboardShell() {
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.18 }}
-                className="bg-amber-50/75 dark:bg-amber-950/40 backdrop-blur-md border border-amber-200/80 dark:border-amber-900/60 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-200"
+                className="bg-amber-50/75 dark:bg-amber-950/40 backdrop-blur-md border border-amber-200/80 dark:border-amber-900/60 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs transition-colors duration-200"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <div className="w-9 h-9 rounded-lg bg-amber-600/15 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">

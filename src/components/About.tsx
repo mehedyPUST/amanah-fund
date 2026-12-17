@@ -43,7 +43,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       description: t('p1Desc'),
       hue: 'emerald',
       iconBoxClass:
-        'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-500/20',
+        'bg-emerald-100/85 dark:bg-emerald-950/60 border border-emerald-300/80 dark:border-[#00ED64]/30 text-emerald-700 dark:text-[#00ED64]',
     },
     {
       key: 'p2',
@@ -53,7 +53,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       description: t('p2Desc'),
       hue: 'sky',
       iconBoxClass:
-        'bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-md shadow-blue-500/20',
+        'bg-sky-100/85 dark:bg-sky-950/60 border border-sky-300/80 dark:border-sky-500/30 text-sky-700 dark:text-sky-300',
     },
     {
       key: 'p3',
@@ -63,7 +63,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       description: t('p3Desc'),
       hue: 'violet',
       iconBoxClass:
-        'bg-gradient-to-br from-purple-500 to-purple-600 text-white shadow-md shadow-purple-500/20',
+        'bg-violet-100/85 dark:bg-violet-950/60 border border-violet-300/80 dark:border-violet-500/30 text-violet-700 dark:text-violet-300',
     },
     {
       key: 'p4',
@@ -73,7 +73,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       description: t('p4Desc'),
       hue: 'amber',
       iconBoxClass:
-        'bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/20',
+        'bg-amber-100/85 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-500/30 text-amber-700 dark:text-amber-300',
     },
     {
       key: 'p5',
@@ -83,7 +83,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       description: t('p5Desc'),
       hue: 'teal',
       iconBoxClass:
-        'bg-gradient-to-br from-teal-500 to-teal-600 text-white shadow-md shadow-teal-500/20',
+        'bg-teal-100/85 dark:bg-teal-950/60 border border-teal-300/80 dark:border-teal-500/30 text-teal-700 dark:text-teal-300',
     },
   ];
 
@@ -135,7 +135,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       hue: 'emerald',
       Icon: Vote,
       iconBoxClass:
-        'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-500/20',
+        'bg-emerald-100/85 dark:bg-emerald-950/60 border border-emerald-300/80 dark:border-[#00ED64]/30 text-emerald-700 dark:text-[#00ED64]',
     },
     {
       key: 'g2',
@@ -145,7 +145,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       hue: 'sky',
       Icon: Users,
       iconBoxClass:
-        'bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-md shadow-blue-500/20',
+        'bg-sky-100/85 dark:bg-sky-950/60 border border-sky-300/80 dark:border-sky-500/30 text-sky-700 dark:text-sky-300',
     },
     {
       key: 'g3',
@@ -155,7 +155,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       hue: 'violet',
       Icon: Scale,
       iconBoxClass:
-        'bg-gradient-to-br from-purple-500 to-purple-600 text-white shadow-md shadow-purple-500/20',
+        'bg-violet-100/85 dark:bg-violet-950/60 border border-violet-300/80 dark:border-violet-500/30 text-violet-700 dark:text-violet-300',
     },
     {
       key: 'g4',
@@ -164,7 +164,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       desc: t('governance.g4Desc'),
       hue: 'amber',
       iconBoxClass:
-        'bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/20',
+        'bg-amber-100/85 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-500/30 text-amber-700 dark:text-amber-300',
       Icon: Landmark,
     },
   ];
@@ -232,7 +232,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
     return (
       <div className="w-full text-slate-900 dark:text-slate-100">
         <section className="space-y-5 sm:space-y-6">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-slate-200/75 dark:border-slate-800">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-slate-200/75 dark:border-[#163948]">
             <div className="max-w-3xl space-y-2">
               <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
                 {t('eyebrow')}
@@ -256,11 +256,11 @@ export function About({ embedded = false }: { embedded?: boolean }) {
                   hue={pillar.hue}
                   delay={idx * 0.03}
                   inView
-                  className={`${spanClass} backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 p-5 space-y-3 transition-all duration-200`}
+                  className={`${spanClass} backdrop-blur-xl rounded-2xl border p-5 space-y-3 transition-all duration-200`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div
-                      className={`w-9 h-9 rounded-xl shadow-2xs flex items-center justify-center ${pillar.iconBoxClass}`}
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center ${pillar.iconBoxClass}`}
                     >
                       <Icon className="w-4 h-4" aria-hidden="true" />
                     </div>
@@ -289,7 +289,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       <MotionCard
         as="section"
         hue="emerald"
-        className="backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-5 sm:p-8 lg:p-10 space-y-6"
+        className="backdrop-blur-xl border rounded-2xl p-5 sm:p-8 lg:p-10 space-y-6"
       >
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-slate-200/80 dark:border-[#163948]">
           <div className="max-w-3xl space-y-3">
@@ -359,7 +359,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       </MotionCard>
 
       {/* Section 1: Founding Covenant (Articles 01–04) */}
-      <section className="bg-gradient-to-b from-white/98 to-slate-50/50 dark:from-[#02232D]/96 dark:to-[#001E2B]/98 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/75 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-5 sm:p-8 space-y-6">
+      <section className="amanah-card-slate backdrop-blur-xl border rounded-2xl p-5 sm:p-8 space-y-6">
         <div className="space-y-1.5 pb-4 border-b border-slate-200/75 dark:border-[#163948]">
           <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
             {t('covenant.eyebrow')}
@@ -446,11 +446,11 @@ export function About({ embedded = false }: { embedded?: boolean }) {
                 hue={unit.hue}
                 delay={idx * 0.03}
                 inView
-                className="backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 p-5 sm:p-6 space-y-3"
+                className="backdrop-blur-xl rounded-2xl border p-5 sm:p-6 space-y-3"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div
-                    className={`w-9 h-9 rounded-xl shadow-2xs flex items-center justify-center ${unit.iconBoxClass}`}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center ${unit.iconBoxClass}`}
                   >
                     <Icon className="w-4 h-4" aria-hidden="true" />
                   </div>
@@ -471,7 +471,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       </section>
 
       {/* Section 3: Statutory Member Protections (Articles 05–12, 17–18, 21–22) */}
-      <section className="bg-gradient-to-b from-white/98 to-slate-50/50 dark:from-[#02232D]/96 dark:to-[#001E2B]/98 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/75 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-5 sm:p-8 space-y-6">
+      <section className="amanah-card-slate backdrop-blur-xl border rounded-2xl p-5 sm:p-8 space-y-6">
         <div className="space-y-1.5 pb-4 border-b border-slate-200/75 dark:border-[#163948]">
           <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
             {t('policies.eyebrow')}
@@ -518,11 +518,11 @@ export function About({ embedded = false }: { embedded?: boolean }) {
           <MotionCard
             hue="deep-emerald"
             inView
-            className="lg:col-span-5 backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 p-5 sm:p-6 flex flex-col justify-between gap-4"
+            className="lg:col-span-5 backdrop-blur-xl rounded-2xl border p-5 sm:p-6 flex flex-col justify-between gap-4"
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/20 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-emerald-100/85 dark:bg-emerald-950/60 border border-emerald-300/80 dark:border-[#00ED64]/30 text-emerald-700 dark:text-[#00ED64] flex items-center justify-center">
                   <Building2 className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-[#00ED64]">
@@ -541,7 +541,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
           <MotionCard
             hue="teal"
             inView
-            className="lg:col-span-7 backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 p-5 sm:p-6 space-y-4"
+            className="lg:col-span-7 backdrop-blur-xl rounded-2xl border p-5 sm:p-6 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
@@ -603,11 +603,11 @@ export function About({ embedded = false }: { embedded?: boolean }) {
                 hue={pillar.hue}
                 delay={idx * 0.03}
                 inView
-                className={`${spanClass} backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 p-5 space-y-3 transition-all duration-200`}
+                className={`${spanClass} backdrop-blur-xl rounded-2xl border p-5 space-y-3 transition-all duration-200`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div
-                    className={`w-9 h-9 rounded-xl shadow-2xs flex items-center justify-center ${pillar.iconBoxClass}`}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center ${pillar.iconBoxClass}`}
                   >
                     <Icon className="w-4 h-4" aria-hidden="true" />
                   </div>
@@ -631,7 +631,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       <MotionCard
         hue="emerald"
         inView
-        className="backdrop-blur-xl rounded-2xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+        className="backdrop-blur-xl rounded-2xl border p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
       >
         <div className="space-y-1.5 max-w-2xl">
           <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white text-balance">

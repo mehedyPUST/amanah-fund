@@ -84,7 +84,7 @@ export function OverviewView({
   if (loading && !overviewError) {
     return (
       <div className="space-y-3">
-        <div className="bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 rounded-xl sm:rounded-2xl p-3 sm:p-4 space-y-3">
+        <div className="bg-white/90 dark:bg-[#001E2B]/90 backdrop-blur-md border border-slate-200/80 dark:border-[#163948] rounded-xl sm:rounded-2xl p-3 sm:p-4 space-y-3">
           <Skeleton width={260} height={14} />
           <Skeleton width={320} height={22} />
         </div>
@@ -92,7 +92,7 @@ export function OverviewView({
           {[1, 2, 3, 4].map((k) => (
             <div
               key={k}
-              className="bg-white/90 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4"
+              className="bg-white/90 dark:bg-[#001E2B]/90 backdrop-blur-md border border-slate-200/80 dark:border-[#163948] rounded-2xl p-4"
             >
               <Skeleton width="55%" height={14} />
               <div className="mt-3">
@@ -108,7 +108,7 @@ export function OverviewView({
           {[1, 2, 3, 4].map((k) => (
             <div
               key={k}
-              className="bg-white/75 dark:bg-slate-900/75 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 rounded-xl p-3.5 sm:p-4 space-y-2"
+              className="bg-white/75 dark:bg-[#001E2B]/80 backdrop-blur-md border border-slate-200/80 dark:border-[#163948] rounded-xl p-3.5 sm:p-4 space-y-2"
             >
               <Skeleton width="65%" height={12} />
               <Skeleton width="50%" height={20} />
@@ -117,11 +117,11 @@ export function OverviewView({
           ))}
         </div>
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
-          <div className="xl:col-span-6 bg-white/75 dark:bg-slate-900/75 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 rounded-xl p-4 sm:p-5 space-y-3">
+          <div className="xl:col-span-6 bg-white/75 dark:bg-[#001E2B]/80 backdrop-blur-md border border-slate-200/80 dark:border-[#163948] rounded-xl p-4 sm:p-5 space-y-3">
             <Skeleton width={190} height={18} />
             <Skeleton height={150} borderRadius={10} />
           </div>
-          <div className="xl:col-span-6 bg-white/75 dark:bg-slate-900/75 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 rounded-xl p-4 sm:p-5 space-y-3">
+          <div className="xl:col-span-6 bg-white/75 dark:bg-[#001E2B]/80 backdrop-blur-md border border-slate-200/80 dark:border-[#163948] rounded-xl p-4 sm:p-5 space-y-3">
             <Skeleton width={210} height={18} />
             <Skeleton height={150} borderRadius={10} />
           </div>
@@ -239,7 +239,7 @@ export function OverviewView({
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
-        className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200"
+        className="amanah-card-emerald border rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-colors duration-200"
       >
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400">

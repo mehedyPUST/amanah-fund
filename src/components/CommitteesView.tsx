@@ -1633,9 +1633,9 @@ function CommitteeEditorModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
             transition={{ duration: 0.2 }}
-            className="w-full max-w-3xl bg-white dark:bg-[#021923] border border-slate-200 dark:border-[#123342] rounded-2xl shadow-2xl overflow-hidden my-auto"
+            className="w-full max-w-3xl bg-white dark:bg-[#001E2B] border border-slate-200 dark:border-[#163948] rounded-2xl shadow-2xl overflow-hidden my-auto"
           >
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#123342] flex items-center justify-between gap-3">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#163948] flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   {modalHeading}
@@ -1649,7 +1649,7 @@ function CommitteeEditorModal({
                 onClick={onClose}
                 disabled={saving}
                 aria-label={tCommon('close')}
-                className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 rounded-xl border border-slate-200 dark:border-[#1c4b5e] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>

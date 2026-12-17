@@ -1879,7 +1879,6 @@ export function SignUpForm() {
                       ready: section1Ready,
                       hasErrors: Boolean(stepAttempted[1] && !section1Ready),
                       accentCode: 'text-emerald-700 dark:text-emerald-400',
-                      accentBorder: 'border-l-4 border-l-emerald-500',
                     },
                     {
                       stepNum: 2 as const,
@@ -1888,7 +1887,6 @@ export function SignUpForm() {
                       ready: section2Ready,
                       hasErrors: Boolean(stepAttempted[2] && !section2Ready),
                       accentCode: 'text-sky-700 dark:text-sky-400',
-                      accentBorder: 'border-l-4 border-l-sky-500',
                     },
                     {
                       stepNum: 3 as const,
@@ -1897,7 +1895,6 @@ export function SignUpForm() {
                       ready: section3Ready,
                       hasErrors: Boolean(stepAttempted[3] && !section3Ready),
                       accentCode: 'text-amber-700 dark:text-amber-400',
-                      accentBorder: 'border-l-4 border-l-amber-500',
                     },
                     {
                       stepNum: 4 as const,
@@ -1906,7 +1903,6 @@ export function SignUpForm() {
                       ready: section4Ready,
                       hasErrors: Boolean(stepAttempted[4] && !section4Ready),
                       accentCode: 'text-indigo-700 dark:text-indigo-400',
-                      accentBorder: 'border-l-4 border-l-indigo-500',
                     },
                     {
                       stepNum: 5 as const,
@@ -1915,7 +1911,6 @@ export function SignUpForm() {
                       ready: section5Ready,
                       hasErrors: Boolean(stepAttempted[5] && !section5Ready),
                       accentCode: 'text-teal-700 dark:text-teal-400',
-                      accentBorder: 'border-l-4 border-l-teal-500',
                     },
                     {
                       stepNum: 6 as const,
@@ -1924,7 +1919,6 @@ export function SignUpForm() {
                       ready: completedStepsCount === 5 && finalWarningConfirmed,
                       hasErrors: false,
                       accentCode: 'text-emerald-700 dark:text-emerald-400',
-                      accentBorder: 'border-l-4 border-l-emerald-600',
                     },
                   ].map((item) => {
                     const isReviewActive = reviewMode && item.stepNum === 6;
@@ -1935,14 +1929,14 @@ export function SignUpForm() {
                           disabled={submitting}
                           aria-current={isReviewActive ? 'step' : undefined}
                           onClick={() => handleJumpToSection(item.stepNum)}
-                          className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border ${item.accentBorder} text-left transition-all cursor-pointer flex items-center justify-between gap-2 disabled:opacity-60 ${
+                          className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 disabled:opacity-60 ${
                             isReviewActive
                               ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-600 text-white shadow-sm shadow-emerald-900/15'
                               : item.hasErrors
                                 ? 'border-rose-300 dark:border-rose-800 bg-rose-50/75 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200 hover:border-rose-500'
                                 : item.ready
                                   ? 'border-emerald-300/90 dark:border-emerald-800/80 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 hover:border-emerald-500'
-                                  : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-800 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20'
+                                  : 'border-slate-200/90 dark:border-[#163948] bg-slate-50/70 dark:bg-[#00151F]/65 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-800 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20'
                           }`}
                         >
                           <div className="min-w-0">
@@ -2116,7 +2110,7 @@ export function SignUpForm() {
                       </div>
                     </div>
 
-                    <div className="p-3 sm:p-4 rounded-xl border-l-2 border-l-amber-500 bg-white/85 dark:bg-slate-950/55 flex items-start gap-2.5 text-[13px] text-amber-950 dark:text-amber-100 leading-relaxed">
+                    <div className="p-3 sm:p-4 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-white/85 dark:bg-[#00151F]/65 flex items-start gap-2.5 text-[13px] text-amber-950 dark:text-amber-100 leading-relaxed">
                       <ShieldCheck
                         className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -2658,7 +2652,7 @@ export function SignUpForm() {
                                     </div>
                                   </div>
 
-                                  <div className="p-3 sm:p-3.5 rounded-xl border-l-2 border-l-emerald-500 bg-emerald-50/65 dark:bg-emerald-950/30 flex items-center gap-2.5 text-xs font-medium text-emerald-900 dark:text-emerald-200">
+                                  <div className="p-3 sm:p-3.5 rounded-xl border border-emerald-200/90 dark:border-emerald-800/70 bg-emerald-50/65 dark:bg-emerald-950/30 flex items-center gap-2.5 text-xs font-medium text-emerald-900 dark:text-emerald-200">
                                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                                     <span>{t('digitalAgreementTitle')}</span>
                                   </div>
@@ -2748,7 +2742,7 @@ export function SignUpForm() {
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
                           role="alert"
-                          className="p-3.5 rounded-xl border-l-2 border-l-rose-500 bg-rose-50 dark:bg-rose-950/45 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
+                          className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/45 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
                         >
                           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                           <span>{reviewError}</span>
@@ -2783,7 +2777,7 @@ export function SignUpForm() {
                         type="button"
                         disabled={submitting}
                         onClick={() => void handleFinalSubmit()}
-                        className="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm shadow-emerald-900/15 hover:shadow-md active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                        className="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-xs active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                       >
                         {submitting ? (
                           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -2802,7 +2796,7 @@ export function SignUpForm() {
                   className="space-y-6 sm:space-y-10"
                 >
                 {editingFromReview && (
-                  <div className="p-3.5 sm:p-4 rounded-xl border-l-2 border-l-emerald-500 bg-emerald-50/90 dark:bg-emerald-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="p-3.5 sm:p-4 rounded-xl border border-emerald-200/90 dark:border-emerald-800/70 bg-emerald-50/90 dark:bg-emerald-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-2.5 text-[13px] text-emerald-900 dark:text-emerald-200">
                       <Pencil className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                       <p className="leading-relaxed">
@@ -2822,7 +2816,7 @@ export function SignUpForm() {
                 )}
 
                 {locale === 'bn' && (
-                  <div className="p-3.5 sm:p-4 rounded-xl border-l-2 border-l-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/35 flex items-start gap-3">
+                  <div className="p-3.5 sm:p-4 rounded-xl border border-emerald-200/90 dark:border-emerald-800/70 bg-emerald-50/80 dark:bg-emerald-950/35 flex items-start gap-3">
                     <Languages
                       className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5"
                       aria-hidden="true"
@@ -2839,7 +2833,7 @@ export function SignUpForm() {
                 )}
 
               {isBootstrapSetup && (
-                <div className="p-3.5 sm:p-4 rounded-xl border-l-2 border-l-emerald-500 bg-emerald-50/85 dark:bg-emerald-950/40 space-y-1">
+                <div className="p-3.5 sm:p-4 rounded-xl border border-emerald-200/90 dark:border-emerald-800/70 bg-emerald-50/85 dark:bg-emerald-950/40 space-y-1">
                   <p className="text-[13px] font-semibold text-emerald-900 dark:text-emerald-200">
                     {t('bootstrapBannerTitle')}
                   </p>
@@ -2856,7 +2850,7 @@ export function SignUpForm() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     role="alert"
-                    className="p-3.5 sm:p-4 rounded-xl border-l-2 border-l-rose-500 bg-rose-50 dark:bg-rose-950/45 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
+                    className="p-3.5 sm:p-4 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/45 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed flex items-start gap-2.5"
                   >
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <div className="space-y-1">
@@ -3153,12 +3147,12 @@ export function SignUpForm() {
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
-                        className={`mt-2 p-2.5 rounded-xl border-l-2 text-xs flex items-start gap-2 ${
+                        className={`mt-2 p-2.5 rounded-xl border text-xs flex items-start gap-2 ${
                           mobileCheckState.status === 'listed'
-                            ? 'border-l-emerald-500 bg-emerald-50/85 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
+                            ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/85 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
                             : mobileCheckState.status === 'not_listed'
-                              ? 'border-l-amber-500 bg-amber-50/85 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
-                              : 'border-l-rose-500 bg-rose-50/85 dark:bg-rose-950/35 text-rose-800 dark:text-rose-300'
+                              ? 'border-amber-200 dark:border-amber-800/70 bg-amber-50/85 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
+                              : 'border-rose-200 dark:border-rose-800/70 bg-rose-50/85 dark:bg-rose-950/35 text-rose-800 dark:text-rose-300'
                         }`}
                       >
                         {mobileCheckState.status === 'listed' ? (
@@ -4519,7 +4513,7 @@ export function SignUpForm() {
                   </div>
 
                   {pendingSignature ? (
-                    <div className="p-3.5 rounded-xl border-l-2 border-l-amber-500 bg-amber-50/75 dark:bg-amber-950/30 space-y-3">
+                    <div className="p-3.5 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/75 dark:bg-amber-950/30 space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200">
                           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
@@ -4637,7 +4631,7 @@ export function SignUpForm() {
                     </div>
                   </div>
                   {getActiveStepFieldError(4, 'uploads') && (
-                    <div className="mt-4 p-3 rounded-xl border-l-2 border-l-amber-500 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                    <div className="mt-4 p-3 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2">
                       <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
                       <span>{getActiveStepFieldError(4, 'uploads')}</span>
                     </div>
@@ -5165,10 +5159,10 @@ export function SignUpForm() {
 
                       {/* Female Nominee Photo Blur Guidance */}
                       <div
-                        className={`p-3 rounded-xl border-l-2 flex items-start gap-2.5 text-xs ${
+                        className={`p-3 rounded-xl border flex items-start gap-2.5 text-xs ${
                           nominee.gender === 'female'
-                            ? 'border-l-emerald-500 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
-                            : 'border-l-slate-400 bg-slate-50/85 dark:bg-slate-950/55 text-slate-700 dark:text-slate-300'
+                            ? 'border-emerald-200/90 dark:border-emerald-800/70 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200'
+                            : 'border-slate-200/90 dark:border-[#163948] bg-slate-50/85 dark:bg-[#00151F]/65 text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         <Info
@@ -5358,7 +5352,7 @@ export function SignUpForm() {
                       </div>
                     </div>
                     {getActiveStepFieldError(5, 'nomineeUploads') && (
-                      <div className="p-3 rounded-xl border-l-2 border-l-amber-500 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                      <div className="p-3 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/35 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2">
                         <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
                         <span>{getActiveStepFieldError(5, 'nomineeUploads')}</span>
                       </div>
@@ -5478,7 +5472,7 @@ export function SignUpForm() {
                     anyNomineePhotoUploading ||
                     anyNomineeIdentityUploading
                   }
-                  className="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm shadow-emerald-900/15 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap"
+                  className="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-xs active:scale-[0.98] transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <span>{t('submitApp')}</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -5690,7 +5684,7 @@ export function SignUpForm() {
                       </p>
 
                       {!activationChallenge.emailSent && activationChallenge.emailReason && (
-                        <div className="p-3 rounded-xl border-l-2 border-l-amber-500 bg-amber-50/80 dark:bg-amber-950/35 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                        <div className="p-3 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/35 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
                           {activationChallenge.emailReason}
                         </div>
                       )}
@@ -5702,7 +5696,7 @@ export function SignUpForm() {
                             initial={{ opacity: 0, y: -4 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -4 }}
-                            className="p-3 rounded-xl border-l-2 border-l-rose-500 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed"
+                            className="p-3 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 text-[13px] text-rose-700 dark:text-rose-300 leading-relaxed"
                           >
                             {activationError}
                           </motion.div>

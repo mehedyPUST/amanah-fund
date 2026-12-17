@@ -313,7 +313,7 @@ export function AdminFaqManager() {
             </div>
 
             {formError && (
-              <div className="rounded-lg border-l-2 border-l-rose-500 bg-rose-50/85 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+              <div className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/85 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
                 {formError}
               </div>
             )}
@@ -326,7 +326,7 @@ export function AdminFaqManager() {
                 <select
                   value={categoryInput}
                   onChange={(e) => setCategoryInput(e.target.value as FaqCategory)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 >
                   {FAQ_CATEGORIES.filter((c) => c.key !== 'all').map((cat) => (
                     <option key={cat.key} value={cat.key}>
@@ -345,7 +345,7 @@ export function AdminFaqManager() {
                   value={articleRefInput}
                   onChange={(e) => setArticleRefInput(e.target.value)}
                   placeholder={t('articleRefPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 />
               </div>
               <div>
@@ -358,7 +358,7 @@ export function AdminFaqManager() {
                   value={articleRefBnInput}
                   onChange={(e) => setArticleRefBnInput(e.target.value)}
                   placeholder={t('articleRefBnPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 />
               </div>
             </div>
@@ -375,7 +375,7 @@ export function AdminFaqManager() {
                   value={questionInput}
                   onChange={(e) => setQuestionInput(e.target.value)}
                   placeholder={t('questionPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 />
               </div>
               <div>
@@ -388,7 +388,7 @@ export function AdminFaqManager() {
                   value={questionBnInput}
                   onChange={(e) => setQuestionBnInput(e.target.value)}
                   placeholder={t('questionBnPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 />
               </div>
             </div>
@@ -405,7 +405,7 @@ export function AdminFaqManager() {
                   value={answerInput}
                   onChange={(e) => setAnswerInput(e.target.value)}
                   placeholder={t('answerPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 />
               </div>
               <div>
@@ -418,7 +418,7 @@ export function AdminFaqManager() {
                   value={answerBnInput}
                   onChange={(e) => setAnswerBnInput(e.target.value)}
                   placeholder={t('answerBnPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 />
               </div>
             </div>
@@ -482,7 +482,7 @@ export function AdminFaqManager() {
 
       {/* Filters */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl border border-slate-200/75 dark:border-slate-700/75 bg-slate-100/90 dark:bg-slate-800/80 self-start">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl border border-slate-200/75 dark:border-[#163948] bg-slate-100/90 dark:bg-[#00151F]/80 self-start">
           {FAQ_CATEGORIES.map((cat) => {
             const active = cat.key === activeCategory;
             return (
@@ -492,7 +492,7 @@ export function AdminFaqManager() {
                 onClick={() => setActiveCategory(cat.key)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   active
-                    ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-xs ring-1 ring-emerald-500/20'
+                    ? 'bg-white dark:bg-[#02232D] text-emerald-700 dark:text-emerald-300 shadow-xs ring-1 ring-emerald-500/20'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -512,13 +512,13 @@ export function AdminFaqManager() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('searchPlaceholder')}
-            className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+            className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
           />
         </div>
       </div>
 
       {error && (
-        <div className="rounded-xl border-l-2 border-l-rose-500 bg-rose-50/85 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+        <div className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/85 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
           {error}
         </div>
       )}

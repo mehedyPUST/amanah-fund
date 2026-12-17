@@ -9,6 +9,8 @@ import { formatMoney } from '../utils/format.ts';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { MotionCard } from './MotionCard.tsx';
+import heroSanctuaryImg from '../assets/images/hero_amanah_sanctuary_1797403446947.jpg';
+import lifecycleHalalCapitalImg from '../assets/images/lifecycle_halal_capital_1797403444775.jpg';
 
 export interface PublicHeroFundTerms {
   monthlyContributionAmount?: number;
@@ -94,7 +96,7 @@ export function Hero({
       <MotionCard
         as="section"
         hue="slate"
-        className="backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl p-5 sm:p-7 lg:p-9 transition-all duration-200 overflow-hidden"
+        className="backdrop-blur-xl border rounded-2xl p-5 sm:p-7 lg:p-9 transition-all duration-200 overflow-hidden"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
           {/* Left Column: Typography, Value Proposition & Single Primary CTA */}
@@ -133,7 +135,7 @@ export function Hero({
                   href={user ? '/dashboard' : '/signup-and-agreement'}
                   className={`group min-h-[48px] sm:min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
                     user
-                      ? 'bg-gradient-to-r from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] dark:hover:from-[#7DFFB3] dark:hover:to-[#13AA52] text-white dark:text-[#00151F] shadow-lg shadow-emerald-600/40 ring-2 ring-emerald-200 dark:ring-[#00ED64]/70'
+                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] dark:hover:from-[#7DFFB3] dark:hover:to-[#13AA52] text-white dark:text-[#00151F] shadow-sm shadow-emerald-600/25'
                       : 'bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white shadow-sm shadow-emerald-600/20'
                   }`}
                 >
@@ -193,9 +195,9 @@ export function Hero({
 
           {/* Right Column: Full-Height Architectural Photography Frame */}
           <div className="lg:col-span-5 flex animate__animated animate__fadeIn animate__faster">
-            <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:h-full min-h-[240px] sm:min-h-[290px] lg:min-h-[340px] rounded-xl overflow-hidden border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/25 dark:ring-white/10 bg-slate-100 dark:bg-[#00151F] shadow-[0_14px_32px_-16px_rgba(15,23,42,0.22)]">
+            <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:h-full min-h-[240px] sm:min-h-[290px] lg:min-h-[340px] rounded-xl overflow-hidden border border-slate-200/85 dark:border-[#163948] bg-slate-100 dark:bg-[#00151F] shadow-[0_10px_28px_-16px_rgba(15,23,42,0.18)]">
               {heroImgFailed ? (
-                <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-950/10 via-slate-100 to-teal-950/10 dark:from-emerald-950/40 dark:via-slate-900 dark:to-slate-950 flex flex-col items-center justify-center text-center gap-3">
+                <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-950/10 via-slate-100 to-teal-950/10 dark:from-emerald-950/40 dark:via-[#02232D] dark:to-[#00151F] flex flex-col items-center justify-center text-center gap-3">
                   <AmanahLogo size="lg" decorative className="shadow-md" />
                   <div className="text-sm font-semibold text-slate-900 dark:text-white">
                     {tHero('fallbackTitle')}
@@ -207,9 +209,8 @@ export function Hero({
               ) : (
                 <>
                   <img
-                    src="https://i.ibb.co.com/cc8kRKR3/Qard-Hasan-Banking-can-be-an-alternative.png"
+                    src={heroSanctuaryImg.src}
                     alt={tHero('fallbackTitle')}
-                    referrerPolicy="no-referrer"
                     onError={() => setHeroImgFailed(true)}
                     className="w-full h-full object-cover object-center"
                   />
@@ -237,7 +238,7 @@ export function Hero({
             key={metric.key}
             hue="slate"
             delay={0.03 * idx}
-            className="backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 rounded-2xl p-4 sm:p-5 flex flex-col justify-start gap-2.5 transition-all duration-200"
+            className="backdrop-blur-xl border rounded-2xl p-4 sm:p-5 flex flex-col justify-start gap-2.5 transition-all duration-200"
           >
             <div className="flex items-baseline justify-between gap-2 text-xs sm:text-[13px]">
               <span className={`font-semibold truncate ${metric.kickerClass}`}>
@@ -267,8 +268,8 @@ export function Hero({
 export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
   const tLife = useTranslations('Public.hero.lifecycle');
   const slides = [
-    'https://miro.medium.com/v2/1*m-SggRQCFQnJv3TL65I6zQ.jpeg',
-    'https://i.ibb.co.com/S4dSNDDf/Gemini-Generated-Image-78977406ad2fca69.jpg',
+    lifecycleHalalCapitalImg.src,
+    heroSanctuaryImg.src,
   ];
   const [slideIndex, setSlideIndex] = useState(0);
   const [slidesFailed, setSlidesFailed] = useState(false);
@@ -287,15 +288,15 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
       id="lifecycle"
       hue="slate"
       inView
-      className={`scroll-mt-2 backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 rounded-2xl transition-all duration-200 ${
+      className={`scroll-mt-2 backdrop-blur-xl border rounded-2xl transition-all duration-200 ${
         embedded ? 'p-5 sm:p-7' : 'p-5 sm:p-8'
       }`}
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
         <div className="lg:col-span-5 flex">
-          <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-full min-h-[220px] sm:min-h-[250px] rounded-xl overflow-hidden border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/25 dark:ring-white/10 bg-slate-100 dark:bg-[#00151F] shadow-sm">
+          <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-full min-h-[220px] sm:min-h-[250px] rounded-xl overflow-hidden border border-slate-200/85 dark:border-[#163948] bg-slate-100 dark:bg-[#00151F] shadow-xs">
             {slidesFailed ? (
-              <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-500/10 via-slate-100 to-transparent dark:via-slate-900 flex flex-col items-center justify-center text-center gap-2">
+              <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-500/10 via-slate-100 to-transparent dark:via-[#02232D] flex flex-col items-center justify-center text-center gap-2">
                 <HandCoins className="w-9 h-9 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                 <div className="text-sm font-semibold text-slate-900 dark:text-white">
                   {tLife('fallbackTitle')}
@@ -311,7 +312,6 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
                     key={src}
                     src={src}
                     alt={tLife('caption')}
-                    referrerPolicy="no-referrer"
                     onError={() => setSlidesFailed(true)}
                     className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700 ${
                       index === slideIndex ? 'opacity-100' : 'opacity-0'

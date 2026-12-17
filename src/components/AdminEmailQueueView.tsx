@@ -587,7 +587,7 @@ export function AdminEmailQueueView({ onRefreshWorkspace }: AdminEmailQueueViewP
                     </div>
 
                     {item.lastError && (
-                      <div className="rounded-xl border-l-2 border-l-rose-500 bg-rose-50/75 dark:bg-rose-950/30 px-3 py-2 text-xs font-mono text-rose-800 dark:text-rose-300 break-words">
+                      <div className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/75 dark:bg-rose-950/30 px-3 py-2 text-xs font-mono text-rose-800 dark:text-rose-300 break-words">
                         {t('errorLabel', { error: item.lastError })}
                       </div>
                     )}

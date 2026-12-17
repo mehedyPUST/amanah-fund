@@ -348,12 +348,8 @@ export function Navbar() {
                 }}
                 aria-label={tNav('dashboard')}
                 title={tNav('dashboard')}
-                className="relative inline-flex items-center justify-center lg:justify-start gap-1.5 w-9 sm:w-10 lg:w-auto h-9 sm:h-10 lg:h-9 px-0 lg:px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] dark:hover:from-[#7DFFB3] dark:hover:to-[#13AA52] text-white dark:text-[#00151F] text-[13px] font-bold shadow-lg shadow-emerald-600/45 ring-2 ring-emerald-200/90 dark:ring-[#00ED64]/80 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+                className="relative inline-flex items-center justify-center lg:justify-start gap-1.5 w-9 sm:w-10 lg:w-auto h-9 sm:h-10 lg:h-9 px-0 lg:px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] dark:hover:from-[#7DFFB3] dark:hover:to-[#13AA52] text-white dark:text-[#00151F] text-[13px] font-bold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
               >
-                <span className="lg:hidden absolute -top-1 -right-1 flex h-2.5 w-2.5" aria-hidden="true">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-80" />
-                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-400" />
-                </span>
                 <LayoutDashboard className="w-4 h-4 lg:w-3.5 lg:h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden lg:inline">{tNav('dashboard')}</span>
               </Link>
@@ -422,7 +418,7 @@ export function Navbar() {
                   top: drawerTop,
                   maxHeight: `calc(100dvh - ${drawerTop + 12}px)`,
                 }}
-                className="lg:hidden fixed left-2.5 sm:left-3.5 w-[min(84vw,300px)] overflow-y-auto z-[50] amanah-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-2xl"
+                className="lg:hidden fixed left-2.5 sm:left-3.5 w-[min(84vw,300px)] overflow-y-auto z-[50] amanah-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-xl"
               >
             {isAuthenticated && user && (
               <Link
@@ -431,7 +427,7 @@ export function Navbar() {
                   setMobileBrowseMode(false);
                   setMobileOpen(false);
                 }}
-                className="flex items-center gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800 min-w-0"
+                className="flex items-center gap-2 pb-2 border-b border-slate-200/80 dark:border-[#163948] min-w-0"
               >
                 {(() => {
                   const menuPhotoUrl = user.registrationDetails?.photoUrl || user.photoUrl;
@@ -497,28 +493,28 @@ export function Navbar() {
               })}
             </div>
 
-            <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800 flex flex-col gap-1.5">
-              <PWAUpdateButton
-                fullWidth
-                align="start"
-                popoverPlacement="bottom"
-                popoverAlign="left"
-              />
+              <div className="pt-1.5 border-t border-slate-200/80 dark:border-[#163948] flex flex-col gap-1.5">
+                <PWAUpdateButton
+                  fullWidth
+                  align="start"
+                  popoverPlacement="bottom"
+                  popoverAlign="left"
+                />
 
-              {isAuthenticated ? (
-                <>
-                  <Link
-                    href="/dashboard"
-                    onClick={() => {
-                      triggerHaptic('nav');
-                      setMobileBrowseMode(false);
-                      setMobileOpen(false);
-                    }}
-                    className="relative w-full min-h-[48px] py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] text-white dark:text-[#00151F] text-[15px] font-bold shadow-lg shadow-emerald-600/40 ring-2 ring-emerald-200/90 dark:ring-[#00ED64]/70 flex items-center justify-start gap-2 active:scale-[0.99] transition-all whitespace-nowrap"
-                  >
-                    <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{tNav('dashboard')}</span>
-                  </Link>
+                {isAuthenticated ? (
+                  <>
+                    <Link
+                      href="/dashboard"
+                      onClick={() => {
+                        triggerHaptic('nav');
+                        setMobileBrowseMode(false);
+                        setMobileOpen(false);
+                      }}
+                      className="relative w-full min-h-[46px] py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] text-white dark:text-[#00151F] text-[15px] font-bold shadow-sm shadow-emerald-600/20 flex items-center justify-start gap-2 active:scale-[0.99] transition-all whitespace-nowrap"
+                    >
+                      <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{tNav('dashboard')}</span>
+                    </Link>
                   <button
                     type="button"
                     onClick={() => void handleSignOut()}
@@ -555,7 +551,7 @@ export function Navbar() {
                 </>
               )}
 
-              <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-slate-800/80 flex items-center gap-1.5">
+              <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-[#163948] flex items-center gap-1.5">
                 <LanguageSwitcher variant="compact" className="h-9 px-2.5 text-[13px] gap-1.5" />
                 <ThemeSwitcher variant="labeled" className="flex-1 min-w-0 h-9 text-[13px]" />
               </div>

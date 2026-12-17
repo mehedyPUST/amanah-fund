@@ -268,7 +268,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
     <div
       className={`w-full text-slate-900 dark:text-slate-100 ${
         embedded
-          ? 'pt-6 sm:pt-8 border-t border-slate-200/80 dark:border-slate-800/80'
+          ? 'pt-6 sm:pt-8 border-t border-slate-200/80 dark:border-[#163948]'
           : ''
       }`}
     >
@@ -278,10 +278,10 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.2 }}
-          className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-slate-200/75 dark:border-slate-800"
+          className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-slate-200/75 dark:border-[#163948]"
         >
           <div className="space-y-1.5">
-            <div className="text-[13px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
               {tRules('eyebrow')}
             </div>
             <HeadingTag
@@ -308,7 +308,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                 <div
                   role="tablist"
                   aria-label={tRules('layout')}
-                  className="inline-flex items-center gap-1 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-100/85 dark:bg-slate-950/70"
+                  className="inline-flex items-center gap-1 p-1 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-slate-100/85 dark:bg-[#00151F]/80"
                 >
                   {(
                     [
@@ -347,7 +347,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
               <button
                 type="button"
                 onClick={toggleExpandAll}
-                className="px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 hover:bg-slate-50 dark:hover:bg-slate-800 text-[13px] font-medium text-slate-700 dark:text-slate-300 shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
+                className="min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#02232D] hover:bg-slate-50 dark:hover:bg-[#082B39] text-[13px] font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
               >
                 {allExpanded ? tRules('collapseAll') : tRules('expandAll')}
               </button>
@@ -357,13 +357,13 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
               <button
                 type="button"
                 onClick={toggleExpandAll}
-                className="px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 hover:bg-slate-50 dark:hover:bg-slate-800 text-[13px] font-medium text-slate-700 dark:text-slate-300 shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
+                className="min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#02232D] hover:bg-slate-50 dark:hover:bg-[#082B39] text-[13px] font-medium text-slate-700 dark:text-slate-200 shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
               >
                 {allExpanded ? tRules('collapseAll') : tRules('expandAll')}
               </button>
               <Link
                 href="/rules"
-                className="px-3.5 py-2 rounded-xl border border-emerald-200/90 dark:border-emerald-800/70 bg-emerald-50/75 dark:bg-emerald-950/35 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 text-[13px] font-medium text-emerald-800 dark:text-emerald-300 transition-colors whitespace-nowrap"
+                className="min-h-[38px] inline-flex items-center px-3.5 py-2 rounded-xl border border-emerald-200/90 dark:border-emerald-800/70 bg-emerald-50/75 dark:bg-emerald-950/35 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 text-[13px] font-medium text-emerald-800 dark:text-[#00ED64] transition-colors whitespace-nowrap"
               >
                 {tRules('fullPage')}
               </Link>
@@ -417,7 +417,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                   <button
                     type="button"
                     onClick={() => setShowPdfPreview((v) => !v)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[13px] font-medium text-slate-800 dark:text-slate-200 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#02232D] hover:bg-slate-50 dark:hover:bg-[#082B39] text-[13px] font-medium text-slate-800 dark:text-slate-200 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
                   >
                     {showPdfPreview ? (
                       <>
@@ -435,7 +435,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                     href={toSafeHref(constitutionUrl) || DEFAULT_CONSTITUTION_PDF_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[13px] font-medium text-slate-800 dark:text-slate-200 shadow-2xs transition-colors whitespace-nowrap"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#02232D] hover:bg-slate-50 dark:hover:bg-[#082B39] text-[13px] font-medium text-slate-800 dark:text-slate-200 shadow-2xs transition-colors whitespace-nowrap"
                   >
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{tRules('openNewTab')}</span>
@@ -443,7 +443,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                   <a
                     href={toSafeHref(constitutionUrl) || DEFAULT_CONSTITUTION_PDF_URL}
                     download={constitutionName}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-[13px] font-semibold shadow-xs shadow-emerald-600/20 transition-all whitespace-nowrap"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-xs shadow-emerald-600/20 transition-all whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{tRules('downloadPdf')}</span>
@@ -458,7 +458,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}
                     transition={{ duration: 0.22 }}
-                    className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950"
+                    className="overflow-hidden rounded-lg border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#00151F]"
                   >
                     <iframe
                       src={constitutionUrl}
@@ -490,7 +490,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                 hue={ruleHue}
                 delay={idx * 0.03}
                 inView
-                className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-5 space-y-3 flex flex-col justify-between transition-all duration-200"
+                className="backdrop-blur-xl border rounded-2xl p-5 space-y-3 flex flex-col justify-between transition-all duration-200"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
@@ -511,7 +511,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                           ? `${rule.code} — ${tRules('hideArticles')}`
                           : `${rule.code} — ${tRules('readArticles', { count: rule.points.length })}`
                       }
-                      className="w-7 h-7 rounded-lg border border-slate-300/80 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                      className="w-7 h-7 rounded-lg border border-slate-300/80 dark:border-[#1c4b5e] bg-white/85 dark:bg-[#02232D] hover:bg-emerald-50 dark:hover:bg-[#082B39] text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-[#00ED64] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                     >
                       <ChevronDown
                         className={`w-4 h-4 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
@@ -529,7 +529,7 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
                         transition={{ duration: 0.18 }}
-                        className="divide-y divide-slate-200/75 dark:divide-slate-800 pt-2 border-t border-slate-200/75 dark:border-slate-800 overflow-hidden"
+                        className="divide-y divide-slate-200/75 dark:divide-[#163948] pt-2 border-t border-slate-200/75 dark:border-[#163948] overflow-hidden"
                       >
                         {rule.points.map((pt) => (
                           <li
@@ -571,20 +571,20 @@ export function Rules({ embedded = false }: { embedded?: boolean }) {
           })}
         </div>
 
-        <div className="pt-4 border-t border-slate-200/75 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="pt-4 border-t border-slate-200/75 dark:border-[#163948] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-[13px] text-slate-600 dark:text-slate-400">
             {tRules('readyToJoin')}
           </p>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link
               href="/login"
-              className="px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/85 dark:bg-slate-950/65 text-[13px] font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="min-h-[40px] inline-flex items-center px-4 py-2 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#02232D] text-[13px] font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#082B39] active:scale-[0.98] transition-all whitespace-nowrap"
             >
               {tNav('signIn')}
             </Link>
             <Link
               href="/signup-and-agreement"
-              className="group px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-emerald-600/20 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="group min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-emerald-600/20 active:scale-[0.98] transition-all whitespace-nowrap"
             >
               <span>{tNav('joinAmanah')}</span>
               <ArrowRight

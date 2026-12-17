@@ -1731,7 +1731,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
   if (loading) {
     return (
       <div className="space-y-6">
-        <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+        <section className="amanah-card-emerald backdrop-blur-xl border rounded-2xl p-6 space-y-4 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)]">
           <div className="flex items-center gap-4">
             <Skeleton width={64} height={64} borderRadius={12} />
             <div className="space-y-1.5">
@@ -1741,7 +1741,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
           </div>
           <Skeleton height={56} />
         </section>
-        <section className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+        <section className="bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-2xl p-6 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)]">
           <Skeleton height={240} />
         </section>
       </div>
@@ -1756,7 +1756,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       className="space-y-6"
     >
       {/* Membership Status & Identity Summary */}
-      <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+      <section className="amanah-card-emerald backdrop-blur-xl border rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-4 min-w-0">
             {toSafeHref(portraitUrl) && !photoBroken ? (
@@ -1801,7 +1801,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
           <button
             type="button"
             onClick={() => void loadProfile()}
-            className="w-full md:w-auto justify-center min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-stretch md:self-center cursor-pointer transition-all duration-150 active:scale-[0.98]"
+            className="w-full md:w-auto justify-center min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#02232D] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#082B39] hover:border-emerald-300 dark:hover:border-emerald-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-stretch md:self-center cursor-pointer transition-all duration-150 active:scale-[0.98]"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t('refreshProfile')}</span>
@@ -1828,7 +1828,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       {/* Main Split: Registration KYC Details (Read-Only) + Editable Contact Info */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Read-Only Registration Details */}
-        <section className="xl:col-span-5 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+        <section className="xl:col-span-5 bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-2xl p-4 sm:p-6 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200">
           <button
             type="button"
             onClick={() => toggleTopic('credentials')}
@@ -2366,7 +2366,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
         </section>
 
         {/* Editable Member Credentials Form (Matches User Registration Form without Password) */}
-        <section className="xl:col-span-7 amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+        <section className="xl:col-span-7 amanah-card-teal backdrop-blur-xl border rounded-2xl p-4 sm:p-6 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200">
           <button
             type="button"
             onClick={() => toggleTopic('contact')}
@@ -4159,7 +4159,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       </div>
 
       {/* Instant Password Change (No Approval Needed) */}
-      <section className="amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+      <section className="amanah-card-amber backdrop-blur-xl border rounded-2xl p-4 sm:p-6 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200">
         <button
           type="button"
           onClick={() => toggleTopic('password')}
@@ -4196,7 +4196,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
             >
               <form
                 onSubmit={handlePasswordChange}
-                className="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+                className="mt-4 pt-4 border-t border-slate-200/70 dark:border-[#163948] grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
               >
                 <div>
                   <label
@@ -4212,7 +4212,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     placeholder={t('placeholderCurrentPassword')}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                   />
                 </div>
                 <div>
@@ -4230,7 +4230,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder={t('placeholderNewPassword')}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                   />
                 </div>
                 <div>
@@ -4248,7 +4248,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder={t('placeholderConfirmPassword')}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
                   />
                 </div>
                 <button
@@ -4271,7 +4271,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
           ? devices.find((d) => d.deviceId === localDeviceId) || null
           : null;
         return (
-          <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+          <section className="amanah-card-emerald backdrop-blur-xl border rounded-2xl p-4 sm:p-6 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200">
             <button
               type="button"
               onClick={() => toggleTopic('mobilePin')}
@@ -4446,7 +4446,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
 
       {/* Step-Up Two-Factor Authentication & Alert Preferences */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <section className="xl:col-span-6 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+        <section className="xl:col-span-6 bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-2xl p-4 sm:p-6 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200">
           <button
             type="button"
             onClick={() => toggleTopic('totp')}
@@ -4518,7 +4518,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={totpCodeInput}
                             onChange={(e) => setTotpCodeInput(e.target.value)}
                             placeholder={t('placeholder6Digit')}
-                            className="w-full sm:w-40 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono tracking-widest rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            className="w-full sm:w-40 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono tracking-widest rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F]"
                           />
                           <button
                             type="submit"
@@ -4580,7 +4580,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                             value={totpCodeInput}
                             onChange={(e) => setTotpCodeInput(e.target.value)}
                             placeholder={t('placeholderEnter6Digit')}
-                            className="w-full sm:w-44 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono tracking-widest rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            className="w-full sm:w-44 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono tracking-widest rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F]"
                           />
                           <button
                             type="submit"
@@ -4595,7 +4595,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                               setTotpSetupData(null);
                               setTotpCodeInput('');
                             }}
-                            className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                            className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-[#1c4b5e] text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#082B39] cursor-pointer transition-colors"
                           >
                             {tCommon('cancel')}
                           </button>
@@ -4609,7 +4609,7 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
           </AnimatePresence>
         </section>
 
-        <section className="xl:col-span-6 amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] hover:shadow-md transition-all duration-200">
+        <section className="xl:col-span-6 amanah-card-emerald backdrop-blur-xl border rounded-2xl p-4 sm:p-6 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200">
           <button
             type="button"
             onClick={() => toggleTopic('alerts')}

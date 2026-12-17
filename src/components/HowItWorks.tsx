@@ -239,7 +239,7 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
               return (
                 <div
                   key={step.number}
-                  className="rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white/95 dark:bg-[#02232D]/94 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.55)] p-5 flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42"
+                  className="rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white/95 dark:bg-[#02232D]/94 shadow-[0_2px_10px_-6px_rgba(15,23,42,0.06)] dark:shadow-[0_6px_20px_-12px_rgba(0,10,15,0.5)] p-5 flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -267,9 +267,9 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
           </motion.div>
         </AnimatePresence>
 
-        <div className="pt-4 border-t border-slate-200/75 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="pt-4 border-t border-slate-200/75 dark:border-[#163948] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3 text-[13px] text-slate-700 dark:text-slate-300">
-            <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+            <Users className="w-4 h-4 text-emerald-600 dark:text-[#00ED64] shrink-0" aria-hidden="true" />
             <span>
               <strong className="font-semibold text-slate-900 dark:text-white">
                 {t('quickRuleLabel')}
@@ -280,13 +280,13 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link
               href="/rules"
-              className="px-4 py-2 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white/95 dark:bg-slate-950/75 text-[13px] font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300/90 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#02232D] text-[13px] font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#082B39] active:scale-[0.98] transition-all inline-flex items-center whitespace-nowrap"
             >
               {tNav('rules')}
             </Link>
             <Link
               href={user ? '/dashboard' : '/signup-and-agreement'}
-              className="group px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all whitespace-nowrap"
+              className="group min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all whitespace-nowrap"
             >
               <span>{user ? tNav('dashboard') : tNav('joinAmanah')}</span>
               <ArrowRight

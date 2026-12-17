@@ -214,13 +214,13 @@ export function ActionModal({
       btn: 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-emerald-700/15',
     },
     slate: {
-      ring: 'ring-slate-100 dark:ring-slate-800',
+      ring: 'ring-slate-100 dark:ring-[#163948]',
       glow: 'from-slate-400/15 via-slate-500/5 to-transparent',
       bar: 'from-slate-400 via-slate-500 to-slate-600',
-      iconBg: 'bg-slate-100 dark:bg-slate-800',
-      iconRing: 'ring-slate-100 dark:ring-slate-800',
-      softBg: 'bg-slate-50 dark:bg-slate-900/60',
-      softBorder: 'border-slate-200 dark:border-slate-700',
+      iconBg: 'bg-slate-100 dark:bg-[#082B39]',
+      iconRing: 'ring-slate-100 dark:ring-[#163948]',
+      softBg: 'bg-slate-50 dark:bg-[#00151F]/70',
+      softBorder: 'border-slate-200 dark:border-[#163948]',
       softText: 'text-slate-700 dark:text-slate-300',
       btn: 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-emerald-700/15',
     },
@@ -304,7 +304,7 @@ export function ActionModal({
             onClick={(e) => e.stopPropagation()}
             className={`relative z-10 w-full ${
               maxWidthClass || 'max-w-[26rem]'
-            } bg-white/98 dark:bg-[#001E2B]/98 backdrop-blur-xl border border-slate-200/90 dark:border-[#163948] ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_24px_64px_-16px_rgba(15,23,42,0.35)] dark:shadow-[0_24px_64px_-16px_rgba(0,10,15,0.78)] overflow-hidden my-auto flex flex-col max-h-[92dvh]`}
+            } bg-white/98 dark:bg-[#001E2B]/98 backdrop-blur-xl border border-slate-200/90 dark:border-[#163948] rounded-2xl shadow-[0_20px_50px_-14px_rgba(15,23,42,0.26)] dark:shadow-[0_24px_56px_-14px_rgba(0,10,15,0.72)] overflow-hidden my-auto flex flex-col max-h-[92dvh]`}
           >
             {/* Top accent bar */}
             <div
@@ -343,7 +343,7 @@ export function ActionModal({
                           damping: 18,
                           delay: 0.05,
                         }}
-                        className={`relative w-16 h-16 rounded-full ${toneAccent.iconBg} text-white flex items-center justify-center shadow-lg ring-[6px] ${toneAccent.iconRing}`}
+                        className={`relative w-16 h-16 rounded-full ${toneAccent.iconBg} text-white flex items-center justify-center shadow-md ring-4 ${toneAccent.iconRing}`}
                       >
                         <motion.div
                           initial={{ pathLength: 0, opacity: 0 }}
@@ -407,7 +407,7 @@ export function ActionModal({
                         type="button"
                         onClick={() => onCloseRef.current()}
                         aria-label={tCommon('closeDialog')}
-                        className="absolute top-3 right-3 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="absolute top-3 right-3 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#082B39] transition-colors cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -428,7 +428,7 @@ export function ActionModal({
                                 : tone === 'teal'
                                   ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-900/60 text-teal-600 dark:text-teal-400'
                                   : tone === 'slate'
-                                    ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                                    ? 'bg-slate-100 dark:bg-[#082B39] border-slate-200 dark:border-[#1c4b5e] text-slate-700 dark:text-slate-300'
                                     : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-600 dark:text-emerald-400'
                         }`}
                       >
@@ -454,7 +454,7 @@ export function ActionModal({
                         type="button"
                         onClick={() => onCloseRef.current()}
                         aria-label={tCommon('closeDialog')}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#082B39] transition-colors cursor-pointer shrink-0"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -546,7 +546,7 @@ export function ActionModal({
                       type="button"
                       disabled={isBusy}
                       onClick={() => onCloseRef.current()}
-                      className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[13px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+                      className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#1c4b5e] text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#082B39] transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {resolvedCancelLabel}
                     </button>
@@ -567,7 +567,7 @@ export function ActionModal({
                   <button
                     type="submit"
                     disabled={isBusy}
-                    className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.98] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
+                    className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold shadow-xs transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
                       isSuccessNotice ? 'min-w-[8.5rem]' : ''
                     } ${toneAccent.btn}`}
                   >
