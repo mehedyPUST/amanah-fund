@@ -21,7 +21,9 @@ import type {
 } from '../types/coop.ts';
 import { formatMoney, formatShortDate } from '../utils/format.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
-import lifecycleHalalCapitalImg from '../assets/images/lifecycle_halal_capital_1797403444775.jpg';
+
+const LIFECYCLE_IMAGE_URL =
+  'https://i.ibb.co.com/S4dSNDDf/Gemini-Generated-Image-78977406ad2fca69.jpg';
 
 type BannerHue = 'emerald' | 'teal' | 'amber' | 'sky';
 
@@ -613,7 +615,7 @@ export function MobileDashboardBanner({
                       (!investmentImgFailed ? (
                         <div className="w-[96px] sm:w-[122px] h-[66px] sm:h-[74px] rounded-xl overflow-hidden border border-teal-300/70 dark:border-[#114B59] bg-slate-100 dark:bg-[#02232D] shadow-xs pointer-events-none select-none shrink-0">
                           <img
-                            src={lifecycleHalalCapitalImg.src}
+                            src={LIFECYCLE_IMAGE_URL}
                             alt={tLife('caption')}
                             onError={() => setInvestmentImgFailed(true)}
                             className="w-full h-full object-cover"
