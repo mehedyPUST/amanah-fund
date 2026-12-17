@@ -775,10 +775,31 @@ export function AdminUserManagementPanel({
             mode: 'notice',
             tone: 'emerald',
             title: t('profileUpdatedTitle'),
-            description: t('profileUpdatedDesc', {
-              name: trimmedName,
-              code: nextMemberCode,
-            }),
+            description: res.memberCodeChanged
+              ? t('profileUpdatedIdNotifiedDesc', {
+                  name: trimmedName,
+                  code: nextMemberCode,
+                })
+              : t('profileUpdatedDesc', {
+                  name: trimmedName,
+                  code: nextMemberCode,
+                }),
+            ...(res.memberCodeChanged
+              ? {
+                  details: [
+                    {
+                      label: t('memberAccountIdLabel'),
+                      value: `${targetMember.memberCode} → ${nextMemberCode}`,
+                    },
+                    {
+                      label: t('memberIdNotifyLabel'),
+                      value: res.memberCodeEmailSent
+                        ? t('memberIdNotifyPushAndEmail', { email: trimmedEmail })
+                        : t('memberIdNotifyPushOnly'),
+                    },
+                  ],
+                }
+              : {}),
           });
         } catch (err) {
           setModal({

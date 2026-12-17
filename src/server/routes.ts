@@ -160,15 +160,18 @@ import {
   updateCommitteeTermInState,
   extractGoogleSpreadsheetId,
   extractPreviousProfileValues,
+  extractUserCanonicalMobile,
   filterNotificationsForViewer,
   hydrateContributionForViewer,
   hydrateDecisionPollForViewer,
   hydrateHalalProjectForViewer,
   hydrateLoanForViewer,
   hydrateProfileChangeRequestsForViewer,
+  isCanonicalMobileAlreadyRegistered,
   isSafeUploadedUrl,
   queueEmailNotification,
   removeCommitteeMemberInState,
+  resolvePreApprovedPhonesWithJoinStatus,
   validateAndNormalizeNominees,
   verifyDigitalAgreementByToken,
 } from './coopService.ts';
@@ -217,6 +220,7 @@ import {
   isSmtpConfigured,
   sendEmail,
   sendMemberActivationCodesEmail,
+  sendMemberCodeUpdatedEmail,
   sendMembershipActivatedConfirmationEmail,
   sendMonthlyPdfSummaryEmail,
   sendPasswordResetAdminAlertEmail,
@@ -1611,14 +1615,21 @@ apiRouter.post('/auth/check-preapproved-mobile', authRateLimiter, async (req, re
       return;
     }
 
-    const phones = await loadPreApprovedPhonesOnly();
+    const state = await loadVaultState();
+    const phones = state.preApprovedPhones || [];
     const listed = phones.some(
       (entry) => normalizeBdMobile(entry.phone) === normalizedMobile
+    );
+    const alreadyRegistered = isCanonicalMobileAlreadyRegistered(
+      state.users || [],
+      phones,
+      normalizedMobile
     );
     res.json({
       validFormat: true,
       normalizedMobile,
       listed,
+      ...(alreadyRegistered ? { alreadyRegistered: true } : {}),
     });
   } catch (err) {
     console.error('Check pre-approved mobile error:', err);
@@ -1924,9 +1935,13 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       name: string;
     } | null = null;
 
+    let matchedPreApprovedPhoneId: string | null = null;
     let nextRegisterState = await updateVaultState((draft) => {
       if (draft.users.some((u) => u.email.toLowerCase() === email)) {
         throw new Error('EMAIL_IN_USE');
+      }
+      if (isCanonicalMobileAlreadyRegistered(draft.users, draft.preApprovedPhones, canonicalMobile)) {
+        throw new Error('MOBILE_ALREADY_REGISTERED');
       }
 
       // First account on an empty cooperative becomes the bootstrap administrator.
@@ -1937,12 +1952,12 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       referenceMemberName =
         rawReferenceMemberName || (isBootstrapAdmin ? 'Founding Administrator (Self)' : '');
       registrationDetails.referenceMemberName = referenceMemberName;
-      const isPreApprovedPhone =
-        !isBootstrapAdmin &&
-        Boolean(normalizedSubmittedMobile) &&
-        (draft.preApprovedPhones || []).some(
-          (entry) => normalizeBdMobile(entry.phone) === normalizedSubmittedMobile
-        );
+      const matchedPreApproved = !isBootstrapAdmin
+        ? (draft.preApprovedPhones || []).find(
+            (entry) => normalizeBdMobile(entry.phone) === canonicalMobile
+          )
+        : undefined;
+      const isPreApprovedPhone = Boolean(matchedPreApproved);
       fundNameForAlert = draft.fundConfig.fundName;
       const joinedAtIso = new Date().toISOString();
 
@@ -1975,7 +1990,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
       sanitized = sanitizeUser(createdUser);
       draft.users.push(createdUser);
 
-      if (isPreApprovedPhone) {
+      if (isPreApprovedPhone && matchedPreApproved) {
         const autoActor = {
           id: 'system-preapproved-registry',
           name: 'Pre-Approved Number Registry',
@@ -1991,6 +2006,11 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
           nowIso: joinedAtIso,
           preApprovedAuto: true,
         });
+        matchedPreApproved.joinedUserId = createdUser.id;
+        matchedPreApproved.joinedMemberName = createdUser.name;
+        matchedPreApproved.joinedMemberCode = issued.memberCode;
+        matchedPreApproved.joinedAt = joinedAtIso;
+        matchedPreApprovedPhoneId = matchedPreApproved.id;
         autoIssuedInfo = {
           otp: issued.otp,
           memberCode: issued.memberCode,
@@ -2113,6 +2133,12 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     }
 
     broadcastRealtimeEvent('members:updated', { userId: createdUser.id });
+    if (matchedPreApprovedPhoneId) {
+      broadcastRealtimeEvent('preapproved-phones:updated', {
+        id: matchedPreApprovedPhoneId,
+        joinedUserId: createdUser.id,
+      });
+    }
     if (createdUser.status === 'pending_approval') {
       broadcastRealtimeEvent('notification:created', { type: 'signup_pending_admin' });
     } else if (autoIssuedInfo) {
@@ -2171,6 +2197,13 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
   } catch (err) {
     if (err instanceof Error && err.message === 'EMAIL_IN_USE') {
       res.status(409).json({ error: 'An account with this email already exists.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'MOBILE_ALREADY_REGISTERED') {
+      res.status(409).json({
+        error:
+          'This mobile number is already registered with an existing member. Duplicate joining with the same mobile number is not permitted.',
+      });
       return;
     }
     if (err instanceof Error && err.message === 'REFERENCE_REQUIRED') {
@@ -11396,6 +11429,12 @@ apiRouter.post(
           admin: viewer,
           customMemberCode,
         });
+        for (const entry of draft.preApprovedPhones || []) {
+          if (entry.joinedUserId === issued.user.id) {
+            entry.joinedMemberCode = issued.memberCode;
+            entry.joinedMemberName = issued.user.name;
+          }
+        }
         issuedInfo = {
           email: issued.user.email,
           name: issued.user.name,
@@ -11645,7 +11684,11 @@ apiRouter.get(
   requireRole(['admin']),
   async (_req: AuthenticatedRequest, res) => {
     try {
-      const phones = await loadPreApprovedPhonesOnly();
+      const state = await loadVaultState();
+      const phones = resolvePreApprovedPhonesWithJoinStatus(
+        state.preApprovedPhones,
+        state.users
+      );
       res.json({ phones });
     } catch (err) {
       console.error('List pre-approved phones error:', err);
@@ -11691,6 +11734,13 @@ apiRouter.post(
         const existingSet = new Set(
           draft.preApprovedPhones.map((item) => normalizeBdMobile(item.phone) || item.phone)
         );
+        const existingUserByMobile = new Map<string, StoredUser>();
+        for (const u of draft.users || []) {
+          const m = extractUserCanonicalMobile(u);
+          if (m && !existingUserByMobile.has(m)) {
+            existingUserByMobile.set(m, u);
+          }
+        }
         const nowIso = new Date().toISOString();
         const newRecords: PreApprovedPhoneRecord[] = [];
 
@@ -11701,6 +11751,7 @@ apiRouter.post(
           }
           existingSet.add(phone);
           added.push(phone);
+          const alreadyJoinedUser = existingUserByMobile.get(phone);
           newRecords.push({
             id: `prephone-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
             phone,
@@ -11708,6 +11759,14 @@ apiRouter.post(
             addedById: viewer.id,
             addedByName: viewer.name,
             addedAt: nowIso,
+            ...(alreadyJoinedUser
+              ? {
+                  joinedUserId: alreadyJoinedUser.id,
+                  joinedMemberName: alreadyJoinedUser.name,
+                  joinedMemberCode: alreadyJoinedUser.memberCode,
+                  joinedAt: alreadyJoinedUser.joinedAt,
+                }
+              : {}),
           });
         }
 
@@ -11739,7 +11798,10 @@ apiRouter.post(
       }
 
       res.status(added.length > 0 ? 201 : 200).json({
-        phones: nextState.preApprovedPhones || [],
+        phones: resolvePreApprovedPhonesWithJoinStatus(
+          nextState.preApprovedPhones,
+          nextState.users
+        ),
         added,
         duplicates,
         invalid,
@@ -11801,7 +11863,10 @@ apiRouter.delete(
       res.json({
         ok: true,
         id,
-        phones: nextState.preApprovedPhones || [],
+        phones: resolvePreApprovedPhonesWithJoinStatus(
+          nextState.preApprovedPhones,
+          nextState.users
+        ),
       });
     } catch (err) {
       if (err instanceof Error && err.message === 'PREAPPROVED_PHONE_NOT_FOUND') {
@@ -12086,6 +12151,13 @@ apiRouter.patch(
       let found = false;
       let approvedNow = false;
       let approvedTarget: { email: string; name: string; memberCode: string } | null = null;
+      let memberCodeChangedMeta: {
+        email: string;
+        name: string;
+        previousCode: string;
+        newCode: string;
+      } | null = null;
+      let preApprovedPhoneSynced = false;
       const nextState = await updateVaultState((draft) => {
         const user = draft.users.find((u) => u.id === id);
         if (!user) return draft;
@@ -12240,6 +12312,18 @@ apiRouter.patch(
               assignment.assignedByCode = normalizedMemberCode;
             }
           }
+          for (const phoneEntry of draft.preApprovedPhones || []) {
+            if (phoneEntry.joinedUserId === id) {
+              phoneEntry.joinedMemberCode = normalizedMemberCode;
+              preApprovedPhoneSynced = true;
+            }
+          }
+          memberCodeChangedMeta = {
+            email: email || user.email,
+            name: name || user.name,
+            previousCode: prevMemberCode,
+            newCode: normalizedMemberCode,
+          };
         }
         if (email && email !== user.email.toLowerCase()) {
           if (draft.users.some((u) => u.id !== id && u.email.toLowerCase() === email)) {
@@ -12252,6 +12336,12 @@ apiRouter.patch(
         if (name && name !== prevName) {
           changes.name = { from: prevName, to: name };
           user.name = name;
+          for (const phoneEntry of draft.preApprovedPhones || []) {
+            if (phoneEntry.joinedUserId === id) {
+              phoneEntry.joinedMemberName = name;
+              preApprovedPhoneSynced = true;
+            }
+          }
         }
         if (newPassword && newPassword.length >= 6) {
           user.passwordHash = bcrypt.hashSync(newPassword, 10);
@@ -12380,6 +12470,23 @@ apiRouter.patch(
           user.encryptedRegistrationDetails = encryptSensitiveObject(details);
         }
 
+        if (memberCodeChangedMeta) {
+          memberCodeChangedMeta = {
+            ...memberCodeChangedMeta,
+            email: user.email,
+            name: user.name,
+          };
+          queueEmailNotification(draft, {
+            type: 'member_code_updated',
+            recipientEmail: user.email,
+            recipientName: user.name,
+            recipientUserId: user.id,
+            subject: `Member Account ID Updated: ${memberCodeChangedMeta.previousCode} → ${memberCodeChangedMeta.newCode}`,
+            body: `Assalamu Alaikum ${user.name}, administrator ${viewer.name} updated your official cooperative Member Account ID from ${memberCodeChangedMeta.previousCode} to ${memberCodeChangedMeta.newCode}. Please use ${memberCodeChangedMeta.newCode} going forward for your member records and account verification.`,
+            relatedId: user.id,
+          });
+        }
+
         if (prevStatus === 'pending_approval' && user.status === 'active') {
           approvedNow = true;
           approvedTarget = { email: user.email, name: user.name, memberCode: user.memberCode };
@@ -12461,9 +12568,51 @@ apiRouter.patch(
         }
       }
 
+      let memberCodeEmailSent = false;
+      let memberCodeEmailReason: string | undefined;
+      const changedIdMeta = memberCodeChangedMeta as {
+        email: string;
+        name: string;
+        previousCode: string;
+        newCode: string;
+      } | null;
+      if (changedIdMeta) {
+        try {
+          const idEmailRes = await Promise.race([
+            sendMemberCodeUpdatedEmail({
+              to: changedIdMeta.email,
+              memberName: changedIdMeta.name,
+              previousMemberCode: changedIdMeta.previousCode,
+              newMemberCode: changedIdMeta.newCode,
+              adminName: viewer.name,
+              fundName: nextState.fundConfig.fundName,
+            }),
+            new Promise<{ sent: false; reason: string }>((resolve) =>
+              setTimeout(() => resolve({ sent: false, reason: 'SMTP_TIMEOUT' }), 6000)
+            ),
+          ]);
+          memberCodeEmailSent = idEmailRes.sent;
+          memberCodeEmailReason = idEmailRes.reason;
+        } catch (idEmailErr) {
+          memberCodeEmailSent = false;
+          memberCodeEmailReason =
+            idEmailErr instanceof Error ? idEmailErr.message : 'SMTP delivery failed';
+          console.warn('[EmailService] Member code updated email failed safely:', memberCodeEmailReason);
+        }
+      }
+
       broadcastRealtimeEvent('members:updated', { userId: id });
+      if (preApprovedPhoneSynced) {
+        broadcastRealtimeEvent('preapproved-phones:updated', { userId: id });
+      }
       if (approvedNow) {
         broadcastRealtimeEvent('notification:created', { type: 'signup_approved' });
+      }
+      if (changedIdMeta) {
+        broadcastRealtimeEvent('notification:created', {
+          type: 'member_code_updated',
+          userId: id,
+        });
       }
       broadcastRealtimeEvent('audit:updated', {
         action: approvedNow ? 'MEMBER_SIGNUP_APPROVED' : 'MEMBER_RBAC_UPDATED',
@@ -12475,6 +12624,13 @@ apiRouter.patch(
         approvedNow,
         emailSent,
         emailReason,
+        ...(changedIdMeta
+          ? {
+              memberCodeChanged: true,
+              memberCodeEmailSent,
+              memberCodeEmailReason,
+            }
+          : {}),
       });
     } catch (err) {
       if (err instanceof Error && err.message === 'INVALID_SECONDARY_EMAIL') {
@@ -12513,6 +12669,7 @@ apiRouter.delete(
 
       let removedName = '';
       let wasPending = false;
+      let clearedPreApproved = false;
       const removedMediaUrls: string[] = [];
       const nextState = await updateVaultState((draft) => {
         const idx = draft.users.findIndex((u) => u.id === id);
@@ -12552,6 +12709,16 @@ apiRouter.delete(
           );
         }
 
+        for (const phoneEntry of draft.preApprovedPhones || []) {
+          if (phoneEntry.joinedUserId === target.id) {
+            delete phoneEntry.joinedUserId;
+            delete phoneEntry.joinedMemberName;
+            delete phoneEntry.joinedMemberCode;
+            delete phoneEntry.joinedAt;
+            clearedPreApproved = true;
+          }
+        }
+
         wasPending = target.status === 'pending_approval' || target.status === 'pending_activation';
         removedName = `${target.name} (${target.memberCode})`;
         draft.users.splice(idx, 1);
@@ -12581,6 +12748,9 @@ apiRouter.delete(
       }
 
       broadcastRealtimeEvent('members:updated', { userId: id });
+      if (clearedPreApproved) {
+        broadcastRealtimeEvent('preapproved-phones:updated', { clearedUserId: id });
+      }
       broadcastRealtimeEvent('audit:updated', {
         action: wasPending ? 'MEMBER_SIGNUP_REJECTED' : 'MEMBER_REMOVED_BY_ADMIN',
         resourceType: 'auth',

@@ -287,6 +287,7 @@ export function resolveNotificationTargetUrl(
     case 'profile_update_requested':
       return '/dashboard?page=member-registry';
     case 'profile_update_reviewed':
+    case 'member_code_updated':
       return '/dashboard?page=my-profile';
     case 'contribution_placed_manager':
       return isStaff ? '/dashboard?page=committee-desk' : '/dashboard?page=monthly-contribution';

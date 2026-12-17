@@ -137,6 +137,7 @@ vi.mock('../src/server/db.ts', () => ({
 
 const { apiRouter } = await import('../src/server/routes.ts');
 const { signAuthToken } = await import('../src/server/auth.ts');
+const emailService = await import('../src/server/emailService.ts');
 
 describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC050–AC100)', () => {
   it('defines exact inclusive numeric bounds for both pools', () => {
@@ -525,6 +526,22 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         },
       ];
 
+      mockState.preApprovedPhones = [
+        {
+          id: 'pre-mem2',
+          phone: '01722222222',
+          addedByName: 'Site Administrator',
+          addedAt: '2026-01-01T00:00:00.000Z',
+          joinedUserId: 'mem-2',
+          joinedMemberName: 'Member Two',
+          joinedMemberCode: 'AC002',
+          joinedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ];
+      const emailSpy = vi
+        .spyOn(emailService, 'sendMemberCodeUpdatedEmail')
+        .mockResolvedValue({ sent: true, messageId: 'mock-id-change-msg' });
+
       // Invalid format returns 400
       const invalidRes = await fetch(`${baseUrl}/api/admin/members/mem-2`, {
         method: 'PATCH',
@@ -560,6 +577,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
       const okBody = await okRes.json();
       const updatedMember = okBody.members.find((m: { id: string }) => m.id === 'mem-2');
       expect(updatedMember?.memberCode).toBe('AC-077');
+      expect(okBody.memberCodeChanged).toBe(true);
 
       expect(mockState.users[1].memberCode).toBe('AC-077');
       expect(mockState.users[1].activationMeta?.memberCode).toBe('AC-077');
@@ -572,6 +590,34 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
       );
       expect(mockState.p2pAssignments?.[0].payerCode).toBe('AC-077');
       expect(mockState.committeeTerms?.[0].shuraMembers[0].memberCode).toBe('AC-077');
+      expect(mockState.preApprovedPhones?.[0].joinedMemberCode).toBe('AC-077');
+
+      // Notification queued (triggers push hook) + email triggered with old -> new ID
+      const idNotif = mockState.emailNotifications.find(
+        (n) => n.type === 'member_code_updated' && n.recipientUserId === 'mem-2'
+      );
+      expect(idNotif).toBeTruthy();
+      expect(idNotif?.subject).toContain('AC002');
+      expect(idNotif?.subject).toContain('AC-077');
+      expect(emailSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'member2.pool@gmail.com',
+          previousMemberCode: 'AC002',
+          newMemberCode: 'AC-077',
+        })
+      );
+      const emailPayload = emailService.buildMemberCodeUpdatedEmailPayload({
+        memberName: 'Member Two',
+        previousMemberCode: 'AC002',
+        newMemberCode: 'AC-077',
+        adminName: 'Site Administrator',
+        fundName: 'Amanah Cooperative Society',
+      });
+      expect(emailPayload.subject).toContain('AC002');
+      expect(emailPayload.subject).toContain('AC-077');
+      expect(emailPayload.html).toContain('AC-077');
+      emailSpy.mockRestore();
+
       const decryptedAuditPayload = mockState.auditLogs[0].encryptedPayload
         ? decryptSensitiveObject<{ changes?: Record<string, unknown> }>(
             mockState.auditLogs[0].encryptedPayload

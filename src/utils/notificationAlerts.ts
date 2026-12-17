@@ -447,6 +447,19 @@ export function buildBellAlerts({
         timestampLabel,
         targetTab: 'my-profile',
       });
+    } else if (n.type === 'member_code_updated') {
+      list.push({
+        id: `notif-${n.id}`,
+        notificationId: n.id,
+        group: 'governance',
+        tone: 'sky',
+        iconKey: 'account',
+        categoryLabel: tNotif('bell.categoryAccount'),
+        title: resolveTypeTitle('member_code_updated', n.subject),
+        detail: n.subject,
+        timestampLabel,
+        targetTab: 'my-profile',
+      });
     } else {
       // Exhaustive fallback: ensure no unread inbox notification can ever be silently dropped
       list.push({

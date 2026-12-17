@@ -125,5 +125,8 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
     expect(resolveNotificationTargetUrl('meeting_scheduled', 'member')).toBe(
       '/dashboard?page=notifications'
     );
+    expect(resolveNotificationTargetUrl('member_code_updated', 'member')).toBe(
+      '/dashboard?page=my-profile'
+    );
   });
 });

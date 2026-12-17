@@ -1202,3 +1202,73 @@ export function buildEmailTemplatePreview(options: {
       });
   }
 }
+
+export function buildMemberCodeUpdatedEmailPayload(options: {
+  memberName: string;
+  previousMemberCode: string;
+  newMemberCode: string;
+  adminName: string;
+  fundName: string;
+}): { subject: string; text: string; html: string } {
+  const safeFundName = options.fundName.trim() || 'Amanah Cooperative Treasury';
+  const subject = `[Amanah] Member Account ID Updated: ${options.previousMemberCode} → ${options.newMemberCode}`;
+
+  const text = [
+    `Assalamu Alaikum ${options.memberName},`,
+    '',
+    `Administrator ${options.adminName} has updated your official Member Account ID in ${safeFundName}.`,
+    '',
+    `- Previous Member Account ID: ${options.previousMemberCode}`,
+    `- New Member Account ID: ${options.newMemberCode}`,
+    '',
+    `Please use ${options.newMemberCode} for future cooperative portal verification, account records, and correspondence.`,
+    '',
+    `Cooperative Fund: ${safeFundName}`,
+  ].join('\n');
+
+  const html = `
+  <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+    <div style="background:linear-gradient(135deg,#0f766e,#065f46);padding:20px 24px;color:#ffffff;">
+      <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(safeFundName)}</div>
+      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Member Account ID Updated</h2>
+    </div>
+    <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">Assalamu Alaikum ${escapeHtml(options.memberName)},</p>
+      <p style="margin:0 0 16px;text-align:justify;">
+        Administrator <strong>${escapeHtml(options.adminName)}</strong> has updated your official Member Account ID for <strong>${escapeHtml(safeFundName)}</strong>.
+      </p>
+      <table style="width:100%;border-collapse:separate;border-spacing:0 10px;margin-bottom:14px;">
+        <tr>
+          <td style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 16px;">
+            <div style="font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:0.05em;">Previous Member ID</div>
+            <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:16px;font-weight:600;color:#475569;margin-top:4px;text-decoration:line-through;">${escapeHtml(options.previousMemberCode)}</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 16px;">
+            <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.05em;">New Official Member ID</div>
+            <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;color:#064e3b;margin-top:4px;letter-spacing:0.04em;">${escapeHtml(options.newMemberCode)}</div>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:0;font-size:13px;color:#475569;text-align:justify;">
+        Please use your updated Member Account ID (<strong>${escapeHtml(options.newMemberCode)}</strong>) for future account verification, receipts, and cooperative records.
+      </p>
+    </div>
+  </div>`;
+
+  return { subject, text, html };
+}
+
+export async function sendMemberCodeUpdatedEmail(options: {
+  to: string;
+  memberName: string;
+  previousMemberCode: string;
+  newMemberCode: string;
+  adminName: string;
+  fundName: string;
+}): Promise<EmailSendResult> {
+  const payload = buildMemberCodeUpdatedEmailPayload(options);
+  return sendEmail({ to: options.to, ...payload, category: 'general' });
+}
+

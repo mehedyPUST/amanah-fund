@@ -29,6 +29,7 @@ import {
   NomineeGender,
   NomineeInfo,
   NotificationType,
+  PreApprovedPhoneRecord,
   ProfileChangePayload,
   ProfileChangeRequest,
   PublicAgreementVerification,
@@ -59,6 +60,7 @@ import {
 } from '../utils/roles.ts';
 import { resolveMonthlyContributionTarget, shiftYearMonth } from '../utils/contributionSchedule.ts';
 import { getDhakaCurrentYearMonth, getDhakaTodayYmd, round2 } from '../utils/format.ts';
+import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
 import {
   computeEffectiveMemberStartMonth,
   isContributionOnOrAfterProjectStart,
@@ -3540,3 +3542,78 @@ export function archiveAndRenewCommitteeTermInState(
 
   return { archivedTerm: target, newTerm };
 }
+
+export function extractUserCanonicalMobile(user: StoredUser): string | null {
+  if (!user.encryptedRegistrationDetails) return null;
+  try {
+    const details = decryptSensitiveObject<UserRegistrationDetails>(
+      user.encryptedRegistrationDetails
+    );
+    return normalizeBdMobile(details?.mobile || '') || null;
+  } catch {
+    return null;
+  }
+}
+
+export function isCanonicalMobileAlreadyRegistered(
+  users: StoredUser[],
+  preApprovedPhones: PreApprovedPhoneRecord[] | undefined,
+  canonicalMobile: string
+): boolean {
+  const target = normalizeBdMobile(canonicalMobile);
+  if (!target) return false;
+  const userIds = new Set(users.map((u) => u.id));
+  const matchedEntry = (preApprovedPhones || []).find(
+    (entry) => normalizeBdMobile(entry.phone) === target
+  );
+  if (matchedEntry?.joinedUserId && userIds.has(matchedEntry.joinedUserId)) {
+    return true;
+  }
+  return users.some((u) => extractUserCanonicalMobile(u) === target);
+}
+
+export function resolvePreApprovedPhonesWithJoinStatus(
+  phones: PreApprovedPhoneRecord[] | undefined,
+  users: StoredUser[]
+): PreApprovedPhoneRecord[] {
+  const list = Array.isArray(phones) ? phones : [];
+  if (list.length === 0) return [];
+  const userById = new Map(users.map((u) => [u.id, u]));
+  const userByMobile = new Map<string, StoredUser>();
+  for (const user of users) {
+    const mobile = extractUserCanonicalMobile(user);
+    if (mobile && !userByMobile.has(mobile)) {
+      userByMobile.set(mobile, user);
+    }
+  }
+
+  return list.map((entry) => {
+    const canonical = normalizeBdMobile(entry.phone) || entry.phone;
+    const explicitUser = entry.joinedUserId ? userById.get(entry.joinedUserId) : undefined;
+    const matchedUser = explicitUser || userByMobile.get(canonical);
+
+    if (matchedUser) {
+      return {
+        ...entry,
+        phone: canonical,
+        joinedUserId: matchedUser.id,
+        joinedMemberName: matchedUser.name,
+        joinedMemberCode: matchedUser.memberCode,
+        joinedAt: entry.joinedAt || matchedUser.joinedAt,
+      };
+    }
+
+    const {
+      joinedUserId: _u,
+      joinedMemberName: _n,
+      joinedMemberCode: _c,
+      joinedAt: _t,
+      ...unjoined
+    } = entry;
+    return {
+      ...unjoined,
+      phone: canonical,
+    };
+  });
+}
+

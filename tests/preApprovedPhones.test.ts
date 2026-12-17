@@ -404,5 +404,83 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     expect(activateBody.activated).toBe(true);
     expect(activateBody.user.status).toBe('active');
     expect(activateBody.user.memberCode).toBe(preApprovedBody.user.memberCode);
+
+    // 6. Admin list tracks exactly which member joined with the pre-approved number
+    const trackedListRes = await fetch(`${baseUrl}/api/admin/preapproved-phones`, {
+      headers: { 'X-Amanah-Session': adminToken },
+    });
+    expect(trackedListRes.status).toBe(200);
+    const trackedListData = await trackedListRes.json();
+    const trackedEntry = trackedListData.phones.find(
+      (p: { phone: string }) => p.phone === '01779341835'
+    );
+    expect(trackedEntry).toMatchObject({
+      phone: '01779341835',
+      joinedUserId: preApprovedBody.user.id,
+      joinedMemberName: 'Test Applicant',
+      joinedMemberCode: preApprovedBody.user.memberCode,
+    });
+    expect(typeof trackedEntry.joinedAt).toBe('string');
+
+    // 7. Public check endpoint marks already-used number as alreadyRegistered without leaking member info
+    const checkUsedRes = await fetch(`${baseUrl}/api/auth/check-preapproved-mobile`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mobile: '01779341835' }),
+    });
+    expect(checkUsedRes.status).toBe(200);
+    expect(await checkUsedRes.json()).toEqual({
+      validFormat: true,
+      normalizedMobile: '01779341835',
+      listed: true,
+      alreadyRegistered: true,
+    });
+
+    // 8. Duplicate joining attempt using the same pre-approved number is denied (HTTP 409)
+    const dupPreApprovedRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload('dup-listed@gmail.com', '01779341835')),
+    });
+    expect(dupPreApprovedRes.status).toBe(409);
+
+    // 9. Duplicate joining attempt using an already-registered unlisted mobile is also denied (HTTP 409)
+    const dupUnlistedRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload('dup-unlisted@gmail.com', '+8801811223344')),
+    });
+    expect(dupUnlistedRes.status).toBe(409);
+
+    // 10. Deleting the joined member frees the pre-approved number slot cleanly
+    const delJoinedMemberRes = await fetch(
+      `${baseUrl}/api/admin/members/${encodeURIComponent(preApprovedBody.user.id)}`,
+      {
+        method: 'DELETE',
+        headers: { 'X-Amanah-Session': adminToken },
+      }
+    );
+    expect(delJoinedMemberRes.status).toBe(200);
+
+    const listAfterDeleteRes = await fetch(`${baseUrl}/api/admin/preapproved-phones`, {
+      headers: { 'X-Amanah-Session': adminToken },
+    });
+    const listAfterDeleteData = await listAfterDeleteRes.json();
+    const freedEntry = listAfterDeleteData.phones.find(
+      (p: { phone: string }) => p.phone === '01779341835'
+    );
+    expect(freedEntry.joinedUserId).toBeUndefined();
+    expect(freedEntry.joinedMemberName).toBeUndefined();
+
+    const checkFreedRes = await fetch(`${baseUrl}/api/auth/check-preapproved-mobile`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mobile: '01779341835' }),
+    });
+    expect(await checkFreedRes.json()).toEqual({
+      validFormat: true,
+      normalizedMobile: '01779341835',
+      listed: true,
+    });
   }, 15000);
 });

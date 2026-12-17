@@ -241,6 +241,10 @@ export interface PreApprovedPhoneRecord {
   addedById?: string;
   addedByName: string;
   addedAt: string;
+  joinedUserId?: string;
+  joinedMemberName?: string;
+  joinedMemberCode?: string;
+  joinedAt?: string;
 }
 
 export interface MemberSummary extends PublicUser {
@@ -1195,6 +1199,7 @@ export type NotificationType =
   | 'decision_vote_requested'
   | 'profile_update_requested'
   | 'profile_update_reviewed'
+  | 'member_code_updated'
   | 'cooperative_notice';
 
 export interface EmailNotification {

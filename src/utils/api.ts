@@ -851,6 +851,7 @@ export const api = {
       validFormat: boolean;
       normalizedMobile: string | null;
       listed: boolean;
+      alreadyRegistered?: boolean;
     }>('/api/auth/check-preapproved-mobile', {
       method: 'POST',
       body: JSON.stringify({ mobile }),
@@ -1445,6 +1446,9 @@ export const api = {
       approvedNow?: boolean;
       emailSent?: boolean;
       emailReason?: string;
+      memberCodeChanged?: boolean;
+      memberCodeEmailSent?: boolean;
+      memberCodeEmailReason?: string;
     }>(`/api/admin/members/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),

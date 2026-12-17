@@ -105,6 +105,7 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   decision_vote_requested: 'Decision Poll Open',
   profile_update_requested: 'Profile Update Request',
   profile_update_reviewed: 'Profile Update Decision',
+  member_code_updated: 'Member Account ID Updated',
   cooperative_notice: 'Cooperative Notice',
 };
 

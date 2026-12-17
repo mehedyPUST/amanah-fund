@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronDown,
+  Clock,
   Loader2,
   Phone,
   Plus,
@@ -11,6 +12,7 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  UserCheck,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
@@ -78,6 +80,11 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
     };
   }, [loadPhones]);
 
+  const joinedCount = useMemo(
+    () => phones.filter((item) => Boolean(item.joinedUserId || item.joinedMemberName)).length,
+    [phones]
+  );
+
   const filteredPhones = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return phones;
@@ -85,7 +92,9 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
       (item) =>
         item.phone.toLowerCase().includes(q) ||
         (item.label || '').toLowerCase().includes(q) ||
-        (item.addedByName || '').toLowerCase().includes(q)
+        (item.addedByName || '').toLowerCase().includes(q) ||
+        (item.joinedMemberName || '').toLowerCase().includes(q) ||
+        (item.joinedMemberCode || '').toLowerCase().includes(q)
     );
   }, [phones, searchQuery]);
 
@@ -172,6 +181,14 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
           <p className="text-xs text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed mt-0.5">
             {t('subtitle')}
           </p>
+          {phones.length > 0 && (
+            <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
+              {t('summaryJoinedAvailable', {
+                joined: joinedCount,
+                available: Math.max(0, phones.length - joinedCount),
+              })}
+            </p>
+          )}
         </button>
 
         <div className="flex items-center justify-end gap-2 shrink-0">
@@ -311,38 +328,65 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
       ) : (
         <div className="-mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800">
           <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
-            {filteredPhones.map((entry) => (
-              <div
-                key={entry.id}
-                className="px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-[13px] hover:bg-slate-50/80 dark:hover:bg-slate-900/50 transition-colors"
-              >
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
-                  <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-sm text-slate-900 dark:text-white tabular-nums">
-                    <Phone
-                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>{entry.phone}</span>
-                  </span>
-                  <span className="text-slate-600 dark:text-slate-300 font-medium truncate">
-                    {entry.label || t('defaultTag')}
-                  </span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {entry.addedByName} · {formatShortDate(entry.addedAt)}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={removingId === entry.id}
-                  onClick={() => setConfirmTarget(entry)}
-                  className="self-end sm:self-auto px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
+            {filteredPhones.map((entry) => {
+              const hasJoined = Boolean(entry.joinedUserId || entry.joinedMemberName);
+              return (
+                <div
+                  key={entry.id}
+                  className="px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs sm:text-[13px] hover:bg-slate-50/80 dark:hover:bg-slate-900/50 transition-colors"
                 >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{removingId === entry.id ? t('removingBtn') : t('removeBtn')}</span>
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                      <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-sm text-slate-900 dark:text-white tabular-nums">
+                        <Phone
+                          className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{entry.phone}</span>
+                      </span>
+                      <span className="text-slate-600 dark:text-slate-300 font-medium truncate">
+                        {entry.label || t('defaultTag')}
+                      </span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        {entry.addedByName} · {formatShortDate(entry.addedAt)}
+                      </span>
+                    </div>
+
+                    {hasJoined ? (
+                      <div className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200/80 dark:border-emerald-800/70 text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                        <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          {t('joinedByMember', {
+                            name: entry.joinedMemberName || t('unknownMember'),
+                            code: entry.joinedMemberCode || '—',
+                          })}
+                        </span>
+                        {entry.joinedAt && (
+                          <span className="text-emerald-700/80 dark:text-emerald-400/80 font-mono tabular-nums">
+                            · {formatShortDate(entry.joinedAt)}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-slate-100/90 dark:bg-slate-800/75 border border-slate-200/80 dark:border-slate-700/70 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{t('availableStatus')}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={removingId === entry.id}
+                    onClick={() => setConfirmTarget(entry)}
+                    className="self-end sm:self-auto px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{removingId === entry.id ? t('removingBtn') : t('removeBtn')}</span>
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

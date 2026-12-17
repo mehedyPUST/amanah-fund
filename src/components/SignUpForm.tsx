@@ -372,7 +372,7 @@ export function SignUpForm() {
   }
   const [mobileCheckLoading, setMobileCheckLoading] = useState(false);
   const [mobileCheckState, setMobileCheckState] = useState<{
-    status: 'listed' | 'not_listed' | 'must_start_01' | 'invalid' | 'error';
+    status: 'listed' | 'not_listed' | 'already_registered' | 'must_start_01' | 'invalid' | 'error';
     normalizedMobile?: string | null;
     errorMessage?: string;
   } | null>(null);
@@ -1119,6 +1119,13 @@ export function SignUpForm() {
           setMobileCheckState({ status: 'invalid' });
           return;
         }
+        if (res.alreadyRegistered) {
+          setMobileCheckState({
+            status: 'already_registered',
+            normalizedMobile: res.normalizedMobile,
+          });
+          return;
+        }
         setMobileCheckState({
           status: res.listed ? 'listed' : 'not_listed',
           normalizedMobile: res.normalizedMobile,
@@ -1330,6 +1337,16 @@ export function SignUpForm() {
       setError(translateValidationIssue(firstInvalid.validation.firstIssue));
       if (options?.scrollToFirstError) {
         scrollToSection(firstInvalid.stepNum);
+      }
+      return null;
+    }
+
+    if (mobileCheckState?.status === 'already_registered') {
+      setStepAttempted((prev) => ({ ...prev, 1: true }));
+      setReviewMode(false);
+      setError(t('errMobileAlreadyRegistered'));
+      if (options?.scrollToFirstError) {
+        scrollToSection(1);
       }
       return null;
     }
@@ -3079,6 +3096,7 @@ export function SignUpForm() {
                       className={`flex items-stretch rounded-xl border overflow-hidden bg-white dark:bg-slate-950 focus-within:ring-2 transition-colors ${
                         mobileCheckState?.status === 'must_start_01' ||
                         mobileCheckState?.status === 'invalid' ||
+                        mobileCheckState?.status === 'already_registered' ||
                         getActiveStepFieldError(1, 'mobile')
                           ? 'border-rose-400 dark:border-rose-700 focus-within:ring-rose-500/30 focus-within:border-rose-500'
                           : mobileCheckState?.status === 'listed'
@@ -3191,6 +3209,19 @@ export function SignUpForm() {
                                   : ''}
                               </p>
                               <p className="text-xs opacity-90">{t('mobileCheckNotListedDesc')}</p>
+                            </>
+                          )}
+                          {mobileCheckState.status === 'already_registered' && (
+                            <>
+                              <p className="font-semibold">
+                                {t('mobileCheckAlreadyRegisteredTitle')}
+                                {mobileCheckState.normalizedMobile
+                                  ? ` (+88${mobileCheckState.normalizedMobile})`
+                                  : ''}
+                              </p>
+                              <p className="text-xs opacity-90">
+                                {t('mobileCheckAlreadyRegisteredDesc')}
+                              </p>
                             </>
                           )}
                           {mobileCheckState.status === 'must_start_01' && (
