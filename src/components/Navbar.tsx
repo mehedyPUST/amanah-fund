@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
-import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { translateRoleLabel } from '../i18n/messages.ts';
@@ -262,7 +261,7 @@ export function Navbar() {
 
   return (
     <header ref={headerRef} className="relative shrink-0 z-40 w-full">
-      <div className="relative z-[45] w-full min-h-[54px] sm:min-h-[58px] bg-white/95 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-[#163948] classic:border-[#e5e7eb] classic:border-t-2 classic:border-t-[#f85606] shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-12px_rgba(0,10,15,0.68)] px-3 sm:px-5 lg:px-6 xl:px-7 py-2 flex items-center justify-between xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 sm:gap-3 lg:gap-4 animate__animated animate__fadeInDown animate__faster">
+      <div className="relative z-[45] w-full min-h-[54px] sm:min-h-[58px] bg-white/95 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-12px_rgba(0,10,15,0.68)] px-3 sm:px-5 lg:px-6 xl:px-7 py-2 flex items-center justify-between xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 sm:gap-3 lg:gap-4 animate__animated animate__fadeInDown animate__faster">
         {/* Mobile/Tablet Left Hamburger + Brand Cluster (< lg), Zone 1 Brand on >= lg */}
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 xl:justify-self-start">
           <button
@@ -283,13 +282,8 @@ export function Navbar() {
           <Link
             href="/"
             onClick={() => setMobileOpen(false)}
-            className="inline-flex items-center gap-2 sm:gap-2.5 min-w-0 group"
+            className="inline-flex items-center min-w-0 group"
           >
-            <AmanahLogo
-              size="xs"
-              decorative
-              className="shrink-0 transition-transform duration-200 group-hover:scale-105"
-            />
             <span className="font-display font-bold text-[15px] sm:text-base tracking-tight text-slate-900 dark:text-white truncate">
               {tCommon('brandName')}
             </span>
