@@ -165,7 +165,7 @@ export function Footer() {
 
         <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 shrink-0">
           <LanguageSwitcher variant="segmented" layoutId="footer-lang-pill" />
-          <ThemeSwitcher variant="segmented" layoutId="footer-theme-pill" />
+          <ThemeSwitcher variant="labeled" className="h-[34px]" />
         </div>
       </div>
     </footer>

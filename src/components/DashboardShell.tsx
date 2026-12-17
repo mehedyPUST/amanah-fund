@@ -2462,13 +2462,8 @@ export function DashboardShell() {
           <PWAUpdateButton compact className="hidden lg:inline-flex" />
 
           <ThemeSwitcher
-            variant="icons"
-            layoutId="dash-header-theme-pill"
-            className="hidden lg:inline-flex"
-          />
-          <ThemeSwitcher
-            variant="cycle"
-            className="flex lg:hidden w-9 h-9 sm:w-10 sm:h-10"
+            variant="icon"
+            className="w-9 h-9 sm:w-10 sm:h-10 lg:w-9 lg:h-9"
           />
 
           <button
@@ -2570,14 +2565,10 @@ export function DashboardShell() {
 
             {sidebarCollapsed ? (
               <div className="flex justify-center">
-                <ThemeSwitcher variant="cycle" />
+                <ThemeSwitcher variant="icon" />
               </div>
             ) : (
-              <ThemeSwitcher
-                variant="segmented"
-                fullWidth
-                layoutId="dash-sidebar-theme-pill"
-              />
+              <ThemeSwitcher variant="labeled" fullWidth showDots />
             )}
 
             <button
@@ -2779,18 +2770,9 @@ export function DashboardShell() {
                   <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">{tNav('signOut')}</span>
                 </button>
-                <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-slate-800/80 flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      {tCommon('language')}
-                    </span>
-                    <LanguageSwitcher variant="compact" className="h-8 px-2.5 text-xs gap-1.5" />
-                  </div>
-                  <ThemeSwitcher
-                    variant="segmented"
-                    fullWidth
-                    layoutId="dash-mobile-theme-pill"
-                  />
+                <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-slate-800/80 flex items-center gap-1.5">
+                  <LanguageSwitcher variant="compact" className="h-9 px-2.5 text-[12.5px] gap-1.5" />
+                  <ThemeSwitcher variant="labeled" className="flex-1 min-w-0 h-9 text-[12.5px]" />
                 </div>
               </div>
             </motion.aside>

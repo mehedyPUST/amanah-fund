@@ -340,8 +340,7 @@ export function Navbar() {
           <PWAUpdateButton compact className="hidden lg:inline-flex" />
 
           <ThemeSwitcher
-            variant="icons"
-            layoutId="navbar-theme-pill"
+            variant="icon"
             className="hidden lg:inline-flex"
           />
 
@@ -353,14 +352,16 @@ export function Navbar() {
                   setMobileBrowseMode(false);
                   setMobileOpen(false);
                 }}
-                className="relative inline-flex items-center gap-1.5 h-9 sm:h-10 lg:h-9 px-3 sm:px-4 lg:px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] dark:hover:from-[#7DFFB3] dark:hover:to-[#13AA52] text-white dark:text-[#00151F] text-[13px] sm:text-sm lg:text-[13px] font-bold shadow-lg shadow-emerald-600/45 ring-2 ring-emerald-200/90 dark:ring-[#00ED64]/80 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+                aria-label={tNav('dashboard')}
+                title={tNav('dashboard')}
+                className="relative inline-flex items-center justify-center lg:justify-start gap-1.5 w-9 sm:w-10 lg:w-auto h-9 sm:h-10 lg:h-9 px-0 lg:px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] dark:hover:from-[#7DFFB3] dark:hover:to-[#13AA52] text-white dark:text-[#00151F] text-[13px] font-bold shadow-lg shadow-emerald-600/45 ring-2 ring-emerald-200/90 dark:ring-[#00ED64]/80 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
               >
                 <span className="lg:hidden absolute -top-1 -right-1 flex h-2.5 w-2.5" aria-hidden="true">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-80" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-400" />
                 </span>
-                <LayoutDashboard className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-3.5 lg:h-3.5 shrink-0" aria-hidden="true" />
-                <span>{tNav('dashboard')}</span>
+                <LayoutDashboard className="w-4 h-4 lg:w-3.5 lg:h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden lg:inline">{tNav('dashboard')}</span>
               </Link>
               <button
                 type="button"
@@ -560,18 +561,9 @@ export function Navbar() {
                 </>
               )}
 
-              <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-slate-800/80 flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {tCommon('language')}
-                  </span>
-                  <LanguageSwitcher variant="compact" className="h-8 px-2.5 text-xs gap-1.5" />
-                </div>
-                <ThemeSwitcher
-                  variant="segmented"
-                  fullWidth
-                  layoutId="navbar-mobile-theme-pill"
-                />
+              <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-slate-800/80 flex items-center gap-1.5">
+                <LanguageSwitcher variant="compact" className="h-9 px-2.5 text-[13px] gap-1.5" />
+                <ThemeSwitcher variant="labeled" className="flex-1 min-w-0 h-9 text-[13px]" />
               </div>
             </div>
           </motion.div>
