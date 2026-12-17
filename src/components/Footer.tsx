@@ -2,17 +2,18 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, Moon, Sun } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
+import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 
 export function Footer() {
   const pathname = usePathname();
-  const { user, darkMode, toggleDarkMode } = useCoopSession();
+  const { user } = useCoopSession();
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('Navigation');
   const tHero = useTranslations('Public.hero');
@@ -47,7 +48,7 @@ export function Footer() {
 
   return (
     <footer
-      className={`${isLoginPage ? 'hidden lg:block ' : ''}w-full bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-2xl shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden`}
+      className={`${isLoginPage ? 'hidden lg:block ' : ''}w-full bg-white/95 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] classic:border-[#e5e7eb] rounded-2xl shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden`}
     >
       <div
         className="h-[2px] w-full bg-gradient-to-r from-emerald-600/80 via-teal-500/55 to-transparent dark:from-[#00ED64]/75 dark:via-[#13AA52]/45 dark:to-transparent"
@@ -164,26 +165,7 @@ export function Footer() {
 
         <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 shrink-0">
           <LanguageSwitcher variant="segmented" layoutId="footer-lang-pill" />
-
-          <button
-            type="button"
-            onClick={toggleDarkMode}
-            title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-            aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-            className="h-[34px] inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-[#02232D] text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#082B39] transition-colors cursor-pointer whitespace-nowrap font-medium"
-          >
-            {darkMode ? (
-              <>
-                <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-                <span>{tCommon('lightMode')}</span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-3.5 h-3.5 text-slate-600 shrink-0" aria-hidden="true" />
-                <span>{tCommon('darkMode')}</span>
-              </>
-            )}
-          </button>
+          <ThemeSwitcher variant="segmented" layoutId="footer-theme-pill" />
         </div>
       </div>
     </footer>

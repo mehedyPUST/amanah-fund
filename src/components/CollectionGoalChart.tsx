@@ -139,7 +139,10 @@ export function CollectionGoalChart({
   loading = false,
 }: CollectionGoalChartProps) {
   const t = useTranslations('Charts');
-  const { darkMode } = useCoopSession();
+  const { darkMode, theme } = useCoopSession();
+  const isClassic = theme === 'classic';
+  const primaryBar = isClassic ? '#f85606' : '#059669';
+  const primaryStroke = isClassic ? '#e04800' : '#059669';
   const ccy = config?.currency || 'BDT';
   const [range, setRange] = useState<'6m' | '12m' | 'all'>('6m');
   const [mode, setMode] = useState<'monthly' | 'cumulative'>('monthly');
@@ -148,10 +151,14 @@ export function CollectionGoalChart({
   useEffect(() => {
     setChartMounted(true);
   }, []);
-  const axisFill = darkMode ? '#94a3b8' : '#475569';
+  const axisFill = darkMode ? '#94a3b8' : isClassic ? '#5c6370' : '#475569';
   const gridStroke = darkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.16)';
   const hoverCursor = {
-    fill: darkMode ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.05)',
+    fill: darkMode
+      ? 'rgba(148, 163, 184, 0.12)'
+      : isClassic
+        ? 'rgba(248, 86, 6, 0.05)'
+        : 'rgba(15, 23, 42, 0.05)',
   };
 
   const contributingMemberCount = treasury
@@ -444,8 +451,8 @@ export function CollectionGoalChart({
             >
               <defs>
                 <linearGradient id="mgrCollectedAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#059669" stopOpacity={0.22} />
-                  <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
+                  <stop offset="5%" stopColor={primaryStroke} stopOpacity={0.22} />
+                  <stop offset="95%" stopColor={primaryStroke} stopOpacity={0.02} />
                 </linearGradient>
               </defs>
               <CartesianGrid
@@ -489,7 +496,7 @@ export function CollectionGoalChart({
                     dataKey="approvedCollected"
                     name={t('seriesApprovedCollected')}
                     stackId="collection"
-                    fill="#059669"
+                    fill={primaryBar}
                     radius={[0, 0, 0, 0]}
                     barSize={24}
                   />
@@ -523,7 +530,7 @@ export function CollectionGoalChart({
                     type="monotone"
                     dataKey="cumulativeCollected"
                     name={t('seriesCumulativeCollected')}
-                    stroke="#059669"
+                    stroke={primaryStroke}
                     strokeWidth={2.25}
                     fill="url(#mgrCollectedAreaGrad)"
                   />

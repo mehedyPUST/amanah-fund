@@ -132,7 +132,9 @@ export function sanitizeUser(
           }),
         }
       : {}),
-    ...(user.themePreference === 'light' || user.themePreference === 'dark'
+    ...(user.themePreference === 'light' ||
+    user.themePreference === 'dark' ||
+    user.themePreference === 'classic'
       ? { themePreference: user.themePreference }
       : {}),
   };

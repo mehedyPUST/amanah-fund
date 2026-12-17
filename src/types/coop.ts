@@ -190,7 +190,7 @@ export interface RegisteredDeviceSummary {
   lastUsedAt: string;
 }
 
-export type ThemePreference = 'light' | 'dark';
+export type ThemePreference = 'light' | 'dark' | 'classic';
 
 export interface PublicUser {
   id: string;

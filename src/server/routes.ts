@@ -2703,13 +2703,17 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
     const viewer = req.authUser!;
     const body = (req.body || {}) as Partial<NotificationPreferences> & {
       mobileOverviewIcons?: MobileMemberOverviewIconsConfig | null;
-      themePreference?: 'light' | 'dark';
+      themePreference?: 'light' | 'dark' | 'classic';
     };
 
     const hasThemeField = Object.prototype.hasOwnProperty.call(body, 'themePreference');
-    let parsedThemePreference: 'light' | 'dark' | undefined;
+    let parsedThemePreference: 'light' | 'dark' | 'classic' | undefined;
     if (hasThemeField) {
-      if (body.themePreference !== 'light' && body.themePreference !== 'dark') {
+      if (
+        body.themePreference !== 'light' &&
+        body.themePreference !== 'dark' &&
+        body.themePreference !== 'classic'
+      ) {
         res.status(400).json({ error: 'Invalid theme preference.' });
         return;
       }

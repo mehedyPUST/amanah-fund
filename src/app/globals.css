@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant classic (&:where(.classic, .classic *));
 
 @theme inline {
   --font-sans: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);
@@ -118,6 +119,33 @@ html.dark {
   --color-teal-300: #5eead4;
 }
 
+html.classic {
+  color-scheme: light;
+  --amanah-icon-accent: #f85606;
+  --color-slate-950: #111827;
+  --color-slate-900: #212121;
+  --color-slate-800: #333740;
+  --color-slate-700: #424242;
+  --color-slate-600: #5c6370;
+  --color-slate-500: #757575;
+  --color-slate-400: #9ca3af;
+  --color-slate-300: #d1d5db;
+  --color-slate-200: #e5e7eb;
+  --color-slate-100: #eff0f5;
+  --color-slate-50: #f5f5f5;
+  --color-emerald-950: #431204;
+  --color-emerald-900: #7c2808;
+  --color-emerald-800: #9e3000;
+  --color-emerald-700: #c43c00;
+  --color-emerald-600: #e04800;
+  --color-emerald-500: #f85606;
+  --color-emerald-400: #ff702e;
+  --color-emerald-300: #ff9f6d;
+  --color-emerald-200: #ffc6a6;
+  --color-emerald-100: #ffe4d4;
+  --color-emerald-50: #fff5ef;
+}
+
 @supports not selector(::-webkit-scrollbar) {
   :root {
     scrollbar-width: thin;
@@ -126,6 +154,10 @@ html.dark {
 
   html.dark {
     scrollbar-color: rgba(159, 179, 192, 0.26) transparent;
+  }
+
+  html.classic {
+    scrollbar-color: rgba(248, 86, 6, 0.34) transparent;
   }
 }
 
@@ -251,6 +283,11 @@ html.dark {
     accent-color: #00ed64;
   }
 
+  html.classic input[type="checkbox"],
+  html.classic input[type="radio"] {
+    accent-color: #f85606;
+  }
+
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
@@ -267,6 +304,19 @@ html.dark {
   html.dark textarea:focus-visible {
     outline-color: rgba(0, 237, 100, 0.72);
   }
+
+  html.classic button:focus-visible,
+  html.classic a:focus-visible,
+  html.classic input:focus-visible,
+  html.classic select:focus-visible,
+  html.classic textarea:focus-visible {
+    outline-color: rgba(248, 86, 6, 0.74);
+  }
+
+  html.classic ::selection {
+    background-color: #f85606;
+    color: #ffffff;
+  }
 }
 
 .amanah-ambient-canvas {
@@ -276,6 +326,15 @@ html.dark {
     radial-gradient(920px 540px at 94% 4%, rgba(14, 165, 233, 0.13), transparent 54%),
     radial-gradient(840px 520px at 50% 98%, rgba(20, 184, 166, 0.11), transparent 58%),
     linear-gradient(180deg, #eff5f9 0%, #e6eef4 48%, #e2f1ec 100%);
+}
+
+html.classic .amanah-ambient-canvas {
+  background-color: #eff0f5;
+  background-image:
+    radial-gradient(1080px 580px at 8% -6%, rgba(248, 86, 6, 0.085), transparent 55%),
+    radial-gradient(900px 520px at 92% 4%, rgba(255, 138, 43, 0.07), transparent 54%),
+    radial-gradient(760px 440px at 50% 100%, rgba(248, 86, 6, 0.04), transparent 58%),
+    linear-gradient(180deg, #f5f5f5 0%, #eff0f5 52%, #eaecf2 100%);
 }
 
 html.dark .amanah-ambient-canvas {
@@ -302,6 +361,22 @@ html.dark .amanah-ambient-canvas {
       inset 0 1px 0 rgba(255, 255, 255, 1),
       0 6px 18px -6px rgba(15, 23, 42, 0.1),
       0 14px 30px -14px rgba(5, 150, 105, 0.18);
+  }
+  html.classic & {
+    background-color: #ffffff;
+    background-image: linear-gradient(160deg, #ffffff 0%, #fcfcfd 100%);
+    border-color: #dfe3ec;
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 3px rgba(15, 23, 42, 0.05),
+      0 8px 20px -14px rgba(15, 23, 42, 0.14);
+  }
+  html.classic &:hover {
+    border-color: rgba(248, 86, 6, 0.46);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 6px 16px -6px rgba(15, 23, 42, 0.09),
+      0 14px 26px -14px rgba(248, 86, 6, 0.22);
   }
   html.dark & {
     background-color: #02232d;
@@ -359,6 +434,24 @@ html.dark .amanah-ambient-canvas {
   [data-surface='app'] &:hover {
     border-color: rgba(5, 150, 105, 0.68);
   }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(255, 237, 226, 0.92) 0%, rgba(255, 247, 242, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(248, 86, 6, 0.34);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 3px rgba(15, 23, 42, 0.05),
+      0 10px 24px -14px rgba(248, 86, 6, 0.18);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(248, 86, 6, 0.65);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 6px 18px -6px rgba(15, 23, 42, 0.09),
+      0 14px 28px -14px rgba(248, 86, 6, 0.25);
+  }
   html.dark [data-surface='app'] & {
     background-image: linear-gradient(145deg, rgba(0, 104, 74, 0.26) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
     border-color: rgba(0, 237, 100, 0.28);
@@ -411,6 +504,20 @@ html.dark .amanah-ambient-canvas {
   [data-surface='app'] &:hover {
     border-color: rgba(13, 148, 136, 0.68);
   }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(224, 247, 244, 0.9) 0%, rgba(240, 253, 250, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(13, 148, 136, 0.34);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 3px rgba(15, 23, 42, 0.05),
+      0 10px 24px -14px rgba(13, 148, 136, 0.16);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(13, 148, 136, 0.62);
+  }
   html.dark [data-surface='app'] & {
     background-image: linear-gradient(145deg, rgba(13, 148, 136, 0.22) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
     border-color: rgba(45, 212, 191, 0.28);
@@ -462,6 +569,20 @@ html.dark .amanah-ambient-canvas {
   }
   [data-surface='app'] &:hover {
     border-color: rgba(217, 119, 6, 0.68);
+  }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(254, 243, 199, 0.92) 0%, rgba(255, 251, 235, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(217, 119, 6, 0.34);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 3px rgba(15, 23, 42, 0.05),
+      0 10px 24px -14px rgba(217, 119, 6, 0.16);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(217, 119, 6, 0.62);
   }
   html.dark [data-surface='app'] & {
     background-image: linear-gradient(145deg, rgba(217, 119, 6, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
@@ -618,6 +739,20 @@ html.dark .amanah-ambient-canvas {
   }
   [data-surface='app'] &:hover {
     border-color: rgba(225, 29, 72, 0.64);
+  }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(255, 228, 230, 0.9) 0%, rgba(255, 241, 242, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(225, 29, 72, 0.32);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 3px rgba(15, 23, 42, 0.05),
+      0 10px 24px -14px rgba(225, 29, 72, 0.16);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(225, 29, 72, 0.58);
   }
   html.dark [data-surface='app'] & {
     background-image: linear-gradient(145deg, rgba(225, 29, 72, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
@@ -899,6 +1034,20 @@ html.dark .mfs-tile-compact .mfs-tile-icon {
   will-change: transform;
 }
 
+html.classic .amanah-logo-orbit-sweep {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 190deg,
+    rgba(248, 86, 6, 0.22) 235deg,
+    #c43c00 285deg,
+    #f85606 320deg,
+    #ff702e 342deg,
+    #ffd2b8 355deg,
+    transparent 360deg
+  );
+}
+
 html.dark .amanah-logo-orbit-sweep {
   background: conic-gradient(
     from 0deg,
@@ -983,6 +1132,11 @@ html.dark .amanah-logo-orbit-sweep {
   --highlight-color: #f8fafc;
 }
 
+html.classic .react-loading-skeleton {
+  --base-color: #e5e7eb;
+  --highlight-color: #f8f9fb;
+}
+
 html.dark .react-loading-skeleton {
   --base-color: #072734;
   --highlight-color: #113b4b;
@@ -1040,6 +1194,16 @@ html.dark .react-loading-skeleton {
 
 ::-webkit-scrollbar-thumb:active {
   background-color: rgba(5, 150, 105, 0.88);
+}
+
+html.classic ::-webkit-scrollbar-thumb:hover,
+html.classic .scrollbar-subtle::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(248, 86, 6, 0.7);
+}
+
+html.classic ::-webkit-scrollbar-thumb:active,
+html.classic .scrollbar-subtle::-webkit-scrollbar-thumb:active {
+  background-color: rgba(217, 68, 0, 0.9);
 }
 
 html.dark ::-webkit-scrollbar-thumb {

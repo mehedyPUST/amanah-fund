@@ -24,12 +24,10 @@ import {
   LogOut,
   Menu,
   MessagesSquare,
-  Moon,
   ReceiptText,
   RefreshCw,
   Settings2,
   ShieldCheck,
-  Sun,
   UserCheck,
   UserCog,
   UsersRound,
@@ -78,6 +76,7 @@ import { ActionModal } from './ActionModal.tsx';
 import { PWAUpdateButton } from './PWAUpdateButton.tsx';
 import { RequestQardHasanModal } from './RequestQardHasanModal.tsx';
 import { DashboardRoleSwitcher } from './SessionRolePicker.tsx';
+import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 import { StatisticsView } from './StatisticsView.tsx';
 import { useToast } from './ToastProvider.tsx';
 import { TransactionHistoryView } from './TransactionHistoryView.tsx';
@@ -379,8 +378,6 @@ export function DashboardShell() {
     refreshUser,
     switchSessionRole,
     logout,
-    darkMode,
-    toggleDarkMode,
     locale,
     workspace,
     connectingGoogle,
@@ -2343,7 +2340,7 @@ export function DashboardShell() {
       }`}
     >
       {/* GRID 1 */}
-      <div className="hidden lg:flex lg:col-start-1 lg:row-start-1 h-[60px] shrink-0 items-center justify-start gap-2.5 px-[21px] overflow-hidden bg-white/98 dark:bg-slate-900/92 backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-slate-800/85 ring-1 ring-inset ring-white dark:ring-white/5 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] z-30">
+      <div className="hidden lg:flex lg:col-start-1 lg:row-start-1 h-[60px] shrink-0 items-center justify-start gap-2.5 px-[21px] overflow-hidden bg-white/98 dark:bg-slate-900/92 classic:bg-white backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-slate-800/85 classic:border-[#e5e7eb] classic:border-t-2 classic:border-t-[#f85606] ring-1 ring-inset ring-white dark:ring-white/5 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] z-30">
         <AmanahLogo size="sm" decorative />
         <div
           aria-hidden={sidebarCollapsed || undefined}
@@ -2363,7 +2360,7 @@ export function DashboardShell() {
       </div>
 
       {/* GRID 2 */}
-      <header className="lg:col-start-2 lg:row-start-1 h-[54px] sm:h-[56px] lg:h-[60px] shrink-0 bg-white/98 dark:bg-slate-900/92 backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-300/80 dark:border-slate-800/85 lg:ring-1 lg:ring-inset lg:ring-white lg:dark:ring-white/5 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
+      <header className="lg:col-start-2 lg:row-start-1 h-[54px] sm:h-[56px] lg:h-[60px] shrink-0 bg-white/98 dark:bg-slate-900/92 classic:bg-white backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-300/80 dark:border-slate-800/85 classic:border-[#e5e7eb] classic:border-t-2 classic:border-t-[#f85606] lg:ring-1 lg:ring-inset lg:ring-white lg:dark:ring-white/5 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -2464,20 +2461,15 @@ export function DashboardShell() {
 
           <PWAUpdateButton compact className="hidden lg:inline-flex" />
 
-          <button
-            type="button"
-            onClick={toggleDarkMode}
-            aria-pressed={darkMode}
-            title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-            aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-            className="flex w-9 h-9 sm:w-10 sm:h-10 lg:w-9 lg:h-9 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white/85 dark:bg-[#02232D] text-slate-600 dark:text-slate-200 hover:bg-emerald-50/75 dark:hover:bg-[#00684A]/25 hover:border-emerald-300/80 dark:hover:border-[#00ED64]/50 active:scale-95 shadow-2xs transition-all items-center justify-center cursor-pointer shrink-0"
-          >
-            {darkMode ? (
-              <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
-            ) : (
-              <Moon className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-            )}
-          </button>
+          <ThemeSwitcher
+            variant="icons"
+            layoutId="dash-header-theme-pill"
+            className="hidden lg:inline-flex"
+          />
+          <ThemeSwitcher
+            variant="cycle"
+            className="flex lg:hidden w-9 h-9 sm:w-10 sm:h-10"
+          />
 
           <button
             type="button"
@@ -2511,7 +2503,7 @@ export function DashboardShell() {
       <div className="group/sidebar relative hidden lg:flex lg:col-start-1 lg:row-start-2 min-h-0 h-full z-30">
         <aside
           id="dashboard-desktop-sidebar"
-          className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-white/98 dark:bg-[#001E2B]/94 backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-[#163948] ring-1 ring-inset ring-white dark:ring-[#00ED64]/10 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]"
+          className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-white/98 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] ring-1 ring-inset ring-white dark:ring-[#00ED64]/10 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]"
         >
           <nav
             className="flex-1 min-h-0 px-2.5 py-3.5 overflow-y-auto overflow-x-hidden scrollbar-subtle"
@@ -2532,7 +2524,7 @@ export function DashboardShell() {
                   : 'border-slate-200/75 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-950/45 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
               }`}
             >
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-700 to-teal-700 dark:from-emerald-600 dark:to-teal-600 text-white text-xs font-bold flex items-center justify-center shadow-2xs shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-700 to-teal-700 dark:from-emerald-600 dark:to-teal-600 classic:from-[#F85606] classic:to-[#C43C00] text-white text-xs font-bold flex items-center justify-center shadow-2xs shrink-0">
                 {(user.name || 'AM')
                   .split(/\s+/)
                   .filter(Boolean)
@@ -2576,55 +2568,17 @@ export function DashboardShell() {
               />
             )}
 
-            <button
-              type="button"
-              onClick={toggleDarkMode}
-              role="switch"
-              aria-checked={darkMode}
-              title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-              aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-              className="w-full h-9 px-3 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-slate-50/85 dark:bg-[#02232D] hover:bg-emerald-50/75 dark:hover:bg-[#00684A]/25 hover:border-emerald-300/80 dark:hover:border-[#00ED64]/50 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors duration-150 flex items-center justify-between gap-2.5 overflow-hidden cursor-pointer whitespace-nowrap"
-            >
-              <span className="flex items-center gap-2.5 min-w-0 flex-1">
-                <span className="w-7 h-7 flex items-center justify-center shrink-0">
-                  {darkMode ? (
-                    <Sun className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Moon className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-                  )}
-                </span>
-                <span
-                  aria-hidden={sidebarCollapsed || undefined}
-                  className={`truncate transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    sidebarCollapsed
-                      ? 'opacity-0 -translate-x-2 pointer-events-none'
-                      : 'opacity-100 translate-x-0 delay-75'
-                  }`}
-                >
-                  {darkMode ? tCommon('lightMode') : tCommon('darkMode')}
-                </span>
-              </span>
-              <span
-                aria-hidden="true"
-                className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-[opacity,transform,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  sidebarCollapsed
-                    ? 'opacity-0 scale-90 pointer-events-none'
-                    : 'opacity-100 scale-100 delay-75'
-                } ${
-                  darkMode
-                    ? 'bg-[#00ED64]/20 border border-[#00ED64]/55'
-                    : 'bg-slate-200 border border-slate-300/80'
-                }`}
-              >
-                <span
-                  className={`inline-block h-2.5 w-2.5 rounded-full transition-transform duration-150 ${
-                    darkMode
-                      ? 'translate-x-3.5 bg-[#00ED64]'
-                      : 'translate-x-0.5 bg-slate-500'
-                  }`}
-                />
-              </span>
-            </button>
+            {sidebarCollapsed ? (
+              <div className="flex justify-center">
+                <ThemeSwitcher variant="cycle" />
+              </div>
+            ) : (
+              <ThemeSwitcher
+                variant="segmented"
+                fullWidth
+                layoutId="dash-sidebar-theme-pill"
+              />
+            )}
 
             <button
               type="button"
@@ -2741,7 +2695,7 @@ export function DashboardShell() {
                       className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-500/30 shrink-0"
                     />
                   ) : (
-                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-700 to-teal-700 dark:from-emerald-600 dark:to-teal-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-700 to-teal-700 dark:from-emerald-600 dark:to-teal-600 classic:from-[#F85606] classic:to-[#C43C00] text-white text-xs font-semibold flex items-center justify-center shrink-0">
                       {(user.name || 'AM')
                         .split(/\s+/)
                         .filter(Boolean)
@@ -2825,23 +2779,18 @@ export function DashboardShell() {
                   <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">{tNav('signOut')}</span>
                 </button>
-                <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-slate-800/80 flex items-center gap-1.5">
-                  <LanguageSwitcher variant="compact" className="h-9 px-2.5 text-[12.5px] gap-1.5" />
-                  <button
-                    type="button"
-                    onClick={toggleDarkMode}
-                    aria-pressed={darkMode}
-                    title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-                    aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-                    className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg border border-slate-200/80 dark:border-[#163948] bg-white/85 dark:bg-[#02232D] text-slate-700 dark:text-slate-200 hover:bg-emerald-50/75 dark:hover:bg-[#00684A]/25 hover:border-emerald-300/80 dark:hover:border-[#00ED64]/50 transition-colors text-[12.5px] font-medium cursor-pointer whitespace-nowrap"
-                  >
-                    {darkMode ? (
-                      <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Moon className="w-3.5 h-3.5 text-emerald-700 dark:text-[#00ED64] shrink-0" aria-hidden="true" />
-                    )}
-                    <span className="truncate">{darkMode ? tCommon('lightMode') : tCommon('darkMode')}</span>
-                  </button>
+                <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-slate-800/80 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      {tCommon('language')}
+                    </span>
+                    <LanguageSwitcher variant="compact" className="h-8 px-2.5 text-xs gap-1.5" />
+                  </div>
+                  <ThemeSwitcher
+                    variant="segmented"
+                    fullWidth
+                    layoutId="dash-mobile-theme-pill"
+                  />
                 </div>
               </div>
             </motion.aside>
@@ -2853,7 +2802,7 @@ export function DashboardShell() {
       {/* GRID 4: Multi-Page Dashboard Content */}
       <main
         data-surface="app"
-        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-[#eaf0f6]/95 lg:dark:bg-[#001E2B]/94 lg:backdrop-blur-xl lg:rounded-2xl lg:border lg:border-slate-300/80 lg:dark:border-[#163948] lg:ring-1 lg:ring-inset lg:ring-white/80 lg:dark:ring-[#00ED64]/10 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_28px_-14px_rgba(15,23,42,0.1)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
+        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-[#eaf0f6]/95 lg:dark:bg-[#001E2B]/94 classic:lg:bg-[#eff0f5] lg:backdrop-blur-xl lg:rounded-2xl lg:border lg:border-slate-300/80 lg:dark:border-[#163948] classic:lg:border-[#e5e7eb] lg:ring-1 lg:ring-inset lg:ring-white/80 lg:dark:ring-[#00ED64]/10 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_28px_-14px_rgba(15,23,42,0.1)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
       >
         <div
           ref={mainScrollRef}

@@ -413,10 +413,16 @@
       "expiresAt": "2026-12-23T17:42:24.000Z"
     },
     {
-      "id": "sha:fca8975679255bbd3d0bf32d143c3c9102fbf640",
+      "id": "jti:1a946e7a-1925-4ec7-a554-a5e1697f01f7",
       "userId": "u-2",
-      "revokedAt": "2026-12-16T17:42:24.559Z",
-      "expiresAt": "2026-12-16T17:44:24.000Z"
+      "revokedAt": "2026-12-17T04:35:07.208Z",
+      "expiresAt": "2026-12-24T04:35:07.000Z"
+    },
+    {
+      "id": "sha:3b3c9b7c4383b05a3b5d01e27774b600aa7ce5e8",
+      "userId": "u-2",
+      "revokedAt": "2026-12-17T04:35:07.208Z",
+      "expiresAt": "2026-12-17T04:37:07.000Z"
     }
   ],
   "fcmTokens": [],

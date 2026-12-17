@@ -91,6 +91,8 @@ interface CoopSessionContextValue {
   logout: () => Promise<void>;
   darkMode: boolean;
   toggleDarkMode: () => void;
+  theme: ThemePreference;
+  setTheme: (next: ThemePreference) => void;
   locale: AppLocale;
   setLocale: (next: AppLocale) => void;
   workspace: WorkspaceSessionInfo;
@@ -131,7 +133,14 @@ export function AppProviders({
   userRef.current = user;
   const [authChecking, setAuthChecking] = useState<boolean>(() => !initialUser);
   const [hasVisitedBefore, setHasVisitedBefore] = useState<boolean>(initialVisited);
-  const [darkMode, setDarkMode] = useState<boolean>(() => initialTheme === 'dark');
+  const [theme, setThemeState] = useState<ThemePreference>(() =>
+    initialTheme === 'dark' || initialTheme === 'light' || initialTheme === 'classic'
+      ? initialTheme
+      : 'light'
+  );
+  const themeRef = useRef<ThemePreference>(theme);
+  themeRef.current = theme;
+  const darkMode = theme === 'dark';
   const [locale, setLocaleState] = useState<AppLocale>(() => normalizeLocale(initialLocale));
   const localeRef = useRef<AppLocale>(locale);
   localeRef.current = locale;
@@ -331,33 +340,37 @@ export function AppProviders({
   }, []);
 
   useEffect(() => {
+    const isValid = (v: unknown): v is ThemePreference =>
+      v === 'light' || v === 'dark' || v === 'classic';
+    const applyThemeClasses = (next: ThemePreference) => {
+      document.documentElement.classList.toggle('dark', next === 'dark');
+      document.documentElement.classList.toggle('classic', next === 'classic');
+    };
     let saved: string | null = null;
     try {
       saved = window.localStorage.getItem('amanah_theme');
     } catch {
       saved = null;
     }
-    const resolvedTheme: ThemePreference | null =
-      saved === 'dark' || saved === 'light'
-        ? saved
-        : initialTheme === 'dark' || initialTheme === 'light'
-          ? initialTheme
-          : userRef.current?.themePreference === 'dark' ||
-              userRef.current?.themePreference === 'light'
-            ? userRef.current.themePreference
-            : null;
-    const prefersDark =
-      resolvedTheme === 'dark' ||
-      (!resolvedTheme && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
-    setDarkMode(prefersDark);
-    document.documentElement.classList.toggle('dark', prefersDark);
+    const resolvedTheme: ThemePreference = isValid(saved)
+      ? saved
+      : isValid(initialTheme)
+        ? initialTheme
+        : isValid(userRef.current?.themePreference)
+          ? userRef.current.themePreference
+          : window.matchMedia?.('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light';
+    setThemeState(resolvedTheme);
+    themeRef.current = resolvedTheme;
+    applyThemeClasses(resolvedTheme);
 
     const handleThemeStorage = (event: StorageEvent) => {
       if (event.key !== 'amanah_theme') return;
-      if (event.newValue === 'dark' || event.newValue === 'light') {
-        const nextDark = event.newValue === 'dark';
-        setDarkMode(nextDark);
-        document.documentElement.classList.toggle('dark', nextDark);
+      if (isValid(event.newValue)) {
+        setThemeState(event.newValue);
+        themeRef.current = event.newValue;
+        applyThemeClasses(event.newValue);
       }
     };
     window.addEventListener('storage', handleThemeStorage);
@@ -366,17 +379,18 @@ export function AppProviders({
 
   useEffect(() => {
     const serverPref = user?.themePreference;
-    if (serverPref !== 'light' && serverPref !== 'dark') return;
+    if (serverPref !== 'light' && serverPref !== 'dark' && serverPref !== 'classic') return;
     let saved: string | null = null;
     try {
       saved = window.localStorage.getItem('amanah_theme');
     } catch {
       saved = null;
     }
-    if (saved === 'light' || saved === 'dark') return;
-    const isDark = serverPref === 'dark';
-    setDarkMode(isDark);
-    document.documentElement.classList.toggle('dark', isDark);
+    if (saved === 'light' || saved === 'dark' || saved === 'classic') return;
+    setThemeState(serverPref);
+    themeRef.current = serverPref;
+    document.documentElement.classList.toggle('dark', serverPref === 'dark');
+    document.documentElement.classList.toggle('classic', serverPref === 'classic');
     try {
       window.localStorage.setItem('amanah_theme', serverPref);
     } catch {
@@ -430,12 +444,14 @@ export function AppProviders({
     };
   }, []);
 
-  const toggleDarkMode = useCallback(() => {
-    triggerHaptic('selection');
-    setDarkMode((prev) => {
-      const next = !prev;
-      const nextTheme: ThemePreference = next ? 'dark' : 'light';
-      document.documentElement.classList.toggle('dark', next);
+  const setTheme = useCallback(
+    (nextTheme: ThemePreference) => {
+      if (nextTheme === themeRef.current) return;
+      triggerHaptic('selection');
+      setThemeState(nextTheme);
+      themeRef.current = nextTheme;
+      document.documentElement.classList.toggle('dark', nextTheme === 'dark');
+      document.documentElement.classList.toggle('classic', nextTheme === 'classic');
       try {
         window.localStorage.setItem('amanah_theme', nextTheme);
       } catch {
@@ -477,9 +493,14 @@ export function AppProviders({
             // Local storage + cookie already preserved this selection
           });
       }
-      return next;
-    });
-  }, [queryClient]);
+    },
+    [queryClient]
+  );
+
+  const toggleDarkMode = useCallback(() => {
+    const nextTheme: ThemePreference = themeRef.current === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+  }, [setTheme]);
 
   useEffect(() => {
     const unsub = subscribeWorkspaceAuth((info) => {
@@ -1166,6 +1187,8 @@ export function AppProviders({
       logout,
       darkMode,
       toggleDarkMode,
+      theme,
+      setTheme,
       locale,
       setLocale,
       workspace,
@@ -1195,6 +1218,8 @@ export function AppProviders({
       logout,
       darkMode,
       toggleDarkMode,
+      theme,
+      setTheme,
       locale,
       setLocale,
       workspace,
@@ -1228,8 +1253,12 @@ export function AppProviders({
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
             <SkeletonTheme
-              baseColor={darkMode ? '#072734' : '#d1ddd8'}
-              highlightColor={darkMode ? '#113B4B' : '#edf4f1'}
+              baseColor={
+                darkMode ? '#072734' : theme === 'classic' ? '#e5e7eb' : '#d1ddd8'
+              }
+              highlightColor={
+                darkMode ? '#113B4B' : theme === 'classic' ? '#f8f9fb' : '#edf4f1'
+              }
               borderRadius={8}
             >
               <ToastProvider>

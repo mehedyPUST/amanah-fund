@@ -10,8 +10,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
-  Sun,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -24,13 +22,14 @@ import { triggerHaptic } from '../utils/haptics.ts';
 import { setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { PWAUpdateButton } from './PWAUpdateButton.tsx';
+import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('Navigation');
-  const { user, authChecking, logout, darkMode, toggleDarkMode, locale } = useCoopSession();
+  const { user, authChecking, logout, locale } = useCoopSession();
   const [mounted, setMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [drawerTop, setDrawerTop] = useState(68);
@@ -263,7 +262,7 @@ export function Navbar() {
 
   return (
     <header ref={headerRef} className="relative shrink-0 z-40 w-full">
-      <div className="relative z-[45] w-full min-h-[54px] sm:min-h-[58px] bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-[#163948] shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-12px_rgba(0,10,15,0.68)] px-3 sm:px-5 lg:px-6 xl:px-7 py-2 flex items-center justify-between xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 sm:gap-3 lg:gap-4 animate__animated animate__fadeInDown animate__faster">
+      <div className="relative z-[45] w-full min-h-[54px] sm:min-h-[58px] bg-white/95 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-[#163948] classic:border-[#e5e7eb] classic:border-t-2 classic:border-t-[#f85606] shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_-12px_rgba(0,10,15,0.68)] px-3 sm:px-5 lg:px-6 xl:px-7 py-2 flex items-center justify-between xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 sm:gap-3 lg:gap-4 animate__animated animate__fadeInDown animate__faster">
         {/* Mobile/Tablet Left Hamburger + Brand Cluster (< lg), Zone 1 Brand on >= lg */}
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 xl:justify-self-start">
           <button
@@ -340,19 +339,11 @@ export function Navbar() {
 
           <PWAUpdateButton compact className="hidden lg:inline-flex" />
 
-          <button
-            type="button"
-            onClick={toggleDarkMode}
-            title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-            aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-            className="hidden lg:flex w-9 h-9 rounded-xl border border-slate-200/85 dark:border-slate-700/85 bg-white/85 dark:bg-slate-900/75 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/75 transition-colors duration-150 items-center justify-center cursor-pointer shrink-0 shadow-2xs"
-          >
-            {darkMode ? (
-              <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
-            ) : (
-              <Moon className="w-4 h-4 text-slate-600" aria-hidden="true" />
-            )}
-          </button>
+          <ThemeSwitcher
+            variant="icons"
+            layoutId="navbar-theme-pill"
+            className="hidden lg:inline-flex"
+          />
 
           {isAuthenticated ? (
             <>
@@ -459,7 +450,7 @@ export function Navbar() {
                       className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-500/30 shrink-0"
                     />
                   ) : (
-                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600 classic:from-[#F85606] classic:via-[#FF702E] classic:to-[#C43C00] text-white text-xs font-semibold flex items-center justify-center shrink-0">
                       {(user.name || 'AM')
                         .split(/\s+/)
                         .filter(Boolean)
@@ -569,22 +560,18 @@ export function Navbar() {
                 </>
               )}
 
-              <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-slate-800/80 flex items-center gap-1.5">
-                <LanguageSwitcher variant="compact" className="h-9 px-2.5 text-[13px] gap-1.5" />
-                <button
-                  type="button"
-                  onClick={toggleDarkMode}
-                  title={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-                  aria-label={darkMode ? tCommon('switchToLight') : tCommon('switchToDark')}
-                  className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white/85 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition-colors text-[13px] font-medium cursor-pointer whitespace-nowrap"
-                >
-                  {darkMode ? (
-                    <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Moon className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" aria-hidden="true" />
-                  )}
-                  <span className="truncate">{darkMode ? tCommon('lightMode') : tCommon('darkMode')}</span>
-                </button>
+              <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-slate-800/80 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {tCommon('language')}
+                  </span>
+                  <LanguageSwitcher variant="compact" className="h-8 px-2.5 text-xs gap-1.5" />
+                </div>
+                <ThemeSwitcher
+                  variant="segmented"
+                  fullWidth
+                  layoutId="navbar-mobile-theme-pill"
+                />
               </div>
             </div>
           </motion.div>

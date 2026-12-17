@@ -109,23 +109,26 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const locale = normalizeLocale(rawLocale);
   const hasVisitedBefore = cookieStore.get('amanah_visited')?.value === '1';
   const themeCookie = cookieStore.get('amanah_theme')?.value;
-  const initialTheme =
-    themeCookie === 'dark' || themeCookie === 'light'
-      ? themeCookie
-      : initialUser?.themePreference === 'dark' || initialUser?.themePreference === 'light'
-        ? initialUser.themePreference
-        : null;
+  const isValidTheme = (val: unknown): val is 'light' | 'dark' | 'classic' =>
+    val === 'light' || val === 'dark' || val === 'classic';
+  const initialTheme = isValidTheme(themeCookie)
+    ? themeCookie
+    : isValidTheme(initialUser?.themePreference)
+      ? initialUser.themePreference
+      : null;
 
   return (
     <html
       lang={locale}
       suppressHydrationWarning
-      className={`${manrope.variable} ${anekBangla.variable} ${balooDa2.variable}${initialTheme === 'dark' ? ' dark' : ''}`}
+      className={`${manrope.variable} ${anekBangla.variable} ${balooDa2.variable}${
+        initialTheme === 'dark' ? ' dark' : initialTheme === 'classic' ? ' classic' : ''
+      }`}
     >
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=document.documentElement;var m=document.cookie.match(/(?:^|; )amanah_theme=([^;]+)/);var c=m?decodeURIComponent(m[1]):null;var s=null;try{s=localStorage.getItem('amanah_theme');}catch(e){}var t=(c==='dark'||c==='light')?c:(s==='dark'||s==='light')?s:null;if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){t='dark';}if(t==='dark'){d.classList.add('dark');}else if(t==='light'){d.classList.remove('dark');}}catch(e){}})();`,
+            __html: `(function(){try{var d=document.documentElement;var m=document.cookie.match(/(?:^|; )amanah_theme=([^;]+)/);var c=m?decodeURIComponent(m[1]):null;var s=null;try{s=localStorage.getItem('amanah_theme');}catch(e){}var v=function(x){return x==='dark'||x==='light'||x==='classic';};var t=v(c)?c:v(s)?s:null;if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){t='dark';}if(t){d.classList.toggle('dark',t==='dark');d.classList.toggle('classic',t==='classic');}}catch(e){}})();`,
           }}
         />
       </head>

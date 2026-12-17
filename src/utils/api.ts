@@ -832,7 +832,7 @@ export const api = {
   updatePreferences: (
     prefs: Partial<NotificationPreferences> & {
       mobileOverviewIcons?: MobileMemberOverviewIconsConfig | null;
-      themePreference?: 'light' | 'dark';
+      themePreference?: 'light' | 'dark' | 'classic';
     }
   ) =>
     apiRequest<{ user: PublicUser }>('/api/profile/preferences', {

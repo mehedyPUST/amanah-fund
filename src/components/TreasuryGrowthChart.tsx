@@ -123,7 +123,10 @@ export function TreasuryGrowthChart({
   onSubmitContribution,
 }: TreasuryGrowthChartProps) {
   const t = useTranslations('Charts');
-  const { darkMode } = useCoopSession();
+  const { darkMode, theme } = useCoopSession();
+  const isClassic = theme === 'classic';
+  const primaryStroke = isClassic ? '#e04800' : '#059669';
+  const primaryBar = isClassic ? '#f85606' : '#10b981';
   const [viewMode, setViewMode] = useState<'combined' | 'contributions' | 'treasury'>('combined');
   const [range, setRange] = useState<'6m' | '12m' | 'all'>('12m');
   const [chartMounted, setChartMounted] = useState(false);
@@ -131,10 +134,14 @@ export function TreasuryGrowthChart({
   useEffect(() => {
     setChartMounted(true);
   }, []);
-  const axisFill = darkMode ? '#94a3b8' : '#475569';
+  const axisFill = darkMode ? '#94a3b8' : isClassic ? '#5c6370' : '#475569';
   const gridStroke = darkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.16)';
   const hoverCursor = {
-    fill: darkMode ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.05)',
+    fill: darkMode
+      ? 'rgba(148, 163, 184, 0.12)'
+      : isClassic
+        ? 'rgba(248, 86, 6, 0.05)'
+        : 'rgba(15, 23, 42, 0.05)',
   };
 
   const fullSeries = useMemo<TreasuryPoint[]>(() => {
@@ -489,8 +496,8 @@ export function TreasuryGrowthChart({
             >
               <defs>
                 <linearGradient id="treasuryGrowthAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#059669" stopOpacity={0.24} />
-                  <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
+                  <stop offset="5%" stopColor={primaryStroke} stopOpacity={0.24} />
+                  <stop offset="95%" stopColor={primaryStroke} stopOpacity={0.01} />
                 </linearGradient>
                 <linearGradient id="contribPoolAreaGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#0f766e" stopOpacity={0.2} />
@@ -534,7 +541,7 @@ export function TreasuryGrowthChart({
                     type="monotone"
                     dataKey="treasuryBalance"
                     name={t('seriesTreasuryBalance')}
-                    stroke="#059669"
+                    stroke={primaryStroke}
                     strokeWidth={2}
                     fill="url(#treasuryGrowthAreaGrad)"
                   />
@@ -550,7 +557,7 @@ export function TreasuryGrowthChart({
                   <Bar
                     dataKey="approvedContributions"
                     name={t('seriesMonthlyContributions')}
-                    fill="#10b981"
+                    fill={primaryBar}
                     radius={[4, 4, 0, 0]}
                     barSize={18}
                   />
@@ -569,7 +576,7 @@ export function TreasuryGrowthChart({
                   <Bar
                     dataKey="approvedContributions"
                     name={t('seriesPoolApprovedMonthly')}
-                    fill="#059669"
+                    fill={primaryStroke}
                     radius={[4, 4, 0, 0]}
                     barSize={20}
                   />
@@ -596,7 +603,7 @@ export function TreasuryGrowthChart({
                     type="monotone"
                     dataKey="treasuryBalance"
                     name={t('seriesNetCentralTreasury')}
-                    stroke="#059669"
+                    stroke={primaryStroke}
                     strokeWidth={2.5}
                     fill="url(#treasuryGrowthAreaGrad)"
                   />

@@ -20,23 +20,23 @@ const STATUS_META: Record<
   { colorClass: string; Icon: typeof CheckCircle2 }
 > = {
   approved: {
-    colorClass: 'text-emerald-700 dark:text-emerald-400',
+    colorClass: 'text-emerald-700 dark:text-emerald-400 classic:text-green-700',
     Icon: CheckCircle2,
   },
   paid: {
-    colorClass: 'text-emerald-700 dark:text-emerald-400',
+    colorClass: 'text-emerald-700 dark:text-emerald-400 classic:text-green-700',
     Icon: CheckCircle2,
   },
   repaid: {
-    colorClass: 'text-emerald-700 dark:text-emerald-400',
+    colorClass: 'text-emerald-700 dark:text-emerald-400 classic:text-green-700',
     Icon: ShieldCheck,
   },
   active: {
-    colorClass: 'text-emerald-700 dark:text-emerald-400',
+    colorClass: 'text-emerald-700 dark:text-emerald-400 classic:text-green-700',
     Icon: CheckCircle2,
   },
   vetted: {
-    colorClass: 'text-emerald-700 dark:text-emerald-400',
+    colorClass: 'text-emerald-700 dark:text-emerald-400 classic:text-green-700',
     Icon: ShieldCheck,
   },
   pending_approval: {
@@ -100,7 +100,7 @@ const STATUS_META: Record<
     Icon: CheckCircle2,
   },
   completed: {
-    colorClass: 'text-emerald-700 dark:text-emerald-400',
+    colorClass: 'text-emerald-700 dark:text-emerald-400 classic:text-green-700',
     Icon: CheckCircle2,
   },
   cancelled: {
