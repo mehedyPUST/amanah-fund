@@ -1,5 +1,4 @@
 import Skeleton from 'react-loading-skeleton';
-import { AmanahLogo } from './AmanahLogo.tsx';
 
 export function MobileActivityRowsSkeleton({ rows = 3 }: { rows?: number }) {
   return (
@@ -149,8 +148,6 @@ export function MobileDashboardShellSkeleton() {
         </div>
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Skeleton width={36} height={36} borderRadius={12} />
-          <Skeleton width={36} height={36} borderRadius={12} />
-          <AmanahLogo size="xs" decorative />
         </div>
       </header>
 

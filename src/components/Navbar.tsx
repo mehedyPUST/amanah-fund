@@ -15,6 +15,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useCoopSession } from './AppProviders.tsx';
+import { AmanahLogo } from './AmanahLogo.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { translateRoleLabel } from '../i18n/messages.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
@@ -278,12 +279,17 @@ export function Navbar() {
             {mobileOpen ? <X className="w-[18px] h-[18px]" /> : <Menu className="w-[18px] h-[18px]" />}
           </button>
 
-          {/* Zone 1: Clean single-element Brand Wordmark */}
+          {/* Zone 1: Desktop Brand Logo + Wordmark, Mobile Wordmark Only */}
           <Link
             href="/"
             onClick={() => setMobileOpen(false)}
-            className="inline-flex items-center min-w-0 group"
+            className="inline-flex items-center gap-2.5 min-w-0 group"
           >
+            <AmanahLogo
+              size="sm"
+              decorative
+              className="hidden lg:inline-flex shrink-0"
+            />
             <span className="font-display font-bold text-[15px] sm:text-base tracking-tight text-slate-900 dark:text-white truncate">
               {tCommon('brandName')}
             </span>

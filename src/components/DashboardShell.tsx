@@ -2482,15 +2482,6 @@ export function DashboardShell() {
               aria-hidden="true"
             />
           </button>
-
-          <button
-            type="button"
-            onClick={() => navigateToPage('fund-overview', false)}
-            aria-label={tCommon('brandName')}
-            className="lg:hidden w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-xl active:scale-95 transition-transform cursor-pointer shrink-0"
-          >
-            <AmanahLogo size="xs" decorative />
-          </button>
         </div>
       </header>
 
