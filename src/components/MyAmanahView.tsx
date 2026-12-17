@@ -240,11 +240,11 @@ export function MyAmanahView({
           <div className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200">
             <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
               <span className="truncate">{t('totalContribution')}</span>
-              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-emerald-100/85 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-400/25 flex items-center justify-center shrink-0">
-                <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-300" aria-hidden="true" />
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-emerald-100/85 dark:bg-[#023430] border border-emerald-200/80 dark:border-[#0B5340] flex items-center justify-center shrink-0">
+                <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-[#00ED64]" aria-hidden="true" />
               </span>
             </div>
-            <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+            <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-[#00ED64]">
               {formatMoney(personal.totalContributed, ccy)}
             </div>
             <div className="mt-1 sm:mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums leading-snug">
@@ -261,8 +261,8 @@ export function MyAmanahView({
           <div className="amanah-card-teal border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200">
             <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-teal-700 dark:text-teal-400">
               <span className="truncate">{t('lastContribution')}</span>
-              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-teal-100/85 dark:bg-teal-500/15 border border-teal-200/80 dark:border-teal-500/30 flex items-center justify-center shrink-0">
-                <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-teal-100/85 dark:bg-[#042E38] border border-teal-200/80 dark:border-[#114B59] flex items-center justify-center shrink-0">
+                <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 dark:text-[#2DD4BF]" aria-hidden="true" />
               </span>
             </div>
             <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
@@ -298,8 +298,8 @@ export function MyAmanahView({
               <span
                 className={`w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] border flex items-center justify-center shrink-0 ${
                   personal.dueContributionAmount > 0
-                    ? 'bg-amber-100/85 dark:bg-amber-500/15 border-amber-200/80 dark:border-amber-500/30 text-amber-600 dark:text-amber-400'
-                    : 'bg-teal-100/85 dark:bg-teal-500/15 border-teal-200/80 dark:border-teal-500/30 text-teal-600 dark:text-teal-400'
+                    ? 'bg-amber-100/85 dark:bg-[#291F05] border-amber-200/80 dark:border-[#5C4408] text-amber-600 dark:text-[#FFC010]'
+                    : 'bg-teal-100/85 dark:bg-[#042E38] border-teal-200/80 dark:border-[#114B59] text-teal-600 dark:text-[#2DD4BF]'
                 }`}
               >
                 {personal.dueContributionAmount > 0 ? (
@@ -331,8 +331,8 @@ export function MyAmanahView({
           <div className="amanah-card-sky border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200">
             <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-sky-700 dark:text-sky-400">
               <span className="truncate">{t('nextDeadline')}</span>
-              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-sky-100/85 dark:bg-sky-500/15 border border-sky-200/80 dark:border-sky-500/30 flex items-center justify-center shrink-0">
-                <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-sky-100/85 dark:bg-[#06293B] border border-sky-200/80 dark:border-[#134C6B] flex items-center justify-center shrink-0">
+                <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600 dark:text-[#38BDF8]" aria-hidden="true" />
               </span>
             </div>
             <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
@@ -625,7 +625,7 @@ export function MyAmanahView({
                 )}
                 <Icon
                   className={`relative z-10 w-3.5 h-3.5 shrink-0 ${
-                    active ? 'text-emerald-600 dark:text-emerald-300' : ''
+                    active ? 'text-emerald-600 dark:text-[#00ED64]' : ''
                   }`}
                   aria-hidden="true"
                 />
@@ -634,8 +634,8 @@ export function MyAmanahView({
                   <span
                     className={`relative z-10 font-mono text-xs tabular-nums font-semibold ${
                       active
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-amber-700 dark:text-amber-400'
+                        ? 'text-emerald-700 dark:text-[#00ED64]'
+                        : 'text-amber-700 dark:text-[#FFC010]'
                     }`}
                   >
                     ({tab.count})

@@ -48,35 +48,35 @@ export interface MobileMemberTileMeta {
 }
 
 const MEDALLION_EMERALD_BG =
-  'bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:from-emerald-500/[0.18] dark:to-emerald-500/[0.06] border-emerald-700/20 group-hover:border-emerald-600/45 dark:border-emerald-400/24 dark:group-hover:border-emerald-400/48';
+  'bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:bg-none dark:bg-[#023430] border-emerald-700/20 group-hover:border-emerald-600/45 dark:border-[#0B5340] dark:group-hover:border-[#00ED64]/50 dark:group-hover:bg-[#033F3A]';
 const MEDALLION_EMERALD_ICON = 'text-emerald-700 mdb-icon-emerald';
 
 const MEDALLION_TEAL_BG =
-  'bg-gradient-to-br from-teal-50 via-teal-50/85 to-teal-100/95 dark:from-teal-500/[0.18] dark:to-teal-500/[0.06] border-teal-700/20 group-hover:border-teal-600/45 dark:border-teal-400/24 dark:group-hover:border-teal-400/48';
+  'bg-gradient-to-br from-teal-50 via-teal-50/85 to-teal-100/95 dark:bg-none dark:bg-[#042E38] border-teal-700/20 group-hover:border-teal-600/45 dark:border-[#114B59] dark:group-hover:border-[#2DD4BF]/50 dark:group-hover:bg-[#063844]';
 const MEDALLION_TEAL_ICON = 'text-teal-700 mdb-icon-teal';
 
 const MEDALLION_GOLD_BG =
-  'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:from-amber-500/[0.18] dark:to-amber-500/[0.06] border-amber-700/20 group-hover:border-amber-600/45 dark:border-amber-400/24 dark:group-hover:border-amber-400/48';
+  'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:bg-none dark:bg-[#291F05] border-amber-700/20 group-hover:border-amber-600/45 dark:border-[#5C4408] dark:group-hover:border-[#FFC010]/55 dark:group-hover:bg-[#332707]';
 const MEDALLION_GOLD_ICON = 'text-amber-700 mdb-icon-gold';
 
 const MEDALLION_SAPPHIRE_BG =
-  'bg-gradient-to-br from-blue-50 via-blue-50/80 to-blue-100/90 dark:from-blue-500/[0.18] dark:to-blue-500/[0.06] border-blue-700/20 group-hover:border-blue-600/45 dark:border-blue-400/24 dark:group-hover:border-blue-400/48';
+  'bg-gradient-to-br from-blue-50 via-blue-50/80 to-blue-100/90 dark:bg-none dark:bg-[#072542] border-blue-700/20 group-hover:border-blue-600/45 dark:border-[#15467A] dark:group-hover:border-[#60A5FA]/55 dark:group-hover:bg-[#0A2E52]';
 const MEDALLION_SAPPHIRE_ICON = 'text-blue-700 mdb-icon-sapphire';
 
 const MEDALLION_VIOLET_BG =
-  'bg-gradient-to-br from-purple-50 via-purple-50/80 to-purple-100/90 dark:from-violet-500/[0.18] dark:to-violet-500/[0.06] border-purple-700/20 group-hover:border-purple-600/45 dark:border-violet-400/24 dark:group-hover:border-violet-400/48';
+  'bg-gradient-to-br from-purple-50 via-purple-50/80 to-purple-100/90 dark:bg-none dark:bg-[#1F163D] border-purple-700/20 group-hover:border-purple-600/45 dark:border-[#3E2C73] dark:group-hover:border-[#C4B5FD]/55 dark:group-hover:bg-[#271C4B]';
 const MEDALLION_VIOLET_ICON = 'text-purple-700 mdb-icon-violet';
 
 const MEDALLION_SKY_BG =
-  'bg-gradient-to-br from-sky-50 via-sky-50/85 to-sky-100/90 dark:from-sky-500/[0.18] dark:to-sky-500/[0.06] border-sky-700/20 group-hover:border-sky-600/45 dark:border-sky-400/24 dark:group-hover:border-sky-400/48';
+  'bg-gradient-to-br from-sky-50 via-sky-50/85 to-sky-100/90 dark:bg-none dark:bg-[#06293B] border-sky-700/20 group-hover:border-sky-600/45 dark:border-[#134C6B] dark:group-hover:border-[#38BDF8]/55 dark:group-hover:bg-[#09344A]';
 const MEDALLION_SKY_ICON = 'text-sky-700 mdb-icon-sky';
 
 const MEDALLION_SLATE_BG =
-  'bg-gradient-to-br from-slate-50 via-slate-50/90 to-slate-200/75 dark:from-slate-400/[0.15] dark:to-slate-500/[0.05] border-slate-300/80 group-hover:border-slate-400/80 dark:border-slate-400/22 dark:group-hover:border-slate-300/42';
+  'bg-gradient-to-br from-slate-50 via-slate-50/90 to-slate-200/75 dark:bg-none dark:bg-[#112733] border-slate-300/80 group-hover:border-slate-400/80 dark:border-[#214152] dark:group-hover:border-[#889397]/55 dark:group-hover:bg-[#163140]';
 const MEDALLION_SLATE_ICON = 'text-slate-700 mdb-icon-slate';
 
 const MEDALLION_CRIMSON_BG =
-  'bg-gradient-to-br from-rose-50 via-rose-50/90 to-rose-100/90 dark:from-rose-500/[0.18] dark:to-rose-500/[0.06] border-rose-700/20 group-hover:border-rose-600/45 dark:border-rose-400/24 dark:group-hover:border-rose-400/48';
+  'bg-gradient-to-br from-rose-50 via-rose-50/90 to-rose-100/90 dark:bg-none dark:bg-[#360E14] border-rose-700/20 group-hover:border-rose-600/45 dark:border-[#6B1D28] dark:group-hover:border-[#FF6960]/55 dark:group-hover:bg-[#42121A]';
 const MEDALLION_CRIMSON_ICON = 'text-rose-700 mdb-icon-rose';
 
 export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [

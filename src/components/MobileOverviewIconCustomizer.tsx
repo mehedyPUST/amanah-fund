@@ -88,7 +88,7 @@ export const MOBILE_MEMBER_TILE_ICONS: Record<MobileMemberTileId, TileIconCompon
 };
 
 const PREVIEW_SURFACE_CLASS =
-  'border-slate-200/90 dark:border-slate-700/75 bg-white/95 dark:bg-[#02232D]/95 ring-1 ring-inset ring-white/90 dark:ring-white/[0.04]';
+  'border-slate-200/90 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B] ring-1 ring-inset ring-white/90 dark:ring-0';
 
 type TilePlacement = 'services' | 'more' | 'hidden';
 
@@ -223,11 +223,11 @@ export function MobileOverviewIconEditor({
     return (
       <div
         key={id}
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5 bg-white/85 dark:bg-[#021d28]/90"
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5 bg-white/85 dark:bg-[#001E2B]"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <span
-            className={`w-9 h-9 rounded-xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_2px_6px_-3px_rgba(0,104,74,0.12)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_8px_-3px_rgba(0,10,16,0.45)] flex items-center justify-center shrink-0 ${meta.iconBgClass}`}
+            className={`w-9 h-9 rounded-xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_2px_6px_-3px_rgba(0,104,74,0.12)] dark:shadow-none flex items-center justify-center shrink-0 ${meta.iconBgClass}`}
           >
             <Icon className={`w-[17px] h-[17px] ${meta.iconColorClass}`} strokeWidth={1.7} aria-hidden="true" />
           </span>
@@ -299,11 +299,11 @@ export function MobileOverviewIconEditor({
     return (
       <div
         key={id}
-        className="flex items-center justify-between gap-2 px-3 py-2 bg-white/85 dark:bg-[#021d28]/90"
+        className="flex items-center justify-between gap-2 px-3 py-2 bg-white/85 dark:bg-[#001E2B]"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <span
-            className={`w-9 h-9 rounded-xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_2px_6px_-3px_rgba(0,104,74,0.12)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_8px_-3px_rgba(0,10,16,0.45)] flex items-center justify-center shrink-0 ${meta.iconBgClass}`}
+            className={`w-9 h-9 rounded-xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_2px_6px_-3px_rgba(0,104,74,0.12)] dark:shadow-none flex items-center justify-center shrink-0 ${meta.iconBgClass}`}
           >
             <Icon className={`w-[17px] h-[17px] ${meta.iconColorClass}`} strokeWidth={1.7} aria-hidden="true" />
           </span>
@@ -392,11 +392,11 @@ export function MobileOverviewIconEditor({
     return (
       <div
         key={id}
-        className="flex items-center justify-between gap-2 px-3 py-2 bg-white/85 dark:bg-[#021d28]/90"
+        className="flex items-center justify-between gap-2 px-3 py-2 bg-white/85 dark:bg-[#001E2B]"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <span
-            className={`w-9 h-9 rounded-xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_2px_6px_-3px_rgba(0,104,74,0.12)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_8px_-3px_rgba(0,10,16,0.45)] flex items-center justify-center shrink-0 ${meta.iconBgClass}`}
+            className={`w-9 h-9 rounded-xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_2px_6px_-3px_rgba(0,104,74,0.12)] dark:shadow-none flex items-center justify-center shrink-0 ${meta.iconBgClass}`}
           >
             <Icon className={`w-[17px] h-[17px] ${meta.iconColorClass}`} strokeWidth={1.7} aria-hidden="true" />
           </span>
@@ -491,7 +491,7 @@ export function MobileOverviewIconEditor({
                     className={`aspect-[5/6] rounded-[10px] border px-1 py-1.5 flex flex-col items-center justify-center gap-1.5 text-center shadow-[0_2px_8px_-5px_rgba(15,23,42,0.1)] dark:shadow-[0_4px_12px_-6px_rgba(0,0,0,0.45)] ${PREVIEW_SURFACE_CLASS}`}
                   >
                     <span
-                      className={`w-8 h-8 rounded-[10px] border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_2px_6px_-3px_rgba(0,104,74,0.12)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_8px_-3px_rgba(0,10,16,0.45)] flex items-center justify-center shrink-0 ${meta.iconBgClass}`}
+                      className={`w-8 h-8 rounded-[10px] border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_2px_6px_-3px_rgba(0,104,74,0.12)] dark:shadow-none flex items-center justify-center shrink-0 ${meta.iconBgClass}`}
                     >
                       <Icon
                         className={`w-[17px] h-[17px] shrink-0 ${meta.iconColorClass}`}

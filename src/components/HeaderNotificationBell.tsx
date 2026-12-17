@@ -64,17 +64,17 @@ type BellFilterTab = 'all' | 'treasury' | 'governance';
 
 const TONE_ICON_SURFACE: Record<AlertTone, string> = {
   emerald:
-    'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400',
+    'bg-emerald-50 text-emerald-700 dark:bg-[#023430] dark:text-[#00ED64]',
   amber:
-    'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400',
+    'bg-amber-50 text-amber-700 dark:bg-[#291F05] dark:text-[#FFC010]',
   rose:
-    'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400',
+    'bg-rose-50 text-rose-700 dark:bg-[#360E14] dark:text-[#FF6960]',
   red:
-    'bg-red-50 text-red-600 dark:bg-red-950/60 dark:text-red-400',
+    'bg-red-50 text-red-600 dark:bg-[#360E14] dark:text-[#FF6960]',
   sky:
-    'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-400',
+    'bg-sky-50 text-sky-700 dark:bg-[#06293B] dark:text-[#38BDF8]',
   slate:
-    'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+    'bg-slate-100 text-slate-700 dark:bg-[#112733] dark:text-[#C1C7C6]',
 };
 
 function renderAlertIcon(iconKey: AlertIconKey) {

@@ -560,8 +560,8 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{tOv('amanahHeightTitle')}</span>
-            <span className="w-8 h-8 rounded-[10px] bg-emerald-500/15 dark:bg-emerald-500/[0.16] border border-emerald-500/25 dark:border-emerald-400/25 flex items-center justify-center shrink-0">
-              <Wallet className="w-4 h-4 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
+            <span className="w-8 h-8 rounded-[10px] bg-emerald-500/15 dark:bg-[#023430] border border-emerald-500/25 dark:border-[#0B5340] flex items-center justify-center shrink-0">
+              <Wallet className="w-4 h-4 text-emerald-700 dark:text-[#00ED64]" aria-hidden="true" />
             </span>
           </div>
           <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
@@ -582,8 +582,8 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{t('kpi.currentBalance')}</span>
-            <span className="w-8 h-8 rounded-[10px] bg-blue-500/15 dark:bg-blue-500/[0.16] border border-blue-500/25 dark:border-blue-400/25 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-4 h-4 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+            <span className="w-8 h-8 rounded-[10px] bg-blue-500/15 dark:bg-[#072542] border border-blue-500/25 dark:border-[#15467A] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4 text-blue-700 dark:text-[#60A5FA]" aria-hidden="true" />
             </span>
           </div>
           <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-blue-700 dark:text-blue-400">
@@ -601,8 +601,8 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{tOv('qardHasanTotalCurrent')}</span>
-            <span className="w-8 h-8 rounded-[10px] bg-amber-500/15 dark:bg-amber-500/[0.16] border border-amber-500/25 dark:border-amber-400/25 flex items-center justify-center shrink-0">
-              <HandCoins className="w-4 h-4 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+            <span className="w-8 h-8 rounded-[10px] bg-amber-500/15 dark:bg-[#291F05] border border-amber-500/25 dark:border-[#5C4408] flex items-center justify-center shrink-0">
+              <HandCoins className="w-4 h-4 text-amber-700 dark:text-[#FFC010]" aria-hidden="true" />
             </span>
           </div>
           <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-amber-700 dark:text-amber-400">
@@ -627,8 +627,8 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{tOv('repaymentsReturnedPlus')}</span>
-            <span className="w-8 h-8 rounded-[10px] bg-purple-500/15 dark:bg-violet-500/[0.16] border border-purple-500/25 dark:border-violet-400/25 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-4 h-4 text-purple-700 dark:text-violet-300" aria-hidden="true" />
+            <span className="w-8 h-8 rounded-[10px] bg-purple-500/15 dark:bg-[#1F163D] border border-purple-500/25 dark:border-[#3E2C73] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4 text-purple-700 dark:text-[#C4B5FD]" aria-hidden="true" />
             </span>
           </div>
           <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-purple-700 dark:text-purple-400">
@@ -1185,9 +1185,9 @@ export function OverviewView({
             >
               <div className="flex items-center justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-400 font-medium">
                 <span>{t('sheets.pendingDeposits')}</span>
-                <span className="w-8 h-8 rounded-[10px] bg-emerald-100/85 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-400/25 flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-[10px] bg-emerald-100/85 dark:bg-[#023430] border border-emerald-200/80 dark:border-[#0B5340] flex items-center justify-center shrink-0">
                   <ShieldCheck
-                    className="w-4 h-4 text-emerald-600 dark:text-emerald-300"
+                    className="w-4 h-4 text-emerald-600 dark:text-[#00ED64]"
                     aria-hidden="true"
                   />
                 </span>
@@ -1217,9 +1217,9 @@ export function OverviewView({
             >
               <div className="flex items-center justify-between gap-2 text-xs text-blue-700 dark:text-blue-400 font-medium">
                 <span>{t('sheets.awaitingDisbursement')}</span>
-                <span className="w-8 h-8 rounded-[10px] bg-blue-100/85 dark:bg-blue-500/15 border border-blue-200/80 dark:border-blue-500/30 flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-[10px] bg-blue-100/85 dark:bg-[#072542] border border-blue-200/80 dark:border-[#15467A] flex items-center justify-center shrink-0">
                   <ShieldCheck
-                    className="w-4 h-4 text-blue-600 dark:text-blue-400"
+                    className="w-4 h-4 text-blue-600 dark:text-[#60A5FA]"
                     aria-hidden="true"
                   />
                 </span>
@@ -1255,9 +1255,9 @@ export function OverviewView({
             >
               <div className="flex items-center justify-between gap-2 text-xs text-teal-700 dark:text-teal-400 font-medium">
                 <span>{t('sheets.pendingRepayments')}</span>
-                <span className="w-8 h-8 rounded-[10px] bg-teal-100/85 dark:bg-teal-500/15 border border-teal-200/80 dark:border-teal-500/30 flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-[10px] bg-teal-100/85 dark:bg-[#042E38] border border-teal-200/80 dark:border-[#114B59] flex items-center justify-center shrink-0">
                   <CheckCircle2
-                    className="w-4 h-4 text-teal-600 dark:text-teal-400"
+                    className="w-4 h-4 text-teal-600 dark:text-[#2DD4BF]"
                     aria-hidden="true"
                   />
                 </span>

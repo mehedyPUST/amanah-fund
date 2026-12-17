@@ -107,9 +107,9 @@ export function MobileDashboardHomeSkeleton() {
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={idx}
-              className="mfs-tile gap-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/75 bg-white/95 dark:bg-[#032633] flex flex-col items-center justify-center"
+              className="mfs-tile gap-2 rounded-2xl border border-slate-200/80 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B] flex flex-col items-center justify-center"
             >
-              <span className="mfs-tile-icon-box border border-slate-200/80 dark:border-slate-700/75 bg-slate-100/70 dark:bg-[#082B39] flex items-center justify-center shrink-0">
+              <span className="mfs-tile-icon-box border border-slate-200/80 dark:border-[#0B5340] bg-slate-100/70 dark:bg-[#023430] flex items-center justify-center shrink-0">
                 <Skeleton width={22} height={22} borderRadius={6} />
               </span>
               <Skeleton width={46} height={10} />
@@ -169,7 +169,7 @@ export function MobileDashboardShellSkeleton() {
             >
               <div className="relative h-full max-w-full inline-flex flex-col items-center justify-center gap-1 pt-1.5 pb-1">
                 {idx === 0 && (
-                  <span className="pointer-events-none absolute top-0 inset-x-0 h-[2.5px] rounded-t-full bg-emerald-600/55 dark:bg-emerald-400/55" />
+                  <span className="pointer-events-none absolute top-0 inset-x-0 h-[2.5px] rounded-t-full bg-emerald-600/55 dark:bg-[#00ED64]/55" />
                 )}
                 <Skeleton width={21} height={21} borderRadius={6} />
                 <Skeleton width={46} height={9} />

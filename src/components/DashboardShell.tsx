@@ -202,32 +202,32 @@ const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> 
 
 const NAV_ICON_CHIP_STYLES: Record<NavIconColor, { box: string; icon: string }> = {
   emerald: {
-    box: 'bg-emerald-50/90 dark:bg-emerald-500/[0.13] border-emerald-200/80 dark:border-emerald-400/20 group-hover:bg-emerald-100/90 dark:group-hover:bg-emerald-500/[0.2] group-hover:border-emerald-300/90 dark:group-hover:border-emerald-400/38',
-    icon: 'text-emerald-700 dark:text-emerald-300',
+    box: 'bg-emerald-50/90 dark:bg-[#023430] border-emerald-200/80 dark:border-[#0B5340] group-hover:bg-emerald-100/90 dark:group-hover:bg-[#033F3A] group-hover:border-emerald-300/90 dark:group-hover:border-[#00ED64]/45',
+    icon: 'text-emerald-700 dark:text-[#00ED64]',
   },
   teal: {
-    box: 'bg-teal-50/90 dark:bg-teal-500/[0.13] border-teal-200/80 dark:border-teal-400/20 group-hover:bg-teal-100/90 dark:group-hover:bg-teal-500/[0.2] group-hover:border-teal-300/90 dark:group-hover:border-teal-400/38',
-    icon: 'text-teal-700 dark:text-teal-300',
+    box: 'bg-teal-50/90 dark:bg-[#042E38] border-teal-200/80 dark:border-[#114B59] group-hover:bg-teal-100/90 dark:group-hover:bg-[#063844] group-hover:border-teal-300/90 dark:group-hover:border-[#2DD4BF]/45',
+    icon: 'text-teal-700 dark:text-[#2DD4BF]',
   },
   amber: {
-    box: 'bg-amber-50/95 dark:bg-amber-500/[0.13] border-amber-200/85 dark:border-amber-400/20 group-hover:bg-amber-100/90 dark:group-hover:bg-amber-500/[0.2] group-hover:border-amber-300/90 dark:group-hover:border-amber-400/38',
-    icon: 'text-amber-700 dark:text-amber-300',
+    box: 'bg-amber-50/95 dark:bg-[#291F05] border-amber-200/85 dark:border-[#5C4408] group-hover:bg-amber-100/90 dark:group-hover:bg-[#332707] group-hover:border-amber-300/90 dark:group-hover:border-[#FFC010]/45',
+    icon: 'text-amber-700 dark:text-[#FFC010]',
   },
   sky: {
-    box: 'bg-sky-50/95 dark:bg-sky-500/[0.13] border-sky-200/85 dark:border-sky-400/20 group-hover:bg-sky-100/90 dark:group-hover:bg-sky-500/[0.2] group-hover:border-sky-300/90 dark:group-hover:border-sky-400/38',
-    icon: 'text-sky-700 dark:text-sky-300',
+    box: 'bg-sky-50/95 dark:bg-[#06293B] border-sky-200/85 dark:border-[#134C6B] group-hover:bg-sky-100/90 dark:group-hover:bg-[#09344A] group-hover:border-sky-300/90 dark:group-hover:border-[#38BDF8]/45',
+    icon: 'text-sky-700 dark:text-[#38BDF8]',
   },
   violet: {
-    box: 'bg-violet-50/95 dark:bg-violet-500/[0.13] border-violet-200/85 dark:border-violet-400/20 group-hover:bg-violet-100/90 dark:group-hover:bg-violet-500/[0.2] group-hover:border-violet-300/90 dark:group-hover:border-violet-400/38',
-    icon: 'text-violet-700 dark:text-violet-300',
+    box: 'bg-violet-50/95 dark:bg-[#1F163D] border-violet-200/85 dark:border-[#3E2C73] group-hover:bg-violet-100/90 dark:group-hover:bg-[#271C4B] group-hover:border-violet-300/90 dark:group-hover:border-[#C4B5FD]/45',
+    icon: 'text-violet-700 dark:text-[#C4B5FD]',
   },
   rose: {
-    box: 'bg-rose-50/95 dark:bg-rose-500/[0.13] border-rose-200/85 dark:border-rose-400/20 group-hover:bg-rose-100/90 dark:group-hover:bg-rose-500/[0.2] group-hover:border-rose-300/90 dark:group-hover:border-rose-400/38',
-    icon: 'text-rose-700 dark:text-rose-300',
+    box: 'bg-rose-50/95 dark:bg-[#360E14] border-rose-200/85 dark:border-[#6B1D28] group-hover:bg-rose-100/90 dark:group-hover:bg-[#42121A] group-hover:border-rose-300/90 dark:group-hover:border-[#FF6960]/45',
+    icon: 'text-rose-700 dark:text-[#FF6960]',
   },
   slate: {
-    box: 'bg-slate-100/90 dark:bg-slate-400/[0.12] border-slate-200/85 dark:border-slate-400/18 group-hover:bg-slate-200/75 dark:group-hover:bg-slate-400/[0.18] group-hover:border-slate-300/90 dark:group-hover:border-slate-300/32',
-    icon: 'text-slate-600 dark:text-slate-300',
+    box: 'bg-slate-100/90 dark:bg-[#112733] border-slate-200/85 dark:border-[#214152] group-hover:bg-slate-200/75 dark:group-hover:bg-[#163140] group-hover:border-slate-300/90 dark:group-hover:border-[#889397]/45',
+    icon: 'text-slate-600 dark:text-[#C1C7C6]',
   },
 };
 
@@ -266,19 +266,19 @@ const SIDEBAR_TONE_STYLES: Record<
 > = {
   emerald: {
     pillBg:
-      'bg-emerald-500/12 dark:bg-emerald-500/[0.14] border border-emerald-500/25 dark:border-emerald-400/25',
-    activeText: 'text-emerald-800 dark:text-emerald-200 font-semibold',
-    activeIcon: 'text-emerald-600 dark:text-emerald-300',
+      'bg-emerald-500/12 dark:bg-[#023430]/75 border border-emerald-500/25 dark:border-[#0B5340]',
+    activeText: 'text-emerald-800 dark:text-[#E3FCF7] font-semibold',
+    activeIcon: 'text-emerald-600 dark:text-[#00ED64]',
     activeIconBox:
-      'bg-emerald-500/15 dark:bg-emerald-500/[0.22] border-emerald-500/30 dark:border-emerald-400/35',
+      'bg-emerald-500/15 dark:bg-[#033F3A] border-emerald-500/30 dark:border-[#00ED64]/45',
   },
   amber: {
     pillBg:
-      'bg-amber-500/12 dark:bg-amber-500/[0.14] border border-amber-500/25 dark:border-amber-400/25',
-    activeText: 'text-amber-800 dark:text-amber-200 font-semibold',
-    activeIcon: 'text-amber-600 dark:text-amber-300',
+      'bg-amber-500/12 dark:bg-[#291F05]/75 border border-amber-500/25 dark:border-[#5C4408]',
+    activeText: 'text-amber-800 dark:text-[#FEF7DB] font-semibold',
+    activeIcon: 'text-amber-600 dark:text-[#FFC010]',
     activeIconBox:
-      'bg-amber-500/15 dark:bg-amber-500/[0.22] border-amber-500/30 dark:border-amber-400/35',
+      'bg-amber-500/15 dark:bg-[#332707] border-amber-500/30 dark:border-[#FFC010]/45',
   },
 };
 
@@ -3425,8 +3425,8 @@ export function DashboardShell() {
                 aria-current={tab.active ? 'page' : undefined}
                 className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
                   tab.active
-                    ? 'text-emerald-700 dark:text-emerald-300 [--amanah-icon-accent:#059669] dark:[--amanah-icon-accent:#34d399]'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 [--amanah-icon-accent:currentColor]'
+                    ? 'text-emerald-700 dark:text-[#00ED64] [--amanah-icon-accent:#059669] dark:[--amanah-icon-accent:#13AA52]'
+                    : 'text-slate-500 dark:text-[#9FB3C0] hover:text-slate-700 dark:hover:text-[#E3FCF7] [--amanah-icon-accent:currentColor]'
                 }`}
               >
                 <AnimatePresence>
@@ -3438,7 +3438,7 @@ export function DashboardShell() {
                       animate={{ opacity: 0, scale: 1.45 }}
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-                      className="pointer-events-none absolute inset-0 m-auto w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(5,150,105,0.28)_0%,rgba(5,150,105,0.1)_48%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(52,211,153,0.24)_0%,rgba(52,211,153,0.06)_48%,transparent_72%)]"
+                      className="pointer-events-none absolute inset-0 m-auto w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(5,150,105,0.28)_0%,rgba(5,150,105,0.1)_48%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(0,237,100,0.2)_0%,rgba(19,170,82,0.06)_48%,transparent_72%)]"
                     />
                   )}
                 </AnimatePresence>
@@ -3447,7 +3447,7 @@ export function DashboardShell() {
                     layoutId="mobile-footer-active-line"
                     transition={{ type: 'spring', stiffness: 460, damping: 36 }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-3 right-3 sm:left-5 sm:right-5 h-[2.5px] rounded-b-full bg-emerald-600 dark:bg-emerald-400 shadow-[0_1px_6px_rgba(5,150,105,0.35)] dark:shadow-[0_1px_6px_rgba(52,211,153,0.45)]"
+                    className="pointer-events-none absolute top-0 left-3 right-3 sm:left-5 sm:right-5 h-[2.5px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.35)] dark:shadow-none"
                   />
                 )}
                 <span className="relative z-10 h-full max-w-full inline-flex flex-col items-center justify-center gap-1 pt-1.5 pb-1">
