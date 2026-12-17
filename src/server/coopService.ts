@@ -416,12 +416,13 @@ export function computeRequiredApprovals(state: VaultState): {
   activeVoters: number;
   requiredApprovals: number;
 } {
-  // Opinion ballots on Qard Hasan loans are cast only by seated Shura members.
+  // Opinion ballots on Qard Hasan loans are cast only by seated Shura members when a Shura committee is active.
   const activeTerm = getActiveCommitteeTerm(state);
   const shuraIds = new Set((activeTerm?.shuraMembers || []).map((seat) => seat.memberId));
-  const activeVoters = state.users.filter(
-    (u) => u.status === 'active' && shuraIds.has(u.id)
-  ).length;
+  const activeVoters =
+    shuraIds.size > 0
+      ? state.users.filter((u) => u.status === 'active' && shuraIds.has(u.id)).length
+      : state.users.filter((u) => u.status === 'active').length;
   const requiredApprovals =
     activeVoters <= 0
       ? 0

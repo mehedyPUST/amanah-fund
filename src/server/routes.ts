@@ -17147,11 +17147,11 @@ apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) =
     const access = getEffectiveMemberCommitteeAccess(state, viewer);
     const meetings = [...(state.meetings || [])]
       .filter((m) => {
-        if (viewer.role === 'admin' || m.createdById === viewer.id) return true;
+        if (viewer.role === 'admin') return true;
         const selected = Array.isArray(m.audienceMemberIds) ? m.audienceMemberIds : [];
         if (m.audience === 'selected_members' || selected.length > 0) {
           // Explicit invite list takes priority when present
-          if (selected.length > 0) return selected.includes(viewer.id);
+          if (selected.length > 0) return selected.includes(viewer.id) || m.createdById === viewer.id;
         }
         if (m.audience === 'shura_committee') {
           return access.isShuraMember;
