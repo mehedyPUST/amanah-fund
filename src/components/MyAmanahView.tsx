@@ -240,11 +240,11 @@ export function MyAmanahView({
           <div className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200">
             <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
               <span className="truncate">{t('totalContribution')}</span>
-              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-emerald-100/85 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center justify-center shrink-0">
-                <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-[#00ED64]" aria-hidden="true" />
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-emerald-100/85 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-400/25 flex items-center justify-center shrink-0">
+                <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-300" aria-hidden="true" />
               </span>
             </div>
-            <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-[#00ED64]">
+            <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
               {formatMoney(personal.totalContributed, ccy)}
             </div>
             <div className="mt-1 sm:mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums leading-snug">
@@ -625,7 +625,7 @@ export function MyAmanahView({
                 )}
                 <Icon
                   className={`relative z-10 w-3.5 h-3.5 shrink-0 ${
-                    active ? 'text-emerald-600 dark:text-[#00ED64]' : ''
+                    active ? 'text-emerald-600 dark:text-emerald-300' : ''
                   }`}
                   aria-hidden="true"
                 />
@@ -634,7 +634,7 @@ export function MyAmanahView({
                   <span
                     className={`relative z-10 font-mono text-xs tabular-nums font-semibold ${
                       active
-                        ? 'text-emerald-700 dark:text-[#00ED64]'
+                        ? 'text-emerald-700 dark:text-emerald-400'
                         : 'text-amber-700 dark:text-amber-400'
                     }`}
                   >

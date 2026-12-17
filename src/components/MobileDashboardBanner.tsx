@@ -275,8 +275,8 @@ export function MobileDashboardBanner({
           Icon: ManagerDeskIcon,
           boxClass:
             totalQueueCount > 0
-              ? 'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:from-amber-950/65 dark:via-[#02232D] dark:to-[#001E2B] border-emerald-700/20 dark:border-[#00ED64]/30'
-              : 'bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:from-[#00684A]/55 dark:via-[#02232D] dark:to-[#001E2B] border-emerald-700/20 dark:border-[#00ED64]/30',
+              ? 'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:from-amber-500/[0.18] dark:via-amber-500/[0.10] dark:to-amber-500/[0.06] border-amber-700/20 dark:border-amber-400/24'
+              : 'bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:from-emerald-500/[0.18] dark:via-emerald-500/[0.10] dark:to-emerald-500/[0.06] border-emerald-700/20 dark:border-emerald-400/24',
           iconClass:
             totalQueueCount > 0
               ? 'text-amber-700 mdb-icon-gold'
@@ -302,7 +302,7 @@ export function MobileDashboardBanner({
           kind: 'icon',
           Icon: ContributionIcon,
           boxClass:
-            'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:from-amber-950/65 dark:via-[#02232D] dark:to-[#001E2B] border-emerald-700/20 dark:border-[#00ED64]/30',
+            'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:from-amber-500/[0.18] dark:via-amber-500/[0.10] dark:to-amber-500/[0.06] border-amber-700/20 dark:border-amber-400/24',
           iconClass: 'text-amber-700 mdb-icon-gold',
         },
         onClick: () => onNavigate('monthly-contribution'),
@@ -342,7 +342,7 @@ export function MobileDashboardBanner({
           kind: 'icon',
           Icon: AboutSecurityIcon,
           boxClass:
-            'bg-gradient-to-br from-teal-50 via-teal-50/85 to-teal-100/90 dark:from-teal-950/70 dark:via-[#02232D] dark:to-[#001E2B] border-emerald-700/20 dark:border-[#00ED64]/30',
+            'bg-gradient-to-br from-teal-50 via-teal-50/85 to-teal-100/90 dark:from-teal-500/[0.18] dark:via-teal-500/[0.10] dark:to-teal-500/[0.06] border-teal-700/20 dark:border-teal-400/24',
           iconClass: 'text-teal-700 mdb-icon-teal',
         },
         onClick: () => onNavigate('my-amanah'),
@@ -365,7 +365,7 @@ export function MobileDashboardBanner({
           kind: 'icon',
           Icon: VotingIcon,
           boxClass:
-            'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:from-amber-950/65 dark:via-[#02232D] dark:to-[#001E2B] border-emerald-700/20 dark:border-[#00ED64]/30',
+            'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:from-amber-500/[0.18] dark:via-amber-500/[0.10] dark:to-amber-500/[0.06] border-amber-700/20 dark:border-amber-400/24',
           iconClass: 'text-amber-700 mdb-icon-gold',
         },
         onClick: () => onNavigate('voting'),
@@ -386,7 +386,7 @@ export function MobileDashboardBanner({
           kind: 'icon',
           Icon: ActiveBorrowersIcon,
           boxClass:
-            'bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:from-[#00684A]/55 dark:via-[#02232D] dark:to-[#001E2B] border-emerald-700/20 dark:border-[#00ED64]/30',
+            'bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:from-emerald-500/[0.18] dark:via-emerald-500/[0.10] dark:to-emerald-500/[0.06] border-emerald-700/20 dark:border-emerald-400/24',
           iconClass: 'text-emerald-700 mdb-icon-emerald',
         },
         onClick: () =>
@@ -620,7 +620,7 @@ export function MobileDashboardBanner({
                           />
                         </div>
                       ) : (
-                        <span className="w-12 h-12 rounded-2xl border bg-gradient-to-br from-teal-50 via-teal-50/85 to-teal-100/90 dark:from-teal-950/70 dark:via-[#02232D] dark:to-[#001E2B] border-emerald-700/20 dark:border-[#00ED64]/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_3px_10px_-5px_rgba(16,185,129,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_14px_-6px_rgba(0,0,0,0.65)] flex items-center justify-center shrink-0">
+                        <span className="w-12 h-12 rounded-2xl border bg-gradient-to-br from-teal-50 via-teal-50/85 to-teal-100/90 dark:from-teal-500/[0.18] dark:via-teal-500/[0.10] dark:to-teal-500/[0.06] border-teal-700/20 dark:border-teal-400/24 shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_3px_10px_-5px_rgba(16,185,129,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_10px_-3px_rgba(0,10,16,0.48)] flex items-center justify-center shrink-0">
                           <QardHasanIcon className="w-5 h-5 text-teal-700 mdb-icon-teal" strokeWidth={1.7} aria-hidden="true" />
                         </span>
                       ))}
@@ -635,7 +635,7 @@ export function MobileDashboardBanner({
 
                     {slide.visual.kind === 'icon' && (
                       <span
-                        className={`w-12 h-12 rounded-2xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_3px_10px_-5px_rgba(0,104,74,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_14px_-6px_rgba(0,0,0,0.65)] flex items-center justify-center shrink-0 ${slide.visual.boxClass}`}
+                        className={`w-12 h-12 rounded-2xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_3px_10px_-5px_rgba(0,104,74,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_10px_-3px_rgba(0,10,16,0.48)] flex items-center justify-center shrink-0 ${slide.visual.boxClass}`}
                       >
                         <slide.visual.Icon
                           className={`w-[22px] h-[22px] ${slide.visual.iconClass}`}

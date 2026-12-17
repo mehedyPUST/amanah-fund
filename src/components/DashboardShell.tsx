@@ -202,31 +202,31 @@ const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> 
 
 const NAV_ICON_CHIP_STYLES: Record<NavIconColor, { box: string; icon: string }> = {
   emerald: {
-    box: 'bg-emerald-50/90 dark:bg-[#00684A]/25 border-emerald-200/80 dark:border-emerald-500/25 group-hover:bg-emerald-100/90 dark:group-hover:bg-[#00684A]/40 group-hover:border-emerald-300/90 dark:group-hover:border-emerald-400/45',
+    box: 'bg-emerald-50/90 dark:bg-emerald-500/[0.13] border-emerald-200/80 dark:border-emerald-400/20 group-hover:bg-emerald-100/90 dark:group-hover:bg-emerald-500/[0.2] group-hover:border-emerald-300/90 dark:group-hover:border-emerald-400/38',
     icon: 'text-emerald-700 dark:text-emerald-300',
   },
   teal: {
-    box: 'bg-teal-50/90 dark:bg-teal-950/55 border-teal-200/80 dark:border-teal-500/25 group-hover:bg-teal-100/90 dark:group-hover:bg-teal-900/55 group-hover:border-teal-300/90 dark:group-hover:border-teal-400/45',
+    box: 'bg-teal-50/90 dark:bg-teal-500/[0.13] border-teal-200/80 dark:border-teal-400/20 group-hover:bg-teal-100/90 dark:group-hover:bg-teal-500/[0.2] group-hover:border-teal-300/90 dark:group-hover:border-teal-400/38',
     icon: 'text-teal-700 dark:text-teal-300',
   },
   amber: {
-    box: 'bg-amber-50/95 dark:bg-amber-950/45 border-amber-200/85 dark:border-amber-500/25 group-hover:bg-amber-100/90 dark:group-hover:bg-amber-900/50 group-hover:border-amber-300/90 dark:group-hover:border-amber-400/45',
+    box: 'bg-amber-50/95 dark:bg-amber-500/[0.13] border-amber-200/85 dark:border-amber-400/20 group-hover:bg-amber-100/90 dark:group-hover:bg-amber-500/[0.2] group-hover:border-amber-300/90 dark:group-hover:border-amber-400/38',
     icon: 'text-amber-700 dark:text-amber-300',
   },
   sky: {
-    box: 'bg-sky-50/95 dark:bg-sky-950/50 border-sky-200/85 dark:border-sky-500/25 group-hover:bg-sky-100/90 dark:group-hover:bg-sky-900/55 group-hover:border-sky-300/90 dark:group-hover:border-sky-400/45',
+    box: 'bg-sky-50/95 dark:bg-sky-500/[0.13] border-sky-200/85 dark:border-sky-400/20 group-hover:bg-sky-100/90 dark:group-hover:bg-sky-500/[0.2] group-hover:border-sky-300/90 dark:group-hover:border-sky-400/38',
     icon: 'text-sky-700 dark:text-sky-300',
   },
   violet: {
-    box: 'bg-violet-50/95 dark:bg-violet-950/45 border-violet-200/85 dark:border-violet-500/25 group-hover:bg-violet-100/90 dark:group-hover:bg-violet-900/50 group-hover:border-violet-300/90 dark:group-hover:border-violet-400/45',
+    box: 'bg-violet-50/95 dark:bg-violet-500/[0.13] border-violet-200/85 dark:border-violet-400/20 group-hover:bg-violet-100/90 dark:group-hover:bg-violet-500/[0.2] group-hover:border-violet-300/90 dark:group-hover:border-violet-400/38',
     icon: 'text-violet-700 dark:text-violet-300',
   },
   rose: {
-    box: 'bg-rose-50/95 dark:bg-rose-950/45 border-rose-200/85 dark:border-rose-500/25 group-hover:bg-rose-100/90 dark:group-hover:bg-rose-900/50 group-hover:border-rose-300/90 dark:group-hover:border-rose-400/45',
+    box: 'bg-rose-50/95 dark:bg-rose-500/[0.13] border-rose-200/85 dark:border-rose-400/20 group-hover:bg-rose-100/90 dark:group-hover:bg-rose-500/[0.2] group-hover:border-rose-300/90 dark:group-hover:border-rose-400/38',
     icon: 'text-rose-700 dark:text-rose-300',
   },
   slate: {
-    box: 'bg-slate-100/90 dark:bg-slate-800/75 border-slate-200/85 dark:border-slate-700/65 group-hover:bg-slate-200/75 dark:group-hover:bg-slate-800 group-hover:border-slate-300/90 dark:group-hover:border-slate-600/80',
+    box: 'bg-slate-100/90 dark:bg-slate-400/[0.12] border-slate-200/85 dark:border-slate-400/18 group-hover:bg-slate-200/75 dark:group-hover:bg-slate-400/[0.18] group-hover:border-slate-300/90 dark:group-hover:border-slate-300/32',
     icon: 'text-slate-600 dark:text-slate-300',
   },
 };
@@ -266,19 +266,19 @@ const SIDEBAR_TONE_STYLES: Record<
 > = {
   emerald: {
     pillBg:
-      'bg-emerald-500/12 dark:bg-emerald-400/15 border border-emerald-500/25 dark:border-emerald-400/30',
+      'bg-emerald-500/12 dark:bg-emerald-500/[0.14] border border-emerald-500/25 dark:border-emerald-400/25',
     activeText: 'text-emerald-800 dark:text-emerald-200 font-semibold',
     activeIcon: 'text-emerald-600 dark:text-emerald-300',
     activeIconBox:
-      'bg-emerald-500/15 dark:bg-emerald-400/20 border-emerald-500/30 dark:border-emerald-400/35',
+      'bg-emerald-500/15 dark:bg-emerald-500/[0.22] border-emerald-500/30 dark:border-emerald-400/35',
   },
   amber: {
     pillBg:
-      'bg-amber-500/12 dark:bg-amber-400/15 border border-amber-500/25 dark:border-amber-400/30',
+      'bg-amber-500/12 dark:bg-amber-500/[0.14] border border-amber-500/25 dark:border-amber-400/25',
     activeText: 'text-amber-800 dark:text-amber-200 font-semibold',
     activeIcon: 'text-amber-600 dark:text-amber-300',
     activeIconBox:
-      'bg-amber-500/15 dark:bg-amber-400/20 border-amber-500/30 dark:border-amber-400/35',
+      'bg-amber-500/15 dark:bg-amber-500/[0.22] border-amber-500/30 dark:border-amber-400/35',
   },
 };
 
@@ -1860,11 +1860,11 @@ export function DashboardShell() {
           <span
             className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-all duration-150 ${active
               ? toneStyle.activeIconBox
-              : `${chipTone.box} shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] group-hover:scale-[1.03]`
+              : `${chipTone.box} shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-none group-hover:scale-[1.03]`
               }`}
           >
             <Icon
-              className={`w-[16px] h-[16px] shrink-0 transition-colors ${active
+              className={`w-[15px] h-[15px] shrink-0 transition-colors ${active
                 ? toneStyle.activeIcon
                 : chipTone.icon
                 }`}
@@ -2084,11 +2084,11 @@ export function DashboardShell() {
                     className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
                       item.active
                         ? toneStyle.activeIconBox
-                        : `${chipTone.box} shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]`
+                        : `${chipTone.box} shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-none`
                     }`}
                   >
                     <Icon
-                      className={`w-[16px] h-[16px] shrink-0 ${
+                      className={`w-[15px] h-[15px] shrink-0 ${
                         item.active ? toneStyle.activeIcon : chipTone.icon
                       }`}
                       strokeWidth={item.active ? 2 : 1.75}
@@ -2498,7 +2498,7 @@ export function DashboardShell() {
       <div className="group/sidebar relative hidden lg:flex lg:col-start-1 lg:row-start-2 min-h-0 h-full z-30">
         <aside
           id="dashboard-desktop-sidebar"
-          className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-white/98 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] ring-1 ring-inset ring-white dark:ring-[#00ED64]/10 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]"
+          className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-white/98 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] ring-1 ring-inset ring-white dark:ring-white/[0.05] shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]"
         >
           <nav
             className="flex-1 min-h-0 px-2.5 py-3.5 overflow-y-auto overflow-x-hidden scrollbar-subtle"
@@ -2599,7 +2599,7 @@ export function DashboardShell() {
         <div className="group/seam absolute -right-3.5 inset-y-4 w-7 z-30 flex items-center justify-center pointer-events-none">
           <div
             aria-hidden="true"
-            className="w-[1.5px] h-20 rounded-full bg-gradient-to-b from-transparent via-emerald-500/45 to-transparent dark:via-[#00ED64]/45 opacity-0 group-hover/seam:opacity-100 transition-opacity duration-200"
+            className="w-[1.5px] h-20 rounded-full bg-gradient-to-b from-transparent via-emerald-500/45 to-transparent dark:via-emerald-400/40 opacity-0 group-hover/seam:opacity-100 transition-opacity duration-200"
           />
           <button
             type="button"
@@ -2615,7 +2615,7 @@ export function DashboardShell() {
                   ? 'সাইডবার সংকুচিত করুন (শুধু আইকন)'
                   : 'Collapse sidebar (icons only)'
             }
-            className="peer pointer-events-none group-hover/sidebar:pointer-events-auto focus-visible:pointer-events-auto opacity-0 scale-90 group-hover/sidebar:opacity-100 group-hover/sidebar:scale-100 focus-visible:opacity-100 focus-visible:scale-100 absolute top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-slate-200/95 dark:border-[#1c4657] bg-white dark:bg-[#02232D] ring-1 ring-inset ring-white/80 dark:ring-white/5 text-slate-500 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:border-emerald-400/75 dark:hover:border-[#00ED64]/55 hover:bg-emerald-50/95 dark:hover:bg-[#03323e] hover:scale-105 active:scale-95 transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center cursor-pointer shadow-[0_2px_8px_-2px_rgba(15,23,42,0.14),0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.65)] hover:shadow-[0_4px_14px_-3px_rgba(5,150,105,0.28)]"
+            className="peer pointer-events-none group-hover/sidebar:pointer-events-auto focus-visible:pointer-events-auto opacity-0 scale-90 group-hover/sidebar:opacity-100 group-hover/sidebar:scale-100 focus-visible:opacity-100 focus-visible:scale-100 absolute top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-slate-200/95 dark:border-[#1c4657] bg-white dark:bg-[#02232D] ring-1 ring-inset ring-white/80 dark:ring-white/5 text-slate-500 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300 hover:border-emerald-400/75 dark:hover:border-emerald-400/50 hover:bg-emerald-50/95 dark:hover:bg-[#03323e] hover:scale-105 active:scale-95 transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center cursor-pointer shadow-[0_2px_8px_-2px_rgba(15,23,42,0.14),0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.65)] hover:shadow-[0_4px_14px_-3px_rgba(5,150,105,0.28)]"
           >
             <ChevronLeft
               strokeWidth={2.1}
@@ -2784,7 +2784,7 @@ export function DashboardShell() {
       {/* GRID 4: Multi-Page Dashboard Content */}
       <main
         data-surface="app"
-        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-[#eaf0f6]/95 lg:dark:bg-[#001E2B]/94 classic:lg:bg-[#eff0f5] lg:backdrop-blur-xl lg:rounded-2xl lg:border lg:border-slate-300/80 lg:dark:border-[#163948] classic:lg:border-[#e5e7eb] lg:ring-1 lg:ring-inset lg:ring-white/80 lg:dark:ring-[#00ED64]/10 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_28px_-14px_rgba(15,23,42,0.1)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
+        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-[#eaf0f6]/95 lg:dark:bg-[#001E2B]/94 classic:lg:bg-[#eff0f5] lg:backdrop-blur-xl lg:rounded-2xl lg:border lg:border-slate-300/80 lg:dark:border-[#163948] classic:lg:border-[#e5e7eb] lg:ring-1 lg:ring-inset lg:ring-white/80 lg:dark:ring-white/[0.05] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_28px_-14px_rgba(15,23,42,0.1)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
       >
         <div
           ref={mainScrollRef}
@@ -3425,8 +3425,8 @@ export function DashboardShell() {
                 aria-current={tab.active ? 'page' : undefined}
                 className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
                   tab.active
-                    ? 'text-emerald-700 dark:text-[#00ED64] [--amanah-icon-accent:#059669] dark:[--amanah-icon-accent:#00ED64]'
-                    : 'text-slate-500 dark:text-[#7f93a0] hover:text-slate-700 dark:hover:text-slate-300 [--amanah-icon-accent:currentColor]'
+                    ? 'text-emerald-700 dark:text-emerald-300 [--amanah-icon-accent:#059669] dark:[--amanah-icon-accent:#34d399]'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 [--amanah-icon-accent:currentColor]'
                 }`}
               >
                 <AnimatePresence>
@@ -3438,7 +3438,7 @@ export function DashboardShell() {
                       animate={{ opacity: 0, scale: 1.45 }}
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-                      className="pointer-events-none absolute inset-0 m-auto w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(5,150,105,0.28)_0%,rgba(5,150,105,0.1)_48%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(0,237,100,0.28)_0%,rgba(0,237,100,0.08)_48%,transparent_72%)]"
+                      className="pointer-events-none absolute inset-0 m-auto w-20 h-20 rounded-full bg-[radial-gradient(circle,rgba(5,150,105,0.28)_0%,rgba(5,150,105,0.1)_48%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(52,211,153,0.24)_0%,rgba(52,211,153,0.06)_48%,transparent_72%)]"
                     />
                   )}
                 </AnimatePresence>
@@ -3447,15 +3447,15 @@ export function DashboardShell() {
                     layoutId="mobile-footer-active-line"
                     transition={{ type: 'spring', stiffness: 460, damping: 36 }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-3 right-3 sm:left-5 sm:right-5 h-[3px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.4)] dark:shadow-[0_1px_8px_rgba(0,237,100,0.6)]"
+                    className="pointer-events-none absolute top-0 left-3 right-3 sm:left-5 sm:right-5 h-[2.5px] rounded-b-full bg-emerald-600 dark:bg-emerald-400 shadow-[0_1px_6px_rgba(5,150,105,0.35)] dark:shadow-[0_1px_6px_rgba(52,211,153,0.45)]"
                   />
                 )}
                 <span className="relative z-10 h-full max-w-full inline-flex flex-col items-center justify-center gap-1 pt-1.5 pb-1">
                   <span className="relative inline-flex items-center justify-center w-6 h-6 transition-transform duration-150">
                     <Icon
-                      strokeWidth={tab.active ? 2.15 : 1.7}
-                      className={`w-[21px] h-[21px] transition-transform duration-150 ${
-                        tab.active ? 'scale-[1.05]' : ''
+                      strokeWidth={tab.active ? 1.95 : 1.65}
+                      className={`w-[20px] h-[20px] transition-transform duration-150 ${
+                        tab.active ? 'scale-[1.04]' : ''
                       }`}
                       aria-hidden="true"
                     />

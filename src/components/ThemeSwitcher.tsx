@@ -49,7 +49,7 @@ export function ThemeSwitcher({
       fullLabel: tCommon('darkMode'),
       switchLabel: tCommon('switchToDark'),
       Icon: Moon,
-      iconClass: 'text-[#00ED64]',
+      iconClass: 'text-emerald-400',
     },
     classic: {
       fullLabel: tCommon('classicMode'),
@@ -72,7 +72,7 @@ export function ThemeSwitcher({
         onClick={() => setTheme(nextTheme)}
         title={`${currentMeta.fullLabel} · ${nextMeta.switchLabel}`}
         aria-label={`${currentMeta.fullLabel}. ${nextMeta.switchLabel}`}
-        className={`${baseDisplayClass} w-9 h-9 rounded-xl border border-slate-200/85 dark:border-[#163948] classic:border-[#e5e7eb] bg-white/90 dark:bg-[#02232D] classic:bg-white text-slate-700 dark:text-slate-200 hover:bg-emerald-50/75 dark:hover:bg-[#00684A]/25 classic:hover:bg-[#fff3eb] hover:border-emerald-300/80 dark:hover:border-[#00ED64]/50 classic:hover:border-[#f85606]/55 active:scale-95 shadow-2xs transition-all items-center justify-center cursor-pointer shrink-0 ${className}`}
+        className={`${baseDisplayClass} w-9 h-9 rounded-xl border border-slate-200/85 dark:border-[#163948] classic:border-[#e5e7eb] bg-white/90 dark:bg-[#02232D] classic:bg-white text-slate-700 dark:text-slate-200 hover:bg-emerald-50/75 dark:hover:bg-[#00684A]/25 classic:hover:bg-[#fff3eb] hover:border-emerald-300/80 dark:hover:border-emerald-400/45 classic:hover:border-[#f85606]/55 active:scale-95 shadow-2xs transition-all items-center justify-center cursor-pointer shrink-0 ${className}`}
       >
         <CurrentIcon className={`w-4 h-4 shrink-0 ${currentMeta.iconClass}`} aria-hidden="true" />
       </button>
@@ -87,7 +87,7 @@ export function ThemeSwitcher({
       aria-label={`${currentMeta.fullLabel}. ${nextMeta.switchLabel}`}
       className={`${
         fullWidth ? 'w-full justify-between px-3' : 'justify-center px-3'
-      } ${baseDisplayClass} items-center gap-2 h-9 rounded-xl border border-slate-200/85 dark:border-[#163948] classic:border-[#e5e7eb] bg-white/90 dark:bg-[#02232D] classic:bg-white text-slate-700 dark:text-slate-200 classic:text-[#212121] hover:bg-emerald-50/75 dark:hover:bg-[#00684A]/25 classic:hover:bg-[#fff3eb] hover:border-emerald-300/80 dark:hover:border-[#00ED64]/50 classic:hover:border-[#f85606]/55 active:scale-[0.98] shadow-2xs transition-all text-xs font-medium cursor-pointer whitespace-nowrap ${className}`}
+      } ${baseDisplayClass} items-center gap-2 h-9 rounded-xl border border-slate-200/85 dark:border-[#163948] classic:border-[#e5e7eb] bg-white/90 dark:bg-[#02232D] classic:bg-white text-slate-700 dark:text-slate-200 classic:text-[#212121] hover:bg-emerald-50/75 dark:hover:bg-[#00684A]/25 classic:hover:bg-[#fff3eb] hover:border-emerald-300/80 dark:hover:border-emerald-400/45 classic:hover:border-[#f85606]/55 active:scale-[0.98] shadow-2xs transition-all text-xs font-medium cursor-pointer whitespace-nowrap ${className}`}
     >
       <span className="inline-flex items-center gap-2 min-w-0">
         <CurrentIcon className={`w-3.5 h-3.5 shrink-0 ${currentMeta.iconClass}`} aria-hidden="true" />
@@ -102,7 +102,7 @@ export function ThemeSwitcher({
               ? id === 'classic'
                 ? 'bg-[#F85606] scale-110'
                 : id === 'dark'
-                  ? 'bg-[#00ED64] scale-110'
+                  ? 'bg-emerald-400 scale-110'
                   : 'bg-emerald-600 scale-110'
               : 'bg-slate-300 dark:bg-slate-600 classic:bg-slate-300';
             return (

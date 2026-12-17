@@ -560,8 +560,8 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{tOv('amanahHeightTitle')}</span>
-            <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-emerald-500/20 bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center shrink-0">
-              <Wallet className="w-4 h-4 text-white" aria-hidden="true" />
+            <span className="w-8 h-8 rounded-[10px] bg-emerald-500/15 dark:bg-emerald-500/[0.16] border border-emerald-500/25 dark:border-emerald-400/25 flex items-center justify-center shrink-0">
+              <Wallet className="w-4 h-4 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
             </span>
           </div>
           <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
@@ -582,8 +582,8 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{t('kpi.currentBalance')}</span>
-            <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-blue-500/20 bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-4 h-4 text-white" aria-hidden="true" />
+            <span className="w-8 h-8 rounded-[10px] bg-blue-500/15 dark:bg-blue-500/[0.16] border border-blue-500/25 dark:border-blue-400/25 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4 text-blue-700 dark:text-blue-300" aria-hidden="true" />
             </span>
           </div>
           <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-blue-700 dark:text-blue-400">
@@ -601,8 +601,8 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{tOv('qardHasanTotalCurrent')}</span>
-            <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-amber-500/20 bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shrink-0">
-              <HandCoins className="w-4 h-4 text-white" aria-hidden="true" />
+            <span className="w-8 h-8 rounded-[10px] bg-amber-500/15 dark:bg-amber-500/[0.16] border border-amber-500/25 dark:border-amber-400/25 flex items-center justify-center shrink-0">
+              <HandCoins className="w-4 h-4 text-amber-700 dark:text-amber-300" aria-hidden="true" />
             </span>
           </div>
           <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-amber-700 dark:text-amber-400">
@@ -627,8 +627,8 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
             <span>{tOv('repaymentsReturnedPlus')}</span>
-            <span className="w-8 h-8 rounded-[10px] shadow-sm shadow-purple-500/20 bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-4 h-4 text-white" aria-hidden="true" />
+            <span className="w-8 h-8 rounded-[10px] bg-purple-500/15 dark:bg-violet-500/[0.16] border border-purple-500/25 dark:border-violet-400/25 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4 text-purple-700 dark:text-violet-300" aria-hidden="true" />
             </span>
           </div>
           <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-purple-700 dark:text-purple-400">
@@ -1183,11 +1183,11 @@ export function OverviewView({
               }}
               className="group amanah-card-emerald rounded-xl border text-left p-4 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2 animate__animated animate__fadeInUp amanah-stagger-3 hover:-translate-y-0.5"
             >
-              <div className="flex items-center justify-between gap-2 text-xs text-emerald-700 dark:text-[#00ED64] font-medium">
+              <div className="flex items-center justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-400 font-medium">
                 <span>{t('sheets.pendingDeposits')}</span>
-                <span className="w-8 h-8 rounded-[10px] bg-emerald-100/85 dark:bg-[#00684A]/35 border border-emerald-200/80 dark:border-[#00ED64]/30 flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-[10px] bg-emerald-100/85 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-400/25 flex items-center justify-center shrink-0">
                   <ShieldCheck
-                    className="w-4 h-4 text-emerald-600 dark:text-[#00ED64]"
+                    className="w-4 h-4 text-emerald-600 dark:text-emerald-300"
                     aria-hidden="true"
                   />
                 </span>
@@ -1195,7 +1195,7 @@ export function OverviewView({
               <div className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                 {treasury.pendingContributionsCount}
               </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium group-hover:text-emerald-700 dark:group-hover:text-[#00ED64] transition-colors">
+              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">
                 {isStaff
                   ? tOv('reviewInDeskArrow', {
                       desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),

@@ -10,7 +10,7 @@ export function MobileActivityRowsSkeleton({ rows = 3 }: { rows?: number }) {
           className="w-full min-h-[60px] px-3.5 py-2.5 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <span className="w-10 h-10 rounded-xl border border-emerald-700/20 dark:border-[#00ED64]/28 bg-slate-100/70 dark:bg-[#082B39] flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-xl border border-slate-200/80 dark:border-slate-700/75 bg-slate-100/70 dark:bg-[#082B39] flex items-center justify-center shrink-0">
               <Skeleton width={22} height={22} borderRadius={6} />
             </span>
             <div className="min-w-0 flex-1 space-y-1.5">
@@ -40,7 +40,7 @@ export function MobileDashboardHomeSkeleton() {
             <Skeleton width="82%" height={11} />
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="w-12 h-12 rounded-2xl border border-emerald-700/20 dark:border-[#00ED64]/28 bg-white/60 dark:bg-[#082B39] flex items-center justify-center shrink-0">
+            <span className="w-12 h-12 rounded-2xl border border-emerald-700/20 dark:border-emerald-400/22 bg-white/60 dark:bg-[#082B39] flex items-center justify-center shrink-0">
               <Skeleton width={26} height={26} borderRadius={8} />
             </span>
           </div>
@@ -82,7 +82,7 @@ export function MobileDashboardHomeSkeleton() {
             >
               <div className="flex items-center justify-between gap-2 w-full">
                 <Skeleton width={70} height={11} />
-                <span className="w-9 h-9 rounded-xl border border-emerald-700/20 dark:border-[#00ED64]/28 bg-slate-100/70 dark:bg-[#082B39] flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl border border-slate-200/80 dark:border-slate-700/75 bg-slate-100/70 dark:bg-[#082B39] flex items-center justify-center shrink-0">
                   <Skeleton width={18} height={18} borderRadius={6} />
                 </span>
               </div>
@@ -99,7 +99,7 @@ export function MobileDashboardHomeSkeleton() {
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2 px-0.5">
           <Skeleton width={68} height={12} />
-          <span className="w-9 h-9 rounded-xl border border-emerald-700/20 dark:border-[#00ED64]/28 bg-white/90 dark:bg-[#082B39] flex items-center justify-center shrink-0">
+          <span className="w-9 h-9 rounded-xl border border-slate-200/80 dark:border-slate-700/75 bg-white/90 dark:bg-[#082B39] flex items-center justify-center shrink-0">
             <Skeleton width={17} height={17} borderRadius={5} />
           </span>
         </div>
@@ -107,9 +107,9 @@ export function MobileDashboardHomeSkeleton() {
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={idx}
-              className="mfs-tile gap-2 rounded-2xl border border-slate-200/80 dark:border-[#163948] bg-white/95 dark:bg-[#02232D] flex flex-col items-center justify-center"
+              className="mfs-tile gap-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/75 bg-white/95 dark:bg-[#032633] flex flex-col items-center justify-center"
             >
-              <span className="mfs-tile-icon-box border border-emerald-700/20 dark:border-[#00ED64]/28 bg-slate-100/70 dark:bg-[#082B39] flex items-center justify-center shrink-0">
+              <span className="mfs-tile-icon-box border border-slate-200/80 dark:border-slate-700/75 bg-slate-100/70 dark:bg-[#082B39] flex items-center justify-center shrink-0">
                 <Skeleton width={22} height={22} borderRadius={6} />
               </span>
               <Skeleton width={46} height={10} />
@@ -169,7 +169,7 @@ export function MobileDashboardShellSkeleton() {
             >
               <div className="relative h-full max-w-full inline-flex flex-col items-center justify-center gap-1 pt-1.5 pb-1">
                 {idx === 0 && (
-                  <span className="pointer-events-none absolute top-0 inset-x-0 h-[3px] rounded-t-full bg-emerald-600/55 dark:bg-[#00ED64]/55" />
+                  <span className="pointer-events-none absolute top-0 inset-x-0 h-[2.5px] rounded-t-full bg-emerald-600/55 dark:bg-emerald-400/55" />
                 )}
                 <Skeleton width={21} height={21} borderRadius={6} />
                 <Skeleton width={46} height={9} />
