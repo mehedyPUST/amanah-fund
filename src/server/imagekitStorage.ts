@@ -84,7 +84,6 @@ const CATEGORY_DEFAULT_SLUG: Record<UploadDocumentCategory, string> = {
   'nominee-identity-back': 'nominee-identity-back',
   'contribution-receipt': 'contribution-receipt',
   'loan-repayment-slip': 'loan-repayment-slip',
-  'community-post-photo': 'community-post-photo',
   document: 'cooperative-document',
 };
 
@@ -100,7 +99,6 @@ const CATEGORY_SUBFOLDER: Record<UploadDocumentCategory, string> = {
   'nominee-identity-back': 'kyc',
   'contribution-receipt': 'receipts',
   'loan-repayment-slip': 'receipts',
-  'community-post-photo': 'community',
   document: 'documents',
 };
 

@@ -199,7 +199,6 @@ function createTestVault(): VaultState {
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
     decisionPolls: [],
     meetings: [],
     profileChangeRequests: [],

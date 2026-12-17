@@ -142,7 +142,6 @@ function buildMultiRoleVaultState(): VaultState {
     passwordResetRequests: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
     decisionPolls: [],
     meetings: [],
     profileChangeRequests: [],

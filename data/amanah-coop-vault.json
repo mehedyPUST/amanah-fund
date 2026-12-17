@@ -29,7 +29,6 @@
   "halalProjects": [],
   "emailNotifications": [],
   "auditLogs": [],
-  "communityPosts": [],
   "decisionPolls": [],
   "meetings": [],
   "notices": [],
@@ -431,22 +430,22 @@
       "expiresAt": "2026-12-24T10:45:48.000Z"
     },
     {
-      "id": "sha:b2688b33ff9aa637544fd4c8fca9c7bfd6b8ef48",
-      "userId": "u-2",
-      "revokedAt": "2026-12-17T10:45:48.995Z",
-      "expiresAt": "2026-12-17T10:47:48.000Z"
-    },
-    {
       "id": "jti:7f25ded7-5a58-4580-b31e-42cb3fad0955",
       "userId": "u-2",
       "revokedAt": "2026-12-17T10:46:52.904Z",
       "expiresAt": "2026-12-24T10:46:52.000Z"
     },
     {
-      "id": "sha:3e8b3453e714a4ce00dd8542b6ac8effc7ebd0b1",
+      "id": "jti:4da14476-4dda-41d5-9ab9-529abf662c79",
       "userId": "u-2",
-      "revokedAt": "2026-12-17T10:46:52.904Z",
-      "expiresAt": "2026-12-17T10:48:52.000Z"
+      "revokedAt": "2026-12-17T11:07:33.663Z",
+      "expiresAt": "2026-12-24T11:07:33.000Z"
+    },
+    {
+      "id": "sha:8e5510ea48506734959ac5fcc47149f1ae88181e",
+      "userId": "u-2",
+      "revokedAt": "2026-12-17T11:07:33.663Z",
+      "expiresAt": "2026-12-17T11:09:33.000Z"
     }
   ],
   "fcmTokens": [],

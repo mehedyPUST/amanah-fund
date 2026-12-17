@@ -21,7 +21,6 @@ export type AlertIconKey =
   | 'contribution'
   | 'poll'
   | 'meeting'
-  | 'community'
   | 'account'
   | 'queue'
   | 'notice'
@@ -360,35 +359,6 @@ export function buildBellAlerts({
         timestampLabel,
         targetTab: isManagerReviewNotice ? 'committee-desk' : 'voting',
         managerDeskTab: isManagerReviewNotice ? 'qard-hasan' : undefined,
-      });
-    } else if (n.type === 'community_post_created' || n.type === 'community_mention') {
-      list.push({
-        id: `notif-${n.id}`,
-        notificationId: n.id,
-        group: 'governance',
-        tone: 'sky',
-        iconKey: 'community',
-        categoryLabel: tNotif('bell.categoryCommunity'),
-        title:
-          n.type === 'community_mention'
-            ? tNotif('types.community_mention')
-            : tNotif('types.community_post_created'),
-        detail: n.subject,
-        timestampLabel,
-        targetTab: 'community',
-      });
-    } else if (n.type === 'community_moderation') {
-      list.push({
-        id: `notif-${n.id}`,
-        notificationId: n.id,
-        group: 'governance',
-        tone: 'amber',
-        iconKey: 'community',
-        categoryLabel: tNotif('bell.categoryCommunity'),
-        title: tNotif('types.community_moderation'),
-        detail: n.subject,
-        timestampLabel,
-        targetTab: 'community',
       });
     } else if (n.type === 'signup_pending_admin') {
       list.push({

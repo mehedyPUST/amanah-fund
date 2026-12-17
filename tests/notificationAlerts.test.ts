@@ -23,9 +23,6 @@ const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'decision_vote_requested',
   'profile_update_requested',
   'profile_update_reviewed',
-  'community_post_created',
-  'community_moderation',
-  'community_mention',
   'cooperative_notice',
 ];
 
@@ -98,7 +95,6 @@ function createMinimalVault(user: PublicUser, notifications: EmailNotification[]
     halalProjects: [],
     emailNotifications: notifications,
     auditLogs: [],
-    communityPosts: [],
     fcmTokens: [],
   };
 }

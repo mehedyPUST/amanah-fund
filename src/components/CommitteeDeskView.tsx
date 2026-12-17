@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
@@ -32,7 +31,6 @@ import {
 } from 'lucide-react';
 import type {
   ActiveMemberDirectoryItem,
-  CommunityPost,
   Contribution,
   CoopMeeting,
   DashboardOverview,
@@ -60,7 +58,6 @@ import {
 } from '../utils/format.ts';
 import { computeTargetLoanP2pFundingSummary } from '../utils/p2pDues.ts';
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
-import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
@@ -78,8 +75,7 @@ export type CommitteeDeskTab =
   | 'p2p-routing'
   | 'installments'
   | 'ballots'
-  | 'meetings-profiles'
-  | 'community-drafts';
+  | 'meetings-profiles';
 
 type DeskModalState =
   | {
@@ -104,12 +100,6 @@ type DeskModalState =
       title: string;
       description: string;
       details?: ActionModalDetailItem[];
-    }
-  | {
-      mode: 'loan-approved-post';
-      loan: LoanRequest;
-      title: string;
-      content: string;
     };
 
 interface CommitteeDeskViewProps {
@@ -207,8 +197,6 @@ export function CommitteeDeskView({
   const [modalBusy, setModalBusy] = useState(false);
   const [priorityUpdatingId, setPriorityUpdatingId] = useState<string | null>(null);
   const [dossierLoan, setDossierLoan] = useState<LoanRequest | null>(null);
-  const [communityDrafts, setCommunityDrafts] = useState<CommunityPost[]>([]);
-  const [draftsLoading, setDraftsLoading] = useState(false);
 
   const activeRoleKey = `${user.role}:${user.activeSessionRole || ''}:${isAccountsMember}:${isShuraMember}:${isBankHolderMember}:${isSmsReceiver}`;
   const prevRoleKeyRef = useRef(activeRoleKey);
@@ -615,26 +603,6 @@ export function CommitteeDeskView({
   const remainingHeadroomAfterPlan = selectedPayerDues
     ? Math.max(0, round2(selectedPayerDues.remainingAssignableTotalDue - plannedTotalAmount))
     : 0;
-
-  useEffect(() => {
-    if (activeTab !== 'community-drafts') return;
-    let cancelled = false;
-    setDraftsLoading(true);
-    api
-      .getCommunityDrafts()
-      .then((res) => {
-        if (!cancelled) setCommunityDrafts(res.posts || []);
-      })
-      .catch(() => {
-        if (!cancelled) setCommunityDrafts([]);
-      })
-      .finally(() => {
-        if (!cancelled) setDraftsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTab]);
 
   useEffect(() => {
     if (requestedTab?.tab) {
@@ -1212,29 +1180,6 @@ export function CommitteeDeskView({
     }
   }
 
-  function buildLoanApprovalPost(loan: LoanRequest): { title: string; content: string } {
-    const amount = formatMoney(loan.amount, ccy);
-    const title = t('loanPostTitle', { name: loan.borrowerName, id: loan.applicationId || loan.id });
-    const content = t('loanPostContent', {
-      name: loan.borrowerName,
-      code: loan.borrowerCode,
-      amount,
-      months: loan.installmentMonths,
-      purpose: loan.purpose,
-    });
-    return { title, content };
-  }
-
-  function openLoanApprovedPostModal(loan: LoanRequest) {
-    const { title, content } = buildLoanApprovalPost(loan);
-    setModal({
-      mode: 'loan-approved-post',
-      loan,
-      title,
-      content,
-    });
-  }
-
   function confirmRevealBallot(
     type: 'loan' | 'poll' | 'project',
     id: string,
@@ -1253,13 +1198,7 @@ export function CommitteeDeskView({
       confirmLabel: t('stopRevealBtn'),
       run: async () => {
         if (type === 'loan') {
-          const prior = loans.find((l) => l.id === id);
           await api.revealLoanVote(id);
-          await onRefresh();
-          if (prior) {
-            openLoanApprovedPostModal(prior);
-            return;
-          }
         } else if (type === 'poll') {
           await api.revealPoll(id);
         } else {
@@ -1675,17 +1614,6 @@ export function CommitteeDeskView({
       activeIconClass: 'text-sky-600 dark:text-sky-400',
       hoverClass: 'hover:border-sky-400 dark:hover:border-sky-700',
     },
-    {
-      id: 'community-drafts',
-      label: t('tabs.communityDrafts'),
-      count: communityDrafts.length,
-      Icon: ClipboardCheck,
-      activeClass: 'border-violet-500 dark:border-violet-500/80 bg-violet-50/85 dark:bg-violet-950/40 shadow-xs',
-      idleClass: 'amanah-card-violet border-violet-200/85 dark:border-violet-800/60',
-      activeTextClass: 'text-violet-800 dark:text-violet-300',
-      activeIconClass: 'text-violet-600 dark:text-violet-400',
-      hoverClass: 'hover:border-violet-400 dark:hover:border-violet-700',
-    },
   ];
 
   const visibleTabs = useMemo(() => {
@@ -1698,7 +1626,6 @@ export function CommitteeDeskView({
         'qard-hasan',
         'ballots',
         'meetings-profiles',
-        'community-drafts',
       ]);
       return tabs.filter((tabItem) => shuraSet.has(tabItem.id));
     }
@@ -4189,119 +4116,6 @@ export function CommitteeDeskView({
           )}
         </motion.div>
       )}
-
-      {activeTab === 'community-drafts' && (
-        <motion.div
-          key="tab-community-drafts"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.18 }}
-          className="space-y-4"
-        >
-          <section className="amanah-card-violet border border-violet-200/85 dark:border-violet-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
-            <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                {t('communityDraftsHeading', { count: communityDrafts.length })}
-              </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                {t('communityDraftsDesc')}
-              </p>
-            </div>
-
-            {draftsLoading ? (
-              <div className="space-y-3">
-                <Skeleton height={72} />
-                <Skeleton height={72} />
-              </div>
-            ) : communityDrafts.length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">
-                {t('noSavedDrafts')}
-              </p>
-            ) : (
-              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                {communityDrafts.map((draft) => (
-                  <div
-                    key={draft.id}
-                    className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-start justify-between gap-3"
-                  >
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                          {draft.title}
-                        </span>
-                        <span className="text-xs font-medium px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
-                          {t('draftBadge')}
-                        </span>
-                        {draft.relatedLoanId && (
-                          <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                            {draft.relatedLoanId}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed line-clamp-3 whitespace-pre-wrap">
-                        {draft.content}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {t('savedAt', { date: formatDateTime(draft.createdAt) })}
-                      </p>
-                    </div>
-                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
-                      <button
-                        type="button"
-                        disabled={modalBusy}
-                        onClick={async () => {
-                          setModalBusy(true);
-                          try {
-                            await api.publishCommunityDraft(draft.id);
-                            setCommunityDrafts((prev) => prev.filter((d) => d.id !== draft.id));
-                            await onRefresh();
-                            toast.success(
-                              t('draftPublishedTitle'),
-                              t('draftPublishedDesc', { title: draft.title })
-                            );
-                          } catch (err) {
-                            const msg =
-                              err instanceof Error ? err.message : t('publishFailedDesc');
-                            showNotice('red', t('publishFailedTitle'), msg);
-                          } finally {
-                            setModalBusy(false);
-                          }
-                        }}
-                        className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{t('publish')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={modalBusy}
-                        onClick={async () => {
-                          setModalBusy(true);
-                          try {
-                            await api.deleteCommunityPost(draft.id, 'Discarded draft');
-                            setCommunityDrafts((prev) => prev.filter((d) => d.id !== draft.id));
-                            toast.info(t('draftDiscardedTitle'), t('draftDiscardedDesc'));
-                          } catch (err) {
-                            const msg =
-                              err instanceof Error ? err.message : t('deleteDraftFailedDesc');
-                            showNotice('red', t('deleteFailedTitle'), msg);
-                          } finally {
-                            setModalBusy(false);
-                          }
-                        }}
-                        className="min-h-[44px] sm:min-h-0 justify-center px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium cursor-pointer disabled:opacity-50 transition-colors"
-                      >
-                        {t('discard')}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </motion.div>
-      )}
       </AnimatePresence>
 
       {/* Manager Oversight: Monthly Collection Progress vs Goals + Member Audit Log */}
@@ -4329,12 +4143,12 @@ export function CommitteeDeskView({
       </div>
 
       <ActionModal
-        open={Boolean(modal) && modal?.mode !== 'loan-approved-post'}
-        mode={modal?.mode === 'loan-approved-post' ? 'notice' : modal?.mode || 'notice'}
-        tone={modal?.mode === 'loan-approved-post' ? 'emerald' : modal?.tone || 'emerald'}
-        title={modal?.mode === 'loan-approved-post' ? '' : modal?.title || ''}
-        description={modal?.mode === 'loan-approved-post' ? '' : modal?.description || ''}
-        details={modal?.mode === 'loan-approved-post' ? undefined : modal?.details}
+        open={Boolean(modal)}
+        mode={modal?.mode || 'notice'}
+        tone={modal?.tone || 'emerald'}
+        title={modal?.title || ''}
+        description={modal?.description || ''}
+        details={modal?.details}
         customContent={modal?.mode === 'confirm' ? modal.customContent : undefined}
         maxWidthClass={modal?.mode === 'confirm' ? modal.maxWidthClass : undefined}
         confirmLabel={modal?.mode === 'confirm' ? modal.confirmLabel : t('okGotIt')}
@@ -4350,58 +4164,6 @@ export function CommitteeDeskView({
         }}
       />
 
-      {/* Post-approval community announcement modal */}
-      {modal?.mode === 'loan-approved-post' && (
-        <LoanApprovedPostModal
-          loan={modal.loan}
-          initialTitle={modal.title}
-          initialContent={modal.content}
-          busy={modalBusy}
-          onClose={() => {
-            if (!modalBusy) setModal(null);
-          }}
-          onPostNow={async (title, content) => {
-            setModalBusy(true);
-            try {
-              await api.createCommunityPost({
-                category: 'Announcements',
-                title,
-                content,
-                relatedLoanId: modal.loan.id,
-              });
-              await onRefresh();
-              setModal(null);
-              toast.success(t('postPublishedTitle'), t('postPublishedDesc'));
-            } catch (err) {
-              const msg = err instanceof Error ? err.message : t('postPublishFailedDesc');
-              showNotice('red', t('couldNotPublishTitle'), msg);
-            } finally {
-              setModalBusy(false);
-            }
-          }}
-          onSaveDraft={async (title, content) => {
-            setModalBusy(true);
-            try {
-              await api.createCommunityPost({
-                category: 'Announcements',
-                title,
-                content,
-                status: 'draft',
-                relatedLoanId: modal.loan.id,
-              });
-              await onRefresh();
-              setModal(null);
-              toast.success(t('draftSavedTitle'), t('draftSavedDesc'));
-            } catch (err) {
-              const msg = err instanceof Error ? err.message : t('saveDraftFailedDesc');
-              showNotice('red', t('couldNotSaveDraftTitle'), msg);
-            } finally {
-              setModalBusy(false);
-            }
-          }}
-        />
-      )}
-
       <SignedLoanDossierModal
         open={Boolean(dossierLoan)}
         loan={dossierLoan}
@@ -4409,159 +4171,5 @@ export function CommitteeDeskView({
         onClose={() => setDossierLoan(null)}
       />
     </motion.div>
-  );
-}
-
-/** Inline modal for posting a loan-approval community announcement now or later. */
-function LoanApprovedPostModal({
-  loan,
-  initialTitle,
-  initialContent,
-  busy,
-  onClose,
-  onPostNow,
-  onSaveDraft,
-}: {
-  loan: LoanRequest;
-  initialTitle: string;
-  initialContent: string;
-  busy: boolean;
-  onClose: () => void;
-  onPostNow: (title: string, content: string) => Promise<void>;
-  onSaveDraft: (title: string, content: string) => Promise<void>;
-}) {
-  const t = useTranslations('ManagerDesk');
-  const tCommon = useTranslations('Common');
-  const [mounted, setMounted] = useState(false);
-  const [title, setTitle] = useState(initialTitle);
-  const [content, setContent] = useState(initialContent);
-  const modalTokenRef = useRef<symbol | null>(null);
-  if (!modalTokenRef.current) {
-    modalTokenRef.current = Symbol('LoanApprovedPostModal');
-  }
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useBodyScrollLock(true);
-
-  useEffect(() => {
-    const token = modalTokenRef.current;
-    if (!token) return;
-    const unregister = registerTopModal(token);
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isTopModal(token) && !busy) {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      unregister();
-      window.removeEventListener('keydown', handleKeyDown, true);
-    };
-  }, [busy, onClose]);
-
-  if (!mounted) return null;
-
-  return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-3 sm:p-6">
-      <div
-        className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"
-        onClick={() => {
-          if (!busy) onClose();
-        }}
-        aria-hidden="true"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="loan-approved-post-title"
-        className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/96 dark:bg-slate-900/96 backdrop-blur-xl ring-1 ring-inset ring-white/80 dark:ring-white/10 shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)]"
-      >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
-          <div className="space-y-1 min-w-0">
-            <h2
-              id="loan-approved-post-title"
-              className="text-base font-semibold text-slate-900 dark:text-white"
-            >
-              {t('shareLoanApprovalTitle')}
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              {t('shareLoanApprovalDesc', { id: loan.applicationId || loan.id })}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onClose}
-            className="shrink-0 p-1.5 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50 transition-colors"
-            aria-label={tCommon('close')}
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="px-5 py-4 space-y-3">
-          <div className="space-y-1.5">
-            <label className="text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
-              {t('meetingTitleDetail')}
-            </label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              disabled={busy}
-              maxLength={140}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 transition-colors"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300">
-              {t('contentLabel')}
-            </label>
-            <textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              disabled={busy}
-              rows={8}
-              maxLength={4000}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 resize-y transition-colors"
-            />
-          </div>
-        </div>
-
-        <div className="sticky bottom-0 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 px-5 py-4 border-t border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50 transition-colors"
-          >
-            {t('dismiss')}
-          </button>
-          <button
-            type="button"
-            disabled={busy || title.trim().length < 3 || content.trim().length < 3}
-            onClick={() => void onSaveDraft(title.trim(), content.trim())}
-            className="px-4 py-2 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-xs font-medium text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/50 cursor-pointer disabled:opacity-50 transition-colors"
-          >
-            {busy ? t('saving') : t('saveForLater')}
-          </button>
-          <button
-            type="button"
-            disabled={busy || title.trim().length < 3 || content.trim().length < 3}
-            onClick={() => void onPostNow(title.trim(), content.trim())}
-            className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{busy ? t('posting') : t('postNow')}</span>
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body
   );
 }

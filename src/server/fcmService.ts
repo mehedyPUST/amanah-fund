@@ -322,10 +322,6 @@ export function resolveNotificationTargetUrl(
         : '/dashboard?page=qard-hasan';
     case 'profit_distribution_notice':
       return '/dashboard?page=my-amanah';
-    case 'community_post_created':
-    case 'community_moderation':
-    case 'community_mention':
-      return '/dashboard?page=community';
     case 'meeting_scheduled':
     case 'cooperative_notice':
     default:

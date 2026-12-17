@@ -67,7 +67,6 @@ export const DEFAULT_NOTIFICATION_PREFERENCES = {
   inAppAlerts: true,
   emailBallots: true,
   emailRepayments: true,
-  emailCommunity: true,
   soundEnabled: false,
   pushAlerts: true,
 };
@@ -113,7 +112,6 @@ export function sanitizeUser(
     phoneMasked: user.phoneMasked,
     photoUrl: user.photoUrl,
     authProvider: 'password',
-    communityMuted: Boolean(user.communityMuted),
     totpEnabled: Boolean(user.totpEnabled && user.encryptedTotpSecret),
     registeredDevices: sanitizeRegisteredDevices(user.registeredDevices),
     notificationPreferences: {

@@ -7,7 +7,6 @@ import {
   CreditCard,
   HandCoins,
   KeyRound,
-  MessageSquare,
   RefreshCw,
   ScrollText,
   Search,
@@ -164,16 +163,6 @@ function classifyAction(
       toneClass: 'text-teal-700 dark:text-teal-400',
       iconBgClass: 'bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-900/60',
       Icon: UserCheck,
-    };
-  }
-
-  if (action.startsWith('COMMUNITY_')) {
-    return {
-      category: 'other',
-      label: t('communityEvent'),
-      toneClass: 'text-teal-700 dark:text-teal-400',
-      iconBgClass: 'bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-900/60',
-      Icon: MessageSquare,
     };
   }
 

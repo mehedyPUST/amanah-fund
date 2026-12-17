@@ -3,14 +3,9 @@ import type {
   AiRewriteContext,
   AiRewriteResult,
   AiRewriteTone,
-  AiSpamCheckResult,
   AuditLogEntry,
   CommitteesOverviewPayload,
   CommitteeKey,
-  CommunityCategory,
-  CommunityPost,
-  CommunityPostLink,
-  CommunityReactionType,
   ConstitutionDocumentInfo,
   Contribution,
   ContributionRateReviewDecision,
@@ -1701,94 +1696,6 @@ export const api = {
       body: JSON.stringify({ notificationIds }),
     }),
 
-  // Community Forum & Moderation
-  getCommunityPosts: () => apiRequest<{ posts: CommunityPost[] }>('/api/community/posts'),
-  createCommunityPost: (payload: {
-    category: CommunityCategory;
-    title: string;
-    content: string;
-    links?: CommunityPostLink[];
-    poll?: { question: string; allowMultiple?: boolean; options: string[] };
-    status?: 'active' | 'draft';
-    relatedLoanId?: string;
-  }) =>
-    apiRequest<{ post: CommunityPost }>('/api/community/posts', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-  getCommunityDrafts: () =>
-    apiRequest<{ posts: CommunityPost[] }>('/api/community/posts/drafts'),
-  publishCommunityDraft: (id: string) =>
-    apiRequest<{ post: CommunityPost }>(`/api/community/posts/${id}/publish`, {
-      method: 'POST',
-    }),
-  voteCommunityPoll: (postId: string, optionIds: string[]) =>
-    apiRequest<{ post: CommunityPost }>(`/api/community/posts/${postId}/poll-vote`, {
-      method: 'POST',
-      body: JSON.stringify({ optionIds }),
-    }),
-  updateCommunityPost: (
-    id: string,
-    payload: {
-      category?: CommunityCategory;
-      title?: string;
-      content?: string;
-      links?: CommunityPostLink[];
-    }
-  ) =>
-    apiRequest<{ post: CommunityPost }>(`/api/community/posts/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }),
-  deleteCommunityPost: (id: string, reason?: string) =>
-    apiRequest<{ ok: boolean; id: string }>(`/api/community/posts/${id}`, {
-      method: 'DELETE',
-      body: JSON.stringify({ reason }),
-    }),
-  reactCommunityPost: (id: string, type: CommunityReactionType) =>
-    apiRequest<{ post: CommunityPost }>(`/api/community/posts/${id}/react`, {
-      method: 'POST',
-      body: JSON.stringify({ type }),
-    }),
-  addCommunityComment: (postId: string, content: string) =>
-    apiRequest<{ post: CommunityPost }>(`/api/community/posts/${postId}/comments`, {
-      method: 'POST',
-      body: JSON.stringify({ content }),
-    }),
-  updateCommunityComment: (postId: string, commentId: string, content: string) =>
-    apiRequest<{ post: CommunityPost }>(
-      `/api/community/posts/${postId}/comments/${commentId}`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify({ content }),
-      }
-    ),
-  deleteCommunityComment: (postId: string, commentId: string, reason?: string) =>
-    apiRequest<{ post: CommunityPost }>(
-      `/api/community/posts/${postId}/comments/${commentId}`,
-      {
-        method: 'DELETE',
-        body: JSON.stringify({ reason }),
-      }
-    ),
-  moderateCommunityPost: (
-    postId: string,
-    action: 'pin' | 'unpin' | 'lock' | 'unlock' | 'hide' | 'restore',
-    reason?: string
-  ) =>
-    apiRequest<{ post: CommunityPost }>(`/api/community/posts/${postId}/moderate`, {
-      method: 'PATCH',
-      body: JSON.stringify({ action, reason }),
-    }),
-  toggleCommunityMuteMember: (userId: string, muted: boolean, reason?: string) =>
-    apiRequest<{ ok: boolean; userId: string; targetName: string; muted: boolean }>(
-      `/api/community/members/${userId}/mute`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify({ muted, reason }),
-      }
-    ),
-
   // Decision Opinion Polls & Meetings
   getPolls: () => apiRequest<{ polls: DecisionPoll[] }>('/api/polls'),
   createPoll: (payload: {
@@ -2026,7 +1933,7 @@ export const api = {
       : '/api/reports/backup-json';
   },
 
-  // Groq AI Features (Text Rewrite & Community Link & Spam Shield)
+  // Groq AI Features (Text Rewrite)
   rewriteWithAi: (payload: {
     context: AiRewriteContext;
     text: string;
@@ -2034,15 +1941,6 @@ export const api = {
     tone?: AiRewriteTone;
   }) =>
     apiRequest<{ result: AiRewriteResult }>('/api/ai/rewrite', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-  checkCommunitySpam: (payload: {
-    title: string;
-    content: string;
-    links?: CommunityPostLink[];
-  }) =>
-    apiRequest<{ spamCheck: AiSpamCheckResult }>('/api/ai/community-spam-check', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

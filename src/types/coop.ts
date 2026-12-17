@@ -17,7 +17,6 @@ export type DashboardSectionId =
   | 'statistics'
   | 'voting'
   | 'transaction-history'
-  | 'community'
   | 'meetings'
   | 'committee-desk'
   | 'site-activity'
@@ -39,7 +38,6 @@ export interface NotificationPreferences {
   inAppAlerts: boolean;
   emailBallots: boolean;
   emailRepayments: boolean;
-  emailCommunity: boolean;
   soundEnabled: boolean;
   pushAlerts?: boolean;
 }
@@ -50,7 +48,6 @@ export type MobileMemberTileId =
   | 'request-loan'
   | 'my-amanah'
   | 'members'
-  | 'community'
   | 'balance-sheet'
   | 'transaction-history'
   | 'statistics'
@@ -207,7 +204,6 @@ export interface PublicUser {
   phoneMasked?: string;
   photoUrl?: string;
   authProvider?: 'password' | 'google' | 'both';
-  communityMuted?: boolean;
   totpEnabled?: boolean;
   registeredDevices?: RegisteredDeviceSummary[];
   notificationPreferences?: NotificationPreferences;
@@ -405,7 +401,6 @@ export type UploadDocumentCategory =
   | 'nominee-identity-back'
   | 'contribution-receipt'
   | 'loan-repayment-slip'
-  | 'community-post-photo'
   | 'document';
 
 export interface ConstitutionDocumentInfo {
@@ -1200,9 +1195,6 @@ export type NotificationType =
   | 'decision_vote_requested'
   | 'profile_update_requested'
   | 'profile_update_reviewed'
-  | 'community_post_created'
-  | 'community_moderation'
-  | 'community_mention'
   | 'cooperative_notice';
 
 export interface EmailNotification {
@@ -1287,7 +1279,6 @@ export interface AuditLogEntry {
     | 'report'
     | 'notification'
     | 'workspace_sync'
-    | 'community'
     | 'committee';
   resourceId: string;
   summary: string;
@@ -1481,86 +1472,6 @@ export interface DashboardOverview {
   storageEngine: 'mongodb_atlas' | 'encrypted_local_vault';
 }
 
-export type CommunityCategory =
-  | 'General'
-  | 'Qard Hasan'
-  | 'Halal Ventures'
-  | 'Announcements'
-  | 'Help & Support';
-
-export type CommunityReactionType = 'like' | 'support' | 'celebrate' | 'helpful';
-
-export interface CommunityReaction {
-  userId: string;
-  userName: string;
-  type: CommunityReactionType;
-  createdAt: string;
-}
-
-export interface CommunityComment {
-  id: string;
-  postId: string;
-  authorId: string;
-  authorName: string;
-  authorCode: string;
-  authorRole: UserRole;
-  authorPhotoUrl?: string;
-  content: string;
-  mentions?: string[];
-  createdAt: string;
-  updatedAt?: string;
-}
-
-export interface CommunityPollOption {
-  id: string;
-  text: string;
-  voterIds: string[];
-}
-
-export interface CommunityPoll {
-  question: string;
-  allowMultiple: boolean;
-  closesAt?: string;
-  options: CommunityPollOption[];
-}
-
-export type CommunityPostLinkKind = 'link' | 'photo' | 'video' | 'document';
-
-export interface CommunityPostLink {
-  url: string;
-  label?: string;
-  kind?: CommunityPostLinkKind;
-}
-
-export interface CommunityPost {
-  id: string;
-  authorId: string;
-  authorName: string;
-  authorCode: string;
-  authorRole: UserRole;
-  authorPhotoUrl?: string;
-  authorMuted?: boolean;
-  category: CommunityCategory;
-  title: string;
-  content: string;
-  imageUrl?: string;
-  links?: CommunityPostLink[];
-  poll?: CommunityPoll;
-  mentions?: string[];
-  reactions: CommunityReaction[];
-  comments: CommunityComment[];
-  isPinned: boolean;
-  commentsLocked: boolean;
-  status: 'active' | 'hidden' | 'draft';
-  moderationReason?: string;
-  moderatedByName?: string;
-  moderatedAt?: string;
-  /** Optional link to the loan that triggered this auto-generated post (drafts from loan approval). */
-  relatedLoanId?: string;
-  createdAt: string;
-  updatedAt?: string;
-}
-
 export interface MemberPublicProfileAbout {
   email: string;
   mobile?: string;
@@ -1569,9 +1480,6 @@ export interface MemberPublicProfileAbout {
   presentAddress?: string;
   referenceMemberName?: string;
   joinedAt: string;
-  postsCount: number;
-  commentsCount: number;
-  reactionsReceivedCount: number;
 }
 
 export interface MemberPublicProfileContributionItem {
@@ -1614,7 +1522,6 @@ export interface MemberPublicProfile {
   isSelf: boolean;
   about: MemberPublicProfileAbout;
   fundSummary: MemberPublicProfileFundSummary;
-  communityPosts: CommunityPost[];
 }
 
 export type NoticePriority = 'normal' | 'important' | 'urgent';
@@ -1788,7 +1695,6 @@ export interface MediaSyncReport {
 }
 
 export type AiRewriteContext =
-  | 'community_post'
   | 'meeting_schedule'
   | 'notice'
   | 'loan_purpose'
@@ -1804,16 +1710,6 @@ export interface AiRewriteResult {
   rewrittenText: string;
   improvements: string[];
   model: string;
-}
-
-export interface AiSpamCheckResult {
-  isSpam: boolean;
-  riskLevel: 'safe' | 'caution' | 'spam';
-  reason: string;
-  flaggedLinks: string[];
-  signals: string[];
-  checkedWith: 'groq' | 'heuristic';
-  model?: string;
 }
 
 export interface MonthlySheetSummaryMetrics {

@@ -174,7 +174,6 @@ function makeTestVaultState(): VaultState {
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
   };
 }
 

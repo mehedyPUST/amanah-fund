@@ -9,7 +9,6 @@ import {
   type CommitteeMemberSeat,
   type CommitteesOverviewPayload,
   type CommitteeTerm,
-  type CommunityPost,
   type Contribution,
   type ContributionSensitiveDetails,
   type DashboardOverview,
@@ -114,7 +113,6 @@ const ADMIN_OUTBOX_BROADCAST_TYPES = new Set<NotificationType>([
   'cooperative_notice',
   'decision_vote_requested',
   'loan_vote_requested',
-  'community_post_created',
   'monthly_contribution_reminder',
   'profit_distribution_notice',
   'signup_pending_admin',
@@ -245,24 +243,6 @@ export function applyOverdueChecksToState(
   }
 
   return { changed, newlyOverdue };
-}
-
-export function extractMentionedUsers(
-  text: string,
-  users: VaultState['users'],
-  excludeUserId?: string
-): Array<{ id: string; name: string; email: string; memberCode: string }> {
-  const lower = text.toLowerCase();
-  const matched: Array<{ id: string; name: string; email: string; memberCode: string }> = [];
-  for (const u of users) {
-    if (u.status !== 'active' || u.id === excludeUserId) continue;
-    const byCode = `@${u.memberCode.toLowerCase()}`;
-    const byName = `@${u.name.toLowerCase()}`;
-    if (lower.includes(byCode) || lower.includes(byName)) {
-      matched.push({ id: u.id, name: u.name, email: u.email, memberCode: u.memberCode });
-    }
-  }
-  return matched;
 }
 
 export function evaluateLoanEligibility(
@@ -1565,47 +1545,6 @@ export function buildMemberPublicProfile(
       status: 'approved' as const,
     }));
 
-  const isAdmin = viewer.role === 'admin';
-  const allActiveCommunityPosts = (state.communityPosts || []).filter(
-    (post) => post.status === 'active'
-  );
-
-  const rawAuthorPosts = (state.communityPosts || []).filter(
-    (post) => post.authorId === target.id && (isAdmin || post.status === 'active')
-  );
-
-  const communityPosts: CommunityPost[] = rawAuthorPosts
-    .map((post) => ({
-      ...post,
-      authorPhotoUrl: target.photoUrl || post.authorPhotoUrl,
-      authorMuted: Boolean(target.communityMuted),
-      reactions: Array.isArray(post.reactions) ? post.reactions : [],
-      comments: Array.isArray(post.comments)
-        ? post.comments.map((c) => {
-            const commentAuthor = state.users.find((u) => u.id === c.authorId);
-            return {
-              ...c,
-              authorPhotoUrl: commentAuthor?.photoUrl || c.authorPhotoUrl,
-            };
-          })
-        : [],
-    }))
-    .sort((a, b) => {
-      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
-
-  const activeAuthorPosts = allActiveCommunityPosts.filter((p) => p.authorId === target.id);
-  const commentsCount = allActiveCommunityPosts.reduce(
-    (sum, p) =>
-      sum + (Array.isArray(p.comments) ? p.comments.filter((c) => c.authorId === target.id).length : 0),
-    0
-  );
-  const reactionsReceivedCount = activeAuthorPosts.reduce(
-    (sum, p) => sum + (Array.isArray(p.reactions) ? p.reactions.length : 0),
-    0
-  );
-
   return {
     id: target.id,
     name: target.name,
@@ -1623,9 +1562,6 @@ export function buildMemberPublicProfile(
       presentAddress: reg?.presentAddress || undefined,
       referenceMemberName: reg?.referenceMemberName || undefined,
       joinedAt: target.joinedAt,
-      postsCount: activeAuthorPosts.length,
-      commentsCount,
-      reactionsReceivedCount,
     },
     fundSummary: {
       currency: state.fundConfig.currency,
@@ -1646,7 +1582,6 @@ export function buildMemberPublicProfile(
       guarantorCount,
       recentContributions,
     },
-    communityPosts,
   };
 }
 

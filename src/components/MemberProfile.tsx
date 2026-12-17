@@ -367,7 +367,6 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
       soundEnabled: false,
       emailBallots: true,
       emailRepayments: true,
-      emailCommunity: true,
       pushAlerts: true,
     }
   );
@@ -4683,11 +4682,6 @@ export function MemberProfile({ user, onRefresh }: MemberProfileProps) {
                           key: 'emailRepayments',
                           title: t('prefRows.emailRepayments.title'),
                           desc: t('prefRows.emailRepayments.desc'),
-                        },
-                        {
-                          key: 'emailCommunity',
-                          title: t('prefRows.emailCommunity.title'),
-                          desc: t('prefRows.emailCommunity.desc'),
                         },
                       ] as const
                     ).map((row) => (

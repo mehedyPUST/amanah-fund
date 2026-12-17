@@ -97,9 +97,6 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   decision_vote_requested: 'Decision Poll Open',
   profile_update_requested: 'Profile Update Request',
   profile_update_reviewed: 'Profile Update Decision',
-  community_post_created: 'Community Post Published',
-  community_moderation: 'Community Moderation',
-  community_mention: 'Community Mention',
   cooperative_notice: 'Cooperative Notice',
 };
 
@@ -148,7 +145,6 @@ const DEFAULT_PREFS: NotificationPreferences = {
   soundEnabled: false,
   emailBallots: true,
   emailRepayments: true,
-  emailCommunity: true,
   pushAlerts: true,
 };
 
@@ -835,7 +831,7 @@ export function NotificationsView({
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-6 gap-2 sm:gap-2.5">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-2.5">
               {(
                 [
                   { key: 'pushAlerts', label: t('prefPushAlerts') },
@@ -843,7 +839,6 @@ export function NotificationsView({
                   { key: 'soundEnabled', label: t('prefSoundEnabled') },
                   { key: 'emailBallots', label: t('prefEmailBallots') },
                   { key: 'emailRepayments', label: t('prefEmailRepayments') },
-                  { key: 'emailCommunity', label: t('prefEmailCommunity') },
                 ] as const
               ).map((item) => (
                 <label

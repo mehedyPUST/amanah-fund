@@ -23,7 +23,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  MessagesSquare,
   ReceiptText,
   RefreshCw,
   Settings2,
@@ -45,7 +44,6 @@ import { AdminSiteSettingsView, type SettingsTabId } from './AdminSiteSettingsVi
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { CommitteesView } from './CommitteesView.tsx';
-import { CommunityView } from './CommunityView.tsx';
 import { MeetingsView } from './MeetingsView.tsx';
 import { MobileDashboardShellSkeleton } from './DashboardSkeletons.tsx';
 import { HeaderNotificationBell } from './HeaderNotificationBell.tsx';
@@ -144,7 +142,6 @@ const MEMBER_NAV_ITEMS: NavItemConfig[] = [
   { id: 'transaction-history', label: 'Transactions', Icon: ReceiptText, group: 'moneyTreasury', iconColor: 'violet' },
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
-  { id: 'community', label: 'Community', Icon: MessagesSquare, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'meetings', label: 'Meetings', Icon: CalendarClock, group: 'cooperativeShura', iconColor: 'teal' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'committees', label: 'Committees', Icon: Landmark, group: 'cooperativeShura', iconColor: 'emerald' },
@@ -164,7 +161,6 @@ const ADMIN_PRIMARY_ITEMS: NavItemConfig[] = [
   { id: 'statistics', label: 'Statistics', Icon: ChartColumn, group: 'moneyTreasury', iconColor: 'emerald' },
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
-  { id: 'community', label: 'Community', Icon: MessagesSquare, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'meetings', label: 'Meetings', Icon: CalendarClock, group: 'cooperativeShura', iconColor: 'teal' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
   { id: 'committees', label: 'Committees', Icon: Landmark, group: 'cooperativeShura', iconColor: 'emerald' },
@@ -187,7 +183,6 @@ const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> 
   'transaction-history': 'violet',
   'balance-sheet': 'teal',
   voting: 'amber',
-  community: 'sky',
   meetings: 'teal',
   members: 'sky',
   committees: 'emerald',
@@ -248,7 +243,6 @@ const SECTION_TONE_MAP: Record<DashboardSectionId, SectionAccentTone> = {
   members: 'emerald',
   'balance-sheet': 'emerald',
   'member-profile': 'emerald',
-  community: 'emerald',
   meetings: 'emerald',
   'member-registry': 'emerald',
   'site-settings': 'emerald',
@@ -1584,7 +1578,6 @@ export function DashboardShell() {
     ]);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.community.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.public.all }),
     ]);
@@ -2197,7 +2190,7 @@ export function DashboardShell() {
           },
         ];
 
-    const communityItems = [
+    const cooperativeShuraItems = [
       {
         id: 'voting',
         label: tNav('voting'),
@@ -2207,15 +2200,6 @@ export function DashboardShell() {
         active: activeSection === 'voting',
         accent: 'amber' as const,
         onClick: () => navigateToPage('voting', true),
-      },
-      {
-        id: 'community',
-        label: tNav('community'),
-        Icon: MessagesSquare,
-        iconColor: 'sky' as NavIconColor,
-        badge: pendingBadgeCount('community'),
-        active: activeSection === 'community',
-        onClick: () => navigateToPage('community', true),
       },
       {
         id: 'meetings',
@@ -2310,7 +2294,7 @@ export function DashboardShell() {
       <div className="space-y-2.5">
         {renderMobileDrawerSection(tNav('groups.moneyTreasury'), moneyItems)}
         <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800/80">
-          {renderMobileDrawerSection(tNav('groups.cooperativeShura'), communityItems)}
+          {renderMobileDrawerSection(tNav('groups.cooperativeShura'), cooperativeShuraItems)}
         </div>
         {roleStaffItems.length > 0 && (
           <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800/80">
@@ -3223,18 +3207,6 @@ export function DashboardShell() {
                     user={user}
                     onViewMemberProfile={handleViewMemberProfile}
                     onRefresh={handleRefreshWithAutoSync}
-                  />
-                </section>
-              )}
-
-              {activeSection === 'community' && (
-                <section id="community" className="space-y-4 pb-8">
-                  <CommunityView
-                    user={user}
-                    isShuraMember={isShuraMember}
-                    isAccountsMember={isAccountsMember}
-                    onRefreshWorkspace={handleRefreshWithAutoSync}
-                    onViewMemberProfile={handleViewMemberProfile}
                   />
                 </section>
               )}

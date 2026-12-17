@@ -13,7 +13,6 @@ import {
   FileJson,
   HandCoins,
   KeyRound,
-  MessageSquare,
   Pause,
   Play,
   Radio,
@@ -68,8 +67,6 @@ const USER_APPROVAL_ACTIONS = new Set([
   'MEMBER_RBAC_UPDATED',
   'MEMBER_PROFILE_UPDATED',
   'AUTH_LOGIN',
-  'COMMUNITY_MEMBER_MUTED',
-  'COMMUNITY_MEMBER_UNMUTED',
 ]);
 
 const REJECTION_ACTIONS = new Set([
@@ -80,10 +77,6 @@ const REJECTION_ACTIONS = new Set([
   'LOAN_QUORUM_REJECTED',
   'CONTRIBUTION_REJECTED',
   'REPAYMENT_REJECTED',
-  'COMMUNITY_POST_DELETED_BY_ADMIN',
-  'COMMUNITY_COMMENT_DELETED_BY_ADMIN',
-  'COMMUNITY_POST_HIDE',
-  'COMMUNITY_MEMBER_MUTED',
 ]);
 
 const LOAN_STATUS_ACTIONS = new Set([
@@ -246,22 +239,6 @@ function getAuditVisualMeta(action: string) {
       tone: 'text-teal-700 dark:text-teal-400',
       iconBg: 'bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-900/60',
       Icon: KeyRound,
-    };
-  }
-  if (action.startsWith('COMMUNITY_')) {
-    const isModerationRemoval =
-      action.includes('DELETED_BY_ADMIN') ||
-      action === 'COMMUNITY_POST_HIDE' ||
-      action === 'COMMUNITY_MEMBER_MUTED';
-    return {
-      labelKey: isModerationRemoval ? ('communityModeration' as const) : ('communityActivity' as const),
-      tone: isModerationRemoval
-        ? 'text-rose-700 dark:text-rose-400'
-        : 'text-emerald-700 dark:text-emerald-400',
-      iconBg: isModerationRemoval
-        ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60'
-        : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60',
-      Icon: MessageSquare,
     };
   }
   return {
@@ -484,7 +461,6 @@ export function AuditLogView({
       'investment:voted',
       'notification:created',
       'sheet:synced',
-      'community:updated',
     ];
     const handlers: Record<string, () => void> = {};
     for (const evtName of liveEvents) {

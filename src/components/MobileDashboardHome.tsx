@@ -845,12 +845,6 @@ export function MobileDashboardHome({
       badge: isCommitteeMember ? pendingBadgeCount('my-amanah') : 0,
     }),
     members: makeTile('members', tNav('members'), () => onNavigate('members')),
-    community: makeTile(
-      'community',
-      tNav('community'),
-      () => onNavigate('community'),
-      { badge: pendingBadgeCount('community') }
-    ),
     'balance-sheet': makeTile('balance-sheet', tNav('balanceSheet'), () =>
       onNavigate('balance-sheet')
     ),

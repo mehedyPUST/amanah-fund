@@ -316,7 +316,6 @@ function makeWorkflowVaultState(): VaultState {
     passwordResetRequests: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
     decisionPolls: [],
     meetings: [],
     profileChangeRequests: [],

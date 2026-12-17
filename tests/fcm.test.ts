@@ -30,7 +30,6 @@ function createMinimalVault(): VaultState {
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
     fcmTokens: [],
   };
 }
@@ -122,9 +121,6 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
     );
     expect(resolveNotificationTargetUrl('p2p_payment_assigned', 'member', 'P2P Loan Installment Assigned')).toBe(
       '/dashboard?page=qard-hasan'
-    );
-    expect(resolveNotificationTargetUrl('community_mention', 'member')).toBe(
-      '/dashboard?page=community'
     );
     expect(resolveNotificationTargetUrl('meeting_scheduled', 'member')).toBe(
       '/dashboard?page=notifications'

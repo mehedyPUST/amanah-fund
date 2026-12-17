@@ -32,7 +32,6 @@ function makeCleanMockVaultState(): VaultState {
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
     decisionPolls: [],
     meetings: [],
     notices: [],

@@ -70,21 +70,6 @@ export function MembersIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
   );
 }
 
-export function CommunityIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
-  return (
-    <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>
-      <path
-        d="M14.5 4.25h-9A2.5 2.5 0 0 0 3 6.75v6.25a2.5 2.5 0 0 0 2.5 2.5h1.25v2.75l3.25-2.75h4.5a2.5 2.5 0 0 0 2.5-2.5V6.75a2.5 2.5 0 0 0-2.5-2.5Z"
-        className="amanah-icon-duotone"
-      />
-      <path d="M17.25 9.25h1.5A2.25 2.25 0 0 1 21 11.5v4.25a2.25 2.25 0 0 1-2.25 2.25H18v2l-2.5-2h-3.25" />
-      <circle cx="7.25" cy="9.85" r="0.85" fill="var(--amanah-icon-accent, currentColor)" stroke="none" />
-      <circle cx="10" cy="9.85" r="0.85" fill="var(--amanah-icon-accent, currentColor)" stroke="none" />
-      <circle cx="12.75" cy="9.85" r="0.85" fill="var(--amanah-icon-accent, currentColor)" stroke="none" />
-    </svg>
-  );
-}
-
 export function BalanceSheetIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
   return (
     <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>

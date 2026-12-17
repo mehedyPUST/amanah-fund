@@ -41,7 +41,6 @@ function makeActor(): PublicUser {
       inAppAlerts: true,
       emailBallots: true,
       emailRepayments: true,
-      emailCommunity: true,
       soundEnabled: false,
     },
   };
@@ -70,7 +69,6 @@ function makeVault(users: StoredUser[]): VaultState {
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
     committeeTerms: [],
   };
 }

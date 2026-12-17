@@ -233,7 +233,6 @@ function makeP2pAssignmentVaultState(): VaultState {
     passwordResetRequests: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
     decisionPolls: [],
     meetings: [],
     profileChangeRequests: [],

@@ -89,7 +89,6 @@ function buildTestVaultState(): VaultState {
     passwordResetRequests: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
     decisionPolls: [],
     meetings: [],
     profileChangeRequests: [],

@@ -35,8 +35,6 @@ export function getDashboardSectionLabel(
       return nav.voting;
     case 'notifications':
       return nav.notifications;
-    case 'community':
-      return nav.community;
     case 'meetings':
       return nav.meetings || 'Meetings';
     case 'members':

@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   Award,
-  BarChart2,
   Briefcase,
   Building2,
   Calendar,
@@ -13,17 +12,12 @@ import {
   Clock,
   Flame,
   HandCoins,
-  HeartHandshake,
-  Lightbulb,
   Lock,
   Mail,
   MapPin,
-  MessageSquare,
   Phone,
-  Pin,
   RefreshCw,
   ShieldCheck,
-  ThumbsUp,
   UserCheck,
   Users,
   Wallet,
@@ -34,25 +28,17 @@ import Skeleton from 'react-loading-skeleton';
 import type { AppLocale } from '../i18n/config.ts';
 import { translateRoleLabel, translateStatusLabel } from '../i18n/messages.ts';
 import type {
-  CommunityPost,
-  CommunityReactionType,
   MemberPublicProfile,
   PublicUser,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import {
-  formatDateTime,
   formatMoney,
   formatShortDate,
   getDhakaTodayYmd,
 } from '../utils/format.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
-import { ActionModal } from './ActionModal.tsx';
-import {
-  CommunityPostLinksList,
-  FormattedCommunityText,
-} from './CommunityTextWithLinks.tsx';
 
 interface MemberPublicProfileViewProps {
   memberId: string;
@@ -62,17 +48,7 @@ interface MemberPublicProfileViewProps {
   onViewMemberProfile: (memberId: string) => void;
 }
 
-type ProfileSectionTab = 'all' | 'posts' | 'about' | 'fund';
-
-const REACTION_OPTIONS: Array<{
-  type: CommunityReactionType;
-  Icon: typeof ThumbsUp;
-}> = [
-  { type: 'like', Icon: ThumbsUp },
-  { type: 'support', Icon: HeartHandshake },
-  { type: 'celebrate', Icon: Award },
-  { type: 'helpful', Icon: Lightbulb },
-];
+type ProfileSectionTab = 'all' | 'about' | 'fund';
 
 function formatTenure(
   joinedAtIso: string,
@@ -104,10 +80,8 @@ export function MemberPublicProfileView({
   currentUser,
   onBack,
   onOpenOwnProfile,
-  onViewMemberProfile,
 }: MemberPublicProfileViewProps) {
   const t = useTranslations('PublicProfile');
-  const tComm = useTranslations('Community');
   const tCommon = useTranslations('Common');
   const locale = useLocale() as AppLocale;
   const [profile, setProfile] = useState<MemberPublicProfile | null>(null);
@@ -116,13 +90,6 @@ export function MemberPublicProfileView({
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ProfileSectionTab>('all');
   const [photoBroken, setPhotoBroken] = useState(false);
-
-  // Interactive post reactions, polls & comments
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [pollSelections, setPollSelections] = useState<Record<string, string[]>>({});
-  const [votingPollId, setVotingPollId] = useState<string | null>(null);
-  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
-  const [submittingCommentPostId, setSubmittingCommentPostId] = useState<string | null>(null);
 
   const tRef = useRef(t);
   tRef.current = t;
@@ -149,7 +116,6 @@ export function MemberPublicProfileView({
 
   useEffect(() => {
     setActiveTab('all');
-    setActionError(null);
     void loadMemberProfile(false);
     const handleGlobalRefresh = () => {
       void loadMemberProfile(true);
@@ -165,7 +131,6 @@ export function MemberPublicProfileView({
       void loadMemberProfile(true);
     };
     return subscribeRealtimeEvents({
-      'community:updated': handleSync,
       'members:updated': handleSync,
       'contribution:reviewed': handleSync,
       'loan:reviewed': handleSync,
@@ -173,57 +138,6 @@ export function MemberPublicProfileView({
       'investment:distributed': handleSync,
     });
   }, [loadMemberProfile]);
-
-  const updateSinglePost = useCallback((updated: CommunityPost) => {
-    setProfile((prev) =>
-      prev
-        ? {
-            ...prev,
-            communityPosts: prev.communityPosts.map((p) => (p.id === updated.id ? updated : p)),
-          }
-        : prev
-    );
-  }, []);
-
-  async function handleToggleReaction(postId: string, type: CommunityReactionType) {
-    setActionError(null);
-    try {
-      const res = await api.reactCommunityPost(postId, type);
-      updateSinglePost(res.post);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : t('reactionError'));
-    }
-  }
-
-  async function handleVotePoll(postId: string, optionIds: string[]) {
-    if (optionIds.length === 0) return;
-    setVotingPollId(postId);
-    setActionError(null);
-    try {
-      const res = await api.voteCommunityPoll(postId, optionIds);
-      updateSinglePost(res.post);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : t('pollError'));
-    } finally {
-      setVotingPollId(null);
-    }
-  }
-
-  async function handleAddComment(postId: string) {
-    const content = (commentDrafts[postId] || '').trim();
-    if (!content) return;
-    setSubmittingCommentPostId(postId);
-    setActionError(null);
-    try {
-      const res = await api.addCommunityComment(postId, content);
-      updateSinglePost(res.post);
-      setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : t('commentError'));
-    } finally {
-      setSubmittingCommentPostId(null);
-    }
-  }
 
   const tenureLabel = useMemo(
     () => (profile ? formatTenure(profile.joinedAt, t) : ''),
@@ -284,12 +198,11 @@ export function MemberPublicProfileView({
     );
   }
 
-  const { about, fundSummary, communityPosts } = profile;
+  const { about, fundSummary } = profile;
   const ccy = fundSummary.currency;
   const isAdmin = currentUser.role === 'admin';
   const showFund = activeTab === 'all' || activeTab === 'fund';
   const showAbout = activeTab === 'all' || activeTab === 'about';
-  const showPosts = activeTab === 'all' || activeTab === 'posts';
 
   return (
     <motion.div
@@ -411,7 +324,6 @@ export function MemberPublicProfileView({
             {(
               [
                 { id: 'all', label: t('tabAll') },
-                { id: 'posts', label: t('tabPosts', { count: communityPosts.length }) },
                 { id: 'about', label: t('tabAbout') },
                 { id: 'fund', label: t('tabFund') },
               ] as const
@@ -445,7 +357,7 @@ export function MemberPublicProfileView({
         </div>
 
         {/* Top Highlight Metrics Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
           <div>
             <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">{t('kpiApprovedContributions')}</div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
@@ -469,19 +381,6 @@ export function MemberPublicProfileView({
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               {t('monthsContributed', { count: fundSummary.approvedMonthsCount })}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">{t('kpiCommunityActivity')}</div>
-            <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
-              {t('postsCount', { count: about.postsCount })}
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-              {t('commentsAndReactions', {
-                comments: about.commentsCount,
-                reactions: about.reactionsReceivedCount,
-              })}
             </div>
           </div>
         </div>
@@ -808,326 +707,8 @@ export function MemberPublicProfileView({
         </div>
       )}
 
-      {/* COMMUNITY POSTS */}
-      {showPosts && (
-        <section
-          aria-label={t('postsSectionAria')}
-          className="space-y-4"
-        >
-          <div className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{t('postsEyebrow')}</span>
-              </div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">
-                {t('postsByHeading', { name: profile.name })}{' '}
-                <span className="font-mono text-sm font-normal text-slate-500 dark:text-slate-400">
-                  ({communityPosts.length})
-                </span>
-              </h3>
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-              {t('commentsReactionsReceived', {
-                comments: about.commentsCount,
-                reactions: about.reactionsReceivedCount,
-              })}
-            </div>
-          </div>
-
-          {communityPosts.length === 0 ? (
-            <div className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-8 text-center space-y-2 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]">
-              <MessageSquare className="w-7 h-7 text-slate-400 mx-auto" />
-              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                {t('noPostsTitle')}
-              </h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                {t('noPostsDesc', { name: profile.name })}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {communityPosts.map((post) => {
-                const myReaction = post.reactions.find((r) => r.userId === currentUser.id)?.type;
-                const poll = post.poll;
-                const totalPollVotes = poll
-                  ? poll.options.reduce((sum, opt) => sum + opt.voterIds.length, 0)
-                  : 0;
-                const mySelectedOptionIds = poll
-                  ? poll.options
-                      .filter((opt) => opt.voterIds.includes(currentUser.id))
-                      .map((opt) => opt.id)
-                  : [];
-                const activeMultiDraft = pollSelections[post.id] || mySelectedOptionIds;
-
-                return (
-                  <article
-                    key={post.id}
-                    className={`bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] ${
-                      post.isPinned
-                        ? 'border-emerald-300/80 dark:border-emerald-800/80'
-                        : 'border-slate-200/85 dark:border-slate-800/85'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                          {tComm(`categories.${post.category}`)}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">
-                          {formatDateTime(post.createdAt)}
-                        </span>
-                        {post.updatedAt && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>{t('edited')}</span>
-                          </>
-                        )}
-                        {post.isPinned && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1">
-                              <Pin className="w-3 h-3" />
-                              {t('pinned')}
-                            </span>
-                          </>
-                        )}
-                        {post.commentsLocked && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="text-amber-700 dark:text-amber-400 font-medium inline-flex items-center gap-1">
-                              <Lock className="w-3 h-3" />
-                              {t('repliesLocked')}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      <h4 className="text-base font-semibold text-slate-900 dark:text-white">
-                        {post.title}
-                      </h4>
-                      <FormattedCommunityText
-                        text={post.content}
-                        className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed"
-                      />
-
-                      <CommunityPostLinksList
-                        links={post.links}
-                        legacyImageUrl={post.imageUrl}
-                      />
-
-                      {poll && (
-                        <div className="rounded-xl bg-slate-50/85 dark:bg-slate-950/65 p-3.5 sm:p-4 space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
-                              <BarChart2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                              <span>{poll.question}</span>
-                            </div>
-                            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                              {t('pollVotesCount', { count: totalPollVotes })}
-                              {poll.allowMultiple ? t('pollMultiSelect') : ''}
-                            </span>
-                          </div>
-
-                          <div className="space-y-2">
-                            {poll.options.map((opt) => {
-                              const pct =
-                                totalPollVotes > 0
-                                  ? Math.round((opt.voterIds.length / totalPollVotes) * 100)
-                                  : 0;
-                              const isPicked = poll.allowMultiple
-                                ? activeMultiDraft.includes(opt.id)
-                                : opt.voterIds.includes(currentUser.id);
-
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  disabled={votingPollId === post.id}
-                                  onClick={() => {
-                                    if (poll.allowMultiple) {
-                                      const next = activeMultiDraft.includes(opt.id)
-                                        ? activeMultiDraft.filter((id) => id !== opt.id)
-                                        : [...activeMultiDraft, opt.id];
-                                      setPollSelections((prev) => ({ ...prev, [post.id]: next }));
-                                    } else {
-                                      void handleVotePoll(post.id, [opt.id]);
-                                    }
-                                  }}
-                                  className={`w-full text-left rounded-lg border p-2.5 transition-colors cursor-pointer ${
-                                    isPicked
-                                      ? 'border-emerald-400 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/30'
-                                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
-                                  }`}
-                                >
-                                  <div className="flex items-center justify-between gap-2 text-xs">
-                                    <span className="font-medium text-slate-900 dark:text-white">
-                                      {opt.text}
-                                    </span>
-                                    <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
-                                      {pct}% ({opt.voterIds.length})
-                                    </span>
-                                  </div>
-                                  <div className="mt-1.5 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                                    <motion.div
-                                      initial={{ scaleX: 0 }}
-                                      animate={{ scaleX: 1 }}
-                                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                                      className="h-full rounded-full bg-emerald-600"
-                                      style={{ width: `${pct}%`, originX: 0 }}
-                                    />
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {poll.allowMultiple && (
-                            <div className="flex justify-end">
-                              <button
-                                type="button"
-                                disabled={
-                                  votingPollId === post.id || activeMultiDraft.length === 0
-                                }
-                                onClick={() => void handleVotePoll(post.id, activeMultiDraft)}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 text-white text-xs font-medium cursor-pointer"
-                              >
-                                {t('submitPollSelection')}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Reactions */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
-                        {REACTION_OPTIONS.map(({ type, Icon }) => {
-                          const count = post.reactions.filter((r) => r.type === type).length;
-                          const active = myReaction === type;
-                          return (
-                            <button
-                              key={type}
-                              type="button"
-                              onClick={() => void handleToggleReaction(post.id, type)}
-                              aria-pressed={active}
-                              className={`min-h-[40px] sm:min-h-0 justify-center px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                                active
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
-                                  : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                              }`}
-                            >
-                              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>{t(`reactions.${type}`)}</span>
-                              {count > 0 && (
-                                <span className="font-mono tabular-nums text-xs">{count}</span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                        {t('commentsCount', { count: post.comments.length })}
-                      </div>
-                    </div>
-
-                    {/* Comments */}
-                    <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                      {post.comments.length > 0 && (
-                        <div className="space-y-2">
-                          {post.comments.map((comment) => (
-                            <div
-                              key={comment.id}
-                              className="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800/80 px-3.5 py-2.5 space-y-1"
-                            >
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                                <button
-                                  type="button"
-                                  onClick={() => onViewMemberProfile(comment.authorId)}
-                                  className="font-semibold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
-                                >
-                                  {comment.authorName}
-                                </button>
-                                <span className="font-mono text-slate-500 dark:text-slate-400">
-                                  {comment.authorCode}
-                                </span>
-                                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                                  ·
-                                </span>
-                                <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                                  {formatDateTime(comment.createdAt)}
-                                </span>
-                              </div>
-                              <p className="text-[13px] sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                                {comment.content}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {post.commentsLocked && !isAdmin ? (
-                        <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 pt-1">
-                          <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                          <span>{t('repliesLockedNotice')}</span>
-                        </div>
-                      ) : currentUser.communityMuted ? null : (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            void handleAddComment(post.id);
-                          }}
-                          className="flex items-center gap-2 pt-1"
-                        >
-                          <input
-                            type="text"
-                            maxLength={2000}
-                            value={commentDrafts[post.id] || ''}
-                            onChange={(e) =>
-                              setCommentDrafts((prev) => ({
-                                ...prev,
-                                [post.id]: e.target.value,
-                              }))
-                            }
-                            placeholder={t('writeCommentPlaceholder')}
-                            className="flex-1 min-h-[44px] sm:min-h-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
-                          />
-                          <button
-                            type="submit"
-                            disabled={
-                              !(commentDrafts[post.id] || '').trim() ||
-                              submittingCommentPostId === post.id
-                            }
-                            className="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-700 disabled:opacity-45 text-white text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
-                          >
-                            {submittingCommentPostId === post.id ? t('postingComment') : t('postComment')}
-                          </button>
-                        </form>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
         </motion.div>
       </AnimatePresence>
-
-      <ActionModal
-        open={Boolean(actionError)}
-        mode="notice"
-        tone="red"
-        title={t('actionFailedTitle')}
-        description={actionError || ''}
-        onClose={() => setActionError(null)}
-      />
     </motion.div>
   );
 }

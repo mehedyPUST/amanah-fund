@@ -9,7 +9,6 @@ export type MobileMemberTileNavKey =
   | 'requestLoan'
   | 'myAmanah'
   | 'members'
-  | 'community'
   | 'balanceSheet'
   | 'transactions'
   | 'statistics'
@@ -113,12 +112,6 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     navKey: 'members',
     iconBgClass: MEDALLION_SAPPHIRE_BG,
     iconColorClass: MEDALLION_SAPPHIRE_ICON,
-  },
-  {
-    id: 'community',
-    navKey: 'community',
-    iconBgClass: MEDALLION_SKY_BG,
-    iconColorClass: MEDALLION_SKY_ICON,
   },
   {
     id: 'balance-sheet',
@@ -296,10 +289,10 @@ export const DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS: MobileMemberOverviewIconsConf
     'transaction-history',
     'balance-sheet',
     'members',
-    'community',
+    'meetings',
     'voting',
   ],
-  more: ['statistics', 'committees', 'meetings', 'charter'],
+  more: ['statistics', 'committees', 'charter'],
 };
 
 export const DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
@@ -307,13 +300,12 @@ export const DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS: MobileMemberOverviewIconsConfi
     'member-registry',
     'committee-desk',
     'site-settings',
-    'community',
+    'meetings',
     'members',
     'voting',
   ],
   more: [
     'committees',
-    'meetings',
     'transaction-history',
     'statistics',
     'balance-sheet',

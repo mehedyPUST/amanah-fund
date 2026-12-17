@@ -6,7 +6,6 @@ const BROADCAST_GROUPABLE_TYPES = new Set<NotificationType>([
   'cooperative_notice',
   'decision_vote_requested',
   'loan_vote_requested',
-  'community_post_created',
   'monthly_contribution_reminder',
   'profit_distribution_notice',
   'signup_pending_admin',

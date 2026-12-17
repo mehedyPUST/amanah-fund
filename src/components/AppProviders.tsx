@@ -203,7 +203,6 @@ export function AppProviders({
                 const isHtmlRoute =
                   url.pathname === '/' ||
                   url.pathname.startsWith('/dashboard') ||
-                  url.pathname.startsWith('/community') ||
                   url.pathname.startsWith('/login') ||
                   url.pathname.startsWith('/signup-and-agreement') ||
                   url.pathname.startsWith('/signup');
@@ -234,7 +233,6 @@ export function AppProviders({
     queryClient.removeQueries({ queryKey: queryKeys.auth.all });
     queryClient.removeQueries({ queryKey: queryKeys.dashboard.all });
     queryClient.removeQueries({ queryKey: queryKeys.members.all });
-    queryClient.removeQueries({ queryKey: queryKeys.community.all });
     queryClient.removeQueries({ queryKey: queryKeys.public.notices() });
     queryClient.removeQueries({ queryKey: queryKeys.admin.all });
   }, [queryClient]);
@@ -601,7 +599,6 @@ export function AppProviders({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.community.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.public.all }),
       ]);

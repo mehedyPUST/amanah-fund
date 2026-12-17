@@ -10,7 +10,6 @@ import {
   computeRequiredApprovals,
   evaluateLoanEligibility,
   extractGoogleSpreadsheetId,
-  extractMentionedUsers,
   hydrateLoanForViewer,
   hydrateProfileChangeRequestsForViewer,
   validateAndNormalizeNominees,
@@ -98,18 +97,9 @@ import {
   isMonthlyPdfScheduleDue,
 } from '../src/server/pdfSummaryService.ts';
 import {
-  extractPostUrlList,
-  isSpamCheckBlockingPost,
-  normalizeAndValidatePostLinks,
-  parseTextWithLinks,
-} from '../src/utils/communityLinks.ts';
-import {
-  analyzeCommunityPostSpamHeuristic,
   callGroqJson,
   extractJsonObjectFromText,
-  extractUrlsFromPost,
   getGroqModel,
-  shouldBlockCommunityPost,
   DEFAULT_GROQ_MODEL,
 } from '../src/server/groqService.ts';
 import {
@@ -281,7 +271,6 @@ function makeBaseState(): VaultState {
     ],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
     decisionPolls: [],
     meetings: [],
     profileChangeRequests: [],
@@ -635,18 +624,6 @@ describe('Overdue detection scheduler & loan eligibility blocking', () => {
   });
 });
 
-describe('Community @mention extraction', () => {
-  it('matches active users by @name and @memberCode while excluding author and pending users', () => {
-    const state = makeBaseState();
-    const mentioned = extractMentionedUsers(
-      'Salam @Bilal Hasan and @AC-003, please check @Pending User',
-      state.users,
-      'u-1'
-    );
-    expect(mentioned.map((m) => m.id)).toEqual(['u-2', 'u-3']);
-  });
-});
-
 describe('System Audit Logs immutability & hash chaining', () => {
   it('appends timestamped, AES-256-GCM encrypted, SHA-256 hash-chained administrative actions', () => {
     const state = makeBaseState();
@@ -703,7 +680,7 @@ describe('System Audit Logs immutability & hash chaining', () => {
 });
 
 describe('Member public profile builder', () => {
-  it('returns community posts, about info, and fund summary while protecting sensitive KYC fields and pending accounts', () => {
+  it('returns about info and fund summary while protecting sensitive KYC fields and pending accounts', () => {
     const state = makeBaseState();
     const bilal = state.users.find((u) => u.id === 'u-2')!;
     bilal.encryptedRegistrationDetails = encryptSensitiveObject({
@@ -749,75 +726,6 @@ describe('Member public profile builder', () => {
       entryHash: 'hash-lp1',
     });
 
-    state.communityPosts.push(
-      {
-        id: 'post-vis',
-        authorId: 'u-2',
-        authorName: 'Bilal Hasan',
-        authorCode: 'AC-002',
-        authorRole: 'member',
-        category: 'General',
-        title: 'Monthly Treasury Update',
-        content: 'Glad to contribute this month!',
-        reactions: [
-          {
-            userId: 'u-1',
-            userName: 'Amina Rahman',
-            type: 'like',
-            createdAt: '2026-02-01T00:00:00.000Z',
-          },
-        ],
-        comments: [],
-        isPinned: false,
-        commentsLocked: false,
-        status: 'active',
-        createdAt: '2026-02-01T00:00:00.000Z',
-      },
-      {
-        id: 'post-hidden',
-        authorId: 'u-2',
-        authorName: 'Bilal Hasan',
-        authorCode: 'AC-002',
-        authorRole: 'member',
-        category: 'General',
-        title: 'Hidden Post',
-        content: 'Moderated post',
-        reactions: [],
-        comments: [],
-        isPinned: false,
-        commentsLocked: false,
-        status: 'hidden',
-        createdAt: '2026-02-02T00:00:00.000Z',
-      },
-      {
-        id: 'post-other',
-        authorId: 'u-1',
-        authorName: 'Amina Rahman',
-        authorCode: 'AC-001',
-        authorRole: 'admin',
-        category: 'Announcements',
-        title: 'Other Member Post',
-        content: 'Hello everyone',
-        reactions: [],
-        comments: [
-          {
-            id: 'cm-1',
-            postId: 'post-other',
-            authorId: 'u-2',
-            authorName: 'Bilal Hasan',
-            authorCode: 'AC-002',
-            authorRole: 'member',
-            content: 'Thank you!',
-            createdAt: '2026-02-03T00:00:00.000Z',
-          },
-        ],
-        isPinned: true,
-        commentsLocked: false,
-        status: 'active',
-        createdAt: '2026-02-02T00:00:00.000Z',
-      }
-    );
-
     const viewerFatima: PublicUser = {
       id: 'u-3',
       name: 'Fatima Zahra',
@@ -833,9 +741,6 @@ describe('Member public profile builder', () => {
     expect(profile?.isSelf).toBe(false);
     expect(profile?.about.occupation).toBe('Software Engineer');
     expect(profile?.about.companyOrganization).toBe('Amanah Tech');
-    expect(profile?.about.postsCount).toBe(1);
-    expect(profile?.about.commentsCount).toBe(1);
-    expect(profile?.about.reactionsReceivedCount).toBe(1);
 
     // Ensure private KYC & transaction IDs are never exposed
     const serialized = JSON.stringify(profile);
@@ -848,7 +753,6 @@ describe('Member public profile builder', () => {
     expect(profile?.fundSummary.totalProfitDistributed).toBe(1000);
     expect(profile?.fundSummary.activeLoanBalance).toBe(4000);
     expect(profile?.fundSummary.recentContributions).toHaveLength(1);
-    expect(profile?.communityPosts.map((p) => p.id)).toEqual(['post-vis']);
 
     // Pending account is hidden from regular members
     expect(buildMemberPublicProfile(state, 'u-pending', viewerFatima)).toBeNull();
@@ -998,9 +902,6 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     expect(buildImageKitTargetFolder('/coop-docs', 'contribution-receipt')).toBe(
       '/coop-docs/receipts'
     );
-    expect(buildImageKitTargetFolder('/coop-docs', 'community-post-photo')).toBe(
-      '/coop-docs/community'
-    );
 
     expect(buildImageKitAuthHeader('private_test_key_123')).toBe(
       `Basic ${Buffer.from('private_test_key_123:', 'utf8').toString('base64')}`
@@ -1112,38 +1013,6 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
         rawName: 'fake',
       })
     ).toThrow(/Invalid PDF file signature/);
-  });
-
-  it('validates text-only community post links and auto-linkifies inline photo/video URLs', () => {
-    const valid = normalizeAndValidatePostLinks([
-      { url: 'https://youtu.be/dQw4w9WgXcQ', label: 'Project Walkthrough' },
-      { url: 'https://ik.imagekit.io/amanah/photo.jpg', label: 'Site Visit Photo' },
-      { url: 'docs.google.com/document/d/123', label: 'Budget Sheet' },
-    ]);
-    expect(valid.error).toBeUndefined();
-    expect(valid.links).toEqual([
-      { url: 'https://youtu.be/dQw4w9WgXcQ', label: 'Project Walkthrough', kind: 'video' },
-      {
-        url: 'https://ik.imagekit.io/amanah/photo.jpg',
-        label: 'Site Visit Photo',
-        kind: 'photo',
-      },
-      {
-        url: 'https://docs.google.com/document/d/123',
-        label: 'Budget Sheet',
-        kind: 'document',
-      },
-    ]);
-
-    const unsafe = normalizeAndValidatePostLinks([{ url: 'javascript:alert(1)' }]);
-    expect(unsafe.error).toMatch(/Invalid link URL/);
-
-    const segments = parseTextWithLinks('Salam 🤝 watch https://youtu.be/abc123. Details soon!');
-    expect(segments).toEqual([
-      { type: 'text', value: 'Salam 🤝 watch ' },
-      { type: 'link', value: 'https://youtu.be/abc123' },
-      { type: 'text', value: '. Details soon!' },
-    ]);
   });
 
   it('generates monthly fund summary PDF buffer with accurate totals and previous-month rollover key', () => {
@@ -1443,70 +1312,9 @@ describe('FAQ Sorting', () => {
   });
 });
 
-describe('Groq AI Community Spam Shield & Resilient Completion Handling', () => {
-  it('flags phishing, gambling, and malicious links while approving genuine cooperative posts', () => {
-    const safeResult = analyzeCommunityPostSpamHeuristic({
-      title: 'Halal Agri Venture Field Photos',
-      content: 'Assalamu Alaikum @Bilal Hasan, uploaded our inspection photos and YouTube walkthrough.',
-      links: [
-        { url: 'https://youtu.be/dQw4w9WgXcQ', label: 'Walkthrough', kind: 'video' },
-        { url: 'https://ik.imagekit.io/amanah/site.jpg', label: 'Field Photo', kind: 'photo' },
-      ],
-    });
-    expect(safeResult.isSpam).toBe(false);
-    expect(safeResult.riskLevel).toBe('safe');
-
-    const shortenerCaution = analyzeCommunityPostSpamHeuristic({
-      title: 'Shared document link',
-      content: 'Check the file here',
-      links: [{ url: 'https://bit.ly/charter-notes', label: 'Notes', kind: 'link' }],
-    });
-    expect(shortenerCaution.isSpam).toBe(false);
-    expect(shortenerCaution.riskLevel).toBe('caution');
-    expect(shortenerCaution.flaggedLinks).toContain('https://bit.ly/charter-notes');
-
-    const phishingSpam = analyzeCommunityPostSpamHeuristic({
-      title: 'Urgent Claim Free USDT Airdrop',
-      content: 'Connect wallet to claim 100% guaranteed profit daily http://192.168.1.50/verify',
-      links: [{ url: 'https://melbet.com/promo', label: 'Bonus', kind: 'link' }],
-    });
-    expect(phishingSpam.isSpam).toBe(true);
-    expect(phishingSpam.riskLevel).toBe('spam');
-    expect(phishingSpam.flaggedLinks.length).toBeGreaterThanOrEqual(1);
-
-    const extracted = extractUrlsFromPost({
-      title: 'Update',
-      content: 'See https://amanah.example.org/report.',
-      links: [{ url: 'https://youtu.be/abc', label: 'Video', kind: 'video' }],
-    });
-    expect(extracted).toEqual([
-      'https://amanah.example.org/report',
-      'https://youtu.be/abc',
-    ]);
+describe('Groq AI Resilient Completion Handling', () => {
+  it('resolves default Groq model and extracts JSON safely, retrying without response_format when Groq returns 400 json_validate_failed', async () => {
     expect(getGroqModel()).toBe(process.env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL);
-
-    // Blocking rule: both spam AND suspicious (caution) links block posting
-    expect(shouldBlockCommunityPost(safeResult, true)).toBe(false);
-    expect(shouldBlockCommunityPost(shortenerCaution, true)).toBe(true);
-    expect(shouldBlockCommunityPost(phishingSpam, true)).toBe(true);
-    expect(shouldBlockCommunityPost({ isSpam: false, riskLevel: 'caution' }, false)).toBe(false);
-    expect(shouldBlockCommunityPost({ isSpam: true, riskLevel: 'spam' }, false)).toBe(true);
-
-    // Shared client link extraction + block matcher stays aligned with server
-    const clientUrls = extractPostUrlList({
-      title: 'Check this',
-      content: 'Visit https://bit.ly/charter-notes for info',
-      links: [{ url: 'http://untrusted.example.com/login', label: 'Login', kind: 'link' }],
-    });
-    expect(clientUrls).toEqual([
-      'https://bit.ly/charter-notes',
-      'http://untrusted.example.com/login',
-    ]);
-    expect(isSpamCheckBlockingPost(shortenerCaution, clientUrls.length > 0)).toBe(true);
-    expect(isSpamCheckBlockingPost(safeResult, true)).toBe(false);
-  });
-
-  it('extracts JSON safely and retries without response_format when Groq returns 400 json_validate_failed', async () => {
     const fenced = extractJsonObjectFromText<{ ok: boolean; text: string }>(
       '```json\n{"ok":true,"text":"Line 1\nLine 2"}\n```'
     );

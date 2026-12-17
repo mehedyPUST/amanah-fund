@@ -33,10 +33,6 @@ export const queryKeys = {
     auditLogs: (filters?: Record<string, string | number | undefined>) =>
       ['admin', 'audit-logs', filters ?? {}] as const,
   },
-  community: {
-    all: ['community'] as const,
-    posts: () => ['community', 'posts'] as const,
-  },
   members: {
     all: ['members'] as const,
     active: () => ['members', 'active'] as const,

@@ -54,7 +54,6 @@ function makeMinimalVault(users: StoredUser[]): VaultState {
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
   };
 }
 
@@ -101,7 +100,7 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
       role: 'admin',
       roles: ['admin', 'member'],
       mobileOverviewIcons: {
-        services: ['site-settings', 'committee-desk', 'community'],
+        services: ['site-settings', 'committee-desk', 'meetings'],
         more: ['site-activity', 'pay-monthly-contribution'],
       },
     });
@@ -117,7 +116,7 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     expect(asMember.roles).toEqual(['admin', 'member']);
     expect(asMember.mobileOverviewIcons?.services).not.toContain('site-settings');
     expect(asMember.mobileOverviewIcons?.services).not.toContain('committee-desk');
-    expect(asMember.mobileOverviewIcons?.services).toContain('community');
+    expect(asMember.mobileOverviewIcons?.services).toContain('meetings');
     expect(asMember.mobileOverviewIcons?.more).not.toContain('site-activity');
     expect(asMember.mobileOverviewIcons?.more).toContain('pay-monthly-contribution');
 

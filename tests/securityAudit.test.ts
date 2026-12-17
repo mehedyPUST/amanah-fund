@@ -12,7 +12,6 @@ import { validateAndDecodeUpload } from '../src/server/imagekitStorage.ts';
 import { verifyPaymentReceiptImage } from '../src/server/geminiService.ts';
 import { normalizeSafeHttpUrl, stripCrlf, toSafeHref } from '../src/utils/safeUrl.ts';
 import { mergeEmailTemplateCollections } from '../src/utils/emailTemplates.ts';
-import { normalizeCommunityLinkUrl } from '../src/utils/communityLinks.ts';
 import { generateTotpSecret } from '../src/server/totp.ts';
 
 function buildBaseFundConfig(): FundConfig {
@@ -80,7 +79,6 @@ function makeSecurityMockState(): VaultState {
     passwordResetRequests: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
     decisionPolls: [],
     meetings: [],
     profileChangeRequests: [],
@@ -505,7 +503,7 @@ describe('Security Hardening Regression Suite', () => {
     expect(regBody.error).toMatch(/reference member/i);
   });
 
-  it('prevents 2FA secret overwrite while 2FA is active, rejects invalid template emails and reminder months, isolates draft posts, and sanitizes community/contact URLs', async () => {
+  it('prevents 2FA secret overwrite while 2FA is active, rejects invalid template emails and reminder months, and sanitizes contact URLs', async () => {
     const admin = mockState.users[0];
     const member = mockState.users[1];
     const adminToken = signAuthToken(admin, 'admin');
@@ -556,57 +554,7 @@ describe('Security Hardening Regression Suite', () => {
     });
     expect(badMonthRes.status).toBe(400);
 
-    // 3. Unpublished draft community post rejects reactions, comments, and poll votes
-    mockState.communityPosts.push({
-      id: 'post-draft-1',
-      authorId: admin.id,
-      authorName: admin.name,
-      authorCode: admin.memberCode,
-      authorRole: 'admin',
-      category: 'General',
-      title: 'Internal Draft',
-      content: 'Unpublished draft body',
-      poll: {
-        question: 'Draft Poll?',
-        allowMultiple: false,
-        options: [
-          { id: 'opt-1', text: 'Yes', voterIds: [] },
-          { id: 'opt-2', text: 'No', voterIds: [] },
-        ],
-      },
-      reactions: [],
-      comments: [],
-      isPinned: false,
-      commentsLocked: false,
-      status: 'draft',
-      createdAt: '2026-06-01T00:00:00.000Z',
-    });
-
-    const draftReactRes = await fetch(`${baseUrl}/api/community/posts/post-draft-1/react`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-amanah-session': memberToken,
-      },
-      body: JSON.stringify({ type: 'like' }),
-    });
-    expect(draftReactRes.status).toBe(404);
-
-    const draftPollRes = await fetch(`${baseUrl}/api/community/posts/post-draft-1/poll-vote`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-amanah-session': memberToken,
-      },
-      body: JSON.stringify({ optionId: 'opt-1' }),
-    });
-    expect(draftPollRes.status).toBe(404);
-
-    // 4. Community links reject embedded credentials & mailto/tel sanitization validates properly
-    expect(normalizeCommunityLinkUrl('https://user:pass@evil.example/login')).toBeNull();
-    expect(normalizeCommunityLinkUrl('https://example.org/docs')?.toString()).toBe(
-      'https://example.org/docs'
-    );
+    // 3. mailto/tel URL sanitization validates properly
     expect(toSafeHref('mailto:member@amanah.test', { allowMailtoTel: true })).toBe(
       'mailto:member@amanah.test'
     );
@@ -614,7 +562,7 @@ describe('Security Hardening Regression Suite', () => {
     expect(toSafeHref('tel:+880 1711 000000', { allowMailtoTel: true })).toBe('tel:+8801711000000');
     expect(toSafeHref('javascript:alert(1)', { allowMailtoTel: true })).toBeUndefined();
 
-    // 5. 6-Month Contribution Rate Review endpoint enforces Admin role, validation, and non-retroactive updates
+    // 4. 6-Month Contribution Rate Review endpoint enforces Admin role, validation, and non-retroactive updates
     const memberReviewRes = await fetch(`${baseUrl}/api/admin/contribution-review`, {
       method: 'POST',
       headers: {
@@ -1053,46 +1001,6 @@ describe('Security Hardening Regression Suite', () => {
       body: JSON.stringify({ transactionNumber: 'DISB-SELF-1' }),
     });
     expect(disburseRes.status).toBe(403);
-  });
-
-  it('keeps other members community drafts private from admins and blocks non-author publishing', async () => {
-    const admin = mockState.users[0];
-    const member = mockState.users[1];
-    const adminToken = signAuthToken(admin, 'admin');
-
-    mockState.communityPosts.push({
-      id: 'post-draft-member',
-      authorId: member.id,
-      authorName: member.name,
-      authorCode: member.memberCode,
-      authorRole: 'member',
-      category: 'General',
-      title: 'Private Draft Thoughts',
-      content: 'Unpublished member draft text',
-      createdAt: '2026-06-05T00:00:00.000Z',
-      updatedAt: '2026-06-05T00:00:00.000Z',
-      status: 'draft',
-      isPinned: false,
-      commentsLocked: false,
-      reactions: [],
-      comments: [],
-    });
-
-    const listRes = await fetch(`${baseUrl}/api/community/posts`, {
-      headers: { 'x-amanah-session': adminToken },
-    });
-    expect(listRes.status).toBe(200);
-    const listBody = (await listRes.json()) as { posts: Array<{ id: string }> };
-    expect(listBody.posts.some((p) => p.id === 'post-draft-member')).toBe(false);
-
-    const publishRes = await fetch(
-      `${baseUrl}/api/community/posts/post-draft-member/publish`,
-      {
-        method: 'POST',
-        headers: { 'x-amanah-session': adminToken },
-      }
-    );
-    expect(publishRes.status).toBe(403);
   });
 
   it('invalidates prior sessions when email changes and rotates admin self-update token', async () => {

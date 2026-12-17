@@ -15,7 +15,6 @@ import {
   CreditCard,
   HandCoins,
   Megaphone,
-  MessageSquare,
   UserCheck,
   Vote,
   X,
@@ -88,8 +87,6 @@ function renderAlertIcon(iconKey: AlertIconKey) {
       return <Vote className={cls} aria-hidden="true" />;
     case 'meeting':
       return <CalendarClock className={cls} aria-hidden="true" />;
-    case 'community':
-      return <MessageSquare className={cls} aria-hidden="true" />;
     case 'account':
       return <UserCheck className={cls} aria-hidden="true" />;
     case 'queue':

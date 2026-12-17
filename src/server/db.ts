@@ -5,7 +5,6 @@ import { MongoClient, type Db } from 'mongodb';
 import type {
   AuditLogEntry,
   CommitteeTerm,
-  CommunityPost,
   Contribution,
   CoopMeeting,
   CoopNotice,
@@ -80,7 +79,6 @@ export interface StoredUser {
   joinedAt: string;
   phoneMasked?: string;
   photoUrl?: string;
-  communityMuted?: boolean;
   totpEnabled?: boolean;
   encryptedTotpSecret?: EncryptedEnvelope;
   registeredDevices?: StoredRegisteredDevice[];
@@ -108,7 +106,6 @@ export interface VaultState {
   halalProjects: HalalProject[];
   emailNotifications: EmailNotification[];
   auditLogs: AuditLogEntry[];
-  communityPosts: CommunityPost[];
   decisionPolls?: DecisionPoll[];
   meetings?: CoopMeeting[];
   notices?: CoopNotice[];
@@ -362,7 +359,6 @@ export function createEmptyVaultState(): VaultState {
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
-    communityPosts: [],
     decisionPolls: [],
     meetings: [],
     notices: [],
@@ -433,9 +429,6 @@ export function normalizeVaultState(state: VaultState): VaultState {
   });
   state.emailNotifications = Array.isArray(state.emailNotifications)
     ? state.emailNotifications
-    : [];
-  state.communityPosts = Array.isArray(state.communityPosts)
-    ? state.communityPosts
     : [];
   state.decisionPolls = Array.isArray(state.decisionPolls)
     ? state.decisionPolls
@@ -833,8 +826,6 @@ export async function initDatabase(options?: {
             db.collection('emailNotifications').createIndex({ recipientUserId: 1, createdAt: -1 }),
             db.collection('auditLogs').createIndex({ id: 1 }, { unique: true }),
             db.collection('auditLogs').createIndex({ timestamp: -1 }),
-            db.collection('communityPosts').createIndex({ id: 1 }, { unique: true }),
-            db.collection('communityPosts').createIndex({ createdAt: -1 }),
             db.collection('decisionPolls').createIndex({ id: 1 }, { unique: true }),
             db.collection('decisionPolls').createIndex({ createdAt: -1 }),
             db.collection('meetings').createIndex({ id: 1 }, { unique: true }),
@@ -975,7 +966,6 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     halalProjects,
     emailNotifications,
     auditLogs,
-    communityPosts,
     decisionPolls,
     meetings,
     notices,
@@ -996,7 +986,6 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     mongoDb.collection<HalalProject>('halalProjects').find({}, { projection: { _id: 0 } }).toArray(),
     mongoDb.collection<EmailNotification>('emailNotifications').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray(),
     mongoDb.collection<AuditLogEntry>('auditLogs').find({}, { projection: { _id: 0 } }).sort({ timestamp: -1 }).toArray(),
-    mongoDb.collection<CommunityPost>('communityPosts').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray(),
     mongoDb.collection<DecisionPoll>('decisionPolls').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray(),
     mongoDb.collection<CoopMeeting>('meetings').find({}, { projection: { _id: 0 } }).sort({ scheduledFor: 1 }).toArray(),
     mongoDb.collection<CoopNotice>('notices').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray(),
@@ -1019,7 +1008,6 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     halalProjects,
     emailNotifications,
     auditLogs,
-    communityPosts,
     decisionPolls,
     meetings,
     notices,
@@ -1316,7 +1304,6 @@ async function persistVaultCollectionsToMongo(
       next.emailNotifications
     ),
     syncCollectionById(mongoDb, 'auditLogs', current.auditLogs, next.auditLogs),
-    syncCollectionById(mongoDb, 'communityPosts', current.communityPosts, next.communityPosts),
     syncCollectionById(
       mongoDb,
       'decisionPolls',
