@@ -12,6 +12,7 @@ import {
   generateNextAmanahMemberId,
 } from '../src/server/activationService.ts';
 import type { StoredUser, VaultState } from '../src/server/db.ts';
+import { decryptSensitiveObject, encryptSensitiveObject } from '../src/server/crypto.ts';
 
 function makeStoredUser(id: string, memberCode: string, role: 'admin' | 'member' = 'member'): StoredUser {
   return {
@@ -374,6 +375,211 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         }),
       });
       expect(selfRegExhaustedRes.status).toBe(409);
+    });
+
+    it('allows admin to edit Member Account ID via PATCH /api/admin/members/:id, validates format/uniqueness, and propagates across records', async () => {
+      const adminToken = signAuthToken(mockState.users[0]);
+
+      mockState.users[1].activationMeta = {
+        memberCode: 'AC002',
+        issuedAt: '2026-01-01T00:00:00.000Z',
+        issuedById: 'adm-main',
+        issuedByName: 'Site Administrator',
+        emailSent: true,
+        activatedAt: '2026-01-01T01:00:00.000Z',
+      };
+      mockState.contributions.push({
+        id: 'c-1',
+        userId: 'mem-2',
+        memberName: 'Member Two',
+        memberCode: 'AC002',
+        billingMonth: '2026-01',
+        amount: 3000,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '****1234',
+        encryptedDetails: encryptSensitiveObject({ notes: 'test' }),
+        submittedAt: '2026-01-05T00:00:00.000Z',
+        status: 'approved',
+        entryHash: 'contrib-hash-1',
+      });
+      mockState.loans.push({
+        id: 'loan-1',
+        borrowerId: 'mem-2',
+        borrowerName: 'Member Two',
+        borrowerCode: 'AC002',
+        amount: 10000,
+        installmentMonths: 5,
+        monthlyInstallment: 2000,
+        purpose: 'Medical',
+        encryptedSensitiveNotes: encryptSensitiveObject({}),
+        status: 'active',
+        requestedAt: '2026-01-10T00:00:00.000Z',
+        votes: [],
+        requiredApprovals: 2,
+        totalEligibleVoters: 2,
+        installments: [],
+        totalRepaid: 0,
+        remainingBalance: 10000,
+        entryHash: 'loan-hash-1',
+        eligibilitySnapshot: {
+          noActiveLoan: true,
+          noOverdueInstallments: true,
+          beforeMaturityDate: true,
+          eligible: true,
+          reasons: [],
+        },
+        guarantors: [
+          {
+            memberId: 'mem-2',
+            memberName: 'Member Two',
+            memberCode: 'AC002',
+            status: 'accepted',
+          },
+        ],
+        signedApplicationJson: {
+          schemaVersion: '1.0',
+          fundName: 'Amanah Cooperative Society',
+          applicationId: 'QH-202601-0001',
+          loanId: 'loan-1',
+          generatedAt: '2026-01-10T00:00:00.000Z',
+          status: 'active',
+          applicant: {
+            userId: 'mem-2',
+            name: 'Member Two',
+            memberCode: 'AC002',
+          },
+          request: {
+            amount: 10000,
+            currency: 'BDT',
+            installmentMonths: 5,
+            monthlyInstallment: 2000,
+            purpose: 'Medical',
+            firstInstallmentDueDate: '2026-02-10',
+            requestedAt: '2026-01-10T00:00:00.000Z',
+          },
+          eligibilitySnapshot: {
+            memberTotalSavings: 15000,
+            savingsCapPct: 75,
+            effectiveMaxLoanAmount: 11250,
+            capRule: 'min(75% of own savings, 50,000)',
+            noActiveLoan: true,
+            eligible: true,
+          },
+          applicantSignature: {
+            signedById: 'mem-2',
+            signedByName: 'Member Two',
+            signedByCode: 'AC002',
+            authMethod: 'password',
+            signedAt: '2026-01-10T00:00:00.000Z',
+            statement: 'Signed digitally',
+            signatureHash: 'sig-hash-1',
+          },
+          shuraReviewRound: 1,
+          shuraReviews: [],
+          shuraRequiredSignatures: 3,
+          documentSha256: 'immutable-sha256-digest',
+        },
+      });
+      mockState.p2pAssignments = [
+        {
+          id: 'p2p-1',
+          paymentType: 'contribution',
+          payerUserId: 'mem-2',
+          payerName: 'Member Two',
+          payerCode: 'AC002',
+          targetLoanId: 'loan-x',
+          recipientUserId: 'adm-main',
+          recipientName: 'Site Administrator',
+          recipientCode: 'AC001',
+          assignedAmount: 3000,
+          status: 'assigned',
+          assignedById: 'adm-main',
+          assignedByName: 'Site Administrator',
+          createdAt: '2026-01-11T00:00:00.000Z',
+          updatedAt: '2026-01-11T00:00:00.000Z',
+        },
+      ];
+      mockState.committeeTerms = [
+        {
+          id: 'term-1',
+          termNumber: 1,
+          title: 'Term 1',
+          startDate: '2026-01-01',
+          endDate: '2027-01-01',
+          status: 'active',
+          shuraMembers: [
+            {
+              memberId: 'mem-2',
+              memberName: 'Member Two',
+              memberCode: 'AC002',
+              role: 'member',
+              assignedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+          accountsMembers: [],
+          bankHolderMembers: [],
+          createdAt: '2026-01-01T00:00:00.000Z',
+          createdBy: 'Admin',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ];
+
+      // Invalid format returns 400
+      const invalidRes = await fetch(`${baseUrl}/api/admin/members/mem-2`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-amanah-session': adminToken,
+        },
+        body: JSON.stringify({ memberCode: 'PENDING' }),
+      });
+      expect(invalidRes.status).toBe(400);
+
+      // Duplicate code returns 409
+      const dupRes = await fetch(`${baseUrl}/api/admin/members/mem-2`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-amanah-session': adminToken,
+        },
+        body: JSON.stringify({ memberCode: 'ac001' }),
+      });
+      expect(dupRes.status).toBe(409);
+
+      // Valid update normalizes and propagates
+      const okRes = await fetch(`${baseUrl}/api/admin/members/mem-2`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-amanah-session': adminToken,
+        },
+        body: JSON.stringify({ memberCode: ' ac-077 ' }),
+      });
+      expect(okRes.status).toBe(200);
+      const okBody = await okRes.json();
+      const updatedMember = okBody.members.find((m: { id: string }) => m.id === 'mem-2');
+      expect(updatedMember?.memberCode).toBe('AC-077');
+
+      expect(mockState.users[1].memberCode).toBe('AC-077');
+      expect(mockState.users[1].activationMeta?.memberCode).toBe('AC-077');
+      expect(mockState.contributions[0].memberCode).toBe('AC-077');
+      expect(mockState.loans[0].borrowerCode).toBe('AC-077');
+      expect(mockState.loans[0].guarantors?.[0].memberCode).toBe('AC-077');
+      // Signed application JSON retains its immutable digest
+      expect(mockState.loans[0].signedApplicationJson?.documentSha256).toBe(
+        'immutable-sha256-digest'
+      );
+      expect(mockState.p2pAssignments?.[0].payerCode).toBe('AC-077');
+      expect(mockState.committeeTerms?.[0].shuraMembers[0].memberCode).toBe('AC-077');
+      const decryptedAuditPayload = mockState.auditLogs[0].encryptedPayload
+        ? decryptSensitiveObject<{ changes?: Record<string, unknown> }>(
+            mockState.auditLogs[0].encryptedPayload
+          )
+        : {};
+      expect(decryptedAuditPayload.changes).toMatchObject({
+        memberCode: { from: 'AC002', to: 'AC-077' },
+      });
     });
   });
 });

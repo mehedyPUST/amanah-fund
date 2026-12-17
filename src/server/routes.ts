@@ -125,6 +125,7 @@ import {
   generateNextAdminCreatedMemberId,
   generateNextAmanahMemberId,
   issueMemberActivationInState,
+  normalizeMemberIdInput,
   verifyMemberActivationInState,
 } from './activationService.ts';
 import {
@@ -12005,6 +12006,10 @@ apiRouter.patch(
       const parsedRoles = hasRolesArray ? sanitizeRoleArray(req.body.roles) : undefined;
       const status = req.body?.status as UserStatus | undefined;
       const name = req.body?.name !== undefined ? String(req.body.name).trim() : undefined;
+      const hasMemberCode = req.body?.memberCode !== undefined;
+      const normalizedMemberCode = hasMemberCode
+        ? normalizeMemberIdInput(String(req.body.memberCode || ''))
+        : undefined;
       const email =
         req.body?.email !== undefined ? normalizeEmail(req.body.email) : undefined;
       const hasSecondaryEmail = req.body?.secondaryEmail !== undefined;
@@ -12052,6 +12057,16 @@ apiRouter.patch(
         res.status(400).json({ error: 'Full name must be at least 2 characters.' });
         return;
       }
+      if (
+        normalizedMemberCode !== undefined &&
+        (!/^[A-Z0-9-]{3,32}$/.test(normalizedMemberCode) || normalizedMemberCode === 'PENDING')
+      ) {
+        res.status(400).json({
+          error:
+            'Invalid Member Account ID. Use 3–32 letters, numbers, or hyphens (e.g. AC002), and not PENDING.',
+        });
+        return;
+      }
       if (email !== undefined && !isValidEmailSyntax(email)) {
         res.status(400).json({ error: 'Please provide a valid email address.' });
         return;
@@ -12078,6 +12093,7 @@ apiRouter.patch(
 
         const prevName = user.name;
         const prevEmail = user.email;
+        const prevMemberCode = user.memberCode;
         const prevStatus = user.status;
         const prevRole = user.role;
         const prevRoles = normalizeUserRoles(user.role, user.roles);
@@ -12092,6 +12108,139 @@ apiRouter.patch(
         }
 
         let shouldInvalidateSessions = false;
+        if (
+          normalizedMemberCode !== undefined &&
+          normalizedMemberCode !== normalizeMemberIdInput(prevMemberCode || '')
+        ) {
+          const codeInUse = draft.users.some((u) => {
+            if (u.id === id) return false;
+            const candidates = [u.memberCode, u.activationMeta?.memberCode].filter(
+              Boolean
+            ) as string[];
+            return candidates.some((c) => normalizeMemberIdInput(c) === normalizedMemberCode);
+          });
+          if (codeInUse) {
+            throw new Error('MEMBER_CODE_IN_USE');
+          }
+          changes.memberCode = { from: prevMemberCode, to: normalizedMemberCode };
+          user.memberCode = normalizedMemberCode;
+          if (user.activationMeta) {
+            user.activationMeta.memberCode = normalizedMemberCode;
+          }
+          for (const rec of draft.usedActivationOtps || []) {
+            if (rec.userId === id) {
+              rec.memberCode = normalizedMemberCode;
+            }
+          }
+          for (const contrib of draft.contributions || []) {
+            if (contrib.userId === id) {
+              contrib.memberCode = normalizedMemberCode;
+            }
+            if (contrib.p2pRecipientUserId === id) {
+              contrib.p2pRecipientCode = normalizedMemberCode;
+            }
+          }
+          for (const loan of draft.loans || []) {
+            if (loan.borrowerId === id) {
+              loan.borrowerCode = normalizedMemberCode;
+            }
+            if (loan.applicantSignature?.signedById === id) {
+              loan.applicantSignature.signedByCode = normalizedMemberCode;
+            }
+            for (const guarantor of loan.guarantors || []) {
+              if (guarantor.memberId === id) {
+                guarantor.memberCode = normalizedMemberCode;
+              }
+            }
+            for (const assigned of loan.shuraAssignedMembers || []) {
+              if (assigned.memberId === id) {
+                assigned.memberCode = normalizedMemberCode;
+              }
+            }
+            for (const review of loan.shuraReviews || []) {
+              if (review.memberId === id) {
+                review.memberCode = normalizedMemberCode;
+              }
+            }
+            for (const hist of loan.shuraReviewHistory || []) {
+              if (hist.memberId === id) {
+                hist.memberCode = normalizedMemberCode;
+              }
+            }
+            if (loan.shuraDeclineSummary?.declinedById === id) {
+              loan.shuraDeclineSummary.declinedByCode = normalizedMemberCode;
+            }
+            if (loan.accountsDecision?.decidedById === id) {
+              loan.accountsDecision.decidedByCode = normalizedMemberCode;
+            }
+            if (loan.accountsDisbursement?.disbursedById === id) {
+              loan.accountsDisbursement.disbursedByCode = normalizedMemberCode;
+            }
+            for (const inst of loan.installments || []) {
+              if (inst.p2pRecipientUserId === id) {
+                inst.p2pRecipientCode = normalizedMemberCode;
+              }
+              for (const sub of inst.partialSubmissions || []) {
+                if (sub.p2pRecipientUserId === id) {
+                  sub.p2pRecipientCode = normalizedMemberCode;
+                }
+              }
+            }
+          }
+          for (const proj of draft.halalProjects || []) {
+            for (const dist of proj.distributions || []) {
+              for (const alloc of dist.allocations || []) {
+                if (alloc.userId === id) {
+                  alloc.memberCode = normalizedMemberCode;
+                }
+              }
+            }
+          }
+          for (const meeting of draft.meetings || []) {
+            for (const rsvp of meeting.rsvps || []) {
+              if (rsvp.memberId === id) {
+                rsvp.memberCode = normalizedMemberCode;
+              }
+            }
+          }
+          for (const notice of draft.notices || []) {
+            if (notice.authorId === id) {
+              notice.authorCode = normalizedMemberCode;
+            }
+          }
+          for (const reqItem of draft.profileChangeRequests || []) {
+            if (reqItem.userId === id) {
+              reqItem.memberCode = normalizedMemberCode;
+            }
+          }
+          for (const resetReq of draft.passwordResetRequests || []) {
+            if (resetReq.userId === id) {
+              resetReq.memberCode = normalizedMemberCode;
+            }
+          }
+          for (const term of draft.committeeTerms || []) {
+            for (const seat of term.shuraMembers || []) {
+              if (seat.memberId === id) seat.memberCode = normalizedMemberCode;
+            }
+            for (const seat of term.accountsMembers || []) {
+              if (seat.memberId === id) seat.memberCode = normalizedMemberCode;
+            }
+            for (const seat of term.bankHolderMembers || []) {
+              if (seat.memberId === id) seat.memberCode = normalizedMemberCode;
+            }
+          }
+          for (const assignment of draft.p2pAssignments || []) {
+            if (assignment.payerUserId === id) {
+              assignment.payerCode = normalizedMemberCode;
+            }
+            if (assignment.recipientUserId === id) {
+              assignment.recipientCode = normalizedMemberCode;
+            }
+            if (assignment.assignedById === id) {
+              assignment.assignedByCode = normalizedMemberCode;
+            }
+          }
+        }
         if (email && email !== user.email.toLowerCase()) {
           if (draft.users.some((u) => u.id !== id && u.email.toLowerCase() === email)) {
             throw new Error('EMAIL_IN_USE');
@@ -12334,6 +12483,12 @@ apiRouter.patch(
       }
       if (err instanceof Error && err.message === 'EMAIL_IN_USE') {
         res.status(409).json({ error: 'Another user account already uses that email address.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'MEMBER_CODE_IN_USE') {
+        res.status(409).json({
+          error: 'That Member Account ID is already assigned to another member. Choose a unique ID.',
+        });
         return;
       }
       console.error('Update member error:', err);

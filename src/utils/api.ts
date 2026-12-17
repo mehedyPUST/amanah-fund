@@ -1429,6 +1429,7 @@ export const api = {
       roles?: UserRole[];
       status?: UserStatus;
       name?: string;
+      memberCode?: string;
       email?: string;
       secondaryEmail?: string;
       password?: string;

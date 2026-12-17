@@ -200,8 +200,10 @@ export function AdminUserManagementPanel({
       window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [editingMember, editSaving]);
+  const [editMemberCodeError, setEditMemberCodeError] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({
     name: '',
+    memberCode: '',
     email: '',
     secondaryEmail: '',
     roles: ['member'] as UserRole[],
@@ -244,8 +246,10 @@ export function AdminUserManagementPanel({
   function openEditModal(member: MemberSummary) {
     setEditingMember(member);
     setEditRoleError(null);
+    setEditMemberCodeError(null);
     setEditForm({
       name: member.name,
+      memberCode: member.memberCode,
       email: member.email,
       secondaryEmail: member.registrationDetails?.secondaryEmail || '',
       roles: normalizeUserRoles(member.role, member.roles),
@@ -707,8 +711,16 @@ export function AdminUserManagementPanel({
       setEditRoleError(t('selectAtLeastOneRole'));
       return;
     }
+    const nextMemberCode = editForm.memberCode.trim().replace(/\s+/g, '').toUpperCase();
+    if (!/^[A-Z0-9-]{3,32}$/.test(nextMemberCode) || nextMemberCode === 'PENDING') {
+      setEditMemberCodeError(t('memberAccountIdInvalid'));
+      return;
+    }
     setEditRoleError(null);
+    setEditMemberCodeError(null);
     const targetMember = editingMember;
+    const prevMemberCode = targetMember.memberCode.trim().toUpperCase();
+    const memberCodeChanged = nextMemberCode !== prevMemberCode;
     const nextRoles = normalizeUserRoles(targetMember.role, editForm.roles);
     const nextPrimaryRole = nextRoles.includes(targetMember.role)
       ? targetMember.role
@@ -721,7 +733,15 @@ export function AdminUserManagementPanel({
       title: t('saveChangesTitle'),
       description: t('saveChangesDesc'),
       details: [
-        { label: t('member'), value: `${trimmedName} (${targetMember.memberCode})` },
+        { label: t('member'), value: `${trimmedName} (${nextMemberCode})` },
+        ...(memberCodeChanged
+          ? [
+              {
+                label: t('memberAccountIdLabel'),
+                value: `${targetMember.memberCode} → ${nextMemberCode}`,
+              },
+            ]
+          : []),
         { label: t('email'), value: trimmedEmail },
         { label: t('assignedRoles'), value: rolesLabel(nextRoles) },
         { label: t('status'), value: statusLabel(editForm.status) },
@@ -735,6 +755,7 @@ export function AdminUserManagementPanel({
         try {
           const res = await api.updateMember(targetMember.id, {
             name: trimmedName,
+            memberCode: nextMemberCode,
             email: trimmedEmail,
             secondaryEmail: editForm.secondaryEmail.trim(),
             role: nextPrimaryRole,
@@ -756,7 +777,7 @@ export function AdminUserManagementPanel({
             title: t('profileUpdatedTitle'),
             description: t('profileUpdatedDesc', {
               name: trimmedName,
-              code: targetMember.memberCode,
+              code: nextMemberCode,
             }),
           });
         } catch (err) {
@@ -1669,6 +1690,34 @@ export function AdminUserManagementPanel({
                     onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
                     className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
+                </div>
+                <div>
+                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('memberAccountIdLabel')}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    required
+                    minLength={3}
+                    maxLength={32}
+                    placeholder={t('memberAccountIdPlaceholder')}
+                    value={editForm.memberCode}
+                    onChange={(e) => {
+                      setEditMemberCodeError(null);
+                      const nextValue = e.target.value.toUpperCase();
+                      setEditForm((p) => ({ ...p, memberCode: nextValue }));
+                    }}
+                    className="w-full px-3 py-2 text-sm font-mono uppercase rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    {t('memberAccountIdHint')}
+                  </p>
+                  {editMemberCodeError && (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">
+                      {editMemberCodeError}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
