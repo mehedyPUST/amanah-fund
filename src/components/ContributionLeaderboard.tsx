@@ -13,7 +13,7 @@ interface ContributionLeaderboardProps {
   entries: LeaderboardEntry[];
   config: FundConfig | null;
   loading?: boolean;
-  onNavigate: (section: DashboardSectionId) => void;
+  onNavigate?: (section: DashboardSectionId) => void;
   onViewMemberProfile?: (userId: string) => void;
 }
 
@@ -194,13 +194,15 @@ export function ContributionLeaderboard({
                 {t('noApprovedYet')}
               </h4>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('monthly-contribution')}
-              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer shadow-sm shadow-emerald-700/20 active:scale-[0.98] transition-all"
-            >
-              {t('submitMonthlyBtn')}
-            </button>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('monthly-contribution')}
+                className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer shadow-sm shadow-emerald-700/20 active:scale-[0.98] transition-all"
+              >
+                {t('submitMonthlyBtn')}
+              </button>
+            )}
           </div>
         ) : (
           <div className="max-h-72 overflow-y-auto scrollbar-subtle divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800 -mx-5 sm:-mx-6">
@@ -346,14 +348,16 @@ export function ContributionLeaderboard({
               })
             : t('activeMembersCount', { count: ranked.length })}
         </span>
-        <button
-          type="button"
-          onClick={() => onNavigate('monthly-contribution')}
-          className="group text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-        >
-          <span>{t('contributeThisMonth')}</span>
-          <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-        </button>
+        {onNavigate && (
+          <button
+            type="button"
+            onClick={() => onNavigate('monthly-contribution')}
+            className="group text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+          >
+            <span>{t('contributeThisMonth')}</span>
+            <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+          </button>
+        )}
       </div>
     </MotionCard>
   );

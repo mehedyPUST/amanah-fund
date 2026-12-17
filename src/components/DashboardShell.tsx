@@ -105,15 +105,18 @@ import {
   setMobileBrowseMode,
 } from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
-import { getDashboardSectionLabel } from '../utils/navigation.ts';
+import {
+  canAccessCommitteeDeskTab,
+  canAccessDashboardSection,
+  getAllowedCommitteeDeskTabs,
+  getDashboardSectionLabel,
+  normalizeRequestedDashboardSection,
+  resolveDashboardRoleAccess,
+  resolveRoleAccessForSessionRole,
+} from '../utils/navigation.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
 import { subscribeRealtimeEvents, type RealtimeStreamStatus } from '../utils/realtimeClient.ts';
-import {
-  resolveAvailableSessionRoles,
-  resolveEffectiveActiveSessionRole,
-  sessionRoleToBaseRole,
-} from '../utils/roles.ts';
 import { P2pRecipientAckModal } from './P2pRecipientAckWindow.tsx';
 
 const EMPTY_CONTRIBUTIONS: Contribution[] = [];
@@ -738,27 +741,22 @@ export function DashboardShell() {
   });
 
   const overview = overviewQuery.data ?? null;
-  const lockedSessionRole = user?.sessionRoleLocked ? user.activeSessionRole : undefined;
-  const isAdmin = user?.role === 'admin';
-  const isAccountsMember = lockedSessionRole
-    ? lockedSessionRole === 'accounts_committee'
-    : Boolean(overview?.personal.isAccountsMember);
-  const isShuraMember = lockedSessionRole
-    ? lockedSessionRole === 'shura_member'
-    : Boolean(overview?.personal.isShuraMember);
-  const isBankHolderMember = lockedSessionRole
-    ? lockedSessionRole === 'bank_holder'
-    : Boolean(overview?.personal.isBankHolderMember);
-  const isSmsReceiver = lockedSessionRole
-    ? lockedSessionRole === 'bank_holder' && Boolean(overview?.personal.isSmsReceiver)
-    : Boolean(overview?.personal.isSmsReceiver);
-  const isGovernanceCommittee = Boolean(
-    user && !isAdmin && (isAccountsMember || isShuraMember)
+  const roleAccess = useMemo(
+    () => resolveDashboardRoleAccess(user, overview?.personal),
+    [user, overview?.personal]
   );
-  const isCommitteeMember = Boolean(
-    user && !isAdmin && (isAccountsMember || isShuraMember || isBankHolderMember || isSmsReceiver)
-  );
-  const isStaff = Boolean(user && (isAdmin || isCommitteeMember));
+  const {
+    availableSessionRoles: grantedRoles,
+    activeSessionRole,
+    isAdmin,
+    isAccountsMember,
+    isShuraMember,
+    isBankHolderMember,
+    isSmsReceiver,
+    isGovernanceCommittee,
+    isCommitteeMember,
+    isStaff,
+  } = roleAccess;
   const contributions = contributionsQuery.data?.contributions ?? EMPTY_CONTRIBUTIONS;
   const loans = loansQuery.data?.loans ?? EMPTY_LOANS;
   const halalProjects = halalProjectsQuery.data?.projects ?? EMPTY_HALAL_PROJECTS;
@@ -773,18 +771,18 @@ export function DashboardShell() {
   const userUnreadCount = useMemo(() => {
     if (!user) return 0;
     return notifications.filter(
-      (n) => !n.readByRecipient && isNotificationForUser(n, user, isGovernanceCommittee)
+      (n) => !n.readByRecipient && isNotificationForUser(n, user, isCommitteeMember)
     ).length;
-  }, [notifications, user, isGovernanceCommittee]);
+  }, [notifications, user, isCommitteeMember]);
   const hasUnreadPriorityNotification = useMemo(() => {
     if (!user) return false;
     return notifications.some(
       (n) =>
         !n.readByRecipient &&
-        isNotificationForUser(n, user, isGovernanceCommittee) &&
+        isNotificationForUser(n, user, isCommitteeMember) &&
         isMeetingOrNoticeBoardNotification(n)
     );
-  }, [notifications, user, isGovernanceCommittee]);
+  }, [notifications, user, isCommitteeMember]);
 
   const overviewLoading = workspaceEnabled && overviewQuery.isPending && !overview;
   const contributionsLoading =
@@ -1115,17 +1113,13 @@ export function DashboardShell() {
   }, [activeUserId, queryClient, refreshUser]);
 
   const visibleNav = useMemo(() => {
-    if (isAdmin) {
-      return [...ADMIN_PRIMARY_ITEMS, ...ADMIN_NAV_ITEMS];
-    }
-    if (isCommitteeMember) {
-      const committeeItems = isGovernanceCommittee
-        ? COMMITTEE_NAV_ITEMS
-        : COMMITTEE_NAV_ITEMS.filter((item) => item.id !== 'member-registry');
-      return [...MEMBER_NAV_ITEMS, ...committeeItems];
-    }
-    return MEMBER_NAV_ITEMS;
-  }, [isAdmin, isCommitteeMember, isGovernanceCommittee]);
+    const rawItems = isAdmin
+      ? [...ADMIN_PRIMARY_ITEMS, ...ADMIN_NAV_ITEMS]
+      : isCommitteeMember
+        ? [...MEMBER_NAV_ITEMS, ...COMMITTEE_NAV_ITEMS]
+        : MEMBER_NAV_ITEMS;
+    return rawItems.filter((item) => canAccessDashboardSection(item.id, roleAccess));
+  }, [isAdmin, isCommitteeMember, roleAccess]);
 
   const resolveNavDirection = useCallback(
     (fromId: DashboardSectionId, toId: DashboardSectionId): number => {
@@ -1135,7 +1129,7 @@ export function DashboardShell() {
 
       const mobileOrder: DashboardSectionId[] = [
         'fund-overview',
-        user?.role === 'member' ? 'my-amanah' : 'transaction-history',
+        !isAdmin ? 'my-amanah' : 'transaction-history',
         'balance-sheet',
         'notifications',
       ];
@@ -1152,7 +1146,7 @@ export function DashboardShell() {
       }
       return 0;
     },
-    [user?.role, visibleNav]
+    [isAdmin, visibleNav]
   );
 
   const navigateToPage = useCallback(
@@ -1322,10 +1316,22 @@ export function DashboardShell() {
 
   const openManagerDeskTab = useCallback(
     (tab: CommitteeDeskTab) => {
+      if (!canAccessDashboardSection('committee-desk', roleAccess)) {
+        navigateToPage('fund-overview', true);
+        return;
+      }
+      if (!canAccessCommitteeDeskTab(tab, roleAccess)) {
+        const fallbackTab = getAllowedCommitteeDeskTabs(roleAccess)[0];
+        if (fallbackTab) {
+          setManagerDeskTabRequest({ tab: fallbackTab, key: Date.now() });
+        }
+        navigateToPage('committee-desk', true);
+        return;
+      }
       setManagerDeskTabRequest({ tab, key: Date.now() });
       navigateToPage('committee-desk', true);
     },
-    [navigateToPage]
+    [navigateToPage, roleAccess]
   );
 
   const handleViewMemberProfile = useCallback(
@@ -1378,51 +1384,10 @@ export function DashboardShell() {
       const params = new URLSearchParams(window.location.search);
       const rawRequested = params.get('page');
       const rawTab = params.get('tab');
-      const normalizedPage =
-        rawRequested === 'monthly-sheet'
-          ? 'balance-sheet'
-          : rawRequested === 'system-audit-logs'
-            ? 'site-activity'
-            : rawRequested === 'email-queue'
-              ? 'site-settings'
-              : rawRequested === 'manager-desk'
-                ? 'committee-desk'
-                : rawRequested === 'ballot'
-                  ? 'voting'
-                  : rawRequested === 'notification'
-                    ? 'notifications'
-                    : !isAdmin &&
-                        (rawRequested === 'monthly-contribution' ||
-                          rawRequested === 'qard-hasan' ||
-                          rawRequested === 'quard-hasan')
-                      ? 'my-amanah'
-                      : rawRequested === 'quard-hasan'
-                        ? 'qard-hasan'
-                        : rawRequested;
-      const requested = normalizedPage as DashboardSectionId | null;
       const requestedMemberId = params.get('memberId');
-      const resolvedAmanahTab: MyAmanahTab | null =
-        !isAdmin && rawRequested === 'monthly-contribution'
-          ? 'contributions'
-          : !isAdmin && (rawRequested === 'qard-hasan' || rawRequested === 'quard-hasan')
-            ? 'qard-hasan'
-            : normalizedPage === 'my-amanah' &&
-                (rawTab === 'contributions' || rawTab === 'qard-hasan' || rawTab === 'overview')
-              ? rawTab
-              : normalizedPage === 'my-amanah'
-                ? 'overview'
-                : null;
+      const normalizedTarget = normalizeRequestedDashboardSection(rawRequested, rawTab, roleAccess);
 
-      if (normalizedPage && rawRequested !== normalizedPage) {
-        const canonicalUrl = new URL(window.location.href);
-        canonicalUrl.searchParams.set('page', normalizedPage);
-        if (resolvedAmanahTab && resolvedAmanahTab !== 'overview') {
-          canonicalUrl.searchParams.set('tab', resolvedAmanahTab);
-        }
-        window.history.replaceState({ page: normalizedPage, tab: resolvedAmanahTab }, '', canonicalUrl);
-      }
-
-      if (requested === 'member-profile' && requestedMemberId) {
+      if (normalizedTarget.section === 'member-profile' && requestedMemberId) {
         setNavDirection(resolveNavDirection(activeSectionRef.current, 'member-profile'));
         setViewingMemberId(requestedMemberId);
         setActiveSection('member-profile');
@@ -1431,19 +1396,42 @@ export function DashboardShell() {
       }
 
       setViewingMemberId(null);
-      const valid =
-        requested && visibleNav.some((item) => item.id === requested)
-          ? requested
+      const valid: DashboardSectionId =
+        normalizedTarget.section !== 'member-profile' &&
+        visibleNav.some((item) => item.id === normalizedTarget.section)
+          ? normalizedTarget.section
           : 'fund-overview';
+
+      if (
+        (rawRequested && rawRequested !== valid) ||
+        normalizedTarget.wasRedirected ||
+        (normalizedTarget.section === 'member-profile' && !requestedMemberId)
+      ) {
+        const canonicalUrl = new URL(window.location.href);
+        canonicalUrl.searchParams.set('page', valid);
+        if (valid === 'my-amanah' && normalizedTarget.myAmanahTab && normalizedTarget.myAmanahTab !== 'overview') {
+          canonicalUrl.searchParams.set('tab', normalizedTarget.myAmanahTab);
+        } else {
+          canonicalUrl.searchParams.delete('tab');
+        }
+        canonicalUrl.searchParams.delete('memberId');
+        canonicalUrl.searchParams.delete('dm');
+        window.history.replaceState(
+          { page: valid, tab: normalizedTarget.myAmanahTab },
+          '',
+          canonicalUrl
+        );
+      }
+
       setNavDirection(resolveNavDirection(activeSectionRef.current, valid));
       setActiveSection(valid);
-      if (valid === 'my-amanah' && resolvedAmanahTab) {
-        setMyAmanahTabRequest({ tab: resolvedAmanahTab, key: Date.now() });
+      if (valid === 'my-amanah' && normalizedTarget.myAmanahTab) {
+        setMyAmanahTabRequest({ tab: normalizedTarget.myAmanahTab, key: Date.now() });
       }
-      if (rawRequested === 'email-queue' && valid === 'site-settings') {
+      if (normalizedTarget.settingsTab === 'email' && valid === 'site-settings') {
         setSettingsTabRequest({ tab: 'email', key: Date.now() });
       }
-      if (valid !== 'my-amanah' || resolvedAmanahTab !== 'contributions') {
+      if (valid !== 'my-amanah' || normalizedTarget.myAmanahTab !== 'contributions') {
         setPreselectedBillingMonth(null);
       }
     };
@@ -1476,32 +1464,7 @@ export function DashboardShell() {
       window.removeEventListener('popstate', syncFromUrl);
       window.removeEventListener('amanah:push-navigate', handlePushNavigate);
     };
-  }, [isAdmin, visibleNav, resolveNavDirection]);
-
-  const grantedRoles = useMemo(
-    () =>
-      resolveAvailableSessionRoles(
-        user
-          ? {
-              ...user,
-              availableSessionRoles:
-                overview?.personal.availableSessionRoles ?? user.availableSessionRoles,
-            }
-          : null,
-        overview?.personal && !overview.personal.availableSessionRoles ? overview.personal : undefined
-      ),
-    [user, overview?.personal]
-  );
-
-  const activeSessionRole = useMemo(
-    () =>
-      resolveEffectiveActiveSessionRole(
-        grantedRoles,
-        user?.activeSessionRole ?? overview?.personal.activeSessionRole,
-        user?.role
-      ),
-    [grantedRoles, user?.activeSessionRole, overview?.personal.activeSessionRole, user?.role]
-  );
+  }, [roleAccess, visibleNav, resolveNavDirection]);
 
   const handleSwitchSessionRole = useCallback(
     async (nextRole: SessionRole) => {
@@ -1511,29 +1474,20 @@ export function DashboardShell() {
         await switchSessionRole(nextRole);
         setManagerDeskTabRequest(null);
         setMyAmanahTabRequest(null);
-        const nextIsAdmin = sessionRoleToBaseRole(nextRole) === 'admin';
-        const nextIsGovernanceCommittee =
-          nextRole === 'shura_member' || nextRole === 'accounts_committee';
-        const nextIsCommittee = nextIsGovernanceCommittee || nextRole === 'bank_holder';
-        const nextNav = nextIsAdmin
-          ? [...ADMIN_PRIMARY_ITEMS, ...ADMIN_NAV_ITEMS]
-          : nextIsCommittee
-            ? [
-                ...MEMBER_NAV_ITEMS,
-                ...(nextIsGovernanceCommittee
-                  ? COMMITTEE_NAV_ITEMS
-                  : COMMITTEE_NAV_ITEMS.filter((item) => item.id !== 'member-registry')),
-              ]
-            : MEMBER_NAV_ITEMS;
+        const nextAccess = resolveRoleAccessForSessionRole(nextRole, {
+          isSmsReceiver: Boolean(overview?.personal.isSmsReceiver),
+          availableSessionRoles: grantedRoles,
+        });
         if (
           activeSectionRef.current !== 'member-profile' &&
-          !nextNav.some((item) => item.id === activeSectionRef.current)
+          !canAccessDashboardSection(activeSectionRef.current, nextAccess)
         ) {
           setNavDirection(-1);
           setActiveSection('fund-overview');
           if (typeof window !== 'undefined') {
             const url = new URL(window.location.href);
             url.searchParams.set('page', 'fund-overview');
+            url.searchParams.delete('tab');
             url.searchParams.delete('memberId');
             url.searchParams.delete('dm');
             window.history.replaceState({ page: 'fund-overview' }, '', url);
@@ -1553,7 +1507,17 @@ export function DashboardShell() {
         setSwitchingRole(false);
       }
     },
-    [user, activeSessionRole, switchingRole, switchSessionRole, toast, tCommon, locale]
+    [
+      user,
+      activeSessionRole,
+      switchingRole,
+      switchSessionRole,
+      overview?.personal.isSmsReceiver,
+      grantedRoles,
+      toast,
+      tCommon,
+      locale,
+    ]
   );
 
   async function handleSignOut() {
@@ -1823,7 +1787,7 @@ export function DashboardShell() {
     const toneStyle = SIDEBAR_TONE_STYLES[SECTION_TONE_MAP[item.id] || 'emerald'];
     const chipTone = NAV_ICON_CHIP_STYLES[item.iconColor || 'emerald'];
     const collapsed = !isMobile && sidebarCollapsed;
-    const label = getDashboardSectionLabel(item.id, user?.role, locale);
+    const label = getDashboardSectionLabel(item.id, roleAccess.baseRole, locale);
     return (
       <button
         key={item.id}
@@ -2011,13 +1975,23 @@ export function DashboardShell() {
       );
     };
 
+    const visibleCommitteeItems = COMMITTEE_NAV_ITEMS.filter((item) =>
+      canAccessDashboardSection(item.id, roleAccess)
+    );
+    const visibleAdminItems = ADMIN_NAV_ITEMS.filter((item) =>
+      canAccessDashboardSection(item.id, roleAccess)
+    );
+
     return (
       <div className="space-y-2.5">
         {renderGroup(tNav('groups.moneyTreasury'), moneyItems, false)}
         {renderGroup(tNav('groups.cooperativeShura'), shuraItems, true)}
         {isCommitteeMember &&
-          renderGroup(tNav('groups.managerOperations'), COMMITTEE_NAV_ITEMS, true)}
-        {isAdmin && renderGroup(tNav('groups.administration'), ADMIN_NAV_ITEMS, true)}
+          visibleCommitteeItems.length > 0 &&
+          renderGroup(tNav('groups.managerOperations'), visibleCommitteeItems, true)}
+        {isAdmin &&
+          visibleAdminItems.length > 0 &&
+          renderGroup(tNav('groups.administration'), visibleAdminItems, true)}
         {renderGroup(tNav('groups.accountApp'), accountItems, true)}
       </div>
     );
@@ -2240,27 +2214,31 @@ export function DashboardShell() {
     ];
 
     const roleStaffItems = isAdmin
-      ? ADMIN_NAV_ITEMS.map((item) => ({
-          id: item.id,
-          label: getDashboardSectionLabel(item.id, user?.role, locale),
-          Icon: item.Icon,
-          iconColor: item.iconColor,
-          badge: pendingBadgeCount(item.id),
-          active: activeSection === item.id,
-          accent: SECTION_TONE_MAP[item.id] || 'emerald',
-          onClick: () => navigateToPage(item.id, true),
-        }))
-      : isCommitteeMember
-        ? COMMITTEE_NAV_ITEMS.map((item) => ({
+      ? ADMIN_NAV_ITEMS.filter((item) => canAccessDashboardSection(item.id, roleAccess)).map(
+          (item) => ({
             id: item.id,
-            label: getDashboardSectionLabel(item.id, user?.role, locale),
+            label: getDashboardSectionLabel(item.id, roleAccess.baseRole, locale),
             Icon: item.Icon,
             iconColor: item.iconColor,
             badge: pendingBadgeCount(item.id),
             active: activeSection === item.id,
-            accent: SECTION_TONE_MAP[item.id] || 'amber',
+            accent: SECTION_TONE_MAP[item.id] || 'emerald',
             onClick: () => navigateToPage(item.id, true),
-          }))
+          })
+        )
+      : isCommitteeMember
+        ? COMMITTEE_NAV_ITEMS.filter((item) => canAccessDashboardSection(item.id, roleAccess)).map(
+            (item) => ({
+              id: item.id,
+              label: getDashboardSectionLabel(item.id, roleAccess.baseRole, locale),
+              Icon: item.Icon,
+              iconColor: item.iconColor,
+              badge: pendingBadgeCount(item.id),
+              active: activeSection === item.id,
+              accent: SECTION_TONE_MAP[item.id] || 'amber',
+              onClick: () => navigateToPage(item.id, true),
+            })
+          )
         : [];
 
     const accountItems = [
@@ -2375,7 +2353,7 @@ export function DashboardShell() {
                   exit="exit"
                   className="font-display font-bold lg:font-semibold text-slate-900 dark:text-white truncate text-[15px] sm:text-base lg:text-sm tracking-tight"
                 >
-                  {getDashboardSectionLabel(activeSection, user.role, locale)}
+                  {getDashboardSectionLabel(activeSection, roleAccess.baseRole, locale)}
                 </motion.h1>
               </AnimatePresence>
             </div>
@@ -2863,17 +2841,19 @@ export function DashboardShell() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => void handleOpenLoanFromDecisionAlert(alert.id)}
-                          className={`px-3.5 py-2 rounded-lg text-white text-xs font-medium transition-all duration-200 hover:shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${isApproved
-                            ? 'bg-emerald-600 hover:bg-emerald-700'
-                            : 'bg-red-600 hover:bg-red-700'
-                            }`}
-                        >
-                          <span>{tDash('alerts.openQardHasan')}</span>
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
+                        {canAccessDashboardSection('qard-hasan', roleAccess) && (
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenLoanFromDecisionAlert(alert.id)}
+                            className={`px-3.5 py-2 rounded-lg text-white text-xs font-medium transition-all duration-200 hover:shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${isApproved
+                              ? 'bg-emerald-600 hover:bg-emerald-700'
+                              : 'bg-red-600 hover:bg-red-700'
+                              }`}
+                          >
+                            <span>{tDash('alerts.openQardHasan')}</span>
+                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => navigateToPage('notifications', false)}
@@ -3108,6 +3088,9 @@ export function DashboardShell() {
                   <NotificationsView
                     user={user}
                     isCommitteeStaff={isGovernanceCommittee}
+                    isAccountsMember={isAccountsMember}
+                    isShuraMember={isShuraMember}
+                    isBankHolderMember={isBankHolderMember}
                     isSmsReceiver={isSmsReceiver}
                     workspace={workspace}
                     meetings={meetings}
@@ -3331,7 +3314,7 @@ export function DashboardShell() {
                 badge: 0,
                 priorityBlink: false,
               },
-              user.role === 'member'
+              !isAdmin
                 ? {
                     id: 'my-amanah',
                     label: tNav('myAmanah'),

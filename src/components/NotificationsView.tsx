@@ -40,6 +40,11 @@ import {
 } from '../utils/fcmClient.ts';
 import { formatDateTime } from '../utils/format.ts';
 import { getWorkspaceToken, type WorkspaceSessionInfo } from '../utils/googleWorkspace.ts';
+import {
+  canAccessCommitteeDeskTab,
+  canAccessDashboardSection,
+  resolveDashboardRoleAccess,
+} from '../utils/navigation.ts';
 import { scrollFilterButtonWithNeighbors } from '../utils/scrollFilterBar.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { useCoopSession } from './AppProviders.tsx';
@@ -56,6 +61,9 @@ import { useToast } from './ToastProvider.tsx';
 interface NotificationsViewProps {
   user: PublicUser;
   isCommitteeStaff?: boolean;
+  isAccountsMember?: boolean;
+  isShuraMember?: boolean;
+  isBankHolderMember?: boolean;
   isSmsReceiver?: boolean;
   workspace: WorkspaceSessionInfo;
   meetings?: CoopMeeting[];
@@ -151,6 +159,9 @@ const DEFAULT_PREFS: NotificationPreferences = {
 export function NotificationsView({
   user,
   isCommitteeStaff = false,
+  isAccountsMember,
+  isShuraMember,
+  isBankHolderMember,
   isSmsReceiver = false,
   workspace,
   meetings = [],
@@ -165,7 +176,20 @@ export function NotificationsView({
   const t = useTranslations('Notifications.view');
   const { setUser } = useCoopSession();
   const toast = useToast();
-  const isStaff = user.role === 'admin' || isCommitteeStaff;
+  const roleAccess = useMemo(
+    () =>
+      resolveDashboardRoleAccess(user, {
+        isAccountsMember: isAccountsMember ?? isCommitteeStaff,
+        isShuraMember: isShuraMember ?? isCommitteeStaff,
+        isBankHolderMember,
+        isSmsReceiver,
+      }),
+    [user, isAccountsMember, isShuraMember, isBankHolderMember, isCommitteeStaff, isSmsReceiver]
+  );
+  const isStaff = roleAccess.isStaff;
+  const canDeskQard = canAccessCommitteeDeskTab('qard-hasan', roleAccess);
+  const canDeskContributions = canAccessCommitteeDeskTab('contributions', roleAccess);
+  const canAccessMemberQard = canAccessDashboardSection('qard-hasan', roleAccess);
 
   const getTypeLabel = (type: NotificationType) => {
     const key = `types.${type}`;
@@ -1123,9 +1147,9 @@ export function NotificationsView({
                         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:pt-2 shrink-0 [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:justify-center [&>button]:min-h-[44px] sm:[&>button]:min-h-0">
                           {(() => {
                             const subjLower = group.title.toLowerCase();
-                            const deskLabel = user.role === 'admin' ? t('governanceDesk') : t('managerDesk');
+                            const deskLabel = roleAccess.isAdmin ? t('governanceDesk') : t('managerDesk');
                             if (
-                              isStaff &&
+                              canDeskQard &&
                               group.type === 'loan_vote_requested' &&
                               (subjLower.includes('initiate vote') || subjLower.includes('ready to initiate')) &&
                               onOpenManagerDeskTab
@@ -1147,7 +1171,7 @@ export function NotificationsView({
                               );
                             }
                             if (
-                              (isStaff || isSmsReceiver) &&
+                              canDeskContributions &&
                               group.type === 'contribution_placed_manager' &&
                               onOpenManagerDeskTab
                             ) {
@@ -1198,7 +1222,7 @@ export function NotificationsView({
                                 group.type === 'loan_rejected_notice' ||
                                 group.type === 'loan_repayment_notice' ||
                                 group.type === 'loan_repayment_rejected') &&
-                              user.role !== 'admin' &&
+                              canAccessMemberQard &&
                               onNavigate
                             ) {
                               return (

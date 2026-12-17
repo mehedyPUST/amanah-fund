@@ -21,6 +21,7 @@ import type {
 } from '../types/coop.ts';
 import { formatMoney, formatShortDate } from '../utils/format.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
+import { resolveDashboardRoleAccess } from '../utils/navigation.ts';
 
 const LIFECYCLE_IMAGE_URL =
   'https://i.ibb.co.com/S4dSNDDf/Gemini-Generated-Image-78977406ad2fca69.jpg';
@@ -205,7 +206,7 @@ export function MobileDashboardBanner({
     }, delayMs);
   };
 
-  const isAdmin = user.role === 'admin';
+  const isAdmin = resolveDashboardRoleAccess(user, personal).isAdmin;
   const ccy = config.currency || 'BDT';
 
   const slides: BannerSlide[] = useMemo(() => {

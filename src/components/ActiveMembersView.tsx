@@ -36,6 +36,7 @@ import type {
 import { api } from '../utils/api.ts';
 import { downloadMembershipApplicationPdf } from '../utils/applicationFormPdf.ts';
 import { formatMoney, formatShortDate } from '../utils/format.ts';
+import { resolveDashboardRoleAccess } from '../utils/navigation.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { isAdminOnlyUser, normalizeUserRoles } from '../utils/roles.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
@@ -389,7 +390,7 @@ export function ActiveMembersView({
   }, [enriched, search, roleFilter, sortBy, t]);
 
   const activeTerm = committees?.activeTerm ?? null;
-  const isViewerAdmin = user?.role === 'admin';
+  const isViewerAdmin = resolveDashboardRoleAccess(user).isAdmin;
 
   if (!user) {
     return (

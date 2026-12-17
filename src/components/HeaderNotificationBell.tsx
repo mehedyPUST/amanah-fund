@@ -31,6 +31,7 @@ import type {
   PublicUser,
 } from '../types/coop.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
+import { resolveDashboardRoleAccess } from '../utils/navigation.ts';
 import {
   buildBellAlerts,
   type AlertIconKey,
@@ -214,19 +215,20 @@ export function HeaderNotificationBell({
     };
   }, [open, closeModal]);
 
-  const isCommitteeStaff = Boolean(
-    overview?.personal.isAccountsMember ||
-      overview?.personal.isShuraMember ||
-      overview?.personal.isBankHolderMember ||
-      overview?.personal.isSmsReceiver
+  const roleAccess = useMemo(
+    () => resolveDashboardRoleAccess(user, overview?.personal),
+    [user, overview?.personal]
   );
+  const isCommitteeStaff = roleAccess.isCommitteeMember;
 
   const userUnread = useMemo(
     () =>
       notifications.filter(
-        (n) => !n.readByRecipient && isNotificationForUser(n, user, isCommitteeStaff)
+        (n) =>
+          !n.readByRecipient &&
+          isNotificationForUser(n, { ...user, role: roleAccess.baseRole }, isCommitteeStaff)
       ),
-    [notifications, user, isCommitteeStaff]
+    [notifications, user, roleAccess.baseRole, isCommitteeStaff]
   );
 
   const hasUnreadPriority = useMemo(

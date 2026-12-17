@@ -12,6 +12,11 @@ import {
   resolveMonthlyContributionTarget,
 } from './contributionSchedule.ts';
 import { formatBillingMonth, formatDateTime, formatMoney, getDhakaCurrentYearMonth } from './format.ts';
+import {
+  canAccessCommitteeDeskTab,
+  canAccessDashboardSection,
+  resolveDashboardRoleAccess,
+} from './navigation.ts';
 import { computeEffectiveMemberStartMonth, resolveProjectStartMonth } from './projectDates.ts';
 
 export type AlertTone = 'emerald' | 'amber' | 'rose' | 'red' | 'sky' | 'slate';
@@ -100,9 +105,11 @@ export function buildBellAlerts({
   now = new Date(),
 }: {
   user: Pick<PublicUser, 'id' | 'role'> & {
+    roles?: PublicUser['roles'];
     joinedAt?: string;
     activeSessionRole?: PublicUser['activeSessionRole'];
     sessionRoleLocked?: boolean;
+    availableSessionRoles?: PublicUser['availableSessionRoles'];
   };
   userUnread: EmailNotification[];
   overview: DashboardOverview | null;
@@ -113,25 +120,22 @@ export function buildBellAlerts({
 }): BellAlertItem[] {
   const list: BellAlertItem[] = [];
   const ccy = overview?.config.currency || 'BDT';
-  const lockedSessionRole = user.sessionRoleLocked ? user.activeSessionRole : undefined;
-  const isAccountsMember = lockedSessionRole
-    ? lockedSessionRole === 'accounts_committee'
-    : Boolean(overview?.personal.isAccountsMember);
-  const isShuraMember = lockedSessionRole
-    ? lockedSessionRole === 'shura_member'
-    : Boolean(overview?.personal.isShuraMember);
-  const isBankHolderMember = lockedSessionRole
-    ? lockedSessionRole === 'bank_holder'
-    : Boolean(overview?.personal.isBankHolderMember);
-  const isSmsReceiver = lockedSessionRole
-    ? lockedSessionRole === 'bank_holder' && Boolean(overview?.personal.isSmsReceiver)
-    : Boolean(overview?.personal.isSmsReceiver);
+  const roleAccess = resolveDashboardRoleAccess(user, overview?.personal);
+  const {
+    isAdmin,
+    isAccountsMember,
+    isShuraMember,
+    isSmsReceiver,
+    isGovernanceCommittee,
+  } = roleAccess;
   const hasDesignatedSmsReceiver = Boolean(overview?.personal.hasDesignatedSmsReceiver);
   const hasSeatedAccountsCommittee = Boolean(overview?.personal.hasSeatedAccountsCommittee);
-  const isGovernanceStaff =
-    user.role === 'admin' || isAccountsMember || isShuraMember;
-  const isStaff =
-    isGovernanceStaff || isBankHolderMember || isSmsReceiver;
+  const canDeskQard = canAccessCommitteeDeskTab('qard-hasan', roleAccess);
+  const canDeskContributions = canAccessCommitteeDeskTab('contributions', roleAccess);
+  const canAccessRegistry = canAccessDashboardSection('member-registry', roleAccess);
+  const canAccessMemberQard = canAccessDashboardSection('qard-hasan', roleAccess);
+  const canAccessMemberContribs = canAccessDashboardSection('monthly-contribution', roleAccess);
+  const canAccessMyAmanah = canAccessDashboardSection('my-amanah', roleAccess);
   const currentMonth = getDhakaCurrentYearMonth(now).monthKey;
   const currentMonthLabel = formatBillingMonth(currentMonth);
   const coveredLoanIds = new Set<string>();
@@ -165,7 +169,7 @@ export function buildBellAlerts({
         title: resolveTypeTitle(n.type, tNotif('types.loan_approved_confirmation')),
         detail: n.subject,
         timestampLabel,
-        targetTab: user.role === 'admin' ? 'voting' : 'qard-hasan',
+        targetTab: canAccessMemberQard ? 'qard-hasan' : 'voting',
       });
     } else if (n.type === 'loan_shura_review_requested') {
       list.push({
@@ -178,8 +182,12 @@ export function buildBellAlerts({
         title: resolveTypeTitle('loan_shura_review_requested', n.subject),
         detail: n.subject,
         timestampLabel,
-        targetTab: isStaff ? 'committee-desk' : 'qard-hasan',
-        managerDeskTab: isStaff ? 'qard-hasan' : undefined,
+        targetTab: canDeskQard
+          ? 'committee-desk'
+          : canAccessMemberQard
+            ? 'qard-hasan'
+            : 'notifications',
+        managerDeskTab: canDeskQard ? 'qard-hasan' : undefined,
       });
     } else if (n.type === 'loan_shura_declined') {
       list.push({
@@ -192,7 +200,12 @@ export function buildBellAlerts({
         title: resolveTypeTitle('loan_shura_declined', n.subject),
         detail: n.subject,
         timestampLabel,
-        targetTab: 'qard-hasan',
+        targetTab: canAccessMemberQard
+          ? 'qard-hasan'
+          : canDeskQard
+            ? 'committee-desk'
+            : 'notifications',
+        managerDeskTab: !canAccessMemberQard && canDeskQard ? 'qard-hasan' : undefined,
       });
     } else if (n.type === 'loan_shura_all_signed' || n.type === 'loan_accounts_handover') {
       if (n.relatedId) coveredLoanIds.add(n.relatedId);
@@ -206,7 +219,12 @@ export function buildBellAlerts({
         title: resolveTypeTitle(n.type, n.subject),
         detail: n.subject,
         timestampLabel,
-        targetTab: 'qard-hasan',
+        targetTab: canAccessMemberQard
+          ? 'qard-hasan'
+          : canDeskQard
+            ? 'committee-desk'
+            : 'notifications',
+        managerDeskTab: !canAccessMemberQard && canDeskQard ? 'qard-hasan' : undefined,
       });
     } else if (n.type === 'loan_rejected_notice') {
       list.push({
@@ -219,7 +237,7 @@ export function buildBellAlerts({
         title: tNotif('types.loan_rejected_notice'),
         detail: n.subject,
         timestampLabel,
-        targetTab: user.role === 'admin' ? 'notifications' : 'qard-hasan',
+        targetTab: canAccessMemberQard ? 'qard-hasan' : 'notifications',
       });
     } else if (n.type === 'contribution_placed_manager') {
       list.push({
@@ -232,8 +250,12 @@ export function buildBellAlerts({
         title: tNotif('types.contribution_placed_manager'),
         detail: n.subject,
         timestampLabel,
-        targetTab: isStaff ? 'committee-desk' : 'monthly-contribution',
-        managerDeskTab: isStaff ? 'contributions' : undefined,
+        targetTab: canDeskContributions
+          ? 'committee-desk'
+          : canAccessMemberContribs
+            ? 'monthly-contribution'
+            : 'notifications',
+        managerDeskTab: canDeskContributions ? 'contributions' : undefined,
       });
     } else if (n.type === 'contribution_accepted' || n.type === 'contribution_rejected') {
       const isAccepted = n.type === 'contribution_accepted';
@@ -249,7 +271,7 @@ export function buildBellAlerts({
           : tNotif('types.contribution_rejected'),
         detail: n.subject,
         timestampLabel,
-        targetTab: user.role === 'admin' ? 'notifications' : 'monthly-contribution',
+        targetTab: canAccessMemberContribs ? 'monthly-contribution' : 'notifications',
       });
     } else if (n.type === 'monthly_contribution_reminder') {
       hasReminderNotif = true;
@@ -263,8 +285,8 @@ export function buildBellAlerts({
         title: tNotif('bell.pendingContributionReminder'),
         detail: n.subject,
         timestampLabel,
-        targetTab: user.role === 'admin' ? 'notifications' : 'monthly-contribution',
-        billingMonth: user.role === 'admin' ? undefined : currentMonth,
+        targetTab: canAccessMemberContribs ? 'monthly-contribution' : 'notifications',
+        billingMonth: canAccessMemberContribs ? currentMonth : undefined,
       });
     } else if (n.type === 'loan_repayment_rejected' || n.type === 'loan_repayment_notice') {
       const isRejected = n.type === 'loan_repayment_rejected';
@@ -280,7 +302,7 @@ export function buildBellAlerts({
           : tNotif('types.loan_repayment_notice'),
         detail: n.subject,
         timestampLabel,
-        targetTab: user.role === 'admin' ? 'notifications' : 'qard-hasan',
+        targetTab: canAccessMemberQard ? 'qard-hasan' : 'notifications',
       });
     } else if (n.type === 'profit_distribution_notice') {
       list.push({
@@ -293,7 +315,7 @@ export function buildBellAlerts({
         title: tNotif('types.profit_distribution_notice'),
         detail: n.subject,
         timestampLabel,
-        targetTab: user.role === 'admin' ? 'fund-overview' : 'my-amanah',
+        targetTab: canAccessMyAmanah ? 'my-amanah' : 'fund-overview',
       });
     } else if (n.type === 'meeting_scheduled') {
       list.push({
@@ -335,11 +357,11 @@ export function buildBellAlerts({
         title: tNotif('types.loan_guarantor_requested'),
         detail: n.subject,
         timestampLabel,
-        targetTab: 'qard-hasan',
+        targetTab: canAccessMemberQard ? 'qard-hasan' : 'notifications',
       });
     } else if (n.type === 'loan_vote_requested' || n.type === 'decision_vote_requested') {
       const isManagerReviewNotice =
-        isStaff &&
+        canDeskQard &&
         n.type === 'loan_vote_requested' &&
         (subjLower.includes('initiate vote') || subjLower.includes('ready to initiate'));
       list.push({
@@ -371,7 +393,7 @@ export function buildBellAlerts({
         title: tNotif('types.signup_pending_admin'),
         detail: n.subject,
         timestampLabel,
-        targetTab: isStaff ? 'member-registry' : 'notifications',
+        targetTab: canAccessRegistry ? 'member-registry' : 'notifications',
       });
     } else if (n.type === 'signup_activation_issued') {
       list.push({
@@ -410,7 +432,7 @@ export function buildBellAlerts({
         title: tNotif('types.profile_update_requested'),
         detail: n.subject,
         timestampLabel,
-        targetTab: 'member-registry',
+        targetTab: canAccessRegistry ? 'member-registry' : 'notifications',
       });
     } else if (n.type === 'profile_update_reviewed') {
       list.push({
@@ -448,7 +470,7 @@ export function buildBellAlerts({
       (l) =>
         l.status === 'approved_pending_disbursement' &&
         !coveredLoanIds.has(l.id) &&
-        (l.borrowerId === user.id || isStaff)
+        (l.borrowerId === user.id || canDeskQard)
     )
     .forEach((l) => {
       list.push({
@@ -463,13 +485,17 @@ export function buildBellAlerts({
             : tNotif('bell.approvedLoanReadyDisburse'),
         detail: `${l.id} · ${l.borrowerName} · ${formatMoney(l.amount, ccy)}`,
         timestampLabel: formatDateTime(l.approvedAt || l.requestedAt),
-        targetTab: isStaff ? 'committee-desk' : 'qard-hasan',
-        managerDeskTab: isStaff ? 'qard-hasan' : undefined,
+        targetTab: canDeskQard
+          ? 'committee-desk'
+          : canAccessMemberQard
+            ? 'qard-hasan'
+            : 'notifications',
+        managerDeskTab: canDeskQard ? 'qard-hasan' : undefined,
       });
     });
 
   // Admins do not contribute, so skip personal contribution due reminders for Admins
-  if (user.role !== 'admin') {
+  if (!isAdmin) {
     const effectiveStartYm = resolveProjectStartMonth(overview?.config);
     const memberEffectiveStartYm = computeEffectiveMemberStartMonth(
       user.joinedAt,
@@ -519,10 +545,9 @@ export function buildBellAlerts({
     }
   }
 
-  if ((isShuraMember || user.role === 'admin') && (overview?.treasury.pendingShuraReviewCount || 0) > 0) {
+  if ((isShuraMember || isAdmin) && (overview?.treasury.pendingShuraReviewCount || 0) > 0) {
     const count = overview?.treasury.pendingShuraReviewCount || 0;
-    const deskLabel =
-      user.role === 'admin' ? tNotif('view.governanceDesk') : tNotif('view.managerDesk');
+    const deskLabel = isAdmin ? tNotif('view.governanceDesk') : tNotif('view.managerDesk');
     list.push({
       id: 'staff-pending-shura-reviews',
       group: 'governance',
@@ -537,10 +562,9 @@ export function buildBellAlerts({
     });
   }
 
-  if (isGovernanceStaff && (overview?.treasury.pendingLoansReviewCount || 0) > 0) {
+  if ((isGovernanceCommittee || isAdmin) && (overview?.treasury.pendingLoansReviewCount || 0) > 0) {
     const count = overview?.treasury.pendingLoansReviewCount || 0;
-    const deskLabel =
-      user.role === 'admin' ? tNotif('view.governanceDesk') : tNotif('view.managerDesk');
+    const deskLabel = isAdmin ? tNotif('view.governanceDesk') : tNotif('view.managerDesk');
     list.push({
       id: 'staff-pending-loan-reviews',
       group: 'treasury',
@@ -549,10 +573,9 @@ export function buildBellAlerts({
       categoryLabel: tNotif('bell.categoryQueue'),
       title: tNotif('bell.loansAwaitingVoteTitle'),
       detail: tNotif('bell.loansAwaitingVoteDetail', { count, desk: deskLabel }),
-      timestampLabel:
-        user.role === 'admin'
-          ? tNotif('bell.governanceDeskQueue')
-          : tNotif('bell.managerDeskQueue'),
+      timestampLabel: isAdmin
+        ? tNotif('bell.governanceDeskQueue')
+        : tNotif('bell.managerDeskQueue'),
       targetTab: 'committee-desk',
       managerDeskTab: 'qard-hasan',
     });
@@ -560,7 +583,7 @@ export function buildBellAlerts({
 
   const canVerifyCentral = hasDesignatedSmsReceiver
     ? isSmsReceiver
-    : isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
+    : isAccountsMember || (!hasSeatedAccountsCommittee && isAdmin);
   if (canVerifyCentral && (overview?.treasury.pendingContributionsCount || 0) > 0) {
     const count = overview?.treasury.pendingContributionsCount || 0;
     list.push({
@@ -579,7 +602,7 @@ export function buildBellAlerts({
     });
   }
 
-  if (user.role === 'admin' && overview?.config) {
+  if (isAdmin && overview?.config) {
     const rateReviewStatus = computeContributionRateReviewStatus(overview.config, now);
     if (rateReviewStatus.isDue) {
       list.push({

@@ -335,19 +335,81 @@ function resolveCanonicalMobileTileId(rawId: string): MobileMemberTileId {
   return LEGACY_MOBILE_TILE_ID_MAP[trimmed] ?? (trimmed as MobileMemberTileId);
 }
 
-export function filterMobileTileCatalog(options?: {
+export interface MobileTileAccessOptions {
   allowManagerTiles?: boolean;
   allowAdminTiles?: boolean;
-}): MobileMemberTileMeta[] {
+  isGovernanceCommittee?: boolean;
+  isAccountsMember?: boolean;
+  isShuraMember?: boolean;
+  isBankHolderMember?: boolean;
+  isSmsReceiver?: boolean;
+}
+
+export function isMobileTileAllowed(
+  item: Pick<MobileMemberTileMeta, 'id' | 'managerOnly' | 'adminOnly' | 'memberOnly'>,
+  options?: MobileTileAccessOptions
+): boolean {
   const allowManagerTiles = Boolean(options?.allowManagerTiles);
   const allowAdminTiles = Boolean(options?.allowAdminTiles);
-  return MOBILE_MEMBER_TILE_CATALOG.filter((item) => {
-    if (allowAdminTiles) {
-      return !item.memberOnly && (allowManagerTiles || !item.managerOnly);
-    }
-    if (item.adminOnly) return false;
+
+  if (allowAdminTiles) {
+    return !item.memberOnly && (allowManagerTiles || !item.managerOnly);
+  }
+  if (item.adminOnly) {
+    return false;
+  }
+
+  const hasCommitteeDetail =
+    options?.isGovernanceCommittee !== undefined ||
+    options?.isAccountsMember !== undefined ||
+    options?.isShuraMember !== undefined ||
+    options?.isBankHolderMember !== undefined ||
+    options?.isSmsReceiver !== undefined;
+
+  if (!hasCommitteeDetail) {
     return allowManagerTiles ? true : !item.managerOnly;
-  });
+  }
+
+  const isAccounts = Boolean(options?.isAccountsMember);
+  const isShura = Boolean(options?.isShuraMember);
+  const isGovernance =
+    options?.isGovernanceCommittee !== undefined
+      ? Boolean(options.isGovernanceCommittee)
+      : isAccounts || isShura;
+  const isBankHolder = Boolean(options?.isBankHolderMember);
+  const isSms = Boolean(options?.isSmsReceiver);
+  const hasAnyCommitteeAccess = allowManagerTiles || isGovernance || isBankHolder || isSms;
+
+  if (item.id === 'approval-queues' && isBankHolder && !isSms && !isGovernance) {
+    return false;
+  }
+
+  if (!item.managerOnly) {
+    return true;
+  }
+
+  if (!hasAnyCommitteeAccess) {
+    return false;
+  }
+
+  switch (item.id) {
+    case 'member-registry':
+    case 'review-qard-hasan':
+      return isGovernance;
+    case 'verify-contributions':
+    case 'verify-installments':
+      return isAccounts || isSms;
+    case 'committee-desk':
+      return true;
+    default:
+      return true;
+  }
+}
+
+export function filterMobileTileCatalog(
+  options?: MobileTileAccessOptions
+): MobileMemberTileMeta[] {
+  return MOBILE_MEMBER_TILE_CATALOG.filter((item) => isMobileTileAllowed(item, options));
 }
 
 export function shouldShowManagerTileBadge(
@@ -366,7 +428,7 @@ export function shouldShowManagerTileBadge(
 
 export function sanitizeMobileMemberOverviewIcons(
   raw: unknown,
-  options?: { allowManagerTiles?: boolean; allowAdminTiles?: boolean }
+  options?: MobileTileAccessOptions
 ): MobileMemberOverviewIconsConfig | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return null;
@@ -376,11 +438,22 @@ export function sanitizeMobileMemberOverviewIcons(
     return null;
   }
 
-  const allowed = options?.allowAdminTiles
-    ? ADMIN_VALID_IDS
-    : options?.allowManagerTiles
-      ? MANAGER_VALID_IDS
-      : NON_MANAGER_VALID_IDS;
+  const hasCommitteeDetail =
+    options?.isGovernanceCommittee !== undefined ||
+    options?.isAccountsMember !== undefined ||
+    options?.isShuraMember !== undefined ||
+    options?.isBankHolderMember !== undefined ||
+    options?.isSmsReceiver !== undefined;
+
+  const allowed = hasCommitteeDetail
+    ? new Set<MobileMemberTileId>(
+        filterMobileTileCatalog(options).map((item) => item.id)
+      )
+    : options?.allowAdminTiles
+      ? ADMIN_VALID_IDS
+      : options?.allowManagerTiles
+        ? MANAGER_VALID_IDS
+        : NON_MANAGER_VALID_IDS;
 
   const seen = new Set<MobileMemberTileId>();
 
@@ -407,8 +480,23 @@ export function resolveMemberMobileOverviewIcons(params: {
   coopIcons?: MobileMemberOverviewIconsConfig | null;
   isManager: boolean;
   isAdmin?: boolean;
+  isGovernanceCommittee?: boolean;
+  isAccountsMember?: boolean;
+  isShuraMember?: boolean;
+  isBankHolderMember?: boolean;
+  isSmsReceiver?: boolean;
 }): MobileMemberOverviewIconsConfig {
-  const { userIcons, coopIcons, isManager, isAdmin = false } = params;
+  const {
+    userIcons,
+    coopIcons,
+    isManager,
+    isAdmin = false,
+    isGovernanceCommittee,
+    isAccountsMember,
+    isShuraMember,
+    isBankHolderMember,
+    isSmsReceiver,
+  } = params;
 
   if (isAdmin) {
     const sanitizedAdmin = userIcons
@@ -424,23 +512,47 @@ export function resolveMemberMobileOverviewIcons(params: {
     };
   }
 
+  const accessOptions: MobileTileAccessOptions = {
+    allowManagerTiles: isManager,
+    allowAdminTiles: false,
+    isGovernanceCommittee,
+    isAccountsMember,
+    isShuraMember,
+    isBankHolderMember,
+    isSmsReceiver,
+  };
+
   const sanitizedUser = userIcons
-    ? sanitizeMobileMemberOverviewIcons(userIcons, { allowManagerTiles: isManager })
+    ? sanitizeMobileMemberOverviewIcons(userIcons, accessOptions)
     : null;
   const sanitizedCoop = coopIcons
-    ? sanitizeMobileMemberOverviewIcons(coopIcons, { allowManagerTiles: false })
+    ? sanitizeMobileMemberOverviewIcons(coopIcons, {
+        ...accessOptions,
+        allowManagerTiles: false,
+        isGovernanceCommittee:
+          isGovernanceCommittee !== undefined ? false : undefined,
+        isAccountsMember: isAccountsMember !== undefined ? false : undefined,
+        isShuraMember: isShuraMember !== undefined ? false : undefined,
+        isBankHolderMember,
+        isSmsReceiver,
+      })
     : null;
 
-  const base = sanitizedUser ?? sanitizedCoop ?? DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS;
+  const base =
+    sanitizedUser ??
+    sanitizedCoop ??
+    sanitizeMobileMemberOverviewIcons(DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS, accessOptions) ??
+    DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS;
   const services = [...base.services];
   const more = [...base.more];
 
   // For managers who haven't customized their personal layout yet, ensure
-  // manager tools are included in More so nothing disappears when coop defaults change.
+  // permitted manager tools are included in More so nothing disappears when coop defaults change.
   if (isManager && !sanitizedUser) {
     const present = new Set<MobileMemberTileId>([...services, ...more]);
     for (const mgrId of MANAGER_EXTRA_TILES) {
-      if (!present.has(mgrId)) {
+      const meta = MOBILE_MEMBER_TILE_MAP[mgrId];
+      if (!present.has(mgrId) && meta && isMobileTileAllowed(meta, accessOptions)) {
         more.push(mgrId);
       }
     }

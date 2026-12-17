@@ -58,6 +58,7 @@ import {
 } from '../utils/format.ts';
 import { computeTargetLoanP2pFundingSummary } from '../utils/p2pDues.ts';
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
+import { getAllowedCommitteeDeskTabs } from '../utils/navigation.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
@@ -1617,23 +1618,18 @@ export function CommitteeDeskView({
   ];
 
   const visibleTabs = useMemo(() => {
-    const isAdminUser = user.role === 'admin';
-    if (isAdminUser || isAccountsMember) {
-      return tabs;
-    }
-    if (isShuraMember) {
-      const shuraSet = new Set<CommitteeDeskTab>([
-        'qard-hasan',
-        'ballots',
-        'meetings-profiles',
-      ]);
-      return tabs.filter((tabItem) => shuraSet.has(tabItem.id));
-    }
-    if (isBankHolderMember || isSmsReceiver) {
-      const bankSet = new Set<CommitteeDeskTab>(['contributions', 'installments']);
-      return tabs.filter((tabItem) => bankSet.has(tabItem.id));
-    }
-    return tabs;
+    const allowedSet = new Set<CommitteeDeskTab>(
+      getAllowedCommitteeDeskTabs({
+        isAdmin: user.role === 'admin',
+        isAccountsMember,
+        isShuraMember,
+        isBankHolderMember,
+        isSmsReceiver,
+      })
+    );
+    return allowedSet.size > 0
+      ? tabs.filter((tabItem) => allowedSet.has(tabItem.id))
+      : tabs;
   }, [tabs, user.role, isAccountsMember, isShuraMember, isBankHolderMember, isSmsReceiver]);
 
   useEffect(() => {

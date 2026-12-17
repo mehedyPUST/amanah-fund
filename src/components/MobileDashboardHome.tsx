@@ -38,12 +38,12 @@ import {
   resolveMemberMobileOverviewIcons,
 } from '../utils/mobileOverviewTiles.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
+import {
+  canAccessCommitteeDeskTab,
+  resolveDashboardRoleAccess,
+} from '../utils/navigation.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
-import {
-  resolveAvailableSessionRoles,
-  resolveEffectiveActiveSessionRole,
-} from '../utils/roles.ts';
 import { useCoopSession } from './AppProviders.tsx';
 import type { CommitteeDeskTab } from './CommitteeDeskView.tsx';
 import { MobileDashboardBanner } from './MobileDashboardBanner.tsx';
@@ -371,23 +371,31 @@ export function MobileDashboardHome({
   const tIconEditor = useTranslations('MobileIconEditor');
   const [activeSheet, setActiveSheet] = useState<MobileSheetId>(null);
   const [moreExpanded, setMoreExpanded] = useState(false);
-  const resolvedAvailableRoles =
-    availableSessionRoles ??
-    resolveAvailableSessionRoles(
-      {
-        ...user,
-        availableSessionRoles:
-          overview?.personal.availableSessionRoles ?? user.availableSessionRoles,
-      },
-      overview?.personal && !overview.personal.availableSessionRoles ? overview.personal : undefined
-    );
-  const resolvedActiveRole =
-    activeSessionRole ??
-    resolveEffectiveActiveSessionRole(
-      resolvedAvailableRoles,
-      user.activeSessionRole ?? overview?.personal.activeSessionRole,
-      user.role
-    );
+  const roleAccess = resolveDashboardRoleAccess(
+    {
+      ...user,
+      activeSessionRole: activeSessionRole ?? user.activeSessionRole,
+      availableSessionRoles:
+        availableSessionRoles ??
+        overview?.personal.availableSessionRoles ??
+        user.availableSessionRoles,
+    },
+    overview?.personal
+  );
+  const {
+    availableSessionRoles: resolvedAvailableRoles,
+    activeSessionRole: resolvedActiveRole,
+    isAdmin,
+    isAccountsMember,
+    isShuraMember,
+    isBankHolderMember,
+    isSmsReceiver,
+    isGovernanceCommittee,
+    isCommitteeMember,
+  } = roleAccess;
+  const canDeskQard = canAccessCommitteeDeskTab('qard-hasan', roleAccess);
+  const canDeskContributions = canAccessCommitteeDeskTab('contributions', roleAccess);
+  const canDeskInstallments = canAccessCommitteeDeskTab('installments', roleAccess);
   const handleRoleSwitch = async (nextRole: SessionRole): Promise<void> => {
     if (onSwitchRole) {
       await onSwitchRole(nextRole);
@@ -395,31 +403,17 @@ export function MobileDashboardHome({
     }
     await switchSessionRole(nextRole);
   };
-  const isAdmin = user.role === 'admin';
-  const lockedSessionRole = user.sessionRoleLocked ? resolvedActiveRole : undefined;
-  const isAccountsMember = lockedSessionRole
-    ? lockedSessionRole === 'accounts_committee'
-    : Boolean(overview?.personal.isAccountsMember);
-  const isShuraMember = lockedSessionRole
-    ? lockedSessionRole === 'shura_member'
-    : Boolean(overview?.personal.isShuraMember);
-  const isBankHolderMember = lockedSessionRole
-    ? lockedSessionRole === 'bank_holder'
-    : Boolean(overview?.personal.isBankHolderMember);
-  const isSmsReceiver = lockedSessionRole
-    ? lockedSessionRole === 'bank_holder' && Boolean(overview?.personal.isSmsReceiver)
-    : Boolean(overview?.personal.isSmsReceiver);
-  const isGovernanceCommittee = Boolean(!isAdmin && (isAccountsMember || isShuraMember));
-  const isCommitteeMember = Boolean(
-    !isAdmin && (isAccountsMember || isShuraMember || isBankHolderMember || isSmsReceiver)
-  );
-  const isStaff = isAdmin || isCommitteeMember;
   const [iconDraft, setIconDraft] = useState<MobileMemberOverviewIconsConfig>(() =>
     resolveMemberMobileOverviewIcons({
       userIcons: user.mobileOverviewIcons,
       coopIcons: overview?.config.mobileMemberOverviewIcons,
       isManager: isCommitteeMember,
-      isAdmin: user.role === 'admin',
+      isAdmin,
+      isGovernanceCommittee,
+      isAccountsMember,
+      isShuraMember,
+      isBankHolderMember,
+      isSmsReceiver,
     })
   );
   const [iconsSaving, setIconsSaving] = useState(false);
@@ -711,41 +705,29 @@ export function MobileDashboardHome({
     return { loan, progressPct, stageCaption, barColor };
   })();
 
-  const filterRoleRestrictedTiles = (
-    cfg: MobileMemberOverviewIconsConfig
-  ): MobileMemberOverviewIconsConfig => {
-    if (isAdmin || isGovernanceCommittee) return cfg;
-    const hideGovernanceOnly = (id: MobileMemberTileId) => {
-      if (id === 'member-registry') return false;
-      if (!isAccountsMember && id === 'review-qard-hasan' && !isShuraMember) return false;
-      if (isBankHolderMember && !isSmsReceiver && (id === 'verify-contributions' || id === 'verify-installments' || id === 'approval-queues')) {
-        return false;
-      }
-      return true;
-    };
-    return {
-      services: cfg.services.filter(hideGovernanceOnly),
-      more: cfg.more.filter(hideGovernanceOnly),
-    };
-  };
+  const resolvedMemberIcons = resolveMemberMobileOverviewIcons({
+    userIcons: user.mobileOverviewIcons,
+    coopIcons: config.mobileMemberOverviewIcons,
+    isManager: isCommitteeMember,
+    isAdmin,
+    isGovernanceCommittee,
+    isAccountsMember,
+    isShuraMember,
+    isBankHolderMember,
+    isSmsReceiver,
+  });
 
-  const resolvedMemberIcons = filterRoleRestrictedTiles(
-    resolveMemberMobileOverviewIcons({
-      userIcons: user.mobileOverviewIcons,
-      coopIcons: config.mobileMemberOverviewIcons,
-      isManager: isCommitteeMember,
-      isAdmin,
-    })
-  );
-
-  const coopOrBuiltinDefaultIcons = filterRoleRestrictedTiles(
-    resolveMemberMobileOverviewIcons({
-      userIcons: null,
-      coopIcons: config.mobileMemberOverviewIcons,
-      isManager: isCommitteeMember,
-      isAdmin,
-    })
-  );
+  const coopOrBuiltinDefaultIcons = resolveMemberMobileOverviewIcons({
+    userIcons: null,
+    coopIcons: config.mobileMemberOverviewIcons,
+    isManager: isCommitteeMember,
+    isAdmin,
+    isGovernanceCommittee,
+    isAccountsMember,
+    isShuraMember,
+    isBankHolderMember,
+    isSmsReceiver,
+  });
 
   useEffect(() => {
     if (activeSheet !== 'customize-icons') {
@@ -1702,8 +1684,8 @@ export function MobileDashboardHome({
             type="button"
             onClick={() => {
               setActiveSheet(null);
-              if (isStaff && onOpenManagerDeskTab) onOpenManagerDeskTab('qard-hasan');
-              else onNavigate(isStaff ? 'committee-desk' : 'qard-hasan');
+              if (canDeskQard && onOpenManagerDeskTab) onOpenManagerDeskTab('qard-hasan');
+              else onNavigate(canDeskQard ? 'committee-desk' : 'qard-hasan');
             }}
             className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
           >
@@ -1716,7 +1698,7 @@ export function MobileDashboardHome({
                   {tDash('sheets.pendingLoanReviews')}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
-                  {isStaff
+                  {canDeskQard
                     ? pendingGuarantorLoansCount > 0
                       ? tDash('sheets.initiateBallotGuarantor', { count: pendingGuarantorLoansCount })
                       : tDash('sheets.initiateBallotInDesk', {
@@ -1767,10 +1749,10 @@ export function MobileDashboardHome({
             type="button"
             onClick={() => {
               setActiveSheet(null);
-              if (isStaff && onOpenManagerDeskTab) onOpenManagerDeskTab('contributions');
+              if (canDeskContributions && onOpenManagerDeskTab) onOpenManagerDeskTab('contributions');
               else
                 onNavigate(
-                  isCommitteeMember
+                  canDeskContributions
                     ? 'committee-desk'
                     : isAdmin
                       ? 'transaction-history'
@@ -1788,7 +1770,7 @@ export function MobileDashboardHome({
                   {tDash('sheets.pendingDeposits')}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
-                  {isStaff
+                  {canDeskContributions
                     ? tDash('sheets.reviewInDesk', {
                         desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
                       })
@@ -1808,8 +1790,8 @@ export function MobileDashboardHome({
             type="button"
             onClick={() => {
               setActiveSheet(null);
-              if (isStaff && onOpenManagerDeskTab) onOpenManagerDeskTab('qard-hasan');
-              else onNavigate(isStaff ? 'committee-desk' : 'qard-hasan');
+              if (canDeskQard && onOpenManagerDeskTab) onOpenManagerDeskTab('qard-hasan');
+              else onNavigate(canDeskQard ? 'committee-desk' : 'qard-hasan');
             }}
             className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
           >
@@ -1822,7 +1804,7 @@ export function MobileDashboardHome({
                   {tDash('sheets.awaitingDisbursement')}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
-                  {isStaff
+                  {canDeskQard
                     ? tDash('sheets.confirmPayoutInDesk', {
                         desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
                       })
@@ -1842,10 +1824,10 @@ export function MobileDashboardHome({
             type="button"
             onClick={() => {
               setActiveSheet(null);
-              if (isStaff && onOpenManagerDeskTab) onOpenManagerDeskTab('installments');
+              if (canDeskInstallments && onOpenManagerDeskTab) onOpenManagerDeskTab('installments');
               else
                 onNavigate(
-                  isCommitteeMember
+                  canDeskInstallments
                     ? 'committee-desk'
                     : isAdmin
                       ? 'transaction-history'
@@ -1863,7 +1845,7 @@ export function MobileDashboardHome({
                   {tDash('sheets.pendingRepayments')}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
-                  {isStaff
+                  {canDeskInstallments
                     ? tDash('sheets.verifyInstallmentsInDesk', {
                         desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
                       })
@@ -2003,6 +1985,11 @@ export function MobileDashboardHome({
           onChange={setIconDraft}
           allowManagerTiles={isCommitteeMember || isAdmin}
           allowAdminTiles={isAdmin}
+          isGovernanceCommittee={isGovernanceCommittee}
+          isAccountsMember={isAccountsMember}
+          isShuraMember={isShuraMember}
+          isBankHolderMember={isBankHolderMember}
+          isSmsReceiver={isSmsReceiver}
           onReset={() => void handleResetMemberIcons()}
           disableReset={
             iconsSaving ||

@@ -43,6 +43,7 @@ import {
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
 import { scrollFilterButtonWithNeighbors } from '../utils/scrollFilterBar.ts';
+import { resolveDashboardRoleAccess } from '../utils/navigation.ts';
 import { useCoopSession } from './AppProviders.tsx';
 import { SignedLoanDossierModal } from './SignedLoanDossierModal.tsx';
 import { StatusText } from './StatusText.tsx';
@@ -112,7 +113,7 @@ export function TransactionHistoryView({
   const t = useTranslations('Transactions');
   const tCommon = useTranslations('Common');
   const ccy = config?.currency || 'BDT';
-  const isAdmin = user.role === 'admin';
+  const isAdmin = resolveDashboardRoleAccess(user).isAdmin;
   const isStaff = isAdmin || isCommitteeStaff;
 
   const [scope, setScope] = useState<'mine' | 'all'>(isAdmin ? 'all' : 'mine');
@@ -774,6 +775,7 @@ export function TransactionHistoryView({
                 {tCommon('resetFilters')}
               </button>
             ) : (
+              !isAdmin &&
               onNavigate && (
                 <>
                   <button
@@ -923,7 +925,10 @@ export function TransactionHistoryView({
                           </div>
                         )}
                       </div>
-                      {onNavigate && row.category === 'loan_repayment' && row.status === 'scheduled' && (
+                      {!isAdmin &&
+                        onNavigate &&
+                        row.category === 'loan_repayment' &&
+                        row.status === 'scheduled' && (
                         <button
                           type="button"
                           onClick={() => onNavigate('qard-hasan')}
@@ -972,7 +977,7 @@ export function TransactionHistoryView({
                       currency={ccy}
                       isExpanded={isExpanded}
                       onToggle={() => setExpandedId(isExpanded ? null : row.id)}
-                      onNavigate={onNavigate}
+                      onNavigate={isAdmin ? undefined : onNavigate}
                       onViewMemberProfile={onViewMemberProfile}
                       matchedLoan={row.loanId ? loanById.get(row.loanId) : undefined}
                       onOpenDossier={(loan) => setDossierLoan(loan)}

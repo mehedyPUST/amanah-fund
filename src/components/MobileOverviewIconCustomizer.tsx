@@ -19,7 +19,7 @@ import type {
 } from '../types/coop.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import {
-  MOBILE_MEMBER_TILE_CATALOG,
+  filterMobileTileCatalog,
   type MobileMemberTileMeta,
 } from '../utils/mobileOverviewTiles.ts';
 import {
@@ -95,6 +95,11 @@ interface MobileOverviewIconEditorProps {
   onChange: (next: MobileMemberOverviewIconsConfig) => void;
   allowManagerTiles?: boolean;
   allowAdminTiles?: boolean;
+  isGovernanceCommittee?: boolean;
+  isAccountsMember?: boolean;
+  isShuraMember?: boolean;
+  isBankHolderMember?: boolean;
+  isSmsReceiver?: boolean;
   onReset?: () => void;
   disableReset?: boolean;
   resetLabel?: string;
@@ -105,6 +110,11 @@ export function MobileOverviewIconEditor({
   onChange,
   allowManagerTiles = false,
   allowAdminTiles = false,
+  isGovernanceCommittee,
+  isAccountsMember,
+  isShuraMember,
+  isBankHolderMember,
+  isSmsReceiver,
   onReset,
   disableReset = false,
   resetLabel,
@@ -116,14 +126,24 @@ export function MobileOverviewIconEditor({
 
   const availableCatalog = useMemo(
     () =>
-      MOBILE_MEMBER_TILE_CATALOG.filter((item) => {
-        if (allowAdminTiles) {
-          return !item.memberOnly && (allowManagerTiles || !item.managerOnly);
-        }
-        if (item.adminOnly) return false;
-        return allowManagerTiles ? true : !item.managerOnly;
+      filterMobileTileCatalog({
+        allowManagerTiles,
+        allowAdminTiles,
+        isGovernanceCommittee,
+        isAccountsMember,
+        isShuraMember,
+        isBankHolderMember,
+        isSmsReceiver,
       }),
-    [allowManagerTiles, allowAdminTiles]
+    [
+      allowManagerTiles,
+      allowAdminTiles,
+      isGovernanceCommittee,
+      isAccountsMember,
+      isShuraMember,
+      isBankHolderMember,
+      isSmsReceiver,
+    ]
   );
 
   const catalogById = useMemo(

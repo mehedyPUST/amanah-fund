@@ -11,6 +11,7 @@ import type {
   LoanRequest,
   PublicUser,
 } from '../types/coop.ts';
+import { resolveDashboardRoleAccess } from '../utils/navigation.ts';
 import { AuditTrendsCharts } from './AuditTrendsCharts.tsx';
 import { ContributionLeaderboard } from './ContributionLeaderboard.tsx';
 import { MonthlyFinancialSnapshot } from './MonthlyFinancialSnapshot.tsx';
@@ -39,9 +40,10 @@ export function StatisticsView({
   const ccy = overview?.config.currency || 'BDT';
   const monthlySeries = overview?.monthlySeries || [];
 
+  const roleAccess = resolveDashboardRoleAccess(user, overview?.personal);
   const isReviewer =
-    user.role === 'admin' ||
-    Boolean(overview?.personal.isAccountsMember || overview?.personal.isShuraMember);
+    roleAccess.isAdmin || roleAccess.isAccountsMember || roleAccess.isShuraMember;
+  const memberNavigate = roleAccess.isAdmin ? undefined : onNavigate;
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -93,7 +95,7 @@ export function StatisticsView({
         overview={overview}
         isReviewer={isReviewer}
         loading={loading}
-        onNavigate={(target) => onNavigate(target)}
+        onNavigate={memberNavigate ? (target) => memberNavigate(target) : undefined}
       />
 
       <TreasuryGrowthChart
@@ -106,7 +108,9 @@ export function StatisticsView({
         centralBalance={overview?.treasury.centralBalance || 0}
         projectStartDate={overview?.config.projectStartDate}
         loading={loading}
-        onSubmitContribution={() => onNavigate('monthly-contribution')}
+        onSubmitContribution={
+          memberNavigate ? () => memberNavigate('monthly-contribution') : undefined
+        }
       />
 
       <AuditTrendsCharts
@@ -123,7 +127,7 @@ export function StatisticsView({
         entries={overview?.leaderboard || []}
         config={overview?.config || null}
         loading={loading && !overview}
-        onNavigate={onNavigate}
+        onNavigate={memberNavigate}
         onViewMemberProfile={onViewMemberProfile}
       />
     </div>
