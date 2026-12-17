@@ -645,28 +645,32 @@ export function CommunityMeetingsPanel({
             label: 'Upcoming',
             value: upcoming.length,
             tone: 'text-emerald-700 dark:text-emerald-400',
+            surface: 'amanah-card-emerald',
           },
           {
             label: 'Completed',
             value: completedCount,
             tone: 'text-teal-700 dark:text-teal-400',
+            surface: 'amanah-card-teal',
           },
           {
             label: 'Minutes Recorded',
             value: minutesCount,
             tone: 'text-sky-700 dark:text-sky-400',
+            surface: 'amanah-card-sky',
           },
           {
             label: 'Cancelled',
             value: cancelledCount,
-            tone: 'text-slate-600 dark:text-slate-400',
+            tone: 'text-slate-700 dark:text-slate-300',
+            surface: 'amanah-card-slate',
           },
         ].map((stat) => (
           <div
             key={stat.label}
-            className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-950/60 px-4 py-3"
+            className={`${stat.surface} rounded-xl border px-4 py-3 transition-all`}
           >
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
               {stat.label}
             </div>
             <div className={`font-display text-xl font-bold tabular-nums mt-0.5 ${stat.tone}`}>
@@ -788,10 +792,19 @@ export function CommunityMeetingsPanel({
                   ? 'Completed'
                   : 'Cancelled';
 
+            const meetingCardSurface =
+              meeting.status === 'scheduled'
+                ? countdownBar.isImminent && !countdownBar.isPast
+                  ? 'amanah-card-amber'
+                  : 'amanah-card-emerald'
+                : meeting.status === 'completed'
+                  ? 'amanah-card-teal'
+                  : 'amanah-card-slate';
+
             return (
               <article
                 key={meeting.id}
-                className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-950/90 shadow-[0_8px_28px_-16px_rgba(15,23,42,0.12)] overflow-hidden transition-colors"
+                className={`${meetingCardSurface} rounded-2xl border overflow-hidden transition-all`}
               >
                 {/* Collapsed Card Header (Click to Expand / Collapse Details) */}
                 <button
@@ -799,7 +812,7 @@ export function CommunityMeetingsPanel({
                   onClick={() => toggleCardExpanded(meeting.id)}
                   aria-expanded={isExpanded}
                   aria-controls={`meeting-details-${meeting.id}`}
-                  className="w-full text-left p-4 sm:p-5 space-y-3 hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors cursor-pointer"
+                  className="w-full text-left p-4 sm:p-5 space-y-3 hover:bg-white/40 dark:hover:bg-slate-900/40 transition-colors cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1.5">
@@ -878,7 +891,7 @@ export function CommunityMeetingsPanel({
 
                   {/* Upcoming Meetings: Countdown Bar + Date & Time directly below the bar */}
                   {meeting.status === 'scheduled' ? (
-                    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/85 dark:bg-slate-900/55 px-3.5 py-2.5 space-y-2">
+                    <div className="rounded-xl border border-slate-200/85 dark:border-slate-800 bg-white/85 dark:bg-slate-900/55 px-3.5 py-2.5 space-y-2">
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
                           <Clock

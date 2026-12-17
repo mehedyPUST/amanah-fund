@@ -1535,7 +1535,7 @@ export function CommunityView({
 
           {/* Verified Members 3x3 Photo Tile Grid (Facebook "Friends" Box) */}
           {mentionableMembers.length > 0 && (
-            <div className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <div className="amanah-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3.5">
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
                   {t('timelineMembersTitle')}
@@ -1613,7 +1613,7 @@ export function CommunityView({
 
           {/* Facebook-style "What's on your mind?" Inline Composer Card */}
           {!user.communityMuted && (
-            <div className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <div className="amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3">
               {!composerOpen ? (
                 <>
                   <div className="flex items-center gap-3">
@@ -2238,14 +2238,22 @@ export function CommunityView({
                     key={post.id}
                     className={`relative ${
                       isMenuOpen ? 'z-40' : 'z-0'
-                    } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200 ${
+                    } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3.5 transition-all duration-200 ${
                       post.status === 'hidden'
-                        ? 'border-amber-300/80 dark:border-amber-800/80 bg-amber-50/75 dark:bg-amber-950/25'
+                        ? 'amanah-card-rose'
                         : post.isPinned
-                          ? 'amanah-card-emerald'
-                          : idx % 2 === 0
-                            ? 'bg-white/95 dark:bg-slate-900/92 border-slate-200/85 dark:border-slate-800/85'
-                            : 'amanah-card-emerald'
+                          ? 'amanah-card-amber'
+                          : post.category === 'Announcements'
+                            ? 'amanah-card-emerald'
+                            : post.category === 'Halal Ventures'
+                              ? 'amanah-card-teal'
+                              : post.category === 'Qard Hasan'
+                                ? 'amanah-card-sky'
+                                : post.category === 'Help & Support'
+                                  ? 'amanah-card-violet'
+                                  : idx % 2 === 0
+                                    ? 'amanah-card-slate'
+                                    : 'amanah-card-emerald'
                     }`}
                   >
                     {/* Facebook-style Post Header */}

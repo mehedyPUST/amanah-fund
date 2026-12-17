@@ -645,7 +645,7 @@ export function OverviewView({
       </section>
 
       {/* This Month Treasury Pulse */}
-      <section className="rounded-xl sm:rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.4)] grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden">
+      <section className="amanah-card-slate rounded-xl sm:rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/80 dark:ring-white/5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden">
         <div className="p-4 flex flex-col justify-between border-b sm:border-r xl:border-b-0 border-slate-200/75 dark:border-slate-800/80">
           <div>
             <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
@@ -768,7 +768,7 @@ export function OverviewView({
       {treasury.fundSources && (
         <section
           aria-label={tOv('separatedPoolsAria')}
-          className="rounded-xl sm:rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.4)] grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden"
+          className="amanah-card-slate rounded-xl sm:rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/80 dark:ring-white/5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden"
         >
           <div className="p-4 flex flex-col justify-between border-b sm:border-r xl:border-b-0 border-slate-200/75 dark:border-slate-800/80">
             <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">

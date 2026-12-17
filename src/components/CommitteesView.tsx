@@ -548,7 +548,7 @@ export function CommitteesView({
       </section>
 
       {/* Organizational Structure Blueprint */}
-      <section className="bg-white/95 dark:bg-[#021923]/94 border border-slate-200/85 dark:border-[#123342]/90 rounded-2xl p-4 sm:p-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-4">
+      <section className="amanah-card-slate border rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
@@ -563,7 +563,7 @@ export function CommitteesView({
 
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
           {/* Site Admin */}
-          <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/75">
+          <div className="p-3 rounded-xl border border-slate-200/85 dark:border-[#123342]/80 bg-slate-50/90 dark:bg-[#01141C]/75">
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {t('tiers.siteAdmin')}
             </div>
@@ -578,7 +578,7 @@ export function CommitteesView({
           </div>
 
           {/* General Members */}
-          <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/75">
+          <div className="p-3 rounded-xl border border-slate-200/85 dark:border-[#123342]/80 bg-slate-50/90 dark:bg-[#01141C]/75">
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {t('tiers.generalMember')}
             </div>
@@ -591,7 +591,7 @@ export function CommitteesView({
           </div>
 
           {/* Shura Committee (5) */}
-          <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25">
+          <div className="p-3 rounded-xl border border-emerald-200/90 dark:border-emerald-800/50 bg-emerald-50/85 dark:bg-emerald-950/25">
             <div className="text-xs font-medium text-emerald-800 dark:text-emerald-300 truncate">
               {t('committees.shura.shortTitle')}
             </div>
@@ -604,7 +604,7 @@ export function CommitteesView({
           </div>
 
           {/* Accounts Committee (4) */}
-          <div className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/25">
+          <div className="p-3 rounded-xl border border-teal-200/90 dark:border-teal-800/50 bg-teal-50/85 dark:bg-teal-950/25">
             <div className="text-xs font-medium text-teal-800 dark:text-teal-300 truncate">
               {t('committees.accounts.shortTitle')}
             </div>
@@ -617,7 +617,7 @@ export function CommitteesView({
           </div>
 
           {/* Bank Account Holders (3) */}
-          <div className="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/25">
+          <div className="p-3 rounded-xl border border-sky-200/90 dark:border-sky-800/50 bg-sky-50/85 dark:bg-sky-950/25">
             <div className="text-xs font-medium text-sky-800 dark:text-sky-300 truncate">
               {t('committees.bankHolders.shortTitle')}
             </div>
@@ -714,7 +714,7 @@ export function CommitteesView({
         activeTerm ? (
           <div className="space-y-5">
             {/* Active Term Meta Header */}
-            <section className="bg-white/95 dark:bg-[#021923]/94 border border-slate-200/85 dark:border-[#123342]/90 rounded-2xl p-4 sm:p-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <section className="amanah-card-slate border rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -754,11 +754,29 @@ export function CommitteesView({
                 const limit = COMMITTEE_SEAT_LIMITS[key];
                 const seats = seatsForTerm(activeTerm, key);
                 const fillPct = Math.min(100, Math.round((seats.length / limit) * 100));
+                const committeeCardClass =
+                  key === 'shura'
+                    ? 'amanah-card-emerald'
+                    : key === 'accounts'
+                      ? 'amanah-card-teal'
+                      : 'amanah-card-sky';
+                const committeeCountTone =
+                  key === 'shura'
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : key === 'accounts'
+                      ? 'text-teal-700 dark:text-teal-300'
+                      : 'text-sky-700 dark:text-sky-300';
+                const committeeBarTone =
+                  key === 'shura'
+                    ? 'bg-emerald-600 dark:bg-emerald-400'
+                    : key === 'accounts'
+                      ? 'bg-teal-600 dark:bg-teal-400'
+                      : 'bg-sky-600 dark:bg-sky-400';
 
                 return (
                   <section
                     key={key}
-                    className="bg-white/95 dark:bg-[#021923]/94 border border-slate-200/85 dark:border-[#123342]/90 rounded-2xl p-4 sm:p-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] flex flex-col justify-between space-y-4"
+                    className={`${committeeCardClass} border rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-4`}
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
@@ -766,23 +784,23 @@ export function CommitteesView({
                           <h4 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
                             {committeeTitle(key)}
                           </h4>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                             {committeeSubtitle(key)}
                           </p>
                         </div>
-                        <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 shrink-0">
+                        <span className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${committeeCountTone}`}>
                           {seats.length} / {limit}
                         </span>
                       </div>
 
-                      <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-[#01141C] overflow-hidden">
+                      <div className="h-1.5 w-full rounded-full bg-white/80 dark:bg-[#01141C] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+                          className={`h-full rounded-full transition-all duration-300 ${committeeBarTone}`}
                           style={{ width: `${fillPct}%` }}
                         />
                       </div>
 
-                      <div className="divide-y divide-slate-100 dark:divide-[#123342]/70">
+                      <div className="divide-y divide-slate-200/75 dark:divide-[#123342]/70">
                         {Array.from({ length: limit }, (_, idx) => {
                           const seat = seats[idx];
                           if (!seat) {

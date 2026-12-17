@@ -2343,7 +2343,7 @@ export function DashboardShell() {
       }`}
     >
       {/* GRID 1 */}
-      <div className="hidden lg:flex lg:col-start-1 lg:row-start-1 h-[60px] shrink-0 items-center justify-start gap-2.5 px-[21px] overflow-hidden bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl rounded-2xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/75 dark:ring-white/5 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] z-30">
+      <div className="hidden lg:flex lg:col-start-1 lg:row-start-1 h-[60px] shrink-0 items-center justify-start gap-2.5 px-[21px] overflow-hidden bg-white/98 dark:bg-slate-900/92 backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-slate-800/85 ring-1 ring-inset ring-white dark:ring-white/5 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] z-30">
         <AmanahLogo size="sm" decorative />
         <div
           aria-hidden={sidebarCollapsed || undefined}
@@ -2363,7 +2363,7 @@ export function DashboardShell() {
       </div>
 
       {/* GRID 2 */}
-      <header className="lg:col-start-2 lg:row-start-1 h-[54px] sm:h-[56px] lg:h-[60px] shrink-0 bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-200/85 dark:border-slate-800/85 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
+      <header className="lg:col-start-2 lg:row-start-1 h-[54px] sm:h-[56px] lg:h-[60px] shrink-0 bg-white/98 dark:bg-slate-900/92 backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-300/80 dark:border-slate-800/85 lg:ring-1 lg:ring-inset lg:ring-white lg:dark:ring-white/5 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.45)] px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -2511,7 +2511,7 @@ export function DashboardShell() {
       <div className="group/sidebar relative hidden lg:flex lg:col-start-1 lg:row-start-2 min-h-0 h-full z-30">
         <aside
           id="dashboard-desktop-sidebar"
-          className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-white/95 dark:bg-[#001E2B]/94 backdrop-blur-xl rounded-2xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/75 dark:ring-[#00ED64]/10 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]"
+          className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-white/98 dark:bg-[#001E2B]/94 backdrop-blur-xl rounded-2xl border border-slate-300/80 dark:border-[#163948] ring-1 ring-inset ring-white dark:ring-[#00ED64]/10 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]"
         >
           <nav
             className="flex-1 min-h-0 px-2.5 py-3.5 overflow-y-auto overflow-x-hidden scrollbar-subtle"
@@ -2853,7 +2853,7 @@ export function DashboardShell() {
       {/* GRID 4: Multi-Page Dashboard Content */}
       <main
         data-surface="app"
-        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-white/95 lg:dark:bg-[#001E2B]/94 lg:backdrop-blur-xl lg:rounded-2xl lg:border lg:border-slate-200/85 lg:dark:border-[#163948] lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-[#00ED64]/10 lg:shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
+        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-[#eaf0f6]/95 lg:dark:bg-[#001E2B]/94 lg:backdrop-blur-xl lg:rounded-2xl lg:border lg:border-slate-300/80 lg:dark:border-[#163948] lg:ring-1 lg:ring-inset lg:ring-white/80 lg:dark:ring-[#00ED64]/10 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_28px_-14px_rgba(15,23,42,0.1)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
       >
         <div
           ref={mainScrollRef}

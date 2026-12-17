@@ -26,21 +26,21 @@ const HUE_DEEP_OVERLAY: Record<CardHue, string> = {
 
 const HUE_SURFACE_CLASS: Record<CardHue, string> = {
   emerald:
-    'amanah-card-emerald border-emerald-200/90 dark:border-[#00ED64]/24 hover:border-emerald-400/75 dark:hover:border-[#00ED64]/50',
+    'amanah-card-emerald border-emerald-300/80 dark:border-[#00ED64]/24 hover:border-emerald-500/75 dark:hover:border-[#00ED64]/50',
   'deep-emerald':
-    'amanah-card-emerald border-emerald-300/80 dark:border-[#00ED64]/30 hover:border-emerald-500/70 dark:hover:border-[#00ED64]/60',
+    'amanah-card-emerald border-emerald-400/80 dark:border-[#00ED64]/30 hover:border-emerald-600/75 dark:hover:border-[#00ED64]/60',
   teal:
-    'amanah-card-teal border-teal-200/90 dark:border-teal-500/26 hover:border-teal-400/75 dark:hover:border-teal-400/52',
+    'amanah-card-teal border-teal-300/80 dark:border-teal-500/26 hover:border-teal-500/75 dark:hover:border-teal-400/52',
   violet:
-    'amanah-card-violet border-purple-200/90 dark:border-purple-500/26 hover:border-purple-400/75 dark:hover:border-purple-400/52',
+    'amanah-card-violet border-purple-300/80 dark:border-purple-500/26 hover:border-purple-500/75 dark:hover:border-purple-400/52',
   amber:
-    'amanah-card-amber border-amber-200/90 dark:border-amber-500/26 hover:border-amber-400/75 dark:hover:border-amber-400/52',
+    'amanah-card-amber border-amber-300/80 dark:border-amber-500/26 hover:border-amber-500/75 dark:hover:border-amber-400/52',
   sky:
-    'amanah-card-sky border-blue-200/90 dark:border-blue-500/26 hover:border-blue-400/75 dark:hover:border-blue-400/52',
+    'amanah-card-sky border-blue-300/80 dark:border-blue-500/26 hover:border-blue-500/75 dark:hover:border-blue-400/52',
   rose:
-    'amanah-card-rose border-rose-200/90 dark:border-rose-500/26 hover:border-rose-400/75 dark:hover:border-rose-400/52',
+    'amanah-card-rose border-rose-300/80 dark:border-rose-500/26 hover:border-rose-500/75 dark:hover:border-rose-400/52',
   slate:
-    'bg-white/95 dark:bg-[#02232D]/94 border-slate-200/85 dark:border-[#163948] hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]',
+    'amanah-card-slate border-slate-300/80 dark:border-[#163948] hover:border-emerald-500/65 dark:hover:border-[#00ED64]/42',
 };
 
 const DEPTH_VARIANTS = {

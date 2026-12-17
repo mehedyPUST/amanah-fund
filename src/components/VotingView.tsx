@@ -1018,7 +1018,13 @@ export function VotingView({
                   return (
                     <article
                       key={loan.id}
-                      className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/80 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] hover:border-amber-300 dark:hover:border-amber-500/45 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)] transition-all duration-200"
+                      className={`${
+                        votingOpen
+                          ? 'amanah-card-amber'
+                          : isRevealed
+                            ? 'amanah-card-emerald'
+                            : 'amanah-card-slate'
+                      } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-6 space-y-5 transition-all duration-200`}
                     >
                       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div className="space-y-1.5 min-w-0 flex-1">
@@ -1451,7 +1457,7 @@ export function VotingView({
                   return (
                     <article
                       key={poll.id}
-                      className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+                      className="amanah-card-violet backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 transition-all duration-200"
                     >
                       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div className="space-y-1.5">
@@ -1704,7 +1710,7 @@ export function VotingView({
                   return (
                     <article
                       key={proj.id}
-                      className="bg-white/95 dark:bg-[#021923]/94 backdrop-blur-xl border border-slate-200/80 dark:border-[#123342]/90 ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] hover:border-emerald-300 dark:hover:border-emerald-500/45 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_34px_-14px_rgba(0,0,0,0.5)] transition-all duration-200"
+                      className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-4 sm:p-6 space-y-4 transition-all duration-200"
                     >
                       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div className="space-y-1.5">

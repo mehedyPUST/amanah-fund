@@ -587,7 +587,7 @@ export function ActiveMembersView({
       </section>
 
       {/* 2. Search, Governance Filters, Sort & View Controls */}
-      <section className="rounded-2xl border border-slate-200/85 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021923]/94 p-3.5 sm:p-4 space-y-3 shadow-xs">
+      <section className="amanah-card-slate rounded-2xl border p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="relative flex-1 lg:max-w-sm">
             <Search
@@ -721,7 +721,7 @@ export function ActiveMembersView({
       {/* 3. Directory Content: Loading / Empty / Cards / Table */}
       {loading ? (
         viewMode === 'table' ? (
-          <section className="hidden lg:block rounded-2xl border border-slate-200/85 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021923]/94 p-5 space-y-3">
+          <section className="hidden lg:block amanah-card-slate rounded-2xl border p-5 space-y-3">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="grid grid-cols-12 gap-4 items-center py-2">
                 <div className="col-span-4 flex items-center gap-3">
@@ -748,7 +748,7 @@ export function ActiveMembersView({
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div
                 key={i}
-                className="rounded-2xl border border-slate-200/85 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021923]/94 p-4 sm:p-5 space-y-4"
+                className="amanah-card-slate rounded-2xl border p-4 sm:p-5 space-y-4"
               >
                 <div className="flex items-start gap-3">
                   <Skeleton width={44} height={44} borderRadius={12} />
@@ -757,11 +757,11 @@ export function ActiveMembersView({
                     <Skeleton width="52%" height={12} />
                   </div>
                 </div>
-                <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-[#123342]/70">
+                <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-[#123342]/70">
                   <Skeleton width="82%" height={13} />
                   <Skeleton width="58%" height={13} />
                 </div>
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-[#123342]/70">
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/80 dark:border-[#123342]/70">
                   <Skeleton height={38} borderRadius={12} />
                   <Skeleton height={38} borderRadius={12} />
                 </div>
@@ -770,7 +770,7 @@ export function ActiveMembersView({
           </div>
         )
       ) : filteredMembers.length === 0 ? (
-        <section className="rounded-2xl border border-dashed border-slate-200 dark:border-[#123342] bg-white/85 dark:bg-[#021923]/80 p-8 sm:p-10 text-center space-y-2.5">
+        <section className="rounded-2xl border border-dashed border-slate-300 dark:border-[#123342] bg-white/90 dark:bg-[#021923]/80 p-8 sm:p-10 text-center space-y-2.5">
           <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#01141C] border border-slate-200/80 dark:border-[#123342] inline-flex items-center justify-center mx-auto">
             <UsersRound className="w-5 h-5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
           </div>
@@ -809,11 +809,20 @@ export function ActiveMembersView({
               const professionLine = [m.occupation, m.companyOrganization]
                 .filter(Boolean)
                 .join(' · ');
+              const memberCardSurfaceClass = m.seats.isShura
+                ? 'amanah-card-emerald'
+                : m.seats.isAccounts
+                  ? 'amanah-card-teal'
+                  : m.seats.isBankHolder
+                    ? 'amanah-card-sky'
+                    : m.isAdminRole
+                      ? 'amanah-card-violet'
+                      : 'amanah-card-slate';
 
               return (
                 <article
                   key={m.id}
-                  className="rounded-2xl border border-slate-200/85 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021923]/94 hover:border-emerald-300/85 dark:hover:border-emerald-500/45 p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-[0_4px_20px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-16px_rgba(0,0,0,0.45)] transition-colors"
+                  className={`${memberCardSurfaceClass} rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all duration-150`}
                 >
                   <div className="space-y-3">
                     {/* Member Identity Row */}
@@ -876,7 +885,7 @@ export function ActiveMembersView({
                     </div>
 
                     {/* Profession, District & Contact */}
-                    <div className="pt-3 border-t border-slate-100 dark:border-[#123342]/75 space-y-1.5 text-xs">
+                    <div className="pt-3 border-t border-slate-200/75 dark:border-[#123342]/75 space-y-1.5 text-xs">
                       {professionLine && (
                         <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 truncate">
                           <Briefcase className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
@@ -907,7 +916,7 @@ export function ActiveMembersView({
                   </div>
 
                   {/* Financial & Tenure Summary + Card Actions */}
-                  <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-[#123342]/75">
+                  <div className="space-y-3 pt-3 border-t border-slate-200/75 dark:border-[#123342]/75">
                     <div className="flex items-end justify-between gap-3">
                       <div>
                         <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -983,7 +992,7 @@ export function ActiveMembersView({
 
           {/* Desktop Ledger Table View (lg+ when viewMode === 'table') */}
           {viewMode === 'table' && (
-            <section className="hidden lg:block rounded-2xl border border-slate-200/85 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021923]/94 overflow-hidden shadow-[0_6px_28px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <section className="hidden lg:block amanah-card-slate rounded-2xl border overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[13px]">
                   <thead>

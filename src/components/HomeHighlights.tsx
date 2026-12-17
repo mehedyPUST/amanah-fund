@@ -62,9 +62,9 @@ export function HomeHighlights() {
       description: t('card1Desc'),
       cta: t('card1Cta'),
       Icon: Landmark,
-      hue: 'slate',
+      hue: 'emerald',
       iconBoxClass:
-        'bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-[#00ED64]/30 text-emerald-700 dark:text-[#00ED64]',
+        'bg-emerald-100/85 dark:bg-emerald-950/60 border border-emerald-300/80 dark:border-[#00ED64]/30 text-emerald-700 dark:text-[#00ED64]',
       ctaClass: 'text-emerald-700 dark:text-[#00ED64]',
     },
     {
@@ -75,9 +75,9 @@ export function HomeHighlights() {
       description: t('card2Desc'),
       cta: t('card2Cta'),
       Icon: Compass,
-      hue: 'slate',
+      hue: 'teal',
       iconBoxClass:
-        'bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-500/30 text-teal-700 dark:text-teal-300',
+        'bg-teal-100/85 dark:bg-teal-950/60 border border-teal-300/80 dark:border-teal-500/30 text-teal-700 dark:text-teal-300',
       ctaClass: 'text-teal-700 dark:text-teal-300',
     },
     {
@@ -88,17 +88,17 @@ export function HomeHighlights() {
       description: t('card3Desc'),
       cta: t('card3Cta'),
       Icon: ScrollText,
-      hue: 'slate',
+      hue: 'sky',
       iconBoxClass:
-        'bg-slate-100 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200',
-      ctaClass: 'text-emerald-700 dark:text-[#00ED64]',
+        'bg-sky-100/85 dark:bg-sky-950/60 border border-sky-300/80 dark:border-sky-500/30 text-sky-700 dark:text-sky-300',
+      ctaClass: 'text-sky-700 dark:text-sky-300',
     },
   ];
 
   return (
     <div className="w-full space-y-8 sm:space-y-10">
       {/* Monthly Constitutional Cadence (Articles 5, 13–16) */}
-      <section className="bg-white/95 dark:bg-[#02232D]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,10,15,0.68)] p-5 sm:p-7 space-y-5">
+      <section className="amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-[#00ED64]/10 rounded-2xl p-5 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-slate-200/75 dark:border-[#163948]">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">

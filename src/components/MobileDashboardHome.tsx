@@ -264,7 +264,7 @@ const MFS_TAP_SPRING = {
 };
 
 const TILE_SURFACE_CLASS =
-  'border-slate-200/80 dark:border-[#163948] bg-gradient-to-b from-white to-slate-50/60 dark:from-[#02232D] dark:to-[#001E2B] hover:border-emerald-300/80 dark:hover:border-[#00ED64]/50 active:bg-emerald-50/40 dark:active:bg-[#082B39]';
+  'border-slate-300/80 dark:border-[#163948] bg-gradient-to-b from-white via-white to-slate-50/90 dark:from-[#02232D] dark:to-[#001E2B] hover:border-emerald-400/85 dark:hover:border-[#00ED64]/50 active:bg-emerald-50/60 dark:active:bg-[#082B39]';
 
 function MfsGridTileButton({
   tile,
@@ -290,7 +290,7 @@ function MfsGridTileButton({
       transition={MFS_TAP_SPRING}
       className={`group relative ${
         compact ? 'mfs-tile-compact gap-1.5 rounded-2xl' : 'mfs-tile gap-2 rounded-2xl'
-      } border ring-1 ring-inset ring-white/95 dark:ring-white/[0.05] shadow-[0_3px_12px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.52)] hover:shadow-[0_8px_18px_-8px_rgba(15,23,42,0.13)] flex flex-col items-center justify-center transition-all cursor-pointer ${TILE_SURFACE_CLASS}`}
+      } border ring-1 ring-inset ring-white dark:ring-white/[0.05] shadow-[0_4px_14px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.52)] hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.18)] flex flex-col items-center justify-center transition-all cursor-pointer ${TILE_SURFACE_CLASS}`}
     >
       {typeof tile.badge === 'number' && tile.badge > 0 && (
         <span className="absolute top-1.5 right-1.5 z-10 flex items-center justify-center">
