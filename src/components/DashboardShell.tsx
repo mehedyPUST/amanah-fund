@@ -1507,9 +1507,11 @@ export function DashboardShell() {
           isSmsReceiver: Boolean(overview?.personal.isSmsReceiver),
           availableSessionRoles: grantedRoles,
         });
+        const nextSidebarSections = getRoleSidebarSections(nextRole);
         if (
           activeSectionRef.current !== 'member-profile' &&
-          !canAccessDashboardSection(activeSectionRef.current, nextAccess)
+          (!canAccessDashboardSection(activeSectionRef.current, nextAccess) ||
+            (nextSidebarSections && !nextSidebarSections.includes(activeSectionRef.current)))
         ) {
           setNavDirection(-1);
           setActiveSection('fund-overview');
@@ -1962,14 +1964,17 @@ export function DashboardShell() {
 
   function renderDashboardNavItems(isMobile = false) {
     const collapsed = !isMobile && sidebarCollapsed;
-    if (roleSidebarSections) {
-      return (
-        <div className="space-y-0.5">
-          {visibleNav.map((item) => renderNavButton(item, isMobile))}
-        </div>
-      );
-    }
-    const primaryItems = isAdmin ? ADMIN_PRIMARY_ITEMS : MEMBER_NAV_ITEMS;
+    const managerGroupLabel =
+      activeSessionRole === 'shura_member'
+        ? tNav('groups.shuraOperations')
+        : activeSessionRole === 'accounts_committee'
+          ? tNav('groups.accountsOperations')
+          : tNav('groups.managerOperations');
+    const primaryItems = roleSidebarSections
+      ? visibleNav
+      : isAdmin
+        ? ADMIN_PRIMARY_ITEMS
+        : MEMBER_NAV_ITEMS;
     const moneyItems = primaryItems.filter((item) => item.group === 'moneyTreasury');
     const shuraItems = primaryItems.filter((item) => item.group === 'cooperativeShura');
     const accountItems = primaryItems.filter((item) => item.group === 'accountApp');
@@ -1982,6 +1987,7 @@ export function DashboardShell() {
       if (items.length === 0) return null;
       return (
         <div
+          key={groupTitle}
           className={`${withTopBorder ? 'pt-2.5 border-t border-slate-200/75 dark:border-slate-800/80' : ''}`}
         >
           {isMobile ? (
@@ -2011,24 +2017,34 @@ export function DashboardShell() {
       );
     };
 
-    const visibleCommitteeItems = COMMITTEE_NAV_ITEMS.filter((item) =>
-      canAccessDashboardSection(item.id, roleAccess)
-    );
-    const visibleAdminItems = ADMIN_NAV_ITEMS.filter((item) =>
-      canAccessDashboardSection(item.id, roleAccess)
-    );
+    const visibleCommitteeItems = roleSidebarSections
+      ? visibleNav.filter((item) => item.group === 'manager')
+      : COMMITTEE_NAV_ITEMS.filter((item) =>
+          canAccessDashboardSection(item.id, roleAccess)
+        );
+    const visibleAdminItems = roleSidebarSections
+      ? []
+      : ADMIN_NAV_ITEMS.filter((item) =>
+          canAccessDashboardSection(item.id, roleAccess)
+        );
+
+    const sections: Array<{ title: string; items: NavItemConfig[] }> = [
+      { title: tNav('groups.moneyTreasury'), items: moneyItems },
+      { title: tNav('groups.cooperativeShura'), items: shuraItems },
+      ...(isCommitteeMember || roleSidebarSections
+        ? [{ title: managerGroupLabel, items: visibleCommitteeItems }]
+        : []),
+      ...(isAdmin
+        ? [{ title: tNav('groups.administration'), items: visibleAdminItems }]
+        : []),
+      { title: tNav('groups.accountApp'), items: accountItems },
+    ].filter((section) => section.items.length > 0);
 
     return (
       <div className="space-y-2.5">
-        {renderGroup(tNav('groups.moneyTreasury'), moneyItems, false)}
-        {renderGroup(tNav('groups.cooperativeShura'), shuraItems, true)}
-        {isCommitteeMember &&
-          visibleCommitteeItems.length > 0 &&
-          renderGroup(tNav('groups.managerOperations'), visibleCommitteeItems, true)}
-        {isAdmin &&
-          visibleAdminItems.length > 0 &&
-          renderGroup(tNav('groups.administration'), visibleAdminItems, true)}
-        {renderGroup(tNav('groups.accountApp'), accountItems, true)}
+        {sections.map((section, idx) =>
+          renderGroup(section.title, section.items, idx > 0)
+        )}
       </div>
     );
   }
@@ -2130,7 +2146,7 @@ export function DashboardShell() {
 
   function renderMobileDrawerNav() {
     if (roleSidebarSections) {
-      const items = visibleNav.map((item) => {
+      const toDrawerItem = (item: NavItemConfig) => {
         const count = pendingBadgeCount(item.id);
         return {
           id: item.id,
@@ -2148,79 +2164,46 @@ export function DashboardShell() {
           accent: SECTION_TONE_MAP[item.id] || 'emerald',
           onClick: () => navigateToPage(item.id, true),
         };
-      });
+      };
+      const managerGroupLabel =
+        activeSessionRole === 'shura_member'
+          ? tNav('groups.shuraOperations')
+          : activeSessionRole === 'accounts_committee'
+            ? tNav('groups.accountsOperations')
+            : tNav('groups.managerOperations');
+      const sections = [
+        {
+          title: tNav('groups.moneyTreasury'),
+          items: visibleNav.filter((item) => item.group === 'moneyTreasury').map(toDrawerItem),
+        },
+        {
+          title: tNav('groups.cooperativeShura'),
+          items: visibleNav.filter((item) => item.group === 'cooperativeShura').map(toDrawerItem),
+        },
+        {
+          title: managerGroupLabel,
+          items: visibleNav.filter((item) => item.group === 'manager').map(toDrawerItem),
+        },
+        {
+          title: tNav('groups.accountApp'),
+          items: visibleNav.filter((item) => item.group === 'accountApp').map(toDrawerItem),
+        },
+      ].filter((section) => section.items.length > 0);
+
       return (
-        <div className="space-y-0.5">
-          {items.map((item) => {
-            const Icon = item.Icon;
-            const toneStyle = SIDEBAR_TONE_STYLES[item.accent || 'emerald'];
-            const chipTone =
-              NAV_ICON_CHIP_STYLES[
-                item.iconColor ||
-                  SECTION_ICON_COLOR_MAP[item.id as DashboardSectionId] ||
-                  'emerald'
-              ];
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={item.onClick}
-                aria-current={item.active ? 'page' : undefined}
-                className={`relative group w-full min-h-[40px] px-2.5 py-2 text-[14px] leading-snug rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer text-left ${
-                  item.active
-                    ? toneStyle.activeText
-                    : 'text-slate-700 dark:text-slate-300 font-medium hover:bg-slate-100/70 dark:hover:bg-slate-800/70'
-                }`}
-              >
-                {item.active && (
-                  <motion.span
-                    layoutId="mobile-drawer-active-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className={`absolute inset-0 rounded-xl ${toneStyle.pillBg}`}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="relative z-10 flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
-                      item.active
-                        ? toneStyle.activeIconBox
-                        : `${chipTone.box} shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-none`
-                    }`}
-                  >
-                    <Icon
-                      className={`w-[15px] h-[15px] shrink-0 ${
-                        item.active ? toneStyle.activeIcon : chipTone.icon
-                      }`}
-                      strokeWidth={item.active ? 2 : 1.75}
-                      aria-hidden="true"
-                    />
-                  </span>
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {typeof item.badge === 'number' &&
-                  item.badge > 0 &&
-                  (item.blink ? (
-                    <span className="relative z-10 inline-flex items-center gap-1.5 shrink-0">
-                      <NotificationBlinkMarker variant={item.blink} size="sm" />
-                      <span
-                        className={`font-mono text-xs tabular-nums font-semibold ${
-                          item.blink === 'red'
-                            ? 'text-red-600 dark:text-red-400'
-                            : 'text-amber-700 dark:text-amber-400'
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="relative z-10 font-mono text-xs tabular-nums text-amber-700 dark:text-amber-400 font-semibold shrink-0">
-                      {item.badge}
-                    </span>
-                  ))}
-              </button>
-            );
-          })}
+        <div className="space-y-2.5">
+          {sections.map((section, idx) => (
+            <div
+              key={section.title}
+              className={
+                idx > 0
+                  ? 'pt-2 border-t border-slate-200/80 dark:border-slate-800/80'
+                  : undefined
+              }
+            >
+              {renderMobileDrawerSection(section.title, section.items)}
+            </div>
+          ))}
         </div>
       );
     }

@@ -2328,8 +2328,6 @@ apiRouter.post(
         activeSessionRole: requestedRole,
         sessionRoleLocked: true,
       });
-      const token = signAuthToken(dbUser, nextBaseRole, requestedRole);
-      setAuthCookie(req, res, token);
 
       const previousSessionRole = viewer.activeSessionRole || viewer.role;
       if (previousSessionRole !== requestedRole || viewer.role !== nextBaseRole) {
@@ -2356,6 +2354,11 @@ apiRouter.post(
           resourceId: sanitized.id,
         });
       }
+
+      // Revoke the prior session token(s) (e.g., an admin token) so switching away ends prior-role access immediately.
+      await revokeRequestSessions(req);
+      const token = signAuthToken(dbUser, nextBaseRole, requestedRole);
+      setAuthCookie(req, res, token);
 
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
       res.json({ user: sanitized, sessionToken: token });

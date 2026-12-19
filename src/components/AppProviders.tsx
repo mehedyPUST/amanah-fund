@@ -596,10 +596,15 @@ export function AppProviders({
       const res = await api.switchRole(nextRole);
       resetRealtimeClient();
       setUser(res.user);
+      if (res.user.role !== 'admin') {
+        queryClient.removeQueries({ queryKey: queryKeys.admin.all });
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.admin.all }),
+        ...(res.user.role === 'admin'
+          ? [queryClient.invalidateQueries({ queryKey: queryKeys.admin.all })]
+          : []),
         queryClient.invalidateQueries({ queryKey: queryKeys.public.all }),
       ]);
       return res.user;

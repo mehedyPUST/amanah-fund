@@ -231,8 +231,25 @@ vi.mock('../src/server/db.ts', () => ({
     return structuredClone(mockState);
   },
   registerVaultNotificationsCommitHook: () => undefined,
-  revokeSessionTokens: async () => undefined,
-  findRevokedTokenIds: async () => new Set<string>(),
+  revokeSessionTokens: async (tokens: Array<{ id: string; userId: string; expiresAt: string }>) => {
+    const existing = mockState.revokedTokens || [];
+    const seen = new Set(existing.map((t) => t.id));
+    for (const tok of tokens) {
+      if (!seen.has(tok.id)) {
+        existing.push({ ...tok, revokedAt: new Date().toISOString() });
+        seen.add(tok.id);
+      }
+    }
+    mockState.revokedTokens = existing;
+  },
+  findRevokedTokenIds: async (ids: string[]) => {
+    const revoked = new Set((mockState.revokedTokens || []).map((t) => t.id));
+    const matches = new Set<string>();
+    for (const id of ids) {
+      if (revoked.has(id)) matches.add(id);
+    }
+    return matches;
+  },
 }));
 
 const { apiRouter } = await import('../src/server/routes.ts');
@@ -294,7 +311,8 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       'bank_holder',
       'member',
     ]);
-    let currentToken = loginBody.sessionToken;
+    const originalAdminToken = loginBody.sessionToken;
+    let currentToken = originalAdminToken;
 
     // 2. Switch to accounts_committee -> only isAccountsMember is true on overview; blocked from Shura & SMS-receiver-only central deposits
     const switchAccountsRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
@@ -321,6 +339,42 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       'member',
     ]);
     currentToken = accountsBody.sessionToken;
+
+    // Replaying the pre-switch admin token must fail with 401
+    const replayAdminPendingRes = await fetch(`${baseUrl}/api/admin/registrations/pending`, {
+      headers: { 'x-amanah-session': originalAdminToken },
+    });
+    expect(replayAdminPendingRes.status).toBe(401);
+
+    const replayAdminMeRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { 'x-amanah-session': originalAdminToken },
+    });
+    expect(replayAdminMeRes.status).toBe(401);
+
+    // Switched non-admin session must be blocked from all admin-only endpoints with 403
+    const switchedAdminPendingRes = await fetch(`${baseUrl}/api/admin/registrations/pending`, {
+      headers: { 'x-amanah-session': currentToken },
+    });
+    expect(switchedAdminPendingRes.status).toBe(403);
+
+    const switchedSystemStatusRes = await fetch(`${baseUrl}/api/admin/system-status`, {
+      headers: { 'x-amanah-session': currentToken },
+    });
+    expect(switchedSystemStatusRes.status).toBe(403);
+
+    const switchedAdminConfigRes = await fetch(`${baseUrl}/api/admin/config`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      body: JSON.stringify({ monthlyContributionAmount: 9999 }),
+    });
+    expect(switchedAdminConfigRes.status).toBe(403);
+
+    const switchedCreateMemberRes = await fetch(`${baseUrl}/api/admin/members`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      body: JSON.stringify({ name: 'Unauthorized', email: 'unauth@example.com' }),
+    });
+    expect(switchedCreateMemberRes.status).toBe(403);
 
     const accountsOverviewRes = await fetch(`${baseUrl}/api/dashboard`, {
       headers: { 'x-amanah-session': currentToken },

@@ -240,6 +240,8 @@
       "cooperativeShura": "Cooperative & Shura",
       "administration": "Administration",
       "managerOperations": "Committee Operations",
+      "shuraOperations": "Shura Operations",
+      "accountsOperations": "Accounts Operations",
       "accountApp": "Account & App"
     }
   },
