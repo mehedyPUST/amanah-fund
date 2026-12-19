@@ -201,7 +201,7 @@ export function generateMonthlyFundSummaryPdfBuffer(
     ['Current Available Balance', fmtMoney(summary.currentBalance, summary.currency)],
     ['Active Qard Hasan Principal', fmtMoney(summary.activeQardHasanTotal, summary.currency)],
     [
-      `Month Contributions (${summary.monthKey})`,
+      `Month Savings (${summary.monthKey})`,
       `${fmtMoney(summary.monthContributionsCollected, summary.currency)} / ${fmtMoney(summary.monthContributionsTarget, summary.currency)}`,
     ],
     [
@@ -288,7 +288,7 @@ export function generateMonthlyFundSummaryPdfBuffer(
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(100, 116, 139);
-    doc.text(`No contribution submissions recorded for ${summary.monthKey}.`, margin, y + 3);
+    doc.text(`No savings submissions recorded for ${summary.monthKey}.`, margin, y + 3);
     y += 10;
   } else {
     doc.setFillColor(241, 245, 249);

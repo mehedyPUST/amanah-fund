@@ -43,7 +43,7 @@ export const viewport: Viewport = {
 const SITE_URL = resolveSiteUrl();
 const SITE_TITLE = 'Amanah — Qard Hasan & Halal Fund Management';
 const SITE_DESCRIPTION =
-  'Encrypted Savings, Investment and Interest-Free Loan Fund platform (2027–2036) for monthly contributions, 75% member-voted Qard Hasan interest-free loans, and Halal investments.';
+  'Encrypted Savings, Investment and Interest-Free Loan Fund platform (2027–2036) for monthly savings, 75% member-voted Qard Hasan interest-free loans, and Halal investments.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

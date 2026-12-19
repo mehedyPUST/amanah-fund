@@ -831,7 +831,7 @@ export function BalanceSheetView({
       {
         id: 'payment-breakdown',
         group: 'Membership & Targets',
-        variable: 'Member Contribution Status Split',
+        variable: 'Member Savings Status Split',
         basis: `=COUNTIF('Balance Sheet'!M1:M${lastRowNum}, Status)`,
         prevValue: '—',
         currValue: `${filterCounts.paid} Paid · ${filterCounts.partial} Partial · ${filterCounts.pending} Pending · ${filterCounts.strictlyUnpaid} Due`,
@@ -841,8 +841,8 @@ export function BalanceSheetView({
       },
       {
         id: 'prev-cumul-contrib',
-        group: 'Contributions Ledger',
-        variable: 'Previous Months Cumulative Contribution',
+        group: 'Savings Ledger',
+        variable: 'Previous Months Cumulative Savings',
         basis: `=SUM('Balance Sheet'!C1:C${lastRowNum}) (< ${activeMonth})`,
         prevValue: fmt(sheet.previousMonthSummary.contributionAmount),
         currValue: '—',
@@ -851,8 +851,8 @@ export function BalanceSheetView({
       },
       {
         id: 'curr-contrib',
-        group: 'Contributions Ledger',
-        variable: `Current Month Approved Contribution (${shortMonthLabel})`,
+        group: 'Savings Ledger',
+        variable: `Current Month Approved Savings (${shortMonthLabel})`,
         basis: `=SUM('Balance Sheet'!F1:F${lastRowNum})`,
         prevValue: '—',
         currValue: `+${fmt(sheet.thisMonthOnly.contributionAmount)}`,
@@ -862,8 +862,8 @@ export function BalanceSheetView({
       },
       {
         id: 'curr-pending-contrib',
-        group: 'Contributions Ledger',
-        variable: 'Current Month Pending Contributions (Unverified)',
+        group: 'Savings Ledger',
+        variable: 'Current Month Pending Savings (Unverified)',
         basis: `=SUM(Pending Receipts in ${activeMonth})`,
         prevValue: '—',
         currValue: filterCounts.pendingContributionTotal > 0 ? fmt(filterCounts.pendingContributionTotal) : '—',
@@ -873,8 +873,8 @@ export function BalanceSheetView({
       },
       {
         id: 'closing-cumul-contrib',
-        group: 'Contributions Ledger',
-        variable: `Closing Cumulative Contribution (Rolls to ${nextMonthLabel})`,
+        group: 'Savings Ledger',
+        variable: `Closing Cumulative Savings (Rolls to ${nextMonthLabel})`,
         basis: `=PrevCumulContrib + CurrMonthContrib`,
         prevValue: fmt(sheet.previousMonthSummary.contributionAmount),
         currValue: `+${fmt(sheet.thisMonthOnly.contributionAmount)}`,
@@ -1440,14 +1440,14 @@ export function BalanceSheetView({
       'S.N',
       'Member Name',
       'Member ID',
-      `Prev. Months Cumul. Contribution (${prevMonthLabel})`,
+      `Prev. Months Cumul. Savings (${prevMonthLabel})`,
       `Prev. Month Cumul. Qard Hasan (${prevMonthLabel})`,
       `Prev. Cumul. Qard Due (${prevMonthLabel})`,
-      `Current Month Contribution (${shortMonthLabel})`,
-      `Current Month Pending Contribution (${shortMonthLabel})`,
+      `Current Month Savings (${shortMonthLabel})`,
+      `Current Month Pending Savings (${shortMonthLabel})`,
       `Current Month Qard Drawn (${shortMonthLabel})`,
       `Current Month Refund Qard Hasan (${shortMonthLabel})`,
-      `Closing Cumul. Contribution (${nextMonthLabel} Open)`,
+      `Closing Cumul. Savings (${nextMonthLabel} Open)`,
       `Closing Cumul. Qard Hasan`,
       `Closing Qard Due`,
       'Status',
@@ -2631,7 +2631,7 @@ export function BalanceSheetView({
                 {[
                   ['S.N', 'Serial No.'],
                   ['Prev. Cumul.', 'Previous Cumulative'],
-                  ['Contrib.', 'Contribution'],
+                  ['Savings', 'Monthly Savings'],
                   ['Qard', 'Qard Hasan'],
                   ['Q. Due', 'Qard Due'],
                   ['Drawn', 'Qard Drawn'],
@@ -2827,10 +2827,10 @@ export function BalanceSheetView({
                       <button
                         type="button"
                         onClick={() => handleToggleSort('prevContrib')}
-                        title="Previous Months Cumulative Contribution"
+                        title="Previous Months Cumulative Savings"
                         className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer"
                       >
-                        <span>Contrib.</span>
+                        <span>Savings</span>
                         {renderSortIcon('prevContrib')}
                       </button>
                     </th>
@@ -2875,10 +2875,10 @@ export function BalanceSheetView({
                       <button
                         type="button"
                         onClick={() => handleToggleSort('currContrib')}
-                        title="Current Month Contribution"
+                        title="Current Month Savings"
                         className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer"
                       >
-                        <span>Contrib.</span>
+                        <span>Savings</span>
                         {renderSortIcon('currContrib')}
                       </button>
                     </th>
@@ -2923,10 +2923,10 @@ export function BalanceSheetView({
                       <button
                         type="button"
                         onClick={() => handleToggleSort('closingContrib')}
-                        title="Closing Cumulative Contribution"
+                        title="Closing Cumulative Savings"
                         className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-cyan-700 dark:hover:text-cyan-300 cursor-pointer"
                       >
-                        <span>Contrib.</span>
+                        <span>Savings</span>
                         {renderSortIcon('closingContrib')}
                       </button>
                     </th>

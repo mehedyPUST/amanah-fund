@@ -678,7 +678,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
     `- Amanah Height (Total Raised): ${amanahHeightText}`,
     `- Current Treasury Balance: ${currentBalanceText}`,
     `- Active Qard Hasan Principal: ${activeLoanTotalText}`,
-    `- Contributions Collected (${options.monthKey}): ${monthlyCollectedText}`,
+    `- Savings Collected (${options.monthKey}): ${monthlyCollectedText}`,
     ...(rendered.footerNote ? ['', rendered.footerNote] : []),
     '',
     `${options.fundName}`,

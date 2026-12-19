@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Amanah — Qard Hasan & Halal Fund Management',
     short_name: 'Amanah',
     description:
-      'Encrypted Savings, Investment and Interest-Free Loan Fund platform (2027–2036) for monthly contributions, 75% member-voted Qard Hasan interest-free loans, and Halal investments.',
+      'Encrypted Savings, Investment and Interest-Free Loan Fund platform (2027–2036) for monthly savings, 75% member-voted Qard Hasan interest-free loans, and Halal investments.',
     start_url: '/',
     scope: '/',
     display: 'standalone',

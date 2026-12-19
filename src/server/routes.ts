@@ -4280,7 +4280,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
       const dueDate = req.body?.dueDate ? String(req.body.dueDate).trim() : '';
 
       if (!Number.isFinite(contributionAmount) || contributionAmount <= 0) {
-        res.status(400).json({ error: 'Contribution transfer amount must be greater than zero.' });
+        res.status(400).json({ error: 'Savings transfer amount must be greater than zero.' });
         return;
       }
       if (!Number.isFinite(installmentAmount) || installmentAmount <= 0) {
@@ -4596,7 +4596,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         recipientEmail: payer.email,
         recipientName: payer.name,
         recipientUserId: payer.id,
-        subject: `P2P Payment Instruction (${createdAssignments.length > 1 ? 'Contribution + Kisti' : createdAssignments[0].paymentType === 'contribution' ? 'Monthly Savings' : 'Loan Kisti'}): ${totalAssignedNow} ${draft.fundConfig.currency}`,
+        subject: `P2P Payment Instruction (${createdAssignments.length > 1 ? 'Savings + Kisti' : createdAssignments[0].paymentType === 'contribution' ? 'Monthly Savings' : 'Loan Kisti'}): ${totalAssignedNow} ${draft.fundConfig.currency}`,
         body: `Assalamu Alaikum ${payer.name}, Accounts Committee (${viewer.name}) assigned you to send ${totalAssignedNow} ${draft.fundConfig.currency} (${breakdownLabel}) via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) directly to ${targetLoan.borrowerName} (${targetLoan.borrowerCode}) for ${targetLoan.applicationId || targetLoan.id}. Open your dashboard to view full account details and submit the transfer reference.`,
         relatedId: createdAssignments[0].id,
       });
@@ -4841,7 +4841,7 @@ apiRouter.get('/contributions', requireAuth, async (req: AuthenticatedRequest, r
     res.json({ contributions: hydrated });
   } catch (err) {
     console.error('List contributions error:', err);
-    res.status(500).json({ error: 'Failed to load contributions.' });
+    res.status(500).json({ error: 'Failed to load savings records.' });
   }
 });
 
@@ -4885,7 +4885,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
-      res.status(400).json({ error: 'Contribution amount must be greater than zero.' });
+      res.status(400).json({ error: 'Savings amount must be greater than zero.' });
       return;
     }
     if (!providerName || !referenceId || !senderAccount) {
@@ -4901,7 +4901,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       return;
     }
     if (receiptPhotoUrl && !isSafeUploadedUrl(receiptPhotoUrl)) {
-      res.status(400).json({ error: 'Invalid contribution receipt attachment URL.' });
+      res.status(400).json({ error: 'Invalid savings receipt attachment URL.' });
       return;
     }
 
@@ -5125,8 +5125,8 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
             subject:
               count > 1
                 ? `Central Account Deposit Batch (${count} months): ${viewer.name}`
-                : `Central Account Contribution Verification: ${viewer.name} (${monthsLabel})`,
-            body: `${viewer.name} (${viewer.memberCode}) submitted ${count > 1 ? `a ${count}-month advance contribution totaling` : 'a monthly savings deposit of'} ${amount} ${draft.fundConfig.currency} to the Central Account via ${channel.toUpperCase()} (${providerName}, Ref ${maskReference(referenceId)}) for ${monthsLabel}. Please confirm bank SMS receipt in Verification Desk.`,
+                : `Central Account Savings Verification: ${viewer.name} (${monthsLabel})`,
+            body: `${viewer.name} (${viewer.memberCode}) submitted ${count > 1 ? `a ${count}-month advance savings deposit totaling` : 'a monthly savings deposit of'} ${amount} ${draft.fundConfig.currency} to the Central Account via ${channel.toUpperCase()} (${providerName}, Ref ${maskReference(referenceId)}) for ${monthsLabel}. Please confirm bank SMS receipt in Verification Desk.`,
             relatedId: createdList[0].id,
           });
         });
@@ -5167,10 +5167,10 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
           currency: latestState.fundConfig.currency,
           eventTitle:
             settlementChannel === 'p2p'
-              ? 'P2P Direct Contribution Submitted'
+              ? 'P2P Direct Savings Submitted'
               : 'Monthly Savings Submitted',
           transactionType:
-            settlementChannel === 'p2p' ? 'P2P Contribution Transfer' : 'Contribution Request',
+            settlementChannel === 'p2p' ? 'P2P Savings Transfer' : 'Savings Request',
           referenceId: createdList[0].id,
           amount,
           statusLabel:
@@ -5227,7 +5227,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       const months = err.message.slice('P2P_RESERVED_FOR_CONTRIBUTION:'.length);
       res.status(409).json({
         code: 'P2P_RESERVED_FOR_CONTRIBUTION',
-        error: `Contributions for ${months} are already covered by an open P2P payment assignment. Complete the P2P transfer or ask Accounts Committee to cancel the assignment before paying to Central Account.`,
+        error: `Savings for ${months} are already covered by an open P2P payment assignment. Complete the P2P transfer or ask Accounts Committee to cancel the assignment before paying to Central Account.`,
       });
       return;
     }
@@ -5235,7 +5235,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       const cap = err.message.slice('CENTRAL_EXCEEDS_UNASSIGNED_DUE:'.length);
       res.status(409).json({
         code: 'CENTRAL_EXCEEDS_UNASSIGNED_DUE',
-        error: `Central Account payment exceeds your remaining unassigned contribution balance (${cap}) after subtracting active P2P assignments.`,
+        error: `Central Account payment exceeds your remaining unassigned savings balance (${cap}) after subtracting active P2P assignments.`,
       });
       return;
     }
@@ -5250,7 +5250,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
     if (err instanceof Error && err.message.startsWith('DUPLICATE_MONTHS:')) {
       const months = err.message.slice('DUPLICATE_MONTHS:'.length);
       res.status(409).json({
-        error: `A pending or approved contribution already exists for: ${months}.`,
+        error: `A pending or approved savings entry already exists for: ${months}.`,
       });
       return;
     }
@@ -5263,7 +5263,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       return;
     }
     if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_TYPE_MISMATCH') {
-      res.status(400).json({ error: 'This P2P assignment is for loan kisti installment, not contribution.' });
+      res.status(400).json({ error: 'This P2P assignment is for loan kisti installment, not monthly savings.' });
       return;
     }
     if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_OPEN') {
@@ -5289,7 +5289,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       return;
     }
     console.error('Create contribution error:', err);
-    res.status(500).json({ error: 'Failed to submit contribution request.' });
+    res.status(500).json({ error: 'Failed to submit savings request.' });
   }
 });
 
@@ -5430,7 +5430,7 @@ apiRouter.post(
               : 'CONTRIBUTION_P2P_DISPUTED',
           resourceType: 'contribution',
           resourceId: target.id,
-          summary: `${viewer.name} ${decision === 'acknowledge' ? 'acknowledged receipt of' : 'disputed'} P2P contribution (${totalBatchAmount}) from ${target.memberName}${targets.length > 1 ? ` covering ${monthsLabel}` : ''}`,
+          summary: `${viewer.name} ${decision === 'acknowledge' ? 'acknowledged receipt of' : 'disputed'} P2P savings (${totalBatchAmount}) from ${target.memberName}${targets.length > 1 ? ` covering ${monthsLabel}` : ''}`,
           payload: {
             contributionId: target.id,
             contributionIds: targets.map((entry) => entry.id),
@@ -5446,7 +5446,7 @@ apiRouter.post(
       });
 
       if (!updated) {
-        res.status(404).json({ error: 'Contribution record not found.' });
+        res.status(404).json({ error: 'Savings record not found.' });
         return;
       }
 
@@ -5485,7 +5485,7 @@ apiRouter.post(
     } catch (err) {
       if (err instanceof Error && err.message === 'NOT_P2P_CONTRIBUTION') {
         res.status(409).json({
-          error: 'Only P2P direct contributions require recipient acknowledgement.',
+          error: 'Only P2P direct savings require recipient acknowledgement.',
         });
         return;
       }
@@ -5496,7 +5496,7 @@ apiRouter.post(
         return;
       }
       if (err instanceof Error && err.message === 'ALREADY_ACKNOWLEDGED') {
-        res.status(409).json({ error: 'This P2P contribution has already been settled or disputed.' });
+        res.status(409).json({ error: 'This P2P savings entry has already been settled or disputed.' });
         return;
       }
       console.error('P2P contribution acknowledge error:', err);
@@ -5580,8 +5580,8 @@ apiRouter.patch(
               recipientEmail: member.email,
               recipientName: member.name,
               recipientUserId: member.id,
-              subject: `Contribution Accepted: ${target.amount} ${draft.fundConfig.currency} (${target.billingMonth})`,
-              body: `Assalamu Alaikum ${member.name}, your Central Account contribution of ${target.amount} ${draft.fundConfig.currency} via ${target.providerName} (${target.billingMonth}) has been confirmed by ${verifierRoleLabel} (${viewer.name}) and added to the cooperative fund balance.`,
+              subject: `Savings Accepted: ${target.amount} ${draft.fundConfig.currency} (${target.billingMonth})`,
+              body: `Assalamu Alaikum ${member.name}, your Central Account savings of ${target.amount} ${draft.fundConfig.currency} via ${target.providerName} (${target.billingMonth}) has been confirmed by ${verifierRoleLabel} (${viewer.name}) and added to the cooperative fund balance.`,
               relatedId: target.id,
             });
           } else {
@@ -5590,8 +5590,8 @@ apiRouter.patch(
               recipientEmail: member.email,
               recipientName: member.name,
               recipientUserId: member.id,
-              subject: `Contribution Denied — Action Needed (${target.billingMonth})`,
-              body: `Assalamu Alaikum ${member.name}, your contribution submission (${target.amount} ${draft.fundConfig.currency} for ${target.billingMonth}) was denied by ${viewer.name}. Correction Note: "${target.reviewNote}". Please correct your transaction details and resubmit in Monthly Savings.`,
+              subject: `Savings Denied — Action Needed (${target.billingMonth})`,
+              body: `Assalamu Alaikum ${member.name}, your savings submission (${target.amount} ${draft.fundConfig.currency} for ${target.billingMonth}) was denied by ${viewer.name}. Correction Note: "${target.reviewNote}". Please correct your transaction details and resubmit in Monthly Savings.`,
               relatedId: target.id,
             });
           }
@@ -5602,7 +5602,7 @@ apiRouter.patch(
           action: decision === 'approved' ? 'CONTRIBUTION_APPROVED' : 'CONTRIBUTION_REJECTED',
           resourceType: 'contribution',
           resourceId: target.id,
-          summary: `${viewer.name} (${verifierRoleLabel}) ${decision} ${target.memberName}'s ${target.billingMonth} Central contribution (${target.amount})`,
+          summary: `${viewer.name} (${verifierRoleLabel}) ${decision} ${target.memberName}'s ${target.billingMonth} Central savings (${target.amount})`,
           payload: {
             contributionId: target.id,
             memberId: target.userId,
@@ -5618,7 +5618,7 @@ apiRouter.patch(
       });
 
       if (!updated) {
-        res.status(404).json({ error: 'Contribution request not found.' });
+        res.status(404).json({ error: 'Savings request not found.' });
         return;
       }
 
@@ -5636,7 +5636,7 @@ apiRouter.patch(
                 decision === 'approved'
                   ? 'Monthly Savings Approved'
                   : 'Monthly Savings Denied — Action Needed',
-              transactionType: 'Contribution Verification',
+              transactionType: 'Savings Verification',
               referenceId: finalC.id,
               amount: finalC.amount,
               statusLabel: decision === 'approved' ? 'Approved & Credited' : 'Rejected',
@@ -5678,28 +5678,28 @@ apiRouter.patch(
       }
       if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
         res.status(403).json({
-          error: 'Only active Accounts Committee members can verify Central Account contributions.',
+          error: 'Only active Accounts Committee members can verify Central Account savings.',
         });
         return;
       }
       if (err instanceof Error && err.message === 'P2P_REQUIRES_RECIPIENT_ACK') {
         res.status(409).json({
-          error: 'P2P contributions enter the ledger only after the designated recipient borrower acknowledges receipt.',
+          error: 'P2P savings enter the ledger only after the designated recipient borrower acknowledges receipt.',
         });
         return;
       }
       if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
         res.status(403).json({
-          error: 'Governance rule: Committee members cannot approve or decline their own contribution.',
+          error: 'Governance rule: Committee members cannot approve or decline their own savings.',
         });
         return;
       }
       if (err instanceof Error && err.message === 'ALREADY_REVIEWED') {
-        res.status(409).json({ error: 'This contribution has already been reviewed.' });
+        res.status(409).json({ error: 'This savings entry has already been reviewed.' });
         return;
       }
       console.error('Review contribution error:', err);
-      res.status(500).json({ error: 'Failed to review contribution.' });
+      res.status(500).json({ error: 'Failed to review savings.' });
     }
   }
 );
@@ -11954,7 +11954,7 @@ apiRouter.post(
                 referenceId: latestDist.id,
                 amount: alloc.payoutAmount,
                 statusLabel: 'Recorded',
-                summaryText: `Your dividend share (${alloc.contributionWeightPct}% contribution weight) from "${finalProj.title}" (${latestDist.periodLabel}) has been recorded.`,
+                summaryText: `Your dividend share (${alloc.contributionWeightPct}% savings weight) from "${finalProj.title}" (${latestDist.periodLabel}) has been recorded.`,
                 details: [
                   { label: 'Project', value: finalProj.title },
                   { label: 'Share Weight', value: `${alloc.contributionWeightPct}%` },
@@ -13923,7 +13923,7 @@ apiRouter.patch(
         body.monthlyContributionAmount !== undefined &&
         (!Number.isFinite(monthlyContributionAmount) || monthlyContributionAmount <= 0)
       ) {
-        res.status(400).json({ error: 'Monthly contribution amount must be greater than zero.' });
+        res.status(400).json({ error: 'Monthly savings amount must be greater than zero.' });
         return;
       }
       if (
@@ -13932,14 +13932,14 @@ apiRouter.patch(
         !isValidYearMonth(body.monthlyContributionEffectiveMonth)
       ) {
         res.status(400).json({
-          error: 'Monthly contribution effective month must be a valid YYYY-MM month.',
+          error: 'Monthly savings effective month must be a valid YYYY-MM month.',
         });
         return;
       }
       if (body.monthlyContributionSchedule !== undefined) {
         if (!Array.isArray(body.monthlyContributionSchedule)) {
           res.status(400).json({
-            error: 'Monthly contribution schedule must be an array.',
+            error: 'Monthly savings schedule must be an array.',
           });
           return;
         }
@@ -13962,7 +13962,7 @@ apiRouter.patch(
         const interval = Number(body.contributionReviewIntervalMonths);
         if (!Number.isInteger(interval) || interval < 1 || interval > 24) {
           res.status(400).json({
-            error: 'Contribution review interval must be an integer between 1 and 24 months.',
+            error: 'Savings review interval must be an integer between 1 and 24 months.',
           });
           return;
         }
@@ -14498,7 +14498,7 @@ apiRouter.post(
             actorName: viewer.name,
             earliestAnchorMonth: earliestContribYm,
             referenceDate: now,
-            note: cleanNote || `${intervalMonths}-month contribution rate review`,
+            note: cleanNote || `${intervalMonths}-month savings rate review`,
           });
           cfg.monthlyContributionSchedule = applied.schedule;
           cfg.monthlyContributionEffectiveMonth = applied.effectiveFromMonth;
@@ -15646,7 +15646,7 @@ apiRouter.post(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Monthly Savings Reminder (${billingMonth}): ${targetAmountForMonth} ${draft.fundConfig.currency}`,
-              body: `Assalamu Alaikum ${member.name}, your monthly cooperative contribution of ${targetAmountForMonth} ${draft.fundConfig.currency} for ${billingMonth} is due. Please transfer via Bank or MFS and submit your TrxID in the Contributions tab for Accounts Committee verification.`,
+              body: `Assalamu Alaikum ${member.name}, your monthly cooperative savings of ${targetAmountForMonth} ${draft.fundConfig.currency} for ${billingMonth} is due. Please transfer via Bank or MFS and submit your TrxID in the Savings tab for Accounts Committee verification.`,
               relatedId: billingMonth,
             });
             createdCount += 1;
