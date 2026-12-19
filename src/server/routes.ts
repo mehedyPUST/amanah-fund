@@ -453,6 +453,39 @@ async function requireGovernanceAccess(
   }
 }
 
+function hasShuraCommitteeAccess(
+  state: VaultState,
+  viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>
+): boolean {
+  const access = getEffectiveMemberCommitteeAccess(state, viewer);
+  return access.isShuraMember;
+}
+
+async function requireShuraAccess(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: () => void
+): Promise<void> {
+  const viewer = req.authUser;
+  if (!viewer) {
+    res.status(401).json({ error: 'Authentication required.' });
+    return;
+  }
+  try {
+    const state = await loadVaultState();
+    if (hasShuraCommitteeAccess(state, viewer)) {
+      next();
+      return;
+    }
+    res.status(403).json({
+      error: 'Only seated Shura Committee members can create decision polls.',
+    });
+  } catch (err) {
+    console.error('Shura access check error:', err);
+    res.status(500).json({ error: 'Failed to verify Shura Committee access.' });
+  }
+}
+
 function resolveLoanPayoutInfo(
   state: VaultState,
   loan: LoanRequest
@@ -16005,7 +16038,7 @@ apiRouter.get('/polls', requireAuth, async (req: AuthenticatedRequest, res) => {
 apiRouter.post(
   '/polls',
   requireAuth,
-  requireGovernanceAccess,
+  requireShuraAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;

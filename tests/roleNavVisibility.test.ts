@@ -488,7 +488,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
   });
 
   it('scopes sidebar links and desk labels for shura_member and accounts_committee', () => {
-    const expectedSections: readonly DashboardSectionId[] = [
+    const expectedShuraSections: readonly DashboardSectionId[] = [
       'fund-overview',
       'transaction-history',
       'balance-sheet',
@@ -498,9 +498,18 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'committee-desk',
       'notifications',
     ];
+    const expectedAccountsSections: readonly DashboardSectionId[] = [
+      'fund-overview',
+      'transaction-history',
+      'balance-sheet',
+      'meetings',
+      'committees',
+      'committee-desk',
+      'notifications',
+    ];
 
-    expect(getRoleSidebarSections('shura_member')).toEqual(expectedSections);
-    expect(getRoleSidebarSections('accounts_committee')).toEqual(expectedSections);
+    expect(getRoleSidebarSections('shura_member')).toEqual(expectedShuraSections);
+    expect(getRoleSidebarSections('accounts_committee')).toEqual(expectedAccountsSections);
     expect(getRoleSidebarSections('member')).toBeNull();
     expect(getRoleSidebarSections('admin')).toBeNull();
     expect(getRoleSidebarSections('bank_holder')).toBeNull();
@@ -511,7 +520,9 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     expect(getDeskLabel('member', 'bn', 'accounts_committee')).toBe('হিসাব ডেস্ক');
 
     expect(
-      expectedSections.map((id) => getDashboardSectionLabel(id, 'member', 'en', 'shura_member'))
+      expectedShuraSections.map((id) =>
+        getDashboardSectionLabel(id, 'member', 'en', 'shura_member')
+      )
     ).toEqual([
       'Overview',
       'Transactions',
@@ -524,14 +535,13 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     ]);
 
     expect(
-      expectedSections.map((id) =>
+      expectedAccountsSections.map((id) =>
         getDashboardSectionLabel(id, 'member', 'en', 'accounts_committee')
       )
     ).toEqual([
       'Overview',
       'Transactions',
       'Balance Sheet',
-      'Poll',
       'Meetings',
       'Committees',
       'Accounts Desk',

@@ -71,6 +71,7 @@ export function VotingView({
   // Polls / Halal projects may still use general member ballots; loan opinion ballots are Shura-only.
   const canCastBallot = isVerifiedMember && !isAdmin;
   const canCastLoanBallot = isVerifiedMember && !isAdmin && isShuraMember;
+  const canCreatePoll = isVerifiedMember && !isAdmin && isShuraMember;
 
   const formatCategory = (cat: DecisionPoll['category']) => {
     if (cat === 'policy') return t('catPolicy');
@@ -460,6 +461,7 @@ export function VotingView({
 
   function handleCreatePoll(e: FormEvent) {
     e.preventDefault();
+    if (!canCreatePoll) return;
     const parsedOptions = pollOptionsText
       .split(/\n|,/)
       .map((s) => s.trim())
@@ -683,7 +685,7 @@ export function VotingView({
           </div>
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 shrink-0 w-full lg:w-auto">
-            {isStaff && (
+            {canCreatePoll && (
               <button
                 type="button"
                 onClick={() => setShowCreatePoll((v) => !v)}
@@ -731,7 +733,7 @@ export function VotingView({
         </div>
 
         <AnimatePresence initial={false}>
-          {isStaff && showCreatePoll && (
+          {canCreatePoll && showCreatePoll && (
             <motion.form
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}

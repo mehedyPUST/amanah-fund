@@ -372,6 +372,17 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     );
     expect(blockedContribVerifyByAccounts.status).toBe(403);
 
+    const blockedPollByAccounts = await fetch(`${baseUrl}/api/polls`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      body: JSON.stringify({
+        title: 'Accounts Poll Attempt',
+        category: 'general',
+        options: ['Yes', 'No'],
+      }),
+    });
+    expect(blockedPollByAccounts.status).toBe(403);
+
     // 3. Switch to shura_member -> can sign loan, adjust priority, and call Shura-only meeting; blocked on Accounts decision
     const switchShuraRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
@@ -429,6 +440,29 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       }
     );
     expect(blockedAccountsDecision.status).toBe(403);
+
+    const allowedPollByShura = await fetch(`${baseUrl}/api/polls`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      body: JSON.stringify({
+        title: 'Shura Initiated Poll',
+        category: 'policy',
+        options: ['Approve', 'Decline'],
+      }),
+    });
+    expect(allowedPollByShura.status).toBe(201);
+
+    const adminToken = signAuthToken(multiUser, 'admin', 'admin');
+    const blockedPollByAdmin = await fetch(`${baseUrl}/api/polls`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': adminToken },
+      body: JSON.stringify({
+        title: 'Admin Poll Attempt',
+        category: 'general',
+        options: ['Yes', 'No'],
+      }),
+    });
+    expect(blockedPollByAdmin.status).toBe(403);
 
     // 4. Switch to bank_holder (as designated SMS receiver u-multi) -> can verify central deposit, denied governance routes
     const switchBankRes = await fetch(`${baseUrl}/api/auth/switch-role`, {

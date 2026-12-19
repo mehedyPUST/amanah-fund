@@ -335,7 +335,6 @@ export const ACCOUNTS_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
   'transaction-history',
   'balance-sheet',
-  'voting',
   'meetings',
   'committees',
   'committee-desk',
