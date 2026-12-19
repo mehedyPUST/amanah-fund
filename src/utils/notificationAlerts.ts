@@ -125,6 +125,7 @@ export function buildBellAlerts({
     isAdmin,
     isAccountsMember,
     isShuraMember,
+    isBankHolderMember,
     isSmsReceiver,
     isGovernanceCommittee,
   } = roleAccess;
@@ -629,7 +630,9 @@ export function buildBellAlerts({
         ? tNotif('bell.accountsDeskQueue')
         : isAdmin
           ? tNotif('bell.governanceDeskQueue')
-          : tNotif('bell.managerDeskQueue'),
+          : isBankHolderMember || isSmsReceiver
+            ? tNotif('bell.bankDeskQueue')
+            : tNotif('bell.managerDeskQueue'),
       targetTab: 'committee-desk',
       managerDeskTab: 'contributions',
     });

@@ -704,6 +704,80 @@ export function CommitteeDeskView({
       : [];
   const scheduledMeetings = meetings.filter((m) => m.status === 'scheduled');
 
+  const isBankDeskRole =
+    user.role !== 'admin' &&
+    !isAccountsMember &&
+    !isShuraMember &&
+    (isBankHolderMember || isSmsReceiver);
+  const processedCentralContributions = useMemo(
+    () =>
+      contributions
+        .filter((c) => c.settlementChannel !== 'p2p' && c.status !== 'pending')
+        .sort((a, b) =>
+          String(b.reviewedAt || b.submittedAt || '').localeCompare(
+            String(a.reviewedAt || a.submittedAt || '')
+          )
+        ),
+    [contributions]
+  );
+  const filteredProcessedCentralContributions = processedCentralContributions.filter((c) => {
+    const q = contribSearch.trim().toLowerCase();
+    if (!q) return true;
+    const txNo = (c.decryptedDetails?.referenceId || c.maskedReference).toLowerCase();
+    return (
+      c.memberName.toLowerCase().includes(q) ||
+      c.memberCode.toLowerCase().includes(q) ||
+      c.providerName.toLowerCase().includes(q) ||
+      txNo.includes(q) ||
+      c.billingMonth.includes(q)
+    );
+  });
+  const processedCentralInstallments = useMemo(
+    () =>
+      loans
+        .flatMap((loan) =>
+          loan.installments.flatMap((inst) => {
+            const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+            if (subs.length > 0) {
+              return subs
+                .filter(
+                  (s) =>
+                    s.settlementChannel !== 'p2p' &&
+                    (s.status === 'paid' || s.status === 'rejected')
+                )
+                .map((sub) => ({ loan, inst, submission: sub }));
+            }
+            if (
+              inst.settlementChannel !== 'p2p' &&
+              inst.status === 'paid' &&
+              Boolean(inst.paidAt || inst.submittedAt)
+            ) {
+              return [{ loan, inst, submission: undefined as InstallmentSubmissionEntry | undefined }];
+            }
+            return [];
+          })
+        )
+        .sort((a, b) => {
+          const dateA = String(
+            a.submission?.rejectedAt ||
+              a.submission?.paidAt ||
+              a.submission?.submittedAt ||
+              a.inst.paidAt ||
+              a.inst.submittedAt ||
+              ''
+          );
+          const dateB = String(
+            b.submission?.rejectedAt ||
+              b.submission?.paidAt ||
+              b.submission?.submittedAt ||
+              b.inst.paidAt ||
+              b.inst.submittedAt ||
+              ''
+          );
+          return dateB.localeCompare(dateA);
+        }),
+    [loans]
+  );
   const isGovernanceStaffRole =
     user.role === 'admin' || isAccountsMember || isShuraMember;
   const qardHasanActionCount =
@@ -1654,7 +1728,9 @@ export function CommitteeDeskView({
         ? t('shuraTitle')
         : isAccountsMember
           ? t('accountsTitle')
-          : t('title');
+          : isBankHolderMember || isSmsReceiver
+            ? t('bankTitle')
+            : t('title');
   const deskSubtitle =
     user.role === 'admin'
       ? t('headerSubtitle')
@@ -1662,7 +1738,9 @@ export function CommitteeDeskView({
         ? t('shuraHeaderSubtitle')
         : isAccountsMember
           ? t('accountsHeaderSubtitle')
-          : t('headerSubtitle');
+          : isBankHolderMember || isSmsReceiver
+            ? t('bankHeaderSubtitle')
+            : t('headerSubtitle');
 
   return (
     <motion.div
@@ -1764,6 +1842,12 @@ export function CommitteeDeskView({
               />
             </div>
           </div>
+
+          {isBankDeskRole && (
+            <div className="p-3 rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/75 dark:bg-sky-950/30 text-xs text-sky-900 dark:text-sky-200 leading-relaxed">
+              {t('centralAccountOnlyNotice')}
+            </div>
+          )}
 
           {isBankHolderMember && !isSmsReceiver && (
             <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/75 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 space-y-1">
@@ -1887,6 +1971,62 @@ export function CommitteeDeskView({
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {isBankDeskRole && (
+            <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                {t('centralContribHistoryHeading', {
+                  count: filteredProcessedCentralContributions.length,
+                })}
+              </h4>
+              {filteredProcessedCentralContributions.length === 0 ? (
+                <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
+                  {t('centralContribHistoryEmpty')}
+                </div>
+              ) : (
+                <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredProcessedCentralContributions.map((c) => {
+                    const txNo = c.decryptedDetails?.referenceId || c.maskedReference;
+                    return (
+                      <div
+                        key={`hist-${c.id}`}
+                        className="px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                            <span>{c.memberName}</span>
+                            <span className="font-mono text-slate-500 dark:text-slate-400">
+                              ({c.memberCode})
+                            </span>
+                            <span>·</span>
+                            <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                              {formatMoney(c.amount, ccy)}
+                            </span>
+                            <span>·</span>
+                            <span className="font-mono text-teal-700 dark:text-teal-400">
+                              {formatBillingMonth(c.billingMonth)}
+                            </span>
+                          </div>
+                          <div className="text-slate-600 dark:text-slate-400 font-mono">
+                            {c.channel.toUpperCase()} · {c.providerName} · Tx #{txNo}
+                          </div>
+                          {(c.reviewedAt || c.submittedAt) && (
+                            <div className="text-slate-500 dark:text-slate-400">
+                              {formatDateTime(c.reviewedAt || c.submittedAt)}
+                              {c.reviewerName ? ` · ${c.reviewerName}` : ''}
+                            </div>
+                          )}
+                        </div>
+                        <div className="shrink-0">
+                          <StatusText status={c.status} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </motion.section>
@@ -3525,6 +3665,12 @@ export function CommitteeDeskView({
             </h3>
           </div>
 
+          {isBankDeskRole && (
+            <div className="p-3 rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/75 dark:bg-sky-950/30 text-xs text-sky-900 dark:text-sky-200 leading-relaxed">
+              {t('centralAccountOnlyNotice')}
+            </div>
+          )}
+
           {isBankHolderMember && !isSmsReceiver && (
             <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/75 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 space-y-1">
               <div className="font-semibold">{t('bankHolderOfflineTitle')}</div>
@@ -3653,6 +3799,79 @@ export function CommitteeDeskView({
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {isBankDeskRole && (
+            <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                {t('centralInstallmentHistoryHeading', {
+                  count: processedCentralInstallments.length,
+                })}
+              </h4>
+              {processedCentralInstallments.length === 0 ? (
+                <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
+                  {t('centralInstallmentHistoryEmpty')}
+                </div>
+              ) : (
+                <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                  {processedCentralInstallments.map(({ loan, inst, submission }) => {
+                    const key = `hist-${loan.id}#${inst.installmentNumber}#${submission?.id || 'main'}`;
+                    const txNo =
+                      submission?.decryptedReceipt?.referenceId ||
+                      submission?.maskedReference ||
+                      inst.decryptedReceipt?.referenceId ||
+                      inst.maskedReference ||
+                      '—';
+                    const providerLabel = submission?.repaymentProvider || inst.repaymentProvider || '—';
+                    const channelLabel = submission?.repaymentChannel || inst.repaymentChannel || 'bank';
+                    const amountValue = submission?.amount ?? inst.amount;
+                    const displayStatus = submission?.status || inst.status;
+                    const timestamp =
+                      submission?.rejectedAt ||
+                      submission?.paidAt ||
+                      submission?.submittedAt ||
+                      inst.paidAt ||
+                      inst.submittedAt;
+                    const reviewer = submission?.verifierName || inst.verifierName;
+                    return (
+                      <div
+                        key={key}
+                        className="px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                            <span>{loan.borrowerName}</span>
+                            <span className="font-mono text-slate-500 dark:text-slate-400">
+                              ({loan.borrowerCode})
+                            </span>
+                            <span>·</span>
+                            <span className="font-mono text-teal-700 dark:text-teal-400">
+                              #{inst.installmentNumber}
+                            </span>
+                            <span>·</span>
+                            <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                              {formatMoney(amountValue, ccy)}
+                            </span>
+                          </div>
+                          <div className="font-mono text-slate-600 dark:text-slate-400">
+                            {channelLabel.toUpperCase()} · {providerLabel} · Tx #{txNo}
+                          </div>
+                          {timestamp && (
+                            <div className="text-slate-500 dark:text-slate-400">
+                              {formatDateTime(timestamp)}
+                              {reviewer ? ` · ${reviewer}` : ''}
+                            </div>
+                          )}
+                        </div>
+                        <div className="shrink-0">
+                          <StatusText status={displayStatus} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </motion.section>

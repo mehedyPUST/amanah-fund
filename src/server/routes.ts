@@ -4823,18 +4823,18 @@ apiRouter.get('/contributions', requireAuth, async (req: AuthenticatedRequest, r
     const state = await loadVaultState();
     const viewer = req.authUser!;
     const access = getEffectiveMemberCommitteeAccess(state, viewer);
-    const isReviewer =
-      viewer.role === 'admin' ||
-      access.isAccountsMember ||
-      access.isShuraMember ||
-      access.isBankHolderMember ||
-      access.isSmsReceiver;
+    const isGovernance =
+      viewer.role === 'admin' || access.isAccountsMember || access.isShuraMember;
+    const isBankHolderOnly =
+      !isGovernance && (access.isBankHolderMember || access.isSmsReceiver);
 
-    const list = isReviewer
+    const list = isGovernance
       ? state.contributions
-      : state.contributions.filter(
-          (c) => c.userId === viewer.id || c.p2pRecipientUserId === viewer.id
-        );
+      : isBankHolderOnly
+        ? state.contributions.filter((c) => c.settlementChannel !== 'p2p')
+        : state.contributions.filter(
+            (c) => c.userId === viewer.id || c.p2pRecipientUserId === viewer.id
+          );
 
     const hydrated = list.map((c) => hydrateContributionForViewer(c, viewer, state));
     res.json({ contributions: hydrated });
@@ -5727,7 +5727,42 @@ apiRouter.get('/loans', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const state = await loadAndSyncOverdueState();
     const viewer = req.authUser!;
-    const loans = state.loans.map((l) => hydrateLoanForViewer(l, viewer, state));
+    const access = getEffectiveMemberCommitteeAccess(state, viewer);
+    const isBankHolderOnly =
+      viewer.role !== 'admin' &&
+      !access.isAccountsMember &&
+      !access.isShuraMember &&
+      (access.isBankHolderMember || access.isSmsReceiver);
+    const loans = state.loans.map((l) => {
+      const hydrated = hydrateLoanForViewer(l, viewer, state);
+      if (!isBankHolderOnly) return hydrated;
+      return {
+        ...hydrated,
+        installments: (hydrated.installments || []).map((inst) => {
+          const centralSubs = Array.isArray(inst.partialSubmissions)
+            ? inst.partialSubmissions.filter((sub) => sub.settlementChannel !== 'p2p')
+            : undefined;
+          if (inst.settlementChannel === 'p2p') {
+            return {
+              ...inst,
+              repaymentChannel: undefined,
+              repaymentProvider: undefined,
+              maskedReference: undefined,
+              receiptPhotoUrl: undefined,
+              decryptedReceipt: undefined,
+              encryptedReceipt: undefined,
+              p2pAssignmentId: undefined,
+              p2pTargetLoanId: undefined,
+              p2pRecipientUserId: undefined,
+              p2pRecipientName: undefined,
+              p2pRecipientCode: undefined,
+              ...(centralSubs ? { partialSubmissions: centralSubs } : {}),
+            };
+          }
+          return centralSubs ? { ...inst, partialSubmissions: centralSubs } : inst;
+        }),
+      };
+    });
     res.json({ loans });
   } catch (err) {
     console.error('List loans error:', err);

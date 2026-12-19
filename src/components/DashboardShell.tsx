@@ -1969,7 +1969,9 @@ export function DashboardShell() {
         ? tNav('groups.shuraOperations')
         : activeSessionRole === 'accounts_committee'
           ? tNav('groups.accountsOperations')
-          : tNav('groups.managerOperations');
+          : activeSessionRole === 'bank_holder'
+            ? tNav('groups.bankOperations')
+            : tNav('groups.managerOperations');
     const primaryItems = roleSidebarSections
       ? visibleNav
       : isAdmin
@@ -2170,7 +2172,9 @@ export function DashboardShell() {
           ? tNav('groups.shuraOperations')
           : activeSessionRole === 'accounts_committee'
             ? tNav('groups.accountsOperations')
-            : tNav('groups.managerOperations');
+            : activeSessionRole === 'bank_holder'
+              ? tNav('groups.bankOperations')
+              : tNav('groups.managerOperations');
       const sections = [
         {
           title: tNav('groups.moneyTreasury'),

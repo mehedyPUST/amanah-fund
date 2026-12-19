@@ -341,11 +341,21 @@ export const ACCOUNTS_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'notifications',
 ] as const;
 
+export const BANK_HOLDER_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
+  'fund-overview',
+  'balance-sheet',
+  'meetings',
+  'committees',
+  'committee-desk',
+  'notifications',
+] as const;
+
 export function getRoleSidebarSections(
   sessionRole?: SessionRole | null
 ): readonly DashboardSectionId[] | null {
   if (sessionRole === 'shura_member') return SHURA_SIDEBAR_SECTIONS;
   if (sessionRole === 'accounts_committee') return ACCOUNTS_SIDEBAR_SECTIONS;
+  if (sessionRole === 'bank_holder') return BANK_HOLDER_SIDEBAR_SECTIONS;
   return null;
 }
 
@@ -357,6 +367,7 @@ export function getDeskLabel(
   const nav = getMessagesForLocale(locale).Navigation;
   if (sessionRole === 'shura_member') return nav.shuraDesk || 'Shura Desk';
   if (sessionRole === 'accounts_committee') return nav.accountsDesk || 'Accounts Desk';
+  if (sessionRole === 'bank_holder') return nav.bankDesk || 'Bank Desk';
   if (role === 'admin' || sessionRole === 'admin') return nav.governanceDesk;
   return nav.managerDesk;
 }

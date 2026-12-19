@@ -508,16 +508,27 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'notifications',
     ];
 
+    const expectedBankHolderSections: readonly DashboardSectionId[] = [
+      'fund-overview',
+      'balance-sheet',
+      'meetings',
+      'committees',
+      'committee-desk',
+      'notifications',
+    ];
+
     expect(getRoleSidebarSections('shura_member')).toEqual(expectedShuraSections);
     expect(getRoleSidebarSections('accounts_committee')).toEqual(expectedAccountsSections);
+    expect(getRoleSidebarSections('bank_holder')).toEqual(expectedBankHolderSections);
     expect(getRoleSidebarSections('member')).toBeNull();
     expect(getRoleSidebarSections('admin')).toBeNull();
-    expect(getRoleSidebarSections('bank_holder')).toBeNull();
 
     expect(getDeskLabel('member', 'en', 'shura_member')).toBe('Shura Desk');
     expect(getDeskLabel('member', 'bn', 'shura_member')).toBe('শূরা ডেস্ক');
     expect(getDeskLabel('member', 'en', 'accounts_committee')).toBe('Accounts Desk');
     expect(getDeskLabel('member', 'bn', 'accounts_committee')).toBe('হিসাব ডেস্ক');
+    expect(getDeskLabel('member', 'en', 'bank_holder')).toBe('Bank Desk');
+    expect(getDeskLabel('member', 'bn', 'bank_holder')).toBe('ব্যাংক ডেস্ক');
 
     expect(
       expectedShuraSections.map((id) =>
@@ -545,6 +556,19 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'Meetings',
       'Committees',
       'Accounts Desk',
+      'Notifications',
+    ]);
+
+    expect(
+      expectedBankHolderSections.map((id) =>
+        getDashboardSectionLabel(id, 'member', 'en', 'bank_holder')
+      )
+    ).toEqual([
+      'Overview',
+      'Balance Sheet',
+      'Meetings',
+      'Committees',
+      'Bank Desk',
       'Notifications',
     ]);
   });

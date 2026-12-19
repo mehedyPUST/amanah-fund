@@ -1092,11 +1092,13 @@ export function hydrateContributionForViewer(
   const access = state ? getEffectiveMemberCommitteeAccess(state, viewer) : null;
   const isP2pRecipient =
     contribution.settlementChannel === 'p2p' && contribution.p2pRecipientUserId === viewer.id;
+  const isCentralBankHolder =
+    (Boolean(access?.isSmsReceiver) || Boolean(access?.isBankHolderMember)) &&
+    contribution.settlementChannel !== 'p2p';
   const canDecrypt =
     viewer.role === 'admin' ||
     Boolean(access?.isAccountsMember) ||
-    Boolean(access?.isSmsReceiver) ||
-    Boolean(access?.isBankHolderMember) ||
+    isCentralBankHolder ||
     isP2pRecipient ||
     viewer.id === contribution.userId;
 
@@ -1141,21 +1143,22 @@ export function hydrateLoanForViewer(
         inst.partialSubmissions.some(
           (sub) => sub.settlementChannel === 'p2p' && sub.p2pRecipientUserId === viewer.id
         ));
+    const isCentralInst = inst.settlementChannel !== 'p2p';
     const canSeeReceipt =
       canDecryptSensitive ||
       isInstP2pRecipient ||
       Boolean(access?.isAccountsMember) ||
-      Boolean(access?.isSmsReceiver) ||
-      Boolean(access?.isBankHolderMember);
+      (isCentralInst && (Boolean(access?.isSmsReceiver) || Boolean(access?.isBankHolderMember)));
 
     const hydratedPartialSubmissions = Array.isArray(inst.partialSubmissions)
       ? inst.partialSubmissions.map((sub) => {
+          const isCentralSub = sub.settlementChannel !== 'p2p';
           const canSeeSubReceipt =
             canDecryptSensitive ||
             (sub.settlementChannel === 'p2p' && sub.p2pRecipientUserId === viewer.id) ||
             Boolean(access?.isAccountsMember) ||
-            Boolean(access?.isSmsReceiver) ||
-            Boolean(access?.isBankHolderMember);
+            (isCentralSub &&
+              (Boolean(access?.isSmsReceiver) || Boolean(access?.isBankHolderMember)));
           if (!sub.encryptedReceipt || !canSeeSubReceipt) {
             return { ...sub, decryptedReceipt: undefined };
           }

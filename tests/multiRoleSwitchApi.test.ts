@@ -96,6 +96,26 @@ function buildMultiRoleVaultState(): VaultState {
         submittedAt: '2026-04-05T10:00:00.000Z',
         entryHash: 'h-contrib-1',
       },
+      {
+        id: 'contrib-p2p-1',
+        userId: 'u-borrower',
+        memberName: 'Applicant Member',
+        memberCode: 'AC-102',
+        billingMonth: '2026-05',
+        amount: 2000,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '••••7766',
+        encryptedDetails: encryptSensitiveObject({
+          senderAccount: '2050999888',
+          referenceId: 'P2P-7766',
+        }),
+        status: 'awaiting_recipient_ack',
+        settlementChannel: 'p2p',
+        p2pRecipientUserId: 'u-bank-plain',
+        submittedAt: '2026-04-06T10:00:00.000Z',
+        entryHash: 'h-contrib-p2p-1',
+      },
     ],
     loans: [
       {
@@ -546,6 +566,16 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(bankOverview.personal.isShuraMember).toBe(false);
     expect(bankOverview.personal.isAccountsMember).toBe(false);
 
+    // Bank holder only sees central cooperative account contributions (P2P transfers excluded)
+    const bankContribsRes = await fetch(`${baseUrl}/api/contributions`, {
+      headers: { 'x-amanah-session': currentToken },
+    });
+    expect(bankContribsRes.status).toBe(200);
+    const bankContribsBody = (await bankContribsRes.json()) as {
+      contributions: Array<{ id: string; settlementChannel?: string }>;
+    };
+    expect(bankContribsBody.contributions.map((c) => c.id)).toEqual(['contrib-pending-1']);
+
     // SMS receiver CAN verify central contribution
     const allowedSmsVerifyRes = await fetch(
       `${baseUrl}/api/contributions/contrib-pending-1/review`,
@@ -586,8 +616,17 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     const bankMeetingsBody = (await bankMeetingsRes.json()) as { meetings: CoopMeeting[] };
     expect(bankMeetingsBody.meetings).toHaveLength(0);
 
-    // Non-SMS-receiver Bank Account Holder cannot verify central deposits
+    // Non-SMS-receiver Bank Account Holder cannot verify central deposits & also only sees central account deposits
     const secondBankToken = signAuthToken(secondBankHolder, 'member', 'bank_holder');
+    const secondBankContribsRes = await fetch(`${baseUrl}/api/contributions`, {
+      headers: { 'x-amanah-session': secondBankToken },
+    });
+    expect(secondBankContribsRes.status).toBe(200);
+    const secondBankContribsBody = (await secondBankContribsRes.json()) as {
+      contributions: Array<{ id: string }>;
+    };
+    expect(secondBankContribsBody.contributions.map((c) => c.id)).toEqual(['contrib-pending-1']);
+
     mockState.contributions[0].status = 'pending';
     const nonSmsVerifyRes = await fetch(
       `${baseUrl}/api/contributions/contrib-pending-1/review`,
