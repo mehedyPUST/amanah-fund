@@ -5798,11 +5798,6 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
     const authSecret = String(
       req.body?.authSecret ?? req.body?.pin ?? req.body?.password ?? ''
     );
-    const requestedGuarantorIds = Array.isArray(req.body?.guarantorIds)
-      ? Array.from(
-          new Set((req.body.guarantorIds as unknown[]).map((g) => String(g || '').trim()).filter(Boolean))
-        )
-      : [];
 
     if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
       res.status(400).json({ error: 'Loan amount must be positive.' });
@@ -5893,32 +5888,6 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         throw new Error(`MONTHS_EXCEED_MAX:${effectiveMaxMonths}`);
       }
 
-      const guarantorThreshold = draft.fundConfig.guarantorThresholdAmount ?? 40000;
-      const requiredGuarantors = draft.fundConfig.requiredGuarantorsCount ?? 1;
-      const otherActiveMembers = draft.users.filter(
-        (u) => u.status === 'active' && !isAdminOnlyUser(u) && u.id !== viewer.id
-      );
-      const needsGuarantor =
-        amount > guarantorThreshold && requiredGuarantors > 0 && otherActiveMembers.length > 0;
-
-      const resolvedGuarantors: LoanGuarantor[] = [];
-      if (needsGuarantor) {
-        for (const gid of requestedGuarantorIds) {
-          const gUser = otherActiveMembers.find((u) => u.id === gid);
-          if (gUser) {
-            resolvedGuarantors.push({
-              memberId: gUser.id,
-              memberName: gUser.name,
-              memberCode: gUser.memberCode,
-              status: 'pending',
-            });
-          }
-        }
-        if (resolvedGuarantors.length < requiredGuarantors) {
-          throw new Error(`GUARANTORS_REQUIRED:${requiredGuarantors}:${guarantorThreshold}`);
-        }
-      }
-
       const overview = buildDashboardOverview(draft, viewer);
       const { activeVoters, requiredApprovals } = computeRequiredApprovals(draft);
       const nowDate = new Date();
@@ -5979,7 +5948,6 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         priorityScore,
         encryptedSensitiveNotes,
         status: 'pending_shura_review',
-        guarantors: resolvedGuarantors.length > 0 ? resolvedGuarantors : undefined,
         eligibilitySnapshot: eligibility,
         applicantSignature,
         shuraReviewRound: 1,
@@ -6020,23 +5988,6 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
 
       createdLoan = draftLoan;
       draft.loans.unshift(createdLoan);
-
-      if (needsGuarantor && resolvedGuarantors.length > 0) {
-        resolvedGuarantors.forEach((g) => {
-          const gUser = draft.users.find((u) => u.id === g.memberId);
-          if (gUser) {
-            queueEmailNotification(draft, {
-              type: 'loan_guarantor_requested',
-              recipientEmail: gUser.email,
-              recipientName: gUser.name,
-              recipientUserId: gUser.id,
-              subject: `Guarantor Co-Sign Request: ${viewer.name} (${applicationId})`,
-              body: `${viewer.name} (${viewer.memberCode}) requested a Qard Hasan loan of ${amount} ${currency} (${installmentMonths} months) for "${purpose}" and listed you as reference guarantor.`,
-              relatedId: id,
-            });
-          }
-        });
-      }
 
       // Route to all Shura Committee members' dashboards & push notifications
       const shuraRecipients = shuraAssignedMembers
@@ -6173,13 +6124,6 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       if (err.message.startsWith('MONTHS_EXCEED_MAX:')) {
         const maxM = err.message.split(':')[1];
         res.status(400).json({ error: `Installment schedule cannot exceed ${maxM} months.` });
-        return;
-      }
-      if (err.message.startsWith('GUARANTORS_REQUIRED:')) {
-        const [, count, threshold] = err.message.split(':');
-        res.status(400).json({
-          error: `Loans above ${threshold} require at least ${count} active cooperative guarantor(s).`,
-        });
         return;
       }
     }
@@ -13674,8 +13618,6 @@ apiRouter.patch(
       const monthlyContributionAmount = Number(body.monthlyContributionAmount);
       const maxLoanAmount = Number(body.maxLoanAmount);
       const maxInstallmentMonths = Number(body.maxInstallmentMonths);
-      const guarantorThresholdAmount = Number(body.guarantorThresholdAmount);
-      const requiredGuarantorsCount = Number(body.requiredGuarantorsCount);
       const voteThresholdNumerator = Number(body.voteThresholdNumerator);
       const voteThresholdDenominator = Number(body.voteThresholdDenominator);
 
@@ -13743,22 +13685,6 @@ apiRouter.patch(
         res
           .status(400)
           .json({ error: 'Maximum installment months must be an integer between 1 and 36.' });
-        return;
-      }
-      if (
-        body.guarantorThresholdAmount !== undefined &&
-        (!Number.isFinite(guarantorThresholdAmount) || guarantorThresholdAmount < 0)
-      ) {
-        res.status(400).json({ error: 'Guarantor threshold amount cannot be negative.' });
-        return;
-      }
-      if (
-        body.requiredGuarantorsCount !== undefined &&
-        (!Number.isInteger(requiredGuarantorsCount) ||
-          requiredGuarantorsCount < 0 ||
-          requiredGuarantorsCount > 5)
-      ) {
-        res.status(400).json({ error: 'Required guarantors count must be between 0 and 5.' });
         return;
       }
       if (
@@ -13968,26 +13894,6 @@ apiRouter.patch(
           cfg.maxInstallmentMonths = maxInstallmentMonths;
         }
         if (
-          body.guarantorThresholdAmount !== undefined &&
-          guarantorThresholdAmount !== cfg.guarantorThresholdAmount
-        ) {
-          changes.guarantorThresholdAmount = {
-            from: cfg.guarantorThresholdAmount ?? 40000,
-            to: guarantorThresholdAmount,
-          };
-          cfg.guarantorThresholdAmount = guarantorThresholdAmount;
-        }
-        if (
-          body.requiredGuarantorsCount !== undefined &&
-          requiredGuarantorsCount !== cfg.requiredGuarantorsCount
-        ) {
-          changes.requiredGuarantorsCount = {
-            from: cfg.requiredGuarantorsCount ?? 1,
-            to: requiredGuarantorsCount,
-          };
-          cfg.requiredGuarantorsCount = requiredGuarantorsCount;
-        }
-        if (
           body.projectStartDate !== undefined &&
           body.projectStartDate !== cfg.projectStartDate
         ) {
@@ -14049,17 +13955,6 @@ apiRouter.patch(
           if (nextVal !== cfg.monthlyDueDay) {
             changes.monthlyDueDay = { from: cfg.monthlyDueDay ?? 10, to: nextVal };
             cfg.monthlyDueDay = nextVal;
-          }
-        }
-        if (
-          body.lateFeeAmount !== undefined &&
-          Number.isFinite(Number(body.lateFeeAmount)) &&
-          Number(body.lateFeeAmount) >= 0
-        ) {
-          const nextVal = Number(body.lateFeeAmount);
-          if (nextVal !== cfg.lateFeeAmount) {
-            changes.lateFeeAmount = { from: cfg.lateFeeAmount ?? 0, to: nextVal };
-            cfg.lateFeeAmount = nextVal;
           }
         }
         if (
@@ -14179,8 +14074,6 @@ apiRouter.patch(
             monthlyContributionEffectiveMonth: cfg.monthlyContributionEffectiveMonth,
             monthlyContributionSchedule: cfg.monthlyContributionSchedule,
             maxLoanAmount: cfg.maxLoanAmount,
-            guarantorThresholdAmount: cfg.guarantorThresholdAmount,
-            requiredGuarantorsCount: cfg.requiredGuarantorsCount,
             currency: cfg.currency,
             autoSyncSheet: cfg.autoSyncSheet,
             ...(Object.keys(changes).length > 0 ? { changes } : {}),

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
@@ -19,12 +19,9 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
-  UserCheck,
 } from 'lucide-react';
-import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
 import type {
-  ActiveMemberDirectoryItem,
   EligibilityCheck,
   FundConfig,
   LoanRequest,
@@ -66,7 +63,6 @@ type LoanSubmitPayload = {
   disbursementAccount: string;
   bankBranch?: string;
   bankAccountName?: string;
-  guarantorIds?: string[];
   authMethod: 'pin' | 'password';
   authSecret: string;
 };
@@ -248,11 +244,6 @@ export function RequestQardHasanLoanForm({
   const [authSecret, setAuthSecret] = useState('');
   const [showAuthSecret, setShowAuthSecret] = useState(false);
   const [showSchedulePreview, setShowSchedulePreview] = useState(false);
-  const [activeMembers, setActiveMembers] = useState<ActiveMemberDirectoryItem[]>([]);
-  const [membersLoading, setMembersLoading] = useState(false);
-  const [membersError, setMembersError] = useState<string | null>(null);
-  const [membersRetryKey, setMembersRetryKey] = useState(0);
-  const [selectedGuarantorIds, setSelectedGuarantorIds] = useState<string[]>([]);
 
   const amountEditedRef = useRef(Boolean(resubmitLoan));
   const monthsEditedRef = useRef(Boolean(resubmitLoan));
@@ -324,45 +315,6 @@ export function RequestQardHasanLoanForm({
     }
   }, [config, maxLoanAmount, maxInstallmentMonths, resubmitLoan]);
 
-  const loadMembers = useCallback(() => {
-    setMembersRetryKey((k) => k + 1);
-  }, []);
-
-  useEffect(() => {
-    if (!isVerifiedMember) return;
-    let cancelled = false;
-    setMembersLoading(true);
-    setMembersError(null);
-    api
-      .getActiveMembers()
-      .then((res) => {
-        if (!cancelled) {
-          // Admin is never a guarantor or participant in cooperative loans
-          const eligibleGuarantors = res.members.filter(
-            (m) => m.id !== user.id && m.role !== 'admin'
-          );
-          setActiveMembers(eligibleGuarantors);
-          setSelectedGuarantorIds((prev) =>
-            prev.filter((id) => eligibleGuarantors.some((m) => m.id === id))
-          );
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setActiveMembers([]);
-          setMembersError(
-            err instanceof Error ? err.message : t('guarantorsLoadError')
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setMembersLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isVerifiedMember, user.id, membersRetryKey]);
-
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<FormFeedback | null>(null);
 
@@ -380,17 +332,6 @@ export function RequestQardHasanLoanForm({
   const parsedMonths = Math.min(
     maxInstallmentMonths,
     Math.max(1, Math.floor(Number.isFinite(rawMonths) ? rawMonths : 1))
-  );
-  const guarantorThreshold = config?.guarantorThresholdAmount ?? 40000;
-  const requiredGuarantorsCount = config?.requiredGuarantorsCount ?? 1;
-  const exceedsGuarantorThreshold =
-    parsedAmount > guarantorThreshold && requiredGuarantorsCount > 0;
-  const needsGuarantors = exceedsGuarantorThreshold && activeMembers.length > 0;
-  const effectiveRequiredGuarantors = Math.min(requiredGuarantorsCount, activeMembers.length);
-  const validSelectedGuarantorIds = useMemo(
-    () =>
-      selectedGuarantorIds.filter((id) => activeMembers.some((member) => member.id === id)),
-    [selectedGuarantorIds, activeMembers]
   );
 
   const schedulePreview = useMemo(() => {
@@ -503,32 +444,6 @@ export function RequestQardHasanLoanForm({
       showError(t('missingFieldsTitle'), t('missingFieldsDesc'));
       return;
     }
-    if (exceedsGuarantorThreshold) {
-      if (membersLoading) {
-        showError(t('loadingGuarantorsTitle'), t('loadingGuarantorsDesc'));
-        return;
-      }
-      if (membersError) {
-        showError(
-          t('guarantorsUnavailableTitle'),
-          t('guarantorsUnavailableDesc', {
-            error: membersError,
-            threshold: formatMoney(guarantorThreshold, ccy),
-          })
-        );
-        return;
-      }
-      if (needsGuarantors && validSelectedGuarantorIds.length < effectiveRequiredGuarantors) {
-        showError(
-          t('guarantorsRequiredTitle'),
-          t('guarantorsRequiredDesc', {
-            threshold: formatMoney(guarantorThreshold, ccy),
-            count: effectiveRequiredGuarantors,
-          })
-        );
-        return;
-      }
-    }
     if (!agreedToTerms) {
       setTermsHighlight(true);
       showError(t('commitmentRequiredTitle'), t('commitmentRequiredDesc'));
@@ -554,14 +469,9 @@ export function RequestQardHasanLoanForm({
       disbursementAccount: resolvedAccount,
       ...(resolvedBranch ? { bankBranch: resolvedBranch } : {}),
       ...(resolvedAccountName ? { bankAccountName: resolvedAccountName } : {}),
-      guarantorIds: needsGuarantorIdsPayload(),
       authMethod,
       authSecret: authSecret.trim(),
     };
-
-    function needsGuarantorIdsPayload() {
-      return needsGuarantors ? [...validSelectedGuarantorIds] : undefined;
-    }
 
     submittingRef.current = true;
     setSubmitting(true);
@@ -592,7 +502,6 @@ export function RequestQardHasanLoanForm({
       setMfsAccount('');
       setResubmissionNote('');
       setAuthSecret('');
-      setSelectedGuarantorIds([]);
       setAgreedToTerms(false);
       setTermsHighlight(false);
       setShowSchedulePreview(false);
@@ -1389,86 +1298,6 @@ export function RequestQardHasanLoanForm({
             className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 disabled:opacity-50"
           />
         </div>
-
-        {exceedsGuarantorThreshold && (needsGuarantors || membersLoading || membersError) && (
-          <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 space-y-2.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-amber-900 dark:text-amber-200 inline-flex items-center gap-1.5">
-                <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{t('guarantorsRequiredHeading')}</span>
-              </span>
-              {!membersLoading && !membersError && (
-                <span className="font-mono text-xs text-amber-800 dark:text-amber-300">
-                  {t('selectedRatio', {
-                    selected: validSelectedGuarantorIds.length,
-                    required: effectiveRequiredGuarantors,
-                  })}
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-amber-800 dark:text-amber-300">
-              {t('selectGuarantorsHint', {
-                count:
-                  membersLoading || membersError
-                    ? requiredGuarantorsCount
-                    : effectiveRequiredGuarantors,
-                threshold: formatMoney(guarantorThreshold, ccy),
-              })}
-            </p>
-            {membersLoading ? (
-              <div className="p-2.5 rounded-lg bg-white/85 dark:bg-slate-950/70 space-y-1.5">
-                <Skeleton height={22} borderRadius={6} />
-                <Skeleton height={22} borderRadius={6} />
-              </div>
-            ) : membersError ? (
-              <div className="px-3 py-2.5 rounded-lg bg-white/85 dark:bg-slate-950/70 flex items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-400">
-                <span className="truncate">{membersError}</span>
-                <button
-                  type="button"
-                  onClick={loadMembers}
-                  className="inline-flex items-center gap-1 font-medium underline shrink-0 cursor-pointer"
-                >
-                  <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                  <span>{t('retry')}</span>
-                </button>
-              </div>
-            ) : (
-              <div className="max-h-32 overflow-y-auto divide-y divide-amber-200/60 dark:divide-amber-900/40 rounded-lg bg-white/85 dark:bg-slate-950/70">
-                {activeMembers.map((member) => {
-                  const checked = validSelectedGuarantorIds.includes(member.id);
-                  return (
-                    <label
-                      key={member.id}
-                      className="px-3 py-2 flex items-center justify-between gap-2 text-xs cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900"
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <input
-                          type="checkbox"
-                          disabled={fieldsLocked}
-                          checked={checked}
-                          onChange={() =>
-                            setSelectedGuarantorIds((prev) =>
-                              prev.includes(member.id)
-                                ? prev.filter((id) => id !== member.id)
-                                : [...prev, member.id]
-                            )
-                          }
-                          className="h-3.5 w-3.5 rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-amber-600 focus:ring-amber-500/30"
-                        />
-                        <span className="font-medium text-slate-900 dark:text-white truncate">
-                          {member.name}
-                        </span>
-                      </span>
-                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
-                        {member.memberCode}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
 
         {resubmitLoan && (
           <div>

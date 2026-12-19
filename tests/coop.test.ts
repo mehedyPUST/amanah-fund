@@ -181,8 +181,6 @@ function makeBaseState(): VaultState {
       monthlyContributionAmount: 5000,
       maxLoanAmount: 75000,
       maxInstallmentMonths: 12,
-      guarantorThresholdAmount: 40000,
-      requiredGuarantorsCount: 1,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
       maturityDate: `${nowYear + 2}-12-31`,

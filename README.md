@@ -23,7 +23,7 @@ URL-synced (`?page=<sectionId>`) multi-page workspace with `AnimatePresence` tra
 - **Member Pages**:
   - **Fund Overview (`fund-overview`)**: Central balance, liquidity, overdue installment warning banner, Cooperative Net Equity & Halal profit dividends, pre-maturity countdown, **Repayment Schedule**, **Contribution Leaderboard**, and **Recent Transactions**.
   - **Monthly Contribution (`monthly-contribution`)**: Bank/MFS deposit submission (`TrxID` and sender account encrypted at rest), **Multi-Month Advance Payment** batching (`billingMonths` with `batchGroupId`), **Gemini AI Receipt Slip Verification** (`POST /api/gemini/verify-receipt` auto-filling reference, amount, and provider), yearly **Contribution Goal Tracker**, and manager/admin verification queue.
-  - **Quard Hasan (`quard-hasan`)**: Interactive **Request Qard Hasan Modal**, automated 4-point eligibility checks (no active loan, zero overdue installments, annual loan quota, pre-maturity window), **Guarantor / Co-Signer Workflow** for loans above configurable threshold (`pending_guarantor` -> co-sign acceptance -> 2/3 ballot), **0% Fee Loan Rescheduling** requests, installment repayment receipts with Gemini slip scan, and overdue installment alerts.
+  - **Quard Hasan (`quard-hasan`)**: Interactive **Request Qard Hasan Modal**, automated 4-point eligibility checks (no active loan, zero overdue installments, annual loan quota, pre-maturity window), **0% Fee Loan Rescheduling** requests, installment repayment receipts with Gemini slip scan, and overdue installment alerts.
   - **My Profile (`my-profile`)**: View and update encrypted KYC details, configure **Step-Up 2FA (TOTP Authenticator)** QR/secret enrollment, and manage **In-App Alert & Subtle Web Audio Sound Chime** preferences.
   - **Notification (`notification`)**: In-app dispatch & alerts center with notification/sound toggles, unread tracking, **Header Notification Bell**, and Gmail notification dispatch sync.
   - **Statistics (`statistics`)**: **Monthly Financial Snapshot**, **Treasury Growth Chart**, and **Audit Trends Charts** built with Recharts.
@@ -35,7 +35,7 @@ URL-synced (`?page=<sectionId>`) multi-page workspace with `AnimatePresence` tra
   - **Site Activity (`site-activity`)**: Live SSE-streamed activity feed covering member and system telemetry with action/role/search filters, Pause/Resume live stream toggle, and SHA-256 hash-chain status.
   - **System Audit Logs (`system-audit-logs`)**: Dedicated immutable governance ledger tracking timestamped administrative actions (user approvals, RBAC/status updates, site setting modifications with before/after field diffs, financial authorizations, and moderation actions), per-block SHA-256 verification (`Verify Chain Integrity`), date-range/actor filters, and CSV/JSON proof exports.
   - **Member Registry (`member-registry`)**: Combined KYC Onboarding Queue (inspect portraits, signed agreements, NID, and addresses), active directory, and full RBAC management (`admin`, `manager`, `member`, create, edit, approve, suspend, delete).
-  - **Site Settings (`site-settings`)**: Fund policy editor (fund name, currency, monthly contribution target, annual loan quota, loan cap, max installment months, guarantor threshold & required co-signers, maturity date, Halal thesis), **Official Cooperative Constitution PDF** upload/replace/preview/remove controls, **Post-Maturity Halal Ventures & Pro-Rata Profit Distribution Engine**, **7-Tab Google Sheets Treasury Sync**, and automated CSV compliance exports.
+  - **Site Settings (`site-settings`)**: Fund policy editor (fund name, currency, monthly contribution target, annual loan quota, loan cap, max installment months, maturity date, Halal thesis), **Official Cooperative Constitution PDF** upload/replace/preview/remove controls, **Post-Maturity Halal Ventures & Pro-Rata Profit Distribution Engine**, **7-Tab Google Sheets Treasury Sync**, and automated CSV compliance exports.
 
 ### 3. Central Fund Balance Accounting
 ```text
@@ -90,7 +90,7 @@ Central Balance = (+ Approved Contributions) − (Approved / Active Loans) + (Ve
 │   │   ├── ContributionsView.tsx          # Multi-month deposits, Gemini receipt scan & manager verification
 │   │   ├── ContributionGoalTracker.tsx    # Yearly savings goal progress bar
 │   │   ├── LoansView.tsx                  # Qard Hasan eligibility, guarantors, rescheduling & repayments
-│   │   ├── RequestQardHasanLoanForm.tsx   # Qard Hasan application form with guarantor selector
+│   │   ├── RequestQardHasanLoanForm.tsx   # Qard Hasan application form
 │   │   ├── RequestQardHasanModal.tsx      # Accessible modal wrapper for loan requests
 │   │   ├── StatisticsView.tsx             # Treasury analytics page container
 │   │   ├── MonthlyFinancialSnapshot.tsx   # Current-month deposits vs. withdrawn loans
@@ -109,7 +109,7 @@ Central Balance = (+ Approved Contributions) − (Approved / Active Loans) + (Ve
 │   │   ├── PendingRegistrationsView.tsx   # Admin Onboarding Queue for KYC verification
 │   │   ├── ActiveMembersView.tsx          # Active member directory
 │   │   ├── AdminUserManagementPanel.tsx   # RBAC roles, create/edit/suspend/delete controls
-│   │   ├── AdminSiteSettingsView.tsx      # Site Settings, guarantor policies, fund rules & CSV exports
+│   │   ├── AdminSiteSettingsView.tsx      # Site Settings, fund rules & CSV exports
 │   │   ├── AdminReportsView.tsx           # Legacy/auxiliary compliance report view
 │   │   ├── GoogleSheetSyncCard.tsx        # 7-tab Google Sheets sync controls
 │   │   ├── GoogleSignInButton.tsx         # Google Workspace OAuth connector

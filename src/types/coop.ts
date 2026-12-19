@@ -345,8 +345,6 @@ export interface FundConfig {
   lastContributionRateReviewOutcome?: ContributionRateReviewDecision;
   maxLoanAmount: number;
   maxInstallmentMonths: number;
-  guarantorThresholdAmount?: number;
-  requiredGuarantorsCount?: number;
   voteThresholdNumerator: number;
   voteThresholdDenominator: number;
   projectStartDate?: string; // YYYY-MM-DD — Starting date from which all cooperative calculations are performed
@@ -355,7 +353,6 @@ export interface FundConfig {
   membershipIntakeDeadline?: string; // YYYY-MM-DD
   loanSavingsCapPct?: number;
   monthlyDueDay?: number;
-  lateFeeAmount?: number;
   registrationFeeAmount?: number;
   halalInvestmentThesis: string;
   constitutionPdfUrl?: string;

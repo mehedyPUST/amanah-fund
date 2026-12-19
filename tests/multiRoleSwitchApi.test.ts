@@ -22,8 +22,6 @@ function buildMultiRoleVaultState(): VaultState {
       maxLoanAmount: 50000,
       loanSavingsCapPct: 75,
       maxInstallmentMonths: 10,
-      guarantorThresholdAmount: 40000,
-      requiredGuarantorsCount: 1,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
       maturityDate: '2035-12-31',

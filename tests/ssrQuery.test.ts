@@ -23,8 +23,6 @@ function makeTestVaultState(): VaultState {
       monthlyContributionAmount: 5000,
       maxLoanAmount: 50000,
       maxInstallmentMonths: 10,
-      guarantorThresholdAmount: 40000,
-      requiredGuarantorsCount: 1,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
       maturityDate: '2036-12-31',

@@ -332,8 +332,6 @@ export function createEmptyVaultState(): VaultState {
     monthlyContributionAmount: 3000,
     maxLoanAmount: 50000,
     maxInstallmentMonths: 10,
-    guarantorThresholdAmount: 40000,
-    requiredGuarantorsCount: 1,
     voteThresholdNumerator: 3,
     voteThresholdDenominator: 4,
     projectStartDate: DEFAULT_PROJECT_START_DATE,
@@ -342,7 +340,6 @@ export function createEmptyVaultState(): VaultState {
     membershipIntakeDeadline: '2027-07-31',
     loanSavingsCapPct: 75,
     monthlyDueDay: 10,
-    lateFeeAmount: 0,
     registrationFeeAmount: 200,
     monthlyReportAutoEmail: true,
     halalInvestmentThesis:
@@ -511,11 +508,11 @@ export function normalizeVaultState(state: VaultState): VaultState {
     state.preApprovedPhones = cleanPhones;
   }
   if (state.fundConfig) {
-    if (state.fundConfig.guarantorThresholdAmount === undefined) {
-      state.fundConfig.guarantorThresholdAmount = 40000;
+    if ('guarantorThresholdAmount' in state.fundConfig) {
+      delete (state.fundConfig as unknown as Record<string, unknown>).guarantorThresholdAmount;
     }
-    if (state.fundConfig.requiredGuarantorsCount === undefined) {
-      state.fundConfig.requiredGuarantorsCount = 1;
+    if ('requiredGuarantorsCount' in state.fundConfig) {
+      delete (state.fundConfig as unknown as Record<string, unknown>).requiredGuarantorsCount;
     }
     if ('managerCycleMonths' in state.fundConfig) {
       delete (state.fundConfig as unknown as Record<string, unknown>).managerCycleMonths;

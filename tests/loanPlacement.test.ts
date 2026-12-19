@@ -132,8 +132,6 @@ function createTestVault(): VaultState {
       loanSavingsCapPct: 75,
       monthlyDueDay: 10,
       maxInstallmentMonths: 12,
-      guarantorThresholdAmount: 40000,
-      requiredGuarantorsCount: 1,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
       maturityDate: '2029-12-31',
@@ -370,23 +368,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(data.loan.monthlyInstallment).toBe(1000);
   });
 
-  it('enforces co-signing guarantor selection above threshold and queues request in Shura Committee', async () => {
-    const missingGuarantorRes = await fetch(`${baseUrl}/api/loans`, {
-      method: 'POST',
-      headers: authHeaders('u-member-1'),
-      body: JSON.stringify({
-        amount: 50000,
-        installmentMonths: 10,
-        purpose: 'Home structural repair',
-        channel: 'mfs',
-        provider: 'Nagad',
-        disbursementAccount: '01811223344',
-        authMethod: 'password',
-        authSecret: TEST_PASSWORD,
-      }),
-    });
-    expect(missingGuarantorRes.status).toBe(400);
-
+  it('allows high-amount Qard Hasan requests without requiring guarantors and queues them in Shura Committee', async () => {
     const validRes = await fetch(`${baseUrl}/api/loans`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
@@ -397,7 +379,6 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
         channel: 'mfs',
         provider: 'Nagad',
         disbursementAccount: '01811223344',
-        guarantorIds: ['u-member-2'],
         authMethod: 'password',
         authSecret: TEST_PASSWORD,
       }),
@@ -406,9 +387,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(validRes.status).toBe(201);
     const data = (await validRes.json()) as { loan: LoanRequest };
     expect(data.loan.status).toBe('pending_shura_review');
-    expect(data.loan.guarantors).toHaveLength(1);
-    expect(data.loan.guarantors?.[0].memberId).toBe('u-member-2');
-    expect(data.loan.guarantors?.[0].status).toBe('pending');
+    expect(data.loan.guarantors).toBeUndefined();
   });
 
   it('rejects missing/wrong password or PIN, duplicate concurrent loans, invalid amounts, and admin loan requests', async () => {
@@ -599,7 +578,6 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
         channel: 'mfs',
         provider: 'bKash',
         disbursementAccount: '01711223344',
-        guarantorIds: ['u-member-2'],
         authMethod: 'password',
         authSecret: TEST_PASSWORD,
       }),
@@ -616,7 +594,6 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
         channel: 'mfs',
         provider: 'bKash',
         disbursementAccount: '01711223344',
-        guarantorIds: ['u-member-2'],
         authMethod: 'password',
         authSecret: TEST_PASSWORD,
       }),
@@ -637,7 +614,6 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
         channel: 'mfs',
         provider: 'bKash',
         disbursementAccount: '01711223344',
-        guarantorIds: ['u-member-2'],
         authMethod: 'password',
         authSecret: TEST_PASSWORD,
       }),

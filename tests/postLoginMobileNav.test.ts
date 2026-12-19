@@ -17,8 +17,6 @@ function makeCleanMockVaultState(): VaultState {
       monthlyContributionAmount: 3000,
       maxLoanAmount: 50000,
       maxInstallmentMonths: 10,
-      guarantorThresholdAmount: 40000,
-      requiredGuarantorsCount: 1,
       voteThresholdNumerator: 3,
       voteThresholdDenominator: 4,
       maturityDate: '2036-12-31',

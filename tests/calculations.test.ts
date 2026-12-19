@@ -66,8 +66,6 @@ function makeCalculationState(): VaultState {
       monthlyDueDay: 15,
       maxLoanAmount: 50000,
       maxInstallmentMonths: 10,
-      guarantorThresholdAmount: 40000,
-      requiredGuarantorsCount: 1,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
       maturityDate: '2026-12-31',

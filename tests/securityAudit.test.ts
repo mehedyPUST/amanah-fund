@@ -24,8 +24,6 @@ function buildBaseFundConfig(): FundConfig {
     loanSavingsCapPct: 75,
     monthlyDueDay: 10,
     maxInstallmentMonths: 12,
-    guarantorThresholdAmount: 40000,
-    requiredGuarantorsCount: 1,
     voteThresholdNumerator: 2,
     voteThresholdDenominator: 3,
     maturityDate: '2035-12-31',

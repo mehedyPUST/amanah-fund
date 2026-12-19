@@ -215,15 +215,8 @@ export function AdminSiteSettingsView({
   );
   const [maxMembersCap, setMaxMembersCap] = useState(String(config?.maxMembersCap ?? 20));
   const [monthlyDueDay, setMonthlyDueDay] = useState(String(config?.monthlyDueDay ?? 10));
-  const [lateFeeAmount, setLateFeeAmount] = useState(String(config?.lateFeeAmount ?? 0));
   const [registrationFeeAmount, setRegistrationFeeAmount] = useState(
     String(config?.registrationFeeAmount ?? 200)
-  );
-  const [guarantorThresholdAmount, setGuarantorThresholdAmount] = useState(
-    String(config?.guarantorThresholdAmount ?? 40000)
-  );
-  const [requiredGuarantorsCount, setRequiredGuarantorsCount] = useState(
-    String(config?.requiredGuarantorsCount ?? 1)
   );
   const [voteThresholdNumerator, setVoteThresholdNumerator] = useState(
     String(config?.voteThresholdNumerator ?? 3)
@@ -289,10 +282,7 @@ export function AdminSiteSettingsView({
     setLoanSavingsCapPct(String(cfg.loanSavingsCapPct ?? 75));
     setMaxMembersCap(String(cfg.maxMembersCap ?? 20));
     setMonthlyDueDay(String(cfg.monthlyDueDay ?? 10));
-    setLateFeeAmount(String(cfg.lateFeeAmount ?? 0));
     setRegistrationFeeAmount(String(cfg.registrationFeeAmount ?? 200));
-    setGuarantorThresholdAmount(String(cfg.guarantorThresholdAmount ?? 40000));
-    setRequiredGuarantorsCount(String(cfg.requiredGuarantorsCount ?? 1));
     setVoteThresholdNumerator(String(cfg.voteThresholdNumerator ?? 3));
     setVoteThresholdDenominator(String(cfg.voteThresholdDenominator ?? 4));
     setMonthlyReportAutoEmail(cfg.monthlyReportAutoEmail ?? true);
@@ -443,10 +433,7 @@ export function AdminSiteSettingsView({
       Number(loanSavingsCapPct) !== (config.loanSavingsCapPct ?? 75) ||
       Number(maxMembersCap) !== (config.maxMembersCap ?? 20) ||
       Number(monthlyDueDay) !== (config.monthlyDueDay ?? 10) ||
-      Number(lateFeeAmount) !== (config.lateFeeAmount ?? 0) ||
       Number(registrationFeeAmount) !== (config.registrationFeeAmount ?? 200) ||
-      Number(guarantorThresholdAmount) !== (config.guarantorThresholdAmount ?? 40000) ||
-      Number(requiredGuarantorsCount) !== (config.requiredGuarantorsCount ?? 1) ||
       Number(voteThresholdNumerator) !== (config.voteThresholdNumerator ?? 3) ||
       Number(voteThresholdDenominator) !== (config.voteThresholdDenominator ?? 4) ||
       monthlyReportAutoEmail !== (config.monthlyReportAutoEmail ?? true) ||
@@ -473,10 +460,7 @@ export function AdminSiteSettingsView({
     loanSavingsCapPct,
     maxMembersCap,
     monthlyDueDay,
-    lateFeeAmount,
     registrationFeeAmount,
-    guarantorThresholdAmount,
-    requiredGuarantorsCount,
     voteThresholdNumerator,
     voteThresholdDenominator,
     monthlyReportAutoEmail,
@@ -653,10 +637,7 @@ export function AdminSiteSettingsView({
           loanSavingsCapPct: Number(loanSavingsCapPct),
           maxMembersCap: Number(maxMembersCap),
           monthlyDueDay: Number(monthlyDueDay),
-          lateFeeAmount: Number(lateFeeAmount),
           registrationFeeAmount: Number(registrationFeeAmount),
-          guarantorThresholdAmount: Number(guarantorThresholdAmount),
-          requiredGuarantorsCount: Number(requiredGuarantorsCount),
           voteThresholdNumerator: quorumNum,
           voteThresholdDenominator: quorumDen,
           monthlyReportAutoEmail,
@@ -1323,7 +1304,7 @@ export function AdminSiteSettingsView({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                   <div>
                     <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelMonthlyTarget', { currency: ccy })}
@@ -1389,20 +1370,6 @@ export function AdminSiteSettingsView({
                       required
                       value={monthlyDueDay}
                       onChange={(e) => setMonthlyDueDay(e.target.value)}
-                      className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      {t('labelLateFee', { currency: ccy })}
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      required
-                      value={lateFeeAmount}
-                      onChange={(e) => setLateFeeAmount(e.target.value)}
                       className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
                     />
                   </div>
@@ -1765,7 +1732,7 @@ export function AdminSiteSettingsView({
                   </h3>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                   <div>
                     <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('labelMaxLoanCap', { currency: ccy })}
@@ -1806,35 +1773,6 @@ export function AdminSiteSettingsView({
                       required
                       value={loanSavingsCapPct}
                       onChange={(e) => setLoanSavingsCapPct(e.target.value)}
-                      className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      {t('labelGuarantorThreshold', { currency: ccy })}
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      required
-                      value={guarantorThresholdAmount}
-                      onChange={(e) => setGuarantorThresholdAmount(e.target.value)}
-                      className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      {t('labelRequiredCoSigners')}
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={5}
-                      required
-                      value={requiredGuarantorsCount}
-                      onChange={(e) => setRequiredGuarantorsCount(e.target.value)}
                       className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/25"
                     />
                   </div>
