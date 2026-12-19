@@ -616,6 +616,11 @@ export function SignUpForm() {
     ]
   );
 
+  const referenceFieldIssue = step2Validation.fieldErrors.referenceMemberName ?? null;
+  const section2CardIssues = step2Validation.issues.filter(
+    (issue) => issue.field !== 'referenceMemberName'
+  );
+  const section2CardReady = section2CardIssues.length === 0;
   const section1Ready = step1Validation.valid;
   const section2Ready = step2Validation.valid;
   const section3Ready = step3Validation.valid;
@@ -624,10 +629,10 @@ export function SignUpForm() {
 
   const completedStepsCount = [
     section1Ready,
-    section2Ready,
+    section2CardReady,
     section3Ready,
     section4Ready,
-    section5Ready,
+    section5Ready && !referenceFieldIssue,
   ].filter(Boolean).length;
 
   useEffect(() => {
@@ -1318,25 +1323,50 @@ export function SignUpForm() {
     setSuccessMessage(null);
 
     const stepsToCheck: Array<1 | 2 | 3 | 4 | 5> = [1, 2, 3, 4, 5];
-    const invalidSteps: Array<{
-      stepNum: 1 | 2 | 3 | 4 | 5;
-      validation: SignUpStepValidationResult;
+    const invalidTargets: Array<{
+      target: 1 | 2 | 3 | 4 | 5 | 6 | 'reference';
+      issue: SignUpValidationIssue;
     }> = [];
 
     for (const stepNum of stepsToCheck) {
       const validation = getStepValidation(stepNum);
-      if (!validation.valid) {
-        invalidSteps.push({ stepNum, validation });
+      if (validation.valid) continue;
+      if (stepNum === 2) {
+        const nonRefIssue = validation.issues.find((i) => i.field !== 'referenceMemberName');
+        if (nonRefIssue) {
+          invalidTargets.push({ target: 2, issue: nonRefIssue });
+        }
+        continue;
+      }
+      if (stepNum === 5) {
+        const nonAgreementIssue = validation.issues.find(
+          (i) => i.field !== 'agreedDigitalAgreement'
+        );
+        if (nonAgreementIssue) {
+          invalidTargets.push({ target: 5, issue: nonAgreementIssue });
+        }
+        continue;
+      }
+      if (validation.firstIssue) {
+        invalidTargets.push({ target: stepNum, issue: validation.firstIssue });
       }
     }
 
-    if (invalidSteps.length > 0) {
+    if (referenceFieldIssue) {
+      invalidTargets.push({ target: 'reference', issue: referenceFieldIssue });
+    }
+    const agreementFieldIssue = step5Validation.fieldErrors.agreedDigitalAgreement ?? null;
+    if (agreementFieldIssue) {
+      invalidTargets.push({ target: 6, issue: agreementFieldIssue });
+    }
+
+    if (invalidTargets.length > 0) {
       setStepAttempted({ 1: true, 2: true, 3: true, 4: true, 5: true });
       setReviewMode(false);
-      const firstInvalid = invalidSteps[0];
-      setError(translateValidationIssue(firstInvalid.validation.firstIssue));
+      const firstInvalid = invalidTargets[0];
+      setError(translateValidationIssue(firstInvalid.issue));
       if (options?.scrollToFirstError) {
-        scrollToSection(firstInvalid.stepNum);
+        scrollToSection(firstInvalid.target);
       }
       return null;
     }
@@ -1488,10 +1518,14 @@ export function SignUpForm() {
     scrollToElement(topCardRef.current);
   }
 
-  function scrollToSection(sectionNum: 1 | 2 | 3 | 4 | 5 | 6) {
+  function scrollToSection(sectionNum: 1 | 2 | 3 | 4 | 5 | 6 | 'reference') {
     setTimeout(() => {
       const targetId =
-        sectionNum === 6 ? 'signup-section-agreement' : `signup-section-${sectionNum}`;
+        sectionNum === 6
+          ? 'signup-section-agreement'
+          : sectionNum === 'reference'
+            ? 'signup-section-reference'
+            : `signup-section-${sectionNum}`;
       const targetEl = document.getElementById(targetId);
       scrollToElement(targetEl || topCardRef.current);
     }, 45);
@@ -1791,7 +1825,7 @@ export function SignUpForm() {
   }
 
   return (
-    <div className="w-full min-w-0 text-slate-900 dark:text-slate-100">
+    <div className="w-full min-w-0 pb-[max(6rem,calc(env(safe-area-inset-bottom)+4.5rem))] sm:pb-28 text-slate-900 dark:text-slate-100">
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -1901,8 +1935,8 @@ export function SignUpForm() {
                       stepNum: 2 as const,
                       code: '02',
                       label: t('sec2Nav'),
-                      ready: section2Ready,
-                      hasErrors: Boolean(stepAttempted[2] && !section2Ready),
+                      ready: section2CardReady,
+                      hasErrors: Boolean(stepAttempted[2] && !section2CardReady),
                       accentCode: 'text-sky-700 dark:text-sky-400',
                     },
                     {
@@ -1934,7 +1968,7 @@ export function SignUpForm() {
                       code: '06',
                       label: t('sec6Nav'),
                       ready: completedStepsCount === 5 && finalWarningConfirmed,
-                      hasErrors: false,
+                      hasErrors: Boolean(stepAttempted[2] && referenceFieldIssue),
                       accentCode: 'text-emerald-700 dark:text-emerald-400',
                     },
                   ].map((item) => {
@@ -3712,11 +3746,11 @@ export function SignUpForm() {
               </div>
             </section>
 
-            {/* Section 2: Reference, Employment & Bank Info */}
+            {/* Section 2: Employment & Bank Info */}
             <section
               id="signup-section-2"
               className={`scroll-mt-24 rounded-2xl border border-t-4 border-t-sky-600 dark:border-t-sky-500 bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl shadow-sm overflow-hidden transition-colors ${
-                stepAttempted[2] && !section2Ready
+                stepAttempted[2] && !section2CardReady
                   ? 'border-rose-300 dark:border-rose-800 ring-1 ring-rose-300/70 dark:ring-rose-800/60'
                   : 'border-slate-200/90 dark:border-slate-800/90'
               }`}
@@ -3736,7 +3770,7 @@ export function SignUpForm() {
                   </div>
                 </div>
                 <div className="shrink-0">
-                  {section2Ready ? (
+                  {section2CardReady ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-900/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
                       <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{t('stepCompleted')}</span>
@@ -3744,7 +3778,7 @@ export function SignUpForm() {
                   ) : stepAttempted[2] ? (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-xs font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap">
                       <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t('partIssuesBadge', { count: step2Validation.issues.length })}</span>
+                      <span>{t('partIssuesBadge', { count: section2CardIssues.length })}</span>
                     </span>
                   ) : (
                     <span className="text-xs font-mono font-bold text-sky-700/75 dark:text-sky-400/80 tabular-nums">
@@ -3754,48 +3788,7 @@ export function SignUpForm() {
                 </div>
               </div>
               <div className="p-4 sm:p-8 space-y-5 sm:space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
-                <div>
-                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                    {t('referenceLabel')}{' '}
-                    {isBootstrapSetup ? (
-                      <span className="text-slate-500 dark:text-slate-400 font-normal">
-                        {t('optional')}
-                      </span>
-                    ) : (
-                      <span className="text-red-500">*</span>
-                    )}
-                  </label>
-                  <input
-                    type="text"
-                    required={!isBootstrapSetup}
-                    list="coop-existing-members"
-                    value={referenceMemberName}
-                    onChange={(e) => setReferenceMemberName(e.target.value)}
-                    placeholder={isBootstrapSetup ? t('bootstrapReferencePh') : t('referencePh')}
-                    className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                      containsBanglaScript(referenceMemberName) || getActiveStepFieldError(2, 'referenceMemberName')
-                        ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                        : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                    }`}
-                  />
-                  {containsBanglaScript(referenceMemberName) ? (
-                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                      {t('errEnglishOnlyHint')}
-                    </p>
-                  ) : getActiveStepFieldError(2, 'referenceMemberName') ? (
-                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                      {getActiveStepFieldError(2, 'referenceMemberName')}
-                    </p>
-                  ) : null}
-                  <datalist id="coop-existing-members">
-                    {referenceOptions.map((m) => (
-                      <option key={m.memberCode} value={m.name}>
-                        {m.name} ({m.memberCode})
-                      </option>
-                    ))}
-                  </datalist>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
 
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
@@ -5395,6 +5388,72 @@ export function SignUpForm() {
               </div>
             </section>
 
+            {/* Existing Member Reference (immediately before Agreement) */}
+            <section
+              id="signup-section-reference"
+              className={`scroll-mt-24 rounded-2xl border bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl shadow-sm p-4 sm:p-7 space-y-4 transition-colors ${
+                stepAttempted[2] && referenceFieldIssue
+                  ? 'border-rose-400 dark:border-rose-700 ring-1 ring-rose-300/70 dark:ring-rose-800/60'
+                  : 'border-slate-200/90 dark:border-slate-800/90'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-sky-600/12 dark:bg-sky-500/20 border border-sky-500/25 flex items-center justify-center text-sky-700 dark:text-sky-300 shrink-0">
+                  <Users className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="space-y-0.5 min-w-0">
+                  <label
+                    htmlFor="signup-reference-member"
+                    className="block text-base font-bold text-slate-900 dark:text-white leading-snug"
+                  >
+                    {t('referenceLabel')}{' '}
+                    {isBootstrapSetup ? (
+                      <span className="text-sm text-slate-500 dark:text-slate-400 font-normal">
+                        {t('optional')}
+                      </span>
+                    ) : (
+                      <span className="text-red-500">*</span>
+                    )}
+                  </label>
+                  <p className="text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {t('referenceSectionSub')}
+                  </p>
+                </div>
+              </div>
+              <div>
+                <input
+                  id="signup-reference-member"
+                  type="text"
+                  required={!isBootstrapSetup}
+                  list="coop-existing-members"
+                  value={referenceMemberName}
+                  onChange={(e) => setReferenceMemberName(e.target.value)}
+                  placeholder={isBootstrapSetup ? t('bootstrapReferencePh') : t('referencePh')}
+                  className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
+                    containsBanglaScript(referenceMemberName) || getActiveStepFieldError(2, 'referenceMemberName')
+                      ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
+                      : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
+                  }`}
+                />
+                {containsBanglaScript(referenceMemberName) ? (
+                  <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                    {t('errEnglishOnlyHint')}
+                  </p>
+                ) : getActiveStepFieldError(2, 'referenceMemberName') ? (
+                  <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                    {getActiveStepFieldError(2, 'referenceMemberName')}
+                  </p>
+                ) : null}
+                <datalist id="coop-existing-members">
+                  {referenceOptions.map((m) => (
+                    <option key={m.memberCode} value={m.name}>
+                      {m.name} ({m.memberCode})
+                    </option>
+                  ))}
+                </datalist>
+              </div>
+            </section>
+
             {/* Official Digital Membership Agreement Declaration (Required) */}
             <div
               id="signup-section-agreement"
@@ -5448,7 +5507,7 @@ export function SignUpForm() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
                     { num: 1 as const, ready: section1Ready },
-                    { num: 2 as const, ready: section2Ready },
+                    { num: 2 as const, ready: section2CardReady },
                     { num: 3 as const, ready: section3Ready },
                     { num: 4 as const, ready: section4Ready },
                     { num: 5 as const, ready: section5Ready },
