@@ -20,6 +20,8 @@ import type {
   CoopMeeting,
   CoopNotice,
   DecisionPoll,
+  PollAudience,
+  PollBallotMode,
   EmailTemplateCollection,
   FaqCategory,
   FaqItem,
@@ -153,6 +155,8 @@ import {
   buildMemberPublicProfile,
   buildMemberSummaries,
   buildMonthlySheetData,
+  canUserViewPoll,
+  canUserVoteOnPoll,
   computeRequiredApprovals,
   createCommitteeTermInState,
   escapeCsvCell,
@@ -172,6 +176,7 @@ import {
   queueEmailNotification,
   removeCommitteeMemberInState,
   resolvePreApprovedPhonesWithJoinStatus,
+  shouldNotifyMemberForPoll,
   validateAndNormalizeNominees,
   verifyDigitalAgreementByToken,
 } from './coopService.ts';
@@ -16876,7 +16881,9 @@ apiRouter.get('/polls', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const state = await loadVaultState();
     const viewer = req.authUser!;
-    const polls = (state.decisionPolls || []).map((p) => hydrateDecisionPollForViewer(p, viewer));
+    const polls = (state.decisionPolls || [])
+      .filter((p) => canUserViewPoll(p, state, viewer))
+      .map((p) => hydrateDecisionPollForViewer(p, viewer, state));
     res.json({ polls });
   } catch (err) {
     console.error('Load decision polls error:', err);
@@ -16891,16 +16898,63 @@ apiRouter.post(
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
-      const title = String(req.body?.title || '').trim();
-      const description = String(req.body?.description || '').trim();
+      const title = String(req.body?.title || '').trim().slice(0, 180);
+      const description = String(req.body?.description || '').trim().slice(0, 4000);
       const rawCat = String(req.body?.category || 'general');
       const category = (
         ['policy', 'project', 'qard_hasan', 'general'].includes(rawCat) ? rawCat : 'general'
       ) as DecisionPoll['category'];
       const rawOptions = Array.isArray(req.body?.options)
-        ? (req.body.options as unknown[]).map((o) => String(o || '').trim()).filter(Boolean)
+        ? (req.body.options as unknown[])
+            .map((o) => String(o || '').trim().slice(0, 160))
+            .filter(Boolean)
         : ['Approve', 'Decline'];
       const closesAt = req.body?.closesAt ? String(req.body.closesAt).trim() : undefined;
+
+      const rawBallotMode = String(req.body?.ballotMode || 'secret').trim();
+      const ballotMode: PollBallotMode = rawBallotMode === 'open' ? 'open' : 'secret';
+
+      const allowedAudiences: PollAudience[] = [
+        'all_members',
+        'shura_committee',
+        'accounts_committee',
+        'selected_members',
+      ];
+      const rawVisibilityAudience = String(req.body?.visibilityAudience || 'all_members').trim();
+      const visibilityAudience: PollAudience = allowedAudiences.includes(
+        rawVisibilityAudience as PollAudience
+      )
+        ? (rawVisibilityAudience as PollAudience)
+        : 'all_members';
+
+      const rawVoterAudience =
+        req.body?.voterAudience !== undefined && req.body?.voterAudience !== null
+          ? String(req.body.voterAudience).trim()
+          : visibilityAudience;
+      const voterAudience: PollAudience = allowedAudiences.includes(
+        rawVoterAudience as PollAudience
+      )
+        ? (rawVoterAudience as PollAudience)
+        : visibilityAudience;
+
+      const sanitizeIdList = (input: unknown): string[] =>
+        Array.isArray(input)
+          ? Array.from(
+              new Set<string>(
+                input
+                  .map((item) => (typeof item === 'string' ? item.trim() : ''))
+                  .filter(Boolean)
+              )
+            ).slice(0, 200)
+          : [];
+
+      const rawVisibilityIds = sanitizeIdList(req.body?.visibilityMemberIds);
+      const rawVoterIds =
+        req.body?.voterMemberIds !== undefined
+          ? sanitizeIdList(req.body?.voterMemberIds)
+          : voterAudience === 'selected_members' && visibilityAudience === 'selected_members'
+            ? rawVisibilityIds
+            : [];
 
       if (!title || title.length < 3) {
         res.status(400).json({ error: 'Poll title must be at least 3 characters.' });
@@ -16908,6 +16962,22 @@ apiRouter.post(
       }
       if (rawOptions.length < 2 || rawOptions.length > 6) {
         res.status(400).json({ error: 'Provide between 2 and 6 voting options.' });
+        return;
+      }
+      if (closesAt && Number.isNaN(Date.parse(closesAt))) {
+        res.status(400).json({ error: 'Invalid closing date/time.' });
+        return;
+      }
+      if (visibilityAudience === 'selected_members' && rawVisibilityIds.length === 0) {
+        res.status(400).json({
+          error: 'Select at least one member who can see this poll.',
+        });
+        return;
+      }
+      if (voterAudience === 'selected_members' && rawVoterIds.length === 0) {
+        res.status(400).json({
+          error: 'Select at least one member who can vote on this poll.',
+        });
         return;
       }
 
@@ -16922,6 +16992,9 @@ apiRouter.post(
           label,
         })),
         status: 'open',
+        ballotMode,
+        visibilityAudience,
+        voterAudience,
         voteResultRevealed: false,
         createdById: viewer.id,
         createdByName: viewer.name,
@@ -16930,20 +17003,49 @@ apiRouter.post(
         votes: [],
       };
 
+      let latestState: VaultState | null = null;
       await updateVaultState((draft) => {
+        const activeUserIds = new Set(
+          (draft.users || []).filter((u) => u.status === 'active').map((u) => u.id)
+        );
+        if (visibilityAudience === 'selected_members') {
+          const validVisIds = rawVisibilityIds.filter((uid) => activeUserIds.has(uid));
+          if (validVisIds.length === 0) {
+            throw new Error('INVALID_VISIBILITY_MEMBERS');
+          }
+          poll.visibilityMemberIds = validVisIds;
+        }
+        if (voterAudience === 'selected_members') {
+          const validVoterIds = rawVoterIds.filter((uid) => activeUserIds.has(uid));
+          if (validVoterIds.length === 0) {
+            throw new Error('INVALID_VOTER_MEMBERS');
+          }
+          poll.voterMemberIds = validVoterIds;
+        }
+
         draft.decisionPolls = Array.isArray(draft.decisionPolls) ? draft.decisionPolls : [];
         draft.decisionPolls.unshift(poll);
 
+        const modeNotice =
+          ballotMode === 'open'
+            ? 'This is an open poll: voter choices and live tallies are visible to permitted viewers.'
+            : 'Cast your secret ballot in the Opinion Ballot tab. Results remain hidden until officially revealed.';
+
         draft.users
-          .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))
+          .filter(
+            (u) =>
+              u.status === 'active' &&
+              !isAdminOnlyUser(u) &&
+              shouldNotifyMemberForPoll(poll, draft, u)
+          )
           .forEach((member) => {
             queueEmailNotification(draft, {
               type: 'decision_vote_requested',
               recipientEmail: member.email,
               recipientName: member.name,
               recipientUserId: member.id,
-              subject: `Opinion Ballot Open: ${title}`,
-              body: `${viewer.name} initiated a cooperative decision vote: "${title}". Cast your secret ballot in the Opinion Ballot tab. Results remain hidden until officially revealed.`,
+              subject: `${ballotMode === 'open' ? 'Open Poll' : 'Opinion Ballot'} Open: ${title}`,
+              body: `${viewer.name} initiated a cooperative decision poll: "${title}". ${modeNotice}`,
               relatedId: poll.id,
             });
           });
@@ -16953,9 +17055,17 @@ apiRouter.post(
           action: 'DECISION_POLL_CREATED',
           resourceType: 'vote',
           resourceId: poll.id,
-          summary: `${viewer.name} initiated cooperative decision poll "${title}" with ${poll.options.length} options`,
-          payload: { pollId: poll.id, category, options: rawOptions },
+          summary: `${viewer.name} initiated ${ballotMode} decision poll "${title}" with ${poll.options.length} options`,
+          payload: {
+            pollId: poll.id,
+            category,
+            ballotMode,
+            visibilityAudience,
+            voterAudience,
+            options: rawOptions,
+          },
         });
+        latestState = draft;
         return draft;
       });
 
@@ -16967,8 +17077,18 @@ apiRouter.post(
         resourceId: poll.id,
       });
 
-      res.status(201).json({ poll: hydrateDecisionPollForViewer(poll, viewer) });
+      res
+        .status(201)
+        .json({ poll: hydrateDecisionPollForViewer(poll, viewer, latestState ?? undefined) });
     } catch (err) {
+      if (err instanceof Error && err.message === 'INVALID_VISIBILITY_MEMBERS') {
+        res.status(400).json({ error: 'Selected viewers must be active cooperative members.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'INVALID_VOTER_MEMBERS') {
+        res.status(400).json({ error: 'Selected voters must be active cooperative members.' });
+        return;
+      }
       console.error('Create poll error:', err);
       res.status(500).json({ error: 'Failed to create decision poll.' });
     }
@@ -16987,17 +17107,24 @@ apiRouter.post('/polls/:id/vote', requireAuth, async (req: AuthenticatedRequest,
     }
 
     const optionId = String(req.body?.optionId || '').trim();
-    const comment = String(req.body?.comment || '').trim();
+    const comment = String(req.body?.comment || '').trim().slice(0, 500);
     if (!optionId) {
       res.status(400).json({ error: 'Select a valid voting option.' });
       return;
     }
 
     let updatedPoll: DecisionPoll | null = null;
+    let latestState: VaultState | null = null;
     await updateVaultState((draft) => {
       draft.decisionPolls = Array.isArray(draft.decisionPolls) ? draft.decisionPolls : [];
       const poll = draft.decisionPolls.find((p) => p.id === id);
       if (!poll) return draft;
+      if (!canUserViewPoll(poll, draft, viewer)) {
+        return draft;
+      }
+      if (!canUserVoteOnPoll(poll, draft, viewer)) {
+        throw new Error('NOT_ELIGIBLE_TO_VOTE');
+      }
       if (poll.status !== 'open' || poll.voteResultRevealed) {
         throw new Error('POLL_CLOSED');
       }
@@ -17024,14 +17151,23 @@ apiRouter.post('/polls/:id/vote', requireAuth, async (req: AuthenticatedRequest,
         }),
       });
       updatedPoll = poll;
+      latestState = draft;
 
+      const isOpenBallot = poll.ballotMode === 'open';
       appendAuditLog(draft, {
         actor: viewer,
         action: 'DECISION_POLL_VOTE_CAST',
         resourceType: 'vote',
         resourceId: poll.id,
-        summary: `An anonymized verified ballot was cast on decision poll "${poll.title}" (${poll.votes.length} total ballots)`,
-        payload: { pollId: poll.id, optionId, totalVotesCast: poll.votes.length },
+        summary: isOpenBallot
+          ? `${viewer.name} cast an open ballot on decision poll "${poll.title}" (${poll.votes.length} total ballots)`
+          : `An anonymized verified ballot was cast on decision poll "${poll.title}" (${poll.votes.length} total ballots)`,
+        payload: {
+          pollId: poll.id,
+          ballotMode: isOpenBallot ? 'open' : 'secret',
+          optionId,
+          totalVotesCast: poll.votes.length,
+        },
       });
       return draft;
     });
@@ -17047,8 +17183,16 @@ apiRouter.post('/polls/:id/vote', requireAuth, async (req: AuthenticatedRequest,
       resourceType: 'vote',
       resourceId: id,
     });
-    res.json({ poll: hydrateDecisionPollForViewer(updatedPoll, viewer) });
+    res.json({
+      poll: hydrateDecisionPollForViewer(updatedPoll, viewer, latestState ?? undefined),
+    });
   } catch (err) {
+    if (err instanceof Error && err.message === 'NOT_ELIGIBLE_TO_VOTE') {
+      res.status(403).json({
+        error: 'You are not eligible to vote on this poll.',
+      });
+      return;
+    }
     if (err instanceof Error && err.message === 'POLL_CLOSED') {
       res.status(409).json({ error: 'Voting has closed for this decision poll.' });
       return;
@@ -17058,7 +17202,7 @@ apiRouter.post('/polls/:id/vote', requireAuth, async (req: AuthenticatedRequest,
       return;
     }
     if (err instanceof Error && err.message === 'ALREADY_VOTED') {
-      res.status(409).json({ error: 'You have already cast your secret ballot on this poll.' });
+      res.status(409).json({ error: 'You have already cast your ballot on this poll.' });
       return;
     }
     console.error('Cast decision vote error:', err);
@@ -17075,11 +17219,15 @@ apiRouter.post(
       const { id } = req.params;
       const viewer = req.authUser!;
       let updatedPoll: DecisionPoll | null = null;
+      let latestState: VaultState | null = null;
 
       await updateVaultState((draft) => {
         draft.decisionPolls = Array.isArray(draft.decisionPolls) ? draft.decisionPolls : [];
         const poll = draft.decisionPolls.find((p) => p.id === id);
         if (!poll) return draft;
+        if (!canUserViewPoll(poll, draft, viewer)) {
+          return draft;
+        }
         if (poll.voteResultRevealed) {
           throw new Error('ALREADY_REVEALED');
         }
@@ -17090,13 +17238,19 @@ apiRouter.post(
         poll.revealedAt = now;
         poll.revealedByName = viewer.name;
         updatedPoll = poll;
+        latestState = draft;
 
         const summaryLines = poll.options
           .map((o) => `${o.label}: ${poll.votes.filter((v) => v.optionId === o.id).length}`)
           .join(' · ');
 
         draft.users
-          .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))
+          .filter(
+            (u) =>
+              u.status === 'active' &&
+              !isAdminOnlyUser(u) &&
+              shouldNotifyMemberForPoll(poll, draft, u)
+          )
           .forEach((member) => {
             queueEmailNotification(draft, {
               type: 'decision_vote_requested',
@@ -17127,7 +17281,9 @@ apiRouter.post(
 
       broadcastRealtimeEvent('poll:updated', { pollId: id });
       broadcastRealtimeEvent('notification:created', { type: 'decision_vote_requested' });
-      res.json({ poll: hydrateDecisionPollForViewer(updatedPoll, viewer) });
+      res.json({
+        poll: hydrateDecisionPollForViewer(updatedPoll, viewer, latestState ?? undefined),
+      });
     } catch (err) {
       if (err instanceof Error && err.message === 'ALREADY_REVEALED') {
         res.status(409).json({ error: 'Results have already been revealed for this poll.' });

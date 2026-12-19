@@ -25,11 +25,17 @@ import type {
   FundConfig,
   HalalProject,
   LoanRequest,
+  PollAudience,
+  PollBallotMode,
   PublicUser,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime, formatMoney, shortHash } from '../utils/format.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
+import {
+  PollAudienceControls,
+  type VoterAudienceSelection,
+} from './PollAudienceControls.tsx';
 import { StatusText } from './StatusText.tsx';
 import { useToast } from './ToastProvider.tsx';
 
@@ -78,6 +84,17 @@ export function VotingView({
     if (cat === 'qard_hasan') return t('catQardHasan');
     if (cat === 'project') return t('catProject');
     return t('catGeneral');
+  };
+
+  const formatPollAudience = (aud: PollAudience | undefined, count?: number) => {
+    if (aud === 'shura_committee') return t('pollAudienceShura');
+    if (aud === 'accounts_committee') return t('pollAudienceAccounts');
+    if (aud === 'selected_members') {
+      return typeof count === 'number'
+        ? t('audienceSelectedCount', { count })
+        : t('pollAudienceSelected');
+    }
+    return t('pollAudienceAllMembers');
   };
 
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'loans' | 'investments' | 'polls'>(
@@ -140,6 +157,13 @@ export function VotingView({
   const [pollCategory, setPollCategory] = useState<DecisionPoll['category']>('general');
   const [pollOptionsText, setPollOptionsText] = useState('Approve\nReject\nAbstain');
   const [pollClosesAt, setPollClosesAt] = useState('');
+  const [pollBallotMode, setPollBallotMode] = useState<PollBallotMode>('secret');
+  const [pollVisibilityAudience, setPollVisibilityAudience] =
+    useState<PollAudience>('all_members');
+  const [pollVisibilityMemberIds, setPollVisibilityMemberIds] = useState<string[]>([]);
+  const [pollVoterSelection, setPollVoterSelection] =
+    useState<VoterAudienceSelection>('same_as_viewers');
+  const [pollVoterMemberIds, setPollVoterMemberIds] = useState<string[]>([]);
   const [creatingPoll, setCreatingPoll] = useState(false);
   const [rewritingPoll, setRewritingPoll] = useState(false);
 
@@ -396,17 +420,22 @@ export function VotingView({
       return;
     }
     const poll = polls.find((p) => p.id === pollId);
+    const isOpenPoll = poll?.ballotMode === 'open';
     const optionLabel = poll?.options.find((o) => o.id === optionId)?.label || optionId;
     setModal({
       mode: 'confirm',
       tone: 'emerald',
       title: t('submitDecisionBallotTitle'),
-      description: t('submitDecisionBallotDesc'),
+      description: isOpenPoll ? t('submitOpenBallotDesc') : t('submitDecisionBallotDesc'),
       details: [
         { label: t('detailPoll'), value: poll?.title || pollId },
+        {
+          label: t('pollPrivacyDetailLabel'),
+          value: isOpenPoll ? t('openPollBadge') : t('secretPollBadge'),
+        },
         { label: t('detailSelectedOption'), value: optionLabel },
       ],
-      confirmLabel: t('castSecretVoteBtn'),
+      confirmLabel: isOpenPoll ? t('castOpenVoteBtn') : t('castSecretVoteBtn'),
       run: async () => {
         setBusyId(`poll-${pollId}`);
         try {
@@ -475,6 +504,28 @@ export function VotingView({
       });
       return;
     }
+    if (pollVisibilityAudience === 'selected_members' && pollVisibilityMemberIds.length === 0) {
+      setModal({
+        mode: 'notice',
+        tone: 'red',
+        title: t('selectViewersErrorTitle'),
+        description: t('selectViewersErrorDesc'),
+      });
+      return;
+    }
+    const resolvedVoterAudience: PollAudience =
+      pollVoterSelection === 'same_as_viewers' ? pollVisibilityAudience : pollVoterSelection;
+    const resolvedVoterMemberIds =
+      pollVoterSelection === 'same_as_viewers' ? pollVisibilityMemberIds : pollVoterMemberIds;
+    if (resolvedVoterAudience === 'selected_members' && resolvedVoterMemberIds.length === 0) {
+      setModal({
+        mode: 'notice',
+        tone: 'red',
+        title: t('selectVotersErrorTitle'),
+        description: t('selectVotersErrorDesc'),
+      });
+      return;
+    }
     setModal({
       mode: 'confirm',
       tone: 'emerald',
@@ -483,6 +534,18 @@ export function VotingView({
       details: [
         { label: t('detailTitle'), value: pollTitle.trim() },
         { label: t('detailCategory'), value: formatCategory(pollCategory) },
+        {
+          label: t('pollPrivacyDetailLabel'),
+          value: pollBallotMode === 'open' ? t('openPollBadge') : t('secretPollBadge'),
+        },
+        {
+          label: t('whoCanSeePollLabel'),
+          value: formatPollAudience(pollVisibilityAudience, pollVisibilityMemberIds.length),
+        },
+        {
+          label: t('whoCanVotePollLabel'),
+          value: formatPollAudience(resolvedVoterAudience, resolvedVoterMemberIds.length),
+        },
         { label: t('detailOptions'), value: parsedOptions.join(' / ') },
       ],
       confirmLabel: t('launchPollBtn'),
@@ -495,10 +558,22 @@ export function VotingView({
             category: pollCategory,
             options: parsedOptions,
             closesAt: pollClosesAt ? new Date(pollClosesAt).toISOString() : undefined,
+            ballotMode: pollBallotMode,
+            visibilityAudience: pollVisibilityAudience,
+            visibilityMemberIds:
+              pollVisibilityAudience === 'selected_members' ? pollVisibilityMemberIds : undefined,
+            voterAudience: resolvedVoterAudience,
+            voterMemberIds:
+              resolvedVoterAudience === 'selected_members' ? resolvedVoterMemberIds : undefined,
           });
           setPollTitle('');
           setPollDescription('');
           setPollClosesAt('');
+          setPollBallotMode('secret');
+          setPollVisibilityAudience('all_members');
+          setPollVisibilityMemberIds([]);
+          setPollVoterSelection('same_as_viewers');
+          setPollVoterMemberIds([]);
           setShowCreatePoll(false);
           setModal(null);
           await onRefresh();
@@ -832,6 +907,20 @@ export function VotingView({
               />
             </div>
 
+            <PollAudienceControls
+              idPrefix="voting-poll"
+              ballotMode={pollBallotMode}
+              onBallotModeChange={setPollBallotMode}
+              visibilityAudience={pollVisibilityAudience}
+              onVisibilityAudienceChange={setPollVisibilityAudience}
+              visibilityMemberIds={pollVisibilityMemberIds}
+              onVisibilityMemberIdsChange={setPollVisibilityMemberIds}
+              voterSelection={pollVoterSelection}
+              onVoterSelectionChange={setPollVoterSelection}
+              voterMemberIds={pollVoterMemberIds}
+              onVoterMemberIdsChange={setPollVoterMemberIds}
+            />
+
             <div className="md:col-span-2 grid grid-cols-2 sm:flex sm:flex-wrap justify-end gap-2 [&>button]:min-h-[44px] sm:[&>button]:min-h-0 [&>button]:justify-center">
               <button
                 type="button"
@@ -889,7 +978,11 @@ export function VotingView({
                 disabled={creatingPoll}
                 className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium shadow-sm shadow-emerald-700/20 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
               >
-                {creatingPoll ? t('launching') : t('launchSecretPoll')}
+                {creatingPoll
+                  ? t('launching')
+                  : pollBallotMode === 'open'
+                    ? t('launchOpenPoll')
+                    : t('launchSecretPoll')}
               </button>
             </div>
             </motion.form>
@@ -1448,7 +1541,9 @@ export function VotingView({
               ) : (
                 openPolls.map((poll) => {
                   const isRevealed = Boolean(poll.voteResultRevealed);
-                  const canSeeTally = isRevealed || isAdmin;
+                  const isOpenBallot = poll.ballotMode === 'open';
+                  const canSeeTally = isRevealed || isAdmin || isOpenBallot;
+                  const canVoteThisPoll = canCastBallot && (poll.canViewerVote ?? true);
                   const totalCast = poll.totalVotesCast ?? poll.votes.length;
                   const myVote = poll.votes.find((v) => v.isSelf || v.voterId === user.id);
                   const myOptionLabel = myVote
@@ -1472,12 +1567,42 @@ export function VotingView({
                             <span>{t('initiatedBy', { name: poll.createdByName })}</span>
                             <span aria-hidden="true">·</span>
                             <StatusText status={poll.status} />
-                            {!isRevealed && (
+                            {isOpenBallot ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-medium">
+                                <Eye className="w-3 h-3" aria-hidden="true" />
+                                <span>{t('openPollBadge')}</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 font-medium">
+                                <Lock className="w-3 h-3" aria-hidden="true" />
+                                <span>{t('secretPollBadge')}</span>
+                              </span>
+                            )}
+                            {!isRevealed && !isOpenBallot && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-medium">
                                 <Lock className="w-3 h-3" aria-hidden="true" />
                                 <span>{t('pollOngoingBadge')}</span>
                               </span>
                             )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span>
+                              {t('audienceViewersLabel', {
+                                audience: formatPollAudience(
+                                  poll.visibilityAudience,
+                                  poll.visibilityMemberCount
+                                ),
+                              })}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {t('audienceVotersLabel', {
+                                audience: formatPollAudience(
+                                  poll.voterAudience,
+                                  poll.voterMemberCount
+                                ),
+                              })}
+                            </span>
                           </div>
                           <h4 className="text-lg font-semibold text-slate-900 dark:text-white">
                             {poll.title}
@@ -1556,7 +1681,42 @@ export function VotingView({
                         </div>
                       )}
 
-                      {isAdmin && adminLedger.length > 0 && (
+                      {isOpenBallot && poll.votes.length > 0 && (
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                          <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                            <Eye className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                            <span>{t('openBallotListHeading', { count: poll.votes.length })}</span>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {poll.votes.map((v) => {
+                              const lbl =
+                                poll.options.find((o) => o.id === v.optionId)?.label || v.optionId;
+                              return (
+                                <div
+                                  key={`${poll.id}-open-${v.voterId}`}
+                                  className="px-3 py-2 rounded-lg bg-slate-50/85 dark:bg-slate-950/75 text-xs space-y-0.5"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-medium text-slate-900 dark:text-white truncate">
+                                      {v.voterName}
+                                    </span>
+                                    <span className="font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                                      {lbl}
+                                    </span>
+                                  </div>
+                                  {v.comment && (
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
+                                      {v.comment}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {isAdmin && !isOpenBallot && adminLedger.length > 0 && (
                         <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
                           <button
                             type="button"
@@ -1613,8 +1773,19 @@ export function VotingView({
                                 })}
                               </span>
                             </div>
+                          ) : !canVoteThisPoll ? (
+                            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                              <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>{t('viewOnlyPollNotice')}</span>
+                            </p>
                           ) : (
                             <div className="space-y-3">
+                              {isOpenBallot && (
+                                <p className="text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                                  <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  <span>{t('openBallotNotice')}</span>
+                                </p>
+                              )}
                               <div className="flex flex-wrap gap-2">
                                 {poll.options.map((opt) => {
                                   const selected = pollChoices[poll.id] === opt.id;
@@ -1622,7 +1793,7 @@ export function VotingView({
                                     <button
                                       key={opt.id}
                                       type="button"
-                                      disabled={!canCastBallot}
+                                      disabled={!canVoteThisPoll}
                                       onClick={() =>
                                         setPollChoices((prev) => ({
                                           ...prev,
@@ -1643,7 +1814,7 @@ export function VotingView({
                               <div className="flex flex-col sm:flex-row gap-2">
                                 <input
                                   type="text"
-                                  disabled={!canCastBallot}
+                                  disabled={!canVoteThisPoll}
                                   value={comments[poll.id] || ''}
                                   onChange={(e) =>
                                     setComments((prev) => ({
@@ -1656,11 +1827,11 @@ export function VotingView({
                                 />
                                 <button
                                   type="button"
-                                  disabled={!canCastBallot || busyId === `poll-${poll.id}`}
+                                  disabled={!canVoteThisPoll || busyId === `poll-${poll.id}`}
                                   onClick={() => void handlePollVote(poll.id)}
                                   className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium shadow-sm shadow-emerald-700/20 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
                                 >
-                                  {t('submitSecretVote')}
+                                  {isOpenBallot ? t('submitOpenVote') : t('submitSecretVote')}
                                 </button>
                               </div>
                             </div>
@@ -1910,6 +2081,7 @@ export function VotingView({
               <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                 {closedPolls.map((poll) => {
                   const totalCast = poll.totalVotesCast ?? poll.votes.length;
+                  const isOpenBallot = poll.ballotMode === 'open';
                   return (
                     <div
                       key={poll.id}
@@ -1924,7 +2096,11 @@ export function VotingView({
                           <span className="font-medium text-slate-900 dark:text-white">
                             {poll.title}
                           </span>
-                          {(poll.voteResultRevealed || isAdmin) && (
+                          <span aria-hidden="true"> · </span>
+                          <span className="text-slate-500 dark:text-slate-400">
+                            {isOpenBallot ? t('openPollBadge') : t('secretPollBadge')}
+                          </span>
+                          {(poll.voteResultRevealed || isAdmin || isOpenBallot) && (
                             <>
                               <span aria-hidden="true"> · </span>
                               <span className="text-slate-500 dark:text-slate-400">

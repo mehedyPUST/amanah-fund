@@ -29,6 +29,8 @@ import {
   NomineeGender,
   NomineeInfo,
   NotificationType,
+  PollAudience,
+  PollBallotMode,
   PreApprovedPhoneRecord,
   ProfileChangePayload,
   ProfileChangeRequest,
@@ -868,7 +870,7 @@ export function buildDashboardOverview(
       ? (state.profileChangeRequests || []).filter((r) => r.status === 'pending').length
       : 0;
   const openDecisionPollsCount = (state.decisionPolls || []).filter(
-    (p) => p.status === 'open'
+    (p) => p.status === 'open' && canUserViewPoll(p, state, currentUser)
   ).length;
   const upcomingMeetingsCount = (state.meetings || []).filter(
     (m) => m.status === 'scheduled' && m.scheduledFor >= now.toISOString()
@@ -1339,35 +1341,168 @@ export function hydrateHalalProjectForViewer(
   };
 }
 
+function matchesPollAudience(
+  audience: PollAudience,
+  memberIds: string[] | undefined,
+  userId: string,
+  access: { isShuraMember: boolean; isAccountsMember: boolean },
+  isAdmin: boolean,
+  isActive: boolean
+): boolean {
+  if (!isActive && !isAdmin) return false;
+  if (audience === 'shura_committee') return access.isShuraMember;
+  if (audience === 'accounts_committee') return access.isAccountsMember;
+  if (audience === 'selected_members') {
+    return Array.isArray(memberIds) && memberIds.includes(userId);
+  }
+  return isActive;
+}
+
+export function resolvePollEffectiveVisibility(poll: DecisionPoll): {
+  audience: PollAudience;
+  memberIds?: string[];
+} {
+  const audience: PollAudience =
+    poll.visibilityAudience === 'shura_committee' ||
+    poll.visibilityAudience === 'accounts_committee' ||
+    poll.visibilityAudience === 'selected_members'
+      ? poll.visibilityAudience
+      : 'all_members';
+  return {
+    audience,
+    memberIds:
+      audience === 'selected_members' && Array.isArray(poll.visibilityMemberIds)
+        ? poll.visibilityMemberIds
+        : undefined,
+  };
+}
+
+export function resolvePollEffectiveVoters(poll: DecisionPoll): {
+  audience: PollAudience;
+  memberIds?: string[];
+} {
+  if (
+    poll.voterAudience === 'all_members' ||
+    poll.voterAudience === 'shura_committee' ||
+    poll.voterAudience === 'accounts_committee' ||
+    poll.voterAudience === 'selected_members'
+  ) {
+    return {
+      audience: poll.voterAudience,
+      memberIds:
+        poll.voterAudience === 'selected_members' && Array.isArray(poll.voterMemberIds)
+          ? poll.voterMemberIds
+          : undefined,
+    };
+  }
+  // Default voters to match the visibility audience for legacy or omitted values.
+  return resolvePollEffectiveVisibility(poll);
+}
+
+export function canUserViewPoll(
+  poll: DecisionPoll,
+  state: VaultState,
+  viewer: Pick<PublicUser, 'id' | 'role' | 'status' | 'activeSessionRole' | 'sessionRoleLocked'>
+): boolean {
+  if (viewer.role === 'admin') return true;
+  if (poll.createdById === viewer.id) return true;
+  if (viewer.status !== 'active') return false;
+
+  const access = getEffectiveMemberCommitteeAccess(state, viewer);
+  const vis = resolvePollEffectiveVisibility(poll);
+  if (matchesPollAudience(vis.audience, vis.memberIds, viewer.id, access, false, true)) {
+    return true;
+  }
+  // Anyone explicitly permitted to vote can also view the poll so they can cast their ballot.
+  const voters = resolvePollEffectiveVoters(poll);
+  return matchesPollAudience(voters.audience, voters.memberIds, viewer.id, access, false, true);
+}
+
+export function canUserVoteOnPoll(
+  poll: DecisionPoll,
+  state: VaultState,
+  viewer: Pick<PublicUser, 'id' | 'role' | 'status' | 'activeSessionRole' | 'sessionRoleLocked'>
+): boolean {
+  if (viewer.role === 'admin') return false;
+  if (viewer.status !== 'active') return false;
+
+  const access = getEffectiveMemberCommitteeAccess(state, viewer);
+  const voters = resolvePollEffectiveVoters(poll);
+  return matchesPollAudience(voters.audience, voters.memberIds, viewer.id, access, false, true);
+}
+
+export function shouldNotifyMemberForPoll(
+  poll: DecisionPoll,
+  state: VaultState,
+  member: StoredUser
+): boolean {
+  if (member.status !== 'active') return false;
+  if (poll.createdById === member.id) return true;
+  const access = getMemberCommitteeAccess(state, member.id);
+  const vis = resolvePollEffectiveVisibility(poll);
+  if (matchesPollAudience(vis.audience, vis.memberIds, member.id, access, false, true)) {
+    return true;
+  }
+  const voters = resolvePollEffectiveVoters(poll);
+  return matchesPollAudience(voters.audience, voters.memberIds, member.id, access, false, true);
+}
+
 export function hydrateDecisionPollForViewer(
   poll: DecisionPoll,
-  viewer: PublicUser
+  viewer: PublicUser,
+  state?: VaultState
 ): DecisionPoll {
   const isAdmin = viewer.role === 'admin';
+  const isCreator = poll.createdById === viewer.id;
   const isRevealed = Boolean(poll.voteResultRevealed);
-  const anonymizedVotes = poll.votes.map((v, idx) => {
-    const isSelf = v.voterId === viewer.id;
-    return {
-      ...v,
-      isSelf,
-      voterId: isSelf ? viewer.id : `anon-${v.signatureHash.slice(0, 8)}-${idx + 1}`,
-      voterName: isSelf ? 'You (Verified Member)' : `Anonymous Member #${idx + 1}`,
-      voterRole: (isSelf ? v.voterRole : 'member') as UserRole,
-    };
-  });
+  const ballotMode: PollBallotMode = poll.ballotMode === 'open' ? 'open' : 'secret';
+  const isOpenBallot = ballotMode === 'open';
 
+  const vis = resolvePollEffectiveVisibility(poll);
+  const voters = resolvePollEffectiveVoters(poll);
+
+  const hydratedVotes = isOpenBallot
+    ? poll.votes.map((v) => ({
+        ...v,
+        isSelf: v.voterId === viewer.id,
+      }))
+    : poll.votes.map((v, idx) => {
+        const isSelf = v.voterId === viewer.id;
+        return {
+          ...v,
+          isSelf,
+          voterId: isSelf ? viewer.id : `anon-${v.signatureHash.slice(0, 8)}-${idx + 1}`,
+          voterName: isSelf ? 'You (Verified Member)' : `Anonymous Member #${idx + 1}`,
+          voterRole: (isSelf ? v.voterRole : 'member') as UserRole,
+        };
+      });
+
+  const canSeeTally = isAdmin || isRevealed || isOpenBallot;
   const options = poll.options.map((opt) => ({
     ...opt,
-    voteCount:
-      isAdmin || isRevealed
-        ? poll.votes.filter((v) => v.optionId === opt.id).length
-        : undefined,
+    voteCount: canSeeTally
+      ? poll.votes.filter((v) => v.optionId === opt.id).length
+      : undefined,
   }));
+
+  const canViewerVote = state
+    ? canUserVoteOnPoll(poll, state, viewer)
+    : !isAdmin && viewer.status === 'active';
 
   return {
     ...poll,
+    ballotMode,
+    visibilityAudience: vis.audience,
+    visibilityMemberIds: isAdmin || isCreator ? vis.memberIds : undefined,
+    visibilityMemberCount:
+      vis.audience === 'selected_members' ? (vis.memberIds?.length ?? 0) : undefined,
+    voterAudience: voters.audience,
+    voterMemberIds: isAdmin || isCreator ? voters.memberIds : undefined,
+    voterMemberCount:
+      voters.audience === 'selected_members' ? (voters.memberIds?.length ?? 0) : undefined,
+    canViewerVote,
     options,
-    votes: isAdmin ? anonymizedVotes : anonymizedVotes.filter((v) => v.isSelf),
+    votes: isOpenBallot || isAdmin ? hydratedVotes : hydratedVotes.filter((v) => v.isSelf),
     totalVotesCast: poll.votes.length,
     adminVoteLedger: isAdmin
       ? poll.votes.map((v) => ({

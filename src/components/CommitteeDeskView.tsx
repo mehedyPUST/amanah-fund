@@ -44,9 +44,15 @@ import type {
   P2pAssignmentStatus,
   P2pMemberDuesSummary,
   P2pPaymentAssignment,
+  PollAudience,
+  PollBallotMode,
   ProfileChangeRequest,
   PublicUser,
 } from '../types/coop.ts';
+import {
+  PollAudienceControls,
+  type VoterAudienceSelection,
+} from './PollAudienceControls.tsx';
 import { queryKeys } from '../lib/queryKeys.ts';
 import { api } from '../utils/api.ts';
 import {
@@ -155,6 +161,7 @@ export function CommitteeDeskView({
   onRefresh,
 }: CommitteeDeskViewProps) {
   const t = useTranslations('ManagerDesk');
+  const tVoting = useTranslations('Voting');
   const tCommon = useTranslations('Common');
   const tRoles = useTranslations('Common.roles');
   const tStatuses = useTranslations('Status');
@@ -629,6 +636,13 @@ export function CommitteeDeskView({
     t('defaultOptionDecline'),
   ]);
   const [pollClosesAt, setPollClosesAt] = useState('');
+  const [pollBallotMode, setPollBallotMode] = useState<PollBallotMode>('secret');
+  const [pollVisibilityAudience, setPollVisibilityAudience] =
+    useState<PollAudience>('all_members');
+  const [pollVisibilityMemberIds, setPollVisibilityMemberIds] = useState<string[]>([]);
+  const [pollVoterSelection, setPollVoterSelection] =
+    useState<VoterAudienceSelection>('same_as_viewers');
+  const [pollVoterMemberIds, setPollVoterMemberIds] = useState<string[]>([]);
 
   // Schedule Meeting state
   const defaultMeetingAudience: NonNullable<CoopMeeting['audience']> =
@@ -1482,6 +1496,36 @@ export function CommitteeDeskView({
       showNotice('red', t('invalidPollTitle'), t('invalidPollDesc'));
       return;
     }
+    if (pollVisibilityAudience === 'selected_members' && pollVisibilityMemberIds.length === 0) {
+      showNotice(
+        'red',
+        tVoting('selectViewersErrorTitle'),
+        tVoting('selectViewersErrorDesc')
+      );
+      return;
+    }
+    const resolvedVoterAudience: PollAudience =
+      pollVoterSelection === 'same_as_viewers' ? pollVisibilityAudience : pollVoterSelection;
+    const resolvedVoterMemberIds =
+      pollVoterSelection === 'same_as_viewers' ? pollVisibilityMemberIds : pollVoterMemberIds;
+    if (resolvedVoterAudience === 'selected_members' && resolvedVoterMemberIds.length === 0) {
+      showNotice(
+        'red',
+        tVoting('selectVotersErrorTitle'),
+        tVoting('selectVotersErrorDesc')
+      );
+      return;
+    }
+    const formatAud = (aud: PollAudience, count?: number) => {
+      if (aud === 'shura_committee') return tVoting('pollAudienceShura');
+      if (aud === 'accounts_committee') return tVoting('pollAudienceAccounts');
+      if (aud === 'selected_members') {
+        return typeof count === 'number'
+          ? tVoting('audienceSelectedCount', { count })
+          : tVoting('pollAudienceSelected');
+      }
+      return tVoting('pollAudienceAllMembers');
+    };
     setModal({
       mode: 'confirm',
       tone: 'emerald',
@@ -1490,6 +1534,18 @@ export function CommitteeDeskView({
       details: [
         { label: t('questionTitleLabel'), value: pollTitle.trim() },
         { label: t('category'), value: pollCategoryLabel(pollCategory) },
+        {
+          label: tVoting('pollPrivacyDetailLabel'),
+          value: pollBallotMode === 'open' ? tVoting('openPollBadge') : tVoting('secretPollBadge'),
+        },
+        {
+          label: tVoting('whoCanSeePollLabel'),
+          value: formatAud(pollVisibilityAudience, pollVisibilityMemberIds.length),
+        },
+        {
+          label: tVoting('whoCanVotePollLabel'),
+          value: formatAud(resolvedVoterAudience, resolvedVoterMemberIds.length),
+        },
         { label: t('optionsLabel'), value: cleanedOptions.join(' · ') },
       ],
       confirmLabel: t('launchPollBtn'),
@@ -1500,11 +1556,23 @@ export function CommitteeDeskView({
           category: pollCategory,
           options: cleanedOptions,
           closesAt: pollClosesAt || undefined,
+          ballotMode: pollBallotMode,
+          visibilityAudience: pollVisibilityAudience,
+          visibilityMemberIds:
+            pollVisibilityAudience === 'selected_members' ? pollVisibilityMemberIds : undefined,
+          voterAudience: resolvedVoterAudience,
+          voterMemberIds:
+            resolvedVoterAudience === 'selected_members' ? resolvedVoterMemberIds : undefined,
         });
         setPollTitle('');
         setPollDesc('');
         setPollOptions([t('defaultOptionApprove'), t('defaultOptionDecline')]);
         setPollClosesAt('');
+        setPollBallotMode('secret');
+        setPollVisibilityAudience('all_members');
+        setPollVisibilityMemberIds([]);
+        setPollVoterSelection('same_as_viewers');
+        setPollVoterMemberIds([]);
         setModal(null);
         await onRefresh();
         toast.success(t('pollOpenedTitle'), t('pollOpenedDesc'));
@@ -4515,6 +4583,21 @@ export function CommitteeDeskView({
                 ))}
               </div>
 
+              <PollAudienceControls
+                idPrefix="desk-poll"
+                compact
+                ballotMode={pollBallotMode}
+                onBallotModeChange={setPollBallotMode}
+                visibilityAudience={pollVisibilityAudience}
+                onVisibilityAudienceChange={setPollVisibilityAudience}
+                visibilityMemberIds={pollVisibilityMemberIds}
+                onVisibilityMemberIdsChange={setPollVisibilityMemberIds}
+                voterSelection={pollVoterSelection}
+                onVoterSelectionChange={setPollVoterSelection}
+                voterMemberIds={pollVoterMemberIds}
+                onVoterMemberIdsChange={setPollVoterMemberIds}
+              />
+
               <button
                 type="submit"
                 disabled={modalBusy}
@@ -4585,8 +4668,19 @@ export function CommitteeDeskView({
                     className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="text-xs space-y-1">
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        {t('decisionPollPrefix', { title: poll.title })}
+                      <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                        <span>{t('decisionPollPrefix', { title: poll.title })}</span>
+                        <span
+                          className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${
+                            poll.ballotMode === 'open'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {poll.ballotMode === 'open'
+                            ? tVoting('openPollBadge')
+                            : tVoting('secretPollBadge')}
+                        </span>
                       </div>
                       <div className="text-slate-500 dark:text-slate-400 font-mono">
                         {t('ballotsCastCount', { cast: poll.totalVotesCast ?? poll.votes.length })}

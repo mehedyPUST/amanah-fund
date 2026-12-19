@@ -1756,6 +1756,11 @@ export const api = {
     category?: DecisionPoll['category'];
     options: string[];
     closesAt?: string;
+    ballotMode?: DecisionPoll['ballotMode'];
+    visibilityAudience?: DecisionPoll['visibilityAudience'];
+    visibilityMemberIds?: string[];
+    voterAudience?: DecisionPoll['voterAudience'];
+    voterMemberIds?: string[];
   }) =>
     apiRequest<{ poll: DecisionPoll }>('/api/polls', {
       method: 'POST',

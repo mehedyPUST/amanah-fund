@@ -22,6 +22,7 @@ import { SESSION_COOKIE_NAME, verifySessionTokensToUser } from './auth.ts';
 import {
   buildDashboardOverview,
   buildMonthlySheetData,
+  canUserViewPoll,
   filterNotificationsForViewer,
   hydrateContributionForViewer,
   hydrateDecisionPollForViewer,
@@ -170,7 +171,9 @@ export function buildDashboardBundleFromState(
       notifications: notificationsList,
     },
     polls: {
-      polls: (state.decisionPolls || []).map((p) => hydrateDecisionPollForViewer(p, viewer)),
+      polls: (state.decisionPolls || [])
+        .filter((p) => canUserViewPoll(p, state, viewer))
+        .map((p) => hydrateDecisionPollForViewer(p, viewer, state)),
     },
     meetings: {
       meetings: meetingsList,

@@ -1065,6 +1065,14 @@ export interface DecisionPollOption {
   voteCount?: number;
 }
 
+export type PollAudience =
+  | 'all_members'
+  | 'shura_committee'
+  | 'accounts_committee'
+  | 'selected_members';
+
+export type PollBallotMode = 'secret' | 'open';
+
 export interface DecisionPoll {
   id: string;
   title: string;
@@ -1072,6 +1080,14 @@ export interface DecisionPoll {
   category: 'policy' | 'project' | 'qard_hasan' | 'general';
   options: DecisionPollOption[];
   status: 'open' | 'closed';
+  ballotMode?: PollBallotMode;
+  visibilityAudience?: PollAudience;
+  visibilityMemberIds?: string[];
+  visibilityMemberCount?: number;
+  voterAudience?: PollAudience;
+  voterMemberIds?: string[];
+  voterMemberCount?: number;
+  canViewerVote?: boolean;
   voteResultRevealed: boolean;
   createdById: string;
   createdByName: string;
