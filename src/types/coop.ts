@@ -802,6 +802,35 @@ export interface AccountsCommitteeDecision {
   signatureHash: string;
 }
 
+export interface ShuraPriorityReviewNotice {
+  returnedById: string;
+  returnedByName: string;
+  returnedByCode?: string;
+  returnedAt: string;
+  reason: string;
+  monthKey: string;
+  totalDemand: number;
+  collectionGoal: number;
+}
+
+export interface CentralChequeDisbursementRecord {
+  status: 'pending_bank_entry' | 'disbursed';
+  markedById: string;
+  markedByName: string;
+  markedByCode?: string;
+  markedAt: string;
+  note?: string;
+  chequeNumber?: string;
+  chequeDate?: string;
+  bankName?: string;
+  enteredById?: string;
+  enteredByName?: string;
+  enteredByCode?: string;
+  enteredAt?: string;
+  receiptPhotoUrl?: string;
+  entryNotes?: string;
+}
+
 export interface SignedLoanApplicationDocument {
   schemaVersion: '1.0';
   fundName?: string;
@@ -909,6 +938,8 @@ export interface LoanRequest {
   shuraCompletedAt?: string;
   accountsDecision?: AccountsCommitteeDecision;
   accountsDisbursement?: AccountsDisbursementRecord;
+  shuraPriorityReview?: ShuraPriorityReviewNotice;
+  centralChequeDisbursement?: CentralChequeDisbursementRecord;
   deferredFromMonth?: string;
   deferredToMonth?: string;
   deferralReason?: string;

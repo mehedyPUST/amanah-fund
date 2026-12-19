@@ -1086,6 +1086,43 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload || {}),
     }),
+  accountsReturnLoansToShura: (payload?: { loanIds?: string[]; note?: string }) =>
+    apiRequest<{
+      returnedLoans: LoanRequest[];
+      monthKey: string;
+      collectionGoal: number;
+      totalDemand: number;
+      overage: number;
+    }>('/api/loans/accounts-return-to-shura', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
+  shuraPriorityActionLoan: (
+    id: string,
+    payload: {
+      action: 'waitlist_next_month' | 'mark_central_cheque' | 'keep_this_month';
+      note?: string;
+      deferToMonth?: string;
+    }
+  ) =>
+    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/shura-priority-action`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  bankChequeDisburseLoan: (
+    id: string,
+    payload: {
+      chequeNumber: string;
+      bankName?: string;
+      chequeDate?: string;
+      receiptPhotoUrl?: string;
+      notes?: string;
+    }
+  ) =>
+    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/bank-cheque-disburse`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   accountsDecisionLoan: (
     id: string,
     payload: {

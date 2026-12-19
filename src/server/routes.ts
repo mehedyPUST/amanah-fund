@@ -7952,6 +7952,607 @@ apiRouter.post(
 );
 
 apiRouter.post(
+  '/loans/accounts-return-to-shura',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const viewer = req.authUser!;
+      const note = String(req.body?.note || '').trim();
+      const targetLoanIds = Array.isArray(req.body?.loanIds)
+        ? new Set((req.body.loanIds as unknown[]).map((x) => String(x || '').trim()).filter(Boolean))
+        : null;
+
+      let returnedLoans: LoanRequest[] = [];
+      let collectionGoal = 0;
+      let totalDemand = 0;
+      let monthKey = '';
+
+      const latestState = await updateVaultState((draft) => {
+        if (!hasAccountsCommitteeAccess(draft, viewer)) {
+          throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
+        }
+
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const overview = buildDashboardOverview(draft, viewer);
+        monthKey = overview.treasury.thisMonthKey;
+        const monthlySavingsTarget = overview.treasury.thisMonthContributionTarget || 0;
+        const monthlyKistiTarget = overview.treasury.thisMonthHasanInstallmentNeed || 0;
+        collectionGoal = round2(monthlySavingsTarget + monthlyKistiTarget);
+
+        const eligibleLoans = draft.loans.filter(
+          (l) =>
+            (l.status === 'pending_accounts_decision' ||
+              l.status === 'approved_pending_disbursement') &&
+            l.centralChequeDisbursement?.status !== 'pending_bank_entry'
+        );
+
+        totalDemand = round2(eligibleLoans.reduce((sum, l) => sum + l.amount, 0));
+
+        const targets =
+          targetLoanIds && targetLoanIds.size > 0
+            ? eligibleLoans.filter((l) => targetLoanIds.has(l.id))
+            : eligibleLoans;
+
+        if (targets.length === 0) {
+          throw new Error('NO_APPLICATIONS_TO_RETURN');
+        }
+
+        const reason =
+          note ||
+          `Total Shura-approved Qard Hasan demand (${totalDemand} ${draft.fundConfig.currency}) exceeds this month's collection goal (${collectionGoal} ${draft.fundConfig.currency}). Please re-order priority, waitlist lower-priority applications for next month, or mark approved ones for central fund cheque disbursement.`;
+
+        for (const loan of targets) {
+          loan.status = 'pending_accounts_decision';
+          loan.shuraPriorityReview = {
+            returnedById: viewer.id,
+            returnedByName: viewer.name,
+            returnedByCode: viewer.memberCode,
+            returnedAt: nowIso,
+            reason,
+            monthKey,
+            totalDemand,
+            collectionGoal,
+          };
+          returnedLoans.push(loan);
+        }
+
+        const access = getMemberCommitteeAccess(draft, '');
+        const shuraUsers = access.shuraMembers
+          .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
+          .filter((u): u is StoredUser => Boolean(u));
+        const appIds = returnedLoans.map((l) => l.applicationId || l.id).join(', ');
+        for (const shuraUser of shuraUsers) {
+          queueEmailNotification(draft, {
+            type: 'loan_shura_review_requested',
+            recipientEmail: shuraUser.email,
+            recipientName: shuraUser.name,
+            recipientUserId: shuraUser.id,
+            subject: `Priority Re-Order Requested by Accounts Committee (${returnedLoans.length})`,
+            body: `Assalamu Alaikum ${shuraUser.name}, Accounts Committee member ${viewer.name} returned ${returnedLoans.length} approved Qard Hasan application(s) (${appIds}) for priority re-ordering. Total demand: ${totalDemand} ${draft.fundConfig.currency} vs. ${monthKey} collection goal: ${collectionGoal} ${draft.fundConfig.currency}. Reason: "${reason}". Please waitlist next-month applications or mark eligible ones for central fund cheque disbursement.`,
+            relatedId: returnedLoans[0].id,
+          });
+        }
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'ACCOUNTS_RETURNED_LOANS_TO_SHURA',
+          resourceType: 'loan',
+          resourceId: returnedLoans[0].id,
+          summary: `${viewer.name} (Accounts) returned ${returnedLoans.length} Qard Hasan application(s) to Shura for priority re-ordering (Demand ${totalDemand} vs Goal ${collectionGoal})`,
+          payload: {
+            monthKey,
+            collectionGoal,
+            totalDemand,
+            returnedLoanIds: returnedLoans.map((l) => l.id),
+            note: reason,
+          },
+        });
+
+        return draft;
+      });
+
+      broadcastRealtimeEvent('loan:reviewed', {
+        decision: 'returned_to_shura',
+        count: returnedLoans.length,
+      });
+      broadcastRealtimeEvent('notification:created', { type: 'loan_shura_review_requested' });
+      broadcastRealtimeEvent('audit:updated', {
+        action: 'ACCOUNTS_RETURNED_LOANS_TO_SHURA',
+        resourceType: 'loan',
+        resourceId: returnedLoans[0].id,
+      });
+
+      res.json({
+        returnedLoans: returnedLoans.map((l) => hydrateLoanForViewer(l, viewer, latestState)),
+        monthKey,
+        collectionGoal,
+        totalDemand,
+        overage: round2(Math.max(0, totalDemand - collectionGoal)),
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
+        res.status(403).json({
+          error: 'Only seated Accounts Committee members can return applications to Shura.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'NO_APPLICATIONS_TO_RETURN') {
+        res.status(409).json({
+          error: 'No eligible Shura-approved applications are waiting for this month.',
+        });
+        return;
+      }
+      console.error('Return loans to Shura error:', err);
+      res.status(500).json({ error: 'Failed to return applications to Shura Committee.' });
+    }
+  }
+);
+
+apiRouter.post(
+  '/loans/:id/shura-priority-action',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const viewer = req.authUser!;
+      const rawAction = String(req.body?.action || '').trim();
+      const action =
+        rawAction === 'waitlist_next_month' ||
+        rawAction === 'mark_central_cheque' ||
+        rawAction === 'keep_this_month'
+          ? rawAction
+          : null;
+      if (!action) {
+        res.status(400).json({
+          error: 'Action must be "waitlist_next_month", "mark_central_cheque", or "keep_this_month".',
+        });
+        return;
+      }
+      const note = String(req.body?.note || '').trim();
+      const requestedDeferMonth = String(req.body?.deferToMonth || '').trim();
+      let updatedLoan: LoanRequest | null = null;
+
+      const latestState = await updateVaultState((draft) => {
+        if (!hasShuraCommitteeAccess(draft, viewer)) {
+          throw new Error('NOT_SHURA_COMMITTEE_MEMBER');
+        }
+        const loan = draft.loans.find((l) => l.id === id);
+        if (!loan) return draft;
+        if (loan.borrowerId === viewer.id) {
+          throw new Error('CANNOT_SELF_REVIEW');
+        }
+        if (
+          loan.status !== 'pending_accounts_decision' &&
+          loan.status !== 'approved_pending_disbursement' &&
+          loan.status !== 'deferred_next_month'
+        ) {
+          throw new Error('INVALID_STATUS_FOR_SHURA_PRIORITY');
+        }
+
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const { monthKey: currentMonthKey } = getDhakaCurrentYearMonth(now);
+        const nextMonthKey =
+          requestedDeferMonth && /^\d{4}-\d{2}$/.test(requestedDeferMonth)
+            ? requestedDeferMonth
+            : shiftYearMonth(currentMonthKey, 1);
+        const appId = loan.applicationId || loan.id;
+        const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+        const access = getMemberCommitteeAccess(draft, '');
+
+        if (action === 'waitlist_next_month') {
+          loan.status = 'deferred_next_month';
+          loan.deferredFromMonth = currentMonthKey;
+          loan.deferredToMonth = nextMonthKey;
+          loan.deferralReason =
+            note ||
+            `Placed on ${nextMonthKey} waiting list by Shura Committee after priority review against ${currentMonthKey} collection goal.`;
+          loan.deferredAt = nowIso;
+          loan.deferredBy = viewer.name;
+          loan.shuraPriorityReview = undefined;
+          if (loan.centralChequeDisbursement?.status === 'pending_bank_entry') {
+            loan.centralChequeDisbursement = undefined;
+          }
+
+          if (borrower) {
+            queueEmailNotification(draft, {
+              type: 'loan_deferred_next_month',
+              recipientEmail: borrower.email,
+              recipientName: borrower.name,
+              recipientUserId: borrower.id,
+              subject: `Qard Hasan Waitlisted for ${nextMonthKey} (${appId})`,
+              body: `Assalamu Alaikum ${borrower.name}, following priority review against this month's collection goal, Shura Committee placed your Qard Hasan application (${appId}, ${loan.amount} ${draft.fundConfig.currency}) on the waiting list for ${nextMonthKey}.`,
+              relatedId: loan.id,
+            });
+          }
+
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'SHURA_WAITLISTED_LOAN_NEXT_MONTH',
+            resourceType: 'loan',
+            resourceId: loan.id,
+            summary: `${viewer.name} (Shura) waitlisted ${appId} (${loan.amount}) for ${nextMonthKey}`,
+            payload: { loanId: loan.id, nextMonthKey, note: loan.deferralReason },
+          });
+        } else if (action === 'mark_central_cheque') {
+          loan.status = 'approved_pending_disbursement';
+          loan.shuraPriorityReview = undefined;
+          loan.deferralReason = undefined;
+          loan.deferredAt = undefined;
+          loan.deferredBy = undefined;
+          loan.centralChequeDisbursement = {
+            status: 'pending_bank_entry',
+            markedById: viewer.id,
+            markedByName: viewer.name,
+            markedByCode: viewer.memberCode,
+            markedAt: nowIso,
+            ...(note ? { note } : {}),
+          };
+          const breakdownRes = normalizeFundingBreakdown({
+            loanAmount: loan.amount,
+            requestedSource: loan.accountsDecision?.fundingSource || 'central_own_fund',
+          });
+          loan.accountsDecision = {
+            decidedById: viewer.id,
+            decidedByName: viewer.name,
+            decidedByCode: viewer.memberCode,
+            decidedAt: nowIso,
+            action: 'approve_allocate',
+            settlementChannel: 'central_account',
+            fundingSource: loan.accountsDecision?.fundingSource || 'central_own_fund',
+            fundingBreakdown: breakdownRes.ok
+              ? breakdownRes.fundingBreakdown
+              : {
+                  fromMonthlyContributions: 0,
+                  fromInstallmentRefunds: 0,
+                  fromCentralOwnFund: loan.amount,
+                },
+            note:
+              note ||
+              `Marked by Shura Committee (${viewer.name}) for central fund cheque disbursement by any Bank Account Holder.`,
+            signatureHash: computeSha256Hash({
+              kind: 'shura_mark_central_cheque',
+              loanId: loan.id,
+              markedBy: viewer.id,
+              markedAt: nowIso,
+            }),
+          };
+
+          const bankHolderUsers = access.bankHolderMembers
+            .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
+            .filter((u): u is StoredUser => Boolean(u));
+          for (const holder of bankHolderUsers) {
+            queueEmailNotification(draft, {
+              type: 'loan_accounts_handover',
+              recipientEmail: holder.email,
+              recipientName: holder.name,
+              recipientUserId: holder.id,
+              subject: `Cheque Disbursement Ready: ${appId} (${loan.amount} ${draft.fundConfig.currency})`,
+              body: `Assalamu Alaikum ${holder.name}, Shura Committee member ${viewer.name} marked Qard Hasan application ${appId} for ${loan.borrowerName} (${loan.amount} ${draft.fundConfig.currency}) to be disbursed from the central fund by cheque. Any Bank Account Holder can enter the cheque transaction in Bank Desk to initiate this Qard Hasan.`,
+              relatedId: loan.id,
+            });
+          }
+          if (borrower) {
+            queueEmailNotification(draft, {
+              type: 'loan_approved_confirmation',
+              recipientEmail: borrower.email,
+              recipientName: borrower.name,
+              recipientUserId: borrower.id,
+              subject: `Qard Hasan Scheduled for Central Fund Cheque (${appId})`,
+              body: `Assalamu Alaikum ${borrower.name}, Shura Committee marked your Qard Hasan application (${appId}, ${loan.amount} ${draft.fundConfig.currency}) for disbursement from the central fund by cheque. Once a Bank Account Holder records the cheque transaction, your Qard Hasan will become active.`,
+              relatedId: loan.id,
+            });
+          }
+
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'SHURA_MARKED_LOAN_CENTRAL_CHEQUE',
+            resourceType: 'loan',
+            resourceId: loan.id,
+            summary: `${viewer.name} (Shura) marked ${appId} (${loan.amount}) for central fund cheque disbursement`,
+            payload: { loanId: loan.id, note: note || undefined },
+          });
+        } else {
+          loan.status = 'approved_pending_disbursement';
+          loan.shuraPriorityReview = undefined;
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'SHURA_CONFIRMED_LOAN_THIS_MONTH',
+            resourceType: 'loan',
+            resourceId: loan.id,
+            summary: `${viewer.name} (Shura) kept ${appId} (${loan.amount}) prioritized for this month`,
+            payload: { loanId: loan.id, note: note || undefined },
+          });
+        }
+
+        loan.signedApplicationJson = buildSignedLoanApplicationJson({
+          state: draft,
+          loan,
+          nowIso,
+        });
+        updatedLoan = loan;
+        return draft;
+      });
+
+      if (!updatedLoan) {
+        res.status(404).json({ error: 'Loan request not found.' });
+        return;
+      }
+
+      broadcastRealtimeEvent('loan:reviewed', {
+        loanId: id,
+        decision: action,
+      });
+      broadcastRealtimeEvent('notification:created', { type: 'loan_accounts_handover' });
+      broadcastRealtimeEvent('audit:updated', {
+        action: `SHURA_PRIORITY_${action.toUpperCase()}`,
+        resourceType: 'loan',
+        resourceId: id,
+      });
+
+      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_SHURA_COMMITTEE_MEMBER') {
+        res.status(403).json({
+          error: 'Only seated Shura Committee members can update priority disposition.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
+        res.status(403).json({
+          error: 'Governance rule: Shura members cannot prioritize their own loan application.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'INVALID_STATUS_FOR_SHURA_PRIORITY') {
+        res.status(409).json({
+          error: 'Only Shura-approved pending or waitlisted applications can be updated here.',
+        });
+        return;
+      }
+      console.error('Shura priority action error:', err);
+      res.status(500).json({ error: 'Failed to update Shura priority disposition.' });
+    }
+  }
+);
+
+apiRouter.post(
+  '/loans/:id/bank-cheque-disburse',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const viewer = req.authUser!;
+      const chequeNumber = String(req.body?.chequeNumber || req.body?.transactionNumber || '').trim();
+      const bankName = String(req.body?.bankName || req.body?.provider || '').trim();
+      const chequeDate = String(req.body?.chequeDate || '').trim();
+      const receiptPhotoUrl = String(req.body?.receiptPhotoUrl || '').trim();
+      const entryNotes = String(req.body?.notes || '').trim();
+
+      if (chequeNumber.length < 3) {
+        res.status(400).json({
+          error: 'A valid cheque number or transaction reference (at least 3 characters) is required.',
+        });
+        return;
+      }
+      if (receiptPhotoUrl && !isSafeUploadedUrl(receiptPhotoUrl)) {
+        res.status(400).json({ error: 'Invalid cheque receipt attachment URL.' });
+        return;
+      }
+
+      let updatedLoan: LoanRequest | null = null;
+
+      const latestState = await updateVaultState((draft) => {
+        const access = getEffectiveMemberCommitteeAccess(draft, viewer);
+        if (!access.isBankHolderMember) {
+          throw new Error('NOT_BANK_HOLDER_MEMBER');
+        }
+        const loan = draft.loans.find((l) => l.id === id);
+        if (!loan) return draft;
+        if (loan.borrowerId === viewer.id) {
+          throw new Error('CANNOT_SELF_REVIEW');
+        }
+        if (
+          loan.centralChequeDisbursement?.status !== 'pending_bank_entry' ||
+          (loan.status !== 'approved_pending_disbursement' &&
+            loan.status !== 'pending_accounts_decision')
+        ) {
+          throw new Error('NOT_MARKED_FOR_CENTRAL_CHEQUE');
+        }
+
+        const overview = buildDashboardOverview(draft, viewer);
+        if (loan.amount > overview.treasury.availableLiquidity) {
+          throw new Error('INSUFFICIENT_LIQUIDITY');
+        }
+
+        const signedAt = new Date().toISOString();
+        const finalBankName = bankName || 'Cooperative Central Bank';
+        const breakdownRes = normalizeFundingBreakdown({
+          loanAmount: loan.amount,
+          requestedSource: loan.accountsDecision?.fundingSource || 'central_own_fund',
+          requestedBreakdown: loan.accountsDecision?.fundingBreakdown,
+        });
+        const fundingSource: FundSourceKey = breakdownRes.ok
+          ? breakdownRes.fundingSource
+          : 'central_own_fund';
+        const fundingBreakdown: FundSourceAllocationBreakdown = breakdownRes.ok
+          ? breakdownRes.fundingBreakdown
+          : {
+              fromMonthlyContributions: 0,
+              fromInstallmentRefunds: 0,
+              fromCentralOwnFund: loan.amount,
+            };
+
+        const signatureHash = computeSha256Hash({
+          kind: 'bank_cheque_disburse',
+          loanId: loan.id,
+          amount: loan.amount,
+          chequeNumber,
+          bankName: finalBankName,
+          enteredBy: viewer.id,
+          signedAt,
+        });
+
+        loan.status = 'active';
+        loan.approvedAt = loan.approvedAt || signedAt;
+        loan.disbursedAt = signedAt;
+        loan.remainingBalance = loan.amount;
+        loan.centralChequeDisbursement = {
+          ...loan.centralChequeDisbursement,
+          status: 'disbursed',
+          chequeNumber,
+          ...(chequeDate ? { chequeDate } : {}),
+          bankName: finalBankName,
+          enteredById: viewer.id,
+          enteredByName: viewer.name,
+          enteredByCode: viewer.memberCode,
+          enteredAt: signedAt,
+          ...(receiptPhotoUrl ? { receiptPhotoUrl } : {}),
+          ...(entryNotes ? { entryNotes } : {}),
+        };
+        loan.disbursementSignature = {
+          signedById: viewer.id,
+          signedByName: viewer.name,
+          signedByRole: viewer.role,
+          signedAt,
+          signatureHash,
+          transactionNumber: chequeNumber,
+        };
+        loan.accountsDisbursement = {
+          disbursedById: viewer.id,
+          disbursedByName: viewer.name,
+          disbursedByCode: viewer.memberCode,
+          disbursedByRole: viewer.role,
+          disbursedAt: signedAt,
+          channel: 'bank',
+          provider: finalBankName,
+          transactionNumber: chequeNumber,
+          ...(receiptPhotoUrl ? { receiptPhotoUrl } : {}),
+          ...(entryNotes ? { notes: entryNotes } : {}),
+          signatureHash,
+          settlementChannel: 'central_account',
+          fundingSource,
+          fundingBreakdown,
+        };
+
+        const dueDay = draft.fundConfig.monthlyDueDay ?? 10;
+        if (!Array.isArray(loan.installments) || loan.installments.length === 0) {
+          const perMonth = round2(loan.amount / loan.installmentMonths);
+          loan.installments = Array.from({ length: loan.installmentMonths }, (_, idx) => {
+            const amount =
+              idx === loan.installmentMonths - 1
+                ? round2(loan.amount - perMonth * (loan.installmentMonths - 1))
+                : perMonth;
+            return {
+              installmentNumber: idx + 1,
+              dueDate: computeInstallmentDueDate(signedAt, idx + 1, dueDay),
+              amount,
+              paidAmount: 0,
+              status: 'scheduled' as const,
+            };
+          });
+        } else {
+          loan.installments = loan.installments.map((inst, idx) => ({
+            ...inst,
+            dueDate: computeInstallmentDueDate(signedAt, idx + 1, dueDay),
+          }));
+        }
+
+        loan.signedApplicationJson = buildSignedLoanApplicationJson({
+          state: draft,
+          loan,
+          nowIso: signedAt,
+        });
+
+        const appId = loan.applicationId || loan.id;
+        const firstDueDate =
+          loan.installments[0]?.dueDate || computeInstallmentDueDate(signedAt, 1, dueDay);
+        const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+        if (borrower) {
+          queueEmailNotification(draft, {
+            type: 'loan_disbursed_active',
+            recipientEmail: borrower.email,
+            recipientName: borrower.name,
+            recipientUserId: borrower.id,
+            subject: `Qard Hasan Disbursed by Cheque & Active: ${appId}`,
+            body: `Assalamu Alaikum ${borrower.name}, Bank Account Holder ${viewer.name} recorded central fund cheque #${chequeNumber} (${finalBankName}) for ${loan.amount} ${draft.fundConfig.currency} (${appId}). Your Qard Hasan is now active and your 1st installment due date is ${firstDueDate}.`,
+            relatedId: loan.id,
+          });
+        }
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'BANK_HOLDER_CHEQUE_DISBURSED_LOAN',
+          resourceType: 'loan',
+          resourceId: loan.id,
+          summary: `${viewer.name} (Bank Account Holder) recorded cheque #${chequeNumber} (${finalBankName}) and initiated Qard Hasan ${appId} (${loan.amount})`,
+          payload: {
+            loanId: loan.id,
+            applicationId: appId,
+            chequeNumber,
+            bankName: finalBankName,
+            chequeDate: chequeDate || undefined,
+            amount: loan.amount,
+            firstInstallmentDueDate: firstDueDate,
+            signatureHash,
+          },
+        });
+
+        updatedLoan = loan;
+        return draft;
+      });
+
+      if (!updatedLoan) {
+        res.status(404).json({ error: 'Loan request not found.' });
+        return;
+      }
+
+      broadcastRealtimeEvent('loan:reviewed', {
+        loanId: id,
+        decision: 'active',
+        via: 'central_cheque',
+      });
+      broadcastRealtimeEvent('notification:created', { type: 'loan_disbursed_active' });
+      broadcastRealtimeEvent('audit:updated', {
+        action: 'BANK_HOLDER_CHEQUE_DISBURSED_LOAN',
+        resourceType: 'loan',
+        resourceId: id,
+      });
+
+      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_BANK_HOLDER_MEMBER') {
+        res.status(403).json({
+          error: 'Only seated Bank Account Holders can record central fund cheque disbursements.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
+        res.status(403).json({
+          error: 'Governance rule: Bank Account Holders cannot disburse their own loan.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'NOT_MARKED_FOR_CENTRAL_CHEQUE') {
+        res.status(409).json({
+          error: 'This application is not currently marked for central fund cheque disbursement.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'INSUFFICIENT_LIQUIDITY') {
+        res.status(400).json({
+          error: 'Insufficient available cooperative fund liquidity to initiate this cheque disbursement.',
+        });
+        return;
+      }
+      console.error('Bank cheque disbursement error:', err);
+      res.status(500).json({ error: 'Failed to record cheque disbursement and initiate Qard Hasan.' });
+    }
+  }
+);
+
+apiRouter.post(
   '/loans/:id/accounts-decision',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {

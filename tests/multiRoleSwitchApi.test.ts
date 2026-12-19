@@ -720,4 +720,223 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     });
     expect(deniedSwitchRes.status).toBe(403);
   });
+
+  it('enforces the Accounts return-to-Shura, Shura waitlist/cheque, and Bank Holder cheque disbursement workflow', async () => {
+    const multiUser = mockState.users[0];
+    const borrowerUser = mockState.users[1];
+    const secondBankHolder = mockState.users[2];
+    const joinedAt = '2026-04-01T00:00:00.000Z';
+
+    // Ensure enough approved central liquidity for cheque disbursement
+    mockState.contributions.push({
+      id: 'contrib-liquidity-seed',
+      userId: 'u-multi',
+      memberName: 'Multi Role Member',
+      memberCode: 'AC-101',
+      billingMonth: '2026-04',
+      amount: 50000,
+      channel: 'bank',
+      providerName: 'Islami Bank',
+      maskedReference: '••••5000',
+      encryptedDetails: encryptSensitiveObject({
+        senderAccount: '2050001111',
+        referenceId: 'TXN-SEED-50K',
+      }),
+      status: 'approved',
+      settlementChannel: 'central_account',
+      submittedAt: joinedAt,
+      reviewedAt: joinedAt,
+      reviewedBy: 'Multi Role Member',
+      entryHash: 'h-contrib-seed',
+    });
+
+    const loanCheque: LoanRequest = {
+      ...mockState.loans[0],
+      id: 'loan-cheque-flow',
+      applicationId: 'APP-CHEQUE-1',
+      amount: 12000,
+      installmentMonths: 3,
+      monthlyInstallment: 4000,
+      remainingBalance: 12000,
+      status: 'pending_accounts_decision',
+      shuraReviews: [
+        {
+          memberId: 'u-multi',
+          memberName: 'Multi Role Member',
+          memberCode: 'AC-101',
+          decision: 'approve',
+          reviewedAt: joinedAt,
+          round: 1,
+          signatureHash: 'sig-cheque-1',
+        },
+      ],
+    };
+    const loanWaitlist: LoanRequest = {
+      ...mockState.loans[0],
+      id: 'loan-waitlist-flow',
+      applicationId: 'APP-WAIT-1',
+      amount: 9000,
+      installmentMonths: 3,
+      monthlyInstallment: 3000,
+      remainingBalance: 9000,
+      status: 'pending_accounts_decision',
+      shuraReviews: [
+        {
+          memberId: 'u-multi',
+          memberName: 'Multi Role Member',
+          memberCode: 'AC-101',
+          decision: 'approve',
+          reviewedAt: joinedAt,
+          round: 1,
+          signatureHash: 'sig-waitlist-1',
+        },
+      ],
+    };
+    mockState.loans.push(loanCheque, loanWaitlist);
+
+    const accountsToken = signAuthToken(multiUser, 'member', 'accounts_committee');
+    const shuraToken = signAuthToken(multiUser, 'member', 'shura_member');
+    const plainBankToken = signAuthToken(secondBankHolder, 'member', 'bank_holder');
+    const borrowerToken = signAuthToken(borrowerUser, 'member', 'member');
+
+    // 1. Only Accounts Committee can return applications to Shura for priority re-ordering
+    const shuraReturnBlocked = await fetch(`${baseUrl}/api/loans/accounts-return-to-shura`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
+      body: JSON.stringify({
+        loanIds: ['loan-cheque-flow', 'loan-waitlist-flow'],
+        reason: 'Total exceeds goal',
+      }),
+    });
+    expect(shuraReturnBlocked.status).toBe(403);
+
+    const bankReturnBlocked = await fetch(`${baseUrl}/api/loans/accounts-return-to-shura`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': plainBankToken },
+      body: JSON.stringify({
+        loanIds: ['loan-cheque-flow', 'loan-waitlist-flow'],
+        reason: 'Total exceeds goal',
+      }),
+    });
+    expect(bankReturnBlocked.status).toBe(403);
+
+    const returnRes = await fetch(`${baseUrl}/api/loans/accounts-return-to-shura`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({
+        loanIds: ['loan-cheque-flow', 'loan-waitlist-flow'],
+        reason: 'Monthly demand exceeds collection target',
+        totalDemand: 21000,
+        collectionGoal: 15000,
+      }),
+    });
+    expect(returnRes.status).toBe(200);
+    const returnedChequeLoan = mockState.loans.find((l) => l.id === 'loan-cheque-flow');
+    const returnedWaitlistLoan = mockState.loans.find((l) => l.id === 'loan-waitlist-flow');
+    expect(returnedChequeLoan?.status).toBe('pending_accounts_decision');
+    expect(returnedChequeLoan?.shuraPriorityReview?.reason).toContain('collection goal');
+    expect(returnedChequeLoan?.shuraReviews).toHaveLength(1);
+    expect(returnedWaitlistLoan?.shuraPriorityReview).toBeTruthy();
+
+    // 2. Only Shura members can waitlist for next month or mark for central cheque disbursement
+    const accountsShuraActionBlocked = await fetch(
+      `${baseUrl}/api/loans/loan-waitlist-flow/shura-priority-action`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+        body: JSON.stringify({ action: 'waitlist_next_month' }),
+      }
+    );
+    expect(accountsShuraActionBlocked.status).toBe(403);
+
+    const bankShuraActionBlocked = await fetch(
+      `${baseUrl}/api/loans/loan-cheque-flow/shura-priority-action`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': plainBankToken },
+        body: JSON.stringify({ action: 'mark_central_cheque' }),
+      }
+    );
+    expect(bankShuraActionBlocked.status).toBe(403);
+
+    const waitlistRes = await fetch(
+      `${baseUrl}/api/loans/loan-waitlist-flow/shura-priority-action`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
+        body: JSON.stringify({ action: 'waitlist_next_month', note: 'Move to next cycle' }),
+      }
+    );
+    expect(waitlistRes.status).toBe(200);
+    const waitlistedBody = (await waitlistRes.json()) as { loan: LoanRequest };
+    expect(waitlistedBody.loan.status).toBe('deferred_next_month');
+
+    const markChequeRes = await fetch(
+      `${baseUrl}/api/loans/loan-cheque-flow/shura-priority-action`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
+        body: JSON.stringify({ action: 'mark_central_cheque', note: 'Pay via cheque from central fund' }),
+      }
+    );
+    expect(markChequeRes.status).toBe(200);
+    const markedChequeBody = (await markChequeRes.json()) as { loan: LoanRequest };
+    expect(markedChequeBody.loan.status).toBe('approved_pending_disbursement');
+    expect(markedChequeBody.loan.centralChequeDisbursement?.status).toBe('pending_bank_entry');
+    expect(markedChequeBody.loan.accountsDecision?.settlementChannel).toBe('central_account');
+
+    // 3. Only Bank Account Holders (ANY, not just SMS receiver) can enter cheque & initiate Qard Hasan
+    const accountsChequeBlocked = await fetch(
+      `${baseUrl}/api/loans/loan-cheque-flow/bank-cheque-disburse`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+        body: JSON.stringify({ chequeNumber: 'CHQ-1001' }),
+      }
+    );
+    expect(accountsChequeBlocked.status).toBe(403);
+
+    const shuraChequeBlocked = await fetch(
+      `${baseUrl}/api/loans/loan-cheque-flow/bank-cheque-disburse`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
+        body: JSON.stringify({ chequeNumber: 'CHQ-1001' }),
+      }
+    );
+    expect(shuraChequeBlocked.status).toBe(403);
+
+    const memberChequeBlocked = await fetch(
+      `${baseUrl}/api/loans/loan-cheque-flow/bank-cheque-disburse`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': borrowerToken },
+        body: JSON.stringify({ chequeNumber: 'CHQ-1001' }),
+      }
+    );
+    expect(memberChequeBlocked.status).toBe(403);
+
+    // Non-SMS-receiver Bank Account Holder succeeds in recording cheque and activating the Qard Hasan
+    const bankChequeRes = await fetch(
+      `${baseUrl}/api/loans/loan-cheque-flow/bank-cheque-disburse`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': plainBankToken },
+        body: JSON.stringify({
+          chequeNumber: 'CHQ-2026-0042',
+          bankName: 'Islami Bank PLC',
+          chequeDate: '2026-04-12',
+          notes: 'Handed to borrower in person',
+        }),
+      }
+    );
+    expect(bankChequeRes.status).toBe(200);
+    const disbursedBody = (await bankChequeRes.json()) as { loan: LoanRequest };
+    expect(disbursedBody.loan.status).toBe('active');
+    expect(disbursedBody.loan.centralChequeDisbursement?.status).toBe('disbursed');
+    expect(disbursedBody.loan.centralChequeDisbursement?.chequeNumber).toBe('CHQ-2026-0042');
+    expect(disbursedBody.loan.centralChequeDisbursement?.enteredById).toBe(secondBankHolder.id);
+    expect(disbursedBody.loan.installments).toHaveLength(3);
+  });
 });
+

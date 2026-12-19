@@ -199,6 +199,12 @@ export function CommitteeDeskView({
   const [modalBusy, setModalBusy] = useState(false);
   const [priorityUpdatingId, setPriorityUpdatingId] = useState<string | null>(null);
   const [dossierLoan, setDossierLoan] = useState<LoanRequest | null>(null);
+  const [chequeModalLoan, setChequeModalLoan] = useState<LoanRequest | null>(null);
+  const [chequeNumber, setChequeNumber] = useState('');
+  const [chequeBankName, setChequeBankName] = useState('');
+  const [chequeDate, setChequeDate] = useState('');
+  const [chequeNotes, setChequeNotes] = useState('');
+  const [chequeBusy, setChequeBusy] = useState(false);
 
   const activeRoleKey = `${user.role}:${user.activeSessionRole || ''}:${isAccountsMember}:${isShuraMember}:${isBankHolderMember}:${isSmsReceiver}`;
   const prevRoleKeyRef = useRef(activeRoleKey);
@@ -709,6 +715,70 @@ export function CommitteeDeskView({
     !isAccountsMember &&
     !isShuraMember &&
     (isBankHolderMember || isSmsReceiver);
+  const shuraAcceptedThisMonthLoans = useMemo(
+    () =>
+      loans
+        .filter(
+          (l) =>
+            l.status === 'pending_accounts_decision' ||
+            l.status === 'approved_pending_disbursement'
+        )
+        .sort(byPriorityDesc),
+    [loans]
+  );
+  const returnedToShuraLoans = useMemo(
+    () =>
+      shuraAcceptedThisMonthLoans.filter((l) => Boolean(l.shuraPriorityReview)),
+    [shuraAcceptedThisMonthLoans]
+  );
+  const returnableToShuraLoans = useMemo(
+    () =>
+      shuraAcceptedThisMonthLoans.filter(
+        (l) => l.centralChequeDisbursement?.status !== 'pending_bank_entry'
+      ),
+    [shuraAcceptedThisMonthLoans]
+  );
+  const chequePendingLoans = useMemo(
+    () =>
+      loans
+        .filter(
+          (l) =>
+            l.centralChequeDisbursement?.status === 'pending_bank_entry' &&
+            (l.status === 'approved_pending_disbursement' ||
+              l.status === 'pending_accounts_decision')
+        )
+        .sort(byPriorityDesc),
+    [loans]
+  );
+  const chequeDisbursedLoans = useMemo(
+    () =>
+      loans
+        .filter((l) => l.centralChequeDisbursement?.status === 'disbursed')
+        .sort((a, b) =>
+          String(b.centralChequeDisbursement?.enteredAt || b.disbursedAt || '').localeCompare(
+            String(a.centralChequeDisbursement?.enteredAt || a.disbursedAt || '')
+          )
+        ),
+    [loans]
+  );
+  const thisMonthSavingsTarget = treasury?.thisMonthContributionTarget ?? 0;
+  const thisMonthKistiTarget = treasury?.thisMonthHasanInstallmentNeed ?? 0;
+  const thisMonthCollectionGoal = Math.round((thisMonthSavingsTarget + thisMonthKistiTarget) * 100) / 100;
+  const shuraAcceptedTotalDemand = Math.round(
+    shuraAcceptedThisMonthLoans.reduce((sum, l) => sum + l.amount, 0) * 100
+  ) / 100;
+  const collectionGoalOverage = Math.round(
+    Math.max(0, shuraAcceptedTotalDemand - thisMonthCollectionGoal) * 100
+  ) / 100;
+  const collectionGoalRemaining = Math.round(
+    Math.max(0, thisMonthCollectionGoal - shuraAcceptedTotalDemand) * 100
+  ) / 100;
+  const collectionGoalUsagePct =
+    thisMonthCollectionGoal > 0
+      ? Math.min(100, Math.round((shuraAcceptedTotalDemand / thisMonthCollectionGoal) * 100))
+      : shuraAcceptedTotalDemand > 0
+        ? 100
+        : 0;
   const processedCentralContributions = useMemo(
     () =>
       contributions
@@ -1175,6 +1245,122 @@ export function CommitteeDeskView({
         );
       },
     });
+  }
+
+  function confirmReturnLoansToShura(targetLoans: LoanRequest[]) {
+    if (targetLoans.length === 0) return;
+    const targetDemand = Math.round(
+      targetLoans.reduce((sum, l) => sum + l.amount, 0) * 100
+    ) / 100;
+    setModal({
+      mode: 'confirm',
+      tone: 'amber',
+      title: t('returnToShuraTitle'),
+      description: t('returnToShuraDesc', {
+        count: targetLoans.length,
+        demand: formatMoney(targetDemand, ccy),
+        goal: formatMoney(thisMonthCollectionGoal, ccy),
+      }),
+      inputLabel: t('returnToShuraInputLabel'),
+      inputPlaceholder: t('returnToShuraPlaceholder'),
+      inputRequired: false,
+      inputMultiline: true,
+      confirmLabel: t('returnToShuraConfirmBtn'),
+      run: async (note) => {
+        const res = await api.accountsReturnLoansToShura({
+          loanIds: targetLoans.map((l) => l.id),
+          note: note?.trim() || undefined,
+        });
+        setModal(null);
+        await onRefresh();
+        toast.warning(
+          t('returnToShuraSuccessTitle'),
+          t('returnToShuraSuccessDesc', { count: res.returnedLoans.length })
+        );
+      },
+    });
+  }
+
+  function confirmShuraPriorityAction(
+    loan: LoanRequest,
+    action: 'waitlist_next_month' | 'mark_central_cheque'
+  ) {
+    const appId = loan.applicationId || loan.id;
+    const isWaitlist = action === 'waitlist_next_month';
+    setModal({
+      mode: 'confirm',
+      tone: isWaitlist ? 'amber' : 'emerald',
+      title: isWaitlist
+        ? t('waitlistNextMonthTitle', { id: appId })
+        : t('markChequeTitle', { id: appId }),
+      description: isWaitlist
+        ? t('waitlistNextMonthDesc', {
+            name: loan.borrowerName,
+            amount: formatMoney(loan.amount, ccy),
+          })
+        : t('markChequeDesc', {
+            name: loan.borrowerName,
+            amount: formatMoney(loan.amount, ccy),
+          }),
+      inputLabel: isWaitlist ? t('waitlistNoteLabel') : t('markChequeNoteLabel'),
+      inputPlaceholder: isWaitlist
+        ? t('waitlistNotePlaceholder')
+        : t('markChequeNotePlaceholder'),
+      inputRequired: false,
+      inputMultiline: true,
+      confirmLabel: isWaitlist ? t('waitlistNextMonthBtn') : t('markCentralChequeBtn'),
+      run: async (note) => {
+        await api.shuraPriorityActionLoan(loan.id, {
+          action,
+          note: note?.trim() || undefined,
+        });
+        setModal(null);
+        await onRefresh();
+        toast.success(
+          isWaitlist ? t('waitlistedSuccessTitle') : t('markedChequeSuccessTitle'),
+          isWaitlist
+            ? t('waitlistedSuccessDesc', { id: appId })
+            : t('markedChequeSuccessDesc', { id: appId })
+        );
+      },
+    });
+  }
+
+  function openChequeEntryModal(loan: LoanRequest) {
+    setChequeModalLoan(loan);
+    setChequeNumber('');
+    setChequeBankName(loan.decryptedSensitiveNotes?.provider || '');
+    setChequeDate('');
+    setChequeNotes('');
+  }
+
+  async function handleSubmitChequeDisbursement() {
+    if (!chequeModalLoan) return;
+    const cleanCheque = chequeNumber.trim();
+    if (cleanCheque.length < 3) {
+      toast.error(t('chequeNumberRequired'));
+      return;
+    }
+    setChequeBusy(true);
+    try {
+      const appId = chequeModalLoan.applicationId || chequeModalLoan.id;
+      await api.bankChequeDisburseLoan(chequeModalLoan.id, {
+        chequeNumber: cleanCheque,
+        bankName: chequeBankName.trim() || undefined,
+        chequeDate: chequeDate.trim() || undefined,
+        notes: chequeNotes.trim() || undefined,
+      });
+      setChequeModalLoan(null);
+      await onRefresh();
+      toast.success(
+        t('chequeDisbursedTitle'),
+        t('chequeDisbursedDesc', { cheque: cleanCheque, id: appId })
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : tCommon('error'));
+    } finally {
+      setChequeBusy(false);
+    }
   }
 
   function confirmInstallmentDecision(
@@ -1811,6 +1997,224 @@ export function CommitteeDeskView({
         </div>
       </section>
 
+      {/* Accounts Desk: This Month's Collection Goal vs Shura-Accepted Qard Hasan */}
+      {canActAsAccountsCommittee && (
+        <section className="amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
+                {t('monthCollectionGoalTitle', {
+                  month: formatBillingMonth(treasury?.thisMonthKey || currentMonthKey),
+                })}
+              </h3>
+              <p className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                {t('goalCollectedSoFar', {
+                  savings: formatMoney(treasury?.thisMonthContributionCollected ?? 0, ccy),
+                  kisti: formatMoney(treasury?.thisMonthHasanInstallmentCollected ?? 0, ccy),
+                })}
+              </p>
+            </div>
+            {returnableToShuraLoans.length > 0 && collectionGoalOverage > 0 && (
+              <button
+                type="button"
+                disabled={modalBusy}
+                onClick={() => confirmReturnLoansToShura(returnableToShuraLoans)}
+                className="min-h-[42px] sm:min-h-0 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t('returnAllToShuraBtn')}</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-3">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {t('goalMonthlySavingsLabel')}
+              </div>
+              <div className="mt-1 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                {loading ? <Skeleton width={72} height={20} /> : formatMoney(thisMonthSavingsTarget, ccy)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-3">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {t('goalQardInstallmentsLabel')}
+              </div>
+              <div className="mt-1 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                {loading ? <Skeleton width={72} height={20} /> : formatMoney(thisMonthKistiTarget, ccy)}
+              </div>
+            </div>
+            <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3">
+              <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                {t('goalTotalTargetLabel')}
+              </div>
+              <div className="mt-1 text-base font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-200">
+                {loading ? <Skeleton width={72} height={20} /> : formatMoney(thisMonthCollectionGoal, ccy)}
+              </div>
+            </div>
+            <div
+              className={`rounded-xl border p-3 ${
+                collectionGoalOverage > 0
+                  ? 'border-rose-200 dark:border-rose-800/70 bg-rose-50/80 dark:bg-rose-950/30'
+                  : 'border-teal-200/80 dark:border-teal-800/60 bg-teal-50/70 dark:bg-teal-950/30'
+              }`}
+            >
+              <div
+                className={`text-[11px] font-medium ${
+                  collectionGoalOverage > 0
+                    ? 'text-rose-700 dark:text-rose-300'
+                    : 'text-teal-700 dark:text-teal-300'
+                }`}
+              >
+                {t('goalShuraAcceptedLabel', { count: shuraAcceptedThisMonthLoans.length })}
+              </div>
+              <div
+                className={`mt-1 text-base font-bold font-mono tabular-nums ${
+                  collectionGoalOverage > 0
+                    ? 'text-rose-800 dark:text-rose-200'
+                    : 'text-teal-800 dark:text-teal-200'
+                }`}
+              >
+                {loading ? <Skeleton width={72} height={20} /> : formatMoney(shuraAcceptedTotalDemand, ccy)}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="h-2.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  collectionGoalOverage > 0 ? 'bg-rose-500' : 'bg-emerald-500'
+                }`}
+                style={{ width: `${collectionGoalUsagePct}%` }}
+              />
+            </div>
+            <div
+              className={`p-3 rounded-xl border text-xs leading-relaxed ${
+                collectionGoalOverage > 0
+                  ? 'border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
+                  : 'border-emerald-200/70 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-200'
+              }`}
+            >
+              {collectionGoalOverage > 0
+                ? t('goalOverTargetWarning', { amount: formatMoney(collectionGoalOverage, ccy) })
+                : t('goalWithinTargetNote', { remaining: formatMoney(collectionGoalRemaining, ccy) })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Bank Desk: Central Fund Cheque Disbursements (ANY Bank Account Holder can enter & initiate) */}
+      {isBankDeskRole && (
+        <section className="amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <div className="space-y-0.5">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <HandCoins className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
+              <span>{t('chequeSectionTitle', { count: chequePendingLoans.length })}</span>
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              {t('chequeSectionSubtitle')}
+            </p>
+          </div>
+
+          {chequePendingLoans.length === 0 ? (
+            <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
+              {t('chequeSectionEmpty')}
+            </div>
+          ) : (
+            <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+              {chequePendingLoans.map((loan) => {
+                const isSelf = loan.borrowerId === user.id;
+                const chequeMeta = loan.centralChequeDisbursement;
+                return (
+                  <div
+                    key={`cheque-pending-${loan.id}`}
+                    className="px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 text-xs min-w-0">
+                      <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono">{loan.applicationId || loan.id}</span>
+                        <span>·</span>
+                        <span>{loan.borrowerName}</span>
+                        <span className="font-mono text-slate-500 dark:text-slate-400">
+                          ({loan.borrowerCode})
+                        </span>
+                        <span>·</span>
+                        <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                          {formatMoney(loan.amount, ccy)}
+                        </span>
+                      </div>
+                      {chequeMeta && (
+                        <div className="text-slate-600 dark:text-slate-400">
+                          {t('chequeMarkedByPrefix', { name: chequeMeta.markedByName })}
+                          {chequeMeta.note ? ` · ${chequeMeta.note}` : ''}
+                        </div>
+                      )}
+                    </div>
+                    <div className="shrink-0">
+                      {isBankHolderMember && !isSelf ? (
+                        <button
+                          type="button"
+                          disabled={chequeBusy}
+                          onClick={() => openChequeEntryModal(loan)}
+                          className="min-h-[42px] sm:min-h-0 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                        >
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t('enterChequeBtn')}</span>
+                        </button>
+                      ) : (
+                        <span className="px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-xs font-medium text-amber-700 dark:text-amber-300">
+                          {t('selfSubmittedPayoutNote')}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {chequeDisbursedLoans.length > 0 && (
+            <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {t('chequeHistoryHeading', { count: chequeDisbursedLoans.length })}
+              </h4>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {chequeDisbursedLoans.map((loan) => {
+                  const meta = loan.centralChequeDisbursement!;
+                  return (
+                    <div
+                      key={`cheque-done-${loan.id}`}
+                      className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono">{loan.applicationId || loan.id}</span>
+                          <span>·</span>
+                          <span>{loan.borrowerName}</span>
+                          <span>·</span>
+                          <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                            {formatMoney(loan.amount, ccy)}
+                          </span>
+                        </div>
+                        <div className="text-slate-600 dark:text-slate-400 font-mono">
+                          {t('chequeEnteredByPrefix', {
+                            cheque: meta.chequeNumber || '—',
+                            bank: meta.bankName || 'Cooperative Bank',
+                            name: meta.enteredByName || '—',
+                          })}
+                        </div>
+                      </div>
+                      <StatusText status={loan.status} />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       <AnimatePresence mode="wait" initial={false}>
       {/* TAB 1: Pending Monthly Contributions */}
       {activeTab === 'contributions' && (
@@ -2423,6 +2827,69 @@ export function CommitteeDeskView({
             )}
           </section>
 
+      {/* Shura Desk: Applications Returned by Accounts for Priority Re-Order */}
+          {isShuraMember && returnedToShuraLoans.length > 0 && (
+            <section className="amanah-card-amber border border-amber-300/90 dark:border-amber-700/70 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]">
+              <div className="space-y-1">
+                <h3 className="text-base font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t('returnedByAccountsHeading', { count: returnedToShuraLoans.length })}</span>
+                </h3>
+                <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                  {t('returnedByAccountsDesc')}
+                </p>
+              </div>
+              <div className="-mx-4 sm:-mx-5 border-t border-amber-200/70 dark:border-amber-800/60 divide-y divide-amber-200/60 dark:divide-amber-800/50">
+                {returnedToShuraLoans.map((loan) => {
+                  const isSelf = loan.borrowerId === user.id;
+                  return (
+                    <div
+                      key={`returned-shura-${loan.id}`}
+                      className="px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono">{loan.applicationId || loan.id}</span>
+                          <span>·</span>
+                          <span>{loan.borrowerName} ({loan.borrowerCode})</span>
+                          <span>·</span>
+                          <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                            {formatMoney(loan.amount, ccy)}
+                          </span>
+                        </div>
+                        {loan.shuraPriorityReview?.reason && (
+                          <div className="text-amber-900 dark:text-amber-200">
+                            {loan.shuraPriorityReview.reason}
+                          </div>
+                        )}
+                      </div>
+                      {!isSelf && (
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmShuraPriorityAction(loan, 'waitlist_next_month')}
+                            className="min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            {t('waitlistNextMonthBtn')}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmShuraPriorityAction(loan, 'mark_central_cheque')}
+                            className="min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            {t('markCentralChequeBtn')}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {/* Stage 3: Accounts Committee Allocation & Disbursement Confirmation */}
           <section className="amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2511,6 +2978,17 @@ export function CommitteeDeskView({
                               })}
                             </span>
                           )}
+                          {loan.shuraPriorityReview && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">
+                              <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+                              <span>{t('returnedToShuraBadge')}</span>
+                            </span>
+                          )}
+                          {loan.centralChequeDisbursement?.status === 'pending_bank_entry' && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-teal-300 dark:border-teal-700 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 text-[11px] font-semibold">
+                              <span>{t('markedCentralChequeBadge')}</span>
+                            </span>
+                          )}
                           {shortLiquidity && !isDeferred && (
                             <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
                               <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2542,6 +3020,40 @@ export function CommitteeDeskView({
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
+                      {isShuraMember && !isDeferred && loan.borrowerId !== user.id && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmShuraPriorityAction(loan, 'waitlist_next_month')}
+                            className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-medium cursor-pointer disabled:opacity-50"
+                          >
+                            {t('waitlistNextMonthBtn')}
+                          </button>
+                          {loan.centralChequeDisbursement?.status !== 'pending_bank_entry' && (
+                            <button
+                              type="button"
+                              disabled={modalBusy}
+                              onClick={() => confirmShuraPriorityAction(loan, 'mark_central_cheque')}
+                              className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-teal-300 dark:border-teal-700 bg-teal-50/70 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 hover:bg-teal-100 text-xs font-medium cursor-pointer disabled:opacity-50"
+                            >
+                              {t('markCentralChequeBtn')}
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {canActAsAccountsCommittee &&
+                        !isDeferred &&
+                        loan.centralChequeDisbursement?.status !== 'pending_bank_entry' && (
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmReturnLoansToShura([loan])}
+                            className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-medium cursor-pointer disabled:opacity-50"
+                          >
+                            {t('returnOneToShuraBtn')}
+                          </button>
+                        )}
                       {canAdjustPriority && (
                         <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                           <span>{t('priorityControlLabel')}:</span>
@@ -4397,6 +4909,86 @@ export function CommitteeDeskView({
         onConfirm={modal?.mode === 'confirm' ? runConfirmedModal : undefined}
         onClose={() => {
           if (!modalBusy) setModal(null);
+        }}
+      />
+
+      <ActionModal
+        open={Boolean(chequeModalLoan)}
+        mode="confirm"
+        tone="emerald"
+        title={
+          chequeModalLoan
+            ? t('chequeModalTitle', {
+                id: chequeModalLoan.applicationId || chequeModalLoan.id,
+              })
+            : ''
+        }
+        description={
+          chequeModalLoan
+            ? t('chequeModalDesc', {
+                name: chequeModalLoan.borrowerName,
+                amount: formatMoney(chequeModalLoan.amount, ccy),
+              })
+            : ''
+        }
+        confirmLabel={t('chequeConfirmBtn')}
+        busy={chequeBusy}
+        customContent={
+          <div className="space-y-3 text-left">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {t('chequeNumberLabel')} *
+              </span>
+              <input
+                type="text"
+                value={chequeNumber}
+                onChange={(e) => setChequeNumber(e.target.value)}
+                placeholder={t('chequeNumberPlaceholder')}
+                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {t('chequeBankLabel')}
+              </span>
+              <input
+                type="text"
+                value={chequeBankName}
+                onChange={(e) => setChequeBankName(e.target.value)}
+                placeholder={t('chequeBankPlaceholder')}
+                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {t('chequeDateLabel')}
+              </span>
+              <input
+                type="date"
+                value={chequeDate}
+                onChange={(e) => setChequeDate(e.target.value)}
+                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {t('chequeNotesLabel')}
+              </span>
+              <textarea
+                rows={2}
+                value={chequeNotes}
+                onChange={(e) => setChequeNotes(e.target.value)}
+                placeholder={t('chequeNotesPlaceholder')}
+                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+              />
+            </label>
+          </div>
+        }
+        onConfirm={() => {
+          void handleSubmitChequeDisbursement();
+        }}
+        onClose={() => {
+          if (!chequeBusy) setChequeModalLoan(null);
         }}
       />
 
