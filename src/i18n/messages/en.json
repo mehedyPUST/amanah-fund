@@ -1255,6 +1255,27 @@
     }
   },
   "Dashboard": {
+    "accessDenied": {
+      "kicker": "Restricted Area",
+      "title": "Access Denied",
+      "description": "You do not have permission to open \"{page}\" while signed in as {role}.",
+      "descriptionNoRole": "This page is not available for your current {role} role.",
+      "requestedPage": "Requested Page",
+      "currentRole": "Current Role",
+      "allowedRoles": "Allowed Roles",
+      "switchRoleHint": "Your account has access via another role. Switch to continue:",
+      "switchAndOpen": "Switch to {role} & Open",
+      "stayHere": "Stay Here",
+      "returnToOverview": "Back to Overview",
+      "deskTabs": {
+        "contributions": "Monthly Deposits",
+        "qard-hasan": "Qard Hasan Queue",
+        "p2p-routing": "P2P Routing",
+        "installments": "Installment Verification",
+        "ballots": "Governance Ballots",
+        "meetings-profiles": "Meetings & Profile Edits"
+      }
+    },
     "overview": "Overview",
     "totalSavings": "Total Savings",
     "totalLoans": "Total Loans",

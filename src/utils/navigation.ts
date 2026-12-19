@@ -9,6 +9,7 @@ import type {
   UserRole,
 } from '../types/coop.ts';
 import {
+  ALL_SESSION_ROLES,
   resolveAvailableSessionRoles,
   resolveEffectiveActiveSessionRole,
   sessionRoleToBaseRole,
@@ -425,3 +426,62 @@ export function getDashboardSectionLabel(
       return nav.overview;
   }
 }
+
+export function resolveSectionAlias(
+  rawRequested: string | null | undefined,
+  access: Pick<DashboardRoleAccess, 'isAdmin'>
+): DashboardSectionId | null {
+  if (!rawRequested) return null;
+  const aliased =
+    rawRequested === 'monthly-sheet'
+      ? 'balance-sheet'
+      : rawRequested === 'system-audit-logs'
+        ? 'site-activity'
+        : rawRequested === 'email-queue'
+          ? 'site-settings'
+          : rawRequested === 'manager-desk'
+            ? 'committee-desk'
+            : rawRequested === 'ballot'
+              ? 'voting'
+              : rawRequested === 'notification'
+                ? 'notifications'
+                : !access.isAdmin &&
+                    (rawRequested === 'monthly-contribution' ||
+                      rawRequested === 'qard-hasan' ||
+                      rawRequested === 'quard-hasan')
+                  ? 'my-amanah'
+                  : rawRequested === 'quard-hasan'
+                    ? 'qard-hasan'
+                    : rawRequested;
+
+  return KNOWN_DASHBOARD_SECTIONS.has(aliased as DashboardSectionId)
+    ? (aliased as DashboardSectionId)
+    : null;
+}
+
+export function canActiveRoleOpenSection(
+  sectionId: DashboardSectionId,
+  access: DashboardRoleAccess
+): boolean {
+  if (!canAccessDashboardSection(sectionId, access)) {
+    return false;
+  }
+  const sidebar = getRoleSidebarSections(access.activeSessionRole);
+  if (sidebar && sectionId !== 'member-profile' && !sidebar.includes(sectionId)) {
+    return false;
+  }
+  return true;
+}
+
+export function getAllowedSessionRolesForSection(sectionId: DashboardSectionId): SessionRole[] {
+  return ALL_SESSION_ROLES.filter((role) =>
+    canActiveRoleOpenSection(sectionId, resolveRoleAccessForSessionRole(role))
+  );
+}
+
+export function getAllowedSessionRolesForDeskTab(tab: CommitteeDeskTab): SessionRole[] {
+  return ALL_SESSION_ROLES.filter((role) =>
+    canAccessCommitteeDeskTab(tab, resolveRoleAccessForSessionRole(role))
+  );
+}
+

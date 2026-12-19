@@ -17,13 +17,17 @@ import {
   ALL_COMMITTEE_DESK_TABS,
   canAccessCommitteeDeskTab,
   canAccessDashboardSection,
+  canActiveRoleOpenSection,
   getAllowedCommitteeDeskTabs,
+  getAllowedSessionRolesForDeskTab,
+  getAllowedSessionRolesForSection,
   getDashboardSectionLabel,
   getDeskLabel,
   getRoleSidebarSections,
   normalizeRequestedDashboardSection,
   resolveDashboardRoleAccess,
   resolveRoleAccessForSessionRole,
+  resolveSectionAlias,
 } from '../src/utils/navigation.ts';
 import { buildBellAlerts } from '../src/utils/notificationAlerts.ts';
 
@@ -570,6 +574,82 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'Committees',
       'Bank Desk',
       'Notifications',
+    ]);
+  });
+
+  it('resolves aliases and reports exact allowed roles for cross-role access denial', () => {
+    expect(resolveSectionAlias('manager-desk', { isAdmin: false })).toBe('committee-desk');
+    expect(resolveSectionAlias('monthly-sheet', { isAdmin: false })).toBe('balance-sheet');
+    expect(resolveSectionAlias('system-audit-logs', { isAdmin: true })).toBe('site-activity');
+    expect(resolveSectionAlias('email-queue', { isAdmin: true })).toBe('site-settings');
+    expect(resolveSectionAlias('ballot', { isAdmin: false })).toBe('voting');
+    expect(resolveSectionAlias('notification', { isAdmin: false })).toBe('notifications');
+    expect(resolveSectionAlias('qard-hasan', { isAdmin: false })).toBe('my-amanah');
+    expect(resolveSectionAlias('qard-hasan', { isAdmin: true })).toBe('qard-hasan');
+    expect(resolveSectionAlias('quard-hasan', { isAdmin: false })).toBe('my-amanah');
+    expect(resolveSectionAlias('nonexistent-page', { isAdmin: false })).toBeNull();
+    expect(resolveSectionAlias(null, { isAdmin: false })).toBeNull();
+
+    const memberAccess = resolveRoleAccessForSessionRole('member');
+    const shuraAccess = resolveRoleAccessForSessionRole('shura_member');
+    const accountsAccess = resolveRoleAccessForSessionRole('accounts_committee');
+    const bankAccess = resolveRoleAccessForSessionRole('bank_holder');
+    const adminAccess = resolveRoleAccessForSessionRole('admin');
+
+    expect(canActiveRoleOpenSection('my-amanah', memberAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('my-amanah', shuraAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('my-amanah', accountsAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('my-amanah', bankAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('my-amanah', adminAccess)).toBe(false);
+
+    expect(canActiveRoleOpenSection('voting', shuraAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('voting', accountsAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('voting', bankAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('transaction-history', bankAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('transaction-history', accountsAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('site-settings', adminAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('site-settings', shuraAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('member-profile', bankAccess)).toBe(true);
+
+    expect(getAllowedSessionRolesForSection('my-amanah')).toEqual(['member']);
+    expect(getAllowedSessionRolesForSection('site-settings')).toEqual(['admin']);
+    expect(getAllowedSessionRolesForSection('site-activity')).toEqual(['admin']);
+    expect(getAllowedSessionRolesForSection('member-registry')).toEqual(['admin']);
+    expect(getAllowedSessionRolesForSection('committee-desk')).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+      'bank_holder',
+    ]);
+    expect(getAllowedSessionRolesForSection('voting')).toEqual([
+      'admin',
+      'shura_member',
+      'member',
+    ]);
+
+    expect(getAllowedSessionRolesForDeskTab('p2p-routing')).toEqual([
+      'admin',
+      'accounts_committee',
+    ]);
+    expect(getAllowedSessionRolesForDeskTab('qard-hasan')).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+    ]);
+    expect(getAllowedSessionRolesForDeskTab('ballots')).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+    ]);
+    expect(getAllowedSessionRolesForDeskTab('contributions')).toEqual([
+      'admin',
+      'accounts_committee',
+      'bank_holder',
+    ]);
+    expect(getAllowedSessionRolesForDeskTab('installments')).toEqual([
+      'admin',
+      'accounts_committee',
+      'bank_holder',
     ]);
   });
 });

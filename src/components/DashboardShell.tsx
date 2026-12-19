@@ -106,18 +106,25 @@ import {
 } from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import {
+  ALL_COMMITTEE_DESK_TABS,
   canAccessCommitteeDeskTab,
   canAccessDashboardSection,
-  getAllowedCommitteeDeskTabs,
+  canActiveRoleOpenSection,
+  getAllowedSessionRolesForDeskTab,
+  getAllowedSessionRolesForSection,
   getDashboardSectionLabel,
+  getDeskLabel,
   getRoleSidebarSections,
   normalizeRequestedDashboardSection,
   resolveDashboardRoleAccess,
   resolveRoleAccessForSessionRole,
+  resolveSectionAlias,
 } from '../utils/navigation.ts';
+import { sessionRoleToBaseRole } from '../utils/roles.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
 import { subscribeRealtimeEvents, type RealtimeStreamStatus } from '../utils/realtimeClient.ts';
+import { AccessDeniedModal } from './AccessDeniedModal.tsx';
 import { P2pRecipientAckModal } from './P2pRecipientAckWindow.tsx';
 
 const EMPTY_CONTRIBUTIONS: Contribution[] = [];
@@ -423,6 +430,14 @@ export function DashboardShell() {
     tab: SettingsTabId;
     focus?: 'monthly-contribution';
     key: number;
+  } | null>(null);
+  const [accessDeniedState, setAccessDeniedState] = useState<{
+    targetSection: DashboardSectionId;
+    deskTab?: CommitteeDeskTab;
+    myAmanahTab?: MyAmanahTab;
+    targetLabel: string;
+    allowedRoles: SessionRole[];
+    switchableRoles: SessionRole[];
   } | null>(null);
   const [portalMounted, setPortalMounted] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -1178,6 +1193,51 @@ export function DashboardShell() {
     [isAdmin, roleSidebarSections, visibleNav]
   );
 
+  const openAccessDeniedModal = useCallback(
+    (
+      targetSection: DashboardSectionId,
+      options?: {
+        deskTab?: CommitteeDeskTab;
+        myAmanahTab?: MyAmanahTab;
+      }
+    ) => {
+      const deskTab = options?.deskTab;
+      const isDeskTabDenied = Boolean(deskTab);
+      const allowedRoles = isDeskTabDenied && deskTab
+        ? getAllowedSessionRolesForDeskTab(deskTab)
+        : getAllowedSessionRolesForSection(targetSection);
+      const switchableRoles = allowedRoles.filter(
+        (role) => role !== activeSessionRole && grantedRoles.includes(role)
+      );
+      const targetLabel =
+        isDeskTabDenied && deskTab
+          ? `${
+              canActiveRoleOpenSection('committee-desk', roleAccess)
+                ? getDeskLabel(roleAccess.baseRole, locale, activeSessionRole)
+                : getDashboardSectionLabel('committee-desk', 'member', locale, null)
+            } · ${tDash(`accessDenied.deskTabs.${deskTab}`)}`
+          : getDashboardSectionLabel(
+              targetSection,
+              sessionRoleToBaseRole(allowedRoles[0] ?? 'member'),
+              locale,
+              allowedRoles[0]
+            );
+
+      triggerHaptic('warning');
+      drawerHistoryPushedRef.current = false;
+      setMobileNavOpen(false);
+      setAccessDeniedState({
+        targetSection,
+        deskTab,
+        myAmanahTab: options?.myAmanahTab,
+        targetLabel,
+        allowedRoles,
+        switchableRoles,
+      });
+    },
+    [activeSessionRole, grantedRoles, locale, roleAccess, tDash]
+  );
+
   const navigateToPage = useCallback(
     (
       sectionId: DashboardSectionId,
@@ -1194,6 +1254,12 @@ export function DashboardShell() {
               ? 'overview'
               : null;
       const mappedSectionId: DashboardSectionId = requestedAmanahTab ? 'my-amanah' : sectionId;
+      if (!canActiveRoleOpenSection(mappedSectionId, roleAccess)) {
+        openAccessDeniedModal(mappedSectionId, {
+          myAmanahTab: requestedAmanahTab ?? undefined,
+        });
+        return;
+      }
       const targetId = visibleNav.some((item) => item.id === mappedSectionId)
         ? mappedSectionId
         : 'fund-overview';
@@ -1256,7 +1322,7 @@ export function DashboardShell() {
         mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [isAdmin, visibleNav, resolveNavDirection]
+    [isAdmin, roleAccess, visibleNav, resolveNavDirection, openAccessDeniedModal]
   );
 
   /** Gate the loan application modal on eligibility BEFORE open.
@@ -1345,22 +1411,18 @@ export function DashboardShell() {
 
   const openManagerDeskTab = useCallback(
     (tab: CommitteeDeskTab) => {
-      if (!canAccessDashboardSection('committee-desk', roleAccess)) {
-        navigateToPage('fund-overview', true);
-        return;
-      }
-      if (!canAccessCommitteeDeskTab(tab, roleAccess)) {
-        const fallbackTab = getAllowedCommitteeDeskTabs(roleAccess)[0];
-        if (fallbackTab) {
-          setManagerDeskTabRequest({ tab: fallbackTab, key: Date.now() });
-        }
-        navigateToPage('committee-desk', true);
+      if (
+        !canAccessDashboardSection('committee-desk', roleAccess) ||
+        !canActiveRoleOpenSection('committee-desk', roleAccess) ||
+        !canAccessCommitteeDeskTab(tab, roleAccess)
+      ) {
+        openAccessDeniedModal('committee-desk', { deskTab: tab });
         return;
       }
       setManagerDeskTabRequest({ tab, key: Date.now() });
       navigateToPage('committee-desk', true);
     },
-    [navigateToPage, roleAccess]
+    [navigateToPage, openAccessDeniedModal, roleAccess]
   );
 
   const handleViewMemberProfile = useCallback(
@@ -1414,6 +1476,85 @@ export function DashboardShell() {
       const rawRequested = params.get('page');
       const rawTab = params.get('tab');
       const requestedMemberId = params.get('memberId');
+      const aliasedSection = resolveSectionAlias(rawRequested, roleAccess);
+      const roleReady = !authChecking && !overviewLoading && Boolean(user);
+
+      // Defer access checks until session and committee overview finish loading so
+      // committee members do not get a false Access Denied flash on hard reload.
+      if (!roleReady && aliasedSection && !canActiveRoleOpenSection(aliasedSection, roleAccess)) {
+        return;
+      }
+
+      if (
+        roleReady &&
+        aliasedSection &&
+        !(aliasedSection === 'member-profile' && !requestedMemberId) &&
+        !canActiveRoleOpenSection(aliasedSection, roleAccess)
+      ) {
+        const safeSection: DashboardSectionId = canActiveRoleOpenSection(
+          activeSectionRef.current,
+          roleAccess
+        )
+          ? activeSectionRef.current
+          : 'fund-overview';
+        const canonicalUrl = new URL(window.location.href);
+        canonicalUrl.searchParams.set('page', safeSection);
+        canonicalUrl.searchParams.delete('tab');
+        canonicalUrl.searchParams.delete('memberId');
+        canonicalUrl.searchParams.delete('dm');
+        window.history.replaceState({ page: safeSection }, '', canonicalUrl);
+
+        const deniedDeskTab =
+          aliasedSection === 'committee-desk' &&
+          rawTab &&
+          ALL_COMMITTEE_DESK_TABS.includes(rawTab as CommitteeDeskTab)
+            ? (rawTab as CommitteeDeskTab)
+            : undefined;
+        const deniedAmanahTab: MyAmanahTab | undefined =
+          aliasedSection === 'my-amanah'
+            ? rawRequested === 'monthly-contribution' || rawTab === 'contributions'
+              ? 'contributions'
+              : rawRequested === 'qard-hasan' ||
+                  rawRequested === 'quard-hasan' ||
+                  rawTab === 'qard-hasan'
+                ? 'qard-hasan'
+                : 'overview'
+            : undefined;
+
+        setActiveSection(safeSection);
+        openAccessDeniedModal(aliasedSection, {
+          deskTab: deniedDeskTab,
+          myAmanahTab: deniedAmanahTab,
+        });
+        return;
+      }
+
+      const requestedDeskTab =
+        aliasedSection === 'committee-desk' &&
+        rawTab &&
+        ALL_COMMITTEE_DESK_TABS.includes(rawTab as CommitteeDeskTab)
+          ? (rawTab as CommitteeDeskTab)
+          : null;
+
+      if (
+        roleReady &&
+        requestedDeskTab &&
+        !canAccessCommitteeDeskTab(requestedDeskTab, roleAccess)
+      ) {
+        const canonicalUrl = new URL(window.location.href);
+        canonicalUrl.searchParams.set('page', 'committee-desk');
+        canonicalUrl.searchParams.delete('tab');
+        canonicalUrl.searchParams.delete('memberId');
+        canonicalUrl.searchParams.delete('dm');
+        window.history.replaceState({ page: 'committee-desk' }, '', canonicalUrl);
+
+        setViewingMemberId(null);
+        setNavDirection(resolveNavDirection(activeSectionRef.current, 'committee-desk'));
+        setActiveSection('committee-desk');
+        openAccessDeniedModal('committee-desk', { deskTab: requestedDeskTab });
+        return;
+      }
+
       const normalizedTarget = normalizeRequestedDashboardSection(rawRequested, rawTab, roleAccess);
 
       if (normalizedTarget.section === 'member-profile' && requestedMemberId) {
@@ -1431,22 +1572,34 @@ export function DashboardShell() {
           ? normalizedTarget.section
           : 'fund-overview';
 
+      const keepDeskTabParam = Boolean(
+        valid === 'committee-desk' &&
+          requestedDeskTab &&
+          canAccessCommitteeDeskTab(requestedDeskTab, roleAccess)
+      );
+
       if (
         (rawRequested && rawRequested !== valid) ||
         normalizedTarget.wasRedirected ||
-        (normalizedTarget.section === 'member-profile' && !requestedMemberId)
+        (normalizedTarget.section === 'member-profile' && !requestedMemberId) ||
+        (valid === 'committee-desk' && rawTab && !keepDeskTabParam)
       ) {
         const canonicalUrl = new URL(window.location.href);
         canonicalUrl.searchParams.set('page', valid);
         if (valid === 'my-amanah' && normalizedTarget.myAmanahTab && normalizedTarget.myAmanahTab !== 'overview') {
           canonicalUrl.searchParams.set('tab', normalizedTarget.myAmanahTab);
+        } else if (keepDeskTabParam && requestedDeskTab) {
+          canonicalUrl.searchParams.set('tab', requestedDeskTab);
         } else {
           canonicalUrl.searchParams.delete('tab');
         }
         canonicalUrl.searchParams.delete('memberId');
         canonicalUrl.searchParams.delete('dm');
         window.history.replaceState(
-          { page: valid, tab: normalizedTarget.myAmanahTab },
+          {
+            page: valid,
+            tab: keepDeskTabParam ? requestedDeskTab : normalizedTarget.myAmanahTab,
+          },
           '',
           canonicalUrl
         );
@@ -1456,6 +1609,9 @@ export function DashboardShell() {
       setActiveSection(valid);
       if (valid === 'my-amanah' && normalizedTarget.myAmanahTab) {
         setMyAmanahTabRequest({ tab: normalizedTarget.myAmanahTab, key: Date.now() });
+      }
+      if (keepDeskTabParam && requestedDeskTab) {
+        setManagerDeskTabRequest({ tab: requestedDeskTab, key: Date.now() });
       }
       if (normalizedTarget.settingsTab === 'email' && valid === 'site-settings') {
         setSettingsTabRequest({ tab: 'email', key: Date.now() });
@@ -1493,7 +1649,15 @@ export function DashboardShell() {
       window.removeEventListener('popstate', syncFromUrl);
       window.removeEventListener('amanah:push-navigate', handlePushNavigate);
     };
-  }, [roleAccess, visibleNav, resolveNavDirection]);
+  }, [
+    roleAccess,
+    visibleNav,
+    resolveNavDirection,
+    authChecking,
+    overviewLoading,
+    user,
+    openAccessDeniedModal,
+  ]);
 
   const handleSwitchSessionRole = useCallback(
     async (nextRole: SessionRole) => {
@@ -1548,6 +1712,76 @@ export function DashboardShell() {
       toast,
       tCommon,
       locale,
+    ]
+  );
+
+  const handleSwitchRoleAndOpenTarget = useCallback(
+    async (nextRole: SessionRole) => {
+      const target = accessDeniedState;
+      if (!user || !target || switchingRole || nextRole === activeSessionRole) return;
+      setSwitchingRole(true);
+      try {
+        await switchSessionRole(nextRole);
+        const nextIsAdmin = sessionRoleToBaseRole(nextRole) === 'admin';
+        const effectiveTarget: DashboardSectionId =
+          !nextIsAdmin &&
+          (target.targetSection === 'monthly-contribution' || target.targetSection === 'qard-hasan')
+            ? 'my-amanah'
+            : target.targetSection;
+        const nextMyAmanahTab: MyAmanahTab | null =
+          effectiveTarget === 'my-amanah'
+            ? target.myAmanahTab ??
+              (target.targetSection === 'monthly-contribution'
+                ? 'contributions'
+                : target.targetSection === 'qard-hasan'
+                  ? 'qard-hasan'
+                  : 'overview')
+            : null;
+        const nextDeskTab: CommitteeDeskTab | null =
+          effectiveTarget === 'committee-desk' && target.deskTab ? target.deskTab : null;
+        const expectedTabParam =
+          nextDeskTab ?? (nextMyAmanahTab && nextMyAmanahTab !== 'overview' ? nextMyAmanahTab : null);
+
+        if (typeof window !== 'undefined') {
+          const url = new URL(window.location.href);
+          url.searchParams.set('page', effectiveTarget);
+          if (expectedTabParam) {
+            url.searchParams.set('tab', expectedTabParam);
+          } else {
+            url.searchParams.delete('tab');
+          }
+          url.searchParams.delete('memberId');
+          url.searchParams.delete('dm');
+          window.history.replaceState({ page: effectiveTarget, tab: expectedTabParam }, '', url);
+        }
+
+        setAccessDeniedState(null);
+        setViewingMemberId(null);
+        setManagerDeskTabRequest(nextDeskTab ? { tab: nextDeskTab, key: Date.now() } : null);
+        setMyAmanahTabRequest(nextMyAmanahTab ? { tab: nextMyAmanahTab, key: Date.now() } : null);
+        setNavDirection(resolveNavDirection(activeSectionRef.current, effectiveTarget));
+        setActiveSection(effectiveTarget);
+        setMobileNavOpen(false);
+        drawerHistoryPushedRef.current = false;
+        toast.success(
+          tCommon('roleSwitchedTo', { role: translateRoleLabel(nextRole, locale) })
+        );
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : tCommon('roleSwitchFailed'));
+      } finally {
+        setSwitchingRole(false);
+      }
+    },
+    [
+      accessDeniedState,
+      activeSessionRole,
+      locale,
+      resolveNavDirection,
+      switchingRole,
+      switchSessionRole,
+      tCommon,
+      toast,
+      user,
     ]
   );
 
@@ -3685,6 +3919,19 @@ export function DashboardShell() {
           onRefresh={handleRefreshWithAutoSync}
         />
       )}
+
+      <AccessDeniedModal
+        open={Boolean(accessDeniedState)}
+        targetLabel={accessDeniedState?.targetLabel || ''}
+        currentRole={activeSessionRole}
+        allowedRoles={accessDeniedState?.allowedRoles || []}
+        switchableRoles={accessDeniedState?.switchableRoles || []}
+        switching={switchingRole}
+        onSwitchAndOpen={handleSwitchRoleAndOpenTarget}
+        onClose={() => {
+          if (!switchingRole) setAccessDeniedState(null);
+        }}
+      />
 
     </div>
   );

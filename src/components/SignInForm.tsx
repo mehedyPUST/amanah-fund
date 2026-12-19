@@ -447,7 +447,7 @@ export function SignInForm() {
               <AmanahLogo
                 size="md"
                 decorative
-                className="ring-white/30 shadow-sm shrink-0"
+                className="shadow-sm shrink-0"
               />
               <div className="min-w-0">
                 <h1 className="font-display text-base sm:text-lg font-bold tracking-tight truncate">

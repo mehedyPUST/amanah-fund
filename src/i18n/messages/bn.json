@@ -1255,6 +1255,27 @@
     }
   },
   "Dashboard": {
+    "accessDenied": {
+      "kicker": "সীমাবদ্ধ এলাকা",
+      "title": "প্রবেশাধিকার নেই",
+      "description": "বর্তমানে {role} ভূমিকায় থাকাকালীন \"{page}\" পৃষ্ঠায় প্রবেশের অনুমতি আপনার নেই।",
+      "descriptionNoRole": "আপনার বর্তমান {role} ভূমিকায় এই পৃষ্ঠাটি উপলব্ধ নয়।",
+      "requestedPage": "কাঙ্ক্ষিত পৃষ্ঠা",
+      "currentRole": "বর্তমান ভূমিকা",
+      "allowedRoles": "অনুমোদিত ভূমিকা",
+      "switchRoleHint": "আপনার অ্যাকাউন্টে অনুমোদিত অন্য ভূমিকা রয়েছে। প্রবেশ করতে ভূমিকা পরিবর্তন করুন:",
+      "switchAndOpen": "{role} ভূমিকায় যান",
+      "stayHere": "এখানেই থাকুন",
+      "returnToOverview": "সারসংক্ষেপে ফিরুন",
+      "deskTabs": {
+        "contributions": "মাসিক জমা যাচাই",
+        "qard-hasan": "কর্জে হাসানা তালিকা",
+        "p2p-routing": "পিটুপি রাউটিং",
+        "installments": "কিস্তি যাচাই",
+        "ballots": "ব্যালট ও ভোটিং",
+        "meetings-profiles": "মিটিং ও প্রোফাইল সংশোধন"
+      }
+    },
     "overview": "সারসংক্ষেপ",
     "totalSavings": "মোট সঞ্চয়",
     "totalLoans": "মোট ঋণ",
