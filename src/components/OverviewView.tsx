@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   CalendarCheck,
   CheckCircle2,
+  ChevronRight,
   Clock,
   HandCoins,
   RefreshCw,
@@ -36,7 +37,6 @@ import {
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
 import type { CommitteeDeskTab } from './CommitteeDeskView.tsx';
-import { MotionCard } from './MotionCard.tsx';
 import { P2pRecipientAckDashboardCard } from './P2pRecipientAckWindow.tsx';
 import { StatusText } from './StatusText.tsx';
 
@@ -54,6 +54,22 @@ interface OverviewViewProps {
   onOpenMonthlyRateSettings?: () => void;
   onViewMemberProfile?: (userId: string) => void;
   onOpenP2pAckWindow?: (focusedKey?: string) => void;
+}
+
+type PulseTab = 'pulse' | 'pools';
+type ClearanceFilter = 'all' | 'cleared' | 'pending' | 'due';
+
+const SURFACE_CLASS =
+  'bg-white/95 dark:bg-[#001E2B]/92 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-2xl';
+
+function computeCharterProgressPct(startIso: string, maturityIso: string): number {
+  const start = Date.parse(startIso);
+  const end = Date.parse(maturityIso);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
+  const now = Date.now();
+  if (now <= start) return 0;
+  if (now >= end) return 100;
+  return Math.max(2, Math.min(99, Math.round(((now - start) / (end - start)) * 100)));
 }
 
 export function OverviewView({
@@ -76,6 +92,9 @@ export function OverviewView({
   const tOv = useTranslations('Dashboard.overviewView');
   const tNav = useTranslations('Navigation');
   const tCommon = useTranslations('Common');
+  const [pulseTab, setPulseTab] = useState<PulseTab>('pulse');
+  const [clearanceFilter, setClearanceFilter] = useState<ClearanceFilter>('all');
+
   const isAdminUser = user.role === 'admin';
   const overviewProjectStartDate = resolveProjectStartDate(overview?.config);
   const incomingP2pAckItems = useMemo(() => {
@@ -90,47 +109,50 @@ export function OverviewView({
 
   if (loading && !overviewError) {
     return (
-      <div className="space-y-3">
-        <div className="bg-white/90 dark:bg-[#001E2B]/90 backdrop-blur-md border border-slate-200/80 dark:border-[#163948] rounded-xl sm:rounded-2xl p-3 sm:p-4 space-y-3">
-          <Skeleton width={260} height={14} />
-          <Skeleton width={320} height={22} />
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
-          {[1, 2, 3, 4].map((k) => (
-            <div
-              key={k}
-              className="bg-white/90 dark:bg-[#001E2B]/90 backdrop-blur-md border border-slate-200/80 dark:border-[#163948] rounded-2xl p-4"
-            >
-              <Skeleton width="55%" height={14} />
-              <div className="mt-3">
-                <Skeleton width="75%" height={28} />
-              </div>
-              <div className="mt-2">
-                <Skeleton width="65%" height={12} />
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
-          {[1, 2, 3, 4].map((k) => (
-            <div
-              key={k}
-              className="bg-white/75 dark:bg-[#001E2B]/80 backdrop-blur-md border border-slate-200/80 dark:border-[#163948] rounded-xl p-3.5 sm:p-4 space-y-2"
-            >
-              <Skeleton width="65%" height={12} />
-              <Skeleton width="50%" height={20} />
-              <Skeleton height={8} borderRadius={999} />
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
-          <div className="xl:col-span-6 bg-white/75 dark:bg-[#001E2B]/80 backdrop-blur-md border border-slate-200/80 dark:border-[#163948] rounded-xl p-4 sm:p-5 space-y-3">
-            <Skeleton width={190} height={18} />
-            <Skeleton height={150} borderRadius={10} />
+      <div className="space-y-4">
+        <div className={`${SURFACE_CLASS} p-5 flex items-center justify-between gap-4`}>
+          <div className="space-y-2 flex-1">
+            <Skeleton width={260} height={13} />
+            <Skeleton width={340} height={24} />
           </div>
-          <div className="xl:col-span-6 bg-white/75 dark:bg-[#001E2B]/80 backdrop-blur-md border border-slate-200/80 dark:border-[#163948] rounded-xl p-4 sm:p-5 space-y-3">
+          <div className="flex gap-2">
+            <Skeleton width={132} height={40} borderRadius={12} />
+            <Skeleton width={116} height={40} borderRadius={12} />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          {[1, 2, 3, 4].map((k) => (
+            <div key={k} className={`${SURFACE_CLASS} p-4 space-y-2.5`}>
+              <Skeleton width="55%" height={13} />
+              <Skeleton width="72%" height={28} />
+              <Skeleton width="68%" height={12} />
+            </div>
+          ))}
+        </div>
+        <div className={`${SURFACE_CLASS} p-5 space-y-4`}>
+          <Skeleton width={220} height={16} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            {[1, 2, 3, 4].map((k) => (
+              <div key={k} className="space-y-2">
+                <Skeleton width="60%" height={12} />
+                <Skeleton width="75%" height={20} />
+                <Skeleton height={6} borderRadius={999} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div className={`xl:col-span-7 ${SURFACE_CLASS} p-5 space-y-3`}>
             <Skeleton width={210} height={18} />
-            <Skeleton height={150} borderRadius={10} />
+            {[1, 2, 3, 4].map((k) => (
+              <Skeleton key={k} height={44} borderRadius={10} />
+            ))}
+          </div>
+          <div className={`xl:col-span-5 ${SURFACE_CLASS} p-5 space-y-3`}>
+            <Skeleton width={190} height={18} />
+            {[1, 2, 3, 4].map((k) => (
+              <Skeleton key={k} height={36} borderRadius={8} />
+            ))}
           </div>
         </div>
       </div>
@@ -141,9 +163,9 @@ export function OverviewView({
     return (
       <div
         role="alert"
-        className="rounded-2xl border border-amber-200/90 dark:border-amber-900/60 bg-white/95 dark:bg-[#001E2B]/95 p-6 text-center space-y-3 shadow-xs"
+        className="rounded-2xl border border-amber-200/90 dark:border-amber-900/60 bg-white/95 dark:bg-[#001E2B]/95 p-6 text-center space-y-3"
       >
-        <div className="w-11 h-11 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+        <div className="w-11 h-11 mx-auto rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
           <AlertTriangle className="w-5 h-5" aria-hidden="true" />
         </div>
         <div className="space-y-1">
@@ -183,17 +205,10 @@ export function OverviewView({
 
   const { config, treasury, personal, phase, daysUntilMaturity } = overview;
   const ccy = config.currency;
+  const projectStartDate = resolveProjectStartDate(config);
+  const charterProgressPct = computeCharterProgressPct(projectStartDate, config.maturityDate);
   const roleAccess = resolveDashboardRoleAccess(user, personal);
-  const {
-    isAdmin,
-    isAccountsMember,
-    isShuraMember,
-    isGovernanceCommittee,
-    isBankHolderMember,
-    isSmsReceiver,
-    isCommitteeMember,
-    isStaff,
-  } = roleAccess;
+  const { isAdmin, isAccountsMember, isShuraMember, isGovernanceCommittee } = roleAccess;
   const activeDeskLabel = getDeskLabel(
     roleAccess.baseRole,
     locale,
@@ -239,47 +254,342 @@ export function OverviewView({
     : [];
 
   const pendingGuarantorLoansCount = loans.filter((l) => l.status === 'pending_guarantor').length;
+  const pendingLoanReviewTotal =
+    treasury.pendingLoansReviewCount + treasury.pendingShuraReviewCount;
+  const totalQueueCount =
+    pendingLoanReviewTotal +
+    treasury.pendingVotesCount +
+    treasury.pendingContributionsCount +
+    treasury.pendingDisbursementsCount +
+    treasury.pendingRepaymentsCount;
+
+  const thisMonthContribPct =
+    treasury.thisMonthContributionTarget > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (treasury.thisMonthContributionCollected / treasury.thisMonthContributionTarget) * 100
+          )
+        )
+      : 0;
+  const thisMonthClearancePct =
+    treasury.thisMonthClearanceTotalMembers > 0
+      ? Math.round(
+          (treasury.thisMonthClearanceClearedMembers / treasury.thisMonthClearanceTotalMembers) * 100
+        )
+      : 0;
+  const repaidReturnedPct =
+    treasury.approvedLoansDeducted > 0
+      ? Math.min(100, Math.round((treasury.totalRepaid / treasury.approvedLoansDeducted) * 100))
+      : 0;
+
+  const clearanceCounts = {
+    all: treasury.thisMonthMemberClearance.length,
+    cleared: treasury.thisMonthMemberClearance.filter((e) => e.status === 'cleared').length,
+    pending: treasury.thisMonthMemberClearance.filter((e) => e.status === 'pending').length,
+    due: treasury.thisMonthMemberClearance.filter(
+      (e) => e.status !== 'cleared' && e.status !== 'pending'
+    ).length,
+  };
+  const filteredClearance = treasury.thisMonthMemberClearance.filter((entry) => {
+    if (clearanceFilter === 'all') return true;
+    if (clearanceFilter === 'cleared') return entry.status === 'cleared';
+    if (clearanceFilter === 'pending') return entry.status === 'pending';
+    return entry.status !== 'cleared' && entry.status !== 'pending';
+  });
+
+  // Collect priority action items into a single calm, structured list instead of stacked rainbow banners
+  const actionAlerts: Array<{
+    id: string;
+    tone: 'amber' | 'teal' | 'red';
+    Icon: typeof ShieldCheck;
+    title: string;
+    description?: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  }> = [];
+
+  if (!isAdmin && isShuraMember && (personal.pendingMyShuraSignatureCount || 0) > 0) {
+    actionAlerts.push({
+      id: 'shura-signature',
+      tone: 'amber',
+      Icon: ShieldCheck,
+      title: tOv('shuraPendingActionTitle', { count: personal.pendingMyShuraSignatureCount || 0 }),
+      description: tOv('shuraPendingActionDesc'),
+      actionLabel: t('alerts.openQardHasan'),
+      onAction: () =>
+        onOpenManagerDeskTab ? onOpenManagerDeskTab('qard-hasan') : onNavigate('qard-hasan'),
+    });
+  }
+  if (!isAdmin && isAccountsMember && (personal.pendingAccountsDisbursementCount || 0) > 0) {
+    actionAlerts.push({
+      id: 'accounts-disburse',
+      tone: 'teal',
+      Icon: HandCoins,
+      title: tOv('accountsDisburseActionTitle', {
+        count: personal.pendingAccountsDisbursementCount || 0,
+      }),
+      description: tOv('accountsDisburseActionDesc'),
+      actionLabel: t('alerts.openQardHasan'),
+      onAction: () =>
+        canDeskQard && onOpenManagerDeskTab
+          ? onOpenManagerDeskTab('qard-hasan')
+          : onNavigate('qard-hasan'),
+    });
+  }
+  if (myGuarantorRequests.length > 0) {
+    actionAlerts.push({
+      id: 'guarantor-request',
+      tone: 'amber',
+      Icon: UserCheck,
+      title: `${myGuarantorRequests.length} ${
+        myGuarantorRequests.length === 1
+          ? tOv('guarantorWaitingSingle')
+          : tOv('guarantorWaitingMulti')
+      }`,
+      description: `${myGuarantorRequests[0].borrowerName} (${myGuarantorRequests[0].id}) · ${formatMoney(
+        myGuarantorRequests[0].amount,
+        ccy
+      )}`,
+      actionLabel: t('alerts.openQardHasan'),
+      onAction: () => onNavigate('qard-hasan'),
+    });
+  }
+  if (treasury.overdueInstallmentsCount > 0) {
+    actionAlerts.push({
+      id: 'overdue-installments',
+      tone: 'red',
+      Icon: AlertTriangle,
+      title: `${treasury.overdueInstallmentsCount} ${
+        treasury.overdueInstallmentsCount === 1 ? tOv('overdueSingle') : tOv('overdueMulti')
+      }`,
+      description:
+        !isAdmin && !personal.eligibility.noOverdueInstallments
+          ? tOv('overdueMemberNotice', { count: personal.eligibility.overdueCount ?? 0 })
+          : tOv('overdueCoopNotice'),
+      actionLabel: !isAdmin ? t('alerts.inspectRepayments') : undefined,
+      onAction: !isAdmin ? () => onNavigate('qard-hasan') : undefined,
+    });
+  }
+  if (isAdmin && treasury.pendingMembersCount > 0) {
+    actionAlerts.push({
+      id: 'admin-pending-members',
+      tone: 'amber',
+      Icon: Users,
+      title: `${treasury.pendingMembersCount} ${
+        treasury.pendingMembersCount === 1 ? tOv('pendingAppSingle') : tOv('pendingAppMulti')
+      }`,
+      actionLabel: t('alerts.reviewUsersRoles'),
+      onAction: () => onNavigate('member-registry'),
+    });
+  }
+
+  const queueRows: Array<{
+    id: string;
+    label: string;
+    hint: string;
+    count: number;
+    tone: 'amber' | 'emerald' | 'teal' | 'slate';
+    Icon: typeof Clock;
+    onClick: () => void;
+  }> = [
+    {
+      id: 'loan-reviews',
+      label: t('sheets.pendingLoanReviews'),
+      hint: canDeskQard
+        ? pendingGuarantorLoansCount > 0
+          ? tOv('initiateBallotPlus', { count: pendingGuarantorLoansCount })
+          : tOv('initiateBallotShort')
+        : tOv('inspectQardQueue'),
+      count: pendingLoanReviewTotal,
+      tone: 'amber',
+      Icon: Clock,
+      onClick: () =>
+        canDeskQard && onOpenManagerDeskTab
+          ? onOpenManagerDeskTab('qard-hasan')
+          : onNavigate(canDeskQard ? 'committee-desk' : 'qard-hasan'),
+    },
+    {
+      id: 'votes',
+      label: t('sheets.openTwoThirdsBallots'),
+      hint: tOv('castAnonymizedVote'),
+      count: treasury.pendingVotesCount,
+      tone: 'amber',
+      Icon: Vote,
+      onClick: () => onNavigate('voting'),
+    },
+    {
+      id: 'deposits',
+      label: t('sheets.pendingDeposits'),
+      hint: canDeskContributions
+        ? tOv('reviewInDeskArrow', { desk: activeDeskLabel })
+        : tOv('viewSubStatusArrow'),
+      count: treasury.pendingContributionsCount,
+      tone: 'emerald',
+      Icon: Wallet,
+      onClick: () => {
+        if (canDeskContributions && onOpenManagerDeskTab) {
+          onOpenManagerDeskTab('contributions');
+        } else {
+          onNavigate(
+            canDeskContributions
+              ? 'committee-desk'
+              : isAdmin || isGovernanceCommittee
+                ? 'transaction-history'
+                : 'monthly-contribution'
+          );
+        }
+      },
+    },
+    {
+      id: 'disbursements',
+      label: t('sheets.awaitingDisbursement'),
+      hint: canDeskQard
+        ? tOv('confirmPayoutArrow', { desk: activeDeskLabel })
+        : tOv('multiSigReleaseArrow'),
+      count: treasury.pendingDisbursementsCount,
+      tone: 'teal',
+      Icon: ShieldCheck,
+      onClick: () => {
+        if (canDeskQard && onOpenManagerDeskTab) {
+          onOpenManagerDeskTab('qard-hasan');
+        } else {
+          onNavigate(canDeskQard ? 'committee-desk' : 'qard-hasan');
+        }
+      },
+    },
+    {
+      id: 'repayments',
+      label: t('sheets.pendingRepayments'),
+      hint: canDeskInstallments
+        ? tOv('verifyInstallmentsArrow', { desk: activeDeskLabel })
+        : tOv('inspectReceiptsArrow'),
+      count: treasury.pendingRepaymentsCount,
+      tone: 'teal',
+      Icon: CheckCircle2,
+      onClick: () => {
+        if (canDeskInstallments && onOpenManagerDeskTab) {
+          onOpenManagerDeskTab('installments');
+        } else {
+          onNavigate(
+            canDeskInstallments
+              ? 'committee-desk'
+              : isAdmin || isGovernanceCommittee
+                ? 'transaction-history'
+                : 'qard-hasan'
+          );
+        }
+      },
+    },
+  ];
+
+  const showFundPoolsTab = Boolean(treasury.fundSources);
+  const activePulseView: PulseTab = showFundPoolsTab ? pulseTab : 'pulse';
+  const rateReviewStatus = isAdmin ? computeContributionRateReviewStatus(config) : null;
+  const maxEligibleLoan = personal.eligibility?.effectiveMaxLoanAmount ?? config.maxLoanAmount;
 
   return (
-    <div className="space-y-3">
-      {/* Phase & Pre-Specified Maturity Date Banner */}
+    <div className="space-y-4">
+      {/* TIER 1: Executive Command Header */}
       <motion.section
-        initial={{ opacity: 0, y: 8 }}
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22 }}
-        className="amanah-card-emerald border rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-colors duration-200"
+        transition={{ duration: 0.2 }}
+        className={`${SURFACE_CLASS} p-5 lg:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-5`}
       >
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400">
+        <div className="space-y-3 min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400">
             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
               {phase === 'qard_hasan' ? t('phase1Title') : t('phase2Title')}
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
-              {t('projectStart', { date: formatShortDate(resolveProjectStartDate(config)) })}
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+            <span className="font-mono tabular-nums">
+              {t('projectStart', { date: formatShortDate(projectStartDate) })}
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+            <span className="font-mono tabular-nums">
               {t('targetMaturity', { date: formatShortDate(config.maturityDate) })}
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums text-amber-700 dark:text-amber-400 font-medium">
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+            <span className="font-mono tabular-nums font-medium text-amber-700 dark:text-amber-400">
               {tCommon('daysRemaining', { days: daysUntilMaturity })}
             </span>
           </div>
-          <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
+
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug text-balance">
             {config.fundName}
           </h2>
+
+          <div className="flex items-center gap-3 max-w-md pt-0.5">
+            <div className="h-1.5 flex-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-600 dark:bg-[#00ED64] transition-all duration-300"
+                style={{ width: `${charterProgressPct}%` }}
+              />
+            </div>
+            <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+              {tOv('charterProgressLabel')} · {charterProgressPct}%
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {isAdmin ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onNavigate('member-registry')}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap active:scale-[0.98] transition-all"
+              >
+                <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{tNav('usersAndRoles')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('site-settings')}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-slate-50/70 dark:bg-[#02232D] hover:bg-slate-100 dark:hover:bg-[#082B39] text-slate-800 dark:text-slate-100 text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-[0.98] transition-all"
+              >
+                <span>{tNav('siteSettings')}</span>
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigate(
+                    personal.dueContributionAmount > 0 ? 'monthly-contribution' : 'my-amanah'
+                  )
+                }
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap active:scale-[0.98] transition-all"
+              >
+                <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {personal.dueContributionAmount > 0
+                    ? tOv('payContributionBtn')
+                    : tOv('openMyAmanahBtn')}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('qard-hasan')}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-slate-50/70 dark:bg-[#02232D] hover:bg-slate-100 dark:hover:bg-[#082B39] text-slate-800 dark:text-slate-100 text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-[0.98] transition-all"
+              >
+                <span>{tNav('qardHasan')}</span>
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </button>
+            </>
+          )}
         </div>
       </motion.section>
 
-      {/* Active or Pending Qard Hasan Request Tracker (Member / Manager Personal View) */}
+      {/* TIER 2: Priority Action Center (Active Loan Stepper + P2P Ack + Unified Alerts) */}
       {myActiveOrPendingLoan && (() => {
         const loan = myActiveOrPendingLoan;
         let progressPct = 20;
         let stageCaption = '';
         let barColor = 'bg-amber-500';
-        const deskName = activeDeskLabel;
         if (loan.status === 'pending_shura_review') {
           const activeRound = loan.shuraReviewRound || 1;
           const signedCount = (loan.shuraReviews || []).filter(
@@ -305,7 +615,7 @@ export function OverviewView({
             : tOv('stageGuarantor');
         } else if (loan.status === 'pending_manager_review') {
           progressPct = 35;
-          stageCaption = tOv('stageManagerReview', { desk: deskName });
+          stageCaption = tOv('stageManagerReview', { desk: activeDeskLabel });
         } else if (loan.status === 'pending_vote') {
           progressPct = 60;
           const cast = loan.totalVotesCast ?? loan.votes.length;
@@ -313,12 +623,10 @@ export function OverviewView({
         } else if (loan.status === 'pending_accounts_decision') {
           progressPct = 78;
           stageCaption = tOv('stageAccountsDecision');
-          barColor = 'bg-sky-600 dark:bg-sky-500';
+          barColor = 'bg-teal-600 dark:bg-teal-500';
         } else if (loan.status === 'deferred_next_month') {
           progressPct = 65;
-          stageCaption = tOv('stageDeferredNextMonth', {
-            month: loan.deferredToMonth || '—',
-          });
+          stageCaption = tOv('stageDeferredNextMonth', { month: loan.deferredToMonth || '—' });
           barColor = 'bg-amber-500';
         } else if (loan.status === 'approved_pending_disbursement') {
           progressPct = 85;
@@ -326,25 +634,44 @@ export function OverviewView({
           barColor = 'bg-teal-600 dark:bg-teal-500';
         } else if (loan.status === 'active') {
           progressPct =
-            loan.amount > 0
-              ? Math.min(100, Math.round((loan.totalRepaid / loan.amount) * 100))
-              : 0;
+            loan.amount > 0 ? Math.min(100, Math.round((loan.totalRepaid / loan.amount) * 100)) : 0;
           stageCaption = tOv('stageActiveDisbursed', {
             repaid: formatMoney(loan.totalRepaid, ccy),
             total: formatMoney(loan.amount, ccy),
             remaining: formatMoney(loan.remainingBalance, ccy),
           });
-          barColor = 'bg-emerald-600';
+          barColor = 'bg-emerald-600 dark:bg-emerald-400';
         }
+
+        const stageIdx =
+          loan.status === 'pending_guarantor'
+            ? 0
+            : loan.status === 'pending_shura_review' ||
+                loan.status === 'shura_declined' ||
+                loan.status === 'pending_manager_review'
+              ? 1
+              : loan.status === 'pending_vote'
+                ? 2
+                : loan.status === 'pending_accounts_decision' ||
+                    loan.status === 'deferred_next_month' ||
+                    loan.status === 'approved_pending_disbursement'
+                  ? 3
+                  : 4;
+        const stageLabels = [
+          t('mobile.loanStepGuarantor'),
+          t('mobile.loanStepShura'),
+          t('mobile.loanStepBallot'),
+          stageIdx >= 4 ? t('mobile.loanStepRepay') : t('mobile.loanStepPayout'),
+        ];
 
         return (
           <section
             aria-label={t('alerts.activeLoanRequest')}
-            className="amanah-card-teal border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-xl sm:rounded-2xl p-4 sm:p-5 space-y-4 transition-all duration-200 animate__animated animate__fadeInUp animate__faster"
+            className={`${SURFACE_CLASS} p-5 space-y-4`}
           >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
                     <HandCoins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{t('alerts.activeLoanRequest')}</span>
@@ -379,7 +706,7 @@ export function OverviewView({
                   <button
                     type="button"
                     onClick={() => onNavigate('voting')}
-                    className="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-[0.98] transition-all"
+                    className="min-h-[38px] px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                   >
                     <Vote className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{t('alerts.openVoting')}</span>
@@ -388,7 +715,7 @@ export function OverviewView({
                 <button
                   type="button"
                   onClick={() => onNavigate('qard-hasan')}
-                  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-900/15 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-[0.98] transition-all"
+                  className="min-h-[38px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                 >
                   <span>{t('alerts.openQardHasan')}</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -396,74 +723,46 @@ export function OverviewView({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${barColor}`}
-                  style={{ width: `${progressPct}%` }}
-                />
+            <div className="space-y-3 pt-1 border-t border-slate-100 dark:border-[#163948]">
+              <div className="grid grid-cols-4 gap-2.5 pt-2">
+                {stageLabels.map((lbl, idx) => {
+                  const done = stageIdx > idx || (stageIdx === 4 && idx === 3 && progressPct === 100);
+                  const active = Math.min(stageIdx, 3) === idx;
+                  return (
+                    <div key={lbl} className="space-y-1.5">
+                      <div
+                        className={`h-1.5 rounded-full transition-colors ${
+                          done
+                            ? 'bg-emerald-600 dark:bg-emerald-400'
+                            : active
+                              ? barColor
+                              : 'bg-slate-200 dark:bg-[#082B39]'
+                        }`}
+                      />
+                      <div
+                        className={`text-xs truncate ${
+                          active || done
+                            ? 'font-semibold text-slate-900 dark:text-slate-100'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {lbl}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-              <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+
+              <div className="flex items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
                 <span>{stageCaption}</span>
-                <span className="font-mono tabular-nums shrink-0">{progressPct}%</span>
+                <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200 shrink-0">
+                  {progressPct}%
+                </span>
               </div>
             </div>
           </section>
         );
       })()}
-
-      {/* Shura Committee & Accounts Committee Pending Review Alerts */}
-      {!isAdmin && isShuraMember && (personal.pendingMyShuraSignatureCount || 0) > 0 && (
-        <section className="bg-amber-50/75 dark:bg-amber-950/35 backdrop-blur-md border border-amber-200/80 dark:border-amber-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-0.5">
-              <div className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">
-                {tOv('shuraPendingActionTitle', { count: personal.pendingMyShuraSignatureCount || 0 })}
-              </div>
-              <p className="text-[13px] text-amber-800 dark:text-amber-300">
-                {tOv('shuraPendingActionDesc')}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              onOpenManagerDeskTab ? onOpenManagerDeskTab('qard-hasan') : onNavigate('qard-hasan')
-            }
-            className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
-          >
-            {t('alerts.openQardHasan')} →
-          </button>
-        </section>
-      )}
-
-      {!isAdmin && isAccountsMember && (personal.pendingAccountsDisbursementCount || 0) > 0 && (
-        <section className="bg-teal-50/75 dark:bg-teal-950/35 backdrop-blur-md border border-teal-200/80 dark:border-teal-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div className="flex items-start gap-3">
-            <HandCoins className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-0.5">
-              <div className="text-[13px] font-semibold text-teal-900 dark:text-teal-200">
-                {tOv('accountsDisburseActionTitle', { count: personal.pendingAccountsDisbursementCount || 0 })}
-              </div>
-              <p className="text-[13px] text-teal-800 dark:text-teal-300">
-                {tOv('accountsDisburseActionDesc')}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              canDeskQard && onOpenManagerDeskTab
-                ? onOpenManagerDeskTab('qard-hasan')
-                : onNavigate('qard-hasan')
-            }
-            className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
-          >
-            {t('alerts.openQardHasan')} →
-          </button>
-        </section>
-      )}
 
       {!isAdmin &&
         (incomingP2pAckItems.length > 0 || (personal.pendingP2pAckCount || 0) > 0) && (
@@ -483,144 +782,116 @@ export function OverviewView({
           />
         )}
 
-      {/* Guarantor Co-Sign Alert */}
-      {myGuarantorRequests.length > 0 && (
-        <section className="bg-amber-50/75 dark:bg-amber-950/35 backdrop-blur-md border border-amber-200/80 dark:border-amber-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div className="flex items-start gap-3">
-            <UserCheck className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-0.5">
-              <div className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">
-                {myGuarantorRequests.length}{' '}
-                {myGuarantorRequests.length === 1
-                  ? tOv('guarantorWaitingSingle')
-                  : tOv('guarantorWaitingMulti')}
-              </div>
-              <p className="text-[13px] text-amber-800 dark:text-amber-300">
-                {myGuarantorRequests[0].borrowerName} ({myGuarantorRequests[0].id}) ·{' '}
-                {formatMoney(myGuarantorRequests[0].amount, ccy)}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('qard-hasan')}
-            className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
-          >
-            {t('alerts.openQardHasan')} →
-          </button>
-        </section>
-      )}
-
-      {/* Overdue Installment Warning */}
-      {treasury.overdueInstallmentsCount > 0 && (
-        <section className="bg-red-50/75 dark:bg-red-950/35 backdrop-blur-md border border-red-200/80 dark:border-red-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-0.5">
-              <div className="text-[13px] font-semibold text-red-900 dark:text-red-200">
-                {treasury.overdueInstallmentsCount}{' '}
-                {treasury.overdueInstallmentsCount === 1
-                  ? tOv('overdueSingle')
-                  : tOv('overdueMulti')}
-              </div>
-              <p className="text-[13px] text-red-800 dark:text-red-300">
-                {!isAdmin && !personal.eligibility.noOverdueInstallments
-                  ? tOv('overdueMemberNotice', { count: personal.eligibility.overdueCount ?? 0 })
-                  : tOv('overdueCoopNotice')}
-              </p>
-            </div>
-          </div>
-          {!isAdmin && (
-            <button
-              type="button"
-              onClick={() => onNavigate('qard-hasan')}
-              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
-            >
-              {t('alerts.inspectRepayments')} →
-            </button>
-          )}
-        </section>
-      )}
-
-      {/* Pending Member Signup Approvals Notice for Admins */}
-      {isAdmin && treasury.pendingMembersCount > 0 && (
-        <section className="bg-amber-50/75 dark:bg-amber-950/35 backdrop-blur-md border border-amber-200/80 dark:border-amber-900/60 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-200">
-          <div className="space-y-0.5">
-            <div className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">
-              {treasury.pendingMembersCount}{' '}
-              {treasury.pendingMembersCount === 1
-                ? tOv('pendingAppSingle')
-                : tOv('pendingAppMulti')}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('member-registry')}
-            className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium shadow-xs hover:shadow-sm transition-all duration-200 whitespace-nowrap cursor-pointer shrink-0"
-          >
-            {t('alerts.reviewUsersRoles')} →
-          </button>
-        </section>
-      )}
-
-      {/* 4-Column Amanah Treasury Headline KPI Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <MotionCard
-          hue="deep-emerald"
-          delay={0.02}
-          className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
+      {actionAlerts.length > 0 && (
+        <section
+          aria-label={tOv('actionRequiredTitle')}
+          className={`${SURFACE_CLASS} overflow-hidden divide-y divide-slate-100 dark:divide-[#163948]`}
         >
-          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
-            <span>{tOv('amanahHeightTitle')}</span>
-            <span className="w-8 h-8 rounded-[10px] bg-emerald-500/15 dark:bg-[#023430] border border-emerald-500/25 dark:border-[#0B5340] flex items-center justify-center shrink-0">
-              <Wallet className="w-4 h-4 text-emerald-700 dark:text-[#00ED64]" aria-hidden="true" />
-            </span>
+          {actionAlerts.map((item) => {
+            const Icon = item.Icon;
+            const iconWrap =
+              item.tone === 'red'
+                ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200/80 dark:border-rose-900/60'
+                : item.tone === 'teal'
+                  ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-400 border-teal-200/80 dark:border-teal-900/60'
+                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200/80 dark:border-amber-900/60';
+            const btnClass =
+              item.tone === 'red'
+                ? 'border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100/80 dark:hover:bg-rose-950/50'
+                : item.tone === 'teal'
+                  ? 'border-teal-200 dark:border-teal-900/70 bg-teal-50/70 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 hover:bg-teal-100/80 dark:hover:bg-teal-950/50'
+                  : 'border-amber-200 dark:border-amber-900/70 bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 hover:bg-amber-100/80 dark:hover:bg-amber-950/50';
+
+            return (
+              <div
+                key={item.id}
+                className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <span
+                    className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${iconWrap}`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
+                      {item.title}
+                    </div>
+                    {item.description && (
+                      <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-snug">
+                        {item.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {item.actionLabel && item.onAction && (
+                  <button
+                    type="button"
+                    onClick={item.onAction}
+                    className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${btnClass}`}
+                  >
+                    <span>{item.actionLabel}</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {/* TIER 3: Core Treasury KPIs (Single-Elevation Neutral Cards, Tabular Figures) */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigate('balance-sheet')}
+          className={`${SURFACE_CLASS} p-4 sm:p-5 text-left hover:border-emerald-400/70 dark:hover:border-[#00ED64]/45 transition-colors cursor-pointer flex flex-col justify-between gap-3`}
+        >
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">
+            <span className="truncate">{tOv('amanahHeightTitle')}</span>
+            <Wallet className="w-4 h-4 text-emerald-700 dark:text-[#00ED64] shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+          <div className="text-2xl font-bold tracking-tight font-mono tabular-nums text-emerald-700 dark:text-[#00ED64]">
             {formatMoney(treasury.amanahHeight, ccy)}
           </div>
-          <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+          <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
             {tOv('contributingMembersPending', {
               count: treasury.contributingMembersCount,
               amount: formatMoney(treasury.pendingContributionsAmount, ccy),
             })}
           </div>
-        </MotionCard>
+        </button>
 
-        <MotionCard
-          hue="sky"
-          delay={0.06}
-          className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
+        <button
+          type="button"
+          onClick={() => onNavigate('transaction-history')}
+          className={`${SURFACE_CLASS} p-4 sm:p-5 text-left hover:border-slate-300 dark:hover:border-[#24596f] transition-colors cursor-pointer flex flex-col justify-between gap-3`}
         >
-          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
-            <span>{t('kpi.currentBalance')}</span>
-            <span className="w-8 h-8 rounded-[10px] bg-blue-500/15 dark:bg-[#072542] border border-blue-500/25 dark:border-[#15467A] flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-4 h-4 text-blue-700 dark:text-[#60A5FA]" aria-hidden="true" />
-            </span>
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">
+            <span className="truncate">{t('kpi.currentBalance')}</span>
+            <ShieldCheck className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-blue-700 dark:text-blue-400">
+          <div className="text-2xl font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white">
             {formatMoney(treasury.currentBalance, ccy)}
           </div>
-          <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
             {tOv('currentBalanceFormula')}
           </div>
-        </MotionCard>
+        </button>
 
-        <MotionCard
-          hue="amber"
-          delay={0.1}
-          className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
+        <button
+          type="button"
+          onClick={() => onNavigate('qard-hasan')}
+          className={`${SURFACE_CLASS} p-4 sm:p-5 text-left hover:border-amber-300 dark:hover:border-amber-700/60 transition-colors cursor-pointer flex flex-col justify-between gap-3`}
         >
-          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
-            <span>{tOv('qardHasanTotalCurrent')}</span>
-            <span className="w-8 h-8 rounded-[10px] bg-amber-500/15 dark:bg-[#291F05] border border-amber-500/25 dark:border-[#5C4408] flex items-center justify-center shrink-0">
-              <HandCoins className="w-4 h-4 text-amber-700 dark:text-[#FFC010]" aria-hidden="true" />
-            </span>
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">
+            <span className="truncate">{tOv('qardHasanTotalCurrent')}</span>
+            <HandCoins className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-amber-700 dark:text-amber-400">
+          <div className="text-2xl font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white">
             {formatMoney(treasury.quardHasanTotalCurrent, ccy)}
           </div>
-          <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+          <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
             {tOv('activeBorrowersDisbursed', {
               count: treasury.activeBorrowers.length,
               label:
@@ -630,396 +901,333 @@ export function OverviewView({
               amount: formatMoney(treasury.totalLoansDisbursed, ccy),
             })}
           </div>
-        </MotionCard>
+        </button>
 
-        <MotionCard
-          hue="violet"
-          delay={0.14}
-          className="border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200"
+        <button
+          type="button"
+          onClick={() => onNavigate('transaction-history')}
+          className={`${SURFACE_CLASS} p-4 sm:p-5 text-left hover:border-slate-300 dark:hover:border-[#24596f] transition-colors cursor-pointer flex flex-col justify-between gap-3`}
         >
-          <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300">
-            <span>{tOv('repaymentsReturnedPlus')}</span>
-            <span className="w-8 h-8 rounded-[10px] bg-purple-500/15 dark:bg-[#1F163D] border border-purple-500/25 dark:border-[#3E2C73] flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-4 h-4 text-purple-700 dark:text-[#C4B5FD]" aria-hidden="true" />
-            </span>
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">
+            <span className="truncate">{tOv('repaymentsReturnedPlus')}</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-2.5 text-2xl sm:text-[26px] font-bold tracking-tight font-mono tabular-nums text-purple-700 dark:text-purple-400">
+          <div className="text-2xl font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white">
             {formatMoney(treasury.totalRepaid, ccy)}
           </div>
-          <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-            {treasury.approvedLoansDeducted > 0
-              ? tOv('restoredToCentralFund', {
-                  pct: Math.round((treasury.totalRepaid / treasury.approvedLoansDeducted) * 100),
-                })
-              : tOv('revolvingPrincipal100')}
+          <div className="space-y-1.5">
+            <div className="h-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+                style={{ width: `${repaidReturnedPct}%` }}
+              />
+            </div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
+              {treasury.approvedLoansDeducted > 0
+                ? tOv('restoredToCentralFund', { pct: repaidReturnedPct })
+                : tOv('revolvingPrincipal100')}
+            </div>
           </div>
-        </MotionCard>
+        </button>
       </section>
 
-      {/* This Month Treasury Pulse */}
-      <section className="amanah-card-slate rounded-xl sm:rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/80 dark:ring-white/5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden">
-        <div className="p-4 flex flex-col justify-between border-b sm:border-r xl:border-b-0 border-slate-200/75 dark:border-slate-800/80">
-          <div>
-            <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
-              <span>{tOv('thisMonthContributionWithMonth', { month: treasury.thisMonthKey })}</span>
-              <CalendarCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-            </div>
-            <div className="mt-1.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {formatMoney(treasury.thisMonthContributionCollected, ccy)}{' '}
-              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                / {formatMoney(treasury.thisMonthContributionTarget, ccy)}
-              </span>
-            </div>
+      {/* TIER 4: Unified Monthly Pulse & Fund Pools Card */}
+      <section className={`${SURFACE_CLASS} overflow-hidden`}>
+        <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-[#163948] flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#02232D]">
+            <button
+              type="button"
+              onClick={() => setPulseTab('pulse')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                activePulseView === 'pulse'
+                  ? 'bg-white dark:bg-[#082B39] text-slate-900 dark:text-white shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {tOv('tabMonthlyPulse')} · {treasury.thisMonthKey}
+            </button>
+            {showFundPoolsTab && (
+              <button
+                type="button"
+                onClick={() => setPulseTab('pools')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  activePulseView === 'pools'
+                    ? 'bg-white dark:bg-[#082B39] text-slate-900 dark:text-white shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {tOv('tabFundPools')}
+              </button>
+            )}
           </div>
-          <div className="mt-2.5 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-            <motion.div
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              style={{
-                originX: 0,
-                width: `${
-                  treasury.thisMonthContributionTarget > 0
-                    ? Math.min(
-                        100,
-                        Math.round(
-                          (treasury.thisMonthContributionCollected /
-                            treasury.thisMonthContributionTarget) *
-                            100
-                        )
-                      )
-                    : 0
-                }%`,
-              }}
-              className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full"
-            />
-          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('balance-sheet')}
+            className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+          >
+            <span>{tNav('balanceSheet')}</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
         </div>
 
-        <div className="p-4 flex flex-col justify-between border-b xl:border-r xl:border-b-0 border-slate-200/75 dark:border-slate-800/80">
-          <div>
-            <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">
-              {t('sheets.thisMonthDue')}
+        {activePulseView === 'pulse' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-[#163948]">
+            <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
+                <span className="truncate">{t('sheets.thisMonthContribution')}</span>
+                <CalendarCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              </div>
+              <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                {formatMoney(treasury.thisMonthContributionCollected, ccy)}{' '}
+                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                  / {formatMoney(treasury.thisMonthContributionTarget, ccy)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="h-1.5 flex-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-emerald-600 dark:bg-[#00ED64] transition-all duration-300"
+                    style={{ width: `${thisMonthContribPct}%` }}
+                  />
+                </div>
+                <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                  {thisMonthContribPct}%
+                </span>
+              </div>
             </div>
+
+            <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+                {t('sheets.thisMonthDue')}
+              </div>
+              <div
+                className={`text-base font-bold font-mono tabular-nums ${
+                  treasury.thisMonthDueRemaining > 0
+                    ? 'text-amber-700 dark:text-amber-400'
+                    : 'text-emerald-700 dark:text-emerald-400'
+                }`}
+              >
+                {formatMoney(treasury.thisMonthDueRemaining, ccy)}{' '}
+                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                  / {formatMoney(treasury.thisMonthDueTarget, ccy)}
+                </span>
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {treasury.thisMonthDueRemaining === 0
+                  ? t('sheets.allTargetsCollected')
+                  : t('sheets.pendingCollectionCycle')}
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5 border-t sm:border-t-0 xl:border-t-0 border-slate-100 dark:border-[#163948]">
+              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+                {t('sheets.thisMonthHasanInstallment')}
+              </div>
+              <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                {formatMoney(treasury.thisMonthHasanInstallmentCollected, ccy)}{' '}
+                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                  / {formatMoney(treasury.thisMonthHasanInstallmentNeed, ccy)}
+                </span>
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {treasury.thisMonthHasanInstallmentNeed > 0
+                  ? t('sheets.installmentsDueCollected')
+                  : t('sheets.noInstallmentsDue')}
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5 border-t sm:border-t-0 xl:border-t-0 border-slate-100 dark:border-[#163948]">
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
+                <span className="truncate">{t('sheets.thisMonthClearance')}</span>
+                <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              </div>
+              <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                {treasury.thisMonthClearanceClearedMembers}{' '}
+                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                  / {treasury.thisMonthClearanceTotalMembers} {tOv('clearedMembersSuffix')}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="h-1.5 flex-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-emerald-600 dark:bg-[#00ED64] transition-all duration-300"
+                    style={{ width: `${thisMonthClearancePct}%` }}
+                  />
+                </div>
+                <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                  {thisMonthClearancePct}%
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          treasury.fundSources && (
             <div
-              className={`mt-1.5 text-base font-bold font-mono tabular-nums ${
-                treasury.thisMonthDueRemaining > 0
+              aria-label={tOv('separatedPoolsAria')}
+              className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-[#163948]"
+            >
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
+                <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {tOv('poolSavingsAvailable')}
+                </div>
+                <div className="text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-[#00ED64]">
+                  {formatMoney(treasury.fundSources.monthlyContributionsAvailable, ccy)}
+                </div>
+                <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  {tOv('poolInflowDisbursed', {
+                    inflow: formatMoney(treasury.fundSources.monthlyContributionsInflow, ccy),
+                    disbursed: formatMoney(treasury.fundSources.monthlyContributionsDisbursed, ccy),
+                  })}
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
+                <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {tOv('poolRefundsAvailable')}
+                </div>
+                <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                  {formatMoney(treasury.fundSources.installmentRefundsAvailable, ccy)}
+                </div>
+                <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  {tOv('poolInflowDisbursed', {
+                    inflow: formatMoney(treasury.fundSources.installmentRefundsInflow, ccy),
+                    disbursed: formatMoney(treasury.fundSources.installmentRefundsDisbursed, ccy),
+                  })}
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
+                <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {tOv('poolCentralCashTitle')}
+                </div>
+                <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                  {formatMoney(treasury.fundSources.centralAccountCashBalance, ccy)}
+                </div>
+                <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  {tOv('poolOwnReserveUsed', {
+                    amount: formatMoney(treasury.fundSources.centralOwnReserveDisbursed, ccy),
+                  })}
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
+                <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {tOv('poolP2pSettledTitle')}
+                </div>
+                <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                  {formatMoney(treasury.fundSources.p2pDirectSettledTotal, ccy)}
+                </div>
+                <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  {treasury.monthlyLiquidityPlan && treasury.monthlyLiquidityPlan.shortfallAmount > 0
+                    ? tOv('poolMonthlyShortfallDeferred', {
+                        shortfall: formatMoney(treasury.monthlyLiquidityPlan.shortfallAmount, ccy),
+                        deferred: treasury.monthlyLiquidityPlan.deferredLoansCount,
+                      })
+                    : tOv('poolP2pPendingAck', {
+                        count: treasury.fundSources.p2pPendingAckCount,
+                        amount: formatMoney(treasury.fundSources.p2pPendingAckAmount, ccy),
+                      })}
+                </div>
+              </div>
+            </div>
+          )
+        )}
+      </section>
+
+      {/* TIER 5A: Operational Queues (7) + Role Context Panel (5) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        <section className={`xl:col-span-7 ${SURFACE_CLASS} overflow-hidden flex flex-col`}>
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-[#163948] flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                {tOv('activeGovernanceQueues')}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {t('sheets.queuesSubtitle')}
+              </p>
+            </div>
+            <span
+              className={`font-mono text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 ${
+                totalQueueCount > 0
                   ? 'text-amber-700 dark:text-amber-400'
                   : 'text-emerald-700 dark:text-emerald-400'
               }`}
             >
-              {formatMoney(treasury.thisMonthDueRemaining, ccy)}{' '}
-              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                / {formatMoney(treasury.thisMonthDueTarget, ccy)}
-              </span>
-            </div>
-          </div>
-          <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            {treasury.thisMonthDueRemaining === 0
-              ? t('sheets.allTargetsCollected')
-              : t('sheets.pendingCollectionCycle')}
-          </div>
-        </div>
-
-        <div className="p-4 flex flex-col justify-between border-b sm:border-b-0 sm:border-r border-slate-200/75 dark:border-slate-800/80">
-          <div>
-            <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">
-              {t('sheets.thisMonthHasanInstallment')}
-            </div>
-            <div className="mt-1.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {formatMoney(treasury.thisMonthHasanInstallmentCollected, ccy)}{' '}
-              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                / {formatMoney(treasury.thisMonthHasanInstallmentNeed, ccy)}
-              </span>
-            </div>
-          </div>
-          <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            {treasury.thisMonthHasanInstallmentNeed > 0
-              ? t('sheets.installmentsDueCollected')
-              : t('sheets.noInstallmentsDue')}
-          </div>
-        </div>
-
-        <div className="p-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
-              <span>{t('sheets.thisMonthClearance')}</span>
-              <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-            </div>
-            <div className="mt-1.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {treasury.thisMonthClearanceClearedMembers}{' '}
-              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                / {treasury.thisMonthClearanceTotalMembers} {tOv('clearedMembersSuffix')}
-              </span>
-            </div>
-          </div>
-          <div className="mt-2.5 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-            <motion.div
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: 0.45, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-              style={{
-                originX: 0,
-                width: `${
-                  treasury.thisMonthClearanceTotalMembers > 0
-                    ? Math.round(
-                        (treasury.thisMonthClearanceClearedMembers /
-                          treasury.thisMonthClearanceTotalMembers) *
-                          100
-                      )
-                    : 0
-                }%`,
-              }}
-              className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Separated Fund Sources & Monthly Capacity Strip */}
-      {treasury.fundSources && (
-        <section
-          aria-label={tOv('separatedPoolsAria')}
-          className="amanah-card-slate rounded-xl sm:rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/80 dark:ring-white/5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden"
-        >
-          <div className="p-4 flex flex-col justify-between border-b sm:border-r xl:border-b-0 border-slate-200/75 dark:border-slate-800/80">
-            <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-              {tOv('poolSavingsAvailable')}
-            </div>
-            <div className="mt-1.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {formatMoney(treasury.fundSources.monthlyContributionsAvailable, ccy)}
-            </div>
-            <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-              {tOv('poolInflowDisbursed', {
-                inflow: formatMoney(treasury.fundSources.monthlyContributionsInflow, ccy),
-                disbursed: formatMoney(treasury.fundSources.monthlyContributionsDisbursed, ccy),
-              })}
-            </div>
+              {totalQueueCount > 0
+                ? tOv('totalActiveQueueItems', { count: totalQueueCount })
+                : tOv('allQueuesClear')}
+            </span>
           </div>
 
-          <div className="p-4 flex flex-col justify-between border-b xl:border-r xl:border-b-0 border-slate-200/75 dark:border-slate-800/80">
-            <div className="text-xs font-medium text-teal-700 dark:text-teal-400">
-              {tOv('poolRefundsAvailable')}
-            </div>
-            <div className="mt-1.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {formatMoney(treasury.fundSources.installmentRefundsAvailable, ccy)}
-            </div>
-            <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-              {tOv('poolInflowDisbursed', {
-                inflow: formatMoney(treasury.fundSources.installmentRefundsInflow, ccy),
-                disbursed: formatMoney(treasury.fundSources.installmentRefundsDisbursed, ccy),
-              })}
-            </div>
-          </div>
+          <div className="divide-y divide-slate-100 dark:divide-[#163948] flex-1">
+            {queueRows.map((row) => {
+              const Icon = row.Icon;
+              const isHot = row.count > 0;
+              const countClass = !isHot
+                ? 'text-slate-400 dark:text-slate-500'
+                : row.tone === 'amber'
+                  ? 'text-amber-700 dark:text-amber-400'
+                  : row.tone === 'emerald'
+                    ? 'text-emerald-700 dark:text-[#00ED64]'
+                    : 'text-teal-700 dark:text-teal-400';
 
-          <div className="p-4 flex flex-col justify-between border-b sm:border-b-0 sm:border-r border-slate-200/75 dark:border-slate-800/80">
-            <div className="text-xs font-medium text-sky-700 dark:text-sky-400">
-              {tOv('poolCentralCashTitle')}
-            </div>
-            <div className="mt-1.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {formatMoney(treasury.fundSources.centralAccountCashBalance, ccy)}
-            </div>
-            <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-              {tOv('poolOwnReserveUsed', {
-                amount: formatMoney(treasury.fundSources.centralOwnReserveDisbursed, ccy),
-              })}
-            </div>
-          </div>
-
-          <div className="p-4 flex flex-col justify-between">
-            <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
-              {tOv('poolP2pSettledTitle')}
-            </div>
-            <div className="mt-1.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {formatMoney(treasury.fundSources.p2pDirectSettledTotal, ccy)}
-            </div>
-            <div className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-              {treasury.monthlyLiquidityPlan && treasury.monthlyLiquidityPlan.shortfallAmount > 0
-                ? tOv('poolMonthlyShortfallDeferred', {
-                    shortfall: formatMoney(treasury.monthlyLiquidityPlan.shortfallAmount, ccy),
-                    deferred: treasury.monthlyLiquidityPlan.deferredLoansCount,
-                  })
-                : tOv('poolP2pPendingAck', {
-                    count: treasury.fundSources.p2pPendingAckCount,
-                    amount: formatMoney(treasury.fundSources.p2pPendingAckAmount, ccy),
-                  })}
-            </div>
+              return (
+                <button
+                  key={row.id}
+                  type="button"
+                  onClick={row.onClick}
+                  className="w-full px-5 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-slate-50/80 dark:hover:bg-[#042634]/70 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                        isHot
+                          ? 'bg-emerald-50/80 dark:bg-[#023430] border-emerald-200/80 dark:border-[#0B5340] text-emerald-700 dark:text-[#00ED64]'
+                          : 'bg-slate-50 dark:bg-[#02232D] border-slate-200/75 dark:border-[#163948] text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
+                        {row.label}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {row.hint.replace(/\s*→\s*$/, '')}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className={`font-mono text-lg font-bold tabular-nums ${countClass}`}>
+                      {row.count}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
-      )}
 
-      {/* Active Qard Hasan Borrowers + This Month Member Clearance */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
-        <MotionCard
-          as="section"
-          hue="amber"
-          className="xl:col-span-6 border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 space-y-3.5 transition-all duration-200"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                {tOv('activeQardHasanMembers')}
-              </h3>
-            </div>
-            <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-              {tOv('activeCountLabel', { count: treasury.activeBorrowers.length })}
-            </span>
-          </div>
-
-          {treasury.activeBorrowers.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
-              {t('sheets.noActiveBorrowers')}
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {treasury.activeBorrowers.map((b) => (
-                <div
-                  key={b.loanId}
-                  className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3 text-[13px]"
-                >
-                  <div className="min-w-0">
-                    {onViewMemberProfile ? (
-                      <button
-                        type="button"
-                        onClick={() => onViewMemberProfile(b.borrowerId)}
-                        className="font-semibold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer text-left"
-                      >
-                        {b.borrowerName}{' '}
-                        <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
-                          ({b.borrowerCode})
-                        </span>
-                      </button>
-                    ) : (
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        {b.borrowerName}{' '}
-                        <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
-                          ({b.borrowerCode})
-                        </span>
-                      </div>
-                    )}
-                    <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                      {b.loanId}
-                      {b.nextDueDate
-                        ? ` · ${tOv('nextDuePrefix', { date: formatShortDate(b.nextDueDate) })}`
-                        : ''}
-                      {b.missedInstallmentsCount > 0 && (
-                        <span className="text-red-600 dark:text-red-400 ml-1.5">
-                          · {t('sheets.overdueCount', { count: b.missedInstallmentsCount })}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="text-right font-mono tabular-nums shrink-0">
-                    <div className="font-semibold text-slate-900 dark:text-white">
-                      {formatMoney(b.mainAmount, ccy)}{' '}
-                      <span className="text-slate-400 dark:text-slate-600 font-normal">/</span>{' '}
-                      <span className="text-amber-700 dark:text-amber-400">
-                        {formatMoney(b.dueAmount, ccy)} {t('sheets.dueLower')}
-                      </span>
-                    </div>
-                    <div className="text-xs text-emerald-700 dark:text-emerald-400">
-                      {t('sheets.repaidAmount', { amount: formatMoney(b.totalRepaid, ccy) })}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </MotionCard>
-
-        <MotionCard
-          as="section"
-          hue="emerald"
-          className="xl:col-span-6 border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 space-y-3.5 transition-all duration-200"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                {tOv('thisMonthClearanceWithMonth', { month: treasury.thisMonthKey })}
-              </h3>
-            </div>
-            <span className="font-mono text-xs text-emerald-700 dark:text-emerald-400 font-semibold">
-              {treasury.thisMonthClearanceClearedMembers}/{treasury.thisMonthClearanceTotalMembers}
-            </span>
-          </div>
-
-          {treasury.thisMonthMemberClearance.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
-              {t('sheets.noActiveContributors')}
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto pr-1 scrollbar-subtle">
-              {treasury.thisMonthMemberClearance.map((entry) => (
-                <div
-                  key={entry.userId}
-                  className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-[13px]"
-                >
-                  <div className="min-w-0">
-                    {onViewMemberProfile ? (
-                      <button
-                        type="button"
-                        onClick={() => onViewMemberProfile(entry.userId)}
-                        className="font-medium text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer text-left truncate"
-                      >
-                        {entry.memberName}{' '}
-                        <span className="font-mono text-slate-500 dark:text-slate-400 font-normal">
-                          ({entry.memberCode})
-                        </span>
-                      </button>
-                    ) : (
-                      <span className="font-medium text-slate-900 dark:text-white">
-                        {entry.memberName} ({entry.memberCode})
-                      </span>
-                    )}
-                    <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                      {formatMoney(entry.contributedAmount, ccy)} /{' '}
-                      {formatMoney(entry.targetAmount, ccy)}
-                    </div>
-                  </div>
-
-                  <span
-                    className={`font-semibold text-xs shrink-0 ${
-                      entry.status === 'cleared'
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : entry.status === 'pending'
-                          ? 'text-amber-700 dark:text-amber-400'
-                          : 'text-red-700 dark:text-red-400'
-                    }`}
-                  >
-                    {entry.status === 'cleared'
-                      ? t('sheets.clearedBadge')
-                      : entry.status === 'pending'
-                        ? t('sheets.pendingReviewBadge')
-                        : t('sheets.dueBadge')}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </MotionCard>
-      </div>
-
-      {/* Admin Governance Oversight + Active Governance Approval Queues */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
-        {isAdmin && (
-          <MotionCard
-            as="section"
-            hue="teal"
-            className="xl:col-span-5 border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between space-y-4 transition-all duration-200"
-          >
+        {/* Right Context Panel: Admin Oversight OR Member Personal Standing */}
+        {isAdmin ? (
+          <section className={`xl:col-span-5 ${SURFACE_CLASS} p-5 flex flex-col justify-between gap-4`}>
             <div className="space-y-3">
-              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{tOv('adminNonContribBadge')}</span>
+              <div className="space-y-0.5">
+                <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  {tOv('adminNonContribBadge')}
+                </div>
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  {tOv('platformOversightTitle')}
+                </h3>
               </div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                {tOv('platformOversightTitle')}
-              </h3>
-              <dl className="divide-y divide-slate-200/75 dark:divide-slate-800 text-[13px] pt-1">
+
+              <dl className="divide-y divide-slate-100 dark:divide-[#163948] text-[13px]">
                 <div className="py-2.5 flex items-center justify-between gap-2">
                   <dt className="text-slate-600 dark:text-slate-300">{tOv('monthlyRateLabel')}</dt>
-                  <dd className="flex items-center gap-2 font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                    <span>{formatMoney(overview.config.monthlyContributionAmount, overview.config.currency || 'BDT')}</span>
+                  <dd className="flex items-center gap-2.5 font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                    <span>{formatMoney(config.monthlyContributionAmount, ccy || 'BDT')}</span>
                     <button
                       type="button"
                       onClick={() =>
@@ -1033,258 +1241,399 @@ export function OverviewView({
                     </button>
                   </dd>
                 </div>
-                {(() => {
-                  const reviewStatus = computeContributionRateReviewStatus(overview.config);
-                  return (
-                    <div className="py-2.5 flex items-center justify-between gap-2">
-                      <dt className="text-slate-600 dark:text-slate-300">
-                        {tOv('rateReviewCycleLabel', { months: reviewStatus.intervalMonths })}
-                      </dt>
-                      <dd className="flex items-center gap-2 font-mono tabular-nums text-xs font-semibold">
-                        <span
-                          className={
-                            reviewStatus.isDue
-                              ? 'text-amber-700 dark:text-amber-300'
-                              : reviewStatus.status === 'reviewed'
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-slate-700 dark:text-slate-200'
-                          }
-                        >
-                          {reviewStatus.isDue
-                            ? tOv('rateReviewDueShort', {
-                                month: formatBillingMonth(reviewStatus.activeCycleMonth),
-                              })
-                            : reviewStatus.status === 'reviewed'
-                              ? tOv('rateReviewNextShort', {
-                                  month: formatBillingMonth(reviewStatus.nextReviewMonth),
-                                })
-                              : tOv('rateReviewNextShort', {
-                                  month: formatBillingMonth(reviewStatus.nextReviewMonth),
-                                })}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onOpenMonthlyRateSettings
-                              ? onOpenMonthlyRateSettings()
-                              : onNavigate('site-settings')
-                          }
-                          className="font-sans text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer whitespace-nowrap"
-                        >
-                          {reviewStatus.isDue ? tOv('reviewNowBtn') : tOv('manageBtn')}
-                        </button>
-                      </dd>
-                    </div>
-                  );
-                })()}
+                {rateReviewStatus && (
+                  <div className="py-2.5 flex items-center justify-between gap-2">
+                    <dt className="text-slate-600 dark:text-slate-300">
+                      {tOv('rateReviewCycleLabel', { months: rateReviewStatus.intervalMonths })}
+                    </dt>
+                    <dd className="flex items-center gap-2.5 font-mono tabular-nums text-xs font-semibold">
+                      <span
+                        className={
+                          rateReviewStatus.isDue
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                        }
+                      >
+                        {rateReviewStatus.isDue
+                          ? tOv('rateReviewDueShort', {
+                              month: formatBillingMonth(rateReviewStatus.activeCycleMonth),
+                            })
+                          : tOv('rateReviewNextShort', {
+                              month: formatBillingMonth(rateReviewStatus.nextReviewMonth),
+                            })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenMonthlyRateSettings
+                            ? onOpenMonthlyRateSettings()
+                            : onNavigate('site-settings')
+                        }
+                        className="font-sans text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer whitespace-nowrap"
+                      >
+                        {rateReviewStatus.isDue ? tOv('reviewNowBtn') : tOv('manageBtn')}
+                      </button>
+                    </dd>
+                  </div>
+                )}
                 <div className="py-2.5 flex items-center justify-between">
-                  <dt className="text-slate-600 dark:text-slate-300">{t('sheets.pendingProfileEdits')}</dt>
-                  <dd className="font-mono font-semibold text-slate-900 dark:text-white">
+                  <dt className="text-slate-600 dark:text-slate-300">
+                    {t('sheets.pendingProfileEdits')}
+                  </dt>
+                  <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                     {treasury.pendingProfileRequestsCount}
                   </dd>
                 </div>
                 <div className="py-2.5 flex items-center justify-between">
-                  <dt className="text-slate-600 dark:text-slate-300">{t('sheets.openDecisionPolls')}</dt>
-                  <dd className="font-mono font-semibold text-slate-900 dark:text-white">
+                  <dt className="text-slate-600 dark:text-slate-300">
+                    {t('sheets.openDecisionPolls')}
+                  </dt>
+                  <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                     {treasury.openDecisionPollsCount}
                   </dd>
                 </div>
                 <div className="py-2.5 flex items-center justify-between">
-                  <dt className="text-slate-600 dark:text-slate-300">{t('sheets.upcomingMeetings')}</dt>
-                  <dd className="font-mono font-semibold text-slate-900 dark:text-white">
+                  <dt className="text-slate-600 dark:text-slate-300">
+                    {t('sheets.upcomingMeetings')}
+                  </dt>
+                  <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                     {treasury.upcomingMeetingsCount}
                   </dd>
                 </div>
               </dl>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2">
-              <button
-                type="button"
-                onClick={() => onNavigate('member-registry')}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-900/15 active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 transition-all"
-              >
-                <Users className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{tNav('usersAndRoles')}</span>
-              </button>
+            <div className="flex items-center gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => onNavigate('site-settings')}
-                className="flex-1 py-2.5 px-4 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white/95 dark:bg-slate-950/75 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 shadow-2xs active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 transition-all"
+                className="flex-1 min-h-[40px] py-2 px-3.5 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-slate-50/70 dark:bg-[#02232D] hover:bg-slate-100 dark:hover:bg-[#082B39] text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <span>{tNav('siteSettings')}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('site-activity')}
+                className="flex-1 min-h-[40px] py-2 px-3.5 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-slate-50/70 dark:bg-[#02232D] hover:bg-slate-100 dark:hover:bg-[#082B39] text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <span>{tNav('siteActivity')}</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
             </div>
-          </MotionCard>
-        )}
+          </section>
+        ) : (
+          <section className={`xl:col-span-5 ${SURFACE_CLASS} p-5 flex flex-col justify-between gap-4`}>
+            <div className="space-y-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <div>
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {t('mobile.mySavings')} · <span className="font-mono">{user.memberCode}</span>
+                  </div>
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">
+                    {tOv('myStandingTitle')}
+                  </h3>
+                </div>
+                <span
+                  className={`text-xs font-semibold whitespace-nowrap shrink-0 ${
+                    personal.dueContributionAmount > 0
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-emerald-700 dark:text-emerald-400'
+                  }`}
+                >
+                  {personal.dueContributionAmount > 0
+                    ? formatMoney(personal.dueContributionAmount, ccy)
+                    : t('mobile.duesClear')}
+                </span>
+              </div>
 
-        <section
-          className={`${isAdmin ? 'xl:col-span-7' : 'xl:col-span-12'} flex flex-col justify-between space-y-3.5`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/75 dark:border-[#123342]/80 animate__animated animate__fadeIn">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              {tOv('activeGovernanceQueues')}
-            </h3>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              {t('sheets.queuesSubtitle')}
-            </span>
+              <div className="py-3 border-y border-slate-100 dark:border-[#163948]">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {t('mobile.mySavings')}
+                </div>
+                <div className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-[#00ED64] mt-0.5">
+                  {formatMoney(personal.totalContributed, ccy)}
+                </div>
+              </div>
+
+              <dl className="divide-y divide-slate-100 dark:divide-[#163948] text-[13px]">
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="text-slate-600 dark:text-slate-400">
+                    {tOv('approvedDepositsCount')}
+                  </dt>
+                  <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
+                    {personal.approvedContributionsCount}
+                    {personal.pendingContributionsCount > 0 && (
+                      <span className="text-xs font-normal text-amber-700 dark:text-amber-400 ml-1.5">
+                        (+{personal.pendingContributionsCount} {tOv('pendingDepositsMine')})
+                      </span>
+                    )}
+                  </dd>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="text-slate-600 dark:text-slate-400">{tOv('eligibleLimitLabel')}</dt>
+                  <dd className="flex items-center gap-2 font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
+                    <span>{formatMoney(maxEligibleLoan, ccy)}</span>
+                    <span
+                      className={`font-sans text-xs font-medium ${
+                        personal.eligibility?.eligible
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      ·{' '}
+                      {personal.eligibility?.eligible
+                        ? tOv('loanStatusEligible')
+                        : tOv('loanStatusIneligible')}
+                    </span>
+                  </dd>
+                </div>
+                {personal.activeLoanDueAmount > 0 && (
+                  <div className="py-2 flex items-center justify-between gap-2">
+                    <dt className="text-slate-600 dark:text-slate-400">
+                      {tOv('activeLoanBalanceLabel')}
+                    </dt>
+                    <dd className="font-mono font-semibold tabular-nums text-amber-700 dark:text-amber-400">
+                      {formatMoney(personal.activeLoanDueAmount, ccy)}
+                    </dd>
+                  </div>
+                )}
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="text-slate-600 dark:text-slate-400">{tOv('nextDueLabel')}</dt>
+                  <dd className="font-mono font-medium tabular-nums text-slate-900 dark:text-white">
+                    {formatShortDate(personal.nextContributionDeadline)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="flex items-center gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => onNavigate('monthly-contribution')}
+                className="flex-1 min-h-[40px] py-2 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <span>{tOv('payContributionBtn')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('my-amanah')}
+                className="flex-1 min-h-[40px] py-2 px-3.5 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-slate-50/70 dark:bg-[#02232D] hover:bg-slate-100 dark:hover:bg-[#082B39] text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <span>{tOv('openMyAmanahBtn')}</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* TIER 5B: Active Qard Hasan Borrowers + Filterable Member Clearance */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        <section className={`xl:col-span-6 ${SURFACE_CLASS} overflow-hidden flex flex-col`}>
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-[#163948] flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2.5 min-w-0">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white truncate">
+                {tOv('activeQardHasanMembers')}
+              </h3>
+              <span className="font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                {tOv('activeCountLabel', { count: treasury.activeBorrowers.length })}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('qard-hasan')}
+              className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {tOv('viewAllBtn')} →
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 flex-1">
-            <button
-              type="button"
-              onClick={() =>
-                canDeskQard && onOpenManagerDeskTab
-                  ? onOpenManagerDeskTab('qard-hasan')
-                  : onNavigate(canDeskQard ? 'committee-desk' : 'qard-hasan')
-              }
-              className="group amanah-card-amber rounded-xl border text-left p-4 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2 animate__animated animate__fadeInUp amanah-stagger-1 hover:-translate-y-0.5"
-            >
-              <div className="flex items-center justify-between gap-2 text-xs text-amber-700 dark:text-amber-400 font-medium">
-                <span>{t('sheets.pendingLoanReviews')}</span>
-                <span className="w-8 h-8 rounded-[10px] bg-amber-100/85 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-500/30 flex items-center justify-center shrink-0">
-                  <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                </span>
+          <div className="p-5 flex-1">
+            {treasury.activeBorrowers.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-[#163948] rounded-xl">
+                {t('sheets.noActiveBorrowers')}
               </div>
-              <div className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {treasury.pendingLoansReviewCount + treasury.pendingShuraReviewCount}
-              </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
-                {canDeskQard
-                  ? pendingGuarantorLoansCount > 0
-                    ? tOv('initiateBallotPlus', { count: pendingGuarantorLoansCount })
-                    : tOv('initiateBallotShort')
-                  : tOv('inspectQardQueue')}
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('voting')}
-              className="group amanah-card-violet rounded-xl border text-left p-4 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2 animate__animated animate__fadeInUp amanah-stagger-2 hover:-translate-y-0.5"
-            >
-              <div className="flex items-center justify-between gap-2 text-xs text-purple-700 dark:text-purple-400 font-medium">
-                <span>{t('sheets.openTwoThirdsBallots')}</span>
-                <span className="w-8 h-8 rounded-[10px] bg-purple-100/85 dark:bg-purple-500/15 border border-purple-200/80 dark:border-purple-500/30 flex items-center justify-center shrink-0">
-                  <Vote className="w-4 h-4 text-purple-600 dark:text-purple-400" aria-hidden="true" />
-                </span>
-              </div>
-              <div className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {treasury.pendingVotesCount}
-              </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium group-hover:text-purple-700 dark:group-hover:text-purple-300 transition-colors">
-                {tOv('castAnonymizedVote')}
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (canDeskContributions && onOpenManagerDeskTab) {
-                  onOpenManagerDeskTab('contributions');
-                } else {
-                  onNavigate(
-                    canDeskContributions
-                      ? 'committee-desk'
-                      : isAdmin || isGovernanceCommittee
-                        ? 'transaction-history'
-                        : 'monthly-contribution'
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-[#163948]">
+                {treasury.activeBorrowers.map((b) => {
+                  const pct =
+                    b.mainAmount > 0
+                      ? Math.min(100, Math.round((b.totalRepaid / b.mainAmount) * 100))
+                      : 0;
+                  return (
+                    <div key={b.loanId} className="py-3 first:pt-0 last:pb-0 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
+                        <div className="min-w-0">
+                          {onViewMemberProfile ? (
+                            <button
+                              type="button"
+                              onClick={() => onViewMemberProfile(b.borrowerId)}
+                              className="font-semibold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer text-left"
+                            >
+                              {b.borrowerName}{' '}
+                              <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
+                                ({b.borrowerCode})
+                              </span>
+                            </button>
+                          ) : (
+                            <div className="font-semibold text-slate-900 dark:text-white">
+                              {b.borrowerName}{' '}
+                              <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
+                                ({b.borrowerCode})
+                              </span>
+                            </div>
+                          )}
+                          <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                            {b.loanId}
+                            {b.nextDueDate
+                              ? ` · ${tOv('nextDuePrefix', { date: formatShortDate(b.nextDueDate) })}`
+                              : ''}
+                            {b.missedInstallmentsCount > 0 && (
+                              <span className="text-rose-600 dark:text-rose-400 ml-1.5 font-sans font-semibold">
+                                · {t('sheets.overdueCount', { count: b.missedInstallmentsCount })}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-right font-mono tabular-nums shrink-0">
+                          <div className="font-semibold text-slate-900 dark:text-white">
+                            {formatMoney(b.mainAmount, ccy)}{' '}
+                            <span className="text-slate-300 dark:text-slate-700 font-normal">/</span>{' '}
+                            <span className="text-amber-700 dark:text-amber-400">
+                              {formatMoney(b.dueAmount, ccy)} {t('sheets.dueLower')}
+                            </span>
+                          </div>
+                          <div className="text-xs text-emerald-700 dark:text-emerald-400">
+                            {t('sheets.repaidAmount', { amount: formatMoney(b.totalRepaid, ccy) })}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="h-1 flex-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                          {tOv('repaidProgressPct', { pct })}
+                        </span>
+                      </div>
+                    </div>
                   );
-                }
-              }}
-              className="group amanah-card-emerald rounded-xl border text-left p-4 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2 animate__animated animate__fadeInUp amanah-stagger-3 hover:-translate-y-0.5"
-            >
-              <div className="flex items-center justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-400 font-medium">
-                <span>{t('sheets.pendingDeposits')}</span>
-                <span className="w-8 h-8 rounded-[10px] bg-emerald-100/85 dark:bg-[#023430] border border-emerald-200/80 dark:border-[#0B5340] flex items-center justify-center shrink-0">
-                  <ShieldCheck
-                    className="w-4 h-4 text-emerald-600 dark:text-[#00ED64]"
-                    aria-hidden="true"
-                  />
-                </span>
+                })}
               </div>
-              <div className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {treasury.pendingContributionsCount}
-              </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">
-                {canDeskContributions
-                  ? tOv('reviewInDeskArrow', {
-                      desk: activeDeskLabel,
-                    })
-                  : tOv('viewSubStatusArrow')}
-              </div>
-            </button>
+            )}
+          </div>
+        </section>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (canDeskQard && onOpenManagerDeskTab) {
-                  onOpenManagerDeskTab('qard-hasan');
-                } else {
-                  onNavigate(canDeskQard ? 'committee-desk' : 'qard-hasan');
-                }
-              }}
-              className="group amanah-card-sky rounded-xl border text-left p-4 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2 animate__animated animate__fadeInUp amanah-stagger-4 hover:-translate-y-0.5"
-            >
-              <div className="flex items-center justify-between gap-2 text-xs text-blue-700 dark:text-blue-400 font-medium">
-                <span>{t('sheets.awaitingDisbursement')}</span>
-                <span className="w-8 h-8 rounded-[10px] bg-blue-100/85 dark:bg-[#072542] border border-blue-200/80 dark:border-[#15467A] flex items-center justify-center shrink-0">
-                  <ShieldCheck
-                    className="w-4 h-4 text-blue-600 dark:text-[#60A5FA]"
-                    aria-hidden="true"
-                  />
-                </span>
+        <section className={`xl:col-span-6 ${SURFACE_CLASS} overflow-hidden flex flex-col`}>
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-[#163948] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-baseline gap-2.5 min-w-0">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white truncate">
+                  {tOv('thisMonthClearanceWithMonth', { month: treasury.thisMonthKey })}
+                </h3>
               </div>
-              <div className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {treasury.pendingDisbursementsCount}
-              </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors">
-                {canDeskQard
-                  ? tOv('confirmPayoutArrow', {
-                      desk: activeDeskLabel,
-                    })
-                  : tOv('multiSigReleaseArrow')}
-              </div>
-            </button>
+              <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
+                {treasury.thisMonthClearanceClearedMembers}/{treasury.thisMonthClearanceTotalMembers}
+              </span>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (canDeskInstallments && onOpenManagerDeskTab) {
-                  onOpenManagerDeskTab('installments');
-                } else {
-                  onNavigate(
-                    canDeskInstallments
-                      ? 'committee-desk'
-                      : isAdmin || isGovernanceCommittee
-                        ? 'transaction-history'
-                        : 'qard-hasan'
-                  );
-                }
-              }}
-              className="group amanah-card-teal rounded-xl border text-left p-4 transition-all duration-150 cursor-pointer sm:col-span-2 lg:col-span-2 flex flex-col justify-between gap-2 animate__animated animate__fadeInUp amanah-stagger-5 hover:-translate-y-0.5"
-            >
-              <div className="flex items-center justify-between gap-2 text-xs text-teal-700 dark:text-teal-400 font-medium">
-                <span>{t('sheets.pendingRepayments')}</span>
-                <span className="w-8 h-8 rounded-[10px] bg-teal-100/85 dark:bg-[#042E38] border border-teal-200/80 dark:border-[#114B59] flex items-center justify-center shrink-0">
-                  <CheckCircle2
-                    className="w-4 h-4 text-teal-600 dark:text-[#2DD4BF]"
-                    aria-hidden="true"
-                  />
-                </span>
+            {treasury.thisMonthMemberClearance.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#02232D] w-fit">
+                {(
+                  [
+                    { id: 'all', label: tOv('filterAll'), count: clearanceCounts.all },
+                    {
+                      id: 'cleared',
+                      label: t('sheets.clearedBadge'),
+                      count: clearanceCounts.cleared,
+                    },
+                    {
+                      id: 'pending',
+                      label: t('sheets.pendingReviewBadge'),
+                      count: clearanceCounts.pending,
+                    },
+                    { id: 'due', label: t('sheets.dueBadge'), count: clearanceCounts.due },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setClearanceFilter(tab.id)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer tabular-nums ${
+                      clearanceFilter === tab.id
+                        ? 'bg-white dark:bg-[#082B39] text-slate-900 dark:text-white font-semibold shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {tab.label} ({tab.count})
+                  </button>
+                ))}
               </div>
-              <div className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {treasury.pendingRepaymentsCount}
+            )}
+          </div>
+
+          <div className="p-5 flex-1">
+            {treasury.thisMonthMemberClearance.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-[#163948] rounded-xl">
+                {t('sheets.noActiveContributors')}
               </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors">
-                {canDeskInstallments
-                  ? tOv('verifyInstallmentsArrow', {
-                      desk: activeDeskLabel,
-                    })
-                  : tOv('inspectReceiptsArrow')}
+            ) : filteredClearance.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-[#163948] rounded-xl">
+                {tOv('noFilterMatches')}
               </div>
-            </button>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-[#163948] max-h-72 overflow-y-auto pr-1 scrollbar-subtle">
+                {filteredClearance.map((entry) => (
+                  <div
+                    key={entry.userId}
+                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-[13px]"
+                  >
+                    <div className="min-w-0">
+                      {onViewMemberProfile ? (
+                        <button
+                          type="button"
+                          onClick={() => onViewMemberProfile(entry.userId)}
+                          className="font-medium text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer text-left truncate"
+                        >
+                          {entry.memberName}{' '}
+                          <span className="font-mono text-slate-500 dark:text-slate-400 font-normal">
+                            ({entry.memberCode})
+                          </span>
+                        </button>
+                      ) : (
+                        <span className="font-medium text-slate-900 dark:text-white">
+                          {entry.memberName} ({entry.memberCode})
+                        </span>
+                      )}
+                      <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        {formatMoney(entry.contributedAmount, ccy)} /{' '}
+                        {formatMoney(entry.targetAmount, ccy)}
+                      </div>
+                    </div>
+
+                    <span
+                      className={`font-semibold text-xs shrink-0 ${
+                        entry.status === 'cleared'
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : entry.status === 'pending'
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-rose-700 dark:text-rose-400'
+                      }`}
+                    >
+                      {entry.status === 'cleared'
+                        ? t('sheets.clearedBadge')
+                        : entry.status === 'pending'
+                          ? t('sheets.pendingReviewBadge')
+                          : t('sheets.dueBadge')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </section>
       </div>

@@ -511,10 +511,10 @@
       "expiresAt": "2026-12-26T09:35:19.000Z"
     },
     {
-      "id": "sha:7e13c2d944bf708c5fcc76f7a7ff7e62d5fa1229",
+      "id": "jti:90efced4-838c-4ef3-ad35-17a3fda6b3bc",
       "userId": "u-2",
-      "revokedAt": "2026-12-19T09:35:19.893Z",
-      "expiresAt": "2026-12-19T09:37:19.000Z"
+      "revokedAt": "2026-12-19T09:42:36.919Z",
+      "expiresAt": "2026-12-26T09:42:36.000Z"
     }
   ],
   "fcmTokens": [],
