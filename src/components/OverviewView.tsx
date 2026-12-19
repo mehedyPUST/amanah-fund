@@ -16,8 +16,9 @@ import {
   Wallet,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
+import type { AppLocale } from '../i18n/config.ts';
 import type {
   Contribution,
   DashboardOverview,
@@ -27,7 +28,11 @@ import type {
 } from '../types/coop.ts';
 import { computeContributionRateReviewStatus } from '../utils/contributionSchedule.ts';
 import { formatBillingMonth, formatMoney, formatShortDate } from '../utils/format.ts';
-import { canAccessCommitteeDeskTab, resolveDashboardRoleAccess } from '../utils/navigation.ts';
+import {
+  canAccessCommitteeDeskTab,
+  getDeskLabel,
+  resolveDashboardRoleAccess,
+} from '../utils/navigation.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
 import type { CommitteeDeskTab } from './CommitteeDeskView.tsx';
@@ -66,6 +71,7 @@ export function OverviewView({
   onViewMemberProfile,
   onOpenP2pAckWindow,
 }: OverviewViewProps) {
+  const locale = useLocale() as AppLocale;
   const t = useTranslations('Dashboard');
   const tOv = useTranslations('Dashboard.overviewView');
   const tNav = useTranslations('Navigation');
@@ -182,11 +188,17 @@ export function OverviewView({
     isAdmin,
     isAccountsMember,
     isShuraMember,
+    isGovernanceCommittee,
     isBankHolderMember,
     isSmsReceiver,
     isCommitteeMember,
     isStaff,
   } = roleAccess;
+  const activeDeskLabel = getDeskLabel(
+    roleAccess.baseRole,
+    locale,
+    roleAccess.activeSessionRole
+  );
   const canDeskQard = canAccessCommitteeDeskTab('qard-hasan', roleAccess);
   const canDeskContributions = canAccessCommitteeDeskTab('contributions', roleAccess);
   const canDeskInstallments = canAccessCommitteeDeskTab('installments', roleAccess);
@@ -267,7 +279,7 @@ export function OverviewView({
         let progressPct = 20;
         let stageCaption = '';
         let barColor = 'bg-amber-500';
-        const deskName = isAdmin ? tNav('governanceDesk') : tNav('managerDesk');
+        const deskName = activeDeskLabel;
         if (loan.status === 'pending_shura_review') {
           const activeRound = loan.shuraReviewRound || 1;
           const signedCount = (loan.shuraReviews || []).filter(
@@ -1175,7 +1187,7 @@ export function OverviewView({
                   onNavigate(
                     canDeskContributions
                       ? 'committee-desk'
-                      : isAdmin
+                      : isAdmin || isGovernanceCommittee
                         ? 'transaction-history'
                         : 'monthly-contribution'
                   );
@@ -1198,7 +1210,7 @@ export function OverviewView({
               <div className="text-xs text-slate-600 dark:text-slate-400 font-medium group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">
                 {canDeskContributions
                   ? tOv('reviewInDeskArrow', {
-                      desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
+                      desk: activeDeskLabel,
                     })
                   : tOv('viewSubStatusArrow')}
               </div>
@@ -1230,7 +1242,7 @@ export function OverviewView({
               <div className="text-xs text-slate-600 dark:text-slate-400 font-medium group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors">
                 {canDeskQard
                   ? tOv('confirmPayoutArrow', {
-                      desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
+                      desk: activeDeskLabel,
                     })
                   : tOv('multiSigReleaseArrow')}
               </div>
@@ -1245,7 +1257,7 @@ export function OverviewView({
                   onNavigate(
                     canDeskInstallments
                       ? 'committee-desk'
-                      : isAdmin
+                      : isAdmin || isGovernanceCommittee
                         ? 'transaction-history'
                         : 'qard-hasan'
                   );
@@ -1268,7 +1280,7 @@ export function OverviewView({
               <div className="text-xs text-slate-600 dark:text-slate-400 font-medium group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors">
                 {canDeskInstallments
                   ? tOv('verifyInstallmentsArrow', {
-                      desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
+                      desk: activeDeskLabel,
                     })
                   : tOv('inspectReceiptsArrow')}
               </div>

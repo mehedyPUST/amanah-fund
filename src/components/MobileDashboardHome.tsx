@@ -13,7 +13,8 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import type { AppLocale } from '../i18n/config.ts';
 import {
   MobileActivityRowsSkeleton,
   MobileDashboardHomeSkeleton,
@@ -40,6 +41,7 @@ import {
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import {
   canAccessCommitteeDeskTab,
+  getDeskLabel,
   resolveDashboardRoleAccess,
 } from '../utils/navigation.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
@@ -365,6 +367,7 @@ export function MobileDashboardHome({
   const router = useRouter();
   const { setUser, switchSessionRole } = useCoopSession();
   const toast = useToast();
+  const locale = useLocale() as AppLocale;
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('Navigation');
   const tDash = useTranslations('Dashboard');
@@ -393,6 +396,11 @@ export function MobileDashboardHome({
     isGovernanceCommittee,
     isCommitteeMember,
   } = roleAccess;
+  const activeDeskLabel = getDeskLabel(
+    roleAccess.baseRole,
+    locale,
+    resolvedActiveRole
+  );
   const canDeskQard = canAccessCommitteeDeskTab('qard-hasan', roleAccess);
   const canDeskContributions = canAccessCommitteeDeskTab('contributions', roleAccess);
   const canDeskInstallments = canAccessCommitteeDeskTab('installments', roleAccess);
@@ -668,7 +676,7 @@ export function MobileDashboardHome({
     } else if (loan.status === 'pending_manager_review') {
       progressPct = 35;
       stageCaption = tDash('mobile.queuedInDesk', {
-        desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
+        desk: activeDeskLabel,
       });
     } else if (loan.status === 'pending_vote') {
       progressPct = 60;
@@ -886,7 +894,7 @@ export function MobileDashboardHome({
     ),
     'committee-desk': makeTile(
       'committee-desk',
-      isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
+      activeDeskLabel,
       () => onNavigate('committee-desk'),
       { badge: pendingBadgeCount('committee-desk') }
     ),
@@ -1702,7 +1710,7 @@ export function MobileDashboardHome({
                     ? pendingGuarantorLoansCount > 0
                       ? tDash('sheets.initiateBallotGuarantor', { count: pendingGuarantorLoansCount })
                       : tDash('sheets.initiateBallotInDesk', {
-                          desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
+                          desk: activeDeskLabel,
                         })
                     : tDash('sheets.inspectLoanQueue')}
                 </div>
@@ -1754,7 +1762,7 @@ export function MobileDashboardHome({
                 onNavigate(
                   canDeskContributions
                     ? 'committee-desk'
-                    : isAdmin
+                    : isAdmin || isGovernanceCommittee
                       ? 'transaction-history'
                       : 'monthly-contribution'
                 );
@@ -1772,7 +1780,7 @@ export function MobileDashboardHome({
                 <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                   {canDeskContributions
                     ? tDash('sheets.reviewInDesk', {
-                        desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
+                        desk: activeDeskLabel,
                       })
                     : tDash('sheets.viewContribStatus')}
                 </div>
@@ -1806,7 +1814,7 @@ export function MobileDashboardHome({
                 <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                   {canDeskQard
                     ? tDash('sheets.confirmPayoutInDesk', {
-                        desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
+                        desk: activeDeskLabel,
                       })
                     : tDash('sheets.multiSigRelease')}
                 </div>
@@ -1829,7 +1837,7 @@ export function MobileDashboardHome({
                 onNavigate(
                   canDeskInstallments
                     ? 'committee-desk'
-                    : isAdmin
+                    : isAdmin || isGovernanceCommittee
                       ? 'transaction-history'
                       : 'qard-hasan'
                 );
@@ -1847,7 +1855,7 @@ export function MobileDashboardHome({
                 <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                   {canDeskInstallments
                     ? tDash('sheets.verifyInstallmentsInDesk', {
-                        desk: isAdmin ? tNav('governanceDesk') : tNav('managerDesk'),
+                        desk: activeDeskLabel,
                       })
                     : tDash('sheets.inspectInstallmentReceipts')}
                 </div>

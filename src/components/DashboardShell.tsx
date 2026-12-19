@@ -110,6 +110,7 @@ import {
   canAccessDashboardSection,
   getAllowedCommitteeDeskTabs,
   getDashboardSectionLabel,
+  getRoleSidebarSections,
   normalizeRequestedDashboardSection,
   resolveDashboardRoleAccess,
   resolveRoleAccessForSessionRole,
@@ -177,6 +178,22 @@ const ADMIN_NAV_ITEMS: NavItemConfig[] = [
   { id: 'site-settings', label: 'Site Settings', Icon: Settings2, group: 'admin', iconColor: 'slate' },
   { id: 'site-activity', label: 'Site Activity', Icon: Activity, group: 'admin', iconColor: 'rose' },
 ];
+
+const NAV_ITEM_BY_ID: Partial<Record<DashboardSectionId, NavItemConfig>> = {
+  'fund-overview': MEMBER_NAV_ITEMS[0],
+  'my-amanah': MEMBER_NAV_ITEMS[1],
+  'transaction-history': MEMBER_NAV_ITEMS[2],
+  'balance-sheet': MEMBER_NAV_ITEMS[3],
+  voting: MEMBER_NAV_ITEMS[4],
+  meetings: MEMBER_NAV_ITEMS[5],
+  members: MEMBER_NAV_ITEMS[6],
+  committees: MEMBER_NAV_ITEMS[7],
+  statistics: MEMBER_NAV_ITEMS[8],
+  notifications: MEMBER_NAV_ITEMS[9],
+  'my-profile': MEMBER_NAV_ITEMS[10],
+  'committee-desk': COMMITTEE_NAV_ITEMS[0],
+  'member-registry': COMMITTEE_NAV_ITEMS[1],
+};
 
 const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> = {
   'fund-overview': 'emerald',
@@ -1112,14 +1129,26 @@ export function DashboardShell() {
     };
   }, [activeUserId, queryClient, refreshUser]);
 
+  const roleSidebarSections = useMemo(
+    () => getRoleSidebarSections(activeSessionRole),
+    [activeSessionRole]
+  );
+
   const visibleNav = useMemo(() => {
+    if (roleSidebarSections) {
+      return roleSidebarSections
+        .map((id) => NAV_ITEM_BY_ID[id])
+        .filter((item): item is NavItemConfig =>
+          Boolean(item && canAccessDashboardSection(item.id, roleAccess))
+        );
+    }
     const rawItems = isAdmin
       ? [...ADMIN_PRIMARY_ITEMS, ...ADMIN_NAV_ITEMS]
       : isCommitteeMember
         ? [...MEMBER_NAV_ITEMS, ...COMMITTEE_NAV_ITEMS]
         : MEMBER_NAV_ITEMS;
     return rawItems.filter((item) => canAccessDashboardSection(item.id, roleAccess));
-  }, [isAdmin, isCommitteeMember, roleAccess]);
+  }, [isAdmin, isCommitteeMember, roleAccess, roleSidebarSections]);
 
   const resolveNavDirection = useCallback(
     (fromId: DashboardSectionId, toId: DashboardSectionId): number => {
@@ -1129,7 +1158,7 @@ export function DashboardShell() {
 
       const mobileOrder: DashboardSectionId[] = [
         'fund-overview',
-        !isAdmin ? 'my-amanah' : 'transaction-history',
+        isAdmin || roleSidebarSections ? 'transaction-history' : 'my-amanah',
         'balance-sheet',
         'notifications',
       ];
@@ -1146,7 +1175,7 @@ export function DashboardShell() {
       }
       return 0;
     },
-    [isAdmin, visibleNav]
+    [isAdmin, roleSidebarSections, visibleNav]
   );
 
   const navigateToPage = useCallback(
@@ -1787,7 +1816,7 @@ export function DashboardShell() {
     const toneStyle = SIDEBAR_TONE_STYLES[SECTION_TONE_MAP[item.id] || 'emerald'];
     const chipTone = NAV_ICON_CHIP_STYLES[item.iconColor || 'emerald'];
     const collapsed = !isMobile && sidebarCollapsed;
-    const label = getDashboardSectionLabel(item.id, roleAccess.baseRole, locale);
+    const label = getDashboardSectionLabel(item.id, roleAccess.baseRole, locale, activeSessionRole);
     return (
       <button
         key={item.id}
@@ -1932,8 +1961,15 @@ export function DashboardShell() {
   }
 
   function renderDashboardNavItems(isMobile = false) {
-    const primaryItems = isAdmin ? ADMIN_PRIMARY_ITEMS : MEMBER_NAV_ITEMS;
     const collapsed = !isMobile && sidebarCollapsed;
+    if (roleSidebarSections) {
+      return (
+        <div className="space-y-0.5">
+          {visibleNav.map((item) => renderNavButton(item, isMobile))}
+        </div>
+      );
+    }
+    const primaryItems = isAdmin ? ADMIN_PRIMARY_ITEMS : MEMBER_NAV_ITEMS;
     const moneyItems = primaryItems.filter((item) => item.group === 'moneyTreasury');
     const shuraItems = primaryItems.filter((item) => item.group === 'cooperativeShura');
     const accountItems = primaryItems.filter((item) => item.group === 'accountApp');
@@ -2093,6 +2129,102 @@ export function DashboardShell() {
   }
 
   function renderMobileDrawerNav() {
+    if (roleSidebarSections) {
+      const items = visibleNav.map((item) => {
+        const count = pendingBadgeCount(item.id);
+        return {
+          id: item.id,
+          label: getDashboardSectionLabel(item.id, roleAccess.baseRole, locale, activeSessionRole),
+          Icon: item.Icon,
+          iconColor: item.iconColor,
+          badge: count,
+          blink:
+            item.id === 'notifications' && count > 0
+              ? hasUnreadPriorityNotification
+                ? ('red' as const)
+                : ('amber' as const)
+              : undefined,
+          active: activeSection === item.id,
+          accent: SECTION_TONE_MAP[item.id] || 'emerald',
+          onClick: () => navigateToPage(item.id, true),
+        };
+      });
+      return (
+        <div className="space-y-0.5">
+          {items.map((item) => {
+            const Icon = item.Icon;
+            const toneStyle = SIDEBAR_TONE_STYLES[item.accent || 'emerald'];
+            const chipTone =
+              NAV_ICON_CHIP_STYLES[
+                item.iconColor ||
+                  SECTION_ICON_COLOR_MAP[item.id as DashboardSectionId] ||
+                  'emerald'
+              ];
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                aria-current={item.active ? 'page' : undefined}
+                className={`relative group w-full min-h-[40px] px-2.5 py-2 text-[14px] leading-snug rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer text-left ${
+                  item.active
+                    ? toneStyle.activeText
+                    : 'text-slate-700 dark:text-slate-300 font-medium hover:bg-slate-100/70 dark:hover:bg-slate-800/70'
+                }`}
+              >
+                {item.active && (
+                  <motion.span
+                    layoutId="mobile-drawer-active-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className={`absolute inset-0 rounded-xl ${toneStyle.pillBg}`}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                      item.active
+                        ? toneStyle.activeIconBox
+                        : `${chipTone.box} shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-none`
+                    }`}
+                  >
+                    <Icon
+                      className={`w-[15px] h-[15px] shrink-0 ${
+                        item.active ? toneStyle.activeIcon : chipTone.icon
+                      }`}
+                      strokeWidth={item.active ? 2 : 1.75}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {typeof item.badge === 'number' &&
+                  item.badge > 0 &&
+                  (item.blink ? (
+                    <span className="relative z-10 inline-flex items-center gap-1.5 shrink-0">
+                      <NotificationBlinkMarker variant={item.blink} size="sm" />
+                      <span
+                        className={`font-mono text-xs tabular-nums font-semibold ${
+                          item.blink === 'red'
+                            ? 'text-red-600 dark:text-red-400'
+                            : 'text-amber-700 dark:text-amber-400'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="relative z-10 font-mono text-xs tabular-nums text-amber-700 dark:text-amber-400 font-semibold shrink-0">
+                      {item.badge}
+                    </span>
+                  ))}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+
     const moneyItems = isAdmin
       ? [
           {
@@ -2217,7 +2349,7 @@ export function DashboardShell() {
       ? ADMIN_NAV_ITEMS.filter((item) => canAccessDashboardSection(item.id, roleAccess)).map(
           (item) => ({
             id: item.id,
-            label: getDashboardSectionLabel(item.id, roleAccess.baseRole, locale),
+            label: getDashboardSectionLabel(item.id, roleAccess.baseRole, locale, activeSessionRole),
             Icon: item.Icon,
             iconColor: item.iconColor,
             badge: pendingBadgeCount(item.id),
@@ -2230,7 +2362,7 @@ export function DashboardShell() {
         ? COMMITTEE_NAV_ITEMS.filter((item) => canAccessDashboardSection(item.id, roleAccess)).map(
             (item) => ({
               id: item.id,
-              label: getDashboardSectionLabel(item.id, roleAccess.baseRole, locale),
+              label: getDashboardSectionLabel(item.id, roleAccess.baseRole, locale, activeSessionRole),
               Icon: item.Icon,
               iconColor: item.iconColor,
               badge: pendingBadgeCount(item.id),
@@ -2353,7 +2485,7 @@ export function DashboardShell() {
                   exit="exit"
                   className="font-display font-bold lg:font-semibold text-slate-900 dark:text-white truncate text-[15px] sm:text-base lg:text-sm tracking-tight"
                 >
-                  {getDashboardSectionLabel(activeSection, roleAccess.baseRole, locale)}
+                  {getDashboardSectionLabel(activeSection, roleAccess.baseRole, locale, activeSessionRole)}
                 </motion.h1>
               </AnimatePresence>
             </div>
@@ -3314,7 +3446,7 @@ export function DashboardShell() {
                 badge: 0,
                 priorityBlink: false,
               },
-              !isAdmin
+              !isAdmin && !roleSidebarSections
                 ? {
                     id: 'my-amanah',
                     label: tNav('myAmanah'),

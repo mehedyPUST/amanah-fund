@@ -18,6 +18,9 @@ import {
   canAccessCommitteeDeskTab,
   canAccessDashboardSection,
   getAllowedCommitteeDeskTabs,
+  getDashboardSectionLabel,
+  getDeskLabel,
+  getRoleSidebarSections,
   normalizeRequestedDashboardSection,
   resolveDashboardRoleAccess,
   resolveRoleAccessForSessionRole,
@@ -482,5 +485,57 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
         }
       }
     }
+  });
+
+  it('scopes sidebar links and desk labels for shura_member and accounts_committee', () => {
+    const expectedSections: readonly DashboardSectionId[] = [
+      'fund-overview',
+      'transaction-history',
+      'balance-sheet',
+      'voting',
+      'meetings',
+      'committees',
+      'committee-desk',
+      'notifications',
+    ];
+
+    expect(getRoleSidebarSections('shura_member')).toEqual(expectedSections);
+    expect(getRoleSidebarSections('accounts_committee')).toEqual(expectedSections);
+    expect(getRoleSidebarSections('member')).toBeNull();
+    expect(getRoleSidebarSections('admin')).toBeNull();
+    expect(getRoleSidebarSections('bank_holder')).toBeNull();
+
+    expect(getDeskLabel('member', 'en', 'shura_member')).toBe('Shura Desk');
+    expect(getDeskLabel('member', 'bn', 'shura_member')).toBe('শূরা ডেস্ক');
+    expect(getDeskLabel('member', 'en', 'accounts_committee')).toBe('Accounts Desk');
+    expect(getDeskLabel('member', 'bn', 'accounts_committee')).toBe('হিসাব ডেস্ক');
+
+    expect(
+      expectedSections.map((id) => getDashboardSectionLabel(id, 'member', 'en', 'shura_member'))
+    ).toEqual([
+      'Overview',
+      'Transactions',
+      'Balance Sheet',
+      'Poll',
+      'Meetings',
+      'Committees',
+      'Shura Desk',
+      'Notifications',
+    ]);
+
+    expect(
+      expectedSections.map((id) =>
+        getDashboardSectionLabel(id, 'member', 'en', 'accounts_committee')
+      )
+    ).toEqual([
+      'Overview',
+      'Transactions',
+      'Balance Sheet',
+      'Poll',
+      'Meetings',
+      'Committees',
+      'Accounts Desk',
+      'Notifications',
+    ]);
   });
 });

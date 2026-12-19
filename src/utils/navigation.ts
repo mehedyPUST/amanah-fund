@@ -320,9 +320,46 @@ export function normalizeRequestedDashboardSection(
   };
 }
 
-export function getDeskLabel(role?: UserRole | null, locale: AppLocale = 'bn'): string {
+export const SHURA_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
+  'fund-overview',
+  'transaction-history',
+  'balance-sheet',
+  'voting',
+  'meetings',
+  'committees',
+  'committee-desk',
+  'notifications',
+] as const;
+
+export const ACCOUNTS_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
+  'fund-overview',
+  'transaction-history',
+  'balance-sheet',
+  'voting',
+  'meetings',
+  'committees',
+  'committee-desk',
+  'notifications',
+] as const;
+
+export function getRoleSidebarSections(
+  sessionRole?: SessionRole | null
+): readonly DashboardSectionId[] | null {
+  if (sessionRole === 'shura_member') return SHURA_SIDEBAR_SECTIONS;
+  if (sessionRole === 'accounts_committee') return ACCOUNTS_SIDEBAR_SECTIONS;
+  return null;
+}
+
+export function getDeskLabel(
+  role?: UserRole | null,
+  locale: AppLocale = 'bn',
+  sessionRole?: SessionRole | null
+): string {
   const nav = getMessagesForLocale(locale).Navigation;
-  return role === 'admin' ? nav.governanceDesk : nav.managerDesk;
+  if (sessionRole === 'shura_member') return nav.shuraDesk || 'Shura Desk';
+  if (sessionRole === 'accounts_committee') return nav.accountsDesk || 'Accounts Desk';
+  if (role === 'admin' || sessionRole === 'admin') return nav.governanceDesk;
+  return nav.managerDesk;
 }
 
 export function getRegistryLabel(role?: UserRole | null, locale: AppLocale = 'bn'): string {
@@ -333,7 +370,8 @@ export function getRegistryLabel(role?: UserRole | null, locale: AppLocale = 'bn
 export function getDashboardSectionLabel(
   sectionId: DashboardSectionId,
   role?: UserRole | null,
-  locale: AppLocale = 'bn'
+  locale: AppLocale = 'bn',
+  sessionRole?: SessionRole | null
 ): string {
   const nav = getMessagesForLocale(locale).Navigation;
   switch (sectionId) {
@@ -366,7 +404,7 @@ export function getDashboardSectionLabel(
     case 'member-profile':
       return nav.memberProfile;
     case 'committee-desk':
-      return getDeskLabel(role, locale);
+      return getDeskLabel(role, locale, sessionRole);
     case 'member-registry':
       return getRegistryLabel(role, locale);
     case 'site-settings':

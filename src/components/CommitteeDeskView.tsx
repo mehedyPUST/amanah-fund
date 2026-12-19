@@ -1645,6 +1645,23 @@ export function CommitteeDeskView({
         ? 'grid-cols-2 sm:grid-cols-4'
         : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7';
 
+  const deskTitle =
+    user.role === 'admin'
+      ? t('governanceTitle')
+      : isShuraMember
+        ? t('shuraTitle')
+        : isAccountsMember
+          ? t('accountsTitle')
+          : t('title');
+  const deskSubtitle =
+    user.role === 'admin'
+      ? t('headerSubtitle')
+      : isShuraMember
+        ? t('shuraHeaderSubtitle')
+        : isAccountsMember
+          ? t('accountsHeaderSubtitle')
+          : t('headerSubtitle');
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -1658,10 +1675,10 @@ export function CommitteeDeskView({
           <div className="space-y-0.5 sm:space-y-1">
             <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
               <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="line-clamp-1">{t('title')}</span>
+              <span className="line-clamp-1">{deskTitle}</span>
             </div>
             <h2 className="text-sm sm:text-lg font-semibold text-slate-900 dark:text-white">
-              {t('headerSubtitle')}
+              {deskSubtitle}
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">

@@ -560,7 +560,13 @@ export function buildBellAlerts({
 
   if ((isShuraMember || isAdmin) && (overview?.treasury.pendingShuraReviewCount || 0) > 0) {
     const count = overview?.treasury.pendingShuraReviewCount || 0;
-    const deskLabel = isAdmin ? tNotif('view.governanceDesk') : tNotif('view.managerDesk');
+    const deskLabel = isAdmin
+      ? tNotif('view.governanceDesk')
+      : isShuraMember
+        ? tNotif('view.shuraDesk')
+        : isAccountsMember
+          ? tNotif('view.accountsDesk')
+          : tNotif('view.managerDesk');
     list.push({
       id: 'staff-pending-shura-reviews',
       group: 'governance',
@@ -577,7 +583,13 @@ export function buildBellAlerts({
 
   if ((isGovernanceCommittee || isAdmin) && (overview?.treasury.pendingLoansReviewCount || 0) > 0) {
     const count = overview?.treasury.pendingLoansReviewCount || 0;
-    const deskLabel = isAdmin ? tNotif('view.governanceDesk') : tNotif('view.managerDesk');
+    const deskLabel = isAdmin
+      ? tNotif('view.governanceDesk')
+      : isShuraMember
+        ? tNotif('view.shuraDesk')
+        : isAccountsMember
+          ? tNotif('view.accountsDesk')
+          : tNotif('view.managerDesk');
     list.push({
       id: 'staff-pending-loan-reviews',
       group: 'treasury',
@@ -588,7 +600,11 @@ export function buildBellAlerts({
       detail: tNotif('bell.loansAwaitingVoteDetail', { count, desk: deskLabel }),
       timestampLabel: isAdmin
         ? tNotif('bell.governanceDeskQueue')
-        : tNotif('bell.managerDeskQueue'),
+        : isShuraMember
+          ? tNotif('bell.shuraDeskQueue')
+          : isAccountsMember
+            ? tNotif('bell.accountsDeskQueue')
+            : tNotif('bell.managerDeskQueue'),
       targetTab: 'committee-desk',
       managerDeskTab: 'qard-hasan',
     });
@@ -609,7 +625,11 @@ export function buildBellAlerts({
         ? tNotif('bell.depositsSmsReceiverTitle')
         : tNotif('bell.depositsAwaitingVerificationTitle'),
       detail: tNotif('bell.depositsAwaitingVerificationDetail', { count }),
-      timestampLabel: tNotif('bell.managerDeskQueue'),
+      timestampLabel: isAccountsMember
+        ? tNotif('bell.accountsDeskQueue')
+        : isAdmin
+          ? tNotif('bell.governanceDeskQueue')
+          : tNotif('bell.managerDeskQueue'),
       targetTab: 'committee-desk',
       managerDeskTab: 'contributions',
     });

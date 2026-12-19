@@ -18,7 +18,8 @@ import {
   Volume2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import type { AppLocale } from '../i18n/config.ts';
 import Skeleton from 'react-loading-skeleton';
 import { queryKeys } from '../lib/queryKeys.ts';
 import type {
@@ -43,6 +44,7 @@ import { getWorkspaceToken, type WorkspaceSessionInfo } from '../utils/googleWor
 import {
   canAccessCommitteeDeskTab,
   canAccessDashboardSection,
+  getDeskLabel,
   resolveDashboardRoleAccess,
 } from '../utils/navigation.ts';
 import { scrollFilterButtonWithNeighbors } from '../utils/scrollFilterBar.ts';
@@ -173,6 +175,7 @@ export function NotificationsView({
   onOpenManagerDeskTab,
   onRefresh,
 }: NotificationsViewProps) {
+  const locale = useLocale() as AppLocale;
   const tNotif = useTranslations('Notifications');
   const t = useTranslations('Notifications.view');
   const { setUser } = useCoopSession();
@@ -1148,7 +1151,11 @@ export function NotificationsView({
                         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:pt-2 shrink-0 [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:justify-center [&>button]:min-h-[44px] sm:[&>button]:min-h-0">
                           {(() => {
                             const subjLower = group.title.toLowerCase();
-                            const deskLabel = roleAccess.isAdmin ? t('governanceDesk') : t('managerDesk');
+                            const deskLabel = getDeskLabel(
+                              roleAccess.baseRole,
+                              locale,
+                              roleAccess.activeSessionRole
+                            );
                             if (
                               canDeskQard &&
                               group.type === 'loan_vote_requested' &&
