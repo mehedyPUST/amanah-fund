@@ -1356,9 +1356,11 @@ export function LoansView({
     } else if (myActiveOrPendingLoan.status === 'pending_shura_review') {
       const round = myActiveOrPendingLoan.shuraReviewRound || 1;
       const reqSigs = Math.max(5, myActiveOrPendingLoan.shuraRequiredSignatures || 5);
-      const sigs = (myActiveOrPendingLoan.shuraReviews || []).filter(
-        (r) => r.decision === 'approve' && r.round === round
-      ).length;
+      const sigs =
+        myActiveOrPendingLoan.shuraVotesCount ??
+        (myActiveOrPendingLoan.shuraReviews || []).filter(
+          (r) => r.decision === 'approve' && r.round === round
+        ).length;
       loanProgressPct = Math.min(85, Math.max(15, Math.round((sigs / Math.max(1, reqSigs)) * 80)));
       loanProgressCaption = t('progressShuraReview', { count: sigs, total: reqSigs });
       loanBarColorClass = 'bg-amber-500';
@@ -1694,8 +1696,8 @@ export function LoansView({
                       <span>{loan.purpose}</span>
                     </div>
                     {loan.shuraDeclineSummary && (
-                      <p className="text-rose-800 dark:text-rose-300">
-                        <strong>{loan.shuraDeclineSummary.declinedByName}:</strong> “
+                      <p className="text-rose-800 dark:text-rose-300 leading-relaxed">
+                        <strong>{t('declinedByShuraLabel')}:</strong> “
                         {loan.shuraDeclineSummary.reason}”
                       </p>
                     )}
@@ -1704,18 +1706,58 @@ export function LoansView({
                     <button
                       type="button"
                       onClick={() => setDossierLoan(loan)}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{t('previewDossierBtn')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setModal({
+                          mode: 'confirm',
+                          tone: 'emerald',
+                          title: t('appealModalTitle', { id: appId }),
+                          description: t('appealModalDesc'),
+                          details: [
+                            { label: t('detailApplication'), value: appId },
+                            { label: t('detailAmount'), value: formatMoney(loan.amount, ccy) },
+                            ...(loan.shuraDeclineSummary?.reason
+                              ? [
+                                  {
+                                    label: t('declinedByShuraLabel'),
+                                    value: loan.shuraDeclineSummary.reason,
+                                  },
+                                ]
+                              : []),
+                          ],
+                          inputLabel: t('appealNoteLabel'),
+                          inputPlaceholder: t('appealNotePlaceholder'),
+                          inputRequired: true,
+                          inputMultiline: true,
+                          confirmLabel: t('appealConfirmBtn'),
+                          run: async (appealNote) => {
+                            await api.appealLoan(loan.id, appealNote.trim());
+                            setModal(null);
+                            await onRefresh();
+                            toast.success(
+                              t('appealSentTitle'),
+                              t('appealSentDesc', { id: appId })
+                            );
+                          },
+                        })
+                      }
+                      className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('appealReconsiderBtn')}</span>
                     </button>
                     {onResubmitLoan && (
                       <button
                         type="button"
                         onClick={() => onResubmitLoan(loan)}
-                        className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 text-xs font-medium hover:bg-emerald-50 dark:hover:bg-emerald-950/30 inline-flex items-center gap-1.5 cursor-pointer"
                       >
-                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{t('reviseResubmitBtn')}</span>
                       </button>
                     )}
@@ -1725,20 +1767,23 @@ export function LoansView({
                         setModal({
                           mode: 'confirm',
                           tone: 'amber',
-                          title: t('withdrawTitle'),
-                          description: t('withdrawDesc', { id: appId }),
-                          confirmLabel: t('confirmWithdrawBtn'),
+                          title: t('ackDismissTitle', { id: appId }),
+                          description: t('ackDismissDesc', { id: appId }),
+                          confirmLabel: t('ackDismissConfirmBtn'),
                           run: async () => {
-                            await api.withdrawLoan(loan.id);
+                            await api.acknowledgeDismissLoan(loan.id);
                             setModal(null);
                             await onRefresh();
-                            toast.success(t('withdrawnTitle'), t('withdrawnDesc', { id: appId }));
+                            toast.success(
+                              t('ackDismissedTitle'),
+                              t('ackDismissedDesc', { id: appId })
+                            );
                           },
                         })
                       }
                       className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-medium hover:bg-amber-50 dark:hover:bg-amber-950/30 cursor-pointer"
                     >
-                      {t('withdrawBtn')}
+                      {t('ackDismissBtn')}
                     </button>
                   </div>
                 </article>
@@ -1764,9 +1809,12 @@ export function LoansView({
               const appId = loan.applicationId || loan.id;
               const round = loan.shuraReviewRound || 1;
               const reqSigs = Math.max(5, loan.shuraRequiredSignatures || 5);
-              const roundReviews = (loan.shuraReviews || []).filter((r) => r.round === round);
-              const approvalsCount = roundReviews.filter((r) => r.decision === 'approve').length;
-              const alreadySigned = roundReviews.some((r) => r.memberId === user.id);
+              const roundReviews = (loan.shuraReviews || []).filter((r) => (r.round || 1) === round);
+              const votesCastCount =
+                loan.shuraVotesCount ?? roundReviews.filter((r) => r.decision === 'approve').length;
+              const alreadySigned =
+                Boolean(loan.hasCurrentUserShuraReviewed) ||
+                roundReviews.some((r) => r.isSelf || r.memberId === user.id);
               const urgency = loan.urgencyLevel || 'normal';
 
               return (
@@ -1801,17 +1849,11 @@ export function LoansView({
                       </p>
                       <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-mono text-slate-600 dark:text-slate-300">
                         <span>
-                          {t('shuraSignaturesProgress', { count: approvalsCount, total: reqSigs })}
+                          {t('shuraSignaturesProgress', { count: votesCastCount, total: reqSigs })}
                         </span>
-                        {roundReviews.map((rev) => (
-                          <span
-                            key={rev.memberId}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100/80 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300"
-                          >
-                            <Check className="w-3 h-3" />
-                            <span>{rev.memberName}</span>
-                          </span>
-                        ))}
+                        <span className="font-sans text-[11px] text-slate-500 dark:text-slate-400">
+                          · {t('shuraConfidentialHint')}
+                        </span>
                       </div>
                     </div>
 

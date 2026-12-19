@@ -78,6 +78,10 @@ import {
   getActiveCommitteeTerm,
   getEffectiveMemberCommitteeAccess,
   getMemberCommitteeAccess,
+  isShuraRoundFinalApproved,
+  redactShuraDeclineSummary,
+  sanitizeShuraReviewsForViewer,
+  sanitizeSignedLoanDocumentForViewer,
 } from './loanWorkflowService.ts';
 
 export function queueEmailNotification(
@@ -960,12 +964,15 @@ export function buildDashboardOverview(
   );
   const committeeAccess = getEffectiveMemberCommitteeAccess(state, currentUser);
   const pendingMyShuraSignatureCount = committeeAccess.isShuraMember
-    ? projectLoans.filter(
-        (l) =>
-          l.status === 'pending_shura_review' &&
-          l.borrowerId !== currentUser.id &&
-          !(l.shuraReviews || []).some((r) => r.memberId === currentUser.id && r.decision === 'approve')
-      ).length
+    ? projectLoans.filter((l) => {
+        if (l.status !== 'pending_shura_review' || l.borrowerId === currentUser.id) return false;
+        const activeRound = l.shuraReviewRound || 1;
+        return !(l.shuraReviews || []).some(
+          (r) =>
+            r.memberId === currentUser.id &&
+            (r.round || 1) === activeRound
+        );
+      }).length
     : 0;
   const pendingAccountsDisbursementCount = committeeAccess.isAccountsMember
     ? projectLoans.filter(
@@ -1228,7 +1235,7 @@ export function hydrateLoanForViewer(
       ]
     : [];
 
-  const signedApplicationJson = canDecryptSensitive
+  const rawSignedApplicationJson = canDecryptSensitive
     ? loan.signedApplicationJson ||
       (state
         ? buildSignedLoanApplicationJson({
@@ -1239,8 +1246,42 @@ export function hydrateLoanForViewer(
         : undefined)
     : undefined;
 
+  const activeShuraRound = loan.shuraReviewRound || 1;
+  const rawShuraReviews = Array.isArray(loan.shuraReviews) ? loan.shuraReviews : [];
+  const rawShuraHistory = Array.isArray(loan.shuraReviewHistory) ? loan.shuraReviewHistory : [];
+  const shuraFinalApproved = isShuraRoundFinalApproved(loan);
+  const shuraVotesCount = rawShuraReviews.filter(
+    (r) => (r.round || 1) === activeShuraRound
+  ).length;
+  const hasCurrentUserShuraReviewed = rawShuraReviews.some(
+    (r) => r.memberId === viewer.id && (r.round || 1) === activeShuraRound
+  );
+  const sanitizedShuraReviews = sanitizeShuraReviewsForViewer({
+    reviews: rawShuraReviews,
+    round: activeShuraRound,
+    viewerId: viewer.id,
+    revealApprovedIdentities: shuraFinalApproved,
+  });
+  // Never reveal peer voter or decliner identities in prior round history.
+  const sanitizedShuraHistory = sanitizeShuraReviewsForViewer({
+    reviews: rawShuraHistory,
+    round: activeShuraRound,
+    viewerId: viewer.id,
+    revealApprovedIdentities: false,
+  });
+  const sanitizedShuraDeclineSummary = redactShuraDeclineSummary(loan.shuraDeclineSummary);
+  const signedApplicationJson = rawSignedApplicationJson
+    ? sanitizeSignedLoanDocumentForViewer(rawSignedApplicationJson, loan, viewer.id)
+    : undefined;
+
   return {
     ...loan,
+    shuraVotesCount,
+    hasCurrentUserShuraReviewed,
+    shuraAssignedMembers: shuraFinalApproved ? loan.shuraAssignedMembers : undefined,
+    shuraReviews: sanitizedShuraReviews,
+    shuraReviewHistory: sanitizedShuraHistory,
+    shuraDeclineSummary: sanitizedShuraDeclineSummary,
     // Non-admins: only their own ballot (no peer identities). Admins get an audit ledger separately.
     votes: isAdmin ? [] : selfVotesOnly,
     voteResultRevealed: isRevealed,

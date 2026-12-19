@@ -1070,6 +1070,16 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  appealLoan: (id: string, appealNote: string) =>
+    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/appeal`, {
+      method: 'POST',
+      body: JSON.stringify({ appealNote }),
+    }),
+  acknowledgeDismissLoan: (id: string, note?: string) =>
+    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/acknowledge-dismiss`, {
+      method: 'POST',
+      body: JSON.stringify(note ? { note } : {}),
+    }),
   updateLoanPriority: (
     id: string,
     payload: { urgencyLevel: LoanUrgencyLevel; note?: string }

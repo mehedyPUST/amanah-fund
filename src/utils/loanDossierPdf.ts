@@ -24,15 +24,71 @@ export function buildOfficialShuraSeatRows(
 ): ShuraSeatMatrixRow[] {
   const round = docData.shuraReviewRound || loan?.shuraReviewRound || 1;
   const requiredSeats = Math.max(5, docData.shuraRequiredSignatures || 5);
-  const assigned =
-    docData.shuraAssignedMembers && docData.shuraAssignedMembers.length > 0
-      ? docData.shuraAssignedMembers
-      : loan?.shuraAssignedMembers || [];
+  const effectiveStatus = loan?.status || docData.status;
   const allReviews =
     docData.shuraReviews && docData.shuraReviews.length > 0
       ? docData.shuraReviews
       : loan?.shuraReviews || [];
   const roundReviews = allReviews.filter((r) => (r.round || 1) === round);
+  const hasConfidentialEntries = roundReviews.some(
+    (r) => r.memberCode === 'CONFIDENTIAL' || r.memberId.startsWith('anon-shura-')
+  );
+  const hasDecline =
+    effectiveStatus === 'shura_declined' ||
+    Boolean(docData.shuraDeclineSummary) ||
+    Boolean(loan?.shuraDeclineSummary) ||
+    roundReviews.some((r) => r.decision === 'decline');
+  const isFinalApproved =
+    !hasDecline &&
+    !hasConfidentialEntries &&
+    [
+      'approved_pending_disbursement',
+      'pending_accounts_decision',
+      'deferred_next_month',
+      'active',
+      'repaid',
+    ].includes(effectiveStatus);
+
+  // Confidential ballot mode: never pair real Shura member names/codes with pending or declined seats.
+  if (!isFinalApproved) {
+    const rows: ShuraSeatMatrixRow[] = [];
+    for (let i = 0; i < requiredSeats; i += 1) {
+      const rev = roundReviews[i];
+      if (rev) {
+        rows.push({
+          seatNumber: i + 1,
+          memberId: rev.isSelf ? rev.memberId : `anon-shura-${round}-${i + 1}`,
+          memberName: rev.isSelf ? 'You (Shura Member)' : `Shura Seat #${i + 1} (Confidential)`,
+          memberCode: rev.isSelf ? 'YOU' : 'CONFIDENTIAL',
+          status: hasDecline ? rev.decision : 'approve',
+          review: rev.isSelf
+            ? rev
+            : {
+                ...rev,
+                memberId: `anon-shura-${round}-${i + 1}`,
+                memberName: `Shura Seat #${i + 1} (Confidential)`,
+                memberCode: 'CONFIDENTIAL',
+                photoUrl: undefined,
+                signatureHash: 'sealed',
+                reviewedAt: hasDecline && rev.decision === 'decline' ? rev.reviewedAt : '',
+              },
+        });
+      } else {
+        rows.push({
+          seatNumber: i + 1,
+          memberName: `Shura Seat #${i + 1} (Confidential)`,
+          memberCode: 'CONFIDENTIAL',
+          status: 'pending',
+        });
+      }
+    }
+    return rows;
+  }
+
+  const assigned =
+    docData.shuraAssignedMembers && docData.shuraAssignedMembers.length > 0
+      ? docData.shuraAssignedMembers
+      : loan?.shuraAssignedMembers || [];
 
   const reviewByMemberId = new Map<string, ShuraCommitteeReviewEntry>();
   for (const rev of roundReviews) {
@@ -555,7 +611,7 @@ export async function buildLoanSignedDossierPdf(params: {
       pdf,
       margin + 3,
       y + 9.2,
-      `Declined By: ${decl.declinedByName} (${decl.declinedByCode}) on ${formatDateTime(decl.declinedAt)} — Reason: ${decl.reason}`,
+      `Declined By: Shura Committee (Confidential) on ${formatDateTime(decl.declinedAt)} — Reason: ${decl.reason}`,
       {
         fontSize: 7.4,
         color: [127, 29, 29],
@@ -808,7 +864,7 @@ export async function buildLoanSignedDossierPdf(params: {
   drawShuraTableHeader();
   for (const row of seatRows) {
     const remarkText = row.review
-      ? `${formatDateTime(row.review.reviewedAt)}${row.review.reason ? ` · "${row.review.reason}"` : ''}`
+      ? `${row.review.reviewedAt ? formatDateTime(row.review.reviewedAt) : 'Confidential vote recorded'}${row.review.reason ? ` · "${row.review.reason}"` : ''}`
       : row.status === 'vacant'
         ? 'Committee seat vacant'
         : isDeclined

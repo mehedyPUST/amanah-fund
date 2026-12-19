@@ -2998,7 +2998,7 @@ export function DashboardShell() {
           })()}
 
           {(() => {
-            if (isAdmin) return null;
+            if (isAdmin || !isShuraMember) return null;
             const unvotedLoanProposals = loans.filter(
               (l) =>
                 l.status === 'pending_vote' &&

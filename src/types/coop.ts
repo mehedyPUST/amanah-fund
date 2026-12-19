@@ -757,6 +757,7 @@ export interface ShuraCommitteeReviewEntry {
   reviewedAt: string;
   round: number;
   signatureHash: string;
+  isSelf?: boolean;
 }
 
 export interface ShuraDeclineSummary {
@@ -872,6 +873,7 @@ export interface SignedLoanApplicationDocument {
   shuraAssignedMembers?: Array<{ memberId: string; memberName: string; memberCode: string }>;
   shuraReviews: ShuraCommitteeReviewEntry[];
   shuraRequiredSignatures: number;
+  shuraVotesCount?: number;
   shuraDeclineSummary?: ShuraDeclineSummary;
   shuraCompletedAt?: string;
   guarantors?: Array<{
@@ -928,11 +930,17 @@ export interface LoanRequest {
   applicantSignature?: LoanApplicantSignature;
   shuraReviewRound?: number;
   shuraRequiredSignatures?: number;
+  shuraVotesCount?: number;
+  hasCurrentUserShuraReviewed?: boolean;
   shuraAssignedMembers?: Array<{ memberId: string; memberName: string; memberCode: string }>;
   shuraReviews?: ShuraCommitteeReviewEntry[];
   shuraReviewHistory?: ShuraCommitteeReviewEntry[];
   shuraDeclineSummary?: ShuraDeclineSummary;
   shuraCompletedAt?: string;
+  appealNote?: string;
+  appealedAt?: string;
+  applicantDeclineResponse?: 'acknowledged_dismissed' | 'appealed';
+  applicantDeclineRespondedAt?: string;
   accountsDecision?: AccountsCommitteeDecision;
   accountsDisbursement?: AccountsDisbursementRecord;
   shuraPriorityReview?: ShuraPriorityReviewNotice;

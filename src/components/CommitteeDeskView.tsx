@@ -18,6 +18,7 @@ import {
   Eye,
   FileText,
   HandCoins,
+  Lock,
   Plus,
   Search,
   Send,
@@ -2469,10 +2470,13 @@ export function CommitteeDeskView({
                   const approvals = (loan.shuraReviews || []).filter(
                     (r) => r.decision === 'approve' && (r.round || 1) === round
                   );
+                  const votesCastCount = loan.shuraVotesCount ?? approvals.length;
                   const requiredCount = Math.max(5, loan.shuraRequiredSignatures || 5);
-                  const alreadySigned = (loan.shuraReviews || []).some(
-                    (r) => r.memberId === user.id && (r.round || 1) === round
-                  );
+                  const alreadySigned =
+                    Boolean(loan.hasCurrentUserShuraReviewed) ||
+                    (loan.shuraReviews || []).some(
+                      (r) => (r.isSelf || r.memberId === user.id) && (r.round || 1) === round
+                    );
                   const isSelfBorrower = loan.borrowerId === user.id && user.role !== 'admin';
                   const urgency = loan.urgencyLevel || 'normal';
                   return (
@@ -2500,7 +2504,7 @@ export function CommitteeDeskView({
                           </span>
                           <span className="font-mono font-semibold text-amber-700 dark:text-amber-300">
                             {t('shuraSignaturesProgress', {
-                              count: approvals.length,
+                              count: votesCastCount,
                               total: requiredCount,
                             })}
                           </span>
@@ -2522,19 +2526,22 @@ export function CommitteeDeskView({
                           {t('monthsInline', { months: loan.installmentMonths })}
                         </div>
                         <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{loan.purpose}</p>
-                        {approvals.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            {approvals.map((sig) => (
-                              <span
-                                key={sig.memberId}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/80 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium"
-                              >
-                                <Check className="w-3 h-3" aria-hidden="true" />
-                                <span>{sig.memberName}</span>
-                              </span>
-                            ))}
-                          </div>
+                        {loan.appealNote && (
+                          <p className="text-[11px] text-amber-800 dark:text-amber-200 bg-amber-100/70 dark:bg-amber-950/45 border border-amber-200/80 dark:border-amber-800/60 rounded-lg px-2.5 py-1.5 leading-relaxed">
+                            <strong className="font-semibold">Appeal Note (Round {round}):</strong>{' '}
+                            “{loan.appealNote}”
+                          </p>
                         )}
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                          <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                          <span>
+                            {t('shuraSignaturesProgress', {
+                              count: votesCastCount,
+                              total: requiredCount,
+                            })}{' '}
+                            · Round {round}
+                          </span>
+                        </p>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">

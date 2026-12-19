@@ -739,6 +739,129 @@ export function countShuraApprovalsInRound(
   return { round, approveCount: approvers.size, hasDecline };
 }
 
+export const CONFIDENTIAL_SHURA_ID = 'shura-confidential';
+export const CONFIDENTIAL_SHURA_NAME = 'Shura Committee';
+export const CONFIDENTIAL_SHURA_CODE = 'SHURA';
+
+export function isShuraRoundFinalApproved(
+  loan: Pick<
+    LoanRequest,
+    'status' | 'shuraReviews' | 'shuraReviewRound' | 'shuraRequiredSignatures' | 'shuraDeclineSummary'
+  >
+): boolean {
+  if (loan.status === 'shura_declined' || loan.shuraDeclineSummary) return false;
+  const postShuraStatuses: LoanRequest['status'][] = [
+    'approved_pending_disbursement',
+    'pending_accounts_decision',
+    'deferred_next_month',
+    'active',
+    'repaid',
+  ];
+  if (!postShuraStatuses.includes(loan.status)) return false;
+  const required = Math.max(SHURA_REQUIRED_SIGNATURES, loan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES);
+  const { approveCount, hasDecline } = countShuraApprovalsInRound(loan);
+  return !hasDecline && approveCount >= required;
+}
+
+export function redactShuraDeclineSummary(
+  summary?: LoanRequest['shuraDeclineSummary']
+): LoanRequest['shuraDeclineSummary'] {
+  if (!summary) return undefined;
+  return {
+    round: summary.round,
+    declinedById: CONFIDENTIAL_SHURA_ID,
+    declinedByName: CONFIDENTIAL_SHURA_NAME,
+    declinedByCode: CONFIDENTIAL_SHURA_CODE,
+    reason: summary.reason,
+    declinedAt: summary.declinedAt,
+  };
+}
+
+export function sanitizeShuraReviewsForViewer(params: {
+  reviews?: LoanRequest['shuraReviews'];
+  round: number;
+  viewerId: string;
+  revealApprovedIdentities: boolean;
+}): NonNullable<LoanRequest['shuraReviews']> {
+  const list = Array.isArray(params.reviews) ? params.reviews : [];
+  if (list.length === 0) return [];
+  const hasAnyDeclineInList = list.some(
+    (r) => (r.round || 1) === params.round && r.decision === 'decline'
+  );
+  // Final unanimous approval reveals all approving signatures for the round;
+  // any pending round or round with a decline keeps all peer identities strictly hidden.
+  if (params.revealApprovedIdentities && !hasAnyDeclineInList) {
+    return list.map((r) => ({
+      ...r,
+      isSelf: r.memberId === params.viewerId,
+    }));
+  }
+
+  let anonSeq = 0;
+  return list.map((r) => {
+    const revRound = r.round || 1;
+    const isSelf = r.memberId === params.viewerId;
+    if (isSelf) {
+      return {
+        ...r,
+        memberId: params.viewerId,
+        memberName: 'You (Shura Member)',
+        memberCode: 'YOU',
+        photoUrl: undefined,
+        isSelf: true,
+      };
+    }
+    // Always redact decliner and peer voters in non-final or declined rounds.
+    anonSeq += 1;
+    const hideTiming = revRound === params.round && r.decision !== 'decline';
+    return {
+      memberId: `anon-shura-${revRound}-${anonSeq}`,
+      memberName: `Shura Member #${anonSeq}`,
+      memberCode: 'CONFIDENTIAL',
+      photoUrl: undefined,
+      decision: r.decision,
+      ...(r.decision === 'decline' && r.reason ? { reason: r.reason } : {}),
+      reviewedAt: hideTiming ? '' : r.reviewedAt,
+      round: revRound,
+      signatureHash: 'sealed',
+      isSelf: false,
+    };
+  });
+}
+
+export function sanitizeSignedLoanDocumentForViewer(
+  doc: SignedLoanApplicationDocument,
+  loan: LoanRequest,
+  viewerId: string
+): SignedLoanApplicationDocument {
+  const round = doc.shuraReviewRound || loan.shuraReviewRound || 1;
+  const finalApproved = isShuraRoundFinalApproved(loan);
+  const rawReviews =
+    Array.isArray(loan.shuraReviews) && loan.shuraReviews.length > 0
+      ? loan.shuraReviews
+      : doc.shuraReviews || [];
+  const roundCount = rawReviews.filter((r) => (r.round || 1) === round).length;
+  const sanitizedReviews = sanitizeShuraReviewsForViewer({
+    reviews: rawReviews,
+    round,
+    viewerId,
+    revealApprovedIdentities: finalApproved,
+  });
+  const sanitizedDecline = redactShuraDeclineSummary(
+    loan.shuraDeclineSummary || doc.shuraDeclineSummary
+  );
+
+  return {
+    ...doc,
+    status: loan.status,
+    shuraReviewRound: round,
+    shuraVotesCount: roundCount,
+    shuraAssignedMembers: finalApproved ? doc.shuraAssignedMembers : undefined,
+    shuraReviews: sanitizedReviews,
+    ...(sanitizedDecline ? { shuraDeclineSummary: sanitizedDecline } : { shuraDeclineSummary: undefined }),
+  };
+}
+
 export function extractApplicantProfileForDossier(user?: StoredUser): {
   mobile?: string;
   occupation?: string;

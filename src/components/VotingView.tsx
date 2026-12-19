@@ -632,7 +632,8 @@ export function VotingView({
       l.status !== 'pending_manager_review'
   );
 
-  const showLoans = categoryFilter === 'all' || categoryFilter === 'loans';
+  const showLoans =
+    (isShuraMember || isAdmin) && (categoryFilter === 'all' || categoryFilter === 'loans');
   const showInvestments = categoryFilter === 'all' || categoryFilter === 'investments';
   const showPolls = categoryFilter === 'all' || categoryFilter === 'polls';
 

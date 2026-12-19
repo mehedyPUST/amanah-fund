@@ -209,6 +209,7 @@ import {
   getMemberCommitteeAccess,
   normalizeFundingBreakdown,
   normalizeUrgencyLevel,
+  sanitizeSignedLoanDocumentForViewer,
   type SecretAuthMethod,
   SHURA_REQUIRED_SIGNATURES,
   verifyMemberSecretCredential,
@@ -6239,8 +6240,8 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
             recipientEmail: borrower.email,
             recipientName: borrower.name,
             recipientUserId: borrower.id,
-            subject: `Shura Committee Returned Application (${appId})`,
-            body: `Assalamu Alaikum ${borrower.name}, Shura Committee member ${viewer.name} (${viewer.memberCode}) declined your Qard Hasan application (${appId}) with reason: "${reason}". It has NOT been forwarded to the Accounts Committee. You may revise and re-submit it for Shura verification from your Qard Hasan dashboard.`,
+            subject: `Shura Committee Declined Application (${appId})`,
+            body: `Assalamu Alaikum ${borrower.name}, your Qard Hasan application (${appId}) was declined by the Shura Committee with reason: "${reason}". It has NOT been forwarded to the Accounts Committee. From your Qard Hasan dashboard you may either Acknowledge & Dismiss it, or Appeal / Resend it for reconsideration.`,
             relatedId: loan.id,
           });
         }
@@ -6250,7 +6251,7 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
           action: 'LOAN_SHURA_DECLINED',
           resourceType: 'loan',
           resourceId: loan.id,
-          summary: `Shura member ${viewer.name} declined Qard Hasan application ${appId} (Round ${round}) and returned it to ${loan.borrowerName}: "${reason}"`,
+          summary: `A Shura Committee member declined Qard Hasan application ${appId} (Round ${round}) and returned it to ${loan.borrowerName}: "${reason}"`,
           payload: {
             loanId: loan.id,
             applicationId: appId,
@@ -6357,7 +6358,7 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
             action: 'LOAN_SHURA_SIGNED',
             resourceType: 'loan',
             resourceId: loan.id,
-            summary: `Shura member ${viewer.name} signed Qard Hasan application ${appId} (${approveCount}/${requiredSignatures})`,
+            summary: `A confidential Shura Committee signature was recorded on Qard Hasan application ${appId} (${approveCount}/${requiredSignatures})`,
             payload: {
               loanId: loan.id,
               applicationId: appId,
@@ -6379,6 +6380,33 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
     }
 
     const finalLoan = updatedLoan as LoanRequest;
+    if (decision === 'decline') {
+      const borrower = latestState.users.find((u) => u.id === finalLoan.borrowerId);
+      const appId = finalLoan.applicationId || finalLoan.id;
+      if (borrower?.email) {
+        dispatchTransactionEmails([
+          {
+            to: borrower.email,
+            recipientName: borrower.name,
+            fundName: latestState.fundConfig.fundName,
+            currency: latestState.fundConfig.currency,
+            eventTitle: 'Qard Hasan Application Declined by Shura Committee',
+            transactionType: 'Qard Hasan Shura Decision',
+            referenceId: appId,
+            amount: finalLoan.amount,
+            statusLabel: 'Declined — Action Required',
+            summaryText: `Your Qard Hasan application (${appId}) has been declined by the Shura Committee. Reviewer identity is strictly confidential. Reason: "${reason}". Open your Qard Hasan dashboard to either Acknowledge & Dismiss this application or Appeal / Resend it for reconsideration.`,
+            details: [
+              { label: 'Application ID', value: appId },
+              { label: 'Reviewed By', value: 'Shura Committee (Confidential)' },
+              { label: 'Reason', value: reason },
+              { label: 'Next Options', value: 'Acknowledge & Dismiss, or Appeal / Resend for Reconsideration' },
+            ],
+            timestampIso: finalLoan.shuraDeclineSummary?.declinedAt || new Date().toISOString(),
+          },
+        ]);
+      }
+    }
     broadcastRealtimeEvent('loan:reviewed', {
       loanId: finalLoan.id,
       applicationId: finalLoan.applicationId,
@@ -6883,12 +6911,282 @@ apiRouter.get('/loans/:id/signed-document', requireAuth, async (req: Authenticat
       });
       return;
     }
-    const document =
+    const rawDocument =
       loan.signedApplicationJson || buildSignedLoanApplicationJson({ state, loan });
+    const document = sanitizeSignedLoanDocumentForViewer(rawDocument, loan, viewer.id);
     res.json({ document });
   } catch (err) {
     console.error('Fetch signed loan document error:', err);
     res.status(500).json({ error: 'Failed to load signed loan application dossier.' });
+  }
+});
+
+/** Applicant appeals / resends a Shura-declined application for reconsideration without necessarily altering terms. */
+apiRouter.post('/loans/:id/appeal', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const viewer = req.authUser!;
+    const appealNote = String(req.body?.appealNote ?? req.body?.note ?? '').trim();
+
+    if (appealNote.length < 3) {
+      res.status(400).json({
+        error: 'Please provide a brief appeal message explaining why the application should be reconsidered.',
+      });
+      return;
+    }
+    if (appealNote.length > 1000) {
+      res.status(400).json({ error: 'Appeal message must be 1,000 characters or fewer.' });
+      return;
+    }
+
+    let updatedLoan: LoanRequest | null = null;
+    let shuraEmails: TransactionEmailSummaryInput[] = [];
+
+    const latestState = await updateVaultState((draft) => {
+      const loan = draft.loans.find((l) => l.id === id);
+      if (!loan) throw new Error('LOAN_NOT_FOUND');
+      if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
+      if (loan.status !== 'shura_declined') throw new Error('NOT_SHURA_DECLINED');
+
+      const dbUser = draft.users.find((u) => u.id === viewer.id);
+      if (!dbUser || dbUser.status !== 'active') throw new Error('UNVERIFIED_MEMBER');
+
+      const eligibility = evaluateLoanEligibility(draft, viewer.id, new Date(), viewer.role);
+      if (!eligibility.eligible) {
+        const err = new Error('LOAN_INELIGIBLE') as Error & { eligibility?: typeof eligibility };
+        err.eligibility = eligibility;
+        throw err;
+      }
+
+      const nowIso = new Date().toISOString();
+      const nextRound = (loan.shuraReviewRound || 1) + 1;
+      const appId = loan.applicationId || loan.id;
+      const committeeAccess = getMemberCommitteeAccess(draft, viewer.id);
+      const shuraAssignedMembers = committeeAccess.shuraMembers.map((seat) => ({ ...seat }));
+
+      loan.status = 'pending_shura_review';
+      loan.shuraReviewRound = nextRound;
+      loan.shuraRequiredSignatures = SHURA_REQUIRED_SIGNATURES;
+      loan.shuraAssignedMembers = shuraAssignedMembers;
+      loan.shuraReviews = [];
+      loan.shuraDeclineSummary = undefined;
+      loan.appealNote = appealNote;
+      loan.appealedAt = nowIso;
+      loan.applicantDeclineResponse = 'appealed';
+      loan.applicantDeclineRespondedAt = nowIso;
+      loan.signedApplicationJson = buildSignedLoanApplicationJson({
+        state: draft,
+        loan,
+        nowIso,
+      });
+
+      const shuraRecipients = shuraAssignedMembers
+        .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
+        .filter((u): u is StoredUser => Boolean(u));
+      const fallbackReviewers =
+        shuraRecipients.length > 0
+          ? shuraRecipients
+          : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'admin'));
+
+      fallbackReviewers.forEach((shuraUser) => {
+        queueEmailNotification(draft, {
+          type: 'loan_shura_review_requested',
+          recipientEmail: shuraUser.email,
+          recipientName: shuraUser.name,
+          recipientUserId: shuraUser.id,
+          subject: `Appeal for Reconsideration (Round ${nextRound}): ${viewer.name} (${appId})`,
+          body: `${viewer.name} (${viewer.memberCode}) appealed and resent Qard Hasan application ${appId} (${loan.amount} ${draft.fundConfig.currency}) for Shura reconsideration. Appeal note: "${appealNote}". Please review on your Shura dashboard.`,
+          relatedId: loan.id,
+        });
+      });
+
+      shuraEmails = fallbackReviewers
+        .filter((u) => Boolean(u.email))
+        .map((shuraUser) => ({
+          to: shuraUser.email,
+          recipientName: shuraUser.name,
+          fundName: draft.fundConfig.fundName,
+          currency: draft.fundConfig.currency,
+          eventTitle: `Qard Hasan Appeal for Reconsideration (Round ${nextRound})`,
+          transactionType: 'Qard Hasan Shura Appeal',
+          referenceId: appId,
+          amount: loan.amount,
+          statusLabel: `Pending Shura Reconsideration (0/${SHURA_REQUIRED_SIGNATURES})`,
+          summaryText: `${viewer.name} (${viewer.memberCode}) appealed and resent application ${appId} for Shura Committee reconsideration. Appeal message: "${appealNote}".`,
+          details: [
+            { label: 'Application ID', value: appId },
+            { label: 'Applicant', value: `${viewer.name} (${viewer.memberCode})` },
+            { label: 'Appeal Round', value: `Round ${nextRound}` },
+            { label: 'Appeal Note', value: appealNote },
+          ],
+          timestampIso: nowIso,
+        }));
+
+      appendAuditLog(draft, {
+        actor: viewer,
+        action: 'LOAN_APPEALED_FOR_RECONSIDERATION',
+        resourceType: 'loan',
+        resourceId: loan.id,
+        summary: `${viewer.name} appealed and resent Qard Hasan application ${appId} for Shura reconsideration (Round ${nextRound})`,
+        payload: {
+          loanId: loan.id,
+          applicationId: appId,
+          round: nextRound,
+          appealNote,
+        },
+      });
+
+      updatedLoan = loan;
+      return draft;
+    });
+
+    if (!updatedLoan) {
+      res.status(404).json({ error: 'Loan application not found.' });
+      return;
+    }
+
+    if (shuraEmails.length > 0) {
+      dispatchTransactionEmails(shuraEmails);
+    }
+
+    const finalLoan = updatedLoan as LoanRequest;
+    broadcastRealtimeEvent('loan:reviewed', {
+      loanId: finalLoan.id,
+      applicationId: finalLoan.applicationId,
+      borrowerId: finalLoan.borrowerId,
+      decision: 'appealed',
+      status: finalLoan.status,
+    });
+    broadcastRealtimeEvent('notification:created', {
+      type: 'loan_shura_review_requested',
+      loanId: finalLoan.id,
+    });
+    broadcastRealtimeEvent('audit:updated', {
+      action: 'LOAN_APPEALED_FOR_RECONSIDERATION',
+      resourceType: 'loan',
+      resourceId: finalLoan.id,
+    });
+
+    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === 'LOAN_NOT_FOUND') {
+        res.status(404).json({ error: 'Loan application not found.' });
+        return;
+      }
+      if (err.message === 'NOT_BORROWER') {
+        res.status(403).json({ error: 'Only the applicant can appeal this application.' });
+        return;
+      }
+      if (err.message === 'NOT_SHURA_DECLINED') {
+        res.status(409).json({
+          error: 'Only applications declined by the Shura Committee can be appealed.',
+        });
+        return;
+      }
+      if (err.message === 'UNVERIFIED_MEMBER') {
+        res.status(403).json({ error: 'Your membership must be active to appeal.' });
+        return;
+      }
+      if (err.message === 'LOAN_INELIGIBLE') {
+        const eligibility = (
+          err as Error & { eligibility?: ReturnType<typeof evaluateLoanEligibility> }
+        ).eligibility;
+        res.status(400).json({
+          error: eligibility?.reasons[0] || 'Member is currently ineligible for Qard Hasan.',
+          eligibility,
+        });
+        return;
+      }
+    }
+    console.error('Appeal loan error:', err);
+    res.status(500).json({ error: 'Failed to submit appeal for reconsideration.' });
+  }
+});
+
+/** Applicant acknowledges a Shura decline and dismisses/closes the application. */
+apiRouter.post('/loans/:id/acknowledge-dismiss', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { id } = req.params;
+    const viewer = req.authUser!;
+    const note = String(req.body?.note || '').trim().slice(0, 500);
+    let updatedLoan: LoanRequest | null = null;
+
+    const latestState = await updateVaultState((draft) => {
+      const loan = draft.loans.find((l) => l.id === id);
+      if (!loan) throw new Error('LOAN_NOT_FOUND');
+      if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
+      if (loan.status !== 'shura_declined') throw new Error('NOT_SHURA_DECLINED');
+
+      const nowIso = new Date().toISOString();
+      loan.status = 'rejected';
+      loan.applicantDeclineResponse = 'acknowledged_dismissed';
+      loan.applicantDeclineRespondedAt = nowIso;
+      loan.adminDecision = 'rejected';
+      loan.adminReviewedAt = nowIso;
+      loan.adminReviewedBy = viewer.name;
+      loan.adminReviewNote = note
+        ? `Acknowledged & dismissed by applicant: ${note}`
+        : 'Acknowledged & dismissed by applicant after Shura Committee decline.';
+      loan.signedApplicationJson = buildSignedLoanApplicationJson({
+        state: draft,
+        loan,
+        nowIso,
+      });
+
+      appendAuditLog(draft, {
+        actor: viewer,
+        action: 'LOAN_DECLINE_ACKNOWLEDGED_DISMISSED',
+        resourceType: 'loan',
+        resourceId: loan.id,
+        summary: `${viewer.name} acknowledged the Shura decline and dismissed Qard Hasan application ${loan.applicationId || loan.id}`,
+        payload: {
+          loanId: loan.id,
+          applicationId: loan.applicationId,
+          ...(note ? { note } : {}),
+        },
+      });
+
+      updatedLoan = loan;
+      return draft;
+    });
+
+    if (!updatedLoan) {
+      res.status(404).json({ error: 'Loan application not found.' });
+      return;
+    }
+
+    const finalLoan = updatedLoan as LoanRequest;
+    broadcastRealtimeEvent('loan:updated', {
+      loanId: finalLoan.id,
+      status: 'rejected',
+    });
+    broadcastRealtimeEvent('audit:updated', {
+      action: 'LOAN_DECLINE_ACKNOWLEDGED_DISMISSED',
+      resourceType: 'loan',
+      resourceId: finalLoan.id,
+    });
+
+    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === 'LOAN_NOT_FOUND') {
+        res.status(404).json({ error: 'Loan application not found.' });
+        return;
+      }
+      if (err.message === 'NOT_BORROWER') {
+        res.status(403).json({ error: 'Only the applicant can dismiss this application.' });
+        return;
+      }
+      if (err.message === 'NOT_SHURA_DECLINED') {
+        res.status(409).json({
+          error: 'Only applications declined by the Shura Committee can be acknowledged and dismissed.',
+        });
+        return;
+      }
+    }
+    console.error('Acknowledge dismiss loan error:', err);
+    res.status(500).json({ error: 'Failed to acknowledge and dismiss application.' });
   }
 });
 
@@ -16281,18 +16579,37 @@ apiRouter.get(
 
         if (
           entry.action === 'LOAN_VOTE_CAST' ||
+          entry.action === 'LOAN_VOTE_CHANGED' ||
+          entry.action === 'LOAN_SHURA_SIGNED' ||
+          entry.action === 'LOAN_SHURA_DECLINED' ||
           entry.action === 'INVESTMENT_VOTE_CAST' ||
           entry.action === 'DECISION_POLL_VOTE_CAST'
         ) {
+          const isShuraAction =
+            entry.action === 'LOAN_SHURA_SIGNED' || entry.action === 'LOAN_SHURA_DECLINED';
           return {
             ...entry,
-            actorId: 'anon-ballot',
-            actorName: 'Anonymized Verified Member',
+            actorId: isShuraAction ? 'shura-confidential' : 'anon-ballot',
+            actorName: isShuraAction ? 'Shura Committee (Confidential)' : 'Anonymized Verified Member',
             actorRole: 'member' as UserRole,
-            summary: entry.summary.includes('anonymized')
-              ? entry.summary
-              : `Anonymized ballot recorded (${entry.resourceId})`,
-            decryptedPayload,
+            summary:
+              entry.action === 'LOAN_SHURA_DECLINED'
+                ? `A Shura Committee member declined Qard Hasan application (${entry.resourceId})`
+                : entry.action === 'LOAN_SHURA_SIGNED'
+                  ? `A confidential Shura Committee signature was recorded (${entry.resourceId})`
+                  : entry.summary.includes('anonymized')
+                    ? entry.summary
+                    : `Anonymized ballot recorded (${entry.resourceId})`,
+            decryptedPayload: isShuraAction && decryptedPayload
+              ? {
+                  loanId: decryptedPayload.loanId,
+                  applicationId: decryptedPayload.applicationId,
+                  round: decryptedPayload.round,
+                  approveCount: decryptedPayload.approveCount,
+                  requiredSignatures: decryptedPayload.requiredSignatures,
+                  ...(entry.action === 'LOAN_SHURA_DECLINED' ? { reason: decryptedPayload.reason } : {}),
+                }
+              : decryptedPayload,
             hashVerified,
             chainLinkVerified,
           };

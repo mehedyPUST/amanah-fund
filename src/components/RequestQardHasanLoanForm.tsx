@@ -666,7 +666,7 @@ export function RequestQardHasanLoanForm({
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
               <span>
                 {t('returnedByShuraTitle', {
-                  name: resubmitLoan.shuraDeclineSummary.declinedByName,
+                  name: 'Shura Committee',
                 })}
               </span>
             </div>

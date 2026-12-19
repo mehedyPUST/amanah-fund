@@ -460,7 +460,7 @@ export function SignedLoanDossierModal({
                           <span>{t('declinedBannerTitle')}</span>
                         </div>
                         <p className="text-xs text-rose-900 dark:text-rose-200 leading-relaxed">
-                          {docData.shuraDeclineSummary.declinedByName} ({docData.shuraDeclineSummary.declinedByCode}): “
+                          <strong>Shura Committee (Confidential):</strong> “
                           {docData.shuraDeclineSummary.reason}”
                         </p>
                       </div>
@@ -562,7 +562,7 @@ export function SignedLoanDossierModal({
                               )}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                              {formatDateTime(rev.reviewedAt)} · R{rev.round}
+                              {rev.reviewedAt ? `${formatDateTime(rev.reviewedAt)} · ` : ''}R{rev.round}
                             </div>
                             {rev.reason && (
                               <p className="text-xs text-rose-700 dark:text-rose-300 mt-1">
@@ -570,7 +570,7 @@ export function SignedLoanDossierModal({
                               </p>
                             )}
                             <div className="text-xs font-mono text-slate-400 mt-1 truncate">
-                              {rev.signatureHash}
+                              {rev.signatureHash === 'sealed' ? 'SEALED' : rev.signatureHash}
                             </div>
                           </div>
                         ))}

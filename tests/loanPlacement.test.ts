@@ -639,13 +639,23 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(createRes.status).toBe(201);
     const { loan } = (await createRes.json()) as { loan: LoanRequest };
 
-    // Shura #1 approves first
+    // Shura #1 approves first -> peer/applicant only see count, never voter identity
     const approve1Res = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
       method: 'POST',
       headers: authHeaders('u-shura-1'),
       body: JSON.stringify({ decision: 'approve' }),
     });
     expect(approve1Res.status).toBe(200);
+
+    const peerLoansRes = await fetch(`${baseUrl}/api/loans`, {
+      headers: authHeaders('u-shura-2'),
+    });
+    const peerLoansBody = (await peerLoansRes.json()) as { loans: LoanRequest[] };
+    const peerView = peerLoansBody.loans.find((l) => l.id === loan.id)!;
+    expect(peerView.shuraVotesCount).toBe(1);
+    expect(peerView.hasCurrentUserShuraReviewed).toBe(false);
+    expect(peerView.shuraReviews?.some((r) => r.memberId === 'u-shura-1')).toBe(false);
+    expect(peerView.shuraReviews?.every((r) => r.memberCode === 'CONFIDENTIAL')).toBe(true);
 
     // Shura #2 attempts decline without reason -> rejected (400)
     const emptyDeclineRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
@@ -655,7 +665,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
     expect(emptyDeclineRes.status).toBe(400);
 
-    // Shura #2 declines with mandatory reason -> returns to applicant, NOT forwarded to Accounts
+    // Shura #2 declines with mandatory reason -> returns to applicant anonymously, NOT forwarded to Accounts
     const declineRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
       method: 'POST',
       headers: authHeaders('u-shura-2'),
@@ -667,21 +677,44 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(declineRes.status).toBe(200);
     const declinedData = (await declineRes.json()) as { loan: LoanRequest };
     expect(declinedData.loan.status).toBe('shura_declined');
-    expect(declinedData.loan.shuraDeclineSummary?.declinedById).toBe('u-shura-2');
+    expect(declinedData.loan.shuraDeclineSummary?.declinedById).toBe('shura-confidential');
+    expect(declinedData.loan.shuraDeclineSummary?.declinedByName).toBe('Shura Committee');
+    expect(declinedData.loan.shuraDeclineSummary?.declinedByCode).toBe('SHURA');
     expect(declinedData.loan.shuraDeclineSummary?.reason).toContain('invoice estimate');
 
-    // Borrower received returned notification; Accounts Committee received NO handover notification
-    expect(
-      mockState.emailNotifications.some(
-        (n) =>
-          n.recipientUserId === 'u-member-1' &&
-          n.type === 'loan_shura_declined' &&
-          n.relatedId === loan.id
-      )
-    ).toBe(true);
+    // Borrower received declined notification with reason and NO decliner identity; Accounts got NO handover
+    const declineNotification = mockState.emailNotifications.find(
+      (n) =>
+        n.recipientUserId === 'u-member-1' &&
+        n.type === 'loan_shura_declined' &&
+        n.relatedId === loan.id
+    );
+    expect(declineNotification).toBeDefined();
+    expect(declineNotification?.body).toContain('invoice estimate');
+    expect(declineNotification?.body).not.toContain('Shura Member 2');
+    expect(declineNotification?.body).not.toContain('AC-S02');
     expect(
       mockState.emailNotifications.some((n) => n.type === 'loan_accounts_handover')
     ).toBe(false);
+
+    // Audit logs must also hide Shura voter & decliner identities
+    const auditRes = await fetch(`${baseUrl}/api/audit-logs`, {
+      headers: authHeaders('u-shura-3'),
+    });
+    expect(auditRes.status).toBe(200);
+    const auditBody = (await auditRes.json()) as {
+      logs: Array<{ action: string; actorId: string; actorName: string; summary: string }>;
+    };
+    const shuraLogs = auditBody.logs.filter(
+      (l) => l.action === 'LOAN_SHURA_SIGNED' || l.action === 'LOAN_SHURA_DECLINED'
+    );
+    expect(shuraLogs.length).toBeGreaterThanOrEqual(2);
+    for (const log of shuraLogs) {
+      expect(log.actorId).toBe('shura-confidential');
+      expect(log.actorName).toBe('Shura Committee (Confidential)');
+      expect(log.summary).not.toContain('Shura Member 1');
+      expect(log.summary).not.toContain('Shura Member 2');
+    }
 
     // Accounts Committee cannot disburse a Shura-declined application
     const blockedDisburseRes = await fetch(`${baseUrl}/api/loans/${loan.id}/accounts-disburse`, {
@@ -998,7 +1031,8 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(fifthDeclineRes.status).toBe(200);
     const declined = (await fifthDeclineRes.json()) as { loan: LoanRequest };
     expect(declined.loan.status).toBe('shura_declined');
-    expect(declined.loan.shuraDeclineSummary?.declinedById).toBe('u-shura-5');
+    expect(declined.loan.shuraDeclineSummary?.declinedById).toBe('shura-confidential');
+    expect(declined.loan.shuraDeclineSummary?.declinedByName).toBe('Shura Committee');
     expect(declined.loan.shuraReviews).toHaveLength(5);
 
     // Accounts Committee remains blocked after the 1 decline
@@ -1013,20 +1047,74 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
     expect(blockedDisburseRes.status).toBe(409);
 
-    // Official signed document & PDF generation work for declined and approved states
+    // Official signed document & PDF generation work for declined and approved states without exposing decliner identity
     const docRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/signed-document`, {
       headers: authHeaders('u-member-1'),
     });
     expect(docRes.status).toBe(200);
     const { document } = (await docRes.json()) as { document: SignedLoanApplicationDocument };
     expect(document.shuraRequiredSignatures).toBe(5);
-    expect(document.shuraDeclineSummary?.declinedById).toBe('u-shura-5');
+    expect(document.shuraDeclineSummary?.declinedById).toBe('shura-confidential');
+    expect(document.shuraDeclineSummary?.declinedByName).toBe('Shura Committee');
+    expect(document.shuraAssignedMembers).toBeUndefined();
+    expect(document.shuraReviews.every((r) => r.memberCode === 'CONFIDENTIAL')).toBe(true);
     expect(document.installments).toHaveLength(5);
 
     const seatRows = buildOfficialShuraSeatRows(document, declined.loan);
     expect(seatRows).toHaveLength(5);
+    expect(seatRows.every((r) => r.memberCode === 'CONFIDENTIAL')).toBe(true);
     expect(seatRows.filter((r) => r.status === 'approve')).toHaveLength(4);
     expect(seatRows.filter((r) => r.status === 'decline')).toHaveLength(1);
+
+    // Non-borrower cannot appeal or dismiss
+    const blockedAppeal = await fetch(`${baseUrl}/api/loans/${created.loan.id}/appeal`, {
+      method: 'POST',
+      headers: authHeaders('u-member-2'),
+      body: JSON.stringify({ appealNote: 'Unauthorized appeal attempt' }),
+    });
+    expect(blockedAppeal.status).toBe(403);
+
+    const blockedDismiss = await fetch(`${baseUrl}/api/loans/${created.loan.id}/acknowledge-dismiss`, {
+      method: 'POST',
+      headers: authHeaders('u-member-2'),
+    });
+    expect(blockedDismiss.status).toBe(403);
+
+    // Applicant appeals for reconsideration -> Round 2 pending_shura_review with appealNote preserved
+    const appealRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/appeal`, {
+      method: 'POST',
+      headers: authHeaders('u-member-1'),
+      body: JSON.stringify({
+        appealNote: 'University tuition invoice is now ready for verification.',
+      }),
+    });
+    expect(appealRes.status).toBe(200);
+    const appealed = (await appealRes.json()) as { loan: LoanRequest };
+    expect(appealed.loan.status).toBe('pending_shura_review');
+    expect(appealed.loan.shuraReviewRound).toBe(2);
+    expect(appealed.loan.appealNote).toContain('tuition invoice');
+    expect(appealed.loan.applicantDeclineResponse).toBe('appealed');
+
+    // Second decline -> applicant acknowledges & dismisses -> closed as rejected
+    const secondDeclineRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/shura-review`, {
+      method: 'POST',
+      headers: authHeaders('u-shura-1'),
+      body: JSON.stringify({
+        decision: 'decline',
+        reason: 'Please reapply next semester with updated fee slip.',
+      }),
+    });
+    expect(secondDeclineRes.status).toBe(200);
+
+    const dismissRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/acknowledge-dismiss`, {
+      method: 'POST',
+      headers: authHeaders('u-member-1'),
+      body: JSON.stringify({ note: 'Understood, will reapply next month.' }),
+    });
+    expect(dismissRes.status).toBe(200);
+    const dismissed = (await dismissRes.json()) as { loan: LoanRequest };
+    expect(dismissed.loan.status).toBe('rejected');
+    expect(dismissed.loan.applicantDeclineResponse).toBe('acknowledged_dismissed');
 
     const { pdf, filename, totalPages } = await buildLoanSignedDossierPdf({
       loan: declined.loan,

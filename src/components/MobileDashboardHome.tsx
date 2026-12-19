@@ -649,9 +649,11 @@ export function MobileDashboardHome({
     let barColor = 'bg-amber-500';
     if (loan.status === 'pending_shura_review') {
       const activeRound = loan.shuraReviewRound || 1;
-      const signedCount = (loan.shuraReviews || []).filter(
-        (r) => r.decision === 'approve' && (r.round || 1) === activeRound
-      ).length;
+      const signedCount =
+        loan.shuraVotesCount ??
+        (loan.shuraReviews || []).filter(
+          (r) => r.decision === 'approve' && (r.round || 1) === activeRound
+        ).length;
       const requiredCount = Math.max(5, loan.shuraRequiredSignatures || 5);
       progressPct = Math.max(20, Math.min(75, 20 + Math.round((signedCount / requiredCount) * 55)));
       stageCaption = tDash('overviewView.stageShuraReview', {

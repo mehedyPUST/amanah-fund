@@ -229,8 +229,7 @@ export function LoanApplicationPaperPreview({
               </span>
             </div>
             <p className="text-xs text-rose-900 leading-relaxed">
-              Declined by <strong>{docData.shuraDeclineSummary.declinedByName}</strong> (
-              <span className="font-mono">{docData.shuraDeclineSummary.declinedByCode}</span>) on{' '}
+              Declined by <strong>Shura Committee (Confidential)</strong> on{' '}
               <span className="font-mono">
                 {formatDateTime(docData.shuraDeclineSummary.declinedAt)}
               </span>{' '}
@@ -469,7 +468,9 @@ export function LoanApplicationPaperPreview({
                         {row.review ? (
                           <div className="space-y-0.5">
                             <div className="font-mono text-slate-600 tabular-nums">
-                              {formatDateTime(row.review.reviewedAt)}
+                              {row.review.reviewedAt
+                                ? formatDateTime(row.review.reviewedAt)
+                                : 'Confidential vote recorded'}
                             </div>
                             {row.review.reason && (
                               <div
@@ -492,9 +493,11 @@ export function LoanApplicationPaperPreview({
                         )}
                       </td>
                       <td className="py-2 px-2.5 font-mono text-[11px] text-slate-600 tabular-nums">
-                        {row.review?.signatureHash
+                        {row.review?.signatureHash && row.review.signatureHash !== 'sealed'
                           ? `${row.review.signatureHash.slice(0, 16)}…`
-                          : '—'}
+                          : row.review
+                            ? 'SEALED'
+                            : '—'}
                       </td>
                     </tr>
                   );
