@@ -747,7 +747,7 @@ export function validateP2pAssignmentAllocations(
         return {
           ok: false,
           code: 'P2P_EXCEEDS_MEMBER_DUE',
-          message: `${dues.memberName} (${dues.memberCode}) has 0 remaining Monthly Contribution due available to assign.`,
+          message: `${dues.memberName} (${dues.memberCode}) has 0 remaining Monthly Savings due available to assign.`,
         };
       }
       if (amount > remainingContribPool) {

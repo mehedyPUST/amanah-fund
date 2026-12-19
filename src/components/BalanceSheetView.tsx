@@ -807,7 +807,7 @@ export function BalanceSheetView({
       {
         id: 'monthly-target',
         group: 'Membership & Targets',
-        variable: 'Monthly Contribution Target (Per Member)',
+        variable: 'Monthly Savings Target (Per Member)',
         basis: 'FundConfig.monthlyContributionAmount',
         prevValue: fmt(
           prevMonthKey < projectStartYm

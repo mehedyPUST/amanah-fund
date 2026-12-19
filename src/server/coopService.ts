@@ -2077,19 +2077,6 @@ export function validateAndNormalizeNominees(
       sharePercentage = Math.round(parsedShare * 100) / 100;
       shareSum += sharePercentage;
     } else {
-      const hasExplicitShare =
-        raw.sharePercentage !== undefined &&
-        raw.sharePercentage !== null &&
-        String(raw.sharePercentage).trim() !== '';
-      if (hasExplicitShare) {
-        const parsedShare = Number(raw.sharePercentage);
-        if (!Number.isFinite(parsedShare) || Math.abs(parsedShare - 100) > 0.01) {
-          return {
-            ok: false,
-            error: 'A single nominee must receive a 100% share.',
-          };
-        }
-      }
       shareSum = 100;
     }
 

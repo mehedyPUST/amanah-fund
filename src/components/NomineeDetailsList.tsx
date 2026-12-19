@@ -25,8 +25,6 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
     return t('other');
   }
 
-  const totalShare = nominees.reduce((sum, n) => sum + Number(n.sharePercentage || 0), 0);
-
   return (
     <div className="space-y-3 pt-5 border-t border-slate-200/80 dark:border-slate-800">
       <div className="flex items-center justify-between gap-2">
@@ -34,9 +32,6 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
           <Users className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
           <span>{t('heading', { count: nominees.length })}</span>
         </div>
-        <span className="text-xs font-mono tabular-nums text-teal-700 dark:text-teal-400">
-          {t('totalShare', { percent: totalShare })}
-        </span>
       </div>
 
       <div className="space-y-3">
@@ -77,10 +72,6 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                     {formatGenderLabel(nominee.gender)}
                   </span>
                 </div>
-
-                <span className="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-                  {t('shareSuffix', { percent: nominee.sharePercentage })}
-                </span>
               </div>
 
               <div className={`grid grid-cols-1 ${compact ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}>

@@ -105,7 +105,7 @@ export const EMAIL_TEMPLATE_META: Record<EmailTemplateKey, EmailTemplateMeta> = 
     variables: [
       { key: 'recipientName', token: '{{recipientName}}', description: 'Recipient full name', sample: 'Bilal Hasan' },
       { key: 'fundName', token: '{{fundName}}', description: 'Cooperative fund name', sample: 'Amanah Cooperative Treasury' },
-      { key: 'eventTitle', token: '{{eventTitle}}', description: 'Transaction heading', sample: 'Monthly Contribution Approved' },
+      { key: 'eventTitle', token: '{{eventTitle}}', description: 'Transaction heading', sample: 'Monthly Savings Approved' },
       { key: 'transactionType', token: '{{transactionType}}', description: 'Ledger category', sample: 'Contribution Approval' },
       { key: 'referenceId', token: '{{referenceId}}', description: 'Transaction ref ID', sample: 'TXN-2026-0412' },
       { key: 'amount', token: '{{amount}}', description: 'Formatted money figure', sample: '3,000 BDT' },

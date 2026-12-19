@@ -234,7 +234,7 @@ export function formatProfileChangeEntries(
       const list = raw as NomineeInfo[];
       if (list.length === 0) continue;
       const summary = list
-        .map((n) => `${n.name} (${n.relation}, ${n.sharePercentage}%)`)
+        .map((n) => `${n.name} (${n.relation})`)
         .join('; ');
       entries.push({
         key,
@@ -420,7 +420,7 @@ export function buildProfileDiffEntries(
       const prevList = Array.isArray(prev.nominees) ? prev.nominees : [];
       const summarize = (list: NomineeInfo[]) =>
         list.length > 0
-          ? list.map((n) => `${n.name} (${n.relation}, ${n.sharePercentage}%)`).join('; ')
+          ? list.map((n) => `${n.name} (${n.relation})`).join('; ')
           : 'No nominees';
       entries.push({
         key,

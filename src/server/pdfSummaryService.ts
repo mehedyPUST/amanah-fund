@@ -281,7 +281,7 @@ export function generateMonthlyFundSummaryPdfBuffer(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(5, 150, 105);
-  doc.text(`Monthly Contribution Entries — ${summary.monthKey} (${summary.monthContributions.length})`, margin, y);
+  doc.text(`Monthly Savings Entries — ${summary.monthKey} (${summary.monthContributions.length})`, margin, y);
   y += 4;
 
   if (summary.monthContributions.length === 0) {

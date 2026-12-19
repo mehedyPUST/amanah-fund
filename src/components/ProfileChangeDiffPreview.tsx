@@ -138,7 +138,7 @@ export function ProfileChangeDiffPreview({ request }: ProfileChangeDiffPreviewPr
                           >
                             <div className="font-semibold text-slate-800 dark:text-slate-200">
                               {nom.name}
-                              {nom.nameBn ? ` (${nom.nameBn})` : ''} · {nom.sharePercentage}%
+                              {nom.nameBn ? ` (${nom.nameBn})` : ''}
                             </div>
                             <div className="text-slate-600 dark:text-slate-400">
                               {normalizeRelationToEnglish(nom.relation)} ·{' '}
@@ -181,7 +181,7 @@ export function ProfileChangeDiffPreview({ request }: ProfileChangeDiffPreviewPr
                           >
                             <div className="font-semibold text-slate-900 dark:text-white">
                               {nom.name}
-                              {nom.nameBn ? ` (${nom.nameBn})` : ''} · {nom.sharePercentage}%
+                              {nom.nameBn ? ` (${nom.nameBn})` : ''}
                             </div>
                             <div className="text-slate-700 dark:text-slate-300">
                               {normalizeRelationToEnglish(nom.relation)} ·{' '}

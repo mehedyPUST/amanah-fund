@@ -2307,7 +2307,7 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
     expect(map.presentAddress).toBe('House 14, Road 5, Dhaka');
     expect(map.presentAddressDetails).toBeUndefined();
     expect(map.socialMedia).toContain('WhatsApp: +8801700000000');
-    expect(map.nominees).toContain('1 nominee(s): Nusrat Jahan (Wife, 100%)');
+    expect(map.nominees).toContain('1 nominee(s): Nusrat Jahan (Wife)');
     expect(map.photoUrl).toBe('New image uploaded');
   });
 

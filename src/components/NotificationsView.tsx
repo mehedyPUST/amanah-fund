@@ -101,7 +101,7 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   p2p_transfer_ack_requested: 'P2P Receipt Confirmation Requested',
   p2p_transfer_acknowledged: 'P2P Transfer Confirmed',
   p2p_transfer_disputed: 'P2P Transfer Disputed',
-  monthly_contribution_reminder: 'Monthly Contribution Reminder',
+  monthly_contribution_reminder: 'Monthly Savings Reminder',
   profit_distribution_notice: 'Halal Profit Distribution',
   meeting_scheduled: 'Cooperative Meeting Notice',
   decision_vote_requested: 'Decision Poll Open',

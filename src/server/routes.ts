@@ -4406,7 +4406,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
 
       if (!paymentType) {
         res.status(400).json({
-          error: 'Payment type must be "contribution" (Monthly Contribution) or "installment" (Loan Kisti).',
+          error: 'Payment type must be "contribution" (Monthly Savings) or "installment" (Loan Kisti).',
         });
         return;
       }
@@ -4585,7 +4585,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
       const breakdownLabel = createdAssignments
         .map((a) =>
           a.paymentType === 'contribution'
-            ? `Monthly Contribution${a.billingMonths?.length ? ` (${a.billingMonths.join(', ')})` : a.billingMonth ? ` (${a.billingMonth})` : ''}: ${a.assignedAmount}`
+            ? `Monthly Savings${a.billingMonths?.length ? ` (${a.billingMonths.join(', ')})` : a.billingMonth ? ` (${a.billingMonth})` : ''}: ${a.assignedAmount}`
             : `Qard Hasan Kisti${a.installmentNumbers?.length ? ` #${a.installmentNumbers.join(', #')}` : a.installmentNumber ? ` #${a.installmentNumber}` : ''}: ${a.assignedAmount}`
         )
         .join(' + ');
@@ -4595,7 +4595,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         recipientEmail: payer.email,
         recipientName: payer.name,
         recipientUserId: payer.id,
-        subject: `P2P Payment Instruction (${createdAssignments.length > 1 ? 'Contribution + Kisti' : createdAssignments[0].paymentType === 'contribution' ? 'Monthly Contribution' : 'Loan Kisti'}): ${totalAssignedNow} ${draft.fundConfig.currency}`,
+        subject: `P2P Payment Instruction (${createdAssignments.length > 1 ? 'Contribution + Kisti' : createdAssignments[0].paymentType === 'contribution' ? 'Monthly Savings' : 'Loan Kisti'}): ${totalAssignedNow} ${draft.fundConfig.currency}`,
         body: `Assalamu Alaikum ${payer.name}, Accounts Committee (${viewer.name}) assigned you to send ${totalAssignedNow} ${draft.fundConfig.currency} (${breakdownLabel}) via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) directly to ${targetLoan.borrowerName} (${targetLoan.borrowerCode}) for ${targetLoan.applicationId || targetLoan.id}. Open your dashboard to view full account details and submit the transfer reference.`,
         relatedId: createdAssignments[0].id,
       });
@@ -5109,7 +5109,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
             recipientName: recipientUser.name,
             recipientUserId: recipientUser.id,
             subject: `P2P Transfer Sent — Please Acknowledge Receipt (${amount} ${draft.fundConfig.currency})`,
-            body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} (${viewer.memberCode}) sent a P2P monthly contribution of ${amount} ${draft.fundConfig.currency} directly to your account via ${providerName} (Ref ${maskReference(referenceId)}) for your Qard Hasan (${targetLoan.applicationId || targetLoan.id}). Confirm receipt in the app to record this transaction in the cooperative ledger.`,
+            body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} (${viewer.memberCode}) sent a P2P monthly savings deposit of ${amount} ${draft.fundConfig.currency} directly to your account via ${providerName} (Ref ${maskReference(referenceId)}) for your Qard Hasan (${targetLoan.applicationId || targetLoan.id}). Confirm receipt in the app to record this transaction in the cooperative ledger.`,
             relatedId: createdList[0].id,
           });
         }
@@ -5125,7 +5125,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
               count > 1
                 ? `Central Account Deposit Batch (${count} months): ${viewer.name}`
                 : `Central Account Contribution Verification: ${viewer.name} (${monthsLabel})`,
-            body: `${viewer.name} (${viewer.memberCode}) submitted ${count > 1 ? `a ${count}-month advance contribution totaling` : 'a monthly contribution of'} ${amount} ${draft.fundConfig.currency} to the Central Account via ${channel.toUpperCase()} (${providerName}, Ref ${maskReference(referenceId)}) for ${monthsLabel}. Please confirm bank SMS receipt in Verification Desk.`,
+            body: `${viewer.name} (${viewer.memberCode}) submitted ${count > 1 ? `a ${count}-month advance contribution totaling` : 'a monthly savings deposit of'} ${amount} ${draft.fundConfig.currency} to the Central Account via ${channel.toUpperCase()} (${providerName}, Ref ${maskReference(referenceId)}) for ${monthsLabel}. Please confirm bank SMS receipt in Verification Desk.`,
             relatedId: createdList[0].id,
           });
         });
@@ -5167,7 +5167,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
           eventTitle:
             settlementChannel === 'p2p'
               ? 'P2P Direct Contribution Submitted'
-              : 'Monthly Contribution Submitted',
+              : 'Monthly Savings Submitted',
           transactionType:
             settlementChannel === 'p2p' ? 'P2P Contribution Transfer' : 'Contribution Request',
           referenceId: createdList[0].id,
@@ -5590,7 +5590,7 @@ apiRouter.patch(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Contribution Denied — Action Needed (${target.billingMonth})`,
-              body: `Assalamu Alaikum ${member.name}, your contribution submission (${target.amount} ${draft.fundConfig.currency} for ${target.billingMonth}) was denied by ${viewer.name}. Correction Note: "${target.reviewNote}". Please correct your transaction details and resubmit in Monthly Contribution.`,
+              body: `Assalamu Alaikum ${member.name}, your contribution submission (${target.amount} ${draft.fundConfig.currency} for ${target.billingMonth}) was denied by ${viewer.name}. Correction Note: "${target.reviewNote}". Please correct your transaction details and resubmit in Monthly Savings.`,
               relatedId: target.id,
             });
           }
@@ -5633,8 +5633,8 @@ apiRouter.patch(
               currency: latestState.fundConfig.currency,
               eventTitle:
                 decision === 'approved'
-                  ? 'Monthly Contribution Approved'
-                  : 'Monthly Contribution Denied — Action Needed',
+                  ? 'Monthly Savings Approved'
+                  : 'Monthly Savings Denied — Action Needed',
               transactionType: 'Contribution Verification',
               referenceId: finalC.id,
               amount: finalC.amount,
@@ -8669,7 +8669,7 @@ apiRouter.post(
             fundingBreakdown.fromMonthlyContributions > pools.monthlyContributionsAvailable + 0.05
           ) {
             throw new Error(
-              `POOL_SHORTFALL:Monthly Contributions (${pools.monthlyContributionsAvailable})`
+              `POOL_SHORTFALL:Monthly Savings (${pools.monthlyContributionsAvailable})`
             );
           }
           if (
@@ -9639,7 +9639,7 @@ apiRouter.post(
         return;
       }
       if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_TYPE_MISMATCH') {
-        res.status(400).json({ error: 'This P2P assignment is for monthly contribution, not kisti.' });
+        res.status(400).json({ error: 'This P2P assignment is for monthly savings, not kisti.' });
         return;
       }
       if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_OPEN') {
@@ -10099,7 +10099,7 @@ apiRouter.post(
         return;
       }
       if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_TYPE_MISMATCH') {
-        res.status(400).json({ error: 'This P2P assignment is for monthly contribution, not kisti.' });
+        res.status(400).json({ error: 'This P2P assignment is for monthly savings, not kisti.' });
         return;
       }
       if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_OPEN') {
@@ -13112,7 +13112,7 @@ apiRouter.patch(
             recipientName: user.name,
             recipientUserId: user.id,
             subject: `Welcome to ${draft.fundConfig.fundName} — Account Approved`,
-            body: `Assalamu Alaikum ${user.name}, your cooperative membership (${user.memberCode}) has been approved by administrator ${viewer.name}. You may now sign in to submit monthly contributions and participate in governance voting.`,
+            body: `Assalamu Alaikum ${user.name}, your cooperative membership (${user.memberCode}) has been approved by administrator ${viewer.name}. You may now sign in to submit monthly savings and participate in governance voting.`,
             relatedId: user.id,
           });
         }
@@ -13654,7 +13654,7 @@ apiRouter.patch(
             entryAmt <= 0
           ) {
             res.status(400).json({
-              error: 'Each monthly contribution schedule entry must include a valid YYYY-MM month and positive amount.',
+              error: 'Each monthly savings schedule entry must include a valid YYYY-MM month and positive amount.',
             });
             return;
           }
@@ -14160,7 +14160,7 @@ apiRouter.post(
         const parsedAmount = round2(Number(body.newAmount));
         if (!Number.isFinite(parsedAmount) || parsedAmount < 100 || parsedAmount > 10_000_000) {
           res.status(400).json({
-            error: 'New monthly contribution amount must be between 100 and 10,000,000.',
+            error: 'New monthly savings amount must be between 100 and 10,000,000.',
           });
           return;
         }
@@ -14261,8 +14261,8 @@ apiRouter.post(
               : `${intervalMonths}-Month Contribution Review (${cycleLabel}): Rate Updated from ${effLabel}`;
           const body =
             decision === 'kept'
-              ? `Assalamu Alaikum, following the ${intervalMonths}-month contribution review for ${cycleLabel}, the monthly contribution rate remains unchanged at ${prevRateForMonth} ${cfg.currency}.${cleanNote ? ` Note: ${cleanNote}` : ''}`
-              : `Assalamu Alaikum, following the ${intervalMonths}-month contribution review for ${cycleLabel}, the monthly contribution target has been updated from ${prevRateForMonth} to ${validatedNewAmount} ${cfg.currency} starting ${effLabel}. Months before ${effLabel} remain unchanged at their prior rate.${cleanNote ? ` Note: ${cleanNote}` : ''}`;
+              ? `Assalamu Alaikum, following the ${intervalMonths}-month contribution review for ${cycleLabel}, the monthly savings rate remains unchanged at ${prevRateForMonth} ${cfg.currency}.${cleanNote ? ` Note: ${cleanNote}` : ''}`
+              : `Assalamu Alaikum, following the ${intervalMonths}-month contribution review for ${cycleLabel}, the monthly savings target has been updated from ${prevRateForMonth} to ${validatedNewAmount} ${cfg.currency} starting ${effLabel}. Months before ${effLabel} remain unchanged at their prior rate.${cleanNote ? ` Note: ${cleanNote}` : ''}`;
 
           draft.users
             .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))
@@ -14302,7 +14302,7 @@ apiRouter.post(
       });
     } catch (err) {
       console.error('Contribution rate review error:', err);
-      res.status(500).json({ error: 'Failed to record monthly contribution review.' });
+      res.status(500).json({ error: 'Failed to record monthly savings review.' });
     }
   }
 );
@@ -15347,7 +15347,7 @@ apiRouter.post(
               recipientEmail: member.email,
               recipientName: member.name,
               recipientUserId: member.id,
-              subject: `Monthly Contribution Reminder (${billingMonth}): ${targetAmountForMonth} ${draft.fundConfig.currency}`,
+              subject: `Monthly Savings Reminder (${billingMonth}): ${targetAmountForMonth} ${draft.fundConfig.currency}`,
               body: `Assalamu Alaikum ${member.name}, your monthly cooperative contribution of ${targetAmountForMonth} ${draft.fundConfig.currency} for ${billingMonth} is due. Please transfer via Bank or MFS and submit your TrxID in the Contributions tab for Accounts Committee verification.`,
               relatedId: billingMonth,
             });
@@ -15380,7 +15380,7 @@ apiRouter.post(
           action: 'REMINDER_BATCH_GENERATED',
           resourceType: 'notification',
           resourceId: billingMonth,
-          summary: `${viewer.name} generated ${createdCount} monthly contribution and loan repayment reminders for ${billingMonth}`,
+          summary: `${viewer.name} generated ${createdCount} monthly savings and loan repayment reminders for ${billingMonth}`,
           payload: { billingMonth, createdCount },
         });
 

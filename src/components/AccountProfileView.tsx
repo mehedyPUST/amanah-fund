@@ -3319,9 +3319,6 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                                   {tSignUp('primaryNominee')}
                                 </span>
-                                <span className="text-xs font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                                  {tSignUp('sharePercentLabel', { percent: 100 })}
-                                </span>
                               </div>
                             </div>
 
