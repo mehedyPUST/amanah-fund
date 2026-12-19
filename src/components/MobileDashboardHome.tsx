@@ -502,6 +502,46 @@ export function MobileDashboardHome({
     return list.slice(0, 5);
   }, [contributions, loans, isAdmin, user.id, user.memberCode, tDash, tCommon]);
 
+  const resolvedMemberIcons = resolveMemberMobileOverviewIcons({
+    userIcons: user.mobileOverviewIcons,
+    coopIcons: overview?.config.mobileMemberOverviewIcons,
+    isManager: isCommitteeMember,
+    isAdmin,
+    isGovernanceCommittee,
+    isAccountsMember,
+    isShuraMember,
+    isBankHolderMember,
+    isSmsReceiver,
+  });
+
+  const coopOrBuiltinDefaultIcons = resolveMemberMobileOverviewIcons({
+    userIcons: null,
+    coopIcons: overview?.config.mobileMemberOverviewIcons,
+    isManager: isCommitteeMember,
+    isAdmin,
+    isGovernanceCommittee,
+    isAccountsMember,
+    isShuraMember,
+    isBankHolderMember,
+    isSmsReceiver,
+  });
+
+  useEffect(() => {
+    if (activeSheet !== 'customize-icons') {
+      setIconDraft(resolvedMemberIcons);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    resolvedActiveRole,
+    isCommitteeMember,
+    isGovernanceCommittee,
+    isSmsReceiver,
+    isAdmin,
+    user.mobileOverviewIcons,
+    overview?.config.mobileMemberOverviewIcons,
+    activeSheet,
+  ]);
+
   if (loading && !overviewError) {
     return <MobileDashboardHomeSkeleton />;
   }
@@ -714,37 +754,6 @@ export function MobileDashboardHome({
     }
     return { loan, progressPct, stageCaption, barColor };
   })();
-
-  const resolvedMemberIcons = resolveMemberMobileOverviewIcons({
-    userIcons: user.mobileOverviewIcons,
-    coopIcons: config.mobileMemberOverviewIcons,
-    isManager: isCommitteeMember,
-    isAdmin,
-    isGovernanceCommittee,
-    isAccountsMember,
-    isShuraMember,
-    isBankHolderMember,
-    isSmsReceiver,
-  });
-
-  const coopOrBuiltinDefaultIcons = resolveMemberMobileOverviewIcons({
-    userIcons: null,
-    coopIcons: config.mobileMemberOverviewIcons,
-    isManager: isCommitteeMember,
-    isAdmin,
-    isGovernanceCommittee,
-    isAccountsMember,
-    isShuraMember,
-    isBankHolderMember,
-    isSmsReceiver,
-  });
-
-  useEffect(() => {
-    if (activeSheet !== 'customize-icons') {
-      setIconDraft(resolvedMemberIcons);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resolvedActiveRole, isCommitteeMember, isGovernanceCommittee, isSmsReceiver, isAdmin, user.mobileOverviewIcons, activeSheet]);
 
   const openSheetWithHaptic = (sheet: Exclude<MobileSheetId, null>) => {
     triggerHaptic('sheet');

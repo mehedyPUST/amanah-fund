@@ -48,8 +48,8 @@ import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
+import { LoginSuccessModal } from './LoginSuccessModal.tsx';
 import { MobilePinLoginPanel } from './MobilePinLoginPanel.tsx';
-import { SessionRolePicker } from './SessionRolePicker.tsx';
 
 interface ActivationChallengeState {
   activationToken: string;
@@ -143,7 +143,9 @@ export function SignInForm() {
     tone: 'emerald' | 'red';
     title: string;
     description: string;
-    details?: Array<{ label: string; value: string }>;
+    memberName?: string;
+    memberCode?: string;
+    details?: Array<{ label: string; value: string; mono?: boolean }>;
     confirmLabel?: string;
     redirectHomeOnClose?: boolean;
     availableRoles?: SessionRole[];
@@ -161,7 +163,7 @@ export function SignInForm() {
     custom?: {
       title?: string;
       description?: string;
-      details?: Array<{ label: string; value: string }>;
+      details?: Array<{ label: string; value: string; mono?: boolean }>;
       confirmLabel?: string;
     }
   ) {
@@ -176,10 +178,9 @@ export function SignInForm() {
       tone: 'emerald',
       title: custom?.title || tAuth('signedInSuccess'),
       description: custom?.description || tAuth('signedInDesc', { name: loggedInUser.name }),
-      details: custom?.details || [
-        { label: tAuth('memberCodeLabel'), value: loggedInUser.memberCode },
-        { label: tAuth('roleLabel'), value: translateRoleLabel(initialSessionRole, locale) },
-      ],
+      memberName: loggedInUser.name,
+      memberCode: loggedInUser.memberCode,
+      details: custom?.details,
       confirmLabel:
         custom?.confirmLabel ||
         (isMobileViewport() ? tAuth('signInPage.homeLabel') : tAuth('signInPage.openDashboardNow')),
@@ -333,7 +334,7 @@ export function SignInForm() {
         }),
         details: [
           { label: tAuth('activation.memberName'), value: res.user.name },
-          { label: tAuth('activation.officialMemberId'), value: res.user.memberCode },
+          { label: tAuth('activation.officialMemberId'), value: res.user.memberCode, mono: true },
           { label: tAuth('activation.accountStatus'), value: tAuth('activation.activeVerified') },
           { label: tAuth('activation.finalAgreement'), value: tAuth('activation.confirmedViaOtp') },
           {
@@ -1270,35 +1271,37 @@ export function SignInForm() {
           document.body
         )}
 
+      <LoginSuccessModal
+        open={Boolean(noticeModal?.redirectHomeOnClose)}
+        title={noticeModal?.title || ''}
+        description={noticeModal?.description || ''}
+        memberName={noticeModal?.memberName}
+        memberCode={noticeModal?.memberCode}
+        roleLabel={translateRoleLabel(selectedLoginRole, locale)}
+        details={noticeModal?.details}
+        availableRoles={noticeModal?.availableRoles}
+        selectedRole={selectedLoginRole}
+        onSelectRole={setSelectedLoginRole}
+        busy={roleSwitchBusy}
+        confirmLabel={
+          noticeModal?.availableRoles && noticeModal.availableRoles.length > 1
+            ? tAuth('continueAsRole', { role: translateRoleLabel(selectedLoginRole, locale) })
+            : noticeModal?.confirmLabel || tAuth('signInPage.openDashboardNow')
+        }
+        onConfirm={finalizeLoginNotice}
+        onClose={() => {
+          void finalizeLoginNotice();
+        }}
+      />
+
       <ActionModal
-        open={noticeModal !== null}
+        open={noticeModal !== null && !noticeModal.redirectHomeOnClose}
         mode="notice"
         tone={noticeModal?.tone || 'emerald'}
         title={noticeModal?.title || ''}
         description={noticeModal?.description || ''}
-        details={
-          noticeModal?.details?.map((item) =>
-            item.label === tAuth('roleLabel') && noticeModal.availableRoles && noticeModal.availableRoles.length > 1
-              ? { ...item, value: translateRoleLabel(selectedLoginRole, locale) }
-              : item
-          )
-        }
-        busy={roleSwitchBusy}
-        customContent={
-          noticeModal?.availableRoles && noticeModal.availableRoles.length > 1 ? (
-            <SessionRolePicker
-              roles={noticeModal.availableRoles}
-              selectedRole={selectedLoginRole}
-              onSelect={setSelectedLoginRole}
-              disabled={roleSwitchBusy}
-            />
-          ) : undefined
-        }
-        confirmLabel={
-          noticeModal?.availableRoles && noticeModal.availableRoles.length > 1
-            ? tAuth('continueAsRole', { role: translateRoleLabel(selectedLoginRole, locale) })
-            : noticeModal?.confirmLabel || tCommon('okGotIt')
-        }
+        details={noticeModal?.details}
+        confirmLabel={noticeModal?.confirmLabel || tCommon('okGotIt')}
         onConfirm={finalizeLoginNotice}
         onClose={() => {
           void finalizeLoginNotice();
