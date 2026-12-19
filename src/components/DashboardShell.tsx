@@ -120,7 +120,7 @@ import {
   resolveRoleAccessForSessionRole,
   resolveSectionAlias,
 } from '../utils/navigation.ts';
-import { sessionRoleToBaseRole } from '../utils/roles.ts';
+import { isSessionRole, sessionRoleToBaseRole } from '../utils/roles.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
 import { subscribeRealtimeEvents, type RealtimeStreamStatus } from '../utils/realtimeClient.ts';
@@ -446,6 +446,7 @@ export function DashboardShell() {
   const [failedDrawerPhotoUrl, setFailedDrawerPhotoUrl] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const drawerHistoryPushedRef = useRef(false);
+  const pushRoleSwitchInFlightRef = useRef(false);
   const drawerModalTokenRef = useRef<symbol | null>(null);
   if (!drawerModalTokenRef.current) {
     drawerModalTokenRef.current = Symbol('DashboardMobileDrawer');
@@ -1475,9 +1476,124 @@ export function DashboardShell() {
       const params = new URLSearchParams(window.location.search);
       const rawRequested = params.get('page');
       const rawTab = params.get('tab');
+      const rawRequestedRole = params.get('role');
       const requestedMemberId = params.get('memberId');
-      const aliasedSection = resolveSectionAlias(rawRequested, roleAccess);
       const roleReady = !authChecking && !overviewLoading && Boolean(user);
+
+      // Avoid interrupting an active push-triggered role switch or flashing Access Denied
+      if (pushRoleSwitchInFlightRef.current) {
+        return;
+      }
+
+      // Handle explicit ?role= from push notifications safely (only against server-granted roles)
+      if (rawRequestedRole) {
+        if (!roleReady) {
+          return;
+        }
+        const stripRoleFromUrl = () => {
+          const nextUrl = new URL(window.location.href);
+          nextUrl.searchParams.delete('role');
+          window.history.replaceState(window.history.state, '', nextUrl);
+        };
+
+        if (
+          isSessionRole(rawRequestedRole) &&
+          grantedRoles.includes(rawRequestedRole) &&
+          rawRequestedRole !== activeSessionRole
+        ) {
+          pushRoleSwitchInFlightRef.current = true;
+          stripRoleFromUrl();
+          setSwitchingRole(true);
+          void (async () => {
+            try {
+              await switchSessionRole(rawRequestedRole);
+              const nextAccess = resolveRoleAccessForSessionRole(rawRequestedRole, {
+                isSmsReceiver: Boolean(overview?.personal.isSmsReceiver),
+                availableSessionRoles: grantedRoles,
+              });
+              const normalizedForNextRole = normalizeRequestedDashboardSection(
+                rawRequested,
+                rawTab,
+                nextAccess
+              );
+              const nextDeskTab =
+                normalizedForNextRole.section === 'committee-desk' &&
+                rawTab &&
+                ALL_COMMITTEE_DESK_TABS.includes(rawTab as CommitteeDeskTab) &&
+                canAccessCommitteeDeskTab(rawTab as CommitteeDeskTab, nextAccess)
+                  ? (rawTab as CommitteeDeskTab)
+                  : null;
+              const targetSection: DashboardSectionId =
+                normalizedForNextRole.section === 'member-profile' && requestedMemberId
+                  ? 'member-profile'
+                  : canActiveRoleOpenSection(normalizedForNextRole.section, nextAccess)
+                    ? normalizedForNextRole.section
+                    : 'fund-overview';
+              const nextMyAmanahTab: MyAmanahTab | null =
+                targetSection === 'my-amanah' ? normalizedForNextRole.myAmanahTab : null;
+              const canonicalTab =
+                nextDeskTab ??
+                (nextMyAmanahTab && nextMyAmanahTab !== 'overview' ? nextMyAmanahTab : null);
+
+              const canonicalUrl = new URL(window.location.href);
+              canonicalUrl.searchParams.set('page', targetSection);
+              if (canonicalTab) {
+                canonicalUrl.searchParams.set('tab', canonicalTab);
+              } else {
+                canonicalUrl.searchParams.delete('tab');
+              }
+              if (targetSection === 'member-profile' && requestedMemberId) {
+                canonicalUrl.searchParams.set('memberId', requestedMemberId);
+              } else {
+                canonicalUrl.searchParams.delete('memberId');
+              }
+              canonicalUrl.searchParams.delete('role');
+              canonicalUrl.searchParams.delete('dm');
+              window.history.replaceState(
+                { page: targetSection, tab: canonicalTab },
+                '',
+                canonicalUrl
+              );
+
+              setAccessDeniedState(null);
+              setViewingMemberId(targetSection === 'member-profile' ? requestedMemberId : null);
+              setManagerDeskTabRequest(nextDeskTab ? { tab: nextDeskTab, key: Date.now() } : null);
+              setMyAmanahTabRequest(
+                nextMyAmanahTab ? { tab: nextMyAmanahTab, key: Date.now() } : null
+              );
+              if (
+                normalizedForNextRole.settingsTab === 'email' &&
+                targetSection === 'site-settings'
+              ) {
+                setSettingsTabRequest({ tab: 'email', key: Date.now() });
+              }
+              if (targetSection !== 'my-amanah' || nextMyAmanahTab !== 'contributions') {
+                setPreselectedBillingMonth(null);
+              }
+              setNavDirection(resolveNavDirection(activeSectionRef.current, targetSection));
+              setActiveSection(targetSection);
+              setMobileNavOpen(false);
+              drawerHistoryPushedRef.current = false;
+              toast.success(
+                tCommon('roleSwitchedTo', {
+                  role: translateRoleLabel(rawRequestedRole, locale),
+                })
+              );
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : tCommon('roleSwitchFailed'));
+            } finally {
+              pushRoleSwitchInFlightRef.current = false;
+              setSwitchingRole(false);
+            }
+          })();
+          return;
+        }
+
+        // Role already active, invalid, or no longer granted — strip param and continue normal sync
+        stripRoleFromUrl();
+      }
+
+      const aliasedSection = resolveSectionAlias(rawRequested, roleAccess);
 
       // Defer access checks until session and committee overview finish loading so
       // committee members do not get a false Access Denied flash on hard reload.
@@ -1650,6 +1766,10 @@ export function DashboardShell() {
       window.removeEventListener('amanah:push-navigate', handlePushNavigate);
     };
   }, [
+    activeSessionRole,
+    grantedRoles,
+    locale,
+    overview?.personal.isSmsReceiver,
     roleAccess,
     visibleNav,
     resolveNavDirection,
@@ -1657,6 +1777,9 @@ export function DashboardShell() {
     overviewLoading,
     user,
     openAccessDeniedModal,
+    switchSessionRole,
+    tCommon,
+    toast,
   ]);
 
   const handleSwitchSessionRole = useCallback(

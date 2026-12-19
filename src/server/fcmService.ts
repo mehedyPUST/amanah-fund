@@ -16,9 +16,12 @@ import type {
   FirebaseClientWebConfig,
   NotificationType,
   PushTestResponse,
+  SessionRole,
   UserRole,
 } from '../types/coop.ts';
+import { userHasRole } from '../utils/roles.ts';
 import { updateVaultState, type VaultState } from './db.ts';
+import { getMemberCommitteeAccess, type CommitteeAccessSummary } from './loanWorkflowService.ts';
 
 const FCM_APP_NAME = 'amanah-fcm-server';
 const MAX_TOKENS_PER_USER = 10;
@@ -274,57 +277,256 @@ export function pruneInvalidFcmTokensInState(
   return existing.length - next.length;
 }
 
+export interface NotificationTargetOptions {
+  targetRole?: SessionRole;
+  committeeAccess?: Pick<
+    CommitteeAccessSummary,
+    'isShuraMember' | 'isAccountsMember' | 'isBankHolderMember' | 'isSmsReceiver'
+  >;
+  isBorrowerOfRelatedLoan?: boolean;
+  isAdmin?: boolean;
+  isMember?: boolean;
+}
+
+function appendPushRoleParam(url: string, role?: SessionRole | null): string {
+  if (!role) return url;
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}role=${encodeURIComponent(role)}`;
+}
+
 export function resolveNotificationTargetUrl(
   type: NotificationType,
   recipientRole: UserRole,
-  subject = ''
+  subject = '',
+  options?: NotificationTargetOptions
 ): string {
-  const isStaff = recipientRole === 'admin';
   const lower = subject.toLowerCase();
+
+  // Preserve legacy 2–3 argument behavior when no role/committee context is provided
+  if (!options) {
+    const isStaff = recipientRole === 'admin';
+    switch (type) {
+      case 'signup_pending_admin':
+      case 'profile_update_requested':
+        return '/dashboard?page=member-registry';
+      case 'profile_update_reviewed':
+      case 'member_code_updated':
+        return '/dashboard?page=my-profile';
+      case 'contribution_placed_manager':
+        return isStaff ? '/dashboard?page=committee-desk' : '/dashboard?page=monthly-contribution';
+      case 'p2p_payment_assigned':
+        return lower.includes('installment') || subject.includes('কিস্তি')
+          ? '/dashboard?page=qard-hasan'
+          : '/dashboard?page=monthly-contribution';
+      case 'contribution_accepted':
+      case 'contribution_rejected':
+      case 'monthly_contribution_reminder':
+        return recipientRole === 'admin'
+          ? '/dashboard?page=notifications'
+          : '/dashboard?page=monthly-contribution';
+      case 'loan_vote_requested':
+        if (isStaff && (lower.includes('initiate vote') || lower.includes('ready to initiate'))) {
+          return '/dashboard?page=committee-desk';
+        }
+        return '/dashboard?page=voting';
+      case 'decision_vote_requested':
+        return '/dashboard?page=voting';
+      case 'loan_guarantor_requested':
+      case 'loan_shura_review_requested':
+      case 'loan_shura_declined':
+      case 'loan_shura_all_signed':
+      case 'loan_accounts_handover':
+      case 'loan_disbursed_active':
+      case 'loan_approved_confirmation':
+      case 'loan_rejected_notice':
+      case 'loan_repayment_notice':
+      case 'loan_repayment_rejected':
+        return recipientRole === 'admin'
+          ? '/dashboard?page=notifications'
+          : '/dashboard?page=qard-hasan';
+      case 'profit_distribution_notice':
+        return '/dashboard?page=my-amanah';
+      case 'meeting_scheduled':
+      case 'cooperative_notice':
+      default:
+        return '/dashboard?page=notifications';
+    }
+  }
+
+  const access = options.committeeAccess;
+  const isAdmin = options.isAdmin ?? recipientRole === 'admin';
+  const hasMemberRole = options.isMember ?? recipientRole === 'member';
+  const isShura = Boolean(access?.isShuraMember);
+  const isAccounts = Boolean(access?.isAccountsMember);
+  const isBankHolder = Boolean(access?.isBankHolderMember);
+  const isSmsReceiver = Boolean(access?.isSmsReceiver);
+  const personalRoleParam: SessionRole | null = hasMemberRole ? 'member' : null;
+  const pickShuraOrAdminRole = (): SessionRole | null => {
+    if (isShura) return 'shura_member';
+    if (isAdmin) return 'admin';
+    return null;
+  };
+  const pickAccountsOrAdminRole = (): SessionRole | null => {
+    if (isAccounts) return 'accounts_committee';
+    if (isAdmin) return 'admin';
+    return null;
+  };
+  const pickDepositReviewerRole = (): SessionRole | null => {
+    if (isSmsReceiver) return 'bank_holder';
+    if (isAccounts) return 'accounts_committee';
+    if (isBankHolder) return 'bank_holder';
+    if (isAdmin) return 'admin';
+    return null;
+  };
+
+  if (options.targetRole) {
+    // Allow explicit caller override when needed
+    const base = resolveNotificationTargetUrl(type, recipientRole, subject);
+    return appendPushRoleParam(base, options.targetRole);
+  }
 
   switch (type) {
     case 'signup_pending_admin':
     case 'profile_update_requested':
-      return '/dashboard?page=member-registry';
+      return isAdmin
+        ? appendPushRoleParam('/dashboard?page=member-registry', 'admin')
+        : '/dashboard?page=notifications';
     case 'profile_update_reviewed':
     case 'member_code_updated':
-      return '/dashboard?page=my-profile';
-    case 'contribution_placed_manager':
-      return isStaff ? '/dashboard?page=committee-desk' : '/dashboard?page=monthly-contribution';
-    case 'p2p_payment_assigned':
-      return lower.includes('installment') || subject.includes('কিস্তি')
-        ? '/dashboard?page=qard-hasan'
-        : '/dashboard?page=monthly-contribution';
+      // Committee-only sidebars hide my-profile, so switch to member only when needed
+      return !isAdmin && hasMemberRole && (isShura || isAccounts || isBankHolder)
+        ? appendPushRoleParam('/dashboard?page=my-profile', 'member')
+        : '/dashboard?page=my-profile';
+    case 'contribution_placed_manager': {
+      const reviewerRole = pickDepositReviewerRole();
+      if (reviewerRole) {
+        return appendPushRoleParam('/dashboard?page=committee-desk&tab=contributions', reviewerRole);
+      }
+      return appendPushRoleParam('/dashboard?page=monthly-contribution', personalRoleParam);
+    }
+    case 'p2p_payment_assigned': {
+      const targetPage =
+        lower.includes('installment') || subject.includes('কিস্তি')
+          ? '/dashboard?page=qard-hasan'
+          : '/dashboard?page=monthly-contribution';
+      return appendPushRoleParam(targetPage, personalRoleParam);
+    }
     case 'contribution_accepted':
     case 'contribution_rejected':
     case 'monthly_contribution_reminder':
-      return recipientRole === 'admin'
-        ? '/dashboard?page=notifications'
-        : '/dashboard?page=monthly-contribution';
-    case 'loan_vote_requested':
-      if (isStaff && (lower.includes('initiate vote') || lower.includes('ready to initiate'))) {
-        return '/dashboard?page=committee-desk';
+      return hasMemberRole
+        ? appendPushRoleParam('/dashboard?page=monthly-contribution', personalRoleParam)
+        : '/dashboard?page=notifications';
+    case 'loan_shura_review_requested': {
+      const reviewerRole = pickShuraOrAdminRole();
+      if (reviewerRole) {
+        return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', reviewerRole);
       }
-      return '/dashboard?page=voting';
+      return hasMemberRole
+        ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+        : '/dashboard?page=notifications';
+    }
+    case 'loan_accounts_handover': {
+      if (lower.includes('cheque disbursement ready')) {
+        if (isBankHolder) {
+          return appendPushRoleParam('/dashboard?page=committee-desk&tab=contributions', 'bank_holder');
+        }
+        const accountsRole = pickAccountsOrAdminRole();
+        if (accountsRole) {
+          return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', accountsRole);
+        }
+      }
+      if (lower.includes('accounts disbursement required')) {
+        const accountsRole = pickAccountsOrAdminRole();
+        if (accountsRole) {
+          return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', accountsRole);
+        }
+        if (isBankHolder) {
+          return appendPushRoleParam('/dashboard?page=committee-desk&tab=contributions', 'bank_holder');
+        }
+      }
+      if (
+        lower.includes('forwarded to accounts committee') ||
+        lower.includes('funding plan decided') ||
+        options.isBorrowerOfRelatedLoan
+      ) {
+        return hasMemberRole
+          ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+          : '/dashboard?page=notifications';
+      }
+      const fallbackAccountsRole = pickAccountsOrAdminRole();
+      if (fallbackAccountsRole) {
+        return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', fallbackAccountsRole);
+      }
+      return hasMemberRole
+        ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+        : '/dashboard?page=notifications';
+    }
+    case 'loan_vote_requested': {
+      if (lower.includes('initiate vote') || lower.includes('ready to initiate')) {
+        const deskRole = isShura
+          ? 'shura_member'
+          : isAccounts
+            ? 'accounts_committee'
+            : isAdmin
+              ? 'admin'
+              : null;
+        if (deskRole) {
+          return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', deskRole);
+        }
+      }
+      // voting is visible in admin, shura_member, and member (hidden in accounts_committee / bank_holder)
+      if (isShura && (isAccounts || isBankHolder)) {
+        return appendPushRoleParam('/dashboard?page=voting', 'shura_member');
+      }
+      return !isAdmin && !isShura && hasMemberRole
+        ? appendPushRoleParam('/dashboard?page=voting', 'member')
+        : '/dashboard?page=voting';
+    }
     case 'decision_vote_requested':
-      return '/dashboard?page=voting';
+      if (isShura && (isAccounts || isBankHolder)) {
+        return appendPushRoleParam('/dashboard?page=voting', 'shura_member');
+      }
+      return !isAdmin && !isShura && hasMemberRole
+        ? appendPushRoleParam('/dashboard?page=voting', 'member')
+        : '/dashboard?page=voting';
+    case 'loan_repayment_notice': {
+      if (
+        lower.includes('kisti verification') ||
+        lower.includes('repayment verification')
+      ) {
+        const reviewerRole = pickDepositReviewerRole();
+        if (reviewerRole) {
+          return appendPushRoleParam('/dashboard?page=committee-desk&tab=installments', reviewerRole);
+        }
+      }
+      if (lower.includes('reschedule request')) {
+        const reviewerRole = pickAccountsOrAdminRole();
+        if (reviewerRole) {
+          return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', reviewerRole);
+        }
+      }
+      return hasMemberRole
+        ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+        : '/dashboard?page=notifications';
+    }
     case 'loan_guarantor_requested':
-    case 'loan_shura_review_requested':
     case 'loan_shura_declined':
     case 'loan_shura_all_signed':
-    case 'loan_accounts_handover':
     case 'loan_disbursed_active':
     case 'loan_approved_confirmation':
     case 'loan_rejected_notice':
-    case 'loan_repayment_notice':
     case 'loan_repayment_rejected':
-      return recipientRole === 'admin'
-        ? '/dashboard?page=notifications'
-        : '/dashboard?page=qard-hasan';
+      return hasMemberRole
+        ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+        : '/dashboard?page=notifications';
     case 'profit_distribution_notice':
-      return '/dashboard?page=my-amanah';
+      return hasMemberRole
+        ? appendPushRoleParam('/dashboard?page=my-amanah', personalRoleParam)
+        : '/dashboard?page=notifications';
     case 'meeting_scheduled':
     case 'cooperative_notice':
+    case 'p2p_transfer_ack_requested':
     default:
       return '/dashboard?page=notifications';
   }
@@ -543,7 +745,16 @@ export async function dispatchPushForNewNotifications(
     if (recipient.status !== 'active') continue;
     if (recipient.notificationPreferences?.pushAlerts === false) continue;
 
-    const url = resolveNotificationTargetUrl(notif.type, recipient.role, notif.subject);
+    const committeeAccess = getMemberCommitteeAccess(state, recipient.id);
+    const relatedLoan = notif.relatedId
+      ? (state.loans || []).find((l) => l.id === notif.relatedId)
+      : undefined;
+    const url = resolveNotificationTargetUrl(notif.type, recipient.role, notif.subject, {
+      committeeAccess,
+      isBorrowerOfRelatedLoan: Boolean(relatedLoan && relatedLoan.borrowerId === recipient.id),
+      isAdmin: userHasRole(recipient, 'admin'),
+      isMember: userHasRole(recipient, 'member'),
+    });
     payloads.push({
       userId: recipient.id,
       title: notif.subject,

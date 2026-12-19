@@ -129,4 +129,179 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
       '/dashboard?page=my-profile'
     );
   });
+
+  it('includes committee desk tab and target session role for dual-role push deep links', () => {
+    const shuraAccess = {
+      isShuraMember: true,
+      isAccountsMember: false,
+      isBankHolderMember: false,
+      isSmsReceiver: false,
+    };
+    const accountsAccess = {
+      isShuraMember: false,
+      isAccountsMember: true,
+      isBankHolderMember: false,
+      isSmsReceiver: false,
+    };
+    const bankSmsAccess = {
+      isShuraMember: false,
+      isAccountsMember: false,
+      isBankHolderMember: true,
+      isSmsReceiver: true,
+    };
+    const dualShuraAccounts = {
+      isShuraMember: true,
+      isAccountsMember: true,
+      isBankHolderMember: false,
+      isSmsReceiver: false,
+    };
+
+    expect(
+      resolveNotificationTargetUrl('loan_shura_review_requested', 'member', 'Shura Verification Needed: Ali', {
+        committeeAccess: shuraAccess,
+        isAdmin: false,
+        isMember: true,
+      })
+    ).toBe('/dashboard?page=committee-desk&tab=qard-hasan&role=shura_member');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'loan_accounts_handover',
+        'member',
+        'Accounts Disbursement Required: Ali (QH-202612-0001)',
+        { committeeAccess: accountsAccess, isAdmin: false, isMember: true }
+      )
+    ).toBe('/dashboard?page=committee-desk&tab=qard-hasan&role=accounts_committee');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'loan_accounts_handover',
+        'member',
+        'Forwarded to Accounts Committee (QH-202612-0001)',
+        {
+          committeeAccess: shuraAccess,
+          isBorrowerOfRelatedLoan: true,
+          isAdmin: false,
+          isMember: true,
+        }
+      )
+    ).toBe('/dashboard?page=qard-hasan&role=member');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'loan_accounts_handover',
+        'member',
+        'Funding Plan Decided (Central Account): QH-202612-0001',
+        {
+          committeeAccess: accountsAccess,
+          isBorrowerOfRelatedLoan: true,
+          isAdmin: false,
+          isMember: true,
+        }
+      )
+    ).toBe('/dashboard?page=qard-hasan&role=member');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'loan_accounts_handover',
+        'member',
+        'Cheque Disbursement Ready: QH-202612-0001 (50000 BDT)',
+        { committeeAccess: bankSmsAccess, isAdmin: false, isMember: true }
+      )
+    ).toBe('/dashboard?page=committee-desk&tab=contributions&role=bank_holder');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'contribution_placed_manager',
+        'member',
+        'Central Account Savings Verification: Ali (2026-12)',
+        { committeeAccess: bankSmsAccess, isAdmin: false, isMember: true }
+      )
+    ).toBe('/dashboard?page=committee-desk&tab=contributions&role=bank_holder');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'contribution_placed_manager',
+        'member',
+        'Central Account Savings Verification: Ali (2026-12)',
+        { committeeAccess: accountsAccess, isAdmin: false, isMember: true }
+      )
+    ).toBe('/dashboard?page=committee-desk&tab=contributions&role=accounts_committee');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'loan_repayment_notice',
+        'member',
+        'Central Account Kisti Verification: QH-202612-0001 Installment #1',
+        { committeeAccess: bankSmsAccess, isAdmin: false, isMember: true }
+      )
+    ).toBe('/dashboard?page=committee-desk&tab=installments&role=bank_holder');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'loan_repayment_notice',
+        'member',
+        'Loan Reschedule Request: QH-202612-0001 (Ali)',
+        { committeeAccess: accountsAccess, isAdmin: false, isMember: true }
+      )
+    ).toBe('/dashboard?page=committee-desk&tab=qard-hasan&role=accounts_committee');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'contribution_accepted',
+        'member',
+        'Savings Accepted: 3000 BDT (2026-12)',
+        { committeeAccess: shuraAccess, isAdmin: false, isMember: true }
+      )
+    ).toBe('/dashboard?page=monthly-contribution&role=member');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'loan_vote_requested',
+        'member',
+        'Opinion Ballot Open — Qard Hasan Vote: Ali',
+        { committeeAccess: accountsAccess, isAdmin: false, isMember: true }
+      )
+    ).toBe('/dashboard?page=voting&role=member');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'loan_vote_requested',
+        'member',
+        'Opinion Ballot Open — Qard Hasan Vote: Ali',
+        { committeeAccess: dualShuraAccounts, isAdmin: false, isMember: true }
+      )
+    ).toBe('/dashboard?page=voting&role=shura_member');
+
+    expect(
+      resolveNotificationTargetUrl(
+        'decision_vote_requested',
+        'member',
+        'New Poll Open',
+        { committeeAccess: shuraAccess, isAdmin: false, isMember: true }
+      )
+    ).toBe('/dashboard?page=voting');
+
+    expect(
+      resolveNotificationTargetUrl('member_code_updated', 'member', 'Account ID Updated', {
+        committeeAccess: shuraAccess,
+        isAdmin: false,
+        isMember: true,
+      })
+    ).toBe('/dashboard?page=my-profile&role=member');
+
+    expect(
+      resolveNotificationTargetUrl('member_code_updated', 'admin', 'Account ID Updated', {
+        isAdmin: true,
+        isMember: false,
+      })
+    ).toBe('/dashboard?page=my-profile');
+
+    expect(
+      resolveNotificationTargetUrl('signup_pending_admin', 'admin', 'New Member Signup Pending Approval', {
+        isAdmin: true,
+        isMember: false,
+      })
+    ).toBe('/dashboard?page=member-registry&role=admin');
+  });
 });
