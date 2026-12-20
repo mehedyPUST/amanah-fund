@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowRight,
-  CheckCircle2,
-  Clock,
+  BarChart3,
   HandCoins,
   Layers,
   Scale,
@@ -16,11 +15,15 @@ import {
   Wallet,
 } from 'lucide-react';
 import {
-  Bar as RechartsBar,
+  Bar,
+  BarChart,
   CartesianGrid,
+  Cell,
   ComposedChart,
   Legend,
   Line,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -32,7 +35,7 @@ import type {
   DashboardOverview,
   DashboardSectionId,
   FundConfig,
-  LoanUrgencyLevel,
+  LeaderboardEntry,
 } from '../types/coop.ts';
 import { formatBillingMonth, formatMoney } from '../utils/format.ts';
 import {
@@ -51,7 +54,15 @@ function formatAxisCompact(value: number): string {
   return String(value);
 }
 
-interface ChartTooltipProps {
+function useChartMounted() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  return mounted;
+}
+
+interface MoneyTooltipProps {
   active?: boolean;
   label?: string;
   currency: FundConfig['currency'];
@@ -59,24 +70,27 @@ interface ChartTooltipProps {
     name?: string;
     value?: number;
     color?: string;
+    payload?: { color?: string };
   }>;
 }
 
-function StatsChartTooltip({ active, payload, label, currency }: ChartTooltipProps) {
+function MoneyChartTooltip({ active, payload, label, currency }: MoneyTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
 
   return (
     <div className="bg-white/95 dark:bg-[#021923]/96 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-xl px-3.5 py-2.5 shadow-lg text-xs space-y-1.5">
-      <div className="font-semibold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-1">
-        {label}
-      </div>
+      {label && (
+        <div className="font-semibold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-1">
+          {label}
+        </div>
+      )}
       <div className="space-y-1">
-        {payload.map((entry) => (
-          <div key={entry.name} className="flex items-center justify-between gap-4">
+        {payload.map((entry, idx) => (
+          <div key={`${entry.name}-${idx}`} className="flex items-center justify-between gap-4">
             <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
               <span
                 className="w-2 h-2 rounded-xs shrink-0"
-                style={{ backgroundColor: entry.color || '#059669' }}
+                style={{ backgroundColor: entry.color || entry.payload?.color || '#059669' }}
                 aria-hidden="true"
               />
               <span>{entry.name}</span>
@@ -87,6 +101,48 @@ function StatsChartTooltip({ active, payload, label, currency }: ChartTooltipPro
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+interface CountTooltipProps {
+  active?: boolean;
+  suffix?: string;
+  currency?: FundConfig['currency'];
+  payload?: Array<{
+    name?: string;
+    value?: number;
+    payload?: {
+      color?: string;
+      amount?: number;
+      pct?: number;
+    };
+  }>;
+}
+
+function CountChartTooltip({ active, payload, suffix = '', currency }: CountTooltipProps) {
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0];
+  return (
+    <div className="bg-white/95 dark:bg-[#021923]/96 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-xl px-3.5 py-2.5 shadow-lg text-xs space-y-1">
+      <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
+        <span
+          className="w-2 h-2 rounded-xs shrink-0"
+          style={{ backgroundColor: item.payload?.color || '#059669' }}
+          aria-hidden="true"
+        />
+        <span>{item.name}</span>
+      </div>
+      <div className="font-mono tabular-nums text-slate-700 dark:text-slate-200">
+        <strong>{Number(item.value || 0)}</strong>
+        {suffix}
+        {typeof item.payload?.pct === 'number' ? ` (${item.payload.pct}%)` : ''}
+      </div>
+      {currency && typeof item.payload?.amount === 'number' && (
+        <div className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          {formatMoney(item.payload.amount, currency)}
+        </div>
+      )}
     </div>
   );
 }
@@ -106,15 +162,12 @@ export function StatisticsExecutiveKpis({
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         {[1, 2, 3, 4].map((i) => (
-          <div
-            key={i}
-            className="amanah-card-slate backdrop-blur-xl border rounded-2xl p-4 space-y-2.5"
-          >
-            <Skeleton width="58%" height={12} />
-            <Skeleton width="72%" height={28} />
-            <Skeleton width="82%" height={12} />
+          <div key={i} className="amanah-card-slate border rounded-2xl p-3.5 sm:p-4 space-y-2">
+            <Skeleton width="58%" height={11} />
+            <Skeleton width="70%" height={24} />
+            <Skeleton width="78%" height={10} />
           </div>
         ))}
       </div>
@@ -122,15 +175,13 @@ export function StatisticsExecutiveKpis({
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-      <div className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 flex flex-col justify-between gap-2 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
-            {t('liquidityLabel')}
-          </span>
-          <Wallet className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
+        <div className="flex items-center justify-between gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+          <span className="truncate">{t('liquidityLabel')}</span>
+          <Wallet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         </div>
-        <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
+        <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
           {formatMoney(stats.availableLiquidity, currency)}
         </div>
         <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
@@ -141,64 +192,47 @@ export function StatisticsExecutiveKpis({
         </div>
       </div>
 
-      <div className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 flex flex-col justify-between gap-2 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-teal-800 dark:text-teal-300 truncate">
-            {t('collectionLabel', { month: monthLabel })}
-          </span>
-          <TrendingUp className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
+      <div className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
+        <div className="flex items-center justify-between gap-2 text-xs font-medium text-teal-800 dark:text-teal-300">
+          <span className="truncate">{t('collectionLabel', { month: monthLabel })}</span>
+          <TrendingUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         </div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
-            {stats.thisMonthCombinedPct}%
-          </span>
-          <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
-            {formatMoney(stats.thisMonthCombinedCollected, currency)}
-          </span>
+        <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
+          {stats.thisMonthCombinedPct}%
         </div>
-        <div className="space-y-1.5">
-          <div className="h-1.5 w-full rounded-full bg-teal-500/15 overflow-hidden" aria-hidden="true">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500 transition-all duration-300"
-              style={{ width: `${stats.thisMonthCombinedPct}%` }}
-            />
-          </div>
-          <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
-            {t('collectionSub', {
-              savings: stats.thisMonthContribPct,
-              kisti: stats.thisMonthInstallmentPct,
-            })}
-          </div>
+        <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+          {t('collectionSub', {
+            savings: stats.thisMonthContribPct,
+            kisti: stats.thisMonthInstallmentPct,
+          })}
         </div>
       </div>
 
       <div
         className={`${
           stats.overdueInstallmentsCount > 0 ? 'amanah-card-rose' : 'amanah-card-amber'
-        } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 flex flex-col justify-between gap-2 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]`}
+        } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5`}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span
-            className={`text-xs font-medium ${
-              stats.overdueInstallmentsCount > 0
-                ? 'text-rose-800 dark:text-rose-300'
-                : 'text-amber-800 dark:text-amber-300'
-            }`}
-          >
-            {t('recoveryLabel')}
-          </span>
+        <div
+          className={`flex items-center justify-between gap-2 text-xs font-medium ${
+            stats.overdueInstallmentsCount > 0
+              ? 'text-rose-800 dark:text-rose-300'
+              : 'text-amber-800 dark:text-amber-300'
+          }`}
+        >
+          <span className="truncate">{t('recoveryLabel')}</span>
           {stats.overdueInstallmentsCount > 0 ? (
-            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           ) : (
-            <HandCoins className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+            <HandCoins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           )}
         </div>
         <div className="flex items-baseline gap-2">
-          <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
+          <span className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
             {stats.loanRecoveryPct}%
           </span>
           <span
-            className={`text-xs font-medium font-mono tabular-nums ${
+            className={`text-xs font-medium font-mono tabular-nums truncate ${
               stats.overdueInstallmentsCount > 0
                 ? 'text-rose-700 dark:text-rose-300'
                 : 'text-emerald-700 dark:text-emerald-400'
@@ -214,18 +248,14 @@ export function StatisticsExecutiveKpis({
         </div>
       </div>
 
-      <div className="amanah-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 flex flex-col justify-between gap-2 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-sky-800 dark:text-sky-300">
-            {t('participationLabel')}
-          </span>
-          <UserCheck className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+      <div className="amanah-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
+        <div className="flex items-center justify-between gap-2 text-xs font-medium text-sky-800 dark:text-sky-300">
+          <span className="truncate">{t('participationLabel')}</span>
+          <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         </div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
-            {stats.clearedMembersCount}/{stats.totalClearanceMembersCount}
-          </span>
-          <span className="text-xs font-mono tabular-nums text-sky-700 dark:text-sky-300">
+        <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
+          {stats.clearedMembersCount}/{stats.totalClearanceMembersCount}{' '}
+          <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">
             ({stats.clearancePct}%)
           </span>
         </div>
@@ -242,6 +272,11 @@ export function StatisticsExecutiveKpis({
   );
 }
 
+/**
+ * Chart-first Fund Sources & Monthly Capacity Section:
+ * - Left: Grouped Bar Chart (Inflow / Disbursed / Available) across Savings, Refunds, Reserve & P2P
+ * - Right: Bar Chart comparing Monthly Collection, Disbursed, Remaining, Demand & Shortfall
+ */
 export function FundSourcesAndCapacitySection({
   overview,
   currency,
@@ -257,67 +292,110 @@ export function FundSourcesAndCapacitySection({
 }) {
   const tPools = useTranslations('Statistics.pools');
   const tCap = useTranslations('Statistics.capacity');
+  const tCharts = useTranslations('Statistics.charts');
+  const { darkMode, theme } = useCoopSession();
+  const isClassic = theme === 'classic';
+  const chartMounted = useChartMounted();
+
+  const axisFill = darkMode ? '#94a3b8' : isClassic ? '#5c6370' : '#475569';
+  const gridStroke = darkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.16)';
+  const hoverCursor = {
+    fill: darkMode ? 'rgba(148, 163, 184, 0.10)' : 'rgba(15, 23, 42, 0.04)',
+  };
 
   const fundSources = overview?.treasury.fundSources;
   const liquidityPlan = overview?.treasury.monthlyLiquidityPlan;
   const activeMonthKey = liquidityPlan?.monthKey || overview?.treasury.thisMonthKey || '';
   const monthLabel = activeMonthKey ? formatBillingMonth(activeMonthKey) : '—';
 
-  const savingsInflow = fundSources?.monthlyContributionsInflow ?? 0;
-  const savingsDisbursed = fundSources?.monthlyContributionsDisbursed ?? 0;
-  const savingsAvailable = fundSources?.monthlyContributionsAvailable ?? 0;
-  const savingsUsedPct = safePct(savingsDisbursed, savingsInflow);
+  const poolChartData = useMemo(
+    () => [
+      {
+        name: tPools('savingsTitle'),
+        inflow: fundSources?.monthlyContributionsInflow ?? 0,
+        disbursed: fundSources?.monthlyContributionsDisbursed ?? 0,
+        available: fundSources?.monthlyContributionsAvailable ?? 0,
+      },
+      {
+        name: tPools('refundTitle'),
+        inflow: fundSources?.installmentRefundsInflow ?? 0,
+        disbursed: fundSources?.installmentRefundsDisbursed ?? 0,
+        available: fundSources?.installmentRefundsAvailable ?? 0,
+      },
+      {
+        name: tPools('p2pTitle'),
+        inflow:
+          (fundSources?.p2pDirectSettledTotal ?? 0) + (fundSources?.p2pPendingAckAmount ?? 0),
+        disbursed: fundSources?.p2pDirectSettledTotal ?? 0,
+        available: fundSources?.p2pPendingAckAmount ?? 0,
+      },
+    ],
+    [fundSources, tPools]
+  );
 
-  const refundsInflow = fundSources?.installmentRefundsInflow ?? 0;
-  const refundsDisbursed = fundSources?.installmentRefundsDisbursed ?? 0;
-  const refundsAvailable = fundSources?.installmentRefundsAvailable ?? 0;
-  const refundsUsedPct = safePct(refundsDisbursed, refundsInflow);
+  const hasPoolData = poolChartData.some((d) => d.inflow > 0 || d.disbursed > 0 || d.available > 0) ||
+    (fundSources?.centralOwnReserveDisbursed ?? 0) > 0;
 
-  const hasPoolData =
-    savingsInflow > 0 ||
-    refundsInflow > 0 ||
-    (fundSources?.centralOwnReserveDisbursed ?? 0) > 0 ||
-    (fundSources?.p2pDirectSettledTotal ?? 0) > 0 ||
-    (fundSources?.p2pPendingAckAmount ?? 0) > 0;
+  const capacityChartData = useMemo(
+    () => [
+      {
+        name: tCharts('barCollected'),
+        amount: liquidityPlan?.monthlyTotalCollection ?? 0,
+        color: isClassic ? '#f85606' : '#059669',
+      },
+      {
+        name: tCharts('barDisbursed'),
+        amount: liquidityPlan?.monthlyDisbursedSoFar ?? 0,
+        color: '#0d9488',
+      },
+      {
+        name: tCharts('barCapacity'),
+        amount: liquidityPlan?.monthlyRemainingCapacity ?? 0,
+        color: '#0ea5e9',
+      },
+      {
+        name: tCharts('barDemand'),
+        amount: liquidityPlan?.queuedApprovedDemand ?? 0,
+        color: '#d97706',
+      },
+      {
+        name: tCharts('barShortfall'),
+        amount: liquidityPlan?.shortfallAmount ?? 0,
+        color: '#e11d48',
+      },
+    ],
+    [liquidityPlan, tCharts, isClassic]
+  );
 
-  const urgencyLabel = (level: LoanUrgencyLevel) => {
-    if (level === 'emergency') return tCap('urgencyEmergency');
-    if (level === 'high') return tCap('urgencyHigh');
-    return tCap('urgencyNormal');
-  };
+  const shortfall = liquidityPlan?.shortfallAmount ?? 0;
+  const deferredCount =
+    liquidityPlan?.deferredLoansCount ?? overview?.treasury.deferredLoansCount ?? 0;
 
   if (loading && !overview) {
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
         <div className="xl:col-span-7 amanah-card-emerald border rounded-2xl p-5 space-y-4">
           <Skeleton width={220} height={18} />
-          <Skeleton height={54} borderRadius={10} />
-          <Skeleton height={54} borderRadius={10} />
-          <Skeleton height={44} borderRadius={10} />
+          <Skeleton height={250} borderRadius={12} />
         </div>
         <div className="xl:col-span-5 amanah-card-amber border rounded-2xl p-5 space-y-4">
           <Skeleton width={210} height={18} />
-          <Skeleton height={64} borderRadius={10} />
-          <Skeleton height={92} borderRadius={10} />
+          <Skeleton height={250} borderRadius={12} />
         </div>
       </div>
     );
   }
 
-  const priorityItems = (liquidityPlan?.priorityQueue ?? []).slice(0, 4);
-  const shortfall = liquidityPlan?.shortfallAmount ?? 0;
-  const deferredCount = liquidityPlan?.deferredLoansCount ?? overview?.treasury.deferredLoansCount ?? 0;
-
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-      {/* Left: Separated Fund Sources */}
+      {/* Left: Separated Fund Sources Grouped Bar Chart */}
       <motion.section
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
-        className="xl:col-span-7 amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+        className="xl:col-span-7 amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
       >
-        <div className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
               <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -327,249 +405,171 @@ export function FundSourcesAndCapacitySection({
               {tPools('title')}
             </h3>
           </div>
-
-          {!hasPoolData ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400 py-8 text-center border-t border-slate-100 dark:border-slate-800">
-              {tPools('noPoolData')}
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
-              {/* Monthly Savings Pool */}
-              <div className="py-4 space-y-2.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {tPools('savingsTitle')}
-                  </span>
-                  <span className="text-xs font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
-                    {tPools('availableLabel')}: {formatMoney(savingsAvailable, currency)}
-                  </span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-emerald-500/15 overflow-hidden" aria-hidden="true">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 transition-all duration-300"
-                    style={{ width: `${savingsUsedPct}%` }}
-                  />
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  <span>
-                    {tPools('inflowLabel')}:{' '}
-                    <strong className="text-slate-800 dark:text-slate-200">
-                      {formatMoney(savingsInflow, currency)}
-                    </strong>
-                  </span>
-                  <span>
-                    {tPools('disbursedLabel')}:{' '}
-                    <strong className="text-slate-800 dark:text-slate-200">
-                      {formatMoney(savingsDisbursed, currency)} ({savingsUsedPct}%)
-                    </strong>
-                  </span>
-                </div>
-              </div>
-
-              {/* Installment Refunds Pool */}
-              <div className="py-4 space-y-2.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {tPools('refundTitle')}
-                  </span>
-                  <span className="text-xs font-mono tabular-nums text-teal-700 dark:text-teal-400 font-semibold">
-                    {tPools('availableLabel')}: {formatMoney(refundsAvailable, currency)}
-                  </span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-teal-500/15 overflow-hidden" aria-hidden="true">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-teal-600 to-sky-500 transition-all duration-300"
-                    style={{ width: `${refundsUsedPct}%` }}
-                  />
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  <span>
-                    {tPools('inflowLabel')}:{' '}
-                    <strong className="text-slate-800 dark:text-slate-200">
-                      {formatMoney(refundsInflow, currency)}
-                    </strong>
-                  </span>
-                  <span>
-                    {tPools('disbursedLabel')}:{' '}
-                    <strong className="text-slate-800 dark:text-slate-200">
-                      {formatMoney(refundsDisbursed, currency)} ({refundsUsedPct}%)
-                    </strong>
-                  </span>
-                </div>
-              </div>
-
-              {/* Central Reserve & P2P Summary Row */}
-              <div className="pt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {tPools('centralCash')}
-                  </div>
-                  <div className="mt-1 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                    {formatMoney(fundSources?.centralAccountCashBalance ?? 0, currency)}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {tPools('reserveDisbursed')}
-                  </div>
-                  <div className="mt-1 text-base font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
-                    {formatMoney(fundSources?.centralOwnReserveDisbursed ?? 0, currency)}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {tPools('p2pTitle')}
-                  </div>
-                  <div className="mt-1 text-base font-bold font-mono tabular-nums text-sky-700 dark:text-sky-400">
-                    {formatMoney(fundSources?.p2pDirectSettledTotal ?? 0, currency)}
-                  </div>
-                  {(fundSources?.p2pPendingAckCount ?? 0) > 0 && (
-                    <div className="text-xs font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
-                      {tPools('p2pPending', { count: fundSources?.p2pPendingAckCount ?? 0 })} ·{' '}
-                      {formatMoney(fundSources?.p2pPendingAckAmount ?? 0, currency)}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <span>
+              {tPools('centralCash')}:{' '}
+              <strong className="text-emerald-700 dark:text-emerald-400">
+                {formatMoney(fundSources?.centralAccountCashBalance ?? 0, currency)}
+              </strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {tPools('reserveDisbursed')}:{' '}
+              <strong className="text-amber-700 dark:text-amber-400">
+                {formatMoney(fundSources?.centralOwnReserveDisbursed ?? 0, currency)}
+              </strong>
+            </span>
+          </div>
         </div>
+
+        {!hasPoolData ? (
+          <div className="h-64 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl px-4 text-center">
+            {tPools('noPoolData')}
+          </div>
+        ) : (
+          <div className="h-64 sm:h-72 w-full min-w-0">
+            {chartMounted ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={poolChartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 12, fill: axisFill }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tickFormatter={formatAxisCompact}
+                    tick={{ fontSize: 12, fill: axisFill }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={46}
+                  />
+                  <Tooltip cursor={hoverCursor} content={<MoneyChartTooltip currency={currency} />} />
+                  <Legend
+                    wrapperStyle={{
+                      fontSize: '12px',
+                      paddingTop: '8px',
+                      color: darkMode ? '#cbd5e1' : '#334155',
+                    }}
+                  />
+                  <Bar
+                    dataKey="inflow"
+                    name={tPools('inflowLabel')}
+                    fill={isClassic ? '#f85606' : '#059669'}
+                    radius={[4, 4, 0, 0]}
+                    barSize={22}
+                  />
+                  <Bar
+                    dataKey="disbursed"
+                    name={tPools('disbursedLabel')}
+                    fill="#d97706"
+                    radius={[4, 4, 0, 0]}
+                    barSize={22}
+                  />
+                  <Bar
+                    dataKey="available"
+                    name={tPools('availableLabel')}
+                    fill="#0d9488"
+                    radius={[4, 4, 0, 0]}
+                    barSize={22}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <Skeleton height="100%" borderRadius={10} />
+            )}
+          </div>
+        )}
       </motion.section>
 
-      {/* Right: Monthly Qard Hasan Capacity & Priority Queue */}
+      {/* Right: Monthly Capacity vs Queued Demand Bar Chart */}
       <motion.section
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24 }}
         className="xl:col-span-5 amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
       >
-        <div className="space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-medium text-amber-700 dark:text-amber-400">
-                <Scale className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{tCap('eyebrow')}</span>
-              </div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                {tCap('title', { month: monthLabel })}
-              </h3>
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-medium text-amber-700 dark:text-amber-400">
+              <Scale className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{tCap('eyebrow')}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate(isReviewer ? 'committee-desk' : 'qard-hasan')}
-              className="text-xs font-medium text-amber-800 dark:text-amber-300 hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>{isReviewer ? tCap('openDesk') : tCap('openLoans')}</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              {tCap('title', { month: monthLabel })}
+            </h3>
           </div>
+          <button
+            type="button"
+            onClick={() => onNavigate(isReviewer ? 'committee-desk' : 'qard-hasan')}
+            className="text-xs font-medium text-amber-800 dark:text-amber-300 hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>{isReviewer ? tCap('openDesk') : tCap('openLoans')}</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
 
-          <div className="grid grid-cols-2 gap-x-4 gap-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                {tCap('collectionPool')}
-              </div>
-              <div className="mt-0.5 text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                {formatMoney(liquidityPlan?.monthlyTotalCollection ?? 0, currency)}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                {tCap('disbursedSoFar')}
-              </div>
-              <div className="mt-0.5 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {formatMoney(liquidityPlan?.monthlyDisbursedSoFar ?? 0, currency)}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                {tCap('remainingCapacity')}
-              </div>
-              <div className="mt-0.5 text-base font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
-                {formatMoney(liquidityPlan?.monthlyRemainingCapacity ?? 0, currency)}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                {tCap('queuedDemand')}
-              </div>
-              <div className="mt-0.5 text-base font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
-                {formatMoney(liquidityPlan?.queuedApprovedDemand ?? 0, currency)}
-              </div>
-            </div>
-          </div>
+        <div className="h-56 sm:h-64 w-full min-w-0">
+          {chartMounted ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={capacityChartData} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 11, fill: axisFill }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tickFormatter={formatAxisCompact}
+                  tick={{ fontSize: 11, fill: axisFill }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={44}
+                />
+                <Tooltip cursor={hoverCursor} content={<MoneyChartTooltip currency={currency} />} />
+                <Bar dataKey="amount" name={monthLabel} radius={[6, 6, 0, 0]} barSize={32}>
+                  {capacityChartData.map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <Skeleton height="100%" borderRadius={10} />
+          )}
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
-            <span
-              className={`font-medium font-mono tabular-nums ${
-                shortfall > 0
-                  ? 'text-rose-700 dark:text-rose-300'
-                  : 'text-emerald-700 dark:text-emerald-400'
-              }`}
-            >
-              {shortfall > 0
-                ? tCap('shortfallLabel', { amount: formatMoney(shortfall, currency) })
-                : tCap('surplusLabel')}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-mono tabular-nums">
+          <span
+            className={`font-semibold ${
+              shortfall > 0
+                ? 'text-rose-700 dark:text-rose-300'
+                : 'text-emerald-700 dark:text-emerald-400'
+            }`}
+          >
+            {shortfall > 0
+              ? tCap('shortfallLabel', { amount: formatMoney(shortfall, currency) })
+              : tCap('surplusLabel')}
+          </span>
+          {deferredCount > 0 && (
+            <span className="text-amber-800 dark:text-amber-300 font-medium">
+              {tCap('deferredNotice', { count: deferredCount })}
             </span>
-            {deferredCount > 0 && (
-              <span className="text-amber-800 dark:text-amber-300 font-medium font-mono tabular-nums">
-                {tCap('deferredNotice', { count: deferredCount })}
-              </span>
-            )}
-          </div>
-
-          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              {tCap('priorityQueueTitle')}
-            </div>
-            {priorityItems.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400 py-3">
-                {tCap('emptyQueue')}
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {priorityItems.map((item) => (
-                  <div
-                    key={item.loanId}
-                    className="py-2 flex items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-medium text-slate-900 dark:text-white truncate">
-                        {item.borrowerName}{' '}
-                        <span className="font-mono text-slate-500 dark:text-slate-400">
-                          {item.borrowerCode}
-                        </span>
-                      </div>
-                      <div className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                        <span>{urgencyLabel(item.urgencyLevel)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span
-                          className={
-                            item.recommendedAction === 'allocate_this_month'
-                              ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                              : 'text-amber-700 dark:text-amber-400 font-medium'
-                          }
-                        >
-                          {item.recommendedAction === 'allocate_this_month'
-                            ? tCap('actionAllocate')
-                            : tCap('actionDefer')}
-                        </span>
-                      </div>
-                    </div>
-                    <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white shrink-0">
-                      {formatMoney(item.amount, currency)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          )}
         </div>
       </motion.section>
     </div>
   );
 }
 
+/**
+ * Chart-first Qard Hasan Portfolio Visual Suite:
+ * - Donut Chart 1: Loan Pipeline by Stage
+ * - Donut Chart 2: Installment Repayment Health
+ * - Horizontal Bar Charts: Settlement Channel / Source Mix & Urgency Distribution
+ */
 export function LoanPortfolioAnalyticsSection({
   portfolio,
   currency,
@@ -580,51 +580,116 @@ export function LoanPortfolioAnalyticsSection({
   loading: boolean;
 }) {
   const t = useTranslations('Statistics.loans');
-
-  const stageLabels: Record<string, string> = {
-    active: t('stageActive'),
-    repaid: t('stageRepaid'),
-    awaiting_disbursement: t('stageAwaiting'),
-    in_review: t('stageInReview'),
-    deferred: t('stageDeferred'),
-    declined: t('stageDeclined'),
-  };
-
-  const stageColors: Record<string, string> = {
-    active: 'bg-emerald-600',
-    repaid: 'bg-teal-500',
-    awaiting_disbursement: 'bg-sky-500',
-    in_review: 'bg-amber-500',
-    deferred: 'bg-orange-500',
-    declined: 'bg-rose-500',
-  };
-
-  const urgencyLabels: Record<LoanUrgencyLevel, string> = {
-    emergency: 'Emergency',
-    high: 'High',
-    normal: 'Normal',
-  };
   const tCap = useTranslations('Statistics.capacity');
-  urgencyLabels.emergency = tCap('urgencyEmergency');
-  urgencyLabels.high = tCap('urgencyHigh');
-  urgencyLabels.normal = tCap('urgencyNormal');
+  const tCharts = useTranslations('Statistics.charts');
+  const { darkMode, theme } = useCoopSession();
+  const isClassic = theme === 'classic';
+  const chartMounted = useChartMounted();
 
-  const sourceTotal = portfolio.sourceAllocationTotals.totalAllocated;
-  const savingsShare = safePct(portfolio.sourceAllocationTotals.fromMonthlyContributions, sourceTotal);
-  const refundsShare = safePct(portfolio.sourceAllocationTotals.fromInstallmentRefunds, sourceTotal);
-  const reserveShare =
-    sourceTotal > 0 ? Math.max(0, 100 - savingsShare - refundsShare) : 0;
+  const axisFill = darkMode ? '#94a3b8' : isClassic ? '#5c6370' : '#475569';
+  const gridStroke = darkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.16)';
+
+  const stageMeta: Record<string, { label: string; color: string }> = {
+    active: { label: t('stageActive'), color: '#059669' },
+    repaid: { label: t('stageRepaid'), color: '#0d9488' },
+    awaiting_disbursement: { label: t('stageAwaiting'), color: '#0ea5e9' },
+    in_review: { label: t('stageInReview'), color: '#d97706' },
+    deferred: { label: t('stageDeferred'), color: '#f97316' },
+    declined: { label: t('stageDeclined'), color: '#e11d48' },
+  };
+
+  const stagePieData = portfolio.stages
+    .filter((s) => s.count > 0)
+    .map((s) => ({
+      name: stageMeta[s.key]?.label || s.key,
+      value: s.count,
+      amount: s.amount,
+      pct: s.sharePct,
+      color: stageMeta[s.key]?.color || '#059669',
+    }));
+
+  const instTotal = portfolio.installmentHealth.totalCount;
+  const instPieData = [
+    {
+      name: t('instPaid'),
+      value: portfolio.installmentHealth.paidCount,
+      amount: portfolio.installmentHealth.paidAmount,
+      pct: safePct(portfolio.installmentHealth.paidCount, instTotal),
+      color: '#059669',
+    },
+    {
+      name: t('instScheduled'),
+      value: portfolio.installmentHealth.scheduledCount,
+      amount: portfolio.installmentHealth.scheduledAmount,
+      pct: safePct(portfolio.installmentHealth.scheduledCount, instTotal),
+      color: '#64748b',
+    },
+    {
+      name: t('instVerifying'),
+      value: portfolio.installmentHealth.inVerificationCount,
+      amount: portfolio.installmentHealth.inVerificationAmount,
+      pct: safePct(portfolio.installmentHealth.inVerificationCount, instTotal),
+      color: '#d97706',
+    },
+    {
+      name: t('instOverdue'),
+      value: portfolio.installmentHealth.overdueCount,
+      amount: portfolio.installmentHealth.overdueAmount,
+      pct: safePct(portfolio.installmentHealth.overdueCount, instTotal),
+      color: '#e11d48',
+    },
+  ].filter((d) => d.value > 0);
+
+  const channelSourceData = [
+    {
+      name: t('centralChannel'),
+      value: portfolio.settlementMix.centralAmount,
+      color: '#059669',
+    },
+    {
+      name: t('p2pChannel'),
+      value: portfolio.settlementMix.p2pAmount,
+      color: '#0ea5e9',
+    },
+    {
+      name: t('sourceSavings'),
+      value: portfolio.sourceAllocationTotals.fromMonthlyContributions,
+      color: '#10b981',
+    },
+    {
+      name: t('sourceRefunds'),
+      value: portfolio.sourceAllocationTotals.fromInstallmentRefunds,
+      color: '#0d9488',
+    },
+    {
+      name: t('sourceReserve'),
+      value: portfolio.sourceAllocationTotals.fromCentralOwnFund,
+      color: '#d97706',
+    },
+  ];
+
+  const urgencyData = portfolio.urgencyMix.map((u) => ({
+    name:
+      u.level === 'emergency'
+        ? tCap('urgencyEmergency')
+        : u.level === 'high'
+          ? tCap('urgencyHigh')
+          : tCap('urgencyNormal'),
+    count: u.count,
+    amount: u.amount,
+    pct: u.sharePct,
+    color: u.level === 'emergency' ? '#e11d48' : u.level === 'high' ? '#d97706' : '#0ea5e9',
+  }));
 
   if (loading) {
     return (
       <section className="amanah-card-slate border rounded-2xl p-5 sm:p-6 space-y-4">
         <Skeleton width={230} height={18} />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} height={48} borderRadius={10} />
-          ))}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <Skeleton height={230} borderRadius={12} />
+          <Skeleton height={230} borderRadius={12} />
+          <Skeleton height={230} borderRadius={12} />
         </div>
-        <Skeleton height={160} borderRadius={12} />
       </section>
     );
   }
@@ -636,227 +701,250 @@ export function LoanPortfolioAnalyticsSection({
       transition={{ duration: 0.25 }}
       className="amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
     >
-      <div className="space-y-1">
-        <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
-          <HandCoins className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{t('eyebrow')}</span>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
+            <HandCoins className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t('eyebrow')}</span>
+          </div>
+          <h3 className="text-base font-semibold text-slate-900 dark:text-white">{t('title')}</h3>
         </div>
-        <h3 className="text-base font-semibold text-slate-900 dark:text-white">{t('title')}</h3>
+
+        {/* Directive one-line summary */}
+        {portfolio.totalRequests > 0 && (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <span>
+              {t('avgLoan')}:{' '}
+              <strong className="text-slate-900 dark:text-white">
+                {formatMoney(portfolio.avgLoanAmount, currency)}
+              </strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {t('avgTenure')}:{' '}
+              <strong className="text-slate-900 dark:text-white">
+                {t('monthsUnit', { count: portfolio.avgTenureMonths })}
+              </strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {t('activeBorrowers')}:{' '}
+              <strong className="text-emerald-700 dark:text-emerald-400">
+                {portfolio.activeCount}
+              </strong>
+            </span>
+          </div>
+        )}
       </div>
 
       {portfolio.totalRequests === 0 ? (
-        <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800">
+        <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800">
           {t('emptyLoans')}
         </div>
       ) : (
-        <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">{t('avgLoan')}</div>
-              <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {formatMoney(portfolio.avgLoanAmount, currency)}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">{t('avgTenure')}</div>
-              <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {t('monthsUnit', { count: portfolio.avgTenureMonths })}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                {t('activeBorrowers')}
-              </div>
-              <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                {portfolio.activeCount}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                {t('totalRequests')}
-              </div>
-              <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {portfolio.totalRequests}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4 border-t border-slate-100 dark:border-slate-800">
-            {/* Application Pipeline */}
-            <div className="lg:col-span-6 space-y-3">
-              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                {t('stageTitle')}
-              </h4>
-              <div className="space-y-3">
-                {portfolio.stages.map((stage) => (
-                  <div key={stage.key} className="space-y-1">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-medium text-slate-700 dark:text-slate-300">
-                        {stageLabels[stage.key]}
-                      </span>
-                      <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                        <strong className="text-slate-900 dark:text-white">{stage.count}</strong> ·{' '}
-                        {formatMoney(stage.amount, currency)} ({stage.sharePct}%)
-                      </span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" aria-hidden="true">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          stageColors[stage.key] || 'bg-emerald-600'
-                        }`}
-                        style={{ width: `${stage.count > 0 ? Math.max(3, stage.sharePct) : 0}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Channel Mix, Source Split, Urgency & Installments */}
-            <div className="lg:col-span-6 space-y-5 lg:border-l lg:border-slate-100 lg:dark:border-slate-800 lg:pl-6">
-              {/* Settlement Channel Mix */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {t('settlementTitle')}
-                  </span>
-                </div>
-                <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex" aria-hidden="true">
-                  {portfolio.settlementMix.centralAmount + portfolio.settlementMix.p2pAmount > 0 && (
-                    <>
-                      <div
-                        className="h-full bg-emerald-600 transition-all duration-300"
-                        style={{ width: `${portfolio.settlementMix.centralPct}%` }}
-                      />
-                      <div
-                        className="h-full bg-sky-500 transition-all duration-300"
-                        style={{ width: `${portfolio.settlementMix.p2pPct}%` }}
-                      />
-                    </>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                  <span>
-                    {t('centralChannel')}:{' '}
-                    <strong className="text-emerald-700 dark:text-emerald-400">
-                      {portfolio.settlementMix.centralPct}%
-                    </strong>{' '}
-                    ({portfolio.settlementMix.centralCount})
-                  </span>
-                  <span>
-                    {t('p2pChannel')}:{' '}
-                    <strong className="text-sky-700 dark:text-sky-400">
-                      {portfolio.settlementMix.p2pPct}%
-                    </strong>{' '}
-                    ({portfolio.settlementMix.p2pCount})
-                  </span>
-                </div>
-              </div>
-
-              {/* Allocated Source Split */}
-              {sourceTotal > 0 && (
-                <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {t('sourceMixTitle')}
-                  </div>
-                  <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex" aria-hidden="true">
-                    <div className="h-full bg-emerald-500" style={{ width: `${savingsShare}%` }} />
-                    <div className="h-full bg-teal-500" style={{ width: `${refundsShare}%` }} />
-                    <div className="h-full bg-amber-500" style={{ width: `${reserveShare}%` }} />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                    <span>
-                      {t('sourceSavings')}: {savingsShare}%
-                    </span>
-                    <span>
-                      {t('sourceRefunds')}: {refundsShare}%
-                    </span>
-                    <span>
-                      {t('sourceReserve')}: {reserveShare}%
-                    </span>
-                  </div>
-                </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4 border-t border-slate-100 dark:border-slate-800 items-start">
+          {/* Donut 1: Application Pipeline */}
+          <div className="lg:col-span-4 space-y-2 min-w-0">
+            <h4 className="text-sm font-semibold text-slate-900 dark:text-white text-center">
+              {t('stageTitle')}
+            </h4>
+            <div className="relative h-56 w-full min-w-0">
+              {chartMounted ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={stagePieData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={52}
+                      outerRadius={78}
+                      paddingAngle={2}
+                      stroke="none"
+                    >
+                      {stagePieData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<CountChartTooltip currency={currency} />} />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <Skeleton height="100%" borderRadius={999} />
               )}
-
-              {/* Urgency Mix */}
-              <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                  {t('urgencyTitle')}
-                </div>
-                <div className="grid grid-cols-3 gap-3 text-xs font-mono tabular-nums">
-                  {portfolio.urgencyMix.map((item) => (
-                    <div key={item.level}>
-                      <div className="text-slate-500 dark:text-slate-400">
-                        {urgencyLabels[item.level]}
-                      </div>
-                      <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
-                        {item.count}{' '}
-                        <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                          ({item.sharePct}%)
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                  {portfolio.totalRequests}
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {tCharts('totalLoans')}
+                </span>
               </div>
+            </div>
+            <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+              {stagePieData.map((d) => (
+                <span key={d.name} className="inline-flex items-center gap-1.5">
+                  <span
+                    className="w-2 h-2 rounded-xs shrink-0"
+                    style={{ backgroundColor: d.color }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {d.name}: <strong>{d.value}</strong>
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
 
-              {/* Installment Repayment Health */}
-              <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {t('installmentTitle')}
-                  </span>
-                  <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                    {t('onTimePct', { pct: portfolio.installmentHealth.onTimePaidPct })}
-                  </span>
+          {/* Donut 2: Installment Repayment Health */}
+          <div className="lg:col-span-4 space-y-2 min-w-0 lg:border-l lg:border-slate-100 lg:dark:border-slate-800 lg:pl-4">
+            <h4 className="text-sm font-semibold text-slate-900 dark:text-white text-center">
+              {t('installmentTitle')}
+            </h4>
+            <div className="relative h-56 w-full min-w-0">
+              {instPieData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+                  —
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono tabular-nums">
-                  <div>
-                    <div className="text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t('instPaid')}</span>
-                    </div>
-                    <div className="font-bold text-slate-900 dark:text-white mt-0.5">
-                      {portfolio.installmentHealth.paidCount}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t('instScheduled')}</span>
-                    </div>
-                    <div className="font-bold text-slate-900 dark:text-white mt-0.5">
-                      {portfolio.installmentHealth.scheduledCount}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-amber-700 dark:text-amber-400 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t('instVerifying')}</span>
-                    </div>
-                    <div className="font-bold text-slate-900 dark:text-white mt-0.5">
-                      {portfolio.installmentHealth.inVerificationCount}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-rose-700 dark:text-rose-400 flex items-center gap-1">
-                      <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t('instOverdue')}</span>
-                    </div>
-                    <div className="font-bold text-rose-700 dark:text-rose-300 mt-0.5">
-                      {portfolio.installmentHealth.overdueCount}
-                    </div>
-                  </div>
-                </div>
+              ) : chartMounted ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={instPieData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={52}
+                      outerRadius={78}
+                      paddingAngle={2}
+                      stroke="none"
+                    >
+                      {instPieData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<CountChartTooltip currency={currency} />} />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <Skeleton height="100%" borderRadius={999} />
+              )}
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                  {portfolio.installmentHealth.onTimePaidPct}%
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {tCharts('settledLabel')}
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+              {instPieData.map((d) => (
+                <span key={d.name} className="inline-flex items-center gap-1.5">
+                  <span
+                    className="w-2 h-2 rounded-xs shrink-0"
+                    style={{ backgroundColor: d.color }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {d.name}: <strong>{d.value}</strong>
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Horizontal Bar: Channel, Source Split & Urgency */}
+          <div className="lg:col-span-4 space-y-4 min-w-0 lg:border-l lg:border-slate-100 lg:dark:border-slate-800 lg:pl-4">
+            <div className="space-y-1.5">
+              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                {t('settlementTitle')} · {t('sourceMixTitle')}
+              </h4>
+              <div className="h-44 w-full min-w-0">
+                {chartMounted ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={channelSourceData}
+                      layout="vertical"
+                      margin={{ top: 4, right: 12, left: 4, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={gridStroke} />
+                      <XAxis
+                        type="number"
+                        tickFormatter={formatAxisCompact}
+                        tick={{ fontSize: 10, fill: axisFill }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="name"
+                        tick={{ fontSize: 11, fill: axisFill }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={92}
+                      />
+                      <Tooltip content={<MoneyChartTooltip currency={currency} />} />
+                      <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={14}>
+                        {channelSourceData.map((entry) => (
+                          <Cell key={entry.name} fill={entry.color} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <Skeleton height="100%" borderRadius={10} />
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {t('urgencyTitle')}
+              </h4>
+              <div className="h-28 w-full min-w-0">
+                {chartMounted ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={urgencyData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                      <XAxis
+                        dataKey="name"
+                        tick={{ fontSize: 11, fill: axisFill }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fontSize: 10, fill: axisFill }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={26}
+                      />
+                      <Tooltip content={<CountChartTooltip currency={currency} />} />
+                      <Bar dataKey="count" radius={[4, 4, 0, 0]} barSize={28}>
+                        {urgencyData.map((entry) => (
+                          <Cell key={entry.name} fill={entry.color} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <Skeleton height="100%" borderRadius={10} />
+                )}
               </div>
             </div>
           </div>
-        </>
+        </div>
       )}
     </motion.section>
   );
 }
 
+/**
+ * Chart-first Cooperative Collection vs Target & Member Clearance Donut Chart
+ */
 export function CollectionAndClearanceSection({
   stats,
   monthLabel,
@@ -871,16 +959,34 @@ export function CollectionAndClearanceSection({
   onSubmitSavings?: () => void;
 }) {
   const t = useTranslations('Statistics.collection');
+  const tCharts = useTranslations('Statistics.charts');
   const { darkMode, theme } = useCoopSession();
   const isClassic = theme === 'classic';
   const primaryBar = isClassic ? '#f85606' : '#059669';
   const axisFill = darkMode ? '#94a3b8' : isClassic ? '#5c6370' : '#475569';
   const gridStroke = darkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.16)';
-  const [chartMounted, setChartMounted] = useState(false);
+  const chartMounted = useChartMounted();
 
-  useEffect(() => {
-    setChartMounted(true);
-  }, []);
+  const clearancePieData = [
+    {
+      name: t('cleared'),
+      value: stats.clearedCount,
+      pct: stats.clearedPct,
+      color: '#059669',
+    },
+    {
+      name: t('pending'),
+      value: stats.pendingCount,
+      pct: stats.pendingPct,
+      color: '#d97706',
+    },
+    {
+      name: t('due'),
+      value: stats.dueCount,
+      pct: stats.duePct,
+      color: '#e11d48',
+    },
+  ].filter((d) => d.value > 0);
 
   if (loading) {
     return (
@@ -896,7 +1002,7 @@ export function CollectionAndClearanceSection({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+      className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
@@ -906,7 +1012,7 @@ export function CollectionAndClearanceSection({
           </div>
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">{t('title')}</h3>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
           <span>
             {t('avgAttainment')}:{' '}
             <strong className="text-teal-700 dark:text-teal-300">{stats.avgAttainmentPct}%</strong>
@@ -921,10 +1027,10 @@ export function CollectionAndClearanceSection({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 pt-4 border-t border-slate-100 dark:border-slate-800 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 pt-4 border-t border-slate-100 dark:border-slate-800 items-center">
         <div className="xl:col-span-8 min-w-0">
           {stats.monthlyTargetPoints.length === 0 ? (
-            <div className="h-56 flex flex-col items-center justify-center text-center gap-3 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl px-4">
+            <div className="h-60 flex flex-col items-center justify-center text-center gap-3 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl px-4">
               <p className="text-sm text-slate-500 dark:text-slate-400">{t('noCollectionData')}</p>
               {onSubmitSavings && (
                 <button
@@ -938,7 +1044,7 @@ export function CollectionAndClearanceSection({
               )}
             </div>
           ) : (
-            <div className="h-56 sm:h-64 w-full min-w-0">
+            <div className="h-60 sm:h-68 w-full min-w-0">
               {chartMounted ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart
@@ -959,7 +1065,7 @@ export function CollectionAndClearanceSection({
                       tickLine={false}
                       width={46}
                     />
-                    <Tooltip content={<StatsChartTooltip currency={currency} />} />
+                    <Tooltip content={<MoneyChartTooltip currency={currency} />} />
                     <Legend
                       wrapperStyle={{
                         fontSize: '12px',
@@ -967,7 +1073,7 @@ export function CollectionAndClearanceSection({
                         color: darkMode ? '#cbd5e1' : '#334155',
                       }}
                     />
-                    <RechartsBar
+                    <Bar
                       dataKey="collected"
                       name={t('seriesCollected')}
                       fill={primaryBar}
@@ -992,165 +1098,411 @@ export function CollectionAndClearanceSection({
           )}
         </div>
 
-        {/* This Month Clearance Breakdown */}
-        <div className="xl:col-span-4 space-y-4 xl:border-l xl:border-slate-100 xl:dark:border-slate-800 xl:pl-6">
-          <div className="space-y-1">
-            <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-              {t('clearanceTitle', { month: monthLabel })}
-            </h4>
-            <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-              {t('membersUnit', { count: stats.totalMembers })}
-            </p>
-          </div>
-
-          <div className="h-3 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex" aria-hidden="true">
-            {stats.totalMembers > 0 && (
-              <>
-                <div
-                  className="h-full bg-emerald-600 transition-all duration-300"
-                  style={{ width: `${stats.clearedPct}%` }}
-                />
-                <div
-                  className="h-full bg-amber-500 transition-all duration-300"
-                  style={{ width: `${stats.pendingPct}%` }}
-                />
-                <div
-                  className="h-full bg-rose-400 transition-all duration-300"
-                  style={{ width: `${stats.duePct}%` }}
-                />
-              </>
+        {/* Right: Member Clearance Donut Chart */}
+        <div className="xl:col-span-4 space-y-2 xl:border-l xl:border-slate-100 xl:dark:border-slate-800 xl:pl-6 min-w-0">
+          <h4 className="text-sm font-semibold text-slate-900 dark:text-white text-center">
+            {t('clearanceTitle', { month: monthLabel })}
+          </h4>
+          <div className="relative h-52 w-full min-w-0">
+            {clearancePieData.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+                {t('membersUnit', { count: 0 })}
+              </div>
+            ) : chartMounted ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={clearancePieData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={50}
+                    outerRadius={76}
+                    paddingAngle={2}
+                    stroke="none"
+                  >
+                    {clearancePieData.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<CountChartTooltip />} />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <Skeleton height="100%" borderRadius={999} />
             )}
-          </div>
-
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-            <div className="py-2.5 flex items-center justify-between gap-2">
-              <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                {t('cleared')}
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                {stats.clearedCount}/{stats.totalMembers}
               </span>
-              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                {stats.clearedCount} ({stats.clearedPct}%)
-              </span>
-            </div>
-            <div className="py-2.5 flex items-center justify-between gap-2">
-              <span className="font-medium text-amber-700 dark:text-amber-400">
-                {t('pending')}
-              </span>
-              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                {stats.pendingCount} ({stats.pendingPct}%)
-              </span>
-            </div>
-            <div className="py-2.5 flex items-center justify-between gap-2">
-              <span className="font-medium text-rose-700 dark:text-rose-400">{t('due')}</span>
-              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                {stats.dueCount} ({stats.duePct}%)
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {tCharts('clearedLabel')}
               </span>
             </div>
           </div>
-
-          {onSubmitSavings && (
-            <button
-              type="button"
-              onClick={onSubmitSavings}
-              className="text-xs font-medium text-teal-700 dark:text-teal-300 hover:underline inline-flex items-center gap-1 cursor-pointer"
-            >
-              <span>{t('openContributions')}</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          )}
+          <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+            <span className="text-emerald-700 dark:text-emerald-400">
+              {t('cleared')}: <strong>{stats.clearedCount}</strong>
+            </span>
+            <span className="text-amber-700 dark:text-amber-400">
+              {t('pending')}: <strong>{stats.pendingCount}</strong>
+            </span>
+            <span className="text-rose-700 dark:text-rose-400">
+              {t('due')}: <strong>{stats.dueCount}</strong>
+            </span>
+          </div>
         </div>
       </div>
     </motion.section>
   );
 }
 
-export function PersonalBenchmarkCard({
+/**
+ * Chart-first Member Distribution & Personal Benchmark Comparison Graphs
+ */
+export function MembersAnalyticsChartSection({
+  entries,
   stats,
   currency,
+  isAdmin,
+  loading,
+  onOpenLeaderboardTab,
   onOpenMyAmanah,
 }: {
+  entries: LeaderboardEntry[];
   stats: ExecutiveStats;
   currency: FundConfig['currency'];
+  isAdmin: boolean;
+  loading: boolean;
+  onOpenLeaderboardTab?: () => void;
   onOpenMyAmanah?: () => void;
 }) {
-  const t = useTranslations('Statistics.benchmark');
-  const standing = stats.personalStanding;
-  if (!standing) return null;
+  const tCharts = useTranslations('Statistics.charts');
+  const tBench = useTranslations('Statistics.benchmark');
+  const { darkMode, theme } = useCoopSession();
+  const isClassic = theme === 'classic';
+  const [mode, setMode] = useState<'savings' | 'consistency'>('savings');
+  const chartMounted = useChartMounted();
 
-  const isAboveAvg = standing.vsAvgSavingsDelta >= 0;
+  const axisFill = darkMode ? '#94a3b8' : isClassic ? '#5c6370' : '#475569';
+  const gridStroke = darkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.16)';
+
+  const topData = useMemo(() => {
+    const sorted = [...entries].sort((a, b) =>
+      mode === 'savings'
+        ? b.totalContributed - a.totalContributed
+        : b.consistencyScore - a.consistencyScore || b.currentStreakMonths - a.currentStreakMonths
+    );
+    return sorted.slice(0, 8).map((e) => ({
+      name: e.memberCode || e.memberName.split(' ')[0],
+      fullName: e.memberName,
+      value: mode === 'savings' ? e.totalContributed : e.consistencyScore,
+      isSelf: e.isSelf,
+    }));
+  }, [entries, mode]);
+
+  const hasMembers = entries.some((e) => e.totalContributed > 0 || e.consistencyScore > 0);
+  const standing = stats.personalStanding;
+
+  const benchmarkSavingsData = standing
+    ? [
+        {
+          name: tCharts('savingsCompare'),
+          you: standing.totalContributed,
+          avg: stats.avgMemberSavings,
+        },
+      ]
+    : [];
+
+  const benchmarkConsistencyData = standing
+    ? [
+        {
+          name: tCharts('consistencyCompare'),
+          you: standing.consistencyScore,
+          avg: stats.avgConsistencyPct,
+        },
+      ]
+    : [];
+
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="xl:col-span-7 amanah-card-amber border rounded-2xl p-5">
+          <Skeleton height={240} borderRadius={12} />
+        </div>
+        <div className="xl:col-span-5 amanah-card-sky border rounded-2xl p-5">
+          <Skeleton height={240} borderRadius={12} />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22 }}
-      className="amanah-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-medium text-sky-700 dark:text-sky-400">
-            <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{t('eyebrow')}</span>
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22 }}
+        className={`${
+          !isAdmin && standing ? 'xl:col-span-7' : 'xl:col-span-12'
+        } amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-medium text-amber-700 dark:text-amber-400">
+              <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{tCharts('topEyebrow')}</span>
+            </div>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              {tCharts('topTitle')}
+            </h3>
           </div>
-          <h3 className="text-base font-semibold text-slate-900 dark:text-white">{t('title')}</h3>
-        </div>
-        {onOpenMyAmanah && (
-          <button
-            type="button"
-            onClick={onOpenMyAmanah}
-            className="text-xs font-medium text-sky-700 dark:text-sky-300 hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <span>{t('openMyAmanah')}</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        )}
-      </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-        <div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{t('yourSavings')}</div>
-          <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-            {formatMoney(standing.totalContributed, currency)}
-          </div>
-          <div
-            className={`text-xs font-mono tabular-nums mt-0.5 ${
-              isAboveAvg
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-amber-700 dark:text-amber-400'
-            }`}
-          >
-            {isAboveAvg
-              ? t('aboveAvg', { amount: formatMoney(standing.vsAvgSavingsDelta, currency) })
-              : t('belowAvg', { amount: formatMoney(Math.abs(standing.vsAvgSavingsDelta), currency) })}
-          </div>
-        </div>
-        <div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{t('poolShare')}</div>
-          <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-sky-700 dark:text-sky-400">
-            {standing.poolSharePct}%
-          </div>
-          <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
-            {t('rankOf', { rank: standing.rank, total: standing.totalMembers })}
-          </div>
-        </div>
-        <div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{t('consistency')}</div>
-          <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-            {standing.consistencyScore}%
-          </div>
-          <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
-            {t('avgConsistency', { pct: stats.avgConsistencyPct })}
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100/90 dark:bg-[#01141C]/90 border border-slate-200/75 dark:border-[#123342]/90">
+              {(
+                [
+                  { id: 'savings', label: tCharts('modeSavings') },
+                  { id: 'consistency', label: tCharts('modeConsistency') },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setMode(opt.id)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                    mode === opt.id
+                      ? 'bg-white dark:bg-[#052735] text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {onOpenLeaderboardTab && (
+              <button
+                type="button"
+                onClick={onOpenLeaderboardTab}
+                className="text-xs font-medium text-amber-800 dark:text-amber-300 hover:underline whitespace-nowrap cursor-pointer"
+              >
+                {tCharts('viewLeaderboard')} →
+              </button>
+            )}
           </div>
         </div>
-        <div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{t('streak')}</div>
-          <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
-            {t('streakMonths', { count: standing.currentStreakMonths })}
+
+        {!hasMembers ? (
+          <div className="h-56 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl px-4 text-center">
+            {tCharts('noMembersData')}
           </div>
-          <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
-            {t('coopAvg', { amount: formatMoney(stats.avgMemberSavings, currency) })}
+        ) : (
+          <div className="h-60 sm:h-64 w-full min-w-0">
+            {chartMounted ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={topData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 11, fill: axisFill }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tickFormatter={(v) => (mode === 'savings' ? formatAxisCompact(v) : `${v}%`)}
+                    domain={mode === 'consistency' ? [0, 100] : [0, 'auto']}
+                    tick={{ fontSize: 11, fill: axisFill }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={46}
+                  />
+                  <Tooltip
+                    formatter={(val) =>
+                      mode === 'savings'
+                        ? [formatMoney(Number(val || 0), currency), tCharts('modeSavings')]
+                        : [`${Number(val || 0)}%`, tCharts('modeConsistency')]
+                    }
+                    labelFormatter={(_, payload) =>
+                      payload?.[0]?.payload?.fullName || ''
+                    }
+                    contentStyle={{
+                      backgroundColor: darkMode ? '#021923' : '#ffffff',
+                      borderColor: darkMode ? '#163948' : '#e2e8f0',
+                      borderRadius: '12px',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar
+                    dataKey="value"
+                    radius={[5, 5, 0, 0]}
+                    barSize={26}
+                  >
+                    {topData.map((entry) => (
+                      <Cell
+                        key={entry.name}
+                        fill={
+                          entry.isSelf
+                            ? isClassic
+                              ? '#f85606'
+                              : '#059669'
+                            : '#d97706'
+                        }
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <Skeleton height="100%" borderRadius={10} />
+            )}
           </div>
-        </div>
-      </div>
-    </motion.section>
+        )}
+      </motion.section>
+
+      {!isAdmin && standing && (
+        <motion.section
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24 }}
+          className="xl:col-span-5 amanah-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs font-medium text-sky-700 dark:text-sky-400">
+                <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{tBench('eyebrow')}</span>
+              </div>
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                {tBench('title')}
+              </h3>
+            </div>
+            {onOpenMyAmanah && (
+              <button
+                type="button"
+                onClick={onOpenMyAmanah}
+                className="text-xs font-medium text-sky-700 dark:text-sky-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1"
+              >
+                <span>{tBench('openMyAmanah')}</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 h-52 min-w-0">
+            <div className="min-w-0 h-full">
+              {chartMounted ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={benchmarkSavingsData}
+                    margin={{ top: 10, right: 4, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fontSize: 10, fill: axisFill }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tickFormatter={formatAxisCompact}
+                      tick={{ fontSize: 10, fill: axisFill }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={38}
+                    />
+                    <Tooltip content={<MoneyChartTooltip currency={currency} />} />
+                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                    <Bar
+                      dataKey="you"
+                      name={tCharts('benchmarkYour')}
+                      fill="#059669"
+                      radius={[4, 4, 0, 0]}
+                      barSize={26}
+                    />
+                    <Bar
+                      dataKey="avg"
+                      name={tCharts('benchmarkAvg')}
+                      fill="#64748b"
+                      radius={[4, 4, 0, 0]}
+                      barSize={26}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <Skeleton height="100%" borderRadius={10} />
+              )}
+            </div>
+
+            <div className="min-w-0 h-full">
+              {chartMounted ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={benchmarkConsistencyData}
+                    margin={{ top: 10, right: 4, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fontSize: 10, fill: axisFill }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      domain={[0, 100]}
+                      tickFormatter={(v) => `${v}%`}
+                      tick={{ fontSize: 10, fill: axisFill }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={34}
+                    />
+                    <Tooltip
+                      formatter={(val, name) => [`${Number(val || 0)}%`, String(name || '')]}
+                      contentStyle={{
+                        backgroundColor: darkMode ? '#021923' : '#ffffff',
+                        borderColor: darkMode ? '#163948' : '#e2e8f0',
+                        borderRadius: '12px',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                    <Bar
+                      dataKey="you"
+                      name={tCharts('benchmarkYour')}
+                      fill="#0ea5e9"
+                      radius={[4, 4, 0, 0]}
+                      barSize={26}
+                    />
+                    <Bar
+                      dataKey="avg"
+                      name={tCharts('benchmarkAvg')}
+                      fill="#64748b"
+                      radius={[4, 4, 0, 0]}
+                      barSize={26}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <Skeleton height="100%" borderRadius={10} />
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+            <span>
+              {tBench('rankOf', { rank: standing.rank, total: standing.totalMembers })}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {tBench('poolShare')}: <strong>{standing.poolSharePct}%</strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {tBench('streakMonths', { count: standing.currentStreakMonths })}
+            </span>
+          </div>
+        </motion.section>
+      )}
+    </div>
   );
 }

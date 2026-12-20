@@ -5181,6 +5181,26 @@
       "streak": "Active Streak",
       "streakMonths": "{count} mo",
       "openMyAmanah": "Open My Amanah"
+    },
+    "charts": {
+      "topEyebrow": "Member Distribution",
+      "topTitle": "Top Contributors & Consistency Chart",
+      "modeSavings": "Savings",
+      "modeConsistency": "Consistency %",
+      "viewLeaderboard": "View full list",
+      "benchmarkYour": "You",
+      "benchmarkAvg": "Coop Avg",
+      "savingsCompare": "Savings vs Avg",
+      "consistencyCompare": "Consistency % vs Avg",
+      "barCollected": "Collected",
+      "barDisbursed": "Disbursed",
+      "barCapacity": "Remaining",
+      "barDemand": "Demand",
+      "barShortfall": "Shortfall",
+      "totalLoans": "Loans",
+      "settledLabel": "Settled",
+      "clearedLabel": "Cleared",
+      "noMembersData": "Member chart data will appear once approved contributions exist."
     }
   },
   "MyAmanah": {

@@ -21,12 +21,11 @@ import {
 } from '../utils/statisticsAnalytics.ts';
 import { AuditTrendsCharts } from './AuditTrendsCharts.tsx';
 import { ContributionLeaderboard } from './ContributionLeaderboard.tsx';
-import { MonthlyFinancialSnapshot } from './MonthlyFinancialSnapshot.tsx';
 import {
   CollectionAndClearanceSection,
   FundSourcesAndCapacitySection,
   LoanPortfolioAnalyticsSection,
-  PersonalBenchmarkCard,
+  MembersAnalyticsChartSection,
   StatisticsExecutiveKpis,
 } from './StatisticsPanels.tsx';
 import { TreasuryGrowthChart } from './TreasuryGrowthChart.tsx';
@@ -93,12 +92,12 @@ export function StatisticsView({
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Header & Interactive View Tabs */}
+      {/* Compact Header & Chart Filter Tabs */}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
-        className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+        className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -106,7 +105,6 @@ export function StatisticsView({
               <>
                 <Skeleton width={180} height={13} />
                 <Skeleton width={250} height={24} />
-                <Skeleton width={290} height={12} />
               </>
             ) : (
               <>
@@ -114,26 +112,19 @@ export function StatisticsView({
                   <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{t('eyebrow')}</span>
                 </div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                  {t('heading')}
-                </h2>
-                {overview && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                    <span>
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                    {t('heading')}
+                  </h2>
+                  {overview && (
+                    <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                       {overview.phase === 'halal_investment'
                         ? t('phaseInvestment')
-                        : t('phaseQard')}
+                        : t('phaseQard')}{' '}
+                      · {t('daysRemaining', { days: Math.max(0, overview.daysUntilMaturity) })}
                     </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">
-                      {t('daysRemaining', { days: Math.max(0, overview.daysUntilMaturity) })}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">
-                      {t('charterProgress', { pct: executiveStats.charterProgressPct })}
-                    </span>
-                  </div>
-                )}
+                  )}
+                </div>
               </>
             )}
           </div>
@@ -173,7 +164,7 @@ export function StatisticsView({
         </div>
       </motion.div>
 
-      {/* Executive KPI Strip */}
+      {/* Compact Directive Numbers Strip */}
       <StatisticsExecutiveKpis
         stats={executiveStats}
         monthLabel={monthLabel}
@@ -181,7 +172,25 @@ export function StatisticsView({
         loading={loading && !overview}
       />
 
-      {/* Separated Fund Sources + Monthly Liquidity & Priority Plan */}
+      {/* Hero Chart: Treasury Growth & Cashflow ComposedChart */}
+      {showTreasury && (
+        <TreasuryGrowthChart
+          contributions={contributions}
+          loans={loans}
+          monthlySeries={monthlySeries}
+          currency={ccy}
+          currentUserId={user.id}
+          isReviewer={isReviewer}
+          centralBalance={overview?.treasury.centralBalance || 0}
+          projectStartDate={overview?.config.projectStartDate}
+          loading={loading}
+          onSubmitContribution={
+            memberNavigate ? () => memberNavigate('monthly-contribution') : undefined
+          }
+        />
+      )}
+
+      {/* Separated Fund Sources Bar Chart + Monthly Capacity Bar Chart */}
       {(showTreasury || showLoans) && (
         <FundSourcesAndCapacitySection
           overview={overview}
@@ -192,37 +201,7 @@ export function StatisticsView({
         />
       )}
 
-      {/* Treasury & Cashflow Analytics */}
-      {showTreasury && (
-        <>
-          <MonthlyFinancialSnapshot
-            contributions={contributions}
-            loans={loans}
-            config={overview?.config || null}
-            overview={overview}
-            isReviewer={isReviewer}
-            loading={loading}
-            onNavigate={memberNavigate ? (target) => memberNavigate(target) : undefined}
-          />
-
-          <TreasuryGrowthChart
-            contributions={contributions}
-            loans={loans}
-            monthlySeries={monthlySeries}
-            currency={ccy}
-            currentUserId={user.id}
-            isReviewer={isReviewer}
-            centralBalance={overview?.treasury.centralBalance || 0}
-            projectStartDate={overview?.config.projectStartDate}
-            loading={loading}
-            onSubmitContribution={
-              memberNavigate ? () => memberNavigate('monthly-contribution') : undefined
-            }
-          />
-        </>
-      )}
-
-      {/* Qard Hasan Portfolio Health */}
+      {/* Loan Portfolio Visual Suite: Pipeline Donut + Repayment Health Donut + Channel/Urgency Bars */}
       {showLoans && (
         <LoanPortfolioAnalyticsSection
           portfolio={loanPortfolio}
@@ -231,7 +210,7 @@ export function StatisticsView({
         />
       )}
 
-      {/* Cooperative Collection Target vs Actual & Member Clearance */}
+      {/* Collection vs Target ComposedChart + Member Clearance Donut Chart */}
       {showMembers && (
         <CollectionAndClearanceSection
           stats={collectionStats}
@@ -244,7 +223,7 @@ export function StatisticsView({
         />
       )}
 
-      {/* Combined Contributions vs Loans Trends */}
+      {/* Dual Contributions vs Loans Trend Charts */}
       {(activeTab === 'all' || activeTab === 'treasury') && (
         <AuditTrendsCharts
           contributions={contributions}
@@ -257,25 +236,30 @@ export function StatisticsView({
         />
       )}
 
-      {/* Personal Benchmark + Cooperative Contribution Leaderboard */}
+      {/* Member Distribution Bar Chart + Personal Benchmark Comparison Chart */}
       {showMembers && (
-        <>
-          {!roleAccess.isAdmin && (
-            <PersonalBenchmarkCard
-              stats={executiveStats}
-              currency={ccy}
-              onOpenMyAmanah={() => onNavigate('my-amanah')}
-            />
-          )}
+        <MembersAnalyticsChartSection
+          entries={overview?.leaderboard || []}
+          stats={executiveStats}
+          currency={ccy}
+          isAdmin={roleAccess.isAdmin}
+          loading={loading && !overview}
+          onOpenLeaderboardTab={
+            activeTab !== 'members' ? () => setActiveTab('members') : undefined
+          }
+          onOpenMyAmanah={() => onNavigate('my-amanah')}
+        />
+      )}
 
-          <ContributionLeaderboard
-            entries={overview?.leaderboard || []}
-            config={overview?.config || null}
-            loading={loading && !overview}
-            onNavigate={memberNavigate}
-            onViewMemberProfile={onViewMemberProfile}
-          />
-        </>
+      {/* Full Leaderboard Table only inside Members & Goals tab (keeps All Charts pure graph-first) */}
+      {activeTab === 'members' && (
+        <ContributionLeaderboard
+          entries={overview?.leaderboard || []}
+          config={overview?.config || null}
+          loading={loading && !overview}
+          onNavigate={memberNavigate}
+          onViewMemberProfile={onViewMemberProfile}
+        />
       )}
     </div>
   );

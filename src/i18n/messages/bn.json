@@ -5181,6 +5181,26 @@
       "streak": "ধারাবাহিক সঞ্চয়",
       "streakMonths": "{count} মাস",
       "openMyAmanah": "আমার আমানাহ্ খুলুন"
+    },
+    "charts": {
+      "topEyebrow": "সদস্য বণ্টন চিত্র",
+      "topTitle": "শীর্ষ সঞ্চয়কারী ও নিয়মিততা গ্রাফ",
+      "modeSavings": "সঞ্চয়",
+      "modeConsistency": "নিয়মিততা %",
+      "viewLeaderboard": "পূর্ণ তালিকা দেখুন",
+      "benchmarkYour": "আপনি",
+      "benchmarkAvg": "সমবায় গড়",
+      "savingsCompare": "সঞ্চয় বনাম গড়",
+      "consistencyCompare": "নিয়মিততা % বনাম গড়",
+      "barCollected": "সংগ্রহ",
+      "barDisbursed": "বিতরণ",
+      "barCapacity": "অবশিষ্ট",
+      "barDemand": "চাহিদা",
+      "barShortfall": "ঘাটতি",
+      "totalLoans": "মোট ঋণ",
+      "settledLabel": "পরিশোধিত",
+      "clearedLabel": "পরিশোধ",
+      "noMembersData": "অনুমোদিত সঞ্চয় জমা হলে সদস্যদের গ্রাফ এখানে দেখা যাবে।"
     }
   },
   "MyAmanah": {
