@@ -495,9 +495,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
   it('scopes sidebar links and desk labels for shura_member and accounts_committee', () => {
     const expectedShuraSections: readonly DashboardSectionId[] = [
       'fund-overview',
-      'transaction-history',
       'balance-sheet',
-      'monthly-payment-orders',
       'voting',
       'meetings',
       'committee-desk',
@@ -505,9 +503,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     ];
     const expectedAccountsSections: readonly DashboardSectionId[] = [
       'fund-overview',
-      'transaction-history',
       'balance-sheet',
-      'monthly-payment-orders',
       'meetings',
       'committee-desk',
       'notifications',
@@ -516,7 +512,6 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     const expectedBankHolderSections: readonly DashboardSectionId[] = [
       'fund-overview',
       'balance-sheet',
-      'monthly-payment-orders',
       'meetings',
       'committee-desk',
       'notifications',
@@ -541,9 +536,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       )
     ).toEqual([
       'Overview',
-      'Transactions',
       'Balance Sheet',
-      'Monthly Payment Orders',
       'Poll',
       'Meetings',
       'Shura Desk',
@@ -556,9 +549,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       )
     ).toEqual([
       'Overview',
-      'Transactions',
       'Balance Sheet',
-      'Monthly Payment Orders',
       'Meetings',
       'Accounts Desk',
       'Notifications',
@@ -571,7 +562,6 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     ).toEqual([
       'Overview',
       'Balance Sheet',
-      'Monthly Payment Orders',
       'Meetings',
       'Bank Desk',
       'Notifications',

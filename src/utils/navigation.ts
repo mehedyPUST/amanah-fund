@@ -335,9 +335,7 @@ export function normalizeRequestedDashboardSection(
 
 export const SHURA_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
-  'transaction-history',
   'balance-sheet',
-  'monthly-payment-orders',
   'voting',
   'meetings',
   'committee-desk',
@@ -346,9 +344,7 @@ export const SHURA_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
 
 export const ACCOUNTS_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
-  'transaction-history',
   'balance-sheet',
-  'monthly-payment-orders',
   'meetings',
   'committee-desk',
   'notifications',
@@ -357,7 +353,6 @@ export const ACCOUNTS_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
 export const BANK_HOLDER_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
   'balance-sheet',
-  'monthly-payment-orders',
   'meetings',
   'committee-desk',
   'notifications',
@@ -483,10 +478,23 @@ export function canActiveRoleOpenSection(
     return false;
   }
   const sidebar = getRoleSidebarSections(access.activeSessionRole);
-  if (sidebar && sectionId !== 'member-profile' && !sidebar.includes(sectionId)) {
-    return false;
+  if (!sidebar || sectionId === 'member-profile') {
+    return true;
   }
-  return true;
+  if (sidebar.includes(sectionId)) {
+    return true;
+  }
+  // Sub-tabs merged into parent hubs keep their deep-link access gated by role.
+  if (sectionId === 'monthly-payment-orders') {
+    return sidebar.includes('balance-sheet');
+  }
+  if (sectionId === 'transaction-history') {
+    return sidebar.includes('balance-sheet') && access.activeSessionRole !== 'bank_holder';
+  }
+  if (sectionId === 'statistics') {
+    return sidebar.includes('fund-overview');
+  }
+  return false;
 }
 
 export function getAllowedSessionRolesForSection(sectionId: DashboardSectionId): SessionRole[] {

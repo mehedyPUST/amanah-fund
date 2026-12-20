@@ -234,6 +234,22 @@
     "emailQueue": "Email Queue",
     "siteActivity": "Site Activity",
     "auditLogs": "Audit Logs",
+    "ledgerTabs": {
+      "tablistAria": "Financial ledger sections",
+      "sheet": "Balance Sheet",
+      "transactions": "Transactions",
+      "paymentOrders": "Payment Orders"
+    },
+    "directoryTabs": {
+      "tablistAria": "Directory sections",
+      "members": "Members",
+      "committees": "Committees"
+    },
+    "overviewTabs": {
+      "tablistAria": "Overview sections",
+      "overview": "Overview",
+      "analytics": "Analytics"
+    },
     "groups": {
       "manager": "Accounts & Shura",
       "admin": "Admin",

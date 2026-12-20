@@ -234,6 +234,22 @@
     "emailQueue": "ইমেইল কিউ",
     "siteActivity": "সাইট অ্যাক্টিভিটি",
     "auditLogs": "অডিট লগ",
+    "ledgerTabs": {
+      "tablistAria": "আর্থিক হিসাব বিভাগ",
+      "sheet": "ব্যালেন্স শিট",
+      "transactions": "লেনদেন",
+      "paymentOrders": "পেমেন্ট অর্ডার"
+    },
+    "directoryTabs": {
+      "tablistAria": "ডিরেক্টরি বিভাগ",
+      "members": "সদস্যবৃন্দ",
+      "committees": "কমিটি কাঠামো"
+    },
+    "overviewTabs": {
+      "tablistAria": "সারসংক্ষেপ বিভাগ",
+      "overview": "সারসংক্ষেপ",
+      "analytics": "বিশ্লেষণ"
+    },
     "groups": {
       "manager": "হিসাব ও শূরা",
       "admin": "অ্যাডমিন",
