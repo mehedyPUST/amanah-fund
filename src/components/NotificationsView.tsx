@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   Bell,
@@ -30,6 +30,7 @@ import type {
   EmailNotification,
   NotificationPreferences,
   NotificationType,
+  P2pPaymentAssignment,
   PublicUser,
   PushNotificationStatusResponse,
   SessionRole,
@@ -41,7 +42,7 @@ import {
   unregisterFcmPushSubscription,
   type PushClientCapabilities,
 } from '../utils/fcmClient.ts';
-import { formatDateTime } from '../utils/format.ts';
+import { formatDateTime, formatMoney } from '../utils/format.ts';
 import { getWorkspaceToken, type WorkspaceSessionInfo } from '../utils/googleWorkspace.ts';
 import {
   canAccessCommitteeDeskTab,
@@ -61,6 +62,7 @@ import {
   isNotificationForUser,
 } from './NotificationBlinkMarker.tsx';
 import { groupNotificationsForView } from '../utils/notificationGroups.ts';
+import { P2pAssignmentResponsePanel } from './P2pAssignmentResponsePanel.tsx';
 import {
   filterNotificationsByRoleScope,
   resolvePrimaryNotificationRoleForUser,
@@ -106,6 +108,8 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   loan_repayment_notice: 'Qard Hasan Installment Notice',
   loan_repayment_rejected: 'Installment Correction Needed',
   p2p_payment_assigned: 'Accounts Committee P2P Payment Directive',
+  p2p_assignment_reassignment_needed: 'P2P Reassignment Required',
+  p2p_assignment_payment_details: 'P2P Payment Details Submitted',
   p2p_transfer_ack_requested: 'P2P Receipt Confirmation Requested',
   p2p_transfer_acknowledged: 'P2P Transfer Confirmed',
   p2p_transfer_disputed: 'P2P Transfer Disputed',
@@ -150,6 +154,8 @@ function getNotificationCategory(type: NotificationType): Exclude<CategoryFilter
     type === 'loan_repayment_notice' ||
     type === 'loan_repayment_rejected' ||
     type === 'p2p_payment_assigned' ||
+    type === 'p2p_assignment_reassignment_needed' ||
+    type === 'p2p_assignment_payment_details' ||
     type === 'p2p_transfer_ack_requested' ||
     type === 'p2p_transfer_acknowledged' ||
     type === 'p2p_transfer_disputed'
@@ -287,6 +293,22 @@ export function NotificationsView({
   );
 
   const queryClient = useQueryClient();
+  const { data: p2pAssignmentsData } = useQuery({
+    queryKey: queryKeys.dashboard.p2pAssignments(),
+    queryFn: () => api.getP2pAssignments(),
+    staleTime: 30_000,
+  });
+  const p2pAssignments = p2pAssignmentsData?.assignments || [];
+  const p2pAssignmentById = useMemo(() => {
+    const map = new Map<string, P2pPaymentAssignment>();
+    for (const a of p2pAssignments) {
+      map.set(a.id, a);
+    }
+    return map;
+  }, [p2pAssignments]);
+  const overviewCurrency =
+    queryClient.getQueryData<DashboardOverview>(queryKeys.dashboard.overview())?.config.currency ||
+    'BDT';
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -1309,6 +1331,93 @@ export function NotificationsView({
                                 : t('queuedOutbox')}
                           </div>
 
+                          {(() => {
+                            const matchedAssignment = item.relatedId
+                              ? p2pAssignmentById.get(item.relatedId)
+                              : undefined;
+                            if (
+                              group.type === 'p2p_payment_assigned' &&
+                              matchedAssignment &&
+                              matchedAssignment.payerUserId === user.id
+                            ) {
+                              const pendingSiblings = matchedAssignment.batchGroupId
+                                ? p2pAssignments.filter(
+                                    (a) =>
+                                      a.batchGroupId === matchedAssignment.batchGroupId &&
+                                      a.payerUserId === user.id &&
+                                      a.status === 'assigned'
+                                  )
+                                : [matchedAssignment];
+                              const siblingTotal = pendingSiblings.reduce(
+                                (sum, a) => sum + (a.assignedAmount || 0),
+                                0
+                              );
+                              return (
+                                <P2pAssignmentResponsePanel
+                                  assignment={matchedAssignment}
+                                  currency={overviewCurrency}
+                                  batchSiblingCount={pendingSiblings.length}
+                                  batchTotalAmount={siblingTotal}
+                                  onSubmitted={async () => {
+                                    await loadNotifications();
+                                    await onRefresh();
+                                  }}
+                                />
+                              );
+                            }
+                            if (
+                              group.type === 'p2p_assignment_payment_details' &&
+                              matchedAssignment?.assigneePaymentDetails
+                            ) {
+                              const d = matchedAssignment.assigneePaymentDetails;
+                              return (
+                                <div className="mt-2 rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/55 dark:bg-emerald-950/25 p-3 space-y-1.5 text-xs">
+                                  <div className="font-semibold text-emerald-800 dark:text-emerald-300">
+                                    {tNotif('p2pResponse.sharedDetailsTitle')} ·{' '}
+                                    {formatMoney(matchedAssignment.assignedAmount, overviewCurrency)}
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-slate-700 dark:text-slate-200">
+                                    <div>
+                                      <span className="text-slate-500 dark:text-slate-400">
+                                        {tNotif('p2pResponse.channelShort')}:{' '}
+                                      </span>
+                                      <span className="font-medium uppercase">{d.channel}</span> ·{' '}
+                                      <span className="font-medium">{d.providerName}</span>
+                                    </div>
+                                    <div className="font-mono">
+                                      <span className="text-slate-500 dark:text-slate-400 font-sans">
+                                        {tNotif('p2pResponse.accountShort')}:{' '}
+                                      </span>
+                                      {d.senderAccount}
+                                    </div>
+                                    {d.referenceId && (
+                                      <div className="font-mono">
+                                        <span className="text-slate-500 dark:text-slate-400 font-sans">
+                                          {tNotif('p2pResponse.refShort')}:{' '}
+                                        </span>
+                                        {d.referenceId}
+                                      </div>
+                                    )}
+                                    {d.plannedDate && (
+                                      <div className="font-mono">
+                                        <span className="text-slate-500 dark:text-slate-400 font-sans">
+                                          {tNotif('p2pResponse.plannedDateShort')}:{' '}
+                                        </span>
+                                        {d.plannedDate}
+                                      </div>
+                                    )}
+                                    {d.note && (
+                                      <div className="sm:col-span-2 text-slate-600 dark:text-slate-300">
+                                        {d.note}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
+
                           {group.isBroadcast && isStaff && (
                             <div className="pt-1 space-y-1.5">
                               <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -1447,6 +1556,29 @@ export function NotificationsView({
                               );
                             }
                             if (
+                              group.type === 'p2p_assignment_reassignment_needed' &&
+                              canAccessCommitteeDeskTab('p2p-routing', actionRoleAccess) &&
+                              onOpenManagerDeskTab
+                            ) {
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (group.viewerUnreadIds.length > 0) {
+                                      void handleMarkGroupRead(group.viewerUnreadIds);
+                                    }
+                                    void runWithNotificationRole(targetRoleForAction, () =>
+                                      onOpenManagerDeskTab('p2p-routing')
+                                    );
+                                  }}
+                                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                  <span>{tNotif('p2pResponse.assignAnotherBtn')}</span>
+                                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              );
+                            }
+                            if (
                               (group.type === 'loan_guarantor_requested' ||
                                 group.type === 'loan_shura_review_requested' ||
                                 group.type === 'loan_shura_declined' ||
@@ -1456,7 +1588,8 @@ export function NotificationsView({
                                 group.type === 'loan_approved_confirmation' ||
                                 group.type === 'loan_rejected_notice' ||
                                 group.type === 'loan_repayment_notice' ||
-                                group.type === 'loan_repayment_rejected') &&
+                                group.type === 'loan_repayment_rejected' ||
+                                group.type === 'p2p_assignment_payment_details') &&
                               actionCanAccessMemberQard &&
                               onNavigate
                             ) {

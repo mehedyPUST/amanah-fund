@@ -45,6 +45,8 @@ import type {
   NoticePriority,
   NotificationPreferences,
   PasswordResetRequest,
+  P2pAssigneePaymentDetails,
+  P2pAssigneeResponseStatus,
   P2pAssignmentPaymentType,
   P2pPaymentAssignment,
   PreApprovedPhoneRecord,
@@ -565,6 +567,7 @@ function hydrateP2pAssignmentForViewer(
     return {
       ...assignment,
       recipientAccountFull: undefined,
+      assigneePaymentDetails: undefined,
     };
   }
   const targetLoan = state.loans.find((l) => l.id === assignment.targetLoanId);
@@ -4833,6 +4836,351 @@ apiRouter.patch(
       }
       console.error('Cancel P2P assignment error:', err);
       res.status(500).json({ error: 'Failed to cancel P2P payment assignment.' });
+    }
+  }
+);
+
+const P2P_PRESET_RESPONSE_TEXT: Record<'will_pay' | 'unable_to_pay', string> = {
+  will_pay: "I will complete this payment on time, Insha'Allah.",
+  unable_to_pay:
+    'I am unable to make this payment this month. If this disbursement is urgent, please reassign it to another member.',
+};
+
+function sanitizeP2pTextField(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, maxLen);
+}
+
+apiRouter.patch(
+  '/p2p-assignments/:id/respond',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const viewer = req.authUser!;
+      const rawStatus = typeof req.body?.responseStatus === 'string' ? req.body.responseStatus.trim() : '';
+      const responseStatus: P2pAssigneeResponseStatus | null =
+        rawStatus === 'will_pay' || rawStatus === 'unable_to_pay' || rawStatus === 'custom'
+          ? rawStatus
+          : null;
+
+      if (!responseStatus) {
+        res.status(400).json({
+          error: 'Invalid response option. Choose will_pay, unable_to_pay, or custom.',
+        });
+        return;
+      }
+
+      const customMessage = sanitizeP2pTextField(req.body?.message, 500);
+      if (responseStatus === 'custom' && !customMessage) {
+        res.status(400).json({
+          error: 'Please enter your custom message.',
+        });
+        return;
+      }
+
+      const needsReassignment =
+        responseStatus === 'unable_to_pay'
+          ? true
+          : responseStatus === 'custom'
+            ? Boolean(req.body?.needsReassignment)
+            : false;
+
+      const applyToBatch = req.body?.applyToBatch !== false;
+      const rawDetails =
+        req.body?.paymentDetails && typeof req.body.paymentDetails === 'object'
+          ? (req.body.paymentDetails as Record<string, unknown>)
+          : null;
+
+      const shouldAcceptDetails = !needsReassignment && (responseStatus === 'will_pay' || rawDetails !== null);
+      let validatedDetails: Omit<P2pAssigneePaymentDetails, 'submittedAt'> | undefined;
+
+      if (shouldAcceptDetails) {
+        const hasAnyDetailInput =
+          rawDetails !== null &&
+          (sanitizeP2pTextField(rawDetails.providerName, 80).length > 0 ||
+            sanitizeP2pTextField(rawDetails.senderAccount, 64).length > 0 ||
+            sanitizeP2pTextField(rawDetails.referenceId, 80).length > 0 ||
+            sanitizeP2pTextField(rawDetails.plannedDate, 20).length > 0 ||
+            sanitizeP2pTextField(rawDetails.note, 300).length > 0);
+
+        if (responseStatus === 'will_pay' || hasAnyDetailInput) {
+          const channelRaw =
+            rawDetails && typeof rawDetails.channel === 'string'
+              ? rawDetails.channel.trim()
+              : '';
+          if (channelRaw !== 'bank' && channelRaw !== 'mfs') {
+            res.status(400).json({
+              error: 'Please select a payment method (MFS or Bank Transfer).',
+            });
+            return;
+          }
+          const providerName = sanitizeP2pTextField(rawDetails?.providerName, 80);
+          if (!providerName) {
+            res.status(400).json({
+              error: 'Please select or specify your payment provider or bank name.',
+            });
+            return;
+          }
+          const senderAccount = sanitizeP2pTextField(rawDetails?.senderAccount, 64);
+          if (senderAccount.length < 4) {
+            res.status(400).json({
+              error: 'Please enter a valid sender account or mobile number (minimum 4 characters).',
+            });
+            return;
+          }
+          const referenceId = sanitizeP2pTextField(rawDetails?.referenceId, 80);
+          const plannedDate = sanitizeP2pTextField(rawDetails?.plannedDate, 20);
+          if (plannedDate && !/^\d{4}-\d{2}-\d{2}$/.test(plannedDate)) {
+            res.status(400).json({
+              error: 'Expected transfer date must be in YYYY-MM-DD format.',
+            });
+            return;
+          }
+          const detailNote = sanitizeP2pTextField(rawDetails?.note, 300);
+          validatedDetails = {
+            channel: channelRaw,
+            providerName,
+            senderAccount,
+            ...(referenceId ? { referenceId } : {}),
+            ...(plannedDate ? { plannedDate } : {}),
+            ...(detailNote ? { note: detailNote } : {}),
+          };
+        }
+      }
+
+      const finalMessage =
+        responseStatus === 'custom'
+          ? customMessage
+          : P2P_PRESET_RESPONSE_TEXT[responseStatus];
+
+      let updatedList: P2pPaymentAssignment[] = [];
+      let notifiedAccountsIds: string[] = [];
+      let notifiedRecipientUserId: string | null = null;
+      let emittedNotifType:
+        | 'p2p_assignment_reassignment_needed'
+        | 'p2p_assignment_payment_details'
+        | null = null;
+
+      const latestState = await updateVaultState((draft) => {
+        const primary = (draft.p2pAssignments || []).find((a) => a.id === id);
+        if (!primary) {
+          throw new Error('P2P_ASSIGNMENT_NOT_FOUND');
+        }
+        if (primary.payerUserId !== viewer.id) {
+          throw new Error('P2P_NOT_ASSIGNED_PAYER');
+        }
+        if (primary.status !== 'assigned') {
+          throw new Error(
+            primary.status === 'submitted'
+              ? 'P2P_ALREADY_SUBMITTED'
+              : 'P2P_NOT_OPEN'
+          );
+        }
+
+        const targets =
+          applyToBatch && primary.batchGroupId
+            ? (draft.p2pAssignments || []).filter(
+                (a) =>
+                  a.batchGroupId === primary.batchGroupId &&
+                  a.payerUserId === viewer.id &&
+                  a.status === 'assigned'
+              )
+            : [primary];
+
+        const nowIso = new Date().toISOString();
+        const storedPaymentDetails: P2pAssigneePaymentDetails | undefined = validatedDetails
+          ? {
+              ...validatedDetails,
+              submittedAt: nowIso,
+            }
+          : undefined;
+
+        for (const item of targets) {
+          item.assigneeResponseStatus = responseStatus;
+          item.assigneeResponseMessage = finalMessage;
+          item.assigneeRespondedAt = nowIso;
+          item.assigneeNeedsReassignment = needsReassignment;
+          if (needsReassignment) {
+            item.assigneePaymentDetails = undefined;
+          } else if (storedPaymentDetails) {
+            item.assigneePaymentDetails = storedPaymentDetails;
+          }
+          item.updatedAt = nowIso;
+        }
+        updatedList = targets;
+
+        // Mark payer's own p2p_payment_assigned notifications for these assignments as read
+        const targetIds = new Set(targets.map((t) => t.id));
+        for (const n of draft.emailNotifications) {
+          if (
+            n.type === 'p2p_payment_assigned' &&
+            n.recipientUserId === viewer.id &&
+            n.relatedId &&
+            targetIds.has(n.relatedId)
+          ) {
+            n.readByRecipient = true;
+          }
+        }
+
+        const targetLoan = draft.loans.find((l) => l.id === primary.targetLoanId);
+        const appId = primary.targetApplicationId || targetLoan?.applicationId || primary.targetLoanId;
+        const totalAmount = round2(targets.reduce((sum, a) => sum + a.assignedAmount, 0));
+        const breakdownLabel = targets
+          .map((a) =>
+            a.paymentType === 'contribution'
+              ? `Monthly Savings${a.billingMonths?.length ? ` (${a.billingMonths.join(', ')})` : a.billingMonth ? ` (${a.billingMonth})` : ''}: ${a.assignedAmount}`
+              : `Loan Kisti${a.installmentNumbers?.length ? ` #${a.installmentNumbers.join(', #')}` : a.installmentNumber ? ` #${a.installmentNumber}` : ''}: ${a.assignedAmount}`
+          )
+          .join(' + ');
+        const currency = draft.fundConfig.currency;
+
+        if (needsReassignment || !storedPaymentDetails) {
+          // Immediately alert Accounts Committee (fallback to active Admins if no seated Accounts members)
+          const access = getMemberCommitteeAccess(draft, viewer.id);
+          const accountsUsers = access.accountsMembers
+            .map((seatItem) =>
+              draft.users.find((u) => u.id === seatItem.memberId && u.status === 'active')
+            )
+            .filter((u): u is StoredUser => Boolean(u));
+          const recipients =
+            accountsUsers.length > 0
+              ? accountsUsers
+              : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'admin'));
+
+          emittedNotifType = 'p2p_assignment_reassignment_needed';
+          const uniqueRecipientIds = new Set<string>();
+          for (const accUser of recipients) {
+            if (uniqueRecipientIds.has(accUser.id)) continue;
+            uniqueRecipientIds.add(accUser.id);
+            notifiedAccountsIds.push(accUser.id);
+            queueEmailNotification(draft, {
+              type: 'p2p_assignment_reassignment_needed',
+              recipientEmail: accUser.email,
+              recipientName: accUser.name,
+              recipientUserId: accUser.id,
+              subject: needsReassignment
+                ? `P2P Reassignment Required: ${viewer.name} (${viewer.memberCode}) → ${primary.recipientName} (${appId})`
+                : `P2P Assignment Update: ${viewer.name} (${viewer.memberCode}) → ${primary.recipientName} (${appId})`,
+              body: needsReassignment
+                ? `${viewer.name} (${viewer.memberCode}) reported an inability to complete the assigned payment of ${totalAmount} ${currency} (${breakdownLabel}) for ${primary.recipientName} (${appId}). Member statement: "${finalMessage}". Please review Accounts Desk → P2P Routing to cancel this assignment and designate another member promptly.`
+                : `${viewer.name} (${viewer.memberCode}) shared an update regarding the assigned payment of ${totalAmount} ${currency} (${breakdownLabel}) for ${primary.recipientName} (${appId}): "${finalMessage}".`,
+              relatedId: primary.id,
+            });
+          }
+        } else if (storedPaymentDetails) {
+          // Forward assignee's payment details directly to the loan applicant's desk
+          const borrower = draft.users.find((u) => u.id === primary.recipientUserId);
+          if (borrower) {
+            emittedNotifType = 'p2p_assignment_payment_details';
+            notifiedRecipientUserId = borrower.id;
+            const detailsParts = [
+              `${storedPaymentDetails.channel.toUpperCase()} · ${storedPaymentDetails.providerName}`,
+              `Sender Account: ${storedPaymentDetails.senderAccount}`,
+              ...(storedPaymentDetails.referenceId
+                ? [`Reference: ${storedPaymentDetails.referenceId}`]
+                : []),
+              ...(storedPaymentDetails.plannedDate
+                ? [`Expected Date: ${storedPaymentDetails.plannedDate}`]
+                : []),
+              ...(storedPaymentDetails.note ? [`Note: ${storedPaymentDetails.note}`] : []),
+            ];
+            queueEmailNotification(draft, {
+              type: 'p2p_assignment_payment_details',
+              recipientEmail: borrower.email,
+              recipientName: borrower.name,
+              recipientUserId: borrower.id,
+              subject: `P2P Payment Details Submitted by ${viewer.name} (${viewer.memberCode}) · ${totalAmount} ${currency} (${appId})`,
+              body: `Assalamu Alaikum ${borrower.name}, ${viewer.name} (${viewer.memberCode}) has responded regarding your Qard Hasan application ${appId} (${breakdownLabel} = ${totalAmount} ${currency}). Member statement: "${finalMessage}". Payment details: ${detailsParts.join(' · ')}. Please visit your Qard Hasan desk to monitor incoming funds.`,
+              relatedId: primary.id,
+            });
+          }
+        }
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: needsReassignment
+            ? 'P2P_ASSIGNEE_UNABLE_REASSIGNMENT_REQUESTED'
+            : 'P2P_ASSIGNEE_RESPONDED',
+          resourceType: 'loan',
+          resourceId: primary.id,
+          summary: `${viewer.name} responded (${responseStatus}${needsReassignment ? ', reassignment requested' : ''}) to P2P assignment ${primary.id} (${totalAmount} ${currency}) for ${primary.recipientName} (${appId})`,
+          payload: {
+            assignmentId: primary.id,
+            batchGroupId: primary.batchGroupId,
+            responseStatus,
+            needsReassignment,
+            hasPaymentDetails: Boolean(storedPaymentDetails),
+            targetLoanId: primary.targetLoanId,
+          },
+        });
+
+        return draft;
+      });
+
+      const hydratedList = updatedList.map((item) =>
+        hydrateP2pAssignmentForViewer(item, viewer, latestState)
+      );
+      for (const item of updatedList) {
+        broadcastRealtimeEvent('p2p:assignment-updated', {
+          assignmentId: item.id,
+          action: needsReassignment ? 'reassignment_requested' : 'assignee_responded',
+          payerUserId: item.payerUserId,
+          recipientUserId: item.recipientUserId,
+        });
+      }
+      if (emittedNotifType === 'p2p_assignment_reassignment_needed') {
+        for (const accId of notifiedAccountsIds) {
+          broadcastRealtimeEvent('notification:created', {
+            type: 'p2p_assignment_reassignment_needed',
+            recipientUserId: accId,
+          });
+        }
+      } else if (emittedNotifType === 'p2p_assignment_payment_details' && notifiedRecipientUserId) {
+        broadcastRealtimeEvent('notification:created', {
+          type: 'p2p_assignment_payment_details',
+          recipientUserId: notifiedRecipientUserId,
+        });
+      }
+      broadcastRealtimeEvent('audit:updated', {
+        action: needsReassignment
+          ? 'P2P_ASSIGNEE_UNABLE_REASSIGNMENT_REQUESTED'
+          : 'P2P_ASSIGNEE_RESPONDED',
+        resourceType: 'loan',
+        resourceId: id,
+      });
+
+      res.json({
+        assignment: hydratedList[0],
+        assignments: hydratedList,
+      });
+    } catch (err) {
+      if (err instanceof Error) {
+        if (err.message === 'P2P_ASSIGNMENT_NOT_FOUND') {
+          res.status(404).json({ error: 'P2P payment assignment not found.' });
+          return;
+        }
+        if (err.message === 'P2P_NOT_ASSIGNED_PAYER') {
+          res.status(403).json({
+            error: 'Only the member assigned to this P2P payment can respond to it.',
+          });
+          return;
+        }
+        if (err.message === 'P2P_ALREADY_SUBMITTED') {
+          res.status(409).json({
+            error: 'Payment has already been submitted for this P2P assignment.',
+          });
+          return;
+        }
+        if (err.message === 'P2P_NOT_OPEN') {
+          res.status(409).json({
+            error: 'This P2P assignment is no longer active.',
+          });
+          return;
+        }
+      }
+      console.error('Respond to P2P assignment error:', err);
+      res.status(500).json({ error: 'Failed to save your P2P assignment response.' });
     }
   }
 );

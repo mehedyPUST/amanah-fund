@@ -46,6 +46,8 @@ import type {
   NomineeInfo,
   NoticePriority,
   NotificationPreferences,
+  P2pAssigneePaymentDetails,
+  P2pAssigneeResponseStatus,
   P2pAssignmentPaymentType,
   P2pAssignmentStatus,
   P2pMemberDuesSummary,
@@ -984,6 +986,23 @@ export const api = {
         body: JSON.stringify({ reason }),
       }
     ),
+  respondToP2pAssignment: (
+    id: string,
+    payload: {
+      responseStatus: P2pAssigneeResponseStatus;
+      message?: string;
+      needsReassignment?: boolean;
+      applyToBatch?: boolean;
+      paymentDetails?: Omit<P2pAssigneePaymentDetails, 'submittedAt'>;
+    }
+  ) =>
+    apiRequest<{
+      assignment: P2pPaymentAssignment;
+      assignments: P2pPaymentAssignment[];
+    }>(`/api/p2p-assignments/${encodeURIComponent(id)}/respond`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
 
   getContributions: () => apiRequest<{ contributions: Contribution[] }>('/api/contributions'),
   submitContribution: (payload: {

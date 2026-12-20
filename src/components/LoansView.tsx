@@ -140,6 +140,7 @@ export function LoansView({
 }: LoansViewProps) {
   const t = useTranslations('Loans');
   const tCommon = useTranslations('Common');
+  const tP2pResp = useTranslations('Notifications.p2pResponse');
   const toast = useToast();
   const queryClient = useQueryClient();
   const ccy = config?.currency || 'BDT';
@@ -1232,6 +1233,17 @@ export function LoansView({
       l.guarantors?.some((g) => g.memberId === user.id && g.status === 'pending')
   );
 
+  const myLoanIncomingP2pAssignments = useMemo(
+    () =>
+      allP2pAssignments.filter(
+        (a) =>
+          a.recipientUserId === user.id &&
+          a.status !== 'cancelled' &&
+          a.status !== 'completed'
+      ),
+    [allP2pAssignments, user.id]
+  );
+
   const myIncomingP2pInstallments = (() => {
     const out: Array<{
       loan: LoanRequest;
@@ -1436,6 +1448,125 @@ export function LoansView({
 
   return (
     <div className="space-y-6">
+      {myLoanIncomingP2pAssignments.length > 0 && (
+        <section className="rounded-2xl border border-emerald-200/85 dark:border-emerald-800/65 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 sm:p-5 space-y-3 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>
+                {tP2pResp('applicantSectionTitle', { count: myLoanIncomingP2pAssignments.length })}
+              </span>
+            </div>
+            <span className="text-xs text-slate-600 dark:text-slate-300">
+              {tP2pResp('applicantSectionSubtitle')}
+            </span>
+          </div>
+          <div className="divide-y divide-emerald-200/60 dark:divide-emerald-900/50">
+            {myLoanIncomingP2pAssignments.map((a) => {
+              const d = a.assigneePaymentDetails;
+              return (
+                <div key={a.id} className="py-3 first:pt-1 last:pb-1 space-y-1.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-semibold text-slate-900 dark:text-white">
+                      <span>{a.payerName}</span>
+                      <span className="font-mono text-slate-500 dark:text-slate-400 font-normal">
+                        ({a.payerCode})
+                      </span>
+                      <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+                      <span className="font-mono text-emerald-800 dark:text-emerald-300">
+                        {formatMoney(a.assignedAmount, ccy)}
+                      </span>
+                      <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+                      <span className="font-normal text-slate-600 dark:text-slate-300">
+                        {a.paymentType === 'contribution'
+                          ? tP2pResp('savingsTypeLabel')
+                          : tP2pResp('kistiTypeLabel')}
+                      </span>
+                      {(a.targetApplicationId || a.targetLoanId) && (
+                        <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
+                          · {a.targetApplicationId || a.targetLoanId}
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      className={`text-xs font-semibold ${
+                        a.assigneeNeedsReassignment
+                          ? 'text-rose-700 dark:text-rose-300'
+                          : d
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : a.status === 'submitted'
+                              ? 'text-sky-700 dark:text-sky-400'
+                              : 'text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {a.assigneeNeedsReassignment
+                        ? tP2pResp('statusReassignRequested')
+                        : d
+                          ? tP2pResp('statusDetailsReceived')
+                          : a.status === 'submitted'
+                            ? tP2pResp('statusTransferSubmitted')
+                            : tP2pResp('statusAwaitingResponse')}
+                    </span>
+                  </div>
+
+                  {a.assigneeNeedsReassignment ? (
+                    <p className="text-rose-700 dark:text-rose-300">
+                      {tP2pResp('applicantReassignNotice')}
+                      {a.assigneeResponseMessage ? ` “${a.assigneeResponseMessage}”` : ''}
+                    </p>
+                  ) : (
+                    <>
+                      {a.assigneeResponseMessage && (
+                        <p className="text-slate-700 dark:text-slate-200">
+                          “{a.assigneeResponseMessage}”
+                        </p>
+                      )}
+                      {d && (
+                        <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-white/85 dark:bg-slate-900/70 p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-slate-700 dark:text-slate-200">
+                          <div>
+                            <span className="text-slate-500 dark:text-slate-400">
+                              {tP2pResp('channelShort')}:{' '}
+                            </span>
+                            <span className="font-medium uppercase">{d.channel}</span> ·{' '}
+                            <span className="font-medium">{d.providerName}</span>
+                          </div>
+                          <div className="font-mono">
+                            <span className="text-slate-500 dark:text-slate-400 font-sans">
+                              {tP2pResp('accountShort')}:{' '}
+                            </span>
+                            {d.senderAccount}
+                          </div>
+                          {d.referenceId && (
+                            <div className="font-mono">
+                              <span className="text-slate-500 dark:text-slate-400 font-sans">
+                                {tP2pResp('refShort')}:{' '}
+                              </span>
+                              {d.referenceId}
+                            </div>
+                          )}
+                          {d.plannedDate && (
+                            <div className="font-mono">
+                              <span className="text-slate-500 dark:text-slate-400 font-sans">
+                                {tP2pResp('plannedDateShort')}:{' '}
+                              </span>
+                              {d.plannedDate}
+                            </div>
+                          )}
+                          {d.note && (
+                            <div className="sm:col-span-2 text-slate-600 dark:text-slate-300">
+                              {d.note}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
       {myIncomingP2pInstallments.length > 0 && (
         <section className="amanah-card-sky border border-sky-200/85 dark:border-sky-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]">
           <div className="flex flex-wrap items-center justify-between gap-2">

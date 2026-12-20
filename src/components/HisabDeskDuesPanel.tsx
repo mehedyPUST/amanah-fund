@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import {
+  AlertTriangle,
   ArrowRight,
   Ban,
   Building2,
@@ -50,6 +51,7 @@ interface HisabDeskDuesPanelProps {
   onAssignForMember: (memberId: string) => void;
   onAssignForLoan: (loanId: string) => void;
   onCancelAssignment: (item: P2pPaymentAssignment) => void;
+  onReassignAssignment?: (item: P2pPaymentAssignment) => void;
   ledgerContent: ReactNode;
 }
 
@@ -72,15 +74,25 @@ export function HisabDeskDuesPanel({
   onAssignForMember,
   onAssignForLoan,
   onCancelAssignment,
+  onReassignAssignment,
   ledgerContent,
 }: HisabDeskDuesPanelProps) {
   const t = useTranslations('ManagerDesk');
   const th = useTranslations('ManagerDesk.hisabDesk');
+  const tP2pResp = useTranslations('Notifications.p2pResponse');
   const [search, setSearch] = useState('');
   const [duesFilter, setDuesFilter] = useState<DuesFilter>('all');
 
   const isCentralSet = isCentralAccountConfigured(centralAccount);
   const centralSummary = formatCentralAccountSummary(centralAccount);
+
+  const reassignmentNeededAssignments = useMemo(
+    () =>
+      assignments.filter(
+        (a) => a.status === 'assigned' && Boolean(a.assigneeNeedsReassignment)
+      ),
+    [assignments]
+  );
 
   const hasOpenTargetLoan = useMemo(
     () =>
@@ -253,6 +265,37 @@ export function HisabDeskDuesPanel({
             >
               {c.status === 'submitted' ? th('submittedTag') : th('openTag')}
             </span>
+            {c.assigneeNeedsReassignment && (
+              <>
+                <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
+                  ·
+                </span>
+                <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-300 font-semibold">
+                  <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>{tP2pResp('deskTagReassign')}</span>
+                </span>
+              </>
+            )}
+            {!c.assigneeNeedsReassignment && c.assigneeResponseStatus === 'will_pay' && (
+              <>
+                <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                  {tP2pResp('deskTagWillPay')}
+                </span>
+              </>
+            )}
+            {!c.assigneeNeedsReassignment && c.assigneeResponseStatus === 'custom' && (
+              <>
+                <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-sky-700 dark:text-sky-400 font-medium">
+                  {tP2pResp('deskTagCustom')}
+                </span>
+              </>
+            )}
           </div>
         ))}
 
@@ -327,6 +370,50 @@ export function HisabDeskDuesPanel({
           />
         </label>
       </div>
+
+      {/* Reassignment Alert Strip when an assigned payer marks unable to pay */}
+      {reassignmentNeededAssignments.length > 0 && (
+        <div className="px-4 py-3 sm:px-6 border-b border-rose-200 dark:border-rose-900/70 bg-rose-50/85 dark:bg-rose-950/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-200 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-0.5 min-w-0">
+              <div className="font-semibold">
+                {reassignmentNeededAssignments.length === 1
+                  ? tP2pResp('deskBannerSingular')
+                  : tP2pResp('deskBannerPlural', { count: reassignmentNeededAssignments.length })}
+              </div>
+              <div className="text-rose-700/90 dark:text-rose-300/90 truncate">
+                {reassignmentNeededAssignments
+                  .map(
+                    (a) =>
+                      `${a.payerName} (${formatMoney(a.assignedAmount, ccy)} → ${a.recipientName})`
+                  )
+                  .join(' · ')}
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canActAsAccountsCommittee && onReassignAssignment && (
+              <button
+                type="button"
+                disabled={modalBusy}
+                onClick={() => onReassignAssignment(reassignmentNeededAssignments[0])}
+                className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
+              >
+                <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{tP2pResp('deskReassignNow')}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onSubTabChange('ledger')}
+              className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 text-rose-800 dark:text-rose-200 hover:bg-rose-100/70 dark:hover:bg-rose-950/60 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
+            >
+              {tP2pResp('deskViewLedger')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Unified 4-Column Hairline KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 border-b border-slate-200/80 dark:border-slate-800 divide-y lg:divide-y-0 divide-slate-200/80 dark:divide-slate-800">
@@ -971,15 +1058,28 @@ export function HisabDeskDuesPanel({
                               </div>
 
                               {canActAsAccountsCommittee && item.status === 'assigned' && (
-                                <button
-                                  type="button"
-                                  disabled={modalBusy}
-                                  onClick={() => onCancelAssignment(item)}
-                                  className="self-start sm:self-auto px-2.5 py-1 rounded-md text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
-                                >
-                                  <Ban className="w-3 h-3" aria-hidden="true" />
-                                  <span>{th('cancelAssignment')}</span>
-                                </button>
+                                <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto shrink-0">
+                                  {item.assigneeNeedsReassignment && onReassignAssignment && (
+                                    <button
+                                      type="button"
+                                      disabled={modalBusy}
+                                      onClick={() => onReassignAssignment(item)}
+                                      className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
+                                    >
+                                      <UserPlus className="w-3 h-3" aria-hidden="true" />
+                                      <span>{tP2pResp('deskReassignBtn')}</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={modalBusy}
+                                    onClick={() => onCancelAssignment(item)}
+                                    className="px-2.5 py-1 rounded-md text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
+                                  >
+                                    <Ban className="w-3 h-3" aria-hidden="true" />
+                                    <span>{th('cancelAssignment')}</span>
+                                  </button>
+                                </div>
                               )}
                             </div>
                           ))}

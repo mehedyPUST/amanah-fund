@@ -20,7 +20,9 @@ import {
   FileText,
   HandCoins,
   Lock,
+  MessageSquare,
   Plus,
+  RefreshCw,
   Search,
   Send,
   ShieldCheck,
@@ -170,6 +172,7 @@ export function CommitteeDeskView({
   const tCommon = useTranslations('Common');
   const tRoles = useTranslations('Common.roles');
   const tStatuses = useTranslations('Status');
+  const tP2pResp = useTranslations('Notifications.p2pResponse');
   const toast = useToast();
   const queryClient = useQueryClient();
   const ccy = config?.currency || 'BDT';
@@ -1896,6 +1899,46 @@ export function CommitteeDeskView({
     });
   }
 
+  function confirmReassignP2pAssignment(item: P2pPaymentAssignment) {
+    setModal({
+      mode: 'confirm',
+      tone: 'amber',
+      title: tP2pResp('reassignModalTitle'),
+      description: tP2pResp('reassignModalDesc', {
+        payer: `${item.payerName} (${item.payerCode})`,
+        recipient: `${item.recipientName} (${item.recipientCode})`,
+        amount: formatMoney(item.assignedAmount, ccy),
+      }),
+      inputLabel: t('optionalRemarkLabel'),
+      inputPlaceholder:
+        item.assigneeResponseMessage || tP2pResp('reassignModalReasonPlaceholder'),
+      inputRequired: false,
+      confirmLabel: tP2pResp('reassignModalConfirmBtn'),
+      run: async (reason) => {
+        const finalReason =
+          reason.trim() ||
+          item.assigneeResponseMessage ||
+          tP2pResp('reassignModalDefaultReason');
+        await api.cancelP2pAssignment(item.id, finalReason);
+        setModal(null);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
+          queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-targets'] }),
+          queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-payer-dues'] }),
+          onRefresh(),
+        ]);
+        toast.info(t('p2pCancelledToastTitle'), tP2pResp('reassignModalToastDesc'));
+        setP2pTargetLoanId(item.targetLoanId);
+        setP2pPayerUserId('');
+        setP2pBillingMonth(ALL_DUE_OPTION);
+        setP2pInstallmentNumber(ALL_DUE_OPTION);
+        setP2pContribAmountMode('full');
+        setP2pKistiAmountMode('full');
+        setAssignModalOpen(true);
+      },
+    });
+  }
+
   const filteredP2pAssignments = useMemo(() => {
     return p2pAssignments.filter((item) => {
       if (p2pStatusFilter !== 'all' && item.status !== p2pStatusFilter) return false;
@@ -3342,6 +3385,7 @@ export function CommitteeDeskView({
               setAssignModalOpen(true);
             }}
             onCancelAssignment={confirmCancelP2pAssignment}
+            onReassignAssignment={confirmReassignP2pAssignment}
             ledgerContent={
               <div>
                 <div className="px-4 py-4 sm:px-6 border-b border-slate-200/75 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3525,18 +3569,96 @@ export function CommitteeDeskView({
                                 {item.note}
                               </div>
                             )}
+
+                            {item.assigneeResponseStatus && (
+                              <div
+                                className={`mt-2 rounded-xl border p-2.5 space-y-1 text-xs ${
+                                  item.assigneeNeedsReassignment
+                                    ? 'border-rose-200 dark:border-rose-800/70 bg-rose-50/75 dark:bg-rose-950/30 text-rose-900 dark:text-rose-100'
+                                    : item.assigneeResponseStatus === 'will_pay'
+                                      ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/60 dark:bg-emerald-950/25 text-emerald-900 dark:text-emerald-100'
+                                      : 'border-sky-200 dark:border-sky-800/70 bg-sky-50/60 dark:bg-sky-950/25 text-sky-900 dark:text-sky-100'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-semibold">
+                                  {item.assigneeNeedsReassignment ? (
+                                    <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
+                                  ) : item.assigneeResponseStatus === 'will_pay' ? (
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                                  ) : (
+                                    <MessageSquare className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+                                  )}
+                                  <span>
+                                    {item.assigneeNeedsReassignment
+                                      ? tP2pResp('ledgerBadgeReassign')
+                                      : item.assigneeResponseStatus === 'will_pay'
+                                        ? tP2pResp('ledgerBadgeConfirmed')
+                                        : tP2pResp('ledgerBadgeCustom')}
+                                  </span>
+                                  {item.assigneeRespondedAt && (
+                                    <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
+                                      · {formatDateTime(item.assigneeRespondedAt)}
+                                    </span>
+                                  )}
+                                </div>
+                                {item.assigneeResponseMessage && (
+                                  <p className="text-slate-700 dark:text-slate-200">
+                                    &ldquo;{item.assigneeResponseMessage}&rdquo;
+                                  </p>
+                                )}
+                                {item.assigneePaymentDetails && (
+                                  <div className="font-mono text-slate-700 dark:text-slate-200 flex flex-wrap gap-x-2 gap-y-0.5 pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
+                                    <span className="uppercase font-semibold">
+                                      {item.assigneePaymentDetails.channel}
+                                    </span>
+                                    <span>· {item.assigneePaymentDetails.providerName}</span>
+                                    <span>· {item.assigneePaymentDetails.senderAccount}</span>
+                                    {item.assigneePaymentDetails.referenceId && (
+                                      <span>
+                                        · {tP2pResp('refShort')}:{' '}
+                                        {item.assigneePaymentDetails.referenceId}
+                                      </span>
+                                    )}
+                                    {item.assigneePaymentDetails.plannedDate && (
+                                      <span>
+                                        · {tP2pResp('plannedDateShort')}:{' '}
+                                        {item.assigneePaymentDetails.plannedDate}
+                                      </span>
+                                    )}
+                                    {item.assigneePaymentDetails.note && (
+                                      <span className="font-sans text-slate-600 dark:text-slate-300">
+                                        · {item.assigneePaymentDetails.note}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           {canActAsAccountsCommittee && item.status === 'assigned' && (
-                            <button
-                              type="button"
-                              disabled={modalBusy}
-                              onClick={() => confirmCancelP2pAssignment(item)}
-                              className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
-                            >
-                              <Ban className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>{tCommon('cancel')}</span>
-                            </button>
+                            <div className="flex flex-wrap sm:flex-col items-stretch sm:items-end gap-1.5 shrink-0">
+                              {item.assigneeNeedsReassignment && (
+                                <button
+                                  type="button"
+                                  disabled={modalBusy}
+                                  onClick={() => confirmReassignP2pAssignment(item)}
+                                  className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
+                                >
+                                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{tP2pResp('ledgerReassignBtn')}</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={modalBusy}
+                                onClick={() => confirmCancelP2pAssignment(item)}
+                                className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                              >
+                                <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{tCommon('cancel')}</span>
+                              </button>
+                            </div>
                           )}
                           {canActAsAccountsCommittee && item.status === 'submitted' && (
                             <span className="px-2.5 py-1 rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 text-[11px] font-medium shrink-0">

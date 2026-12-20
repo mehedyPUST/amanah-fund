@@ -318,6 +318,10 @@ export function resolveNotificationTargetUrl(
         return lower.includes('installment') || subject.includes('কিস্তি')
           ? '/dashboard?page=qard-hasan'
           : '/dashboard?page=monthly-contribution';
+      case 'p2p_assignment_reassignment_needed':
+        return isStaff ? '/dashboard?page=committee-desk&tab=p2p-routing' : '/dashboard?page=notifications';
+      case 'p2p_assignment_payment_details':
+        return '/dashboard?page=qard-hasan';
       case 'contribution_accepted':
       case 'contribution_rejected':
       case 'monthly_contribution_reminder':
@@ -411,6 +415,17 @@ export function resolveNotificationTargetUrl(
           : '/dashboard?page=monthly-contribution';
       return appendPushRoleParam(targetPage, personalRoleParam);
     }
+    case 'p2p_assignment_reassignment_needed': {
+      const reviewerRole = pickAccountsOrAdminRole();
+      if (reviewerRole) {
+        return appendPushRoleParam('/dashboard?page=committee-desk&tab=p2p-routing', reviewerRole);
+      }
+      return '/dashboard?page=notifications';
+    }
+    case 'p2p_assignment_payment_details':
+      return hasMemberRole
+        ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+        : '/dashboard?page=notifications';
     case 'contribution_accepted':
     case 'contribution_rejected':
     case 'monthly_contribution_reminder':

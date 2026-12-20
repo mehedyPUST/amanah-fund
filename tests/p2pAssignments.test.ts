@@ -1516,4 +1516,189 @@ describe('Accounts Committee P2P routing assignments (masik chada & kisti)', () 
     });
     expect(okCentralKRes.status).toBe(200);
   });
+
+  it('handles P2P assignee responses: will_pay details to applicant, unable_to_pay alert to accounts desk, custom replies, and security guards', async () => {
+    const accountsToken = signAuthToken(mockState.users[0], 'member');
+    const recipientToken = signAuthToken(mockState.users[1], 'member');
+    const payerToken = signAuthToken(mockState.users[2], 'member');
+    const bystanderToken = signAuthToken(mockState.users[4], 'member');
+
+    // Assign Bilal to pay 3000 monthly savings to Amina's loan
+    const createRes = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({
+        paymentType: 'contribution',
+        payerUserId: 'u-payer-contrib',
+        targetLoanId: 'loan-p2p-target',
+        relevantMonth: '2026-05',
+        billingMonth: '2026-05',
+        assignedAmount: 3000,
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const { assignment } = (await createRes.json()) as { assignment: P2pPaymentAssignment };
+
+    // Security: bystander cannot respond to Bilal's assignment -> 403
+    const forbidRes = await fetch(`${baseUrl}/api/p2p-assignments/${assignment.id}/respond`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': bystanderToken },
+      body: JSON.stringify({
+        responseStatus: 'will_pay',
+        paymentDetails: {
+          channel: 'mfs',
+          providerName: 'bKash',
+          senderAccount: '01700112233',
+        },
+      }),
+    });
+    expect(forbidRes.status).toBe(403);
+
+    // Validation: invalid status -> 400
+    const badStatusRes = await fetch(`${baseUrl}/api/p2p-assignments/${assignment.id}/respond`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': payerToken },
+      body: JSON.stringify({ responseStatus: 'maybe' }),
+    });
+    expect(badStatusRes.status).toBe(400);
+
+    // Validation: will_pay requires payment details -> 400
+    const missingDetailsRes = await fetch(`${baseUrl}/api/p2p-assignments/${assignment.id}/respond`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': payerToken },
+      body: JSON.stringify({ responseStatus: 'will_pay' }),
+    });
+    expect(missingDetailsRes.status).toBe(400);
+
+    // Validation: bad plannedDate format -> 400
+    const badDateRes = await fetch(`${baseUrl}/api/p2p-assignments/${assignment.id}/respond`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': payerToken },
+      body: JSON.stringify({
+        responseStatus: 'will_pay',
+        paymentDetails: {
+          channel: 'mfs',
+          providerName: 'bKash',
+          senderAccount: '01811002233',
+          plannedDate: '20-05-2026',
+        },
+      }),
+    });
+    expect(badDateRes.status).toBe(400);
+
+    // Validation: custom requires non-empty message -> 400
+    const emptyCustomRes = await fetch(`${baseUrl}/api/p2p-assignments/${assignment.id}/respond`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': payerToken },
+      body: JSON.stringify({ responseStatus: 'custom', message: '   ' }),
+    });
+    expect(emptyCustomRes.status).toBe(400);
+
+    // 1. Bilal marks "I will pay in time inshahAllah" with payment details -> notifies applicant
+    const willPayRes = await fetch(`${baseUrl}/api/p2p-assignments/${assignment.id}/respond`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': payerToken },
+      body: JSON.stringify({
+        responseStatus: 'will_pay',
+        paymentDetails: {
+          channel: 'mfs',
+          providerName: 'bKash',
+          senderAccount: '01811002233',
+          referenceId: 'PLAN-REF-77',
+          plannedDate: '2026-05-08',
+          note: 'Sending after Asr inshahAllah',
+        },
+      }),
+    });
+    expect(willPayRes.status).toBe(200);
+    const willPayJson = (await willPayRes.json()) as { assignment: P2pPaymentAssignment };
+    expect(willPayJson.assignment.assigneeResponseStatus).toBe('will_pay');
+    expect(willPayJson.assignment.assigneeNeedsReassignment).toBe(false);
+    expect(willPayJson.assignment.assigneePaymentDetails?.senderAccount).toBe('01811002233');
+
+    // Payer's original assignment notification is marked read
+    const payerAssignedNotif = mockState.emailNotifications.find(
+      (n) => n.type === 'p2p_payment_assigned' && n.relatedId === assignment.id
+    );
+    expect(payerAssignedNotif?.readByRecipient).toBe(true);
+
+    // Borrower (applicant) receives p2p_assignment_payment_details notification with details
+    const applicantNotif = mockState.emailNotifications.find(
+      (n) => n.type === 'p2p_assignment_payment_details' && n.recipientUserId === 'u-recipient'
+    );
+    expect(applicantNotif).toBeTruthy();
+    expect(applicantNotif?.body).toContain('01811002233');
+    expect(applicantNotif?.body).toContain('bKash');
+
+    // Privacy: applicant and accounts committee see payment details, bystander does NOT
+    const recipientList = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      headers: { 'x-amanah-session': recipientToken },
+    });
+    const recipientJson = (await recipientList.json()) as { assignments: P2pPaymentAssignment[] };
+    expect(
+      recipientJson.assignments.find((a) => a.id === assignment.id)?.assigneePaymentDetails?.senderAccount
+    ).toBe('01811002233');
+
+    const bystanderList = await fetch(`${baseUrl}/api/p2p-assignments`, {
+      headers: { 'x-amanah-session': bystanderToken },
+    });
+    const bystanderJson = (await bystanderList.json()) as { assignments: P2pPaymentAssignment[] };
+    expect(bystanderJson.assignments.find((a) => a.id === assignment.id)).toBeUndefined();
+
+    // 2. Bilal updates to "unable_to_pay" -> clears stale details & immediately notifies Accounts Desk
+    const unableRes = await fetch(`${baseUrl}/api/p2p-assignments/${assignment.id}/respond`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': payerToken },
+      body: JSON.stringify({ responseStatus: 'unable_to_pay' }),
+    });
+    expect(unableRes.status).toBe(200);
+    const unableJson = (await unableRes.json()) as { assignment: P2pPaymentAssignment };
+    expect(unableJson.assignment.assigneeResponseStatus).toBe('unable_to_pay');
+    expect(unableJson.assignment.assigneeNeedsReassignment).toBe(true);
+    expect(unableJson.assignment.assigneePaymentDetails).toBeUndefined();
+
+    const reassignNotif = mockState.emailNotifications.find(
+      (n) =>
+        n.type === 'p2p_assignment_reassignment_needed' &&
+        n.recipientUserId === 'u-accounts' &&
+        n.subject.startsWith('P2P Reassignment Required:')
+    );
+    expect(reassignNotif).toBeTruthy();
+
+    // 3. Custom message with payment details notifies applicant
+    const customRes = await fetch(`${baseUrl}/api/p2p-assignments/${assignment.id}/respond`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': payerToken },
+      body: JSON.stringify({
+        responseStatus: 'custom',
+        message: 'Will transfer tomorrow morning',
+        needsReassignment: false,
+        paymentDetails: {
+          channel: 'bank',
+          providerName: 'Islami Bank Bangladesh',
+          senderAccount: '205099887766',
+        },
+      }),
+    });
+    expect(customRes.status).toBe(200);
+    const customJson = (await customRes.json()) as { assignment: P2pPaymentAssignment };
+    expect(customJson.assignment.assigneeResponseStatus).toBe('custom');
+    expect(customJson.assignment.assigneeNeedsReassignment).toBe(false);
+    expect(customJson.assignment.assigneePaymentDetails?.providerName).toBe('Islami Bank Bangladesh');
+
+    // 4. After cancellation, responding is blocked with 409
+    const cancelRes = await fetch(`${baseUrl}/api/p2p-assignments/${assignment.id}/cancel`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      body: JSON.stringify({ reason: 'Reassigning' }),
+    });
+    expect(cancelRes.status).toBe(200);
+
+    const lockedRes = await fetch(`${baseUrl}/api/p2p-assignments/${assignment.id}/respond`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': payerToken },
+      body: JSON.stringify({ responseStatus: 'unable_to_pay' }),
+    });
+    expect(lockedRes.status).toBe(409);
+  });
 });

@@ -73,6 +73,7 @@ export function getNotificationTargetRoles(
 
     // Accounts committee decisions
     case 'loan_accounts_decision_needed':
+    case 'p2p_assignment_reassignment_needed':
       return ['accounts_committee', 'admin'];
 
     // Dual-purpose loan handover alerts (borrower update vs accounts/bank action)
@@ -146,6 +147,7 @@ export function getNotificationTargetRoles(
     case 'loan_rejected_notice':
     case 'loan_repayment_rejected':
     case 'p2p_payment_assigned':
+    case 'p2p_assignment_payment_details':
     case 'p2p_transfer_ack_requested':
     case 'p2p_transfer_acknowledged':
     case 'profile_update_reviewed':

@@ -106,6 +106,20 @@ describe('Role-based notification classification & filtering', () => {
         relatedId: 'notice-42',
       })
     ).toEqual(['admin', 'shura_member', 'accounts_committee', 'bank_holder', 'member']);
+
+    expect(
+      getNotificationTargetRoles({
+        type: 'p2p_assignment_reassignment_needed',
+        subject: 'P2P Reassignment Needed: Bilal (AC-003) → Amina (APP-P2P-1)',
+      })
+    ).toEqual(['accounts_committee', 'admin']);
+
+    expect(
+      getNotificationTargetRoles({
+        type: 'p2p_assignment_payment_details',
+        subject: 'P2P Payment Details from Bilal (AC-003) · 3000 BDT (APP-P2P-1)',
+      })
+    ).toEqual(['member']);
   });
 
   it('shows a single-role general member only member-relevant notifications', () => {

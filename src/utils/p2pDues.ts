@@ -627,6 +627,8 @@ export function computeMemberP2pDuesSummary(
     installmentNumbers: a.installmentNumbers,
     installmentAllocations: a.installmentAllocations,
     status: a.status,
+    ...(a.assigneeResponseStatus ? { assigneeResponseStatus: a.assigneeResponseStatus } : {}),
+    ...(a.assigneeNeedsReassignment ? { assigneeNeedsReassignment: true } : {}),
     isPartial: a.isPartial,
     batchGroupId: a.batchGroupId,
     createdAt: a.createdAt,

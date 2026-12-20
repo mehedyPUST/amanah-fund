@@ -305,6 +305,47 @@ export function buildBellAlerts({
         timestampLabel,
         targetTab: canAccessMemberQard ? 'qard-hasan' : 'notifications',
       });
+    } else if (n.type === 'p2p_payment_assigned') {
+      list.push({
+        id: `notif-${n.id}`,
+        notificationId: n.id,
+        group: 'treasury',
+        tone: 'amber',
+        iconKey: 'loan',
+        categoryLabel: tNotif('bell.categoryLoan'),
+        title: resolveTypeTitle('p2p_payment_assigned', n.subject),
+        detail: n.subject,
+        timestampLabel,
+        targetTab: 'notifications',
+      });
+    } else if (n.type === 'p2p_assignment_reassignment_needed') {
+      const canDeskP2p = canAccessCommitteeDeskTab('p2p-routing', roleAccess);
+      list.push({
+        id: `notif-${n.id}`,
+        notificationId: n.id,
+        group: 'treasury',
+        tone: 'rose',
+        iconKey: 'alert',
+        categoryLabel: tNotif('bell.categoryLoan'),
+        title: resolveTypeTitle('p2p_assignment_reassignment_needed', n.subject),
+        detail: n.subject,
+        timestampLabel,
+        targetTab: canDeskP2p ? 'committee-desk' : 'notifications',
+        managerDeskTab: canDeskP2p ? 'p2p-routing' : undefined,
+      });
+    } else if (n.type === 'p2p_assignment_payment_details') {
+      list.push({
+        id: `notif-${n.id}`,
+        notificationId: n.id,
+        group: 'treasury',
+        tone: 'emerald',
+        iconKey: 'loan',
+        categoryLabel: tNotif('bell.categoryLoan'),
+        title: resolveTypeTitle('p2p_assignment_payment_details', n.subject),
+        detail: n.subject,
+        timestampLabel,
+        targetTab: canAccessMemberQard ? 'qard-hasan' : 'notifications',
+      });
     } else if (n.type === 'profit_distribution_notice') {
       list.push({
         id: `notif-${n.id}`,

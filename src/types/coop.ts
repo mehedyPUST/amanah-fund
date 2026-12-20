@@ -455,6 +455,17 @@ export interface FundSourceAllocationBreakdown {
 
 export type P2pAssignmentPaymentType = 'contribution' | 'installment';
 export type P2pAssignmentStatus = 'assigned' | 'submitted' | 'completed' | 'cancelled';
+export type P2pAssigneeResponseStatus = 'will_pay' | 'unable_to_pay' | 'custom';
+
+export interface P2pAssigneePaymentDetails {
+  channel: 'bank' | 'mfs';
+  providerName: string;
+  senderAccount: string;
+  referenceId?: string;
+  plannedDate?: string;
+  note?: string;
+  submittedAt: string;
+}
 
 export interface P2pPaymentAssignment {
   id: string;
@@ -483,6 +494,11 @@ export interface P2pPaymentAssignment {
   dueDate?: string;
   note?: string;
   status: P2pAssignmentStatus;
+  assigneeResponseStatus?: P2pAssigneeResponseStatus;
+  assigneeResponseMessage?: string;
+  assigneeRespondedAt?: string;
+  assigneeNeedsReassignment?: boolean;
+  assigneePaymentDetails?: P2pAssigneePaymentDetails;
   linkedTransactionId?: string;
   submittedAt?: string;
   completedAt?: string;
@@ -537,6 +553,8 @@ export interface P2pOpenCommitmentItem {
   installmentNumbers?: number[];
   installmentAllocations?: Array<{ installmentNumber: number; amount: number; dueDate?: string }>;
   status: P2pAssignmentStatus;
+  assigneeResponseStatus?: P2pAssigneeResponseStatus;
+  assigneeNeedsReassignment?: boolean;
   isPartial?: boolean;
   batchGroupId?: string;
   createdAt: string;
@@ -1273,6 +1291,8 @@ export type NotificationType =
   | 'p2p_transfer_acknowledged'
   | 'p2p_transfer_disputed'
   | 'p2p_payment_assigned'
+  | 'p2p_assignment_reassignment_needed'
+  | 'p2p_assignment_payment_details'
   | 'monthly_contribution_reminder'
   | 'profit_distribution_notice'
   | 'meeting_scheduled'
