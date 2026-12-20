@@ -5280,6 +5280,11 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
 
     const latestState = await updateVaultState((draft) => {
       const refDate = new Date();
+      const currentMonthKey = getDhakaCurrentYearMonth(refDate).monthKey;
+      const futureMonths = billingMonths.filter((m) => m > currentMonthKey);
+      if (futureMonths.length > 0) {
+        throw new Error(`FUTURE_BILLING_MONTHS:${futureMonths.join(', ')}`);
+      }
       const remainingDueByMonth = new Map<string, number>();
       const duplicateMonths = billingMonths.filter((m) => {
         const monthTarget = resolveMonthlyContributionTarget(draft.fundConfig, m, refDate);
@@ -5493,7 +5498,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
               count > 1
                 ? `Central Account Deposit Batch (${count} months): ${viewer.name}`
                 : `Central Account Savings Verification: ${viewer.name} (${monthsLabel})`,
-            body: `${viewer.name} (${viewer.memberCode}) submitted ${count > 1 ? `a ${count}-month advance savings deposit totaling` : 'a monthly savings deposit of'} ${amount} ${draft.fundConfig.currency} to the Central Account via ${channel.toUpperCase()} (${providerName}, Ref ${maskReference(referenceId)}) for ${monthsLabel}. Please confirm bank SMS receipt in Verification Desk.`,
+            body: `${viewer.name} (${viewer.memberCode}) submitted ${count > 1 ? `a consolidated ${count}-month savings deposit totaling` : 'a monthly savings deposit of'} ${amount} ${draft.fundConfig.currency} to the Central Account via ${channel.toUpperCase()} (${providerName}, Ref ${maskReference(referenceId)}) for ${monthsLabel}. Please confirm bank SMS receipt in Verification Desk.`,
             relatedId: createdList[0].id,
           });
         });
@@ -5590,6 +5595,14 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       contributions: createdList.map((c) => hydrateContributionForViewer(c, viewer, latestState)),
     });
   } catch (err) {
+    if (err instanceof Error && err.message.startsWith('FUTURE_BILLING_MONTHS:')) {
+      const months = err.message.slice('FUTURE_BILLING_MONTHS:'.length);
+      res.status(400).json({
+        code: 'FUTURE_BILLING_MONTHS',
+        error: `Advance monthly savings deposits are not allowed. Future month(s) cannot be deposited yet: ${months}.`,
+      });
+      return;
+    }
     if (err instanceof Error && err.message.startsWith('P2P_RESERVED_FOR_CONTRIBUTION:')) {
       const months = err.message.slice('P2P_RESERVED_FOR_CONTRIBUTION:'.length);
       res.status(409).json({

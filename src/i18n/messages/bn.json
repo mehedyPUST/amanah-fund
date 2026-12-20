@@ -1677,7 +1677,7 @@
     "title": "মাসিক সঞ্চয়",
     "submitDeposit": "মাসিক সঞ্চয় দাখিল করুন",
     "billingMonth": "জমার মাস",
-    "advancePayment": "একাধিক মাসের অগ্রিম জমা",
+    "advancePayment": "একাধিক মাসের সমন্বিত জমা",
     "amount": "টাকার পরিমাণ",
     "paymentChannel": "পেমেন্ট মাধ্যম",
     "channelMfs": "মোবাইল ফাইন্যান্সিয়াল সার্ভিস (MFS)",
@@ -1713,7 +1713,7 @@
     "detailSenderAccount": "প্রেরকের অ্যাকাউন্ট",
     "detailTxNumber": "ট্রানজেকশন নম্বর",
     "submitContributionBtn": "জমা দাখিল করুন",
-    "advanceSubmittedTitle": "{count} মাসের অগ্রিম জমা দাখিল হয়েছে",
+    "advanceSubmittedTitle": "{count} মাসের সমন্বিত জমা দাখিল হয়েছে",
     "submittedTitle": "মাসিক সঞ্চয়ের আবেদন দাখিল হয়েছে",
     "submittedDesc": "আপনার জমার রেফারেন্স AES-256-GCM এনক্রিপ্টেড অবস্থায় হিসাব কমিটির অনুমোদনের অপেক্ষায় আছে। অনুমোদনের পর তহবিলের ব্যালেন্স হালনাগাদ হবে।",
     "approveTitle": "মাসিক সঞ্চয় অনুমোদন ({name})",
@@ -1760,7 +1760,7 @@
     "primaryMonth": "প্রাথমিক মাস",
     "totalMonthsAmount": "মোট ({count} মাস, {ccy})",
     "amountWithCcy": "পরিমাণ ({ccy})",
-    "payMultipleAdvance": "একবারে একাধিক মাসের অগ্রিম জমা দিন",
+    "payMultipleAdvance": "একাধিক বকেয়া মাস একত্রে জমা দিন (একক পেমেন্ট অর্ডার)",
     "monthsSelectedSplit": "{count} মাস নির্বাচিত · প্রতি মাসে {perMonth} সমান ভাগে",
     "mfsWallet": "এমএফএস (মোবাইল ওয়ালেট)",
     "bdBankTransfer": "ব্যাংক ট্রান্সফার",
@@ -1811,7 +1811,7 @@
     "denyTooltip": "সংশোধনী মন্তব্যসহ বাতিল করুন",
     "openReceiptPdf": "সংযুক্ত পিডিএফ রসিদ খুলুন",
     "openTransferReceipt": "সংযুক্ত লেনদেনের রসিদ খুলুন",
-    "advanceBatchId": "অগ্রিম ব্যাচ আইডি: {id}",
+    "advanceBatchId": "সমন্বিত ব্যাচ আইডি: {id}",
     "aiVerification": "এআই যাচাই: {summary}",
     "p2pTargetRequiredTitle": "P2P গ্রহীতা নির্বাচন করুন",
     "p2pTargetRequiredDesc": "সরাসরি P2P জমা দাখিলের আগে একজন অনুমোদিত কর্জে হাসানা গ্রহীতা নির্বাচন করুন।",
@@ -1878,6 +1878,8 @@
     "payCentralRemainderBtn": "বাকি অংশ সেন্ট্রাল অ্যাকাউন্টে দিন",
     "selectAllDueMonthsBtn": "সব বকেয়া নির্বাচন ({count})",
     "p2pPartialCentralMonthInfo": "{assigned} P2P-তে নির্ধারিত; অবশিষ্ট {central} সেন্ট্রাল সমবায় অ্যাকাউন্টে পরিশোধযোগ্য।",
+    "futureMonthBlockedTitle": "অগ্রিম সঞ্চয় জমা অনুমোদিত নয়",
+    "futureMonthBlockedDesc": "ভবিষ্যৎ মাসের ({months}) মাসিক সঞ্চয় অগ্রিম জমা দেওয়া যাবে না। কেবল পূর্ববর্তী বকেয়া বা চলতি মাসের সঞ্চয় জমা দেওয়া যাবে।",
     "depositModal": {
       "step1Title": "০১. পেমেন্টের গন্তব্য",
       "step1Subtitle": "লেনদেনের প্রমাণ দেওয়ার আগে টাকাটি কোথায় পাঠাবেন তা নির্বাচন করুন।",
@@ -1919,7 +1921,9 @@
       "channelMfsHint": "বিকাশ, নগদ, রকেট ইত্যাদি",
       "channelBankHint": "BEFTN, NPSB, RTGS বা শাখা",
       "stepCountMeta": "৩টি ধাপ",
-      "p2pLockedNote": "হিসাব কমিটির P2P নির্দেশনার সাথে সংযুক্ত। অন্য প্রাপক বা মাসের জন্য উপরের 'প্রাপক পরিবর্তন' বাটনে ক্লিক করুন।"
+      "p2pLockedNote": "হিসাব কমিটির P2P নির্দেশনার সাথে সংযুক্ত। অন্য প্রাপক বা মাসের জন্য উপরের 'প্রাপক পরিবর্তন' বাটনে ক্লিক করুন।",
+      "noAdvanceMonthsHint": "ভবিষ্যৎ মাসের মাসিক সঞ্চয় অগ্রিম জমা দেওয়া যাবে না।",
+      "singleOrderDueMonthsHint": "মোট {count}টি বকেয়া মাস একক পেমেন্ট অর্ডার হিসেবে একত্রে জমা হবে।"
     },
     "goalTracker": {
       "eyebrow": "বার্ষিক সঞ্চয় লক্ষ্যমাত্রা ট্র্যাকার",
@@ -1942,7 +1946,8 @@
       "monthlyTargetLabel": "মাসিক লক্ষ্য",
       "resubmitMonth": "{month} পুনরায় জমা দিন",
       "payMonthNow": "{month}-এর জমা দিন",
-      "prepayStartMonth": "{month}-এর অগ্রিম জমা দিন",
+      "prepayStartMonth": "শুরু হবে {month}",
+      "noAdvanceSavingsNote": "চক্র শুরু হওয়ার আগে অগ্রিম সঞ্চয় জমা দেওয়া যাবে না।",
       "rateReviewBannerDue": "{cycle} চক্রের {months}-মাসিক সঞ্চয়ের হার পর্যালোচনা নির্ধারিত হয়েছে (হার অপরিবর্তিত থাকতে বা পরিবর্তিত হতে পারে)।",
       "rateReviewBannerNext": "প্রতি {months} মাস পরপর মাসিক সঞ্চয়ের হার পর্যালোচনা হয় (পরবর্তী: {nextMonth})।",
       "rateReviewBannerLastChanged": "সর্বশেষ পর্যালোচনা ({cycle}): {from} → {to} ({effective} থেকে)",
@@ -2413,6 +2418,8 @@
     "remainderCentralKistiNotice": "অবশিষ্ট অনির্ধারিত কিস্তি স্বয়ংক্রিয়ভাবে সেন্ট্রাল অ্যাকাউন্টে পরিশোধযোগ্য: {amount}",
     "payCentralKistiRemainderBtn": "বাকি কিস্তি সেন্ট্রাল অ্যাকাউন্টে দিন",
     "payAllDueKistiBtn": "সব বকেয়া কিস্তি পরিশোধ ({count} · {amount})",
+    "payAllRemainingAdvanceBtn": "সব বাকি কিস্তি ({count} · {amount}) · অগ্রিম",
+    "advanceInstallmentAllowedHint": "কর্জে হাসানা ঋণের কিস্তি যেকোনো সময় অগ্রিম পরিশোধ করা যাবে।",
     "submitConsolidatedRepayHeading": "সমন্বিত কিস্তি পরিশোধ ({nums}) · মোট {amount}",
     "p2pPartialCentralInstInfo": "{assigned} P2P-তে নির্ধারিত; অবশিষ্ট {central} সেন্ট্রাল অ্যাকাউন্টে পরিশোধযোগ্য।",
     "instOpenP2pCentralInline": "P2P {p2p} · সেন্ট্রাল {central}",
@@ -3378,6 +3385,7 @@
     "p2pConsolidatedMonthsHint": "একক পেমেন্টে {months} মাসগুলোতে ক্রমান্বয়ে (FIFO) সমন্বয় হবে।",
     "p2pAllDueKistiOption": "সকল {count}টি বকেয়া কিস্তি একসাথে ({amount})",
     "p2pConsolidatedKistiHint": "একক পেমেন্টে {nums} কিস্তিগুলোতে ক্রমান্বয়ে (FIFO) সমন্বয় হবে।",
+    "p2pSingleOrderFullDueHint": "পূর্ণ বকেয়াতে সব পাওনা একক পেমেন্ট অর্ডারে যাবে। P2P ভাগের জন্য 'আংশিক পরিমাণ' নির্বাচন করুন।",
     "p2pRemainderRoutingHint": "অবশিষ্ট অনির্ধারিত অংশ ({amount}) অন্য ঋণগ্রহীতাকে বরাদ্দ করা যাবে অথবা সদস্য সরাসরি সেন্ট্রাল অ্যাকাউন্টে জমা দেবেন।",
     "p2pPaidCancelLockedBadge": "পরিশোধিত · বাতিল নিষিদ্ধ",
     "hisabDesk": {
@@ -5519,7 +5527,7 @@
       "centralAccountTitle": "সেন্ট্রাল ব্যাংক অ্যাকাউন্ট",
       "centralAccountSubtitlePrimary": "মাসিক পেমেন্ট পরিশোধের জন্য নিচের অফিসিয়াল সেন্ট্রাল ব্যাংক অ্যাকাউন্টটি ব্যবহার করুন।",
       "centralAccountSubtitleRemainder": "P2P ছাড়া অবশিষ্ট বকেয়া অংশ সরাসরি সেন্ট্রাল ব্যাংক অ্যাকাউন্টে পাঠান।",
-      "centralAccountSubtitleReference": "নিয়মিত বা অগ্রিম পেমেন্টের জন্য সমবায়ের অফিসিয়াল সেন্ট্রাল ব্যাংক অ্যাকাউন্টের বিবরণ।",
+      "centralAccountSubtitleReference": "সমবায়ের সকল পেমেন্টের জন্য অফিসিয়াল সেন্ট্রাল ব্যাংক অ্যাকাউন্টের বিবরণ।",
       "copyCentralNumberBtn": "অ্যাকাউন্ট নম্বর কপি",
       "bankProviderLabel": "ব্যাংক / মাধ্যম",
       "routingCopiedTitle": "রাউটিং নম্বর কপি হয়েছে",
@@ -5530,7 +5538,9 @@
       "submitCentralPaymentBtn": "সেন্ট্রাল অ্যাকাউন্টে পেমেন্ট জমা দিন",
       "viewSavingsTabBtn": "সঞ্চয় ও ইতিহাস দেখুন",
       "payCentralKistiBtn": "কিস্তি {amount} পরিশোধ ({loanId})",
-      "committeeNoteLabel": "হিসাব কমিটির নোট"
+      "committeeNoteLabel": "হিসাব কমিটির নোট",
+      "splitP2pBatchTag": "বিভক্ত অর্ডার ({count} অংশ)",
+      "singleOrderCentralNotice": "মোট {count}টি বকেয়া মাস একক পেমেন্ট অর্ডার হিসেবে একসাথে জমা হবে।"
     }
   },
   "Members": {

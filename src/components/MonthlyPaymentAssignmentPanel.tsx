@@ -300,6 +300,14 @@ export function MonthlyPaymentAssignmentPanel({
                               </span>
                             </>
                           )}
+                          {batchSiblingCount > 1 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-sky-700 dark:text-sky-300 font-medium">
+                                {t('splitP2pBatchTag', { count: batchSiblingCount })}
+                              </span>
+                            </>
+                          )}
                         </div>
 
                         <div className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
@@ -633,6 +641,16 @@ export function MonthlyPaymentAssignmentPanel({
                 })}
               </p>
             )}
+
+            {summary.unpaidSavingsMonthsCount > 1 &&
+              summary.remainingCentralSavingsPayable > 0 &&
+              summary.openAssignedSavingsP2p === 0 && (
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {t('singleOrderCentralNotice', {
+                    count: summary.unpaidSavingsMonthsCount,
+                  })}
+                </p>
+              )}
 
             <div className="pt-1 flex flex-col gap-2">
               {summary.remainingCentralSavingsPayable > 0 || summary.hasNoActiveP2pAssignments ? (

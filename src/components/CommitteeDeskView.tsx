@@ -450,19 +450,18 @@ export function CommitteeDeskView({
     }
 
     if (selectableContribMonths.length > 1) {
-      const matched =
-        p2pBillingMonth === ALL_DUE_OPTION ||
-        selectableContribMonths.some((m) => m.billingMonth === p2pBillingMonth);
-      if (!matched) {
-        setP2pBillingMonth(ALL_DUE_OPTION);
-      }
       if (p2pContribAmountMode === 'full') {
-        const nextAmt =
-          p2pBillingMonth === ALL_DUE_OPTION || !matched
-            ? selectedPayerDues.availableContributionAssignableDue
-            : selectableContribMonths.find((m) => m.billingMonth === p2pBillingMonth)
-                ?.remainingAssignableAmount ?? 0;
-        setP2pContribAmount(String(nextAmt));
+        if (p2pBillingMonth !== ALL_DUE_OPTION) {
+          setP2pBillingMonth(ALL_DUE_OPTION);
+        }
+        setP2pContribAmount(String(selectedPayerDues.availableContributionAssignableDue));
+      } else {
+        const matched =
+          p2pBillingMonth === ALL_DUE_OPTION ||
+          selectableContribMonths.some((m) => m.billingMonth === p2pBillingMonth);
+        if (!matched) {
+          setP2pBillingMonth(ALL_DUE_OPTION);
+        }
       }
     } else if (selectableContribMonths.length === 1) {
       const onlyMonth = selectableContribMonths[0];
@@ -477,22 +476,20 @@ export function CommitteeDeskView({
     }
 
     if (selectableDueInstallments.length > 1) {
-      const matched =
-        p2pInstallmentNumber === ALL_DUE_OPTION ||
-        selectableDueInstallments.some(
-          (inst) => String(inst.installmentNumber) === p2pInstallmentNumber
-        );
-      if (!matched) {
-        setP2pInstallmentNumber(ALL_DUE_OPTION);
-      }
       if (p2pKistiAmountMode === 'full') {
-        const nextAmt =
-          p2pInstallmentNumber === ALL_DUE_OPTION || !matched
-            ? selectedPayerDues.availableKistiAssignableDue
-            : selectableDueInstallments.find(
-                (inst) => String(inst.installmentNumber) === p2pInstallmentNumber
-              )?.remainingAssignableAmount ?? 0;
-        setP2pKistiAmount(String(nextAmt));
+        if (p2pInstallmentNumber !== ALL_DUE_OPTION) {
+          setP2pInstallmentNumber(ALL_DUE_OPTION);
+        }
+        setP2pKistiAmount(String(selectedPayerDues.availableKistiAssignableDue));
+      } else {
+        const matched =
+          p2pInstallmentNumber === ALL_DUE_OPTION ||
+          selectableDueInstallments.some(
+            (inst) => String(inst.installmentNumber) === p2pInstallmentNumber
+          );
+        if (!matched) {
+          setP2pInstallmentNumber(ALL_DUE_OPTION);
+        }
       }
     } else if (selectableDueInstallments.length === 1) {
       const onlyInst = selectableDueInstallments[0];
@@ -4137,7 +4134,14 @@ export function CommitteeDeskView({
                           type="button"
                           onClick={() => {
                             setP2pContribAmountMode('full');
-                            setP2pContribAmount(String(contribScopeMaxAmount));
+                            if (selectableContribMonths.length > 1 && selectedPayerDues) {
+                              setP2pBillingMonth(ALL_DUE_OPTION);
+                              setP2pContribAmount(
+                                String(selectedPayerDues.availableContributionAssignableDue)
+                              );
+                            } else {
+                              setP2pContribAmount(String(contribScopeMaxAmount));
+                            }
                           }}
                           className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
                             p2pContribAmountMode === 'full'
@@ -4183,8 +4187,14 @@ export function CommitteeDeskView({
                         </label>
                         {selectableContribMonths.length > 0 ? (
                           <select
+                            disabled={
+                              p2pContribAmountMode === 'full' &&
+                              selectableContribMonths.length > 1
+                            }
                             value={
-                              isConsolidatedContrib
+                              isConsolidatedContrib ||
+                              (p2pContribAmountMode === 'full' &&
+                                selectableContribMonths.length > 1)
                                 ? ALL_DUE_OPTION
                                 : selectedContribMonthItem?.billingMonth || ''
                             }
@@ -4206,7 +4216,7 @@ export function CommitteeDeskView({
                                 }
                               }
                             }}
-                            className="w-full min-h-[40px] sm:min-h-0 px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            className="w-full min-h-[40px] sm:min-h-0 px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:bg-slate-100/80 disabled:dark:bg-slate-900/70 disabled:text-slate-700 disabled:dark:text-slate-300 disabled:cursor-not-allowed"
                           >
                             {selectableContribMonths.length > 1 && selectedPayerDues && (
                               <option value={ALL_DUE_OPTION}>
@@ -4273,12 +4283,19 @@ export function CommitteeDeskView({
                     </div>
 
                     {isConsolidatedContrib && (
-                      <div className="text-[11px] text-emerald-800 dark:text-emerald-300 font-medium">
-                        {t('p2pConsolidatedMonthsHint', {
-                          months: selectableContribMonths
-                            .map((m) => formatBillingMonth(m.billingMonth))
-                            .join(', '),
-                        })}
+                      <div className="text-[11px] text-emerald-800 dark:text-emerald-300 font-medium space-y-0.5">
+                        <div>
+                          {t('p2pConsolidatedMonthsHint', {
+                            months: selectableContribMonths
+                              .map((m) => formatBillingMonth(m.billingMonth))
+                              .join(', '),
+                          })}
+                        </div>
+                        {p2pContribAmountMode === 'full' && (
+                          <div className="text-slate-600 dark:text-slate-400 font-normal">
+                            {t('p2pSingleOrderFullDueHint')}
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -4314,7 +4331,14 @@ export function CommitteeDeskView({
                           type="button"
                           onClick={() => {
                             setP2pKistiAmountMode('full');
-                            setP2pKistiAmount(String(kistiScopeMaxAmount));
+                            if (selectableDueInstallments.length > 1 && selectedPayerDues) {
+                              setP2pInstallmentNumber(ALL_DUE_OPTION);
+                              setP2pKistiAmount(
+                                String(selectedPayerDues.availableKistiAssignableDue)
+                              );
+                            } else {
+                              setP2pKistiAmount(String(kistiScopeMaxAmount));
+                            }
                           }}
                           className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
                             p2pKistiAmountMode === 'full'
@@ -4360,8 +4384,14 @@ export function CommitteeDeskView({
                         </label>
                         {selectableDueInstallments.length > 0 ? (
                           <select
+                            disabled={
+                              p2pKistiAmountMode === 'full' &&
+                              selectableDueInstallments.length > 1
+                            }
                             value={
-                              isConsolidatedKisti
+                              isConsolidatedKisti ||
+                              (p2pKistiAmountMode === 'full' &&
+                                selectableDueInstallments.length > 1)
                                 ? ALL_DUE_OPTION
                                 : String(selectedKistiDueItem?.installmentNumber || '')
                             }
@@ -4383,7 +4413,7 @@ export function CommitteeDeskView({
                                 }
                               }
                             }}
-                            className="w-full min-h-[40px] sm:min-h-0 px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            className="w-full min-h-[40px] sm:min-h-0 px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:bg-slate-100/80 disabled:dark:bg-slate-900/70 disabled:text-slate-700 disabled:dark:text-slate-300 disabled:cursor-not-allowed"
                           >
                             {selectableDueInstallments.length > 1 && selectedPayerDues && (
                               <option value={ALL_DUE_OPTION}>
@@ -4451,12 +4481,19 @@ export function CommitteeDeskView({
                     </div>
 
                     {isConsolidatedKisti && (
-                      <div className="text-[11px] text-teal-800 dark:text-teal-300 font-medium">
-                        {t('p2pConsolidatedKistiHint', {
-                          nums: selectableDueInstallments
-                            .map((i) => `#${i.installmentNumber}`)
-                            .join(', '),
-                        })}
+                      <div className="text-[11px] text-teal-800 dark:text-teal-300 font-medium space-y-0.5">
+                        <div>
+                          {t('p2pConsolidatedKistiHint', {
+                            nums: selectableDueInstallments
+                              .map((i) => `#${i.installmentNumber}`)
+                              .join(', '),
+                          })}
+                        </div>
+                        {p2pKistiAmountMode === 'full' && (
+                          <div className="text-slate-600 dark:text-slate-400 font-normal">
+                            {t('p2pSingleOrderFullDueHint')}
+                          </div>
+                        )}
                       </div>
                     )}
 

@@ -1710,4 +1710,70 @@ describe('Accounts Committee P2P routing assignments (masik chada & kisti)', () 
     });
     expect(lockedRes.status).toBe(409);
   });
+
+  it('blocks advance future-month savings deposits while still allowing advance Qard Hasan installment payments', async () => {
+    const payerToken = signAuthToken(mockState.users[2], 'member');
+    const kistiPayerToken = signAuthToken(mockState.users[3], 'member');
+
+    // 1. Future single month savings -> rejected 400
+    const futureSingleRes = await fetch(`${baseUrl}/api/contributions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': payerToken },
+      body: JSON.stringify({
+        billingMonth: '2099-01',
+        amount: 3000,
+        channel: 'mfs',
+        providerName: 'bKash',
+        senderAccount: '01811002233',
+        referenceId: 'TRX-FUTURE-SINGLE-1',
+        settlementChannel: 'central_account',
+      }),
+    });
+    expect(futureSingleRes.status).toBe(400);
+    const futureSingleJson = (await futureSingleRes.json()) as { code?: string };
+    expect(futureSingleJson.code).toBe('FUTURE_BILLING_MONTHS');
+
+    // 2. Consolidated savings including a future month -> rejected 400
+    const futureMultiRes = await fetch(`${baseUrl}/api/contributions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': payerToken },
+      body: JSON.stringify({
+        billingMonth: '2026-05',
+        billingMonths: ['2026-05', '2099-02'],
+        amount: 6000,
+        channel: 'mfs',
+        providerName: 'bKash',
+        senderAccount: '01811002233',
+        referenceId: 'TRX-FUTURE-MULTI-1',
+        settlementChannel: 'central_account',
+      }),
+    });
+    expect(futureMultiRes.status).toBe(400);
+    const futureMultiJson = (await futureMultiRes.json()) as { code?: string };
+    expect(futureMultiJson.code).toBe('FUTURE_BILLING_MONTHS');
+
+    // 3. Future scheduled Qard Hasan installment (#2) -> allowed 200 in advance
+    const zaydLoan = mockState.loans.find((l) => l.id === 'loan-zayd-active')!;
+    const futureInst = zaydLoan.installments.find((i) => i.installmentNumber === 2)!;
+    futureInst.dueDate = '2099-06-15';
+    futureInst.status = 'scheduled';
+
+    const advanceKistiRes = await fetch(
+      `${baseUrl}/api/loans/loan-zayd-active/installments/2/submit`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': kistiPayerToken },
+        body: JSON.stringify({
+          amount: futureInst.amount,
+          channel: 'mfs',
+          providerName: 'bKash',
+          senderAccount: '01911223344',
+          referenceId: 'TRX-ADV-KISTI-2',
+          settlementChannel: 'central_account',
+        }),
+      }
+    );
+    expect(advanceKistiRes.status).toBe(200);
+  });
 });
+

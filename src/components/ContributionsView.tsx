@@ -57,14 +57,6 @@ import { StatusText } from './StatusText.tsx';
 import { SubmitCapitalDepositModal } from './SubmitCapitalDepositModal.tsx';
 import { useToast } from './ToastProvider.tsx';
 
-function shiftBillingMonth(baseMonth: string, offset: number): string {
-  const [yStr, mStr] = baseMonth.split('-');
-  const year = Number(yStr) || new Date().getFullYear();
-  const month = (Number(mStr) || 1) - 1;
-  const d = new Date(Date.UTC(year, month + offset, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-}
-
 function matchProviderOption(extracted: string, channel: 'bank' | 'mfs'): string {
   const list = channel === 'mfs' ? MFS_PROVIDERS : BANK_PROVIDERS;
   const norm = extracted.trim().toLowerCase();
@@ -143,21 +135,25 @@ export function ContributionsView({
 
   const currentMonth = getDhakaCurrentYearMonth().monthKey;
   const effectiveProjectStartMonth = resolveProjectStartMonth(config);
-  const defaultActiveBillingMonth =
-    currentMonth < effectiveProjectStartMonth ? effectiveProjectStartMonth : currentMonth;
+  const isPreLaunchMonth = currentMonth < effectiveProjectStartMonth;
+  const defaultActiveBillingMonth = currentMonth;
   const [billingMonth, setBillingMonth] = useState(
-    initialBillingMonth || defaultActiveBillingMonth
+    initialBillingMonth && initialBillingMonth <= currentMonth
+      ? initialBillingMonth
+      : defaultActiveBillingMonth
   );
   const [advanceMode, setAdvanceMode] = useState(false);
   const [advanceMonths, setAdvanceMonths] = useState<string[]>([
-    initialBillingMonth || defaultActiveBillingMonth,
+    initialBillingMonth && initialBillingMonth <= currentMonth
+      ? initialBillingMonth
+      : defaultActiveBillingMonth,
   ]);
 
   const [depositModalOpen, setDepositModalOpen] = useState(false);
   const [prefillBanner, setPrefillBanner] = useState<string | null>(null);
 
   useEffect(() => {
-    if (initialBillingMonth) {
+    if (initialBillingMonth && initialBillingMonth <= currentMonth) {
       setBillingMonth(initialBillingMonth);
       setAdvanceMonths([initialBillingMonth]);
       setAdvanceMode(false);
@@ -166,7 +162,7 @@ export function ContributionsView({
         setDepositModalOpen(true);
       }
     }
-  }, [initialBillingMonth, isAdmin]);
+  }, [initialBillingMonth, currentMonth, isAdmin]);
 
   const effectiveProjectStartDate = resolveProjectStartDate(config);
   const scopedContributions = useMemo(
@@ -255,42 +251,41 @@ export function ContributionsView({
   }, [config, myContributions, openP2pAssignedByMonth]);
 
   const unpaidDueMonths = useMemo(() => {
-    if (isAdmin) return [];
+    if (isAdmin || isPreLaunchMonth) return [];
     const memberStartYm = computeEffectiveMemberStartMonth(
       user.joinedAt,
       effectiveProjectStartMonth,
-      defaultActiveBillingMonth
+      currentMonth
     );
-    const months = listBillingMonthsBetweenInclusive(memberStartYm, defaultActiveBillingMonth);
+    if (memberStartYm > currentMonth) return [];
+    const months = listBillingMonthsBetweenInclusive(memberStartYm, currentMonth);
     return months
       .map((ym) => getMonthDueStats(ym))
       .filter((item) => item.remainingBeforeP2p > 0);
-  }, [isAdmin, user.joinedAt, effectiveProjectStartMonth, defaultActiveBillingMonth, getMonthDueStats]);
+  }, [isAdmin, isPreLaunchMonth, user.joinedAt, effectiveProjectStartMonth, currentMonth, getMonthDueStats]);
 
   const totalRemainingCentralDue = useMemo(
     () => round2(unpaidDueMonths.reduce((s, item) => s + item.remainingCentralPayable, 0)),
     [unpaidDueMonths]
   );
 
-  const upcomingMonthOptions = useMemo(
-    () => Array.from({ length: 6 }, (_, i) => shiftBillingMonth(billingMonth, i)),
-    [billingMonth]
-  );
-
+  // Advance savings deposits for future billing months are disallowed.
+  // Only past unpaid/due months and the current Dhaka billing month are selectable.
   const selectableAdvanceMonthOptions = useMemo(() => {
-    const merged = new Set<string>([
-      billingMonth,
-      ...unpaidDueMonths.map((d) => d.billingMonth),
-      ...upcomingMonthOptions,
-    ]);
-    return Array.from(merged).sort();
-  }, [billingMonth, unpaidDueMonths, upcomingMonthOptions]);
+    const merged = new Set<string>(unpaidDueMonths.map((d) => d.billingMonth));
+    if (billingMonth && billingMonth <= currentMonth) {
+      merged.add(billingMonth);
+    }
+    return Array.from(merged).filter((m) => m <= currentMonth).sort();
+  }, [billingMonth, currentMonth, unpaidDueMonths]);
 
   const effectiveBillingMonths = useMemo(() => {
     if (!advanceMode) return [billingMonth];
-    const unique = Array.from(new Set([billingMonth, ...advanceMonths])).sort();
-    return unique.slice(0, 12);
-  }, [advanceMode, billingMonth, advanceMonths]);
+    const unique = Array.from(new Set([billingMonth, ...advanceMonths]))
+      .filter((m) => m <= currentMonth)
+      .sort();
+    return unique.length > 0 ? unique.slice(0, 12) : [billingMonth];
+  }, [advanceMode, billingMonth, advanceMonths, currentMonth]);
 
   const selectionDueStats = useMemo(() => {
     const perMonth = effectiveBillingMonths.map((ym) => getMonthDueStats(ym));
@@ -394,10 +389,39 @@ export function ContributionsView({
   }
 
   function openDepositModal(targetMonth?: string) {
-    const resolvedMonth = targetMonth || defaultActiveBillingMonth;
-    setBillingMonth(resolvedMonth);
-    setAdvanceMonths([resolvedMonth]);
-    setAdvanceMode(false);
+    if (targetMonth && targetMonth > currentMonth) {
+      showNotice(
+        'amber',
+        t('futureMonthBlockedTitle'),
+        t('futureMonthBlockedDesc', { months: formatBillingMonth(targetMonth) })
+      );
+      return;
+    }
+    if (!targetMonth && isPreLaunchMonth) {
+      showNotice(
+        'amber',
+        t('futureMonthBlockedTitle'),
+        t('futureMonthBlockedDesc', { months: formatBillingMonth(effectiveProjectStartMonth) })
+      );
+      return;
+    }
+    const unpaidMonthsList = unpaidDueMonths.map((d) => d.billingMonth);
+    const hasPartialP2pSplit = unpaidDueMonths.some(
+      (d) => d.openP2p > 0 && d.remainingCentralPayable > 0
+    );
+    // Multiple unpaid due months are grouped into one single payment order by default
+    // unless the Accounts Committee split dues with a partial P2P assignment.
+    if (unpaidMonthsList.length > 1 && (!hasPartialP2pSplit || !targetMonth)) {
+      setBillingMonth(unpaidMonthsList[0]);
+      setAdvanceMonths(unpaidMonthsList);
+      setAdvanceMode(true);
+    } else {
+      const resolvedMonth =
+        targetMonth && targetMonth <= currentMonth ? targetMonth : defaultActiveBillingMonth;
+      setBillingMonth(resolvedMonth);
+      setAdvanceMonths([resolvedMonth]);
+      setAdvanceMode(false);
+    }
     setActiveP2pAssignmentId(null);
     setSettlementChannel('central_account');
     amountEditedRef.current = false;
@@ -556,6 +580,17 @@ export function ContributionsView({
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const futureMonths = effectiveBillingMonths.filter((m) => m > currentMonth);
+    if (futureMonths.length > 0) {
+      showNotice(
+        'amber',
+        t('futureMonthBlockedTitle'),
+        t('futureMonthBlockedDesc', {
+          months: futureMonths.map(formatBillingMonth).join(', '),
+        })
+      );
+      return;
+    }
     const numericAmount = round2(Number(amount));
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       showNotice('red', t('invalidAmount'), t('invalidAmountDesc'));
@@ -1840,7 +1875,16 @@ export function ContributionsView({
           hasDesignatedSmsReceiver={hasDesignatedSmsReceiver}
           smsReceiverMemberName={smsReceiverMemberName}
           billingMonth={billingMonth}
+          maxBillingMonth={currentMonth}
           onBillingMonthChange={(next) => {
+            if (next && next > currentMonth) {
+              showNotice(
+                'amber',
+                t('futureMonthBlockedTitle'),
+                t('futureMonthBlockedDesc', { months: formatBillingMonth(next) })
+              );
+              return;
+            }
             setBillingMonth(next);
             if (!advanceMode) {
               setAdvanceMonths([next]);
@@ -1848,15 +1892,17 @@ export function ContributionsView({
           }}
           advanceMode={advanceMode}
           onToggleAdvanceMode={(checked) => {
-            setAdvanceMode(checked);
             if (!checked) {
+              setAdvanceMode(false);
               setAdvanceMonths([billingMonth]);
-            } else if (unpaidDueMonths.length > 1) {
-              const months = unpaidDueMonths.map((d) => d.billingMonth);
+            } else if (selectableAdvanceMonthOptions.length > 1) {
+              setAdvanceMode(true);
+              const months =
+                unpaidDueMonths.length > 1
+                  ? unpaidDueMonths.map((d) => d.billingMonth)
+                  : selectableAdvanceMonthOptions;
               setBillingMonth(months[0]);
               setAdvanceMonths(months);
-            } else {
-              setAdvanceMonths([billingMonth, shiftBillingMonth(billingMonth, 1)]);
             }
           }}
           effectiveBillingMonths={effectiveBillingMonths}

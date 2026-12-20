@@ -1677,7 +1677,7 @@
     "title": "Monthly Savings",
     "submitDeposit": "Submit Monthly Deposit",
     "billingMonth": "Billing Month",
-    "advancePayment": "Advance Multi-Month Payment",
+    "advancePayment": "Consolidated Multi-Month Payment",
     "amount": "Amount",
     "paymentChannel": "Payment Channel",
     "channelMfs": "Mobile Financial Service (MFS)",
@@ -1713,7 +1713,7 @@
     "detailSenderAccount": "Sender Account",
     "detailTxNumber": "Transaction Number",
     "submitContributionBtn": "Submit Savings",
-    "advanceSubmittedTitle": "{count}-Month Advance Savings Submitted",
+    "advanceSubmittedTitle": "{count}-Month Consolidated Savings Submitted",
     "submittedTitle": "Savings Request Submitted",
     "submittedDesc": "Your deposit reference is AES-256-GCM encrypted and awaiting Accounts Committee approval. Fund balance updates upon approval.",
     "approveTitle": "Approve Savings ({name})",
@@ -1760,7 +1760,7 @@
     "primaryMonth": "Primary Month",
     "totalMonthsAmount": "Total ({count} mo, {ccy})",
     "amountWithCcy": "Amount ({ccy})",
-    "payMultipleAdvance": "Pay multiple months in advance (single transfer)",
+    "payMultipleAdvance": "Combine multiple due months (single payment order)",
     "monthsSelectedSplit": "{count} month(s) selected · {perMonth}/mo split evenly",
     "mfsWallet": "MFS (Mobile Wallet)",
     "bdBankTransfer": "BD Bank Transfer",
@@ -1811,7 +1811,7 @@
     "denyTooltip": "Deny with correction note",
     "openReceiptPdf": "Open Attached Receipt PDF",
     "openTransferReceipt": "Open Attached Transfer Receipt",
-    "advanceBatchId": "Advance Batch ID: {id}",
+    "advanceBatchId": "Consolidated Batch ID: {id}",
     "aiVerification": "AI Verification: {summary}",
     "p2pTargetRequiredTitle": "Select P2P Borrower Target",
     "p2pTargetRequiredDesc": "Choose an approved Qard Hasan borrower to receive this direct P2P deposit before submitting.",
@@ -1878,6 +1878,8 @@
     "payCentralRemainderBtn": "Pay Remainder to Central Account",
     "selectAllDueMonthsBtn": "Select All Due ({count})",
     "p2pPartialCentralMonthInfo": "{assigned} is assigned to P2P routing; remaining {central} is payable to the Central Cooperative Account.",
+    "futureMonthBlockedTitle": "Advance Savings Not Allowed",
+    "futureMonthBlockedDesc": "Monthly savings cannot be deposited for future month(s) ({months}). You can only pay past unpaid or current month savings.",
     "depositModal": {
       "step1Title": "01. Settlement Route",
       "step1Subtitle": "Choose where to send this deposit before entering transfer proof.",
@@ -1919,7 +1921,9 @@
       "channelMfsHint": "bKash, Nagad, Rocket, etc.",
       "channelBankHint": "BEFTN, NPSB, RTGS, or branch",
       "stepCountMeta": "3 steps",
-      "p2pLockedNote": "Locked to your Accounts Committee P2P assignment. Detach above to pay another target or month."
+      "p2pLockedNote": "Locked to your Accounts Committee P2P assignment. Detach above to pay another target or month.",
+      "noAdvanceMonthsHint": "Advance savings deposits for future months are not allowed.",
+      "singleOrderDueMonthsHint": "All {count} unpaid due months are grouped into one single payment order."
     },
     "goalTracker": {
       "eyebrow": "Annual Savings Goal Tracker",
@@ -1942,7 +1946,8 @@
       "monthlyTargetLabel": "Monthly Target",
       "resubmitMonth": "Resubmit {month}",
       "payMonthNow": "Pay {month} Now",
-      "prepayStartMonth": "Deposit for {month}",
+      "prepayStartMonth": "Starts {month}",
+      "noAdvanceSavingsNote": "Advance savings deposits are not available before the cycle begins.",
       "rateReviewBannerDue": "{months}-month savings rate review is open for {cycle} (rate may stay unchanged or update).",
       "rateReviewBannerNext": "Monthly rate is reviewed every {months} months (next review: {nextMonth}).",
       "rateReviewBannerLastChanged": "Last review ({cycle}): {from} → {to} from {effective}",
@@ -2413,6 +2418,8 @@
     "remainderCentralKistiNotice": "Remaining unassigned installment due payable to Central Account by default: {amount}",
     "payCentralKistiRemainderBtn": "Pay Remainder to Central Account",
     "payAllDueKistiBtn": "Pay All Due Installments ({count} · {amount})",
+    "payAllRemainingAdvanceBtn": "Pay All Remaining ({count} · {amount}) · Advance",
+    "advanceInstallmentAllowedHint": "Qard Hasan installments can be paid in advance anytime.",
     "submitConsolidatedRepayHeading": "Consolidated Installment Payment ({nums}) · Total {amount}",
     "p2pPartialCentralInstInfo": "{assigned} is assigned to P2P routing; remaining {central} is payable to the Central Account.",
     "instOpenP2pCentralInline": "P2P {p2p} · Central {central}",
@@ -3378,6 +3385,7 @@
     "p2pConsolidatedMonthsHint": "FIFO settlement across {months} in one single payment.",
     "p2pAllDueKistiOption": "All {count} Due Installments Combined ({amount})",
     "p2pConsolidatedKistiHint": "FIFO settlement across {nums} in one single payment.",
+    "p2pSingleOrderFullDueHint": "Full due combines everything into one payment order. Switch to Partial to split for P2P.",
     "p2pRemainderRoutingHint": "Unassigned remainder ({amount}) can be assigned to another borrower or paid by the member directly to the Central Account.",
     "p2pPaidCancelLockedBadge": "Paid · Cancel Locked",
     "hisabDesk": {
@@ -5519,7 +5527,7 @@
       "centralAccountTitle": "Central Bank Account",
       "centralAccountSubtitlePrimary": "Use this official cooperative bank account for your monthly payment.",
       "centralAccountSubtitleRemainder": "Send your remaining unassigned balance directly to the central bank account.",
-      "centralAccountSubtitleReference": "Official cooperative bank account details for standard and advance payments.",
+      "centralAccountSubtitleReference": "Official cooperative bank account details for cooperative payments.",
       "copyCentralNumberBtn": "Copy Account No.",
       "bankProviderLabel": "Bank / Provider",
       "routingCopiedTitle": "Routing Number Copied",
@@ -5530,7 +5538,9 @@
       "submitCentralPaymentBtn": "Submit Payment to Central Account",
       "viewSavingsTabBtn": "Open Savings & History",
       "payCentralKistiBtn": "Pay {amount} Installment ({loanId})",
-      "committeeNoteLabel": "Accounts Committee Note"
+      "committeeNoteLabel": "Accounts Committee Note",
+      "splitP2pBatchTag": "Split order ({count} parts)",
+      "singleOrderCentralNotice": "All {count} unpaid due months are combined into one single payment order."
     }
   },
   "Members": {

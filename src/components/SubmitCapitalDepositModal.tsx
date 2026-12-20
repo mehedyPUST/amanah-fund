@@ -67,6 +67,7 @@ export interface SubmitCapitalDepositModalProps {
 
   // Billing period & dues
   billingMonth: string;
+  maxBillingMonth?: string;
   onBillingMonthChange: (next: string) => void;
   advanceMode: boolean;
   onToggleAdvanceMode: (checked: boolean) => void;
@@ -161,6 +162,7 @@ export function SubmitCapitalDepositModal({
   hasDesignatedSmsReceiver,
   smsReceiverMemberName,
   billingMonth,
+  maxBillingMonth,
   onBillingMonthChange,
   advanceMode,
   onToggleAdvanceMode,
@@ -902,6 +904,7 @@ export function SubmitCapitalDepositModal({
                             id="capital-deposit-primary-month"
                             type="month"
                             required
+                            max={maxBillingMonth}
                             value={billingMonth}
                             onChange={(e) => onBillingMonthChange(e.target.value)}
                             className="w-full min-h-[42px] px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] text-slate-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
@@ -950,29 +953,40 @@ export function SubmitCapitalDepositModal({
                       </div>
 
                       <div className="space-y-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label className="inline-flex items-center gap-2.5 min-h-[36px] text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={advanceMode}
-                              onChange={(e) => onToggleAdvanceMode(e.target.checked)}
-                              className="h-4 w-4 rounded border-slate-300 dark:border-[#163948] dark:bg-[#01131B] text-emerald-700 focus:ring-emerald-600 cursor-pointer"
-                            />
-                            <span>{t('payMultipleAdvance')}</span>
-                          </label>
+                        {selectableAdvanceMonthOptions.length > 1 ? (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="inline-flex items-center gap-2.5 min-h-[36px] text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={advanceMode}
+                                onChange={(e) => onToggleAdvanceMode(e.target.checked)}
+                                className="h-4 w-4 rounded border-slate-300 dark:border-[#163948] dark:bg-[#01131B] text-emerald-700 focus:ring-emerald-600 cursor-pointer"
+                              />
+                              <span>{t('payMultipleAdvance')}</span>
+                            </label>
 
-                          {unpaidDueMonths.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={onSelectAllUnpaidMonths}
-                              className="min-h-[36px] px-3 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100/70 transition-colors cursor-pointer whitespace-nowrap"
-                            >
-                              {t('selectAllDueMonthsBtn', {
-                                count: unpaidDueMonths.length,
-                              })}
-                            </button>
-                          )}
-                        </div>
+                            {unpaidDueMonths.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={onSelectAllUnpaidMonths}
+                                className="min-h-[36px] px-3 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100/70 transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                {t('selectAllDueMonthsBtn', {
+                                  count: unpaidDueMonths.length,
+                                })}
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {tm('noAdvanceMonthsHint')}
+                          </p>
+                        )}
+                        {unpaidDueMonths.length > 1 && effectiveBillingMonths.length > 1 && (
+                          <p className="text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                            {tm('singleOrderDueMonthsHint', { count: effectiveBillingMonths.length })}
+                          </p>
+                        )}
 
                         <AnimatePresence initial={false}>
                           {advanceMode && (

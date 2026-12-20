@@ -3230,6 +3230,15 @@ export function LoansView({
                           ? ` · ${activeSelectedLoan.decryptedSensitiveNotes.channel.toUpperCase()} · ${activeSelectedLoan.decryptedSensitiveNotes.provider}`
                           : ''}
                       </p>
+                      {activeSelectedLoan.status === 'active' &&
+                        (activeSelectedLoan.borrowerId === user.id || isAccountsMember) &&
+                        activeSelectedLoan.installments.some(
+                          (inst) => getInstallmentRemainingDueBeforeP2p(inst) > 0
+                        ) && (
+                          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">
+                            {t('advanceInstallmentAllowedHint')}
+                          </p>
+                        )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {!isAdmin &&
@@ -3237,33 +3246,71 @@ export function LoansView({
                         (activeSelectedLoan.borrowerId === user.id || isAccountsMember) &&
                         (() => {
                           const currentYm = getDhakaCurrentYearMonth().monthKey;
-                          const dueInsts = activeSelectedLoan.installments.filter(
-                            (inst) =>
-                              getInstallmentRemainingDueBeforeP2p(inst) > 0 &&
-                              (inst.status === 'overdue' ||
-                                (inst.dueDate || '').slice(0, 7) <= currentYm)
+                          const allRemainingInsts = activeSelectedLoan.installments.filter(
+                            (inst) => getInstallmentRemainingDueBeforeP2p(inst) > 0
                           );
-                          if (dueInsts.length <= 1) return null;
+                          const dueInsts = allRemainingInsts.filter(
+                            (inst) =>
+                              inst.status === 'overdue' ||
+                              (inst.dueDate || '').slice(0, 7) <= currentYm
+                          );
+                          const showPayAllDue = dueInsts.length > 1;
+                          const showPayAllAdvance =
+                            allRemainingInsts.length > dueInsts.length &&
+                            allRemainingInsts.length > 1;
+                          if (!showPayAllDue && !showPayAllAdvance) return null;
                           const totalDueSum = round2(
                             dueInsts.reduce(
                               (s, i) => s + getInstallmentRemainingDueBeforeP2p(i),
                               0
                             )
                           );
+                          const totalRemainingSum = round2(
+                            allRemainingInsts.reduce(
+                              (s, i) => s + getInstallmentRemainingDueBeforeP2p(i),
+                              0
+                            )
+                          );
                           return (
-                            <button
-                              type="button"
-                              onClick={() => openConsolidatedRepayForm(activeSelectedLoan, dueInsts)}
-                              className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-                            >
-                              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>
-                                {t('payAllDueKistiBtn', {
-                                  count: dueInsts.length,
-                                  amount: formatMoney(totalDueSum, ccy),
-                                })}
-                              </span>
-                            </button>
+                            <>
+                              {showPayAllDue && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openConsolidatedRepayForm(activeSelectedLoan, dueInsts)
+                                  }
+                                  className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                                >
+                                  <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>
+                                    {t('payAllDueKistiBtn', {
+                                      count: dueInsts.length,
+                                      amount: formatMoney(totalDueSum, ccy),
+                                    })}
+                                  </span>
+                                </button>
+                              )}
+                              {showPayAllAdvance && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openConsolidatedRepayForm(
+                                      activeSelectedLoan,
+                                      allRemainingInsts
+                                    )
+                                  }
+                                  className="px-3.5 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                                >
+                                  <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>
+                                    {t('payAllRemainingAdvanceBtn', {
+                                      count: allRemainingInsts.length,
+                                      amount: formatMoney(totalRemainingSum, ccy),
+                                    })}
+                                  </span>
+                                </button>
+                              )}
+                            </>
                           );
                         })()}
                       {(activeSelectedLoan.signedApplicationJson ||

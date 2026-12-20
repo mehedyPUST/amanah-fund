@@ -349,29 +349,26 @@ export function ContributionGoalTracker({
               </div>
             </div>
 
-            {onSubmitContribution && currentMonthSummary.state !== 'paid' && (
-              <button
-                type="button"
-                onClick={() =>
-                  onSubmitContribution(
-                    currentMonthSummary.state === 'upcoming'
-                      ? memberEffectiveStartYm
-                      : nowBillingMonth
-                  )
-                }
-                className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <span>
-                  {currentMonthSummary.state === 'rejected'
-                    ? t('resubmitMonth', { month: monthLabels[currentMonthIndex] })
-                    : currentMonthSummary.state === 'upcoming'
-                      ? t('prepayStartMonth', {
-                          month: formatBillingMonth(memberEffectiveStartYm),
-                        })
+            {onSubmitContribution &&
+              currentMonthSummary.state !== 'paid' &&
+              currentMonthSummary.state !== 'upcoming' && (
+                <button
+                  type="button"
+                  onClick={() => onSubmitContribution(nowBillingMonth)}
+                  className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span>
+                    {currentMonthSummary.state === 'rejected'
+                      ? t('resubmitMonth', { month: monthLabels[currentMonthIndex] })
                       : t('payMonthNow', { month: monthLabels[currentMonthIndex] })}
-                </span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              </button>
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </button>
+              )}
+            {currentMonthSummary.state === 'upcoming' && (
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {t('noAdvanceSavingsNote')}
+              </span>
             )}
           </div>
         </div>
@@ -712,7 +709,9 @@ export function ContributionGoalTracker({
                   ? 'border-amber-200/80 dark:border-amber-900/50 bg-amber-50/45 dark:bg-amber-950/20'
                   : 'border-slate-200/80 dark:border-[#123342] bg-slate-50/70 dark:bg-[#01141C]/65';
 
-            if (onSubmitContribution && !isBeforeProjectStart) {
+            const isFutureMonth = month.billingMonth > nowBillingMonth;
+
+            if (onSubmitContribution && !isBeforeProjectStart && !isFutureMonth) {
               return (
                 <button
                   key={month.billingMonth}
@@ -754,16 +753,10 @@ export function ContributionGoalTracker({
         {personalPaymentHistory.length === 0 ? (
           <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-[#163948] bg-slate-50/70 dark:bg-[#01141C]/55 text-[13px] text-slate-500 dark:text-slate-400 text-center space-y-3">
             <p className="max-w-md mx-auto leading-relaxed">{t('noHistoryYet')}</p>
-            {onSubmitContribution && (
+            {onSubmitContribution && currentMonthSummary.state !== 'upcoming' && (
               <button
                 type="button"
-                onClick={() =>
-                  onSubmitContribution(
-                    currentMonthSummary.state === 'upcoming'
-                      ? memberEffectiveStartYm
-                      : nowBillingMonth
-                  )
-                }
+                onClick={() => onSubmitContribution(nowBillingMonth)}
                 className="min-h-[44px] sm:min-h-[36px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98]"
               >
                 <span>{t('depositMonth')}</span>
