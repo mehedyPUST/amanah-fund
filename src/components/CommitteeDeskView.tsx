@@ -21,13 +21,10 @@ import {
   HandCoins,
   Lock,
   MessageSquare,
-  Plus,
   RefreshCw,
   Search,
   Send,
   ShieldCheck,
-  Sparkles,
-  Trash2,
   UserCheck,
   Vote,
   X,
@@ -47,15 +44,9 @@ import type {
   P2pAssignmentStatus,
   P2pMemberDuesSummary,
   P2pPaymentAssignment,
-  PollAudience,
-  PollBallotMode,
   ProfileChangeRequest,
   PublicUser,
 } from '../types/coop.ts';
-import {
-  PollAudienceControls,
-  type VoterAudienceSelection,
-} from './PollAudienceControls.tsx';
 import { queryKeys } from '../lib/queryKeys.ts';
 import { api } from '../utils/api.ts';
 import {
@@ -69,14 +60,9 @@ import {
 import { computeTargetLoanP2pFundingSummary } from '../utils/p2pDues.ts';
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
 import { getAllowedCommitteeDeskTabs } from '../utils/navigation.ts';
-import {
-  getAllowedMeetingAudiences,
-  getDefaultMeetingAudience,
-} from '../utils/meetings.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
-import { DateInput } from './DateInput.tsx';
 import { CollectionGoalChart } from './CollectionGoalChart.tsx';
 import { HisabDeskDuesPanel, type HisabSubTab } from './HisabDeskDuesPanel.tsx';
 import { ProfileChangeDiffPreview } from './ProfileChangeDiffPreview.tsx';
@@ -140,6 +126,8 @@ interface CommitteeDeskViewProps {
   profileChangeRequests: ProfileChangeRequest[];
   requestedTab?: { tab: CommitteeDeskTab; key: number } | null;
   onViewMemberProfile?: (memberId: string) => void;
+  onNavigateToMeetings?: () => void;
+  onNavigateToVoting?: () => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -165,6 +153,8 @@ export function CommitteeDeskView({
   profileChangeRequests,
   requestedTab = null,
   onViewMemberProfile,
+  onNavigateToMeetings,
+  onNavigateToVoting,
   onRefresh,
 }: CommitteeDeskViewProps) {
   const t = useTranslations('ManagerDesk');
@@ -194,18 +184,6 @@ export function CommitteeDeskView({
   const roleLabel = (role: string) => (tRoles.has(role) ? tRoles(role) : role);
   const statusLabel = (status: string) =>
     tStatuses.has(status) ? tStatuses(status) : status.replace(/_/g, ' ');
-  const pollCategoryLabel = (cat: DecisionPoll['category']) => {
-    switch (cat) {
-      case 'policy':
-        return t('pollCategoryPolicy');
-      case 'project':
-        return t('pollCategoryProject');
-      case 'qard_hasan':
-        return t('pollCategoryQardHasan');
-      default:
-        return t('pollCategoryGeneral');
-    }
-  };
   const [activeTab, setActiveTab] = useState<CommitteeDeskTab>(
     requestedTab?.tab || 'contributions'
   );
@@ -634,66 +612,14 @@ export function CommitteeDeskView({
     }
   }, [requestedTab]);
 
-  // Create Decision Poll state
-  const [pollTitle, setPollTitle] = useState('');
-  const [pollDesc, setPollDesc] = useState('');
-  const [pollCategory, setPollCategory] = useState<DecisionPoll['category']>('general');
-  const [pollOptions, setPollOptions] = useState<string[]>(() => [
-    t('defaultOptionApprove'),
-    t('defaultOptionDecline'),
-  ]);
-  const [pollClosesAt, setPollClosesAt] = useState('');
-  const [pollBallotMode, setPollBallotMode] = useState<PollBallotMode>('secret');
-  const [pollVisibilityAudience, setPollVisibilityAudience] =
-    useState<PollAudience>('all_members');
-  const [pollVisibilityMemberIds, setPollVisibilityMemberIds] = useState<string[]>([]);
-  const [pollVoterSelection, setPollVoterSelection] =
-    useState<VoterAudienceSelection>('same_as_viewers');
-  const [pollVoterMemberIds, setPollVoterMemberIds] = useState<string[]>([]);
-
-  // Schedule Meeting state
-  const meetingRoleFlags = useMemo(
-    () => ({
-      isAdmin: user.role === 'admin',
-      isShuraMember: user.role !== 'admin' && Boolean(isShuraMember),
-      isAccountsMember: user.role !== 'admin' && Boolean(isAccountsMember),
-    }),
-    [user.role, isShuraMember, isAccountsMember]
-  );
-  const allowedMeetingAudiences = useMemo(
-    () => getAllowedMeetingAudiences(meetingRoleFlags),
-    [meetingRoleFlags]
-  );
-  const defaultMeetingAudience: NonNullable<CoopMeeting['audience']> =
-    getDefaultMeetingAudience(meetingRoleFlags);
-  const [meetingTitle, setMeetingTitle] = useState('');
-  const [meetingWhen, setMeetingWhen] = useState('');
-  const [meetingWhere, setMeetingWhere] = useState('');
-  const [meetingAgenda, setMeetingAgenda] = useState('');
-  const [meetingAudience, setMeetingAudience] =
-    useState<NonNullable<CoopMeeting['audience']>>(defaultMeetingAudience);
-  const [rewritingMeeting, setRewritingMeeting] = useState(false);
-
   useEffect(() => {
     if (prevRoleKeyRef.current !== activeRoleKey) {
       prevRoleKeyRef.current = activeRoleKey;
       if (!requestedTab?.tab) {
         hasUserSelectedTabRef.current = false;
       }
-      setMeetingAudience(defaultMeetingAudience);
-    } else if (
-      allowedMeetingAudiences.length > 0 &&
-      !allowedMeetingAudiences.includes(meetingAudience)
-    ) {
-      setMeetingAudience(defaultMeetingAudience);
     }
-  }, [
-    activeRoleKey,
-    requestedTab?.tab,
-    defaultMeetingAudience,
-    allowedMeetingAudiences,
-    meetingAudience,
-  ]);
+  }, [activeRoleKey, requestedTab?.tab]);
 
   const pendingContributions = contributions.filter(
     (c) => c.status === 'pending' && c.settlementChannel !== 'p2p'
@@ -1517,202 +1443,6 @@ export function CommitteeDeskView({
         setModal(null);
         await onRefresh();
         toast.success(t('voteRevealedTitle'), t('voteRevealedDesc', { title }));
-      },
-    });
-  }
-
-  function handleCreatePoll(e: FormEvent) {
-    e.preventDefault();
-    if (!canCreatePoll) return;
-    const cleanedOptions = pollOptions.map((o) => o.trim()).filter(Boolean);
-    if (cleanedOptions.length < 2) {
-      showNotice('red', t('invalidPollTitle'), t('invalidPollDesc'));
-      return;
-    }
-    if (pollVisibilityAudience === 'selected_members' && pollVisibilityMemberIds.length === 0) {
-      showNotice(
-        'red',
-        tVoting('selectViewersErrorTitle'),
-        tVoting('selectViewersErrorDesc')
-      );
-      return;
-    }
-    const resolvedVoterAudience: PollAudience =
-      pollVoterSelection === 'same_as_viewers' ? pollVisibilityAudience : pollVoterSelection;
-    const resolvedVoterMemberIds =
-      pollVoterSelection === 'same_as_viewers' ? pollVisibilityMemberIds : pollVoterMemberIds;
-    if (resolvedVoterAudience === 'selected_members' && resolvedVoterMemberIds.length === 0) {
-      showNotice(
-        'red',
-        tVoting('selectVotersErrorTitle'),
-        tVoting('selectVotersErrorDesc')
-      );
-      return;
-    }
-    const formatAud = (aud: PollAudience, count?: number) => {
-      if (aud === 'shura_committee') return tVoting('pollAudienceShura');
-      if (aud === 'accounts_committee') return tVoting('pollAudienceAccounts');
-      if (aud === 'selected_members') {
-        return typeof count === 'number'
-          ? tVoting('audienceSelectedCount', { count })
-          : tVoting('pollAudienceSelected');
-      }
-      return tVoting('pollAudienceAllMembers');
-    };
-    setModal({
-      mode: 'confirm',
-      tone: 'emerald',
-      title: t('launchPollTitle'),
-      description: t('launchPollDesc'),
-      details: [
-        { label: t('questionTitleLabel'), value: pollTitle.trim() },
-        { label: t('category'), value: pollCategoryLabel(pollCategory) },
-        {
-          label: tVoting('pollPrivacyDetailLabel'),
-          value: pollBallotMode === 'open' ? tVoting('openPollBadge') : tVoting('secretPollBadge'),
-        },
-        {
-          label: tVoting('whoCanSeePollLabel'),
-          value: formatAud(pollVisibilityAudience, pollVisibilityMemberIds.length),
-        },
-        {
-          label: tVoting('whoCanVotePollLabel'),
-          value: formatAud(resolvedVoterAudience, resolvedVoterMemberIds.length),
-        },
-        { label: t('optionsLabel'), value: cleanedOptions.join(' · ') },
-      ],
-      confirmLabel: t('launchPollBtn'),
-      run: async () => {
-        await api.createPoll({
-          title: pollTitle.trim(),
-          description: pollDesc.trim() || undefined,
-          category: pollCategory,
-          options: cleanedOptions,
-          closesAt: pollClosesAt || undefined,
-          ballotMode: pollBallotMode,
-          visibilityAudience: pollVisibilityAudience,
-          visibilityMemberIds:
-            pollVisibilityAudience === 'selected_members' ? pollVisibilityMemberIds : undefined,
-          voterAudience: resolvedVoterAudience,
-          voterMemberIds:
-            resolvedVoterAudience === 'selected_members' ? resolvedVoterMemberIds : undefined,
-        });
-        setPollTitle('');
-        setPollDesc('');
-        setPollOptions([t('defaultOptionApprove'), t('defaultOptionDecline')]);
-        setPollClosesAt('');
-        setPollBallotMode('secret');
-        setPollVisibilityAudience('all_members');
-        setPollVisibilityMemberIds([]);
-        setPollVoterSelection('same_as_viewers');
-        setPollVoterMemberIds([]);
-        setModal(null);
-        await onRefresh();
-        toast.success(t('pollOpenedTitle'), t('pollOpenedDesc'));
-      },
-    });
-  }
-
-  function meetingAudienceLabel(audience?: CoopMeeting['audience']) {
-    if (audience === 'shura_committee') return t('audienceShuraCommittee');
-    if (audience === 'accounts_committee') return t('audienceAccountsCommittee');
-    if (audience === 'accounts_and_shura') return t('audienceAccountsAndShura');
-    return t('audienceAllMembers');
-  }
-
-  function handleScheduleMeeting(e: FormEvent) {
-    e.preventDefault();
-    const chosenAudience = meetingAudience;
-    setModal({
-      mode: 'confirm',
-      tone: 'emerald',
-      title: t('scheduleMeetingTitle'),
-      description: t('scheduleMeetingDesc'),
-      details: [
-        { label: t('meetingTitleDetail'), value: meetingTitle.trim() },
-        { label: t('meetingAudienceLabel'), value: meetingAudienceLabel(chosenAudience) },
-        { label: t('dateAndTime'), value: formatDateTime(meetingWhen.trim()) },
-        { label: t('locationOrLink'), value: meetingWhere.trim() },
-      ],
-      confirmLabel: t('scheduleNotifyBtn'),
-      run: async () => {
-        await api.createMeeting({
-          title: meetingTitle.trim(),
-          agenda: meetingAgenda.trim() || undefined,
-          scheduledFor: meetingWhen.trim(),
-          locationOrLink: meetingWhere.trim(),
-          audience: chosenAudience,
-        });
-        setMeetingTitle('');
-        setMeetingWhen('');
-        setMeetingWhere('');
-        setMeetingAgenda('');
-        setMeetingAudience(defaultMeetingAudience);
-        setModal(null);
-        await onRefresh();
-        toast.success(t('meetingScheduledTitle'), t('meetingScheduledDesc'));
-      },
-    });
-  }
-
-  async function handleRewriteMeeting() {
-    if (!meetingTitle.trim() && !meetingAgenda.trim()) {
-      showNotice('amber', t('draftFirstTitle'), t('draftFirstDesc'));
-      return;
-    }
-    setRewritingMeeting(true);
-    try {
-      const res = await api.rewriteWithAi({
-        context: 'meeting_schedule',
-        title: meetingTitle.trim() ? meetingTitle : undefined,
-        text: meetingAgenda.trim() || meetingTitle.trim(),
-        tone: 'formal',
-      });
-      if (res.result.rewrittenTitle && meetingTitle.trim()) {
-        setMeetingTitle(res.result.rewrittenTitle);
-      }
-      if (meetingAgenda.trim()) {
-        setMeetingAgenda(res.result.rewrittenText);
-      } else if (res.result.rewrittenText && !meetingTitle.trim()) {
-        setMeetingTitle(res.result.rewrittenText);
-      }
-    } catch (err) {
-      showNotice(
-        'red',
-        t('aiRewriteUnavailableTitle'),
-        err instanceof Error ? err.message : t('aiRewriteUnavailableDesc')
-      );
-    } finally {
-      setRewritingMeeting(false);
-    }
-  }
-
-  function confirmMeetingStatus(m: CoopMeeting, status: CoopMeeting['status']) {
-    setModal({
-      mode: 'confirm',
-      tone: status === 'cancelled' ? 'red' : 'emerald',
-      title:
-        status === 'completed' ? t('markMeetingCompletedTitle') : t('cancelMeetingTitle'),
-      description: t('updateMeetingStatusDesc', {
-        title: m.title,
-        date: formatDateTime(m.scheduledFor),
-      }),
-      confirmLabel: status === 'completed' ? t('markCompletedBtn') : t('cancelMeetingBtn'),
-      run: async () => {
-        await api.updateMeetingStatus(m.id, status);
-        setModal(null);
-        await onRefresh();
-        if (status === 'completed') {
-          toast.success(
-            t('meetingStatusUpdatedTitle'),
-            t('meetingStatusUpdatedDesc', { title: m.title, status: statusLabel(status) })
-          );
-        } else {
-          toast.warning(
-            t('meetingStatusUpdatedTitle'),
-            t('meetingStatusUpdatedDesc', { title: m.title, status: statusLabel(status) })
-          );
-        }
       },
     });
   }
@@ -4849,138 +4579,28 @@ export function CommitteeDeskView({
           className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start"
         >
           {canCreatePoll && (
-          <section className="xl:col-span-5 amanah-card-teal border border-teal-200/85 dark:border-teal-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
-            <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
-              <Vote className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t('initiatePollEyebrow')}</span>
-            </div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              {t('initiatePollHeading')}
-            </h3>
-
-            <form onSubmit={handleCreatePoll} className="space-y-3">
-              <div>
-                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {t('pollQuestionLabel')}
-                </label>
-                <input
-                  type="text"
-                  required
-                  minLength={3}
-                  value={pollTitle}
-                  onChange={(e) => setPollTitle(e.target.value)}
-                  placeholder={t('pollQuestionPlaceholder')}
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                />
+            <section className="xl:col-span-5 amanah-card-teal border border-teal-200/85 dark:border-teal-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+              <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
+                <Vote className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t('initiatePollEyebrow')}</span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    {t('category')}
-                  </label>
-                  <select
-                    value={pollCategory}
-                    onChange={(e) => setPollCategory(e.target.value as DecisionPoll['category'])}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                  >
-                    <option value="general">{t('pollCategoryGeneral')}</option>
-                    <option value="policy">{t('pollCategoryPolicy')}</option>
-                    <option value="project">{t('pollCategoryProject')}</option>
-                    <option value="qard_hasan">{t('pollCategoryQardHasan')}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    {t('targetCloseDateLabel')}
-                  </label>
-                  <DateInput
-                    value={pollClosesAt}
-                    onChange={setPollClosesAt}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {t('contextDescLabel')}
-                </label>
-                <textarea
-                  rows={2}
-                  value={pollDesc}
-                  onChange={(e) => setPollDesc(e.target.value)}
-                  placeholder={t('contextDescPlaceholder')}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
-                  <span>{t('ballotOptionsHeader', { count: pollOptions.length })}</span>
-                  {pollOptions.length < 6 && (
-                    <button
-                      type="button"
-                      onClick={() => setPollOptions((prev) => [...prev, ''])}
-                      className="text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3" aria-hidden="true" />
-                      <span>{t('addOption')}</span>
-                    </button>
-                  )}
-                </div>
-                {pollOptions.map((opt, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      required
-                      value={opt}
-                      onChange={(e) =>
-                        setPollOptions((prev) =>
-                          prev.map((item, i) => (i === idx ? e.target.value : item))
-                        )
-                      }
-                      placeholder={t('optionPlaceholder', { num: idx + 1 })}
-                      className="flex-1 min-h-[44px] sm:min-h-0 px-3 py-1.5 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                    />
-                    {pollOptions.length > 2 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPollOptions((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer inline-flex items-center justify-center transition-colors"
-                        aria-label={t('removeOptionAria')}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <PollAudienceControls
-                idPrefix="desk-poll"
-                compact
-                ballotMode={pollBallotMode}
-                onBallotModeChange={setPollBallotMode}
-                visibilityAudience={pollVisibilityAudience}
-                onVisibilityAudienceChange={setPollVisibilityAudience}
-                visibilityMemberIds={pollVisibilityMemberIds}
-                onVisibilityMemberIdsChange={setPollVisibilityMemberIds}
-                voterSelection={pollVoterSelection}
-                onVoterSelectionChange={setPollVoterSelection}
-                voterMemberIds={pollVoterMemberIds}
-                onVoterMemberIdsChange={setPollVoterMemberIds}
-              />
-
-              <button
-                type="submit"
-                disabled={modalBusy}
-                className="w-full min-h-[44px] sm:min-h-0 py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer disabled:opacity-50 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
-              >
-                {t('reviewLaunchPollBtn')}
-              </button>
-            </form>
-          </section>
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                {t('managePollsTitle')}
+              </h3>
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                {t('managePollsDesc', { count: ballotsCount })}
+              </p>
+              {onNavigateToVoting && (
+                <button
+                  type="button"
+                  onClick={onNavigateToVoting}
+                  className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-teal-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
+                >
+                  <span>{t('openVotingPageBtn')}</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </section>
           )}
 
           <section className={`${canCreatePoll ? 'xl:col-span-7' : 'xl:col-span-12'} amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]`}>
@@ -5139,131 +4759,20 @@ export function CommitteeDeskView({
               <span>{t('meetingSchedulerEyebrow')}</span>
             </div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              {t('scheduleMeetingHeading')}
+              {t('manageMeetingsTitle')}
             </h3>
-
-            <form onSubmit={handleScheduleMeeting} className="space-y-3">
-              <input
-                type="text"
-                required
-                value={meetingTitle}
-                onChange={(e) => setMeetingTitle(e.target.value)}
-                placeholder={t('meetingTitlePlaceholder')}
-                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30 transition-colors"
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="datetime-local"
-                  required
-                  value={meetingWhen}
-                  onChange={(e) => setMeetingWhen(e.target.value)}
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm sm:text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30 transition-colors"
-                />
-                <input
-                  type="text"
-                  required
-                  value={meetingWhere}
-                  onChange={(e) => setMeetingWhere(e.target.value)}
-                  placeholder={t('meetingWherePlaceholder')}
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30 transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {t('meetingAudienceLabel')}
-                </label>
-                <select
-                  value={meetingAudience}
-                  onChange={(e) =>
-                    setMeetingAudience(
-                      e.target.value as NonNullable<CoopMeeting['audience']>
-                    )
-                  }
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30 transition-colors"
-                >
-                  {allowedMeetingAudiences
-                    .filter((aud) => aud !== 'selected_members')
-                    .map((aud) => (
-                      <option key={aud} value={aud}>
-                        {meetingAudienceLabel(aud)}
-                      </option>
-                    ))}
-                </select>
-              </div>
-              <textarea
-                rows={3}
-                value={meetingAgenda}
-                onChange={(e) => setMeetingAgenda(e.target.value)}
-                placeholder={t('meetingAgendaPlaceholder')}
-                className="w-full px-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30 transition-colors"
-              />
-              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
-                <button
-                  type="submit"
-                  disabled={modalBusy || rewritingMeeting}
-                  className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer disabled:opacity-50 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
-                >
-                  {t('scheduleNotifyBtn')}
-                </button>
-                <button
-                  type="button"
-                  disabled={modalBusy || rewritingMeeting}
-                  onClick={() => void handleRewriteMeeting()}
-                  className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-teal-200 dark:border-teal-800/70 bg-teal-50/50 dark:bg-teal-950/25 hover:bg-teal-100/60 dark:hover:bg-teal-900/40 text-xs font-medium text-teal-700 dark:text-teal-300 cursor-pointer disabled:opacity-50 transition-colors"
-                >
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{rewritingMeeting ? t('rewriting') : t('aiRewriteBtn')}</span>
-                </button>
-              </div>
-            </form>
-
-            {meetings.length > 0 && (
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  {t('scheduledMeetingsHeading', { count: meetings.length })}
-                </div>
-                <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                  {meetings.slice(0, 8).map((m) => (
-                    <div
-                      key={m.id}
-                      className="px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                    >
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
-                          <span className="truncate">{m.title}</span>
-                          <StatusText status={m.status} />
-                          <span className="px-2 py-0.5 rounded-md border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 text-[11px] font-medium text-teal-700 dark:text-teal-300">
-                            {meetingAudienceLabel(m.audience)}
-                          </span>
-                        </div>
-                        <div className="font-mono text-slate-500 dark:text-slate-400">
-                          {formatDateTime(m.scheduledFor)} · {m.locationOrLink}
-                        </div>
-                      </div>
-                      {m.status === 'scheduled' && (
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            disabled={modalBusy}
-                            onClick={() => confirmMeetingStatus(m, 'completed')}
-                            className="px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors"
-                          >
-                            {t('done')}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={modalBusy}
-                            onClick={() => confirmMeetingStatus(m, 'cancelled')}
-                            className="px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer transition-colors"
-                          >
-                            {tCommon('cancel')}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              {t('manageMeetingsDesc', { count: meetings.filter((m) => m.status === 'scheduled').length })}
+            </p>
+            {onNavigateToMeetings && (
+              <button
+                type="button"
+                onClick={onNavigateToMeetings}
+                className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-teal-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
+              >
+                <span>{t('openMeetingsPageBtn')}</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
             )}
           </section>
 

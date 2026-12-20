@@ -24,18 +24,15 @@ import type {
   DashboardOverview,
   DashboardSectionId,
   LoanRequest,
-  MobileMemberOverviewIconsConfig,
   MobileMemberTileId,
   PublicUser,
   SessionRole,
 } from '../types/coop.ts';
-import { api } from '../utils/api.ts';
 import { formatBillingMonth, formatMoney, formatShortDate } from '../utils/format.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import { setMobileBrowseMode } from '../utils/mobileSession.ts';
 import {
   MOBILE_MEMBER_TILE_MAP,
-  areMobileOverviewConfigsEqual,
   resolveMemberMobileOverviewIcons,
 } from '../utils/mobileOverviewTiles.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
@@ -51,10 +48,7 @@ import type { CommitteeDeskTab } from './CommitteeDeskView.tsx';
 import { MobileDashboardBanner } from './MobileDashboardBanner.tsx';
 import { P2pRecipientAckDashboardCard } from './P2pRecipientAckWindow.tsx';
 import { DashboardRoleSwitcher } from './SessionRolePicker.tsx';
-import {
-  MOBILE_MEMBER_TILE_ICONS,
-  MobileOverviewIconEditor,
-} from './MobileOverviewIconCustomizer.tsx';
+import { MOBILE_MEMBER_TILE_ICONS } from './MobileOverviewIconCustomizer.tsx';
 import {
   AboutSecurityIcon,
   ActiveBorrowersIcon,
@@ -65,7 +59,6 @@ import {
   MembersIcon,
   MonthlyPulseIcon,
   QardHasanIcon,
-  SiteSettingsIcon,
   VerifiedCheckIcon,
   VotingIcon,
   type TileIconComponent,
@@ -88,7 +81,6 @@ type MobileSheetId =
   | 'pulse'
   | 'queues'
   | 'borrowers'
-  | 'customize-icons'
   | null;
 
 interface MobileDashboardHomeProps {
@@ -369,7 +361,7 @@ export function MobileDashboardHome({
   onRefresh,
 }: MobileDashboardHomeProps) {
   const router = useRouter();
-  const { setUser, switchSessionRole } = useCoopSession();
+  const { switchSessionRole } = useCoopSession();
   const toast = useToast();
   const locale = useLocale() as AppLocale;
   const tCommon = useTranslations('Common');
@@ -415,22 +407,6 @@ export function MobileDashboardHome({
     }
     await switchSessionRole(nextRole);
   };
-  const [iconDraft, setIconDraft] = useState<MobileMemberOverviewIconsConfig>(() =>
-    resolveMemberMobileOverviewIcons({
-      userIcons: user.mobileOverviewIcons,
-      coopIcons: overview?.config.mobileMemberOverviewIcons,
-      isManager: isCommitteeMember,
-      isAdmin,
-      isGovernanceCommittee,
-      isAccountsMember,
-      isShuraMember,
-      isBankHolderMember,
-      isSmsReceiver,
-    })
-  );
-  const [iconsSaving, setIconsSaving] = useState(false);
-  const [iconsError, setIconsError] = useState<string | null>(null);
-
   const openPublicRoute = (path: string) => {
     setMobileBrowseMode(true);
     router.push(path);
@@ -517,34 +493,6 @@ export function MobileDashboardHome({
     isBankHolderMember,
     isSmsReceiver,
   });
-
-  const coopOrBuiltinDefaultIcons = resolveMemberMobileOverviewIcons({
-    userIcons: null,
-    coopIcons: overview?.config.mobileMemberOverviewIcons,
-    isManager: isCommitteeMember,
-    isAdmin,
-    isGovernanceCommittee,
-    isAccountsMember,
-    isShuraMember,
-    isBankHolderMember,
-    isSmsReceiver,
-  });
-
-  useEffect(() => {
-    if (activeSheet !== 'customize-icons') {
-      setIconDraft(resolvedMemberIcons);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    resolvedActiveRole,
-    isCommitteeMember,
-    isGovernanceCommittee,
-    isSmsReceiver,
-    isAdmin,
-    user.mobileOverviewIcons,
-    overview?.config.mobileMemberOverviewIcons,
-    activeSheet,
-  ]);
 
   if (loading && !overviewError) {
     return <MobileDashboardHomeSkeleton />;
@@ -762,54 +710,6 @@ export function MobileDashboardHome({
   const openSheetWithHaptic = (sheet: Exclude<MobileSheetId, null>) => {
     triggerHaptic('sheet');
     setActiveSheet(sheet);
-  };
-
-  const openCustomizeSheet = () => {
-    setIconDraft(resolvedMemberIcons);
-    setIconsError(null);
-    openSheetWithHaptic('customize-icons');
-  };
-
-  const handleSaveMemberIcons = async () => {
-    setIconsSaving(true);
-    setIconsError(null);
-    try {
-      const res = await api.updatePreferences({ mobileOverviewIcons: iconDraft });
-      setUser(res.user);
-      setActiveSheet(null);
-      toast.success(tDash('sheets.saveIconsSuccess'));
-    } catch (err) {
-      triggerHaptic('error');
-      setIconsError(
-        err instanceof Error ? err.message : tDash('sheets.saveIconsError')
-      );
-    } finally {
-      setIconsSaving(false);
-    }
-  };
-
-  const handleResetMemberIcons = async () => {
-    if (!user.mobileOverviewIcons) {
-      triggerHaptic('selection');
-      setIconDraft(coopOrBuiltinDefaultIcons);
-      return;
-    }
-    setIconsSaving(true);
-    setIconsError(null);
-    try {
-      const res = await api.updatePreferences({ mobileOverviewIcons: null });
-      setUser(res.user);
-      setIconDraft(coopOrBuiltinDefaultIcons);
-      setActiveSheet(null);
-      toast.success(tDash('sheets.resetIconsSuccess'));
-    } catch (err) {
-      triggerHaptic('error');
-      setIconsError(
-        err instanceof Error ? err.message : tDash('sheets.saveIconsError')
-      );
-    } finally {
-      setIconsSaving(false);
-    }
   };
 
   const notifBadgeCount = pendingBadgeCount('notifications');
@@ -1360,26 +1260,9 @@ export function MobileDashboardHome({
           <h2 className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
             {tDash('mobile.services')}
           </h2>
-          <button
-            type="button"
-            onClick={openCustomizeSheet}
-            aria-label={tDash('mobile.customizeIconsAria')}
-            title={tDash('mobile.customizeIconsAria')}
-            className="w-9 h-9 rounded-xl border border-slate-200/90 dark:border-[#214152] bg-white/95 dark:bg-[#112733] hover:bg-emerald-50 dark:hover:bg-[#163140] hover:border-emerald-500/45 dark:hover:border-[#00ED64]/45 text-slate-700 mdb-icon-slate hover:text-emerald-700 dark:hover:text-[#00ED64] active:scale-95 inline-flex items-center justify-center cursor-pointer transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_6px_-3px_rgba(16,185,129,0.1)] dark:shadow-none shrink-0"
-          >
-            <SiteSettingsIcon className="w-[17px] h-[17px]" strokeWidth={1.75} aria-hidden="true" />
-          </button>
         </div>
 
-        {coreActionTiles.length === 0 ? (
-          <button
-            type="button"
-            onClick={openCustomizeSheet}
-            className="w-full min-h-[56px] p-3.5 rounded-2xl border border-dashed border-slate-300 dark:border-[#1c4b5e] bg-white/60 dark:bg-[#001E2B]/65 text-xs text-slate-600 dark:text-slate-300 text-center hover:bg-white dark:hover:bg-[#02232D] transition-colors cursor-pointer"
-          >
-            {tDash('mobile.noServicesSelected')}
-          </button>
-        ) : (
+        {coreActionTiles.length > 0 && (
           <div className="mfs-icon-grid-4">
             {coreActionTiles.map((tile) => (
               <MfsGridTileButton key={tile.id} tile={tile} labelWeight="semibold" />
@@ -1958,69 +1841,6 @@ export function MobileDashboardHome({
           <span>{isAdmin ? tDash('alerts.openVoting') : tDash('alerts.openQardHasan')}</span>
           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
-      </MobileBottomSheet>
-
-      {/* Sheet 4: Customize Mobile Overview Icons */}
-      <MobileBottomSheet
-        open={activeSheet === 'customize-icons'}
-        onClose={() => {
-          if (!iconsSaving) setActiveSheet(null);
-        }}
-        title={tDash('sheets.customizeTitle')}
-        subtitle={
-          user.mobileOverviewIcons
-            ? tDash('sheets.customizeSubtitlePersonal')
-            : tDash('sheets.customizeSubtitleDefault')
-        }
-        footer={
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={iconsSaving}
-              onClick={() => setActiveSheet(null)}
-              className="flex-1 min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
-            >
-              {tCommon('cancel')}
-            </button>
-            <button
-              type="button"
-              disabled={iconsSaving}
-              onClick={() => void handleSaveMemberIcons()}
-              className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-xs disabled:opacity-50 cursor-pointer transition-colors"
-            >
-              {iconsSaving ? tDash('sheets.savingIcons') : tDash('sheets.saveIconsBtn')}
-            </button>
-          </div>
-        }
-      >
-        {iconsError && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/35 px-3 py-2.5 text-xs text-red-800 dark:text-red-200 flex items-center gap-2"
-          >
-            <AlertNoticeIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{iconsError}</span>
-          </div>
-        )}
-
-        <MobileOverviewIconEditor
-          value={iconDraft}
-          onChange={setIconDraft}
-          allowManagerTiles={isCommitteeMember || isAdmin}
-          allowAdminTiles={isAdmin}
-          isGovernanceCommittee={isGovernanceCommittee}
-          isAccountsMember={isAccountsMember}
-          isShuraMember={isShuraMember}
-          isBankHolderMember={isBankHolderMember}
-          isSmsReceiver={isSmsReceiver}
-          onReset={() => void handleResetMemberIcons()}
-          disableReset={
-            iconsSaving ||
-            (!user.mobileOverviewIcons &&
-              areMobileOverviewConfigsEqual(iconDraft, coopOrBuiltinDefaultIcons))
-          }
-          resetLabel={tDash('sheets.resetDefaultIcons')}
-        />
       </MobileBottomSheet>
     </div>
   );

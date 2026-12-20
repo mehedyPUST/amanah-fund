@@ -24,7 +24,6 @@ import {
   FileSpreadsheet,
   FileText,
   HardDrive,
-  HelpCircle,
   Lock,
   Mail,
   RefreshCw,
@@ -32,7 +31,6 @@ import {
   Send,
   Server,
   Settings,
-  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
@@ -45,7 +43,6 @@ import type {
   FundConfig,
   HalalProject,
   LoanRequest,
-  MobileMemberOverviewIconsConfig,
   MonthlyContributionRateEntry,
   PublicUser,
 } from '../types/coop.ts';
@@ -69,11 +66,6 @@ import {
 } from '../utils/format.ts';
 import type { WorkspaceSessionInfo } from '../utils/googleWorkspace.ts';
 import {
-  areMobileOverviewConfigsEqual,
-  DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS,
-  sanitizeMobileMemberOverviewIcons,
-} from '../utils/mobileOverviewTiles.ts';
-import {
   areCentralAccountsEqual,
   formatCentralAccountSummary,
   isCentralAccountConfigured,
@@ -91,7 +83,6 @@ import { AdminFaqManager } from './AdminFaqManager.tsx';
 import { DateInput } from './DateInput.tsx';
 import { GoogleSheetSyncCard } from './GoogleSheetSyncCard.tsx';
 import { HalalProjectsView } from './HalalProjectsView.tsx';
-import { MobileOverviewIconEditor } from './MobileOverviewIconCustomizer.tsx';
 import { useToast } from './ToastProvider.tsx';
 
 export type SettingsTabId = 'policy' | 'charter' | 'faqs' | 'email' | 'integrations' | 'ventures';
@@ -130,18 +121,6 @@ type SettingsModalState =
       details?: ActionModalDetailItem[];
     };
 
-function formatUptime(
-  seconds: number,
-  t: (key: 'uptimeDays' | 'uptimeHours' | 'uptimeMins', values?: Record<string, number>) => string
-): string {
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  if (d > 0) return t('uptimeDays', { d, h, m });
-  if (h > 0) return t('uptimeHours', { h, m });
-  return t('uptimeMins', { m: Math.max(1, m) });
-}
-
 export function AdminSiteSettingsView({
   overview,
   config,
@@ -168,7 +147,7 @@ export function AdminSiteSettingsView({
 
   useEffect(() => {
     if (requestedTab?.tab) {
-      setActiveTab(requestedTab.tab);
+      setActiveTab(requestedTab.tab === 'faqs' ? 'charter' : requestedTab.tab);
       if (requestedTab.tab === 'policy' && requestedTab.focus === 'monthly-contribution') {
         const timer = window.setTimeout(() => {
           monthlyGroupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -236,13 +215,6 @@ export function AdminSiteSettingsView({
     config?.monthlyReportAutoEmail ?? true
   );
   const [halalThesis, setHalalThesis] = useState(config?.halalInvestmentThesis || '');
-  const [mobileMemberOverviewIcons, setMobileMemberOverviewIcons] =
-    useState<MobileMemberOverviewIconsConfig>(
-      () =>
-        sanitizeMobileMemberOverviewIcons(config?.mobileMemberOverviewIcons, {
-          allowManagerTiles: false,
-        }) ?? DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS
-    );
   const [centralAccountDraft, setCentralAccountDraft] = useState<CentralAccountConfig>(() => ({
     channel: config?.centralAccount?.channel || 'bank',
     bankOrProvider: config?.centralAccount?.bankOrProvider || '',
@@ -304,11 +276,6 @@ export function AdminSiteSettingsView({
     setVoteThresholdDenominator(String(cfg.voteThresholdDenominator ?? 4));
     setMonthlyReportAutoEmail(cfg.monthlyReportAutoEmail ?? true);
     setHalalThesis(cfg.halalInvestmentThesis);
-    setMobileMemberOverviewIcons(
-      sanitizeMobileMemberOverviewIcons(cfg.mobileMemberOverviewIcons, {
-        allowManagerTiles: false,
-      }) ?? DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS
-    );
     setCentralAccountDraft({
       channel: cfg.centralAccount?.channel || 'bank',
       bankOrProvider: cfg.centralAccount?.bankOrProvider || '',
@@ -464,10 +431,6 @@ export function AdminSiteSettingsView({
       Number(voteThresholdDenominator) !== (config.voteThresholdDenominator ?? 4) ||
       monthlyReportAutoEmail !== (config.monthlyReportAutoEmail ?? true) ||
       halalThesis.trim() !== (config.halalInvestmentThesis || '').trim() ||
-      !areMobileOverviewConfigsEqual(
-        mobileMemberOverviewIcons,
-        config.mobileMemberOverviewIcons ?? DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS
-      ) ||
       !areCentralAccountsEqual(centralAccountDraft, config.centralAccount)
     );
   }, [
@@ -492,7 +455,6 @@ export function AdminSiteSettingsView({
     voteThresholdDenominator,
     monthlyReportAutoEmail,
     halalThesis,
-    mobileMemberOverviewIcons,
     centralAccountDraft,
   ]);
 
@@ -644,13 +606,6 @@ export function AdminSiteSettingsView({
             formatCentralAccountSummary(sanitizeCentralAccountConfig(centralAccountDraft)) ||
             t('centralAccountNotSetBadge'),
         },
-        {
-          label: t('detailMobileIcons'),
-          value: t('mobileIconsSummary', {
-            services: mobileMemberOverviewIcons.services.length,
-            more: mobileMemberOverviewIcons.more.length,
-          }),
-        },
       ],
       confirmLabel: t('confirmSavePolicyBtn'),
       run: async () => {
@@ -678,7 +633,6 @@ export function AdminSiteSettingsView({
           monthlyReportAutoEmail,
           halalInvestmentThesis: halalThesis,
           centralAccount: sanitizedCentral ?? null,
-          mobileMemberOverviewIcons,
         });
         setModal(null);
         await Promise.all([onRefresh(), fetchSystemStatus()]);
@@ -1047,7 +1001,6 @@ export function AdminSiteSettingsView({
       isUnsaved: isDirty,
     },
     { id: 'charter', label: t('tabs.charter'), Icon: FileText },
-    { id: 'faqs', label: t('tabs.faqs'), Icon: HelpCircle },
     {
       id: 'email',
       label: t('tabs.email'),
@@ -2073,33 +2026,6 @@ export function AdminSiteSettingsView({
                 </div>
               </div>
 
-              {/* Group 5: Default Member Mobile Overview Icons */}
-              <div className="space-y-3">
-                <div className="border-b border-slate-100 dark:border-slate-800 pb-2">
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {t('group5Title')}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {t('group5Desc')}
-                  </p>
-                </div>
-
-                <div className="pt-1">
-                  <MobileOverviewIconEditor
-                    value={mobileMemberOverviewIcons}
-                    onChange={setMobileMemberOverviewIcons}
-                    allowManagerTiles={false}
-                    onReset={() =>
-                      setMobileMemberOverviewIcons(DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS)
-                    }
-                    disableReset={areMobileOverviewConfigsEqual(
-                      mobileMemberOverviewIcons,
-                      DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS
-                    )}
-                  />
-                </div>
-              </div>
-
               {/* Save / Discard Footer */}
               <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="text-xs">
@@ -2394,6 +2320,8 @@ export function AdminSiteSettingsView({
               </a>
             </div>
           </section>
+
+          <AdminFaqManager />
         </div>
       )}
 
@@ -2690,83 +2618,6 @@ export function AdminSiteSettingsView({
                   );
                 })()}
 
-                {/* Gemini Receipt AI */}
-                <div className="p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/60 dark:bg-slate-950/55 shadow-xs space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                      <span>{t('cardGeminiTitle')}</span>
-                    </span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-xs font-mono ${
-                        systemStatus.geminiAi.configured
-                          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-slate-500/10 text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      {systemStatus.geminiAi.configured ? t('statusReady') : t('statusOff')}
-                    </span>
-                  </div>
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {systemStatus.geminiAi.configured
-                      ? t('geminiActive')
-                      : t('geminiNotSet')}
-                  </div>
-                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                    {t('modelLabel', { model: systemStatus.geminiAi.model })}
-                  </div>
-                </div>
-
-                {/* Groq AI (Rewrite & Spam Shield) */}
-                {systemStatus.groqAi && (
-                  <div className="p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/60 dark:bg-slate-950/55 shadow-xs space-y-1">
-                    <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
-                        <span>{t('cardGroqTitle')}</span>
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-xs font-mono ${
-                          systemStatus.groqAi.configured
-                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                        }`}
-                      >
-                        {systemStatus.groqAi.configured ? t('statusReady') : t('statusOff')}
-                      </span>
-                    </div>
-                    <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                      {systemStatus.groqAi.configured
-                        ? t('groqActive')
-                        : t('groqNotSet')}
-                    </div>
-                    <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
-                      {t('modelLabel', { model: systemStatus.groqAi.model })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Server Runtime */}
-                <div className="p-4 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white/60 dark:bg-slate-950/55 shadow-xs space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-teal-600" aria-hidden="true" />
-                      <span>{t('cardRuntimeTitle')}</span>
-                    </span>
-                    <span className="px-1.5 py-0.5 rounded text-xs font-mono bg-teal-500/10 text-teal-700 dark:text-teal-300">
-                      {systemStatus.runtime.nodeVersion}
-                    </span>
-                  </div>
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {t('runtimeMembers', {
-                      active: systemStatus.totals.activeMembers,
-                      pending: systemStatus.totals.pendingMembers,
-                    })}
-                  </div>
-                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                    {t('processUptime', { uptime: formatUptime(systemStatus.runtime.uptimeSeconds, t) })}
-                  </div>
-                </div>
               </div>
             )}
           </section>
@@ -2781,9 +2632,6 @@ export function AdminSiteSettingsView({
           />
         </div>
       )}
-
-      {/* TAB 2B: FAQ MANAGER */}
-      {isAdmin && activeTab === 'faqs' && <AdminFaqManager />}
 
       {/* TAB 5: HALAL VENTURES */}
       {isAdmin && activeTab === 'ventures' && (

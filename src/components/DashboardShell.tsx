@@ -4053,6 +4053,8 @@ export function DashboardShell() {
                     profileChangeRequests={profileChangeRequests}
                     requestedTab={managerDeskTabRequest}
                     onViewMemberProfile={handleViewMemberProfile}
+                    onNavigateToMeetings={() => navigateToPage('meetings', false)}
+                    onNavigateToVoting={() => navigateToPage('voting', false)}
                     onRefresh={handleRefreshWithAutoSync}
                   />
                 </section>
