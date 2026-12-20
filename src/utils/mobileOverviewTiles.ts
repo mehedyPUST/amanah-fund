@@ -79,6 +79,14 @@ const MEDALLION_CRIMSON_BG =
 const MEDALLION_CRIMSON_ICON = 'text-rose-700 mdb-icon-rose';
 
 export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
+  // Personal member hub & direct actions
+  {
+    id: 'my-amanah',
+    navKey: 'myAmanah',
+    memberOnly: true,
+    iconBgClass: MEDALLION_TEAL_BG,
+    iconColorClass: MEDALLION_TEAL_ICON,
+  },
   {
     id: 'pay-monthly-contribution',
     navKey: 'contributions',
@@ -100,10 +108,35 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     iconBgClass: MEDALLION_EMERALD_BG,
     iconColorClass: MEDALLION_EMERALD_ICON,
   },
+  // Treasury & chart-first analytics
   {
-    id: 'my-amanah',
-    navKey: 'myAmanah',
-    memberOnly: true,
+    id: 'transaction-history',
+    navKey: 'transactions',
+    iconBgClass: MEDALLION_VIOLET_BG,
+    iconColorClass: MEDALLION_VIOLET_ICON,
+  },
+  {
+    id: 'balance-sheet',
+    navKey: 'balanceSheet',
+    iconBgClass: MEDALLION_TEAL_BG,
+    iconColorClass: MEDALLION_TEAL_ICON,
+  },
+  {
+    id: 'statistics',
+    navKey: 'statistics',
+    iconBgClass: MEDALLION_EMERALD_BG,
+    iconColorClass: MEDALLION_EMERALD_ICON,
+  },
+  // Cooperative governance & Shura
+  {
+    id: 'voting',
+    navKey: 'voting',
+    iconBgClass: MEDALLION_GOLD_BG,
+    iconColorClass: MEDALLION_GOLD_ICON,
+  },
+  {
+    id: 'meetings',
+    navKey: 'meetings',
     iconBgClass: MEDALLION_TEAL_BG,
     iconColorClass: MEDALLION_TEAL_ICON,
   },
@@ -114,40 +147,10 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     iconColorClass: MEDALLION_SAPPHIRE_ICON,
   },
   {
-    id: 'balance-sheet',
-    navKey: 'balanceSheet',
-    iconBgClass: MEDALLION_TEAL_BG,
-    iconColorClass: MEDALLION_TEAL_ICON,
-  },
-  {
-    id: 'transaction-history',
-    navKey: 'transactions',
-    iconBgClass: MEDALLION_VIOLET_BG,
-    iconColorClass: MEDALLION_VIOLET_ICON,
-  },
-  {
-    id: 'statistics',
-    navKey: 'statistics',
-    iconBgClass: MEDALLION_EMERALD_BG,
-    iconColorClass: MEDALLION_EMERALD_ICON,
-  },
-  {
     id: 'committees',
     navKey: 'committees',
     iconBgClass: MEDALLION_EMERALD_BG,
     iconColorClass: MEDALLION_EMERALD_ICON,
-  },
-  {
-    id: 'meetings',
-    navKey: 'meetings',
-    iconBgClass: MEDALLION_TEAL_BG,
-    iconColorClass: MEDALLION_TEAL_ICON,
-  },
-  {
-    id: 'voting',
-    navKey: 'voting',
-    iconBgClass: MEDALLION_GOLD_BG,
-    iconColorClass: MEDALLION_GOLD_ICON,
   },
   {
     id: 'monthly-pulse',
@@ -285,33 +288,47 @@ const ADMIN_VALID_IDS = new Set<MobileMemberTileId>(
 
 export const DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
+    // Row 1: Personal hub, ledger, balance sheet & chart-first analytics
     'my-amanah',
     'transaction-history',
     'balance-sheet',
-    'members',
-    'meetings',
+    'statistics',
+    // Row 2: Shura governance & cooperative community
     'voting',
+    'meetings',
+    'members',
+    'committees',
   ],
-  more: ['statistics', 'committees', 'charter'],
+  more: [
+    // Account, alerts & cooperative reference
+    'notifications',
+    'my-profile',
+    'charter',
+    'faq',
+  ],
 };
 
 export const DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
-    'member-registry',
+    // Row 1: Core admin & Hisab operations
     'committee-desk',
+    'member-registry',
     'site-settings',
-    'meetings',
-    'members',
+    'site-activity',
+    // Row 2: Treasury oversight, analytics & active voting
+    'transaction-history',
+    'balance-sheet',
+    'statistics',
     'voting',
   ],
   more: [
+    // Community, structure & reference
+    'meetings',
+    'members',
     'committees',
-    'transaction-history',
-    'statistics',
-    'balance-sheet',
     'charter',
+    // Account & alerts
     'notifications',
-    'site-activity',
     'my-profile',
   ],
 };
