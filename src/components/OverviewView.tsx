@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowRightLeft,
   CalendarCheck,
   CheckCircle2,
   ChevronRight,
@@ -288,6 +289,19 @@ export function OverviewView({
           (treasury.thisMonthClearanceClearedMembers / treasury.thisMonthClearanceTotalMembers) * 100
         )
       : 0;
+  const savingsPoolInflow = treasury.fundSources?.monthlyContributionsInflow ?? 0;
+  const savingsPoolAvail = treasury.fundSources?.monthlyContributionsAvailable ?? 0;
+  const savingsPoolPct =
+    savingsPoolInflow > 0 ? Math.min(100, Math.round((savingsPoolAvail / savingsPoolInflow) * 100)) : 0;
+  const refundPoolInflow = treasury.fundSources?.installmentRefundsInflow ?? 0;
+  const refundPoolAvail = treasury.fundSources?.installmentRefundsAvailable ?? 0;
+  const refundPoolPct =
+    refundPoolInflow > 0 ? Math.min(100, Math.round((refundPoolAvail / refundPoolInflow) * 100)) : 0;
+  const p2pSettledTotal = treasury.fundSources?.p2pDirectSettledTotal ?? 0;
+  const p2pPendingAmount = treasury.fundSources?.p2pPendingAckAmount ?? 0;
+  const p2pTotalVolume = p2pSettledTotal + p2pPendingAmount;
+  const p2pSettledPct =
+    p2pTotalVolume > 0 ? Math.min(100, Math.round((p2pSettledTotal / p2pTotalVolume) * 100)) : 0;
 
   const clearanceCounts = {
     all: treasury.thisMonthMemberClearance.length,
@@ -1059,42 +1073,110 @@ export function OverviewView({
               aria-label={tOv('separatedPoolsAria')}
               className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-[#163948]"
             >
-              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
-                <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  {tOv('poolSavingsAvailable')}
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
+                  <span className="truncate">{tOv('poolSavingsAvailable')}</span>
+                  <CalendarCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                 </div>
-                <div className="text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-[#00ED64]">
-                  {formatMoney(treasury.fundSources.monthlyContributionsAvailable, ccy)}
+                <div className="space-y-0.5">
+                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {tOv('poolAvailableInflowHint')}
+                  </div>
+                  <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                    <span
+                      className={
+                        savingsPoolAvail > 0
+                          ? 'text-emerald-700 dark:text-[#00ED64]'
+                          : 'text-slate-900 dark:text-white'
+                      }
+                    >
+                      {formatMoney(savingsPoolAvail, ccy)}
+                    </span>{' '}
+                    <span className="text-slate-400 dark:text-slate-500 font-normal">/</span>{' '}
+                    <span>{formatMoney(savingsPoolInflow, ccy)}</span>
+                  </div>
                 </div>
-                <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  {tOv('poolInflowDisbursed', {
-                    inflow: formatMoney(treasury.fundSources.monthlyContributionsInflow, ccy),
-                    disbursed: formatMoney(treasury.fundSources.monthlyContributionsDisbursed, ccy),
-                  })}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <div className="h-1.5 flex-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-emerald-600 dark:bg-[#00ED64] transition-all duration-300"
+                        style={{ width: `${savingsPoolPct}%` }}
+                      />
+                    </div>
+                    <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                      {savingsPoolPct}%
+                    </span>
+                  </div>
+                  <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    {tOv('poolDisbursedAmount', {
+                      amount: formatMoney(treasury.fundSources.monthlyContributionsDisbursed, ccy),
+                    })}
+                  </div>
                 </div>
               </div>
 
-              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
-                <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  {tOv('poolRefundsAvailable')}
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
+                  <span className="truncate">{tOv('poolRefundsAvailable')}</span>
+                  <HandCoins className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
                 </div>
-                <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                  {formatMoney(treasury.fundSources.installmentRefundsAvailable, ccy)}
+                <div className="space-y-0.5">
+                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {tOv('poolAvailableInflowHint')}
+                  </div>
+                  <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                    <span
+                      className={
+                        refundPoolAvail > 0
+                          ? 'text-emerald-700 dark:text-[#00ED64]'
+                          : 'text-slate-900 dark:text-white'
+                      }
+                    >
+                      {formatMoney(refundPoolAvail, ccy)}
+                    </span>{' '}
+                    <span className="text-slate-400 dark:text-slate-500 font-normal">/</span>{' '}
+                    <span>{formatMoney(refundPoolInflow, ccy)}</span>
+                  </div>
                 </div>
-                <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  {tOv('poolInflowDisbursed', {
-                    inflow: formatMoney(treasury.fundSources.installmentRefundsInflow, ccy),
-                    disbursed: formatMoney(treasury.fundSources.installmentRefundsDisbursed, ccy),
-                  })}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <div className="h-1.5 flex-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-amber-500 dark:bg-amber-400 transition-all duration-300"
+                        style={{ width: `${refundPoolPct}%` }}
+                      />
+                    </div>
+                    <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                      {refundPoolPct}%
+                    </span>
+                  </div>
+                  <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    {tOv('poolDisbursedAmount', {
+                      amount: formatMoney(treasury.fundSources.installmentRefundsDisbursed, ccy),
+                    })}
+                  </div>
                 </div>
               </div>
 
-              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
-                <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  {tOv('poolCentralCashTitle')}
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5 border-t sm:border-t-0 xl:border-t-0 border-slate-100 dark:border-[#163948]">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
+                  <span className="truncate">{tOv('poolCentralCashTitle')}</span>
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                 </div>
-                <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                  {formatMoney(treasury.fundSources.centralAccountCashBalance, ccy)}
+                <div className="space-y-0.5">
+                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {tOv('poolCashBalanceHint')}
+                  </div>
+                  <div
+                    className={`text-base font-bold font-mono tabular-nums ${
+                      treasury.fundSources.centralAccountCashBalance > 0
+                        ? 'text-emerald-700 dark:text-[#00ED64]'
+                        : 'text-slate-900 dark:text-white'
+                    }`}
+                  >
+                    {formatMoney(treasury.fundSources.centralAccountCashBalance, ccy)}
+                  </div>
                 </div>
                 <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                   {tOv('poolOwnReserveUsed', {
@@ -1103,18 +1185,49 @@ export function OverviewView({
                 </div>
               </div>
 
-              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2">
-                <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  {tOv('poolP2pSettledTitle')}
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5 border-t sm:border-t-0 xl:border-t-0 border-slate-100 dark:border-[#163948]">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
+                  <span className="truncate">{tOv('poolP2pSettledTitle')}</span>
+                  <ArrowRightLeft className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
                 </div>
-                <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                  {formatMoney(treasury.fundSources.p2pDirectSettledTotal, ccy)}
+                <div className="space-y-0.5">
+                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {tOv('poolSettledPendingHint')}
+                  </div>
+                  <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                    <span
+                      className={
+                        p2pSettledTotal > 0
+                          ? 'text-emerald-700 dark:text-[#00ED64]'
+                          : 'text-slate-900 dark:text-white'
+                      }
+                    >
+                      {formatMoney(p2pSettledTotal, ccy)}
+                    </span>{' '}
+                    <span className="text-slate-400 dark:text-slate-500 font-normal">/</span>{' '}
+                    <span>{formatMoney(p2pPendingAmount, ccy)}</span>
+                  </div>
                 </div>
-                <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  {tOv('poolP2pPendingAck', {
-                    count: treasury.fundSources.p2pPendingAckCount,
-                    amount: formatMoney(treasury.fundSources.p2pPendingAckAmount, ccy),
-                  })}
+                <div className="space-y-1.5">
+                  {p2pTotalVolume > 0 && (
+                    <div className="flex items-center gap-2">
+                      <div className="h-1.5 flex-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-emerald-600 dark:bg-[#00ED64] transition-all duration-300"
+                          style={{ width: `${p2pSettledPct}%` }}
+                        />
+                      </div>
+                      <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                        {p2pSettledPct}%
+                      </span>
+                    </div>
+                  )}
+                  <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    {tOv('poolP2pPendingAck', {
+                      count: treasury.fundSources.p2pPendingAckCount,
+                      amount: formatMoney(treasury.fundSources.p2pPendingAckAmount, ccy),
+                    })}
+                  </div>
                 </div>
               </div>
             </div>

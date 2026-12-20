@@ -1040,7 +1040,7 @@ export function BalanceSheetView({
             {
               id: 'pool-installment-refunds-avail',
               group: 'Separated Fund Pools',
-              variable: 'Kisti Installment Refunds Pool (Available)',
+              variable: 'Installment Refunds Pool (Available)',
               basis: '=InstallmentRefundsInflow − DisbursedFromRefunds',
               prevValue: fmt(fundSources.installmentRefundsInflow),
               currValue: `−${fmt(fundSources.installmentRefundsDisbursed)}`,

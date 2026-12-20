@@ -4191,7 +4191,7 @@ export function CommitteeDeskView({
                           ) : null}
                           {item.installmentNumbers && item.installmentNumbers.length > 1 ? (
                             <span>
-                              · Kisti {item.installmentNumbers.map((n) => `#${n}`).join(', ')}
+                              · Installment {item.installmentNumbers.map((n) => `#${n}`).join(', ')}
                             </span>
                           ) : item.installmentNumber ? (
                             <span>
