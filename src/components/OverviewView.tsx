@@ -272,6 +272,16 @@ export function OverviewView({
           )
         )
       : 0;
+  const thisMonthInstallmentPct =
+    treasury.thisMonthHasanInstallmentNeed > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (treasury.thisMonthHasanInstallmentCollected / treasury.thisMonthHasanInstallmentNeed) *
+              100
+          )
+        )
+      : 0;
   const thisMonthClearancePct =
     treasury.thisMonthClearanceTotalMembers > 0
       ? Math.round(
@@ -943,17 +953,23 @@ export function OverviewView({
         </div>
 
         {activePulseView === 'pulse' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-[#163948]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-[#163948]">
             <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
               <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
                 <span className="truncate">{t('sheets.thisMonthContribution')}</span>
                 <CalendarCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
               </div>
-              <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {formatMoney(treasury.thisMonthContributionCollected, ccy)}{' '}
-                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                  / {formatMoney(treasury.thisMonthContributionTarget, ccy)}
-                </span>
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {tOv('targetCollectionHint')}
+                </div>
+                <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                  <span className="text-emerald-700 dark:text-[#00ED64]">
+                    {formatMoney(treasury.thisMonthContributionCollected, ccy)}
+                  </span>{' '}
+                  <span className="text-slate-400 dark:text-slate-500 font-normal">/</span>{' '}
+                  <span>{formatMoney(treasury.thisMonthContributionTarget, ccy)}</span>
+                </div>
               </div>
               <div className="flex items-center gap-2">
                 <div className="h-1.5 flex-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
@@ -969,55 +985,60 @@ export function OverviewView({
             </div>
 
             <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
-              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">
-                {t('sheets.thisMonthDue')}
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
+                <span className="truncate">{t('sheets.thisMonthHasanInstallment')}</span>
+                <HandCoins className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
               </div>
-              <div
-                className={`text-base font-bold font-mono tabular-nums ${
-                  treasury.thisMonthDueRemaining > 0
-                    ? 'text-amber-700 dark:text-amber-400'
-                    : 'text-emerald-700 dark:text-emerald-400'
-                }`}
-              >
-                {formatMoney(treasury.thisMonthDueRemaining, ccy)}{' '}
-                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                  / {formatMoney(treasury.thisMonthDueTarget, ccy)}
-                </span>
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {tOv('targetCollectionHint')}
+                </div>
+                <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                  <span className="text-emerald-700 dark:text-[#00ED64]">
+                    {formatMoney(treasury.thisMonthHasanInstallmentCollected, ccy)}
+                  </span>{' '}
+                  <span className="text-slate-400 dark:text-slate-500 font-normal">/</span>{' '}
+                  <span>{formatMoney(treasury.thisMonthHasanInstallmentNeed, ccy)}</span>
+                </div>
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                {treasury.thisMonthDueRemaining === 0
-                  ? t('sheets.allTargetsCollected')
-                  : t('sheets.pendingCollectionCycle')}
-              </div>
+              {treasury.thisMonthHasanInstallmentNeed > 0 ? (
+                <div className="flex items-center gap-2">
+                  <div className="h-1.5 flex-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-amber-500 dark:bg-amber-400 transition-all duration-300"
+                      style={{ width: `${thisMonthInstallmentPct}%` }}
+                    />
+                  </div>
+                  <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                    {thisMonthInstallmentPct}%
+                  </span>
+                </div>
+              ) : (
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {t('sheets.noInstallmentsDue')}
+                </div>
+              )}
             </div>
 
-            <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5 border-t sm:border-t-0 xl:border-t-0 border-slate-100 dark:border-[#163948]">
-              <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">
-                {t('sheets.thisMonthHasanInstallment')}
-              </div>
-              <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {formatMoney(treasury.thisMonthHasanInstallmentCollected, ccy)}{' '}
-                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                  / {formatMoney(treasury.thisMonthHasanInstallmentNeed, ccy)}
-                </span>
-              </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                {treasury.thisMonthHasanInstallmentNeed > 0
-                  ? t('sheets.installmentsDueCollected')
-                  : t('sheets.noInstallmentsDue')}
-              </div>
-            </div>
-
-            <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5 border-t sm:border-t-0 xl:border-t-0 border-slate-100 dark:border-[#163948]">
+            <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
               <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
                 <span className="truncate">{t('sheets.thisMonthClearance')}</span>
                 <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
               </div>
-              <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {treasury.thisMonthClearanceClearedMembers}{' '}
-                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                  / {treasury.thisMonthClearanceTotalMembers} {tOv('clearedMembersSuffix')}
-                </span>
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {tOv('clearedTargetHint')}
+                </div>
+                <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                  <span className="text-emerald-700 dark:text-[#00ED64]">
+                    {treasury.thisMonthClearanceClearedMembers}
+                  </span>{' '}
+                  <span className="text-slate-400 dark:text-slate-500 font-normal">/</span>{' '}
+                  <span>{treasury.thisMonthClearanceTotalMembers}</span>{' '}
+                  <span className="text-xs font-normal font-sans text-slate-500 dark:text-slate-400">
+                    {tOv('clearedMembersSuffix')}
+                  </span>
+                </div>
               </div>
               <div className="flex items-center gap-2">
                 <div className="h-1.5 flex-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
@@ -1090,15 +1111,10 @@ export function OverviewView({
                   {formatMoney(treasury.fundSources.p2pDirectSettledTotal, ccy)}
                 </div>
                 <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  {treasury.monthlyLiquidityPlan && treasury.monthlyLiquidityPlan.shortfallAmount > 0
-                    ? tOv('poolMonthlyShortfallDeferred', {
-                        shortfall: formatMoney(treasury.monthlyLiquidityPlan.shortfallAmount, ccy),
-                        deferred: treasury.monthlyLiquidityPlan.deferredLoansCount,
-                      })
-                    : tOv('poolP2pPendingAck', {
-                        count: treasury.fundSources.p2pPendingAckCount,
-                        amount: formatMoney(treasury.fundSources.p2pPendingAckAmount, ccy),
-                      })}
+                  {tOv('poolP2pPendingAck', {
+                    count: treasury.fundSources.p2pPendingAckCount,
+                    amount: formatMoney(treasury.fundSources.p2pPendingAckAmount, ccy),
+                  })}
                 </div>
               </div>
             </div>

@@ -20,6 +20,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { AppLocale } from '../i18n/config.ts';
+import { translateRoleLabel } from '../i18n/messages.ts';
 import Skeleton from 'react-loading-skeleton';
 import { queryKeys } from '../lib/queryKeys.ts';
 import type {
@@ -31,6 +32,7 @@ import type {
   NotificationType,
   PublicUser,
   PushNotificationStatusResponse,
+  SessionRole,
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import {
@@ -46,6 +48,7 @@ import {
   canAccessDashboardSection,
   getDeskLabel,
   resolveDashboardRoleAccess,
+  resolveRoleAccessForSessionRole,
 } from '../utils/navigation.ts';
 import { scrollFilterButtonWithNeighbors } from '../utils/scrollFilterBar.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
@@ -58,6 +61,11 @@ import {
   isNotificationForUser,
 } from './NotificationBlinkMarker.tsx';
 import { groupNotificationsForView } from '../utils/notificationGroups.ts';
+import {
+  filterNotificationsByRoleScope,
+  resolvePrimaryNotificationRoleForUser,
+  type NotificationRoleScope,
+} from '../utils/notificationRoles.ts';
 import { useToast } from './ToastProvider.tsx';
 
 interface NotificationsViewProps {
@@ -178,7 +186,7 @@ export function NotificationsView({
   const locale = useLocale() as AppLocale;
   const tNotif = useTranslations('Notifications');
   const t = useTranslations('Notifications.view');
-  const { setUser } = useCoopSession();
+  const { setUser, switchSessionRole } = useCoopSession();
   const toast = useToast();
   const roleAccess = useMemo(
     () =>
@@ -187,13 +195,13 @@ export function NotificationsView({
         isShuraMember: isShuraMember ?? isCommitteeStaff,
         isBankHolderMember,
         isSmsReceiver,
+        availableSessionRoles: user.availableSessionRoles,
       }),
     [user, isAccountsMember, isShuraMember, isBankHolderMember, isCommitteeStaff, isSmsReceiver]
   );
+  const availableRoles = roleAccess.availableSessionRoles;
+  const isMultiRoleUser = availableRoles.length > 1;
   const isStaff = roleAccess.isStaff;
-  const canDeskQard = canAccessCommitteeDeskTab('qard-hasan', roleAccess);
-  const canDeskContributions = canAccessCommitteeDeskTab('contributions', roleAccess);
-  const canAccessMemberQard = canAccessDashboardSection('qard-hasan', roleAccess);
 
   const getTypeLabel = (type: NotificationType) => {
     const key = `types.${type}`;
@@ -202,6 +210,7 @@ export function NotificationsView({
   const [notifications, setNotifications] = useState<EmailNotification[]>([]);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
+  const [roleScope, setRoleScope] = useState<NotificationRoleScope>(roleAccess.activeSessionRole);
   const [filterType, setFilterType] = useState<'all' | 'queued' | 'sent'>('all');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [generatingReminders, setGeneratingReminders] = useState(false);
@@ -243,6 +252,39 @@ export function NotificationsView({
       setPrefs(user.notificationPreferences);
     }
   }, [user.notificationPreferences]);
+
+  // Keep notification role filter aligned when the user switches active session role
+  useEffect(() => {
+    setRoleScope(roleAccess.activeSessionRole);
+  }, [roleAccess.activeSessionRole]);
+
+  const effectiveRoleScope: NotificationRoleScope = useMemo(() => {
+    if (!isMultiRoleUser) return roleAccess.activeSessionRole;
+    if (roleScope === 'all_my_roles') return 'all_my_roles';
+    return availableRoles.includes(roleScope) ? roleScope : roleAccess.activeSessionRole;
+  }, [isMultiRoleUser, roleScope, availableRoles, roleAccess.activeSessionRole]);
+
+  const runWithNotificationRole = useCallback(
+    async (targetRole: SessionRole | null, action: () => void) => {
+      if (
+        targetRole &&
+        isMultiRoleUser &&
+        availableRoles.includes(targetRole) &&
+        targetRole !== roleAccess.activeSessionRole
+      ) {
+        try {
+          await switchSessionRole(targetRole);
+          toast.info(
+            t('roleSwitchedForAction', { role: translateRoleLabel(targetRole, locale) })
+          );
+        } catch {
+          // Proceed with current session role if switching fails
+        }
+      }
+      action();
+    },
+    [isMultiRoleUser, availableRoles, roleAccess.activeSessionRole, switchSessionRole, toast, t, locale]
+  );
 
   const queryClient = useQueryClient();
   const tRef = useRef(t);
@@ -562,14 +604,56 @@ export function NotificationsView({
     });
   }
 
+  const roleScopedNotifications = useMemo(
+    () =>
+      filterNotificationsByRoleScope(
+        notifications,
+        effectiveRoleScope,
+        user,
+        availableRoles
+      ),
+    [notifications, effectiveRoleScope, user, availableRoles]
+  );
+
+  const roleUnreadCounts = useMemo(() => {
+    const counts: Partial<Record<NotificationRoleScope, number>> = {};
+    if (!isMultiRoleUser) return counts;
+    for (const role of availableRoles) {
+      const scoped = filterNotificationsByRoleScope(notifications, role, user, availableRoles);
+      const roleIsStaff = role !== 'member';
+      counts[role] = groupNotificationsForView(scoped, user, roleIsStaff).filter(
+        (g) => g.isUnread
+      ).length;
+    }
+    const allScoped = filterNotificationsByRoleScope(
+      notifications,
+      'all_my_roles',
+      user,
+      availableRoles
+    );
+    counts.all_my_roles = groupNotificationsForView(
+      allScoped,
+      user,
+      availableRoles.some((r) => r !== 'member')
+    ).filter((g) => g.isUnread).length;
+    return counts;
+  }, [notifications, user, availableRoles, isMultiRoleUser]);
+
   const queuedItems = useMemo(
-    () => notifications.filter((n) => n.deliveryStatus === 'queued'),
-    [notifications]
+    () => roleScopedNotifications.filter((n) => n.deliveryStatus === 'queued'),
+    [roleScopedNotifications]
   );
 
   const groupedNotifications = useMemo(
-    () => groupNotificationsForView(notifications, user, isCommitteeStaff),
-    [notifications, user, isCommitteeStaff]
+    () =>
+      groupNotificationsForView(
+        roleScopedNotifications,
+        user,
+        effectiveRoleScope === 'all_my_roles'
+          ? isCommitteeStaff || availableRoles.some((r) => r !== 'member')
+          : effectiveRoleScope !== 'member'
+      ),
+    [roleScopedNotifications, user, effectiveRoleScope, isCommitteeStaff, availableRoles]
   );
 
   const queuedGroupsCount = useMemo(
@@ -723,6 +807,94 @@ export function NotificationsView({
             )}
           </div>
         </div>
+
+        {isMultiRoleUser && (
+          <div
+            role="tablist"
+            aria-label={t('roleFilterAria')}
+            className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth items-center gap-1 p-0.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/75 dark:border-slate-700/75 w-full sm:w-fit max-w-full"
+          >
+            {availableRoles.map((roleOpt) => {
+              const active = effectiveRoleScope === roleOpt;
+              const unread = roleUnreadCounts[roleOpt] || 0;
+              return (
+                <button
+                  key={roleOpt}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={(e) => {
+                    setRoleScope(roleOpt);
+                    scrollFilterButtonWithNeighbors(e.currentTarget);
+                  }}
+                  className={`relative px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="notif-role-pill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-teal-700 dark:bg-teal-600 shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-1.5">
+                    <span>{translateRoleLabel(roleOpt, locale)}</span>
+                    {unread > 0 && (
+                      <span
+                        className={`font-mono tabular-nums text-[11px] font-semibold ${
+                          active
+                            ? 'text-teal-50'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                        }`}
+                      >
+                        ({unread})
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveRoleScope === 'all_my_roles'}
+              onClick={(e) => {
+                setRoleScope('all_my_roles');
+                scrollFilterButtonWithNeighbors(e.currentTarget);
+              }}
+              className={`relative px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                effectiveRoleScope === 'all_my_roles'
+                  ? 'text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {effectiveRoleScope === 'all_my_roles' && (
+                <motion.span
+                  layoutId="notif-role-pill"
+                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 rounded-lg bg-teal-700 dark:bg-teal-600 shadow-xs"
+                />
+              )}
+              <span className="relative z-10 inline-flex items-center gap-1.5">
+                <span>{t('roleFilterAll')}</span>
+                {(roleUnreadCounts.all_my_roles || 0) > 0 && (
+                  <span
+                    className={`font-mono tabular-nums text-[11px] font-semibold ${
+                      effectiveRoleScope === 'all_my_roles'
+                        ? 'text-teal-50'
+                        : 'text-emerald-700 dark:text-emerald-400'
+                    }`}
+                  >
+                    ({roleUnreadCounts.all_my_roles})
+                  </span>
+                )}
+              </span>
+            </button>
+          </div>
+        )}
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800/80">
           <div className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth items-center gap-1 p-0.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/75 dark:border-slate-700/75 w-full sm:w-fit max-w-full">
@@ -1048,6 +1220,25 @@ export function NotificationsView({
                       >
                         {getTypeLabel(group.type)}
                       </span>
+                      {isMultiRoleUser && effectiveRoleScope === 'all_my_roles' && (() => {
+                        const targetRole = resolvePrimaryNotificationRoleForUser(
+                          item,
+                          user,
+                          availableRoles,
+                          roleAccess.activeSessionRole
+                        );
+                        if (!targetRole) return null;
+                        return (
+                          <>
+                            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                              ·
+                            </span>
+                            <span className="font-medium text-teal-700 dark:text-teal-400">
+                              {translateRoleLabel(targetRole, locale)}
+                            </span>
+                          </>
+                        );
+                      })()}
                       <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                         ·
                       </span>
@@ -1151,13 +1342,42 @@ export function NotificationsView({
                         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:pt-2 shrink-0 [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:justify-center [&>button]:min-h-[44px] sm:[&>button]:min-h-0">
                           {(() => {
                             const subjLower = group.title.toLowerCase();
+                            const targetRoleForAction: SessionRole =
+                              (effectiveRoleScope !== 'all_my_roles'
+                                ? effectiveRoleScope
+                                : resolvePrimaryNotificationRoleForUser(
+                                    item,
+                                    user,
+                                    availableRoles,
+                                    roleAccess.activeSessionRole
+                                  )) || roleAccess.activeSessionRole;
+                            const actionRoleAccess = resolveRoleAccessForSessionRole(
+                              targetRoleForAction,
+                              { isSmsReceiver, availableSessionRoles: availableRoles }
+                            );
+                            const actionCanDeskQard = canAccessCommitteeDeskTab(
+                              'qard-hasan',
+                              actionRoleAccess
+                            );
+                            const actionCanDeskContributions = canAccessCommitteeDeskTab(
+                              'contributions',
+                              actionRoleAccess
+                            );
+                            const actionCanAccessMemberQard = canAccessDashboardSection(
+                              'qard-hasan',
+                              actionRoleAccess
+                            );
+                            const actionCanAccessVoting = canAccessDashboardSection(
+                              'voting',
+                              actionRoleAccess
+                            );
                             const deskLabel = getDeskLabel(
-                              roleAccess.baseRole,
+                              actionRoleAccess.baseRole,
                               locale,
-                              roleAccess.activeSessionRole
+                              actionRoleAccess.activeSessionRole
                             );
                             if (
-                              canDeskQard &&
+                              actionCanDeskQard &&
                               group.type === 'loan_vote_requested' &&
                               (subjLower.includes('initiate vote') || subjLower.includes('ready to initiate')) &&
                               onOpenManagerDeskTab
@@ -1169,7 +1389,9 @@ export function NotificationsView({
                                     if (group.viewerUnreadIds.length > 0) {
                                       void handleMarkGroupRead(group.viewerUnreadIds);
                                     }
-                                    onOpenManagerDeskTab('qard-hasan');
+                                    void runWithNotificationRole(targetRoleForAction, () =>
+                                      onOpenManagerDeskTab('qard-hasan')
+                                    );
                                   }}
                                   className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                                 >
@@ -1179,7 +1401,7 @@ export function NotificationsView({
                               );
                             }
                             if (
-                              canDeskContributions &&
+                              actionCanDeskContributions &&
                               group.type === 'contribution_placed_manager' &&
                               onOpenManagerDeskTab
                             ) {
@@ -1190,7 +1412,9 @@ export function NotificationsView({
                                     if (group.viewerUnreadIds.length > 0) {
                                       void handleMarkGroupRead(group.viewerUnreadIds);
                                     }
-                                    onOpenManagerDeskTab('contributions');
+                                    void runWithNotificationRole(targetRoleForAction, () =>
+                                      onOpenManagerDeskTab('contributions')
+                                    );
                                   }}
                                   className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                                 >
@@ -1201,6 +1425,7 @@ export function NotificationsView({
                             }
                             if (
                               (group.type === 'loan_vote_requested' || group.type === 'decision_vote_requested') &&
+                              actionCanAccessVoting &&
                               onNavigate
                             ) {
                               return (
@@ -1210,7 +1435,9 @@ export function NotificationsView({
                                     if (group.viewerUnreadIds.length > 0) {
                                       void handleMarkGroupRead(group.viewerUnreadIds);
                                     }
-                                    onNavigate('voting');
+                                    void runWithNotificationRole(targetRoleForAction, () =>
+                                      onNavigate('voting')
+                                    );
                                   }}
                                   className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                                 >
@@ -1230,7 +1457,7 @@ export function NotificationsView({
                                 group.type === 'loan_rejected_notice' ||
                                 group.type === 'loan_repayment_notice' ||
                                 group.type === 'loan_repayment_rejected') &&
-                              canAccessMemberQard &&
+                              actionCanAccessMemberQard &&
                               onNavigate
                             ) {
                               return (
@@ -1240,7 +1467,9 @@ export function NotificationsView({
                                     if (group.viewerUnreadIds.length > 0) {
                                       void handleMarkGroupRead(group.viewerUnreadIds);
                                     }
-                                    onNavigate('qard-hasan');
+                                    void runWithNotificationRole(targetRoleForAction, () =>
+                                      onNavigate('qard-hasan')
+                                    );
                                   }}
                                   className="px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                                 >
