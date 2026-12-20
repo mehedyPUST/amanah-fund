@@ -607,7 +607,7 @@ describe('Calculation fixes & financial precision', () => {
     // Unpaid dues: Dual owes 5,000 in 2026-04 + Bilal owes 3,000 in 2026-04 = 8,000
     expect(overviewM2.treasury.thisMonthDueRemaining).toBe(8000);
     // Partial deposit must NOT advance deadline to May
-    expect(overviewM2.personal.nextContributionDeadline).toBe('2026-04-30');
+    expect(overviewM2.personal.nextContributionDeadline).toBe('2026-04-15');
 
     // Once Bilal finishes 2026-04 (+3,000 pending), deadline advances to May
     state.contributions.push({
@@ -627,7 +627,7 @@ describe('Calculation fixes & financial precision', () => {
     });
 
     const overviewM2After = buildDashboardOverview(state, toPublic(state.users[2]), refDate);
-    expect(overviewM2After.personal.nextContributionDeadline).toBe('2026-05-31');
+    expect(overviewM2After.personal.nextContributionDeadline).toBe('2026-05-15');
   });
 
   it('buildMonthlySheetData aggregates multiple loans, zeroes pre-start targets, and preserves float precision', () => {

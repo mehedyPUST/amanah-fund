@@ -424,9 +424,10 @@ export function computeRequiredApprovals(state: VaultState): {
   return { activeVoters, requiredApprovals };
 }
 
-function getMonthEndDate(year: number, monthIndexZero: number): string {
-  const end = new Date(Date.UTC(year, monthIndexZero + 1, 0));
-  return end.toISOString().slice(0, 10);
+function getMonthDueDate(year: number, monthIndexZero: number, dueDay = 10): string {
+  const clampedDay = Math.min(28, Math.max(1, Math.floor(Number.isFinite(dueDay) ? dueDay : 10)));
+  const date = new Date(Date.UTC(year, monthIndexZero, clampedDay));
+  return date.toISOString().slice(0, 10);
 }
 
 function listBillingMonthsBetween(startYm: string, endYm: string): string[] {
@@ -725,9 +726,10 @@ export function buildDashboardOverview(
     isProjectMonthActive &&
     currentMonthTarget > 0 &&
     currentMonthSubmittedTotal >= currentMonthTarget;
+  const configuredMonthlyDueDay = state.fundConfig.monthlyDueDay ?? 10;
   const nextContributionDeadline = hasCurrentMonthApprovedOrPending
-    ? getMonthEndDate(dhakaYear, dhakaMonth)
-    : getMonthEndDate(dhakaYear, dhakaMonth - 1);
+    ? getMonthDueDate(dhakaYear, dhakaMonth, configuredMonthlyDueDay)
+    : getMonthDueDate(dhakaYear, dhakaMonth - 1, configuredMonthlyDueDay);
 
   let dueContributionMonths = 0;
   let dueContributionAmount = 0;
