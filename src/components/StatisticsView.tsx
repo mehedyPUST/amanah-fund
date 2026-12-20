@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { BarChart3 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -11,11 +12,26 @@ import type {
   LoanRequest,
   PublicUser,
 } from '../types/coop.ts';
+import { formatBillingMonth, getDhakaCurrentYearMonth } from '../utils/format.ts';
 import { resolveDashboardRoleAccess } from '../utils/navigation.ts';
+import {
+  computeCollectionClearanceStats,
+  computeExecutiveStats,
+  computeLoanPortfolioStats,
+} from '../utils/statisticsAnalytics.ts';
 import { AuditTrendsCharts } from './AuditTrendsCharts.tsx';
 import { ContributionLeaderboard } from './ContributionLeaderboard.tsx';
 import { MonthlyFinancialSnapshot } from './MonthlyFinancialSnapshot.tsx';
+import {
+  CollectionAndClearanceSection,
+  FundSourcesAndCapacitySection,
+  LoanPortfolioAnalyticsSection,
+  PersonalBenchmarkCard,
+  StatisticsExecutiveKpis,
+} from './StatisticsPanels.tsx';
 import { TreasuryGrowthChart } from './TreasuryGrowthChart.tsx';
+
+type StatisticsTab = 'all' | 'treasury' | 'loans' | 'members';
 
 interface StatisticsViewProps {
   overview: DashboardOverview | null;
@@ -37,99 +53,230 @@ export function StatisticsView({
   onViewMemberProfile,
 }: StatisticsViewProps) {
   const t = useTranslations('Statistics');
+  const [activeTab, setActiveTab] = useState<StatisticsTab>('all');
+
   const ccy = overview?.config.currency || 'BDT';
   const monthlySeries = overview?.monthlySeries || [];
+  const activeMonthKey = overview?.treasury.thisMonthKey || getDhakaCurrentYearMonth().monthKey;
+  const monthLabel = formatBillingMonth(activeMonthKey);
 
   const roleAccess = resolveDashboardRoleAccess(user, overview?.personal);
   const isReviewer =
     roleAccess.isAdmin || roleAccess.isAccountsMember || roleAccess.isShuraMember;
   const memberNavigate = roleAccess.isAdmin ? undefined : onNavigate;
 
+  const executiveStats = useMemo(
+    () => computeExecutiveStats(overview, user),
+    [overview, user]
+  );
+
+  const loanPortfolio = useMemo(
+    () => computeLoanPortfolioStats(loans, overview?.config ?? null),
+    [loans, overview?.config]
+  );
+
+  const collectionStats = useMemo(
+    () => computeCollectionClearanceStats(overview, 6),
+    [overview]
+  );
+
+  const tabs: Array<{ id: StatisticsTab; label: string }> = [
+    { id: 'all', label: t('tabAll') },
+    { id: 'treasury', label: t('tabTreasury') },
+    { id: 'loans', label: t('tabLoans') },
+    { id: 'members', label: t('tabMembers') },
+  ];
+
+  const showTreasury = activeTab === 'all' || activeTab === 'treasury';
+  const showLoans = activeTab === 'all' || activeTab === 'loans';
+  const showMembers = activeTab === 'all' || activeTab === 'members';
+
   return (
     <div className="space-y-4 sm:space-y-6">
+      {/* Header & Interactive View Tabs */}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
-        className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+        className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
       >
-        <div className="space-y-1">
-          {loading && !overview ? (
-            <>
-              <Skeleton width={150} height={13} />
-              <Skeleton width={235} height={22} />
-            </>
-          ) : (
-            <>
-              <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-[#00ED64] animate__animated animate__fadeIn">
-                <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t('eyebrow')}</span>
-              </div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white animate__animated animate__fadeIn">
-                {t('heading')}
-              </h2>
-            </>
-          )}
-        </div>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            {loading && !overview ? (
+              <>
+                <Skeleton width={180} height={13} />
+                <Skeleton width={250} height={24} />
+                <Skeleton width={290} height={12} />
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-[#00ED64]">
+                  <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t('eyebrow')}</span>
+                </div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  {t('heading')}
+                </h2>
+                {overview && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                    <span>
+                      {overview.phase === 'halal_investment'
+                        ? t('phaseInvestment')
+                        : t('phaseQard')}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">
+                      {t('daysRemaining', { days: Math.max(0, overview.daysUntilMaturity) })}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">
+                      {t('charterProgress', { pct: executiveStats.charterProgressPct })}
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
-          <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
-            {t('poolLiquidity')}{' '}
-            <strong className="text-emerald-700 dark:text-[#00ED64]">
-              {loading && !overview ? (
-                <Skeleton width={90} height={14} inline />
-              ) : overview ? (
-                `${overview.treasury.availableLiquidity.toLocaleString('en-US')} ${ccy}`
-              ) : (
-                '—'
-              )}
-            </strong>
-          </span>
+          <div
+            role="tablist"
+            aria-label={t('tabsAria')}
+            className="flex flex-nowrap items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90 overflow-x-auto no-scrollbar max-w-full shrink-0"
+          >
+            {tabs.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative min-h-[36px] sm:min-h-0 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'text-slate-900 dark:text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="statistics-section-tab-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </motion.div>
 
-      <MonthlyFinancialSnapshot
-        contributions={contributions}
-        loans={loans}
-        config={overview?.config || null}
-        overview={overview}
-        isReviewer={isReviewer}
-        loading={loading}
-        onNavigate={memberNavigate ? (target) => memberNavigate(target) : undefined}
-      />
-
-      <TreasuryGrowthChart
-        contributions={contributions}
-        loans={loans}
-        monthlySeries={monthlySeries}
+      {/* Executive KPI Strip */}
+      <StatisticsExecutiveKpis
+        stats={executiveStats}
+        monthLabel={monthLabel}
         currency={ccy}
-        currentUserId={user.id}
-        isReviewer={isReviewer}
-        centralBalance={overview?.treasury.centralBalance || 0}
-        projectStartDate={overview?.config.projectStartDate}
-        loading={loading}
-        onSubmitContribution={
-          memberNavigate ? () => memberNavigate('monthly-contribution') : undefined
-        }
-      />
-
-      <AuditTrendsCharts
-        contributions={contributions}
-        loans={loans}
-        monthlySeries={monthlySeries}
-        currency={ccy}
-        isReviewer={isReviewer}
-        projectStartDate={overview?.config.projectStartDate}
-        loading={loading && monthlySeries.length === 0}
-      />
-
-      <ContributionLeaderboard
-        entries={overview?.leaderboard || []}
-        config={overview?.config || null}
         loading={loading && !overview}
-        onNavigate={memberNavigate}
-        onViewMemberProfile={onViewMemberProfile}
       />
+
+      {/* Separated Fund Sources + Monthly Liquidity & Priority Plan */}
+      {(showTreasury || showLoans) && (
+        <FundSourcesAndCapacitySection
+          overview={overview}
+          currency={ccy}
+          isReviewer={isReviewer}
+          loading={loading}
+          onNavigate={onNavigate}
+        />
+      )}
+
+      {/* Treasury & Cashflow Analytics */}
+      {showTreasury && (
+        <>
+          <MonthlyFinancialSnapshot
+            contributions={contributions}
+            loans={loans}
+            config={overview?.config || null}
+            overview={overview}
+            isReviewer={isReviewer}
+            loading={loading}
+            onNavigate={memberNavigate ? (target) => memberNavigate(target) : undefined}
+          />
+
+          <TreasuryGrowthChart
+            contributions={contributions}
+            loans={loans}
+            monthlySeries={monthlySeries}
+            currency={ccy}
+            currentUserId={user.id}
+            isReviewer={isReviewer}
+            centralBalance={overview?.treasury.centralBalance || 0}
+            projectStartDate={overview?.config.projectStartDate}
+            loading={loading}
+            onSubmitContribution={
+              memberNavigate ? () => memberNavigate('monthly-contribution') : undefined
+            }
+          />
+        </>
+      )}
+
+      {/* Qard Hasan Portfolio Health */}
+      {showLoans && (
+        <LoanPortfolioAnalyticsSection
+          portfolio={loanPortfolio}
+          currency={ccy}
+          loading={loading && loans.length === 0}
+        />
+      )}
+
+      {/* Cooperative Collection Target vs Actual & Member Clearance */}
+      {showMembers && (
+        <CollectionAndClearanceSection
+          stats={collectionStats}
+          monthLabel={monthLabel}
+          currency={ccy}
+          loading={loading && !overview}
+          onSubmitSavings={
+            memberNavigate ? () => memberNavigate('monthly-contribution') : undefined
+          }
+        />
+      )}
+
+      {/* Combined Contributions vs Loans Trends */}
+      {(activeTab === 'all' || activeTab === 'treasury') && (
+        <AuditTrendsCharts
+          contributions={contributions}
+          loans={loans}
+          monthlySeries={monthlySeries}
+          currency={ccy}
+          isReviewer={isReviewer}
+          projectStartDate={overview?.config.projectStartDate}
+          loading={loading && monthlySeries.length === 0}
+        />
+      )}
+
+      {/* Personal Benchmark + Cooperative Contribution Leaderboard */}
+      {showMembers && (
+        <>
+          {!roleAccess.isAdmin && (
+            <PersonalBenchmarkCard
+              stats={executiveStats}
+              currency={ccy}
+              onOpenMyAmanah={() => onNavigate('my-amanah')}
+            />
+          )}
+
+          <ContributionLeaderboard
+            entries={overview?.leaderboard || []}
+            config={overview?.config || null}
+            loading={loading && !overview}
+            onNavigate={memberNavigate}
+            onViewMemberProfile={onViewMemberProfile}
+          />
+        </>
+      )}
     </div>
   );
 }
