@@ -111,6 +111,8 @@ interface ContributionsViewProps {
   user: PublicUser;
   loading: boolean;
   initialBillingMonth?: string | null;
+  initialP2pRequest?: { assignmentId: string; key: number } | null;
+  initialOpenCentralRequest?: { billingMonth?: string; key: number } | null;
   isAccountsMember?: boolean;
   isSmsReceiver?: boolean;
   hasDesignatedSmsReceiver?: boolean;
@@ -126,6 +128,8 @@ export function ContributionsView({
   user,
   loading,
   initialBillingMonth,
+  initialP2pRequest = null,
+  initialOpenCentralRequest = null,
   isAccountsMember = false,
   isSmsReceiver = false,
   hasDesignatedSmsReceiver = false,
@@ -480,6 +484,26 @@ export function ContributionsView({
       senderInputRef.current?.focus();
     }, 180);
   }
+
+  const lastHandledP2pRequestKeyRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!initialP2pRequest || isAdmin) return;
+    if (lastHandledP2pRequestKeyRef.current === initialP2pRequest.key) return;
+    const match = myAssignedP2pContributions.find(
+      (item) => item.id === initialP2pRequest.assignmentId
+    );
+    if (!match) return;
+    lastHandledP2pRequestKeyRef.current = initialP2pRequest.key;
+    openDepositForP2pDirective(match);
+  });
+
+  const lastHandledCentralRequestKeyRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!initialOpenCentralRequest || isAdmin) return;
+    if (lastHandledCentralRequestKeyRef.current === initialOpenCentralRequest.key) return;
+    lastHandledCentralRequestKeyRef.current = initialOpenCentralRequest.key;
+    openDepositModal(initialOpenCentralRequest.billingMonth);
+  });
 
   function showNotice(
     tone: 'emerald' | 'amber' | 'red' | 'slate',

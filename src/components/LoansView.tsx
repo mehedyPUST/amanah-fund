@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
@@ -89,6 +89,8 @@ interface LoansViewProps {
   totalPoolAmount?: number;
   fundSources?: FundSourcePoolsSummary | null;
   monthlyLiquidityPlan?: MonthlyLiquidityPlanSummary | null;
+  initialP2pRequest?: { assignmentId: string; key: number } | null;
+  initialOpenCentralRepayRequest?: { key: number } | null;
   onOpenLoanModal?: () => void;
   onResubmitLoan?: (loan: LoanRequest) => void;
   onViewMemberProfile?: (memberId: string) => void;
@@ -133,6 +135,8 @@ export function LoansView({
   totalPoolAmount = 0,
   fundSources = null,
   monthlyLiquidityPlan = null,
+  initialP2pRequest = null,
+  initialOpenCentralRepayRequest = null,
   onOpenLoanModal,
   onResubmitLoan,
   onViewMemberProfile,
@@ -442,6 +446,35 @@ export function LoansView({
     }
     void loadRepayP2pTargets(borrowerLoan.id);
   }
+
+  const lastHandledP2pRequestKeyRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!initialP2pRequest || isAdmin) return;
+    if (lastHandledP2pRequestKeyRef.current === initialP2pRequest.key) return;
+    const match = myAssignedP2pInstallments.find(
+      (item) => item.id === initialP2pRequest.assignmentId
+    );
+    if (!match) return;
+    lastHandledP2pRequestKeyRef.current = initialP2pRequest.key;
+    openRepayForP2pDirective(match);
+  });
+
+  const lastHandledCentralRepayKeyRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!initialOpenCentralRepayRequest || isAdmin) return;
+    if (lastHandledCentralRepayKeyRef.current === initialOpenCentralRepayRequest.key) return;
+    const borrowerLoan = effectiveLoans.find(
+      (l) => l.borrowerId === user.id && l.status === 'active'
+    );
+    if (!borrowerLoan) return;
+    const dueInsts = borrowerLoan.installments.filter(
+      (inst) => getInstallmentRemainingDueBeforeP2p(inst) > 0
+    );
+    if (dueInsts.length === 0) return;
+    lastHandledCentralRepayKeyRef.current = initialOpenCentralRepayRequest.key;
+    setSelectedLoanId(borrowerLoan.id);
+    openConsolidatedRepayForm(borrowerLoan, dueInsts);
+  });
 
   function showNotice(
     tone: 'emerald' | 'amber' | 'red' | 'slate',

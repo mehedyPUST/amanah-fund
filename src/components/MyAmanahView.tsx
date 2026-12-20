@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowRightLeft,
   Calendar,
   CheckCircle2,
   Clock,
@@ -15,20 +16,29 @@ import {
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import Skeleton from 'react-loading-skeleton';
+import { queryKeys } from '../lib/queryKeys.ts';
 import type {
   Contribution,
   DashboardOverview,
   LoanRequest,
+  P2pPaymentAssignment,
   PublicUser,
 } from '../types/coop.ts';
+import { api } from '../utils/api.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import { formatBillingMonth, formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';
 import { ContributionsView } from './ContributionsView.tsx';
 import { LoansView } from './LoansView.tsx';
+import { MonthlyPaymentAssignmentPanel } from './MonthlyPaymentAssignmentPanel.tsx';
 import { StatusText } from './StatusText.tsx';
 
-export type MyAmanahTab = 'overview' | 'contributions' | 'qard-hasan';
+export type MyAmanahTab =
+  | 'payment-assignment'
+  | 'overview'
+  | 'contributions'
+  | 'qard-hasan';
 
 interface MyAmanahViewProps {
   overview: DashboardOverview | null;
@@ -65,8 +75,23 @@ export function MyAmanahView({
 }: MyAmanahViewProps) {
   const t = useTranslations('MyAmanah');
   const [activeTab, setActiveTab] = useState<MyAmanahTab>(
-    requestedTab?.tab || (initialBillingMonth ? 'contributions' : 'overview')
+    requestedTab?.tab || (initialBillingMonth ? 'contributions' : 'payment-assignment')
   );
+  const [contribP2pRequest, setContribP2pRequest] = useState<{
+    assignmentId: string;
+    key: number;
+  } | null>(null);
+  const [contribCentralRequest, setContribCentralRequest] = useState<{
+    billingMonth?: string;
+    key: number;
+  } | null>(null);
+  const [loanP2pRequest, setLoanP2pRequest] = useState<{
+    assignmentId: string;
+    key: number;
+  } | null>(null);
+  const [loanCentralRepayRequest, setLoanCentralRepayRequest] = useState<{
+    key: number;
+  } | null>(null);
 
   useEffect(() => {
     if (requestedTab?.tab) {
@@ -83,6 +108,26 @@ export function MyAmanahView({
   function handleSelectTab(tab: MyAmanahTab) {
     setActiveTab(tab);
     onTabChange?.(tab);
+  }
+
+  function handlePayP2pAssignment(assignment: P2pPaymentAssignment) {
+    if (assignment.paymentType === 'installment') {
+      setLoanP2pRequest({ assignmentId: assignment.id, key: Date.now() });
+      handleSelectTab('qard-hasan');
+      return;
+    }
+    setContribP2pRequest({ assignmentId: assignment.id, key: Date.now() });
+    handleSelectTab('contributions');
+  }
+
+  function handlePayCentralSavings(targetBillingMonth?: string) {
+    setContribCentralRequest({ billingMonth: targetBillingMonth, key: Date.now() });
+    handleSelectTab('contributions');
+  }
+
+  function handlePayCentralInstallment() {
+    setLoanCentralRepayRequest({ key: Date.now() });
+    handleSelectTab('qard-hasan');
   }
 
   const guarantorActionCount = useMemo(
@@ -130,12 +175,37 @@ export function MyAmanahView({
     );
   }, [overview, guarantorActionCount, isShuraMember, isAccountsMember]);
 
+  const p2pAssignmentsQuery = useQuery({
+    queryKey: queryKeys.dashboard.p2pAssignments(),
+    queryFn: () => api.getP2pAssignments(),
+    enabled: user.role !== 'admin',
+  });
+
+  const p2pAssignments = useMemo(
+    () => p2pAssignmentsQuery.data?.assignments || [],
+    [p2pAssignmentsQuery.data]
+  );
+
+  const assignedP2pForMeCount = useMemo(
+    () =>
+      p2pAssignments.filter(
+        (a) => a.payerUserId === user.id && a.status === 'assigned'
+      ).length,
+    [p2pAssignments, user.id]
+  );
+
   const tabs: Array<{
     id: MyAmanahTab;
     label: string;
     Icon: typeof Wallet;
     count: number;
   }> = [
+    {
+      id: 'payment-assignment',
+      label: t('tabPaymentAssignment'),
+      Icon: ArrowRightLeft,
+      count: assignedP2pForMeCount,
+    },
     { id: 'overview', label: t('tabOverview'), Icon: Wallet, count: 0 },
     { id: 'contributions', label: t('tabContributions'), Icon: CreditCard, count: contributionsCount },
     { id: 'qard-hasan', label: t('tabQardHasan'), Icon: HandCoins, count: qardHasanCount },
@@ -652,6 +722,23 @@ export function MyAmanahView({
         id={`my-amanah-panel-${activeTab}`}
         aria-labelledby={`my-amanah-tab-${activeTab}`}
       >
+        {activeTab === 'payment-assignment' && (
+          <MonthlyPaymentAssignmentPanel
+            overview={overview}
+            contributions={contributions}
+            loans={loans}
+            p2pAssignments={p2pAssignments}
+            user={user}
+            loading={loading || contributionsLoading || loansLoading}
+            p2pLoading={p2pAssignmentsQuery.isLoading}
+            onPayP2pAssignment={handlePayP2pAssignment}
+            onPayCentralSavings={handlePayCentralSavings}
+            onPayCentralInstallment={handlePayCentralInstallment}
+            onOpenSavingsTab={() => handleSelectTab('contributions')}
+            onRefresh={onRefresh}
+          />
+        )}
+
         {activeTab === 'overview' && renderOverviewPanel()}
 
         {activeTab === 'contributions' && (
@@ -661,6 +748,8 @@ export function MyAmanahView({
             user={user}
             loading={contributionsLoading}
             initialBillingMonth={initialBillingMonth}
+            initialP2pRequest={contribP2pRequest}
+            initialOpenCentralRequest={contribCentralRequest}
             isAccountsMember={isAccountsMember}
             isSmsReceiver={isSmsReceiver}
             hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
@@ -688,6 +777,8 @@ export function MyAmanahView({
             totalPoolAmount={overview?.treasury.totalContributionsPool || 0}
             fundSources={overview?.treasury.fundSources || null}
             monthlyLiquidityPlan={overview?.treasury.monthlyLiquidityPlan || null}
+            initialP2pRequest={loanP2pRequest}
+            initialOpenCentralRepayRequest={loanCentralRepayRequest}
             onOpenLoanModal={onOpenLoanModal}
             onResubmitLoan={onResubmitLoan}
             onViewMemberProfile={onViewMemberProfile}

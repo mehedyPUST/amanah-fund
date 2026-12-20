@@ -15,7 +15,11 @@ import {
   sessionRoleToBaseRole,
 } from './roles.ts';
 
-export type MyAmanahRequestedTab = 'overview' | 'contributions' | 'qard-hasan';
+export type MyAmanahRequestedTab =
+  | 'payment-assignment'
+  | 'overview'
+  | 'contributions'
+  | 'qard-hasan';
 
 export type DashboardPersonalRoleContext = Partial<
   Pick<
@@ -289,10 +293,13 @@ export function normalizeRequestedDashboardSection(
       : !access.isAdmin && (rawRequested === 'qard-hasan' || rawRequested === 'quard-hasan')
         ? 'qard-hasan'
         : aliased === 'my-amanah' &&
-            (rawTab === 'contributions' || rawTab === 'qard-hasan' || rawTab === 'overview')
+            (rawTab === 'payment-assignment' ||
+              rawTab === 'contributions' ||
+              rawTab === 'qard-hasan' ||
+              rawTab === 'overview')
           ? rawTab
           : aliased === 'my-amanah'
-            ? 'overview'
+            ? 'payment-assignment'
             : null;
 
   if (!aliased || !KNOWN_DASHBOARD_SECTIONS.has(aliased as DashboardSectionId)) {

@@ -1252,7 +1252,7 @@ export function DashboardShell() {
           : !isAdmin && sectionId === 'qard-hasan'
             ? 'qard-hasan'
             : !isAdmin && sectionId === 'my-amanah'
-              ? 'overview'
+              ? 'payment-assignment'
               : null;
       const mappedSectionId: DashboardSectionId = requestedAmanahTab ? 'my-amanah' : sectionId;
       if (!canActiveRoleOpenSection(mappedSectionId, roleAccess)) {
@@ -1280,7 +1280,9 @@ export function DashboardShell() {
       if (pushHistory && typeof window !== 'undefined') {
         const url = new URL(window.location.href);
         const expectedTabParam =
-          targetId === 'my-amanah' && requestedAmanahTab && requestedAmanahTab !== 'overview'
+          targetId === 'my-amanah' &&
+          requestedAmanahTab &&
+          requestedAmanahTab !== 'payment-assignment'
             ? requestedAmanahTab
             : null;
         const alreadyOnTarget =
@@ -1533,7 +1535,9 @@ export function DashboardShell() {
                 targetSection === 'my-amanah' ? normalizedForNextRole.myAmanahTab : null;
               const canonicalTab =
                 nextDeskTab ??
-                (nextMyAmanahTab && nextMyAmanahTab !== 'overview' ? nextMyAmanahTab : null);
+                (nextMyAmanahTab && nextMyAmanahTab !== 'payment-assignment'
+                  ? nextMyAmanahTab
+                  : null);
 
               const canonicalUrl = new URL(window.location.href);
               canonicalUrl.searchParams.set('page', targetSection);
@@ -1634,7 +1638,9 @@ export function DashboardShell() {
                   rawRequested === 'quard-hasan' ||
                   rawTab === 'qard-hasan'
                 ? 'qard-hasan'
-                : 'overview'
+                : rawTab === 'overview'
+                  ? 'overview'
+                  : 'payment-assignment'
             : undefined;
 
         setActiveSection(safeSection);
@@ -1702,7 +1708,11 @@ export function DashboardShell() {
       ) {
         const canonicalUrl = new URL(window.location.href);
         canonicalUrl.searchParams.set('page', valid);
-        if (valid === 'my-amanah' && normalizedTarget.myAmanahTab && normalizedTarget.myAmanahTab !== 'overview') {
+        if (
+          valid === 'my-amanah' &&
+          normalizedTarget.myAmanahTab &&
+          normalizedTarget.myAmanahTab !== 'payment-assignment'
+        ) {
           canonicalUrl.searchParams.set('tab', normalizedTarget.myAmanahTab);
         } else if (keepDeskTabParam && requestedDeskTab) {
           canonicalUrl.searchParams.set('tab', requestedDeskTab);
@@ -1858,12 +1868,13 @@ export function DashboardShell() {
                 ? 'contributions'
                 : target.targetSection === 'qard-hasan'
                   ? 'qard-hasan'
-                  : 'overview')
+                  : 'payment-assignment')
             : null;
         const nextDeskTab: CommitteeDeskTab | null =
           effectiveTarget === 'committee-desk' && target.deskTab ? target.deskTab : null;
         const expectedTabParam =
-          nextDeskTab ?? (nextMyAmanahTab && nextMyAmanahTab !== 'overview' ? nextMyAmanahTab : null);
+          nextDeskTab ??
+          (nextMyAmanahTab && nextMyAmanahTab !== 'payment-assignment' ? nextMyAmanahTab : null);
 
         if (typeof window !== 'undefined') {
           const url = new URL(window.location.href);
@@ -3555,7 +3566,7 @@ export function DashboardShell() {
                       if (typeof window !== 'undefined') {
                         const url = new URL(window.location.href);
                         url.searchParams.set('page', 'my-amanah');
-                        if (tab === 'overview') {
+                        if (tab === 'payment-assignment') {
                           url.searchParams.delete('tab');
                         } else {
                           url.searchParams.set('tab', tab);
