@@ -4,11 +4,13 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  BarChart3,
   CalendarCheck,
   CheckCircle2,
   ChevronRight,
   Clock,
   HandCoins,
+  MailWarning,
   RefreshCw,
   ShieldCheck,
   UserCheck,
@@ -118,9 +120,9 @@ export function OverviewView({
             <Skeleton width={116} height={40} borderRadius={12} />
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map((k) => (
-            <div key={k} className={`${SURFACE_CLASS} p-4 space-y-2.5`}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[1, 2, 3].map((k) => (
+            <div key={k} className={`${SURFACE_CLASS} p-4 sm:p-5 space-y-2.5`}>
               <Skeleton width="55%" height={13} />
               <Skeleton width="72%" height={28} />
               <Skeleton width="68%" height={12} />
@@ -387,6 +389,17 @@ export function OverviewView({
       onAction: () => onNavigate('member-registry'),
     });
   }
+  if (isAdmin && (treasury.emailQueueAttentionCount || 0) > 0) {
+    actionAlerts.push({
+      id: 'admin-email-queue',
+      tone: 'teal',
+      Icon: MailWarning,
+      title: tOv('emailQueueAlertTitle', { count: treasury.emailQueueAttentionCount || 0 }),
+      description: tOv('emailQueueAlertDesc'),
+      actionLabel: tOv('openSiteSettingsBtn'),
+      onAction: () => onNavigate('site-settings'),
+    });
+  }
 
   const queueRows: Array<{
     id: string;
@@ -489,6 +502,24 @@ export function OverviewView({
 
   const rateReviewStatus = isAdmin ? computeContributionRateReviewStatus(config) : null;
   const maxEligibleLoan = personal.eligibility?.effectiveMaxLoanAmount ?? config.maxLoanAmount;
+  const contribRemaining = Math.max(
+    0,
+    treasury.thisMonthContributionTarget - treasury.thisMonthContributionCollected
+  );
+  const installmentRemaining = Math.max(
+    0,
+    treasury.thisMonthHasanInstallmentNeed - treasury.thisMonthHasanInstallmentCollected
+  );
+  const deferredLoansCount =
+    treasury.deferredLoansCount ?? treasury.monthlyLiquidityPlan?.deferredLoansCount ?? 0;
+  const monthlyShortfall = treasury.monthlyLiquidityPlan?.shortfallAmount ?? 0;
+  const canDeskMeetings = canAccessCommitteeDeskTab('meetings-profiles', roleAccess);
+
+  const personalRankIndex = !isAdmin
+    ? overview.leaderboard.findIndex((e) => e.isSelf || e.userId === user.id)
+    : -1;
+  const personalRankEntry =
+    personalRankIndex >= 0 ? overview.leaderboard[personalRankIndex] : null;
 
   return (
     <div className="space-y-4">
@@ -497,7 +528,7 @@ export function OverviewView({
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
-        className={`${SURFACE_CLASS} p-5 lg:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-5`}
+        className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-5 lg:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
       >
         <div className="space-y-3 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400">
@@ -599,7 +630,7 @@ export function OverviewView({
             (loan.shuraReviews || []).filter(
               (r) => r.decision === 'approve' && (r.round || 1) === activeRound
             ).length;
-          const requiredCount = Math.max(5, loan.shuraRequiredSignatures || 5);
+          const requiredCount = Math.max(1, loan.shuraRequiredSignatures || 5);
           progressPct = Math.max(20, Math.min(75, 20 + Math.round((signedCount / requiredCount) * 55)));
           stageCaption = tOv('stageShuraReview', { signed: signedCount, total: requiredCount });
         } else if (loan.status === 'shura_declined') {
@@ -844,21 +875,21 @@ export function OverviewView({
         </section>
       )}
 
-      {/* TIER 3: Core Treasury KPIs (Single-Elevation Neutral Cards, Tabular Figures) */}
+      {/* TIER 3: Core Treasury KPIs (Single-Elevation Semantic Cards, Tabular Figures) */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <button
           type="button"
           onClick={() => onNavigate('balance-sheet')}
-          className={`${SURFACE_CLASS} p-4 sm:p-5 text-left hover:border-emerald-400/70 dark:hover:border-[#00ED64]/45 transition-colors cursor-pointer flex flex-col justify-between gap-3`}
+          className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 text-left hover:border-emerald-400/70 dark:hover:border-[#00ED64]/45 transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]"
         >
-          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-emerald-800 dark:text-emerald-300">
             <span className="truncate">{tOv('amanahHeightTitle')}</span>
             <Wallet className="w-4 h-4 text-emerald-700 dark:text-[#00ED64] shrink-0" aria-hidden="true" />
           </div>
           <div className="text-2xl font-bold tracking-tight font-mono tabular-nums text-emerald-700 dark:text-[#00ED64]">
             {formatMoney(treasury.amanahHeight, ccy)}
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
+          <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums truncate">
             {tOv('contributingMembersPending', {
               count: treasury.contributingMembersCount,
               amount: formatMoney(treasury.pendingContributionsAmount, ccy),
@@ -869,16 +900,16 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('transaction-history')}
-          className={`${SURFACE_CLASS} p-4 sm:p-5 text-left hover:border-slate-300 dark:hover:border-[#24596f] transition-colors cursor-pointer flex flex-col justify-between gap-3`}
+          className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 text-left hover:border-teal-400/70 dark:hover:border-teal-500/45 transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]"
         >
-          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-teal-800 dark:text-teal-300">
             <span className="truncate">{t('kpi.currentBalance')}</span>
-            <ShieldCheck className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
+            <ShieldCheck className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
           </div>
           <div className="text-2xl font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white">
             {formatMoney(treasury.currentBalance, ccy)}
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+          <div className="text-xs text-slate-600 dark:text-slate-400 truncate">
             {tOv('currentBalanceFormula')}
           </div>
         </button>
@@ -886,16 +917,16 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('qard-hasan')}
-          className={`${SURFACE_CLASS} p-4 sm:p-5 text-left hover:border-amber-300 dark:hover:border-amber-700/60 transition-colors cursor-pointer flex flex-col justify-between gap-3`}
+          className="amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 text-left hover:border-amber-400/70 dark:hover:border-amber-500/45 transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]"
         >
-          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-amber-800 dark:text-amber-300">
             <span className="truncate">{tOv('qardHasanTotalCurrent')}</span>
             <HandCoins className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
           </div>
           <div className="text-2xl font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white">
             {formatMoney(treasury.quardHasanTotalCurrent, ccy)}
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
+          <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums truncate">
             {tOv('activeBorrowersDisbursed', {
               count: treasury.activeBorrowers.length,
               label:
@@ -915,14 +946,25 @@ export function OverviewView({
             {tOv('tabMonthlyPulse')} · <span className="font-mono tabular-nums">{treasury.thisMonthKey}</span>
           </h3>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('balance-sheet')}
-            className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-          >
-            <span>{tNav('balanceSheet')}</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-3 text-xs shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('statistics')}
+              className="font-semibold text-teal-700 dark:text-teal-400 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{tNav('statistics')}</span>
+            </button>
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+            <button
+              type="button"
+              onClick={() => onNavigate('balance-sheet')}
+              className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <span>{tNav('balanceSheet')}</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-[#163948]">
@@ -953,6 +995,11 @@ export function OverviewView({
                 <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
                   {thisMonthContribPct}%
                 </span>
+              </div>
+              <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                {contribRemaining > 0
+                  ? tOv('remainingToTarget', { amount: formatMoney(contribRemaining, ccy) })
+                  : tOv('targetMetLabel')}
               </div>
             </div>
 
@@ -990,6 +1037,13 @@ export function OverviewView({
                   {t('sheets.noInstallmentsDue')}
                 </div>
               )}
+              {treasury.thisMonthHasanInstallmentNeed > 0 && (
+                <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  {installmentRemaining > 0
+                    ? tOv('remainingToTarget', { amount: formatMoney(installmentRemaining, ccy) })
+                    : tOv('allDueCollected')}
+                </div>
+              )}
             </div>
 
             <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
@@ -1025,6 +1079,29 @@ export function OverviewView({
               </div>
             </div>
         </div>
+        {(deferredLoansCount > 0 || monthlyShortfall > 0) && (
+          <div className="px-4 sm:px-5 py-2.5 border-t border-slate-100 dark:border-[#163948] bg-amber-50/55 dark:bg-amber-950/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums text-amber-800 dark:text-amber-300 font-medium">
+              {monthlyShortfall > 0 && (
+                <span>
+                  {tOv('shortfallFooterNotice', { amount: formatMoney(monthlyShortfall, ccy) })}
+                </span>
+              )}
+              {monthlyShortfall > 0 && deferredLoansCount > 0 && <span aria-hidden="true">·</span>}
+              {deferredLoansCount > 0 && (
+                <span>{tOv('deferredFooterNotice', { count: deferredLoansCount })}</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('statistics')}
+              className="font-semibold text-amber-900 dark:text-amber-300 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <span>{tNav('statistics')}</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </section>
 
       {/* TIER 5A: Operational Queues (7) + Role Context Panel (5) */}
@@ -1172,24 +1249,46 @@ export function OverviewView({
                   <dt className="text-slate-600 dark:text-slate-300">
                     {t('sheets.pendingProfileEdits')}
                   </dt>
-                  <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
-                    {treasury.pendingProfileRequestsCount}
+                  <dd>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        canDeskMeetings && onOpenManagerDeskTab
+                          ? onOpenManagerDeskTab('meetings-profiles')
+                          : onNavigate('member-registry')
+                      }
+                      className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      {treasury.pendingProfileRequestsCount}
+                    </button>
                   </dd>
                 </div>
                 <div className="py-2.5 flex items-center justify-between">
                   <dt className="text-slate-600 dark:text-slate-300">
                     {t('sheets.openDecisionPolls')}
                   </dt>
-                  <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
-                    {treasury.openDecisionPollsCount}
+                  <dd>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('voting')}
+                      className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      {treasury.openDecisionPollsCount}
+                    </button>
                   </dd>
                 </div>
                 <div className="py-2.5 flex items-center justify-between">
                   <dt className="text-slate-600 dark:text-slate-300">
                     {t('sheets.upcomingMeetings')}
                   </dt>
-                  <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
-                    {treasury.upcomingMeetingsCount}
+                  <dd>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('meetings')}
+                      className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      {treasury.upcomingMeetingsCount}
+                    </button>
                   </dd>
                 </div>
               </dl>
@@ -1287,6 +1386,47 @@ export function OverviewView({
                     </dt>
                     <dd className="font-mono font-semibold tabular-nums text-amber-700 dark:text-amber-400">
                       {formatMoney(personal.activeLoanDueAmount, ccy)}
+                    </dd>
+                  </div>
+                )}
+                {personal.missedInstallmentsCount > 0 && (
+                  <div className="py-2 flex items-center justify-between gap-2">
+                    <dt className="text-rose-700 dark:text-rose-400 font-medium">
+                      {tOv('missedInstallmentRow')}
+                    </dt>
+                    <dd className="font-mono font-semibold tabular-nums text-rose-700 dark:text-rose-300">
+                      {tOv('missedInstallmentValue', {
+                        count: personal.missedInstallmentsCount,
+                        amount: formatMoney(personal.missedInstallmentsAmount, ccy),
+                      })}
+                    </dd>
+                  </div>
+                )}
+                {personal.nextLoanDeadline && (
+                  <div className="py-2 flex items-center justify-between gap-2">
+                    <dt className="text-slate-600 dark:text-slate-400">
+                      {tOv('nextLoanDueLabel')}
+                    </dt>
+                    <dd className="font-mono font-medium tabular-nums text-slate-900 dark:text-white">
+                      {formatShortDate(personal.nextLoanDeadline)}
+                    </dd>
+                  </div>
+                )}
+                {personalRankEntry && (
+                  <div className="py-2 flex items-center justify-between gap-2">
+                    <dt className="text-slate-600 dark:text-slate-400">{tOv('coopRankLabel')}</dt>
+                    <dd>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('statistics')}
+                        className="font-mono font-semibold tabular-nums text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+                      >
+                        {tOv('coopRankValue', {
+                          rank: personalRankIndex + 1,
+                          total: overview.leaderboard.length,
+                          streak: personalRankEntry.currentStreakMonths,
+                        })}
+                      </button>
                     </dd>
                   </div>
                 )}

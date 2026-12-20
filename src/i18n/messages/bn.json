@@ -1599,7 +1599,20 @@
       "totalActiveQueueItems": "{count}টি বাকি",
       "allQueuesClear": "সব পরিষ্কার",
       "activeLoanBalanceLabel": "বাকি কর্জে হাসানা",
-      "pendingDepositsMine": "যাচাইয়ের অপেক্ষায়"
+      "pendingDepositsMine": "যাচাইয়ের অপেক্ষায়",
+      "remainingToTarget": "{amount} বাকি",
+      "targetMetLabel": "লক্ষ্য পূর্ণ হয়েছে",
+      "allDueCollected": "সব বকেয়া আদায় হয়েছে",
+      "deferredFooterNotice": "{count}টি কর্জে হাসানা আবেদন পরবর্তী মাসে স্থগিত",
+      "shortfallFooterNotice": "মাসিক ঘাটতি: {amount}",
+      "emailQueueAlertTitle": "ইমেইল কিউতে {count}টি বার্তায় মনোযোগ প্রয়োজন",
+      "emailQueueAlertDesc": "অপেক্ষমাণ, পুনঃচেষ্টারত বা ব্যর্থ ইমেইলগুলো সাইট সেটিংসে পর্যালোচনা করুন।",
+      "openSiteSettingsBtn": "সেটিংস খুলুন",
+      "missedInstallmentRow": "মেয়াদোত্তীর্ণ কিস্তি",
+      "missedInstallmentValue": "{count}টি ({amount})",
+      "nextLoanDueLabel": "পরবর্তী কিস্তির তারিখ",
+      "coopRankLabel": "সমবায় অবস্থান ও ধারাবাহিকতা",
+      "coopRankValue": "{total} জনের মধ্যে #{rank} · {streak} মাস"
     },
     "p2pAckWindow": {
       "cardTitle": "{count}টি P2P পেমেন্ট আপনার প্রাপ্তি স্বীকারের অপেক্ষায়",

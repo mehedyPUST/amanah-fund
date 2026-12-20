@@ -1599,7 +1599,20 @@
       "totalActiveQueueItems": "{count} pending",
       "allQueuesClear": "All clear",
       "activeLoanBalanceLabel": "Active Qard Due",
-      "pendingDepositsMine": "Pending verification"
+      "pendingDepositsMine": "Pending verification",
+      "remainingToTarget": "{amount} remaining",
+      "targetMetLabel": "Target met",
+      "allDueCollected": "All due collected",
+      "deferredFooterNotice": "{count} Qard Hasan application(s) deferred to next month",
+      "shortfallFooterNotice": "Monthly shortfall: {amount}",
+      "emailQueueAlertTitle": "{count} email(s) need attention in the delivery queue",
+      "emailQueueAlertDesc": "Pending, retrying, or failed notifications require review in Site Settings.",
+      "openSiteSettingsBtn": "Open Settings",
+      "missedInstallmentRow": "Overdue Installments",
+      "missedInstallmentValue": "{count} overdue ({amount})",
+      "nextLoanDueLabel": "Next Loan Due",
+      "coopRankLabel": "Coop Rank & Streak",
+      "coopRankValue": "#{rank} of {total} · {streak} mo"
     },
     "p2pAckWindow": {
       "cardTitle": "{count} P2P Payment(s) Awaiting Your Acknowledgement",
