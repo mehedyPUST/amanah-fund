@@ -196,23 +196,17 @@ export function HisabDeskDuesPanel({
 
   return (
     <div className="space-y-4">
-      {/* Header + Sub-Tabs + Summary Strip */}
-      <section className="amanah-card-sky border border-sky-200/85 dark:border-sky-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2 text-xs font-medium text-sky-700 dark:text-sky-400">
-              <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{th('eyebrow')}</span>
-            </div>
-            <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
+      {/* Clean Header + Unified Summary Strip + Sub-Tabs */}
+      <section className="rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white/95 dark:bg-slate-900/80 p-4 sm:p-5 space-y-3.5 shadow-[0_4px_20px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_-14px_rgba(0,0,0,0.45)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <ClipboardCheck className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" aria-hidden="true" />
+            <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
               {th('heading')}
             </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              {th('description')}
-            </p>
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 shrink-0 self-start lg:self-center">
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 shrink-0 self-start sm:self-center">
             <span>{th('monthLabel')}</span>
             <input
               type="month"
@@ -226,90 +220,78 @@ export function HisabDeskDuesPanel({
                   onRelevantMonthChange(currentMonthKey);
                 }
               }}
-              className="min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+              className="min-h-[38px] sm:min-h-0 px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
             />
           </label>
         </div>
 
-        {/* 4 Directive Summary Tiles */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/85 dark:bg-slate-950/60 p-3">
+        {/* Unified 4-Column Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-px rounded-xl border border-slate-200/75 dark:border-slate-800 bg-slate-200/75 dark:bg-slate-800 overflow-hidden">
+          <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               {th('kpiTotalDue')}
             </div>
-            <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {loadingDues ? <Skeleton width={80} height={22} /> : formatMoney(totals.totalMonthDue, ccy)}
+            <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+              {loadingDues ? <Skeleton width={76} height={20} /> : formatMoney(totals.totalMonthDue, ccy)}
             </div>
-            <div className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
               {formatBillingMonth(relevantMonth)}
             </div>
           </div>
 
-          <div className="rounded-xl border border-sky-200/80 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/30 p-3">
-            <div className="text-[11px] font-medium text-sky-700 dark:text-sky-300">
+          <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
+            <div className="text-[11px] font-medium text-sky-700 dark:text-sky-400">
               {th('kpiAssignedP2p')}
             </div>
-            <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-sky-800 dark:text-sky-200">
-              {loadingDues ? <Skeleton width={80} height={22} /> : formatMoney(totals.totalAssignedOpen, ccy)}
+            <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-sky-800 dark:text-sky-300">
+              {loadingDues ? <Skeleton width={76} height={20} /> : formatMoney(totals.totalAssignedOpen, ccy)}
             </div>
-            <div className="mt-0.5 text-[11px] font-mono text-sky-700/80 dark:text-sky-300/80">
+            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
               {totals.assignedMemberCount} / {payerDuesList.length}
             </div>
           </div>
 
-          <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3">
-            <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+          <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
+            <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
               {th('kpiDefaultCentral')}
             </div>
-            <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-200">
-              {loadingDues ? <Skeleton width={80} height={22} /> : formatMoney(totals.totalDefaultCentral, ccy)}
+            <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
+              {loadingDues ? <Skeleton width={76} height={20} /> : formatMoney(totals.totalDefaultCentral, ccy)}
             </div>
-            <div className="mt-0.5 text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
               {th('defaultCentralLabel')}
             </div>
           </div>
 
-          <div
-            className={`rounded-xl border p-3 ${
-              isCentralSet
-                ? 'border-teal-200/80 dark:border-teal-800/60 bg-teal-50/70 dark:bg-teal-950/30'
-                : 'border-amber-200/85 dark:border-amber-800/60 bg-amber-50/75 dark:bg-amber-950/30'
-            }`}
-          >
+          <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
             <div
               className={`text-[11px] font-medium inline-flex items-center gap-1 ${
                 isCentralSet
-                  ? 'text-teal-700 dark:text-teal-300'
-                  : 'text-amber-700 dark:text-amber-300'
+                  ? 'text-teal-700 dark:text-teal-400'
+                  : 'text-amber-700 dark:text-amber-400'
               }`}
             >
               <Building2 className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span>{th('kpiCentralInfo')}</span>
             </div>
             <div
-              className={`mt-1 text-xs sm:text-sm font-semibold truncate ${
+              className={`mt-0.5 text-xs sm:text-sm font-semibold truncate ${
                 isCentralSet
-                  ? 'text-teal-900 dark:text-teal-100 font-mono'
-                  : 'text-amber-800 dark:text-amber-200'
+                  ? 'text-slate-900 dark:text-white font-mono'
+                  : 'text-amber-800 dark:text-amber-300'
               }`}
               title={centralSummary || th('centralNotSet')}
             >
               {isCentralSet ? centralSummary : th('centralNotSet')}
             </div>
-            <div
-              className={`mt-0.5 text-[11px] leading-snug ${
-                isCentralSet
-                  ? 'text-teal-700/80 dark:text-teal-300/80'
-                  : 'text-amber-700/90 dark:text-amber-300/90'
-              }`}
-            >
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
               {isCentralSet ? th('centralConfiguredSub') : th('centralNotSetSub')}
             </div>
           </div>
         </div>
 
         {/* Sub-tab Navigation */}
-        <div className="flex flex-nowrap sm:flex-wrap gap-1.5 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/75 dark:border-slate-700/75 overflow-x-auto no-scrollbar max-w-full">
+        <div className="flex flex-nowrap sm:flex-wrap gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/75 dark:border-slate-700/75 overflow-x-auto no-scrollbar max-w-full">
           {subTabs.map((item) => {
             const active = subTab === item.id;
             const Icon = item.Icon;
@@ -318,7 +300,7 @@ export function HisabDeskDuesPanel({
                 key={item.id}
                 type="button"
                 onClick={() => onSubTabChange(item.id)}
-                className={`relative min-h-[38px] sm:min-h-0 px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`relative min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'text-sky-900 dark:text-sky-100'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'

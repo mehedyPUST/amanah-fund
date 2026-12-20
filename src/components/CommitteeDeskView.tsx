@@ -72,7 +72,6 @@ import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { DateInput } from './DateInput.tsx';
 import { CollectionGoalChart } from './CollectionGoalChart.tsx';
-import { AuditActivityWidget } from './AuditActivityWidget.tsx';
 import { HisabDeskDuesPanel, type HisabSubTab } from './HisabDeskDuesPanel.tsx';
 import { ProfileChangeDiffPreview } from './ProfileChangeDiffPreview.tsx';
 import { SignedLoanDossierModal } from './SignedLoanDossierModal.tsx';
@@ -906,6 +905,8 @@ export function CommitteeDeskView({
       setActiveTab('qard-hasan');
     } else if (pendingInstallments.length > 0 && (canConfirmCentral || user.role === 'admin')) {
       setActiveTab('installments');
+    } else if (canActAsAccountsCommittee && !isShuraMember) {
+      setActiveTab('p2p-routing');
     } else if (ballotsCount > 0) {
       setActiveTab('ballots');
     } else if (meetingsProfilesCount > 0) {
@@ -918,6 +919,7 @@ export function CommitteeDeskView({
     isShuraMember,
     isGovernanceStaffRole,
     canConfirmCentral,
+    canActAsAccountsCommittee,
     shuraPendingLoans.length,
     pendingContributions.length,
     qardHasanActionCount,
@@ -1994,9 +1996,13 @@ export function CommitteeDeskView({
   const tabGridColsClass =
     visibleTabs.length <= 2
       ? 'grid-cols-2'
-      : visibleTabs.length <= 4
-        ? 'grid-cols-2 sm:grid-cols-4'
-        : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7';
+      : visibleTabs.length <= 3
+        ? 'grid-cols-3'
+        : visibleTabs.length <= 4
+          ? 'grid-cols-2 sm:grid-cols-4'
+          : visibleTabs.length === 5
+            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
 
   const deskTitle =
     user.role === 'admin'
@@ -2026,27 +2032,25 @@ export function CommitteeDeskView({
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       className="space-y-3 sm:space-y-5"
     >
-      {/* Manager Desk Header + Interactive Queue KPI Cards */}
-      <section className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:amanah-card-emerald lg:backdrop-blur-xl lg:border lg:border-emerald-200/85 dark:lg:border-emerald-800/60 lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-5 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-3 sm:space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
-          <div className="space-y-0.5 sm:space-y-1">
-            <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
+      {/* Manager Desk Header + Clean Navigation Tabs */}
+      <section className="rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl p-4 sm:p-5 space-y-4 shadow-[0_4px_20px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_-14px_rgba(0,0,0,0.45)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
               <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="line-clamp-1">{deskTitle}</span>
+              <span className="truncate">{deskTitle}</span>
             </div>
-            <h2 className="text-sm sm:text-lg font-semibold text-slate-900 dark:text-white">
+            <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
               {deskSubtitle}
             </h2>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="text-xs font-mono tabular-nums px-3.5 py-2 rounded-xl border border-emerald-200/75 dark:border-emerald-800/55 bg-gradient-to-r from-emerald-50/90 to-teal-50/90 dark:from-emerald-950/40 dark:to-teal-950/40 text-emerald-800 dark:text-emerald-300">
-              {t('availableFundBalanceLabel', { amount: formatMoney(availableLiquidity, ccy) })}
-            </div>
+          <div className="text-xs font-mono tabular-nums px-3 py-1.5 rounded-xl border border-emerald-200/75 dark:border-emerald-800/60 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-300 shrink-0 self-start sm:self-center">
+            {t('availableFundBalanceLabel', { amount: formatMoney(availableLiquidity, ccy) })}
           </div>
         </div>
 
-        {/* Clickable Queue Counters */}
-        <div className={`grid ${tabGridColsClass} gap-2 sm:gap-2.5`}>
+        {/* Clean Uniform Queue Tabs */}
+        <div className={`grid ${tabGridColsClass} gap-2`}>
           {visibleTabs.map((tab) => {
             const active = activeTab === tab.id;
             const Icon = tab.Icon;
@@ -2058,29 +2062,37 @@ export function CommitteeDeskView({
                   hasUserSelectedTabRef.current = true;
                   setActiveTab(tab.id);
                 }}
-                className={`p-3 sm:p-3.5 rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/70 dark:ring-white/5 text-left transition-all cursor-pointer active:scale-[0.99] ${
+                className={`px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer active:scale-[0.99] ${
                   active
-                    ? tab.activeClass
-                    : `${tab.idleClass} ${tab.hoverClass} shadow-xs hover:shadow-md`
+                    ? 'border-emerald-500/70 dark:border-emerald-500/60 bg-emerald-50/85 dark:bg-emerald-950/45 shadow-xs'
+                    : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-900'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center justify-between gap-1.5 text-xs">
                   <span
                     className={`font-medium truncate ${
-                      active ? tab.activeTextClass : 'text-slate-600 dark:text-slate-400'
+                      active
+                        ? 'text-emerald-900 dark:text-emerald-200'
+                        : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     {tab.label}
                   </span>
                   <Icon
                     className={`w-3.5 h-3.5 shrink-0 ${
-                      active ? tab.activeIconClass : 'text-slate-400 dark:text-slate-500'
+                      active
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-slate-400 dark:text-slate-500'
                     }`}
                     aria-hidden="true"
                   />
                 </div>
-                <div className="mt-1.5 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                  {loading ? <Skeleton width={32} height={24} /> : tab.count}
+                <div
+                  className={`mt-1 text-lg font-bold font-mono tabular-nums ${
+                    active ? 'text-emerald-950 dark:text-white' : 'text-slate-900 dark:text-white'
+                  }`}
+                >
+                  {loading ? <Skeleton width={28} height={22} /> : tab.count}
                 </div>
               </button>
             );
@@ -2088,17 +2100,40 @@ export function CommitteeDeskView({
         </div>
       </section>
 
-      {/* Accounts Desk: This Month's Collection Goal vs Shura-Accepted Qard Hasan */}
-      {canActAsAccountsCommittee && (
-        <section className="amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Urgent over-target alert only when outside Qard Hasan tab */}
+      {canActAsAccountsCommittee &&
+        activeTab !== 'qard-hasan' &&
+        collectionGoalOverage > 0 &&
+        returnableToShuraLoans.length > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/85 dark:bg-amber-950/35 text-xs text-amber-900 dark:text-amber-200">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+              <span className="leading-snug">
+                {t('goalOverTargetWarning', { amount: formatMoney(collectionGoalOverage, ccy) })}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={modalBusy}
+              onClick={() => confirmReturnLoansToShura(returnableToShuraLoans)}
+              className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              {t('returnAllToShuraBtn')}
+            </button>
+          </div>
+        )}
+
+      {/* Collection Goal vs Shura Demand (shown on Qard Hasan tab where loan decisions happen) */}
+      {canActAsAccountsCommittee && activeTab === 'qard-hasan' && (
+        <section className="rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white/95 dark:bg-slate-900/80 p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="space-y-0.5">
-              <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 {t('monthCollectionGoalTitle', {
                   month: formatBillingMonth(treasury?.thisMonthKey || currentMonthKey),
                 })}
               </h3>
-              <p className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
+              <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {t('goalCollectedSoFar', {
                   savings: formatMoney(treasury?.thisMonthContributionCollected ?? 0, ccy),
                   kisti: formatMoney(treasury?.thisMonthHasanInstallmentCollected ?? 0, ccy),
@@ -2110,7 +2145,7 @@ export function CommitteeDeskView({
                 type="button"
                 disabled={modalBusy}
                 onClick={() => confirmReturnLoansToShura(returnableToShuraLoans)}
-                className="min-h-[42px] sm:min-h-0 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+                className="min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
               >
                 <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t('returnAllToShuraBtn')}</span>
@@ -2118,61 +2153,55 @@ export function CommitteeDeskView({
             )}
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-3">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-px rounded-xl border border-slate-200/75 dark:border-slate-800 bg-slate-200/75 dark:bg-slate-800 overflow-hidden">
+            <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
                 {t('goalMonthlySavingsLabel')}
               </div>
-              <div className="mt-1 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {loading ? <Skeleton width={72} height={20} /> : formatMoney(thisMonthSavingsTarget, ccy)}
+              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                {loading ? <Skeleton width={68} height={18} /> : formatMoney(thisMonthSavingsTarget, ccy)}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-3">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
                 {t('goalQardInstallmentsLabel')}
               </div>
-              <div className="mt-1 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {loading ? <Skeleton width={72} height={20} /> : formatMoney(thisMonthKistiTarget, ccy)}
+              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                {loading ? <Skeleton width={68} height={18} /> : formatMoney(thisMonthKistiTarget, ccy)}
               </div>
             </div>
-            <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3">
-              <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+            <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
+              <div className="text-[11px] text-emerald-700 dark:text-emerald-400">
                 {t('goalTotalTargetLabel')}
               </div>
-              <div className="mt-1 text-base font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-200">
-                {loading ? <Skeleton width={72} height={20} /> : formatMoney(thisMonthCollectionGoal, ccy)}
+              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
+                {loading ? <Skeleton width={68} height={18} /> : formatMoney(thisMonthCollectionGoal, ccy)}
               </div>
             </div>
-            <div
-              className={`rounded-xl border p-3 ${
-                collectionGoalOverage > 0
-                  ? 'border-rose-200 dark:border-rose-800/70 bg-rose-50/80 dark:bg-rose-950/30'
-                  : 'border-teal-200/80 dark:border-teal-800/60 bg-teal-50/70 dark:bg-teal-950/30'
-              }`}
-            >
+            <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
               <div
-                className={`text-[11px] font-medium ${
+                className={`text-[11px] ${
                   collectionGoalOverage > 0
-                    ? 'text-rose-700 dark:text-rose-300'
-                    : 'text-teal-700 dark:text-teal-300'
+                    ? 'text-rose-700 dark:text-rose-400'
+                    : 'text-teal-700 dark:text-teal-400'
                 }`}
               >
                 {t('goalShuraAcceptedLabel', { count: shuraAcceptedThisMonthLoans.length })}
               </div>
               <div
-                className={`mt-1 text-base font-bold font-mono tabular-nums ${
+                className={`mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums ${
                   collectionGoalOverage > 0
-                    ? 'text-rose-800 dark:text-rose-200'
-                    : 'text-teal-800 dark:text-teal-200'
+                    ? 'text-rose-800 dark:text-rose-300'
+                    : 'text-teal-800 dark:text-teal-300'
                 }`}
               >
-                {loading ? <Skeleton width={72} height={20} /> : formatMoney(shuraAcceptedTotalDemand, ccy)}
+                {loading ? <Skeleton width={68} height={18} /> : formatMoney(shuraAcceptedTotalDemand, ccy)}
               </div>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <div className="h-2.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+            <div className="h-2 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
                   collectionGoalOverage > 0 ? 'bg-rose-500' : 'bg-emerald-500'
@@ -2180,17 +2209,17 @@ export function CommitteeDeskView({
                 style={{ width: `${collectionGoalUsagePct}%` }}
               />
             </div>
-            <div
-              className={`p-3 rounded-xl border text-xs leading-relaxed ${
+            <p
+              className={`text-xs ${
                 collectionGoalOverage > 0
-                  ? 'border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
-                  : 'border-emerald-200/70 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-200'
+                  ? 'text-amber-800 dark:text-amber-300 font-medium'
+                  : 'text-slate-600 dark:text-slate-400'
               }`}
             >
               {collectionGoalOverage > 0
                 ? t('goalOverTargetWarning', { amount: formatMoney(collectionGoalOverage, ccy) })
                 : t('goalWithinTargetNote', { remaining: formatMoney(collectionGoalRemaining, ccy) })}
-            </div>
+            </p>
           </div>
         </section>
       )}
@@ -5085,29 +5114,15 @@ export function CommitteeDeskView({
       )}
       </AnimatePresence>
 
-      {/* Manager Oversight: Monthly Collection Progress vs Goals + Member Audit Log */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
-        <div
-          className={`${
-            isGovernanceStaffRole ? 'xl:col-span-7' : 'xl:col-span-12'
-          } flex flex-col [&>section]:flex-1`}
-        >
-          <CollectionGoalChart
-            contributions={contributions}
-            config={config}
-            treasury={treasury}
-            loading={loading}
-          />
-        </div>
-        {isGovernanceStaffRole && (
-          <div className="xl:col-span-5 flex flex-col [&>section]:flex-1">
-            <AuditActivityWidget
-              isCommitteeStaff={isAccountsMember || isShuraMember}
-              onViewMemberProfile={onViewMemberProfile}
-            />
-          </div>
-        )}
-      </div>
+      {/* Monthly Collection Progress shown only on Contributions tab where savings collection is verified */}
+      {activeTab === 'contributions' && (
+        <CollectionGoalChart
+          contributions={contributions}
+          config={config}
+          treasury={treasury}
+          loading={loading}
+        />
+      )}
 
       <ActionModal
         open={Boolean(modal)}
