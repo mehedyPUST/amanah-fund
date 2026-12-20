@@ -42,6 +42,7 @@ const ALL_SECTIONS: readonly DashboardSectionId[] = [
   'meetings',
   'members',
   'balance-sheet',
+  'monthly-payment-orders',
   'committees',
   'notifications',
   'my-profile',
@@ -496,6 +497,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'fund-overview',
       'transaction-history',
       'balance-sheet',
+      'monthly-payment-orders',
       'voting',
       'meetings',
       'committee-desk',
@@ -505,6 +507,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'fund-overview',
       'transaction-history',
       'balance-sheet',
+      'monthly-payment-orders',
       'meetings',
       'committee-desk',
       'notifications',
@@ -513,6 +516,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     const expectedBankHolderSections: readonly DashboardSectionId[] = [
       'fund-overview',
       'balance-sheet',
+      'monthly-payment-orders',
       'meetings',
       'committee-desk',
       'notifications',
@@ -539,6 +543,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'Overview',
       'Transactions',
       'Balance Sheet',
+      'Monthly Payment Orders',
       'Poll',
       'Meetings',
       'Shura Desk',
@@ -553,6 +558,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'Overview',
       'Transactions',
       'Balance Sheet',
+      'Monthly Payment Orders',
       'Meetings',
       'Accounts Desk',
       'Notifications',
@@ -565,6 +571,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     ).toEqual([
       'Overview',
       'Balance Sheet',
+      'Monthly Payment Orders',
       'Meetings',
       'Bank Desk',
       'Notifications',
@@ -574,6 +581,8 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
   it('resolves aliases and reports exact allowed roles for cross-role access denial', () => {
     expect(resolveSectionAlias('manager-desk', { isAdmin: false })).toBe('committee-desk');
     expect(resolveSectionAlias('monthly-sheet', { isAdmin: false })).toBe('balance-sheet');
+    expect(resolveSectionAlias('payment-orders', { isAdmin: false })).toBe('monthly-payment-orders');
+    expect(resolveSectionAlias('monthly-payment-order', { isAdmin: false })).toBe('monthly-payment-orders');
     expect(resolveSectionAlias('system-audit-logs', { isAdmin: true })).toBe('site-activity');
     expect(resolveSectionAlias('email-queue', { isAdmin: true })).toBe('site-settings');
     expect(resolveSectionAlias('ballot', { isAdmin: false })).toBe('voting');

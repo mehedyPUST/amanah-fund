@@ -17,6 +17,7 @@ import {
   ChevronRight,
   CircleUserRound,
   ClipboardCheck,
+  ClipboardList,
   FileSpreadsheet,
   Home,
   Landmark,
@@ -53,6 +54,7 @@ import { AccountProfileView } from './AccountProfileView.tsx';
 import { MemberPublicProfileView } from './MemberPublicProfileView.tsx';
 import { MemberRegistrySection } from './MemberRegistrySection.tsx';
 import { BalanceSheetView } from './BalanceSheetView.tsx';
+import { MonthlyPaymentOrdersView } from './MonthlyPaymentOrdersView.tsx';
 import { MobileDashboardHome } from './MobileDashboardHome.tsx';
 import {
   BalanceSheetIcon,
@@ -152,6 +154,7 @@ const MEMBER_NAV_ITEMS: NavItemConfig[] = [
   { id: 'my-amanah', label: 'My Amanah', Icon: Wallet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'transaction-history', label: 'Transactions', Icon: ReceiptText, group: 'moneyTreasury', iconColor: 'violet' },
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
+  { id: 'monthly-payment-orders', label: 'Monthly Payment Orders', Icon: ClipboardList, group: 'moneyTreasury', iconColor: 'sky' },
   { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'meetings', label: 'Meetings', Icon: CalendarClock, group: 'cooperativeShura', iconColor: 'teal' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
@@ -171,6 +174,7 @@ const ADMIN_PRIMARY_ITEMS: NavItemConfig[] = [
   { id: 'transaction-history', label: 'Transactions', Icon: ReceiptText, group: 'moneyTreasury', iconColor: 'violet' },
   { id: 'statistics', label: 'Statistics', Icon: ChartColumn, group: 'moneyTreasury', iconColor: 'emerald' },
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
+  { id: 'monthly-payment-orders', label: 'Monthly Payment Orders', Icon: ClipboardList, group: 'moneyTreasury', iconColor: 'sky' },
   { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'meetings', label: 'Meetings', Icon: CalendarClock, group: 'cooperativeShura', iconColor: 'teal' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
@@ -186,21 +190,9 @@ const ADMIN_NAV_ITEMS: NavItemConfig[] = [
   { id: 'site-activity', label: 'Site Activity', Icon: Activity, group: 'admin', iconColor: 'rose' },
 ];
 
-const NAV_ITEM_BY_ID: Partial<Record<DashboardSectionId, NavItemConfig>> = {
-  'fund-overview': MEMBER_NAV_ITEMS[0],
-  'my-amanah': MEMBER_NAV_ITEMS[1],
-  'transaction-history': MEMBER_NAV_ITEMS[2],
-  'balance-sheet': MEMBER_NAV_ITEMS[3],
-  voting: MEMBER_NAV_ITEMS[4],
-  meetings: MEMBER_NAV_ITEMS[5],
-  members: MEMBER_NAV_ITEMS[6],
-  committees: MEMBER_NAV_ITEMS[7],
-  statistics: MEMBER_NAV_ITEMS[8],
-  notifications: MEMBER_NAV_ITEMS[9],
-  'my-profile': MEMBER_NAV_ITEMS[10],
-  'committee-desk': COMMITTEE_NAV_ITEMS[0],
-  'member-registry': COMMITTEE_NAV_ITEMS[1],
-};
+const NAV_ITEM_BY_ID: Partial<Record<DashboardSectionId, NavItemConfig>> = Object.fromEntries(
+  [...MEMBER_NAV_ITEMS, ...COMMITTEE_NAV_ITEMS].map((item) => [item.id, item])
+);
 
 const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> = {
   'fund-overview': 'emerald',
@@ -209,6 +201,7 @@ const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> 
   'my-amanah': 'teal',
   'transaction-history': 'violet',
   'balance-sheet': 'teal',
+  'monthly-payment-orders': 'sky',
   voting: 'amber',
   meetings: 'teal',
   members: 'sky',
@@ -269,6 +262,7 @@ const SECTION_TONE_MAP: Record<DashboardSectionId, SectionAccentTone> = {
   'my-profile': 'emerald',
   members: 'emerald',
   'balance-sheet': 'emerald',
+  'monthly-payment-orders': 'emerald',
   'member-profile': 'emerald',
   meetings: 'emerald',
   'member-registry': 'emerald',
@@ -2631,6 +2625,14 @@ export function DashboardShell() {
             active: activeSection === 'balance-sheet',
             onClick: () => navigateToPage('balance-sheet', true),
           },
+          {
+            id: 'monthly-payment-orders',
+            label: tNav('monthlyPaymentOrders'),
+            Icon: ClipboardList,
+            iconColor: 'sky' as NavIconColor,
+            active: activeSection === 'monthly-payment-orders',
+            onClick: () => navigateToPage('monthly-payment-orders', true),
+          },
         ]
       : [
           {
@@ -2665,6 +2667,14 @@ export function DashboardShell() {
             iconColor: 'teal' as NavIconColor,
             active: activeSection === 'balance-sheet',
             onClick: () => navigateToPage('balance-sheet', true),
+          },
+          {
+            id: 'monthly-payment-orders',
+            label: tNav('monthlyPaymentOrders'),
+            Icon: ClipboardList,
+            iconColor: 'sky' as NavIconColor,
+            active: activeSection === 'monthly-payment-orders',
+            onClick: () => navigateToPage('monthly-payment-orders', true),
           },
         ];
 
@@ -3688,6 +3698,20 @@ export function DashboardShell() {
                     onConfigUpdated={async () => {
                       await refreshWorkspace(true);
                     }}
+                  />
+                </section>
+              )}
+
+              {activeSection === 'monthly-payment-orders' && (
+                <section id="monthly-payment-orders" className="space-y-4 pb-8">
+                  <MonthlyPaymentOrdersView
+                    user={user}
+                    config={overview?.config || null}
+                    isGovernanceCommittee={isAdmin || isGovernanceCommittee}
+                    onNavigateToMyPayment={
+                      !isAdmin ? () => navigateToPage('my-amanah', false) : undefined
+                    }
+                    onViewMemberProfile={handleViewMemberProfile}
                   />
                 </section>
               )}

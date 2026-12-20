@@ -25,7 +25,8 @@ export type DashboardSectionId =
   | 'member-profile'
   | 'committees'
   | 'members'
-  | 'balance-sheet';
+  | 'balance-sheet'
+  | 'monthly-payment-orders';
 
 export interface EncryptedEnvelope {
   iv: string;
@@ -1964,4 +1965,116 @@ export interface CommitteesOverviewPayload {
   isActiveTermExpired: boolean;
   daysRemaining: number | null;
 }
+
+export type MonthlyPaymentOrderStatus =
+  | 'settled'
+  | 'in_review'
+  | 'p2p_assigned'
+  | 'split'
+  | 'central_due';
+
+export type MonthlyPaymentOrderRoute = 'none' | 'central' | 'p2p' | 'split';
+
+export type MonthlyPaymentOrderKind = 'none' | 'savings' | 'installment' | 'both';
+
+export interface MonthlyPaymentOrderDestination {
+  assignmentId: string;
+  paymentType: P2pAssignmentPaymentType;
+  amount: number;
+  status: P2pAssignmentStatus;
+  recipientCode: string;
+  recipientName?: string;
+  targetApplicationId?: string;
+  channel?: 'bank' | 'mfs';
+  provider?: string;
+  accountMasked?: string;
+  isPartial: boolean;
+  batchGroupId?: string;
+  billingMonths?: string[];
+  installmentNumbers?: number[];
+  note?: string;
+}
+
+export interface MonthlyPaymentOrderSavingsMonthItem {
+  billingMonth: string;
+  targetAmount: number;
+  remainingDueBeforeP2p: number;
+  openP2pAssigned: number;
+  remainingCentralPayable: number;
+}
+
+export interface MonthlyPaymentOrderInstallmentItem {
+  installmentNumber: number;
+  dueDate: string;
+  amount: number;
+  remainingDueBeforeP2p: number;
+  openP2pAssigned: number;
+  remainingCentralPayable: number;
+  isOverdue: boolean;
+}
+
+export interface MonthlyPaymentOrderRow {
+  serialNo: number;
+  orderRef: string;
+  memberId: string;
+  memberCode: string;
+  memberName?: string;
+  isCurrentUser: boolean;
+  month: string;
+  orderKind: MonthlyPaymentOrderKind;
+  route: MonthlyPaymentOrderRoute;
+  status: MonthlyPaymentOrderStatus;
+  currentMonthTarget: number;
+  currentMonthPaidOrPending: number;
+  savingsDueMonthsCount: number;
+  savingsDueBeforeP2p: number;
+  savingsP2pAssigned: number;
+  savingsCentralDue: number;
+  hasActiveLoan: boolean;
+  activeLoanApplicationId?: string;
+  kistiDueCount: number;
+  kistiDueBeforeP2p: number;
+  kistiP2pAssigned: number;
+  kistiCentralDue: number;
+  totalOrderBeforeP2p: number;
+  totalP2pAssigned: number;
+  totalCentralDue: number;
+  totalInFlightSubmitted: number;
+  isConsolidatedOrder: boolean;
+  unpaidMonths: MonthlyPaymentOrderSavingsMonthItem[];
+  dueInstallments: MonthlyPaymentOrderInstallmentItem[];
+  p2pDestinations: MonthlyPaymentOrderDestination[];
+}
+
+export interface MonthlyPaymentOrdersSummary {
+  totalMembers: number;
+  membersSettled: number;
+  membersInReview: number;
+  membersCentralDue: number;
+  membersP2pAssigned: number;
+  membersSplit: number;
+  totalSavingsTargetCurrentMonth: number;
+  totalSavingsDueBeforeP2p: number;
+  totalKistiDueBeforeP2p: number;
+  totalOrderBeforeP2p: number;
+  totalP2pAssigned: number;
+  totalCentralDue: number;
+  totalInFlightSubmitted: number;
+}
+
+export interface MonthlyPaymentOrdersReport {
+  month: string;
+  currentMonthKey: string;
+  previousMonth: string;
+  nextMonth: string;
+  availableMonths: string[];
+  currency: FundConfig['currency'];
+  fundName: string;
+  generatedAt: string;
+  privacyScoped: boolean;
+  centralAccount: CentralAccountConfig | null;
+  summary: MonthlyPaymentOrdersSummary;
+  rows: MonthlyPaymentOrderRow[];
+}
+
 

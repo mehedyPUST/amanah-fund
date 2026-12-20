@@ -104,6 +104,7 @@ import {
   getDefaultMeetingAudience,
   isMeetingAudienceAllowed,
 } from '../utils/meetings.ts';
+import { buildMonthlyPaymentOrdersReport } from '../utils/monthlyPaymentOrders.ts';
 import { validateStrongPassword } from '../utils/passwordStrength.ts';
 import {
   type P2pAllocationRequestItem,
@@ -18945,6 +18946,36 @@ apiRouter.get(
     } catch (err) {
       console.error('Balance sheet build error:', err);
       res.status(500).json({ error: 'Failed to load balance sheet.' });
+    }
+  }
+);
+
+apiRouter.get(
+  '/reports/monthly-payment-orders',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const viewer = req.authUser;
+      if (!viewer) {
+        res.status(401).json({ error: 'Authentication required.' });
+        return;
+      }
+      const monthParam = String(req.query?.month || '').trim();
+      if (monthParam && !/^\d{4}-\d{2}$/.test(monthParam)) {
+        res.status(400).json({ error: 'Month parameter must use YYYY-MM format.' });
+        return;
+      }
+      const state = await loadAndSyncOverdueState();
+      const includeDetails = hasGovernanceCommitteeAccess(state, viewer);
+      const report = buildMonthlyPaymentOrdersReport(state, {
+        requestedMonth: monthParam || undefined,
+        viewerUserId: viewer.id,
+        includeDetails,
+      });
+      res.json({ report });
+    } catch (err) {
+      console.error('Monthly payment orders build error:', err);
+      res.status(500).json({ error: 'Failed to load monthly payment orders.' });
     }
   }
 );

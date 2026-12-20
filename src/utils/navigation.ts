@@ -221,6 +221,7 @@ export function canAccessDashboardSection(
     case 'meetings':
     case 'members':
     case 'balance-sheet':
+    case 'monthly-payment-orders':
     case 'notifications':
     case 'my-profile':
     case 'member-profile':
@@ -258,6 +259,7 @@ const KNOWN_DASHBOARD_SECTIONS = new Set<DashboardSectionId>([
   'committees',
   'members',
   'balance-sheet',
+  'monthly-payment-orders',
 ]);
 
 export function normalizeRequestedDashboardSection(
@@ -268,7 +270,9 @@ export function normalizeRequestedDashboardSection(
   const aliased =
     rawRequested === 'monthly-sheet'
       ? 'balance-sheet'
-      : rawRequested === 'system-audit-logs'
+      : rawRequested === 'payment-orders' || rawRequested === 'monthly-payment-order'
+        ? 'monthly-payment-orders'
+        : rawRequested === 'system-audit-logs'
         ? 'site-activity'
         : rawRequested === 'email-queue'
           ? 'site-settings'
@@ -333,6 +337,7 @@ export const SHURA_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
   'transaction-history',
   'balance-sheet',
+  'monthly-payment-orders',
   'voting',
   'meetings',
   'committee-desk',
@@ -343,6 +348,7 @@ export const ACCOUNTS_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
   'transaction-history',
   'balance-sheet',
+  'monthly-payment-orders',
   'meetings',
   'committee-desk',
   'notifications',
@@ -351,6 +357,7 @@ export const ACCOUNTS_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
 export const BANK_HOLDER_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
   'balance-sheet',
+  'monthly-payment-orders',
   'meetings',
   'committee-desk',
   'notifications',
@@ -413,6 +420,8 @@ export function getDashboardSectionLabel(
       return nav.members;
     case 'balance-sheet':
       return nav.balanceSheet || nav.monthlySheet;
+    case 'monthly-payment-orders':
+      return nav.monthlyPaymentOrders || 'Monthly Payment Orders';
     case 'committees':
       return nav.committees;
     case 'my-profile':
@@ -440,7 +449,9 @@ export function resolveSectionAlias(
   const aliased =
     rawRequested === 'monthly-sheet'
       ? 'balance-sheet'
-      : rawRequested === 'system-audit-logs'
+      : rawRequested === 'payment-orders' || rawRequested === 'monthly-payment-order'
+        ? 'monthly-payment-orders'
+        : rawRequested === 'system-audit-logs'
         ? 'site-activity'
         : rawRequested === 'email-queue'
           ? 'site-settings'

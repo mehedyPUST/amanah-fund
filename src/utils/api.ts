@@ -42,6 +42,7 @@ import type {
   MemberSummary,
   MobileMemberOverviewIconsConfig,
   MonthlyLiquidityPlanSummary,
+  MonthlyPaymentOrdersReport,
   MonthlySheetData,
   NomineeInfo,
   NoticePriority,
@@ -1969,6 +1970,12 @@ export const api = {
       month
         ? `/api/reports/balance-sheet?month=${encodeURIComponent(month)}`
         : '/api/reports/balance-sheet'
+    ),
+  getMonthlyPaymentOrders: (month?: string) =>
+    apiRequest<{ report: MonthlyPaymentOrdersReport }>(
+      month
+        ? `/api/reports/monthly-payment-orders?month=${encodeURIComponent(month)}`
+        : '/api/reports/monthly-payment-orders'
     ),
   emailMonthlyPdfSummary: (monthKey?: string) =>
     apiRequest<{

@@ -219,6 +219,7 @@
     "members": "Members",
     "balanceSheet": "Balance Sheet",
     "monthlySheet": "Balance Sheet",
+    "monthlyPaymentOrders": "Monthly Payment Orders",
     "committees": "Committees",
     "profile": "My Profile",
     "memberProfile": "Member Profile",
@@ -6385,6 +6386,121 @@
       "smsReceiverOnePersonHint": "Select exactly 1 Bank Account Holder who receives bank SMS alerts and verifies central deposits & installments.",
       "searchPlaceholder": "Search General Members by name or ID…",
       "noMatchingMembers": "No eligible General Members match your search."
+    }
+  },
+  "MonthlyPaymentOrders": {
+    "title": "Monthly Payment Orders",
+    "subtitle": "Month-wise consolidated payment order schedule for all active members with PDF export.",
+    "controls": {
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "selectMonth": "Select month",
+      "refresh": "Refresh",
+      "downloadPdf": "Download PDF",
+      "generatingPdf": "Generating…"
+    },
+    "kpi": {
+      "totalOrderVolume": "Total Order Volume",
+      "totalOrderSub": "Savings {savings} · Kisti {kisti}",
+      "centralPayable": "Central Bank Payable",
+      "centralSub": "{centralCount} central due · {splitCount} split orders",
+      "p2pAssigned": "P2P Routed Total",
+      "p2pSub": "{p2pCount} P2P assigned · {reviewCount} in review",
+      "settlementProgress": "Settled Members",
+      "settlementSub": "{openCount} open orders · {inReview} verifying"
+    },
+    "centralBar": {
+      "label": "Central Bank Account",
+      "defaultBank": "Cooperative Central Account",
+      "branch": "Branch: {branch}",
+      "routing": "Routing: {routing}",
+      "copyBtn": "Copy A/C No",
+      "copiedBtn": "Copied",
+      "copiedTitle": "Account number copied",
+      "copiedDesc": "{number} is ready to paste.",
+      "copyFailed": "Could not copy account number."
+    },
+    "filters": {
+      "searchPlaceholderScoped": "Search by order ref, member ID, or recipient ID…",
+      "searchPlaceholderStaff": "Search by order ref, member ID, name, or recipient…",
+      "kindLabel": "Filter by payment type",
+      "allStatuses": "All",
+      "reset": "Reset"
+    },
+    "kind": {
+      "all": "All Types",
+      "both": "Savings + Kisti",
+      "savings": "Savings Only",
+      "installment": "Kisti Only",
+      "none": "No Due"
+    },
+    "status": {
+      "settled": "Settled",
+      "inReview": "In Review",
+      "p2pAssigned": "P2P Assigned",
+      "split": "Split Order",
+      "centralDue": "Central Due"
+    },
+    "route": {
+      "none": "No payment due",
+      "verifyingP2p": "P2P transfer in review",
+      "centralBank": "Central Bank Account",
+      "p2pDirect": "P2P → {codes}",
+      "p2pLabel": "P2P Direct",
+      "splitWithCodes": "P2P {codes} + Central",
+      "splitLabel": "Split: P2P + Central"
+    },
+    "table": {
+      "orderRef": "Order Ref",
+      "member": "Member",
+      "savingsDue": "Savings Due",
+      "kistiDue": "Qard Kisti",
+      "totalOrder": "Total Order",
+      "p2pAssigned": "P2P Routed",
+      "centralDue": "Central Due",
+      "destination": "Destination",
+      "status": "Status",
+      "details": "Details",
+      "hideDetails": "Hide",
+      "consolidated": "Consolidated order",
+      "you": "You",
+      "monthsCount": "{count, plural, one {# month} other {# months}}",
+      "kistiCount": "{count, plural, one {# installment} other {# installments}}",
+      "inFlight": "Verifying {amount}",
+      "totalsLabel": "Total ({count} members)",
+      "noAdvanceNote": "Advance savings excluded; Qard installments eligible."
+    },
+    "details": {
+      "savingsBreakdown": "Savings Due Months",
+      "noSavingsDue": "No unpaid savings due for this month.",
+      "kistiBreakdown": "Qard Hasan Installments",
+      "noKistiDue": "No installments due for this month.",
+      "installmentNo": "Installment #{num}",
+      "overdue": "Overdue",
+      "routingBreakdown": "Payment Routing & Destinations",
+      "sendAllCentral": "No P2P assignment. Send full due amount to the central bank account.",
+      "noOpenRouting": "No open payment routing needed.",
+      "partialSplit": "Partial split",
+      "centralShort": "Central",
+      "centralRemainder": "Remaining to Central Bank",
+      "openMyAmanah": "Open My Amanah",
+      "viewProfile": "View Profile"
+    },
+    "privacyNotice": "Showing Member IDs only to protect member privacy. Names and account details appear only on your own row or for governance committee members.",
+    "empty": {
+      "title": "No payment orders found",
+      "filteredDesc": "Try clearing your search or changing the status filter.",
+      "monthDesc": "There are no active member payment orders recorded for this month."
+    },
+    "error": {
+      "title": "Could not load monthly payment orders",
+      "description": "Please check your connection and try loading this month again.",
+      "retry": "Retry"
+    },
+    "pdf": {
+      "successTitle": "PDF downloaded",
+      "successDesc": "Exported {month} payment orders ({count} members).",
+      "errorTitle": "Failed to generate PDF report."
     }
   }
 }

@@ -219,6 +219,7 @@
     "members": "সদস্যবৃন্দ",
     "balanceSheet": "ব্যালেন্স শিট",
     "monthlySheet": "ব্যালেন্স শিট",
+    "monthlyPaymentOrders": "মাসিক পেমেন্ট অর্ডার",
     "committees": "কমিটি কাঠামো",
     "profile": "আমার প্রোফাইল",
     "memberProfile": "সদস্য প্রোফাইল",
@@ -6385,6 +6386,121 @@
       "smsReceiverOnePersonHint": "ব্যাংকের SMS পান এবং সেন্ট্রাল জমা ও কিস্তি যাচাই করবেন এমন ১ জন ব্যাঙ্ক অ্যাকাউন্ট হোল্ডার নির্বাচন করুন।",
       "searchPlaceholder": "নাম বা সদস্য আইডি দিয়ে খুঁজুন…",
       "noMatchingMembers": "আপনার অনুসন্ধানের সাথে মিলে এমন কোনো সাধারণ সদস্য পাওয়া যায়নি।"
+    }
+  },
+  "MonthlyPaymentOrders": {
+    "title": "মাসিক পেমেন্ট অর্ডার",
+    "subtitle": "সকল সক্রিয় সদস্যের মাসভিত্তিক সমন্বিত পেমেন্ট অর্ডারের তালিকা ও PDF ডাউনলোড।",
+    "controls": {
+      "prevMonth": "আগের মাস",
+      "nextMonth": "পরের মাস",
+      "selectMonth": "মাস নির্বাচন করুন",
+      "refresh": "রিফ্রেশ",
+      "downloadPdf": "PDF ডাউনলোড",
+      "generatingPdf": "তৈরি হচ্ছে…"
+    },
+    "kpi": {
+      "totalOrderVolume": "মোট পেমেন্ট অর্ডার",
+      "totalOrderSub": "সঞ্চয় {savings} · কিস্তি {kisti}",
+      "centralPayable": "সেন্ট্রাল ব্যাংকে প্রদেয়",
+      "centralSub": "{centralCount} জন সেন্ট্রাল · {splitCount} জন আংশিক/স্প্লিট",
+      "p2pAssigned": "P2P নির্ধারিত মোট",
+      "p2pSub": "{p2pCount} জন P2P · {reviewCount} জন যাচাইধীন",
+      "settlementProgress": "পরিশোধিত সদস্য",
+      "settlementSub": "{openCount}টি খোলা অর্ডার · {inReview}টি যাচাইধীন"
+    },
+    "centralBar": {
+      "label": "সেন্ট্রাল ব্যাংক অ্যাকাউন্ট",
+      "defaultBank": "সমবায় সেন্ট্রাল অ্যাকাউন্ট",
+      "branch": "শাখা: {branch}",
+      "routing": "রাউটিং: {routing}",
+      "copyBtn": "অ্যাকাউন্ট কপি",
+      "copiedBtn": "কপি হয়েছে",
+      "copiedTitle": "অ্যাকাউন্ট নম্বর কপি হয়েছে",
+      "copiedDesc": "{number} পেস্ট করার জন্য প্রস্তুত।",
+      "copyFailed": "অ্যাকাউন্ট নম্বর কপি করা যায়নি।"
+    },
+    "filters": {
+      "searchPlaceholderScoped": "অর্ডার রেফ, সদস্য আইডি বা প্রাপক আইডি খুঁজুন…",
+      "searchPlaceholderStaff": "অর্ডার রেফ, সদস্য আইডি, নাম বা প্রাপক খুঁজুন…",
+      "kindLabel": "পেমেন্টের ধরন অনুযায়ী ফিল্টার",
+      "allStatuses": "সব",
+      "reset": "রিসেট"
+    },
+    "kind": {
+      "all": "সব ধরন",
+      "both": "সঞ্চয় + কিস্তি",
+      "savings": "শুধু সঞ্চয়",
+      "installment": "শুধু কিস্তি",
+      "none": "বকেয়া নেই"
+    },
+    "status": {
+      "settled": "পরিশোধিত",
+      "inReview": "যাচাইধীন",
+      "p2pAssigned": "P2P নির্ধারিত",
+      "split": "স্প্লিট অর্ডার",
+      "centralDue": "সেন্ট্রাল বকেয়া"
+    },
+    "route": {
+      "none": "কোনো বকেয়া নেই",
+      "verifyingP2p": "P2P ট্রান্সফার যাচাইধীন",
+      "centralBank": "সেন্ট্রাল ব্যাংক অ্যাকাউন্ট",
+      "p2pDirect": "P2P → {codes}",
+      "p2pLabel": "P2P ডিরেক্ট",
+      "splitWithCodes": "P2P {codes} + সেন্ট্রাল",
+      "splitLabel": "স্প্লিট: P2P + সেন্ট্রাল"
+    },
+    "table": {
+      "orderRef": "অর্ডার রেফ",
+      "member": "সদস্য",
+      "savingsDue": "সঞ্চয় বকেয়া",
+      "kistiDue": "কর্জে কিস্তি",
+      "totalOrder": "মোট অর্ডার",
+      "p2pAssigned": "P2P রাউটেড",
+      "centralDue": "সেন্ট্রাল বকেয়া",
+      "destination": "গন্তব্য",
+      "status": "অবস্থা",
+      "details": "বিস্তারিত",
+      "hideDetails": "লুকান",
+      "consolidated": "একত্রিত অর্ডার",
+      "you": "আপনি",
+      "monthsCount": "{count} মাস",
+      "kistiCount": "{count} কিস্তি",
+      "inFlight": "যাচাইধীন {amount}",
+      "totalsLabel": "মোট ({count} জন সদস্য)",
+      "noAdvanceNote": "অগ্রিম সঞ্চয় নিষিদ্ধ; কর্জে কিস্তি অগ্রিম প্রযোজ্য।"
+    },
+    "details": {
+      "savingsBreakdown": "সঞ্চয় বকেয়া মাসসমূহ",
+      "noSavingsDue": "এই মাসে কোনো সঞ্চয় বকেয়া নেই।",
+      "kistiBreakdown": "কর্জে হাসানা কিস্তিসমূহ",
+      "noKistiDue": "এই মাসে কোনো কিস্তি বকেয়া নেই।",
+      "installmentNo": "কিস্তি #{num}",
+      "overdue": "বকেয়া",
+      "routingBreakdown": "পেমেন্ট রাউটিং ও গন্তব্য",
+      "sendAllCentral": "কোনো P2P অ্যাসাইনমেন্ট নেই। সম্পূর্ণ বকেয়া সেন্ট্রাল ব্যাংক অ্যাকাউন্টে পাঠান।",
+      "noOpenRouting": "কোনো খোলা পেমেন্ট রাউটিং নেই।",
+      "partialSplit": "আংশিক ভাগ",
+      "centralShort": "সেন্ট্রাল",
+      "centralRemainder": "সেন্ট্রাল ব্যাংকে অবশিষ্ট প্রদেয়",
+      "openMyAmanah": "আমার আমানাহ্ খুলুন",
+      "viewProfile": "প্রোফাইল দেখুন"
+    },
+    "privacyNotice": "সদস্যদের গোপনীয়তা রক্ষায় শুধু সদস্য আইডি দেখানো হচ্ছে। নাম ও অ্যাকাউন্টের তথ্য শুধু আপনার নিজস্ব সারি বা গভর্ন্যান্স কমিটির কাছে দৃশ্যমান।",
+    "empty": {
+      "title": "কোনো পেমেন্ট অর্ডার পাওয়া যায়নি",
+      "filteredDesc": "সার্চ বা স্ট্যাটাস ফিল্টার রিসেট করে আবার চেষ্টা করুন।",
+      "monthDesc": "এই মাসে কোনো সক্রিয় সদস্যের পেমেন্ট অর্ডার নেই।"
+    },
+    "error": {
+      "title": "মাসিক পেমেন্ট অর্ডার লোড করা যায়নি",
+      "description": "আপনার সংযোগ যাচাই করে আবার চেষ্টা করুন।",
+      "retry": "আবার চেষ্টা করুন"
+    },
+    "pdf": {
+      "successTitle": "PDF ডাউনলোড হয়েছে",
+      "successDesc": "{month}-এর পেমেন্ট অর্ডার ({count} জন সদস্য) এক্সপোর্ট হয়েছে।",
+      "errorTitle": "PDF রিপোর্ট তৈরি করা যায়নি।"
     }
   }
 }
