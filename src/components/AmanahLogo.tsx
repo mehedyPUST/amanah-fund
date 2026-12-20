@@ -37,22 +37,22 @@ export function AmanahLogo({
 
 const LOADING_FRAME_RADIUS: Record<'md' | 'lg' | 'xl', { outer: string; glow: string }> = {
   md: {
-    outer: 'p-[2.5px] rounded-[18.5px]',
-    glow: '-inset-1 rounded-[22px]',
+    outer: 'p-[2px] rounded-[18px]',
+    glow: '-inset-1.5 rounded-[22px]',
   },
   lg: {
-    outer: 'p-[3px] rounded-[19px]',
-    glow: '-inset-1.5 rounded-[24px]',
+    outer: 'p-[2.5px] rounded-[18.5px]',
+    glow: '-inset-2 rounded-[24px]',
   },
   xl: {
-    outer: 'p-[3px] rounded-[27px]',
-    glow: '-inset-2 rounded-[32px]',
+    outer: 'p-[2.5px] rounded-[26.5px]',
+    glow: '-inset-3 rounded-[34px]',
   },
 };
 
 export function AmanahLoadingLogo({
   size = 'xl',
-  variant = 'lockup',
+  variant = 'mark',
   className = '',
   decorative = false,
 }: {
@@ -66,10 +66,10 @@ export function AmanahLoadingLogo({
     <div className={`relative inline-flex items-center justify-center ${className}`}>
       <span
         aria-hidden="true"
-        className={`absolute ${frame.glow} bg-gradient-to-tr from-emerald-500/20 via-teal-500/18 to-emerald-400/20 dark:from-emerald-400/20 dark:via-teal-400/18 dark:to-emerald-300/22 blur-md pointer-events-none`}
+        className={`absolute ${frame.glow} bg-gradient-to-tr from-emerald-500/14 via-teal-500/10 to-emerald-400/14 dark:from-emerald-400/16 dark:via-teal-400/10 dark:to-[#00ED64]/16 blur-xl pointer-events-none`}
       />
       <div
-        className={`relative inline-flex items-center justify-center overflow-hidden bg-emerald-500/16 dark:bg-emerald-400/18 shadow-lg shadow-emerald-700/15 dark:shadow-emerald-500/20 ${frame.outer}`}
+        className={`relative inline-flex items-center justify-center overflow-hidden bg-emerald-600/12 dark:bg-emerald-400/14 ring-1 ring-emerald-700/12 dark:ring-white/12 shadow-[0_18px_38px_-18px_rgba(4,120,87,0.42)] dark:shadow-[0_18px_40px_-16px_rgba(0,0,0,0.65)] ${frame.outer}`}
       >
         <span
           aria-hidden="true"

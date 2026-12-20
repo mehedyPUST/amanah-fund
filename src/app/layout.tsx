@@ -33,9 +33,12 @@ const balooDa2 = Baloo_Da_2({
 });
 
 export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
   interactiveWidget: 'resizes-content',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#059669' },
+    { media: '(prefers-color-scheme: light)', color: '#047857' },
     { media: '(prefers-color-scheme: dark)', color: '#001E2B' },
   ],
 };
@@ -69,7 +72,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'default',
+    statusBarStyle: 'black-translucent',
     title: 'Amanah',
   },
   openGraph: {
@@ -126,9 +129,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       }`}
     >
       <head>
+        <link rel="preload" as="image" href="/brand-logo.png" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=document.documentElement;var m=document.cookie.match(/(?:^|; )amanah_theme=([^;]+)/);var c=m?decodeURIComponent(m[1]):null;var s=null;try{s=localStorage.getItem('amanah_theme');}catch(e){}var v=function(x){return x==='dark'||x==='light'||x==='classic';};var t=v(c)?c:v(s)?s:null;if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){t='dark';}if(t){d.classList.toggle('dark',t==='dark');d.classList.toggle('classic',t==='classic');}}catch(e){}})();`,
+            __html: `(function(){try{var d=document.documentElement;var m=document.cookie.match(/(?:^|; )amanah_theme=([^;]+)/);var c=m?decodeURIComponent(m[1]):null;var s=null;try{s=localStorage.getItem('amanah_theme');}catch(e){}var v=function(x){return x==='dark'||x==='light'||x==='classic';};var t=v(c)?c:v(s)?s:null;if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){t='dark';}if(t){d.classList.toggle('dark',t==='dark');d.classList.toggle('classic',t==='classic');}var sa=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;var booted=false;try{booted=sessionStorage.getItem('amanah_pwa_booted')==='1';}catch(e){}if(sa&&!booted){d.setAttribute('data-pwa-launch','1');}}catch(e){}})();`,
           }}
         />
       </head>

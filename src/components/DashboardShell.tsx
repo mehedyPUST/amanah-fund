@@ -2048,6 +2048,7 @@ export function DashboardShell() {
         aria-live="polite"
         aria-label={authChecking ? tCommon('verifyingSession') : tCommon('redirectingSignIn')}
       >
+        <div className="amanah-route-progress" aria-hidden="true" />
         <MobileDashboardShellSkeleton />
 
         <div className="hidden lg:flex lg:col-start-1 lg:row-start-1 h-[60px] shrink-0 px-4 items-center gap-2.5 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md rounded-2xl border border-slate-200/85 dark:border-slate-800/85 shadow-2xs">

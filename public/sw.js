@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amanah-pwa-v18';
+const CACHE_NAME = 'amanah-pwa-v20';
 const APP_SHELL_URLS = [
   '/manifest.webmanifest',
   '/brand-logo.png',
@@ -23,31 +23,47 @@ const OFFLINE_FALLBACK_HTML = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#047857" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#047857" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#001E2B" />
   <title>Amanah — Connection Required</title>
   <style>
-    body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f8fafc;color:#0f172a;font-family:"Manrope","Anek Bangla",system-ui,sans-serif;text-align:center}
-    @media (prefers-color-scheme:dark){body{background:#020617;color:#f1f5f9}.card{background:#0f172a;border-color:#1e293b}.sub{color:#94a3b8}}
-    .card{max-width:360px;width:100%;padding:28px 24px;border-radius:20px;background:#fff;border:1px solid #e2e8f0;box-shadow:0 12px 32px rgba(2,6,23,.08)}
-    .logo{width:88px;height:88px;border-radius:20px;display:block;margin:0 auto 16px;background:#047857;box-shadow:0 8px 20px rgba(4,120,87,.25)}
-    h1{margin:0 0 6px;font-size:18px;font-weight:700}
-    .sub{margin:0 0 20px;font-size:13px;line-height:1.5;color:#475569}
+    *,*::before,*::after{box-sizing:border-box}
+    body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(64% 50% at 50% 30%,rgba(5,150,105,.24) 0%,rgba(4,120,87,0) 70%),linear-gradient(180deg,#058560 0%,#047857 52%,#035f46 100%);color:#f8fafc;font-family:"Manrope","Anek Bangla",system-ui,-apple-system,sans-serif;text-align:center;-webkit-font-smoothing:antialiased}
+    .card{max-width:360px;width:100%;padding:32px 26px 28px;border-radius:26px;background:rgba(255,255,255,.97);color:#0f172a;border:1px solid rgba(255,255,255,.35);box-shadow:0 28px 60px -24px rgba(0,24,18,.5)}
+    .emblem{width:84px;height:84px;border-radius:22px;display:block;margin:0 auto 20px;background:#047857;box-shadow:0 0 0 1px rgba(4,120,87,.16),0 16px 32px -14px rgba(4,120,87,.45)}
+    h1{margin:0 0 8px;font-size:19px;font-weight:700;letter-spacing:-.02em;line-height:1.3;text-wrap:balance}
+    .sub{margin:0 0 24px;font-size:13.5px;line-height:1.55;color:#475569;text-wrap:balance}
     .actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-    button{background:#047857;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer}
-    button.secondary{background:#e2e8f0;color:#0f172a}
-    @media (prefers-color-scheme:dark){button.secondary{background:#1e293b;color:#e2e8f0}}
+    button{flex:1 1 120px;height:42px;background:#047857;color:#fff;border:0;border-radius:12px;padding:0 18px;font-size:13.5px;font-weight:600;cursor:pointer;transition:transform 140ms ease,background-color 140ms ease}
+    button:active{transform:scale(.98)}
+    button:hover{background:#03664a}
+    button.secondary{background:#f1f5f9;color:#0f172a;border:1px solid #e2e8f0}
+    button.secondary:hover{background:#e2e8f0}
+    .note{margin:18px 0 0;font-size:11.5px;color:#64748b;letter-spacing:.01em}
+    @media (prefers-color-scheme:dark){
+      body{background:radial-gradient(64% 50% at 50% 30%,rgba(4,120,87,.34) 0%,rgba(0,30,43,0) 70%),linear-gradient(180deg,#002736 0%,#001E2B 56%,#00141e 100%)}
+      .card{background:rgba(0,30,43,.92);color:#f1f5f9;border-color:rgba(255,255,255,.12);box-shadow:0 28px 64px -20px rgba(0,0,0,.65)}
+      .emblem{box-shadow:0 0 0 1px rgba(255,255,255,.16),0 18px 36px -14px rgba(0,0,0,.55)}
+      .sub{color:#94a3b8}
+      button{background:#00684A;color:#ffffff}
+      button:hover{background:#047857}
+      button.secondary{background:rgba(255,255,255,.06);color:#e2e8f0;border-color:rgba(255,255,255,.12)}
+      button.secondary:hover{background:rgba(255,255,255,.12)}
+      .note{color:#7a93a3}
+    }
   </style>
 </head>
 <body>
   <main class="card">
-    <img class="logo" src="/brand-lockup.png" alt="Amanah logo" referrerpolicy="no-referrer" />
+    <img class="emblem" src="/brand-logo.png" alt="Amanah" width="84" height="84" referrerpolicy="no-referrer" />
     <h1>Unable to Reach Amanah</h1>
     <p class="sub">Check your internet connection and reload to sync your cooperative ledger and active session.</p>
     <div class="actions">
       <button type="button" onclick="window.location.reload()">Reload</button>
       <button type="button" class="secondary" onclick="window.location.replace('/')">Home</button>
     </div>
+    <p class="note">Amanah Cooperative Treasury</p>
   </main>
 </body>
 </html>`;

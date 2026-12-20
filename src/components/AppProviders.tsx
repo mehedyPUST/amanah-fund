@@ -64,6 +64,7 @@ import {
 } from '../utils/fcmClient.ts';
 import { installGlobalMobileHaptics, triggerHaptic } from '../utils/haptics.ts';
 import { OfflineIndicator } from './OfflineIndicator.tsx';
+import { PwaBootSplash } from './PwaBootSplash.tsx';
 import { ToastProvider } from './ToastProvider.tsx';
 
 
@@ -1256,16 +1257,17 @@ export function AppProviders({
           >
             <SkeletonTheme
               baseColor={
-                darkMode ? '#072734' : theme === 'classic' ? '#e5e7eb' : '#d1ddd8'
+                darkMode ? '#072734' : theme === 'classic' ? '#e6e8ec' : '#dde7e3'
               }
               highlightColor={
-                darkMode ? '#113B4B' : theme === 'classic' ? '#f8f9fb' : '#edf4f1'
+                darkMode ? '#133f50' : theme === 'classic' ? '#f8f9fb' : '#f3f8f6'
               }
               borderRadius={8}
             >
               <ToastProvider>
                 {children}
                 <OfflineIndicator />
+                <PwaBootSplash />
               </ToastProvider>
               <AnimatePresence>
                 {pushToast && (

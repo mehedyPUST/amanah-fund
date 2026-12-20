@@ -940,15 +940,13 @@ html.dark .mfs-tile-compact .mfs-tile-icon-box {
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
-    transparent 190deg,
-    rgba(16, 185, 129, 0.2) 235deg,
-    #059669 285deg,
-    #10b981 320deg,
-    #0d9488 342deg,
-    #6ee7b7 355deg,
+    transparent 215deg,
+    rgba(5, 150, 105, 0.16) 260deg,
+    rgba(5, 150, 105, 0.78) 315deg,
+    rgba(110, 231, 183, 0.92) 348deg,
     transparent 360deg
   );
-  animation: amanah-logo-orbit-spin 1.85s linear infinite;
+  animation: amanah-logo-orbit-spin 1.65s linear infinite;
   will-change: transform;
 }
 
@@ -956,12 +954,10 @@ html.classic .amanah-logo-orbit-sweep {
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
-    transparent 190deg,
-    rgba(248, 86, 6, 0.22) 235deg,
-    #c43c00 285deg,
-    #f85606 320deg,
-    #ff702e 342deg,
-    #ffd2b8 355deg,
+    transparent 215deg,
+    rgba(248, 86, 6, 0.16) 260deg,
+    rgba(248, 86, 6, 0.82) 315deg,
+    rgba(255, 210, 184, 0.95) 348deg,
     transparent 360deg
   );
 }
@@ -970,14 +966,279 @@ html.dark .amanah-logo-orbit-sweep {
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
-    transparent 190deg,
-    rgba(0, 237, 100, 0.22) 235deg,
-    #00684a 285deg,
-    #13aa52 320deg,
-    #00ed64 342deg,
-    #9effc8 355deg,
+    transparent 215deg,
+    rgba(0, 237, 100, 0.14) 260deg,
+    rgba(0, 237, 100, 0.72) 315deg,
+    rgba(158, 255, 200, 0.9) 348deg,
     transparent 360deg
   );
+}
+
+/* Native-grade PWA Launch Splash (visible on initial frame only when html[data-pwa-launch="1"]) */
+@keyframes amanah-progress-slide {
+  0% {
+    transform: translate3d(-115%, 0, 0) scaleX(0.45);
+  }
+  50% {
+    transform: translate3d(55%, 0, 0) scaleX(0.85);
+  }
+  100% {
+    transform: translate3d(215%, 0, 0) scaleX(0.45);
+  }
+}
+
+@keyframes amanah-splash-ring-pulse {
+  0%,
+  100% {
+    opacity: 0.24;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.08;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes amanah-splash-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes amanah-interface-settle {
+  from {
+    opacity: 0.92;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+#amanah-boot-splash {
+  display: none;
+}
+
+html[data-pwa-launch="1"] {
+  background-color: #047857;
+}
+
+html[data-pwa-launch="1"].dark {
+  background-color: #001e2b;
+}
+
+html[data-pwa-launch="1"] #amanah-boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: max(2rem, env(safe-area-inset-top)) 1.5rem max(2rem, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(64% 50% at 50% 38%, rgba(16, 185, 129, 0.28) 0%, rgba(4, 120, 87, 0) 72%),
+    linear-gradient(180deg, #05835f 0%, #047857 52%, #036046 100%);
+  color: #ffffff;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1), transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html.dark[data-pwa-launch="1"] #amanah-boot-splash {
+  background:
+    radial-gradient(64% 50% at 50% 38%, rgba(4, 120, 87, 0.36) 0%, rgba(0, 30, 43, 0) 72%),
+    linear-gradient(180deg, #002736 0%, #001e2b 58%, #00141e 100%);
+}
+
+html[data-pwa-launch="1"] #amanah-boot-splash.is-exiting {
+  opacity: 0;
+  transform: scale(1.035);
+  pointer-events: none;
+}
+
+html[data-pwa-entered="1"] body > :not(#amanah-boot-splash) {
+  animation: amanah-interface-settle 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.amanah-boot-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: amanah-splash-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.amanah-boot-emblem-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 112px;
+  margin-bottom: 1.5rem;
+}
+
+.amanah-boot-ring {
+  position: absolute;
+  border-radius: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  pointer-events: none;
+}
+
+.amanah-boot-ring-inner {
+  inset: 2px;
+  animation: amanah-splash-ring-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.amanah-boot-ring-outer {
+  inset: -10px;
+  border-radius: 38px;
+  border-color: rgba(255, 255, 255, 0.12);
+  animation: amanah-splash-ring-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.35s infinite;
+}
+
+.amanah-boot-emblem {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 24px;
+  overflow: hidden;
+  background-color: #047857;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.24),
+    0 20px 44px -16px rgba(0, 24, 18, 0.55);
+}
+
+.amanah-boot-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.amanah-boot-title {
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.amanah-boot-subtitle {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: rgba(236, 253, 245, 0.84);
+  max-width: 18rem;
+  text-wrap: balance;
+}
+
+.amanah-boot-progress {
+  position: relative;
+  width: 132px;
+  height: 2.5px;
+  margin-top: 1.75rem;
+  border-radius: 9999px;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.amanah-boot-progress-bar {
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0%, #ffffff 55%, rgba(255, 255, 255, 0.2) 100%);
+  animation: amanah-progress-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.amanah-boot-footer {
+  position: fixed;
+  bottom: max(2rem, env(safe-area-inset-bottom));
+  left: 1.5rem;
+  right: 1.5rem;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgba(209, 250, 229, 0.76);
+}
+
+/* Inline hairline progress track for AppLoading splash */
+.amanah-progress-track {
+  position: relative;
+  height: 2.5px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background-color: rgba(15, 23, 42, 0.1);
+}
+
+html.dark .amanah-progress-track {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.amanah-progress-indicator {
+  position: absolute;
+  inset: 0;
+  width: 46%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(5, 150, 105, 0.18) 0%, #047857 55%, rgba(5, 150, 105, 0.18) 100%);
+  animation: amanah-progress-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+html.dark .amanah-progress-indicator {
+  background: linear-gradient(90deg, rgba(0, 237, 100, 0.15) 0%, #00ed64 55%, rgba(0, 237, 100, 0.15) 100%);
+}
+
+html.classic .amanah-progress-indicator {
+  background: linear-gradient(90deg, rgba(248, 86, 6, 0.18) 0%, #f85606 55%, rgba(248, 86, 6, 0.18) 100%);
+}
+
+/* Top edge route loading indicator */
+.amanah-route-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 90;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: rgba(4, 120, 87, 0.1);
+}
+
+html.dark .amanah-route-progress {
+  background-color: rgba(0, 237, 100, 0.1);
+}
+
+.amanah-route-progress::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent 0%, #047857 45%, #10b981 70%, transparent 100%);
+  animation: amanah-progress-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+html.dark .amanah-route-progress::after {
+  background: linear-gradient(90deg, transparent 0%, #00684a 35%, #00ed64 70%, transparent 100%);
+}
+
+html.classic .amanah-route-progress::after {
+  background: linear-gradient(90deg, transparent 0%, #c43c00 40%, #f85606 70%, transparent 100%);
 }
 
 @keyframes amanah-notif-blink {
@@ -1046,18 +1307,19 @@ html.dark .amanah-logo-orbit-sweep {
 }
 
 .react-loading-skeleton {
-  --base-color: #e2e8f0;
-  --highlight-color: #f8fafc;
+  --base-color: #dde7e3;
+  --highlight-color: #f3f8f6;
+  --animation-duration: 1.55s;
 }
 
 html.classic .react-loading-skeleton {
-  --base-color: #e5e7eb;
+  --base-color: #e6e8ec;
   --highlight-color: #f8f9fb;
 }
 
 html.dark .react-loading-skeleton {
   --base-color: #072734;
-  --highlight-color: #113b4b;
+  --highlight-color: #133f50;
 }
 
 @media (prefers-reduced-motion: reduce) {
