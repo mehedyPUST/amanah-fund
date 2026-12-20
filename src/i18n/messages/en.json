@@ -3422,6 +3422,7 @@
     "audienceAllMembers": "All Active Members",
     "audienceShuraCommittee": "Shura Committee Only",
     "audienceAccountsCommittee": "Accounts Committee Only",
+    "audienceAccountsAndShura": "Accounts & Shura Committees",
     "bankHolderOfflineTitle": "Bank Account Holder Duty Notice",
     "bankHolderOfflineDesc": "Your primary committee duties cover offline bank cheque withdrawals and physical bank deposits with cooperative signatories. Only the designated Bank SMS Receiver can confirm online central deposits and loan repayments."
   },

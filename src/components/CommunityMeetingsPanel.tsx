@@ -19,7 +19,6 @@ import {
   MapPin,
   PenLine,
   Plus,
-  Search,
   ShieldCheck,
   UserCheck,
   Users,
@@ -37,7 +36,16 @@ import type {
 } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime } from '../utils/format.ts';
+import {
+  canUserFinalizeMeetingMinutes,
+  canUserWriteMeetingMinutes,
+  getAllowedMeetingAudiences,
+  getDefaultMeetingAudience,
+  getMeetingMinutesEntries,
+  hasUserAttendedMeeting,
+} from '../utils/meetings.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
+import { toSafeHref } from '../utils/safeUrl.ts';
 import { MeetingDateTimePicker } from './MeetingDateTimePicker.tsx';
 import { useToast } from './ToastProvider.tsx';
 
@@ -156,20 +164,24 @@ function buildMinutesPlainText(meeting: CoopMeeting): string {
   if (meeting.agenda) {
     lines.push('', `AGENDA`, meeting.agenda);
   }
-  if (meeting.minutes) {
-    lines.push('', `DISCUSSION NOTES / MINUTES`, meeting.minutes);
-  }
-  if (meeting.keyDecisions) {
-    lines.push('', `KEY DECISIONS`, meeting.keyDecisions);
-  }
-  if (meeting.actionItems) {
-    lines.push('', `ACTION ITEMS & NEXT STEPS`, meeting.actionItems);
-  }
-  if (meeting.minutesRecordedByName && meeting.minutesRecordedAt) {
-    lines.push(
-      '',
-      `Recorded by ${meeting.minutesRecordedByName} on ${formatDateTime(meeting.minutesRecordedAt)}`
-    );
+  const entries = getMeetingMinutesEntries(meeting);
+  if (entries.length > 0) {
+    lines.push('', `MEETING MINUTES (${entries.length} ${entries.length === 1 ? 'contributor' : 'contributors'})`);
+    entries.forEach((entry, idx) => {
+      const code = entry.authorCode ? ` (${entry.authorCode})` : '';
+      const whenLabel = formatDateTime(entry.updatedAt || entry.recordedAt);
+      lines.push(
+        '',
+        `--- ${idx + 1}. ${entry.authorName}${code} · ${whenLabel} ---`,
+        entry.minutes
+      );
+      if (entry.keyDecisions) {
+        lines.push('', `Key Decisions:`, entry.keyDecisions);
+      }
+      if (entry.actionItems) {
+        lines.push('', `Action Items:`, entry.actionItems);
+      }
+    });
   }
   return lines.join('\n');
 }
@@ -178,10 +190,12 @@ type MeetingGroupKey =
   | 'selected_members'
   | 'shura_committee'
   | 'accounts_committee'
+  | 'accounts_and_shura'
   | 'all_members';
 
 const MEETING_GROUP_ORDER: readonly MeetingGroupKey[] = [
   'selected_members',
+  'accounts_and_shura',
   'shura_committee',
   'accounts_committee',
   'all_members',
@@ -192,6 +206,7 @@ function resolveMeetingGroupKey(meeting: CoopMeeting): MeetingGroupKey {
   if (meeting.audience === 'selected_members' || selected.length > 0) {
     return 'selected_members';
   }
+  if (meeting.audience === 'accounts_and_shura') return 'accounts_and_shura';
   if (meeting.audience === 'shura_committee') return 'shura_committee';
   if (meeting.audience === 'accounts_committee') return 'accounts_committee';
   return 'all_members';
@@ -208,7 +223,20 @@ export function CommunityMeetingsPanel({
   const isBn = locale === 'bn';
   const toast = useToast();
   const isAdmin = user.role === 'admin';
-  const canSchedule = isAdmin || isShuraMember || isAccountsMember;
+  const meetingRoleFlags = useMemo(
+    () => ({
+      isAdmin,
+      isShuraMember: !isAdmin && Boolean(isShuraMember),
+      isAccountsMember: !isAdmin && Boolean(isAccountsMember),
+    }),
+    [isAdmin, isShuraMember, isAccountsMember]
+  );
+  const allowedAudiences = useMemo(
+    () => getAllowedMeetingAudiences(meetingRoleFlags),
+    [meetingRoleFlags]
+  );
+  const defaultAudience = getDefaultMeetingAudience(meetingRoleFlags);
+  const canSchedule = allowedAudiences.length > 0;
 
   const [meetings, setMeetings] = useState<CoopMeeting[]>([]);
   const [loading, setLoading] = useState(true);
@@ -222,7 +250,7 @@ export function CommunityMeetingsPanel({
   const [rsvpBusyId, setRsvpBusyId] = useState<string | null>(null);
   const [rsvpNote, setRsvpNote] = useState<Record<string, string>>({});
 
-  // Inline minutes editor state (saved directly inside the meeting card)
+  // Inline minutes editor state (saved per-author inside the meeting card)
   const [editingMinutesId, setEditingMinutesId] = useState<string | null>(null);
   const [minutesText, setMinutesText] = useState('');
   const [keyDecisionsText, setKeyDecisionsText] = useState('');
@@ -230,6 +258,11 @@ export function CommunityMeetingsPanel({
   const [attendeesInput, setAttendeesInput] = useState('');
   const [markCompletedCheck, setMarkCompletedCheck] = useState(true);
   const [savingMinutes, setSavingMinutes] = useState(false);
+
+  // Attendance checklist state (managed by scheduler/admin/assigned taker)
+  const [attendanceOpenId, setAttendanceOpenId] = useState<string | null>(null);
+  const [attendanceDraft, setAttendanceDraft] = useState<string[]>([]);
+  const [savingAttendance, setSavingAttendance] = useState(false);
 
   const modalTokenRef = useRef<symbol | null>(null);
   if (!modalTokenRef.current) {
@@ -266,11 +299,15 @@ export function CommunityMeetingsPanel({
   const [when, setWhen] = useState('');
   const [platform, setPlatform] = useState<string>('Zoom');
   const [platformLink, setPlatformLink] = useState('');
-  const [audienceMode, setAudienceMode] = useState<MeetingAudience>('selected_members');
-  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [audienceMode, setAudienceMode] = useState<MeetingAudience>(defaultAudience);
   const [minutesAssigneeId, setMinutesAssigneeId] = useState<string>('');
   const [assignBusyId, setAssignBusyId] = useState<string | null>(null);
-  const [memberSearch, setMemberSearch] = useState('');
+
+  useEffect(() => {
+    if (allowedAudiences.length > 0 && !allowedAudiences.includes(audienceMode)) {
+      setAudienceMode(defaultAudience);
+    }
+  }, [allowedAudiences, audienceMode, defaultAudience]);
 
   const loadMeetings = useCallback(async () => {
     try {
@@ -322,7 +359,7 @@ export function CommunityMeetingsPanel({
     [meetings]
   );
   const minutesCount = useMemo(
-    () => meetings.filter((m) => Boolean(m.minutes && m.minutes.trim())).length,
+    () => meetings.filter((m) => getMeetingMinutesEntries(m).length > 0).length,
     [meetings]
   );
   const cancelledCount = useMemo(
@@ -330,25 +367,16 @@ export function CommunityMeetingsPanel({
     [meetings]
   );
 
-  const filteredDirectory = useMemo(() => {
-    const q = memberSearch.trim().toLowerCase();
-    const list = directory.filter((m) => m.id !== user.id);
-    if (!q) return list;
-    return list.filter(
-      (m) => m.name.toLowerCase().includes(q) || m.memberCode.toLowerCase().includes(q)
-    );
-  }, [directory, memberSearch, user.id]);
-
   function isSchedulerOrAdmin(meeting: CoopMeeting): boolean {
     return isAdmin || meeting.createdById === user.id;
   }
 
-  function canManageMeetingMinutes(meeting: CoopMeeting): boolean {
-    return (
-      isAdmin ||
-      meeting.createdById === user.id ||
-      Boolean(meeting.minutesAssigneeId && meeting.minutesAssigneeId === user.id)
-    );
+  function canFinalizeMeetingMinutes(meeting: CoopMeeting): boolean {
+    return canUserFinalizeMeetingMinutes(meeting, user.id, isAdmin);
+  }
+
+  function canWriteMeetingMinutes(meeting: CoopMeeting): boolean {
+    return canUserWriteMeetingMinutes(meeting, user.id, isAdmin);
   }
 
   async function handleAssignMinutesTaker(meeting: CoopMeeting, nextMemberId: string) {
@@ -359,7 +387,7 @@ export function CommunityMeetingsPanel({
         nextMemberId ? 'Minutes taker assigned' : 'Assignment cleared',
         nextMemberId
           ? 'The selected member can now record and update meeting minutes.'
-          : 'Only the scheduler or an admin can record minutes now.'
+          : 'Scheduler, admin, or attended members can record minutes.'
       );
       await loadMeetings();
     } catch (err) {
@@ -369,6 +397,44 @@ export function CommunityMeetingsPanel({
       );
     } finally {
       setAssignBusyId(null);
+    }
+  }
+
+  function openAttendanceEditor(meeting: CoopMeeting) {
+    setExpandedIds((prev) => ({ ...prev, [meeting.id]: true }));
+    if (attendanceOpenId === meeting.id) {
+      setAttendanceOpenId(null);
+      return;
+    }
+    const existing =
+      Array.isArray(meeting.attendedMemberIds) && meeting.attendedMemberIds.length > 0
+        ? meeting.attendedMemberIds
+        : (meeting.rsvps || [])
+            .filter((r) => r.decision === 'will_join')
+            .map((r) => r.memberId);
+    setAttendanceDraft(Array.from(new Set(existing)));
+    setAttendanceOpenId(meeting.id);
+  }
+
+  async function handleSaveAttendance(meeting: CoopMeeting) {
+    setSavingAttendance(true);
+    try {
+      await api.updateMeetingAttendance(meeting.id, attendanceDraft);
+      toast.success(
+        isBn ? 'উপস্থিতি সংরক্ষিত হয়েছে' : 'Attendance saved',
+        isBn
+          ? `${attendanceDraft.length} জন উপস্থিত সদস্য এখন মিনিটস লিখতে পারবেন।`
+          : `${attendanceDraft.length} attended member${attendanceDraft.length === 1 ? '' : 's'} can now contribute minutes.`
+      );
+      setAttendanceOpenId(null);
+      await loadMeetings();
+    } catch (err) {
+      toast.error(
+        'Could not save attendance',
+        err instanceof Error ? err.message : 'Please try again.'
+      );
+    } finally {
+      setSavingAttendance(false);
     }
   }
 
@@ -382,18 +448,24 @@ export function CommunityMeetingsPanel({
   function startEditingMinutes(meeting: CoopMeeting) {
     setExpandedIds((prev) => ({ ...prev, [meeting.id]: true }));
     setEditingMinutesId(meeting.id);
-    setMinutesText(meeting.minutes || '');
-    setKeyDecisionsText(meeting.keyDecisions || '');
-    setActionItemsText(meeting.actionItems || '');
+    const entries = getMeetingMinutesEntries(meeting);
+    const myEntry = entries.find((entry) => entry.authorId === user.id);
+    setMinutesText(myEntry?.minutes || '');
+    setKeyDecisionsText(myEntry?.keyDecisions || '');
+    setActionItemsText(myEntry?.actionItems || '');
     const joiningCount = (meeting.rsvps || []).filter((r) => r.decision === 'will_join').length;
     setAttendeesInput(
       typeof meeting.attendeesCount === 'number'
         ? String(meeting.attendeesCount)
-        : joiningCount > 0
-          ? String(joiningCount)
-          : ''
+        : Array.isArray(meeting.attendedMemberIds) && meeting.attendedMemberIds.length > 0
+          ? String(meeting.attendedMemberIds.length)
+          : joiningCount > 0
+            ? String(joiningCount)
+            : ''
     );
-    setMarkCompletedCheck(meeting.status === 'scheduled');
+    setMarkCompletedCheck(
+      meeting.status === 'scheduled' && canFinalizeMeetingMinutes(meeting)
+    );
   }
 
   function cancelEditingMinutes() {
@@ -407,24 +479,8 @@ export function CommunityMeetingsPanel({
     setWhen('');
     setPlatform('Zoom');
     setPlatformLink('');
-    setAudienceMode('selected_members');
-    setSelectedMemberIds([]);
+    setAudienceMode(defaultAudience);
     setMinutesAssigneeId('');
-    setMemberSearch('');
-  }
-
-  function toggleMember(id: string) {
-    setSelectedMemberIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  }
-
-  function selectAllVisible() {
-    setSelectedMemberIds((prev) => {
-      const next = new Set(prev);
-      filteredDirectory.forEach((m) => next.add(m.id));
-      return Array.from(next);
-    });
   }
 
   async function handleSchedule(e: FormEvent) {
@@ -436,10 +492,6 @@ export function CommunityMeetingsPanel({
     const trimmedLink = platformLink.trim();
     if (!trimmedTitle || !trimmedWhen || !trimmedLink) {
       toast.error('Missing fields', 'Title, date/time, and platform link are required.');
-      return;
-    }
-    if (audienceMode === 'selected_members' && selectedMemberIds.length === 0) {
-      toast.error('Invite list empty', 'Select at least one member who should see this meeting.');
       return;
     }
 
@@ -454,14 +506,6 @@ export function CommunityMeetingsPanel({
         platformLink: trimmedLink,
         locationOrLink: trimmedLink,
         audience: audienceMode,
-        audienceMemberIds:
-          audienceMode === 'selected_members'
-            ? selectedMemberIds
-            : audienceMode === 'shura_committee' || audienceMode === 'accounts_committee'
-              ? undefined
-              : selectedMemberIds.length > 0
-                ? selectedMemberIds
-                : undefined,
         ...(minutesAssigneeId ? { minutesAssigneeId } : {}),
       });
       toast.success('Meeting scheduled', 'Invited members received a desk & device notice.');
@@ -499,19 +543,27 @@ export function CommunityMeetingsPanel({
 
     setSavingMinutes(true);
     try {
-      const shouldComplete = targetMeeting.status === 'scheduled' && markCompletedCheck;
+      const isFinalizer = canFinalizeMeetingMinutes(targetMeeting);
+      const shouldComplete =
+        isFinalizer && targetMeeting.status === 'scheduled' && markCompletedCheck;
       await api.saveMeetingMinutes(targetMeeting.id, {
         minutes: trimmedMinutes,
         keyDecisions: keyDecisionsText.trim() || undefined,
         actionItems: actionItemsText.trim() || undefined,
-        attendeesCount: parsedAttendees,
-        markCompleted: shouldComplete,
+        ...(isFinalizer && parsedAttendees !== undefined
+          ? { attendeesCount: parsedAttendees }
+          : {}),
+        ...(shouldComplete ? { markCompleted: true } : {}),
       });
       toast.success(
-        'Minutes saved',
+        isBn ? 'মিনিটস সংরক্ষিত হয়েছে' : 'Minutes saved',
         shouldComplete
-          ? 'Meeting moved to Meeting History with official minutes saved inside the card.'
-          : 'Meeting minutes saved directly inside this meeting card.'
+          ? isBn
+            ? 'আপনার নামসহ মিনিটস সংরক্ষিত হয়েছে এবং মিটিং সম্পন্ন হিসেবে ইতিহাস তালিকায় গেছে।'
+            : 'Meeting moved to Meeting History with your attributed minutes saved.'
+          : isBn
+            ? 'আপনার নাম ও হেডারসহ মিটিং মিনিটস সংরক্ষিত হয়েছে।'
+            : 'Your minutes entry was recorded under your name.'
       );
       if (shouldComplete) {
         setActiveTab('history');
@@ -598,38 +650,42 @@ export function CommunityMeetingsPanel({
       ? 'e.g. +880 1XXX-XXXXXX'
       : 'https://meet.google.com/…';
 
-  const audienceOptions: ReadonlyArray<{
+  const allAudienceOptions: ReadonlyArray<{
     id: MeetingAudience;
     label: string;
     description: string;
   }> = [
     {
-      id: 'selected_members',
-      label: 'Selected Members',
-      description: 'Hand-pick specific invitees',
+      id: 'all_members',
+      label: isBn ? 'সকল সদস্য' : 'All Members',
+      description: isBn ? 'সমবায়ের সকল সক্রিয় সদস্য' : 'Broadcast to all active members',
     },
     {
       id: 'shura_committee',
-      label: 'Shura Committee',
-      description: 'All active Shura members',
+      label: isBn ? 'শুধুমাত্র শূরা কমিটি' : 'Shura Committee Only',
+      description: isBn ? 'সকল সক্রিয় শূরা সদস্য' : 'All active Shura members',
     },
     {
       id: 'accounts_committee',
-      label: 'Accounts Committee',
-      description: 'All active Accounts members',
+      label: isBn ? 'শুধুমাত্র হিসাব কমিটি' : 'Accounts Committee Only',
+      description: isBn ? 'সকল সক্রিয় হিসাব কমিটির সদস্য' : 'All active Accounts members',
     },
     {
-      id: 'all_members',
-      label: 'All Members',
-      description: 'Broadcast to the cooperative',
+      id: 'accounts_and_shura',
+      label: isBn ? 'হিসাব ও শূরা কমিটি' : 'Accounts & Shura',
+      description: isBn ? 'হিসাব ও শূরা কমিটির যৌথ মিটিং' : 'Joint Accounts + Shura meeting',
     },
   ];
+  const audienceOptions = allAudienceOptions.filter((opt) =>
+    allowedAudiences.includes(opt.id)
+  );
 
   const visibleList = activeTab === 'upcoming' ? upcoming : history;
 
   const groupedVisibleMeetings = useMemo(() => {
     const buckets: Record<MeetingGroupKey, CoopMeeting[]> = {
       selected_members: [],
+      accounts_and_shura: [],
       shura_committee: [],
       accounts_committee: [],
       all_members: [],
@@ -646,6 +702,12 @@ export function CommunityMeetingsPanel({
         Icon: UserCheck,
         accent: 'text-sky-700 dark:text-sky-400',
         line: 'border-sky-200/80 dark:border-sky-900/60',
+      },
+      accounts_and_shura: {
+        label: isBn ? 'হিসাব ও শূরা যৌথ মিটিং' : 'Accounts & Shura Joint Meetings',
+        Icon: Users,
+        accent: 'text-violet-700 dark:text-violet-400',
+        line: 'border-violet-200/80 dark:border-violet-900/60',
       },
       shura_committee: {
         label: isBn ? 'শূরা কমিটির মিটিং' : 'Shura Committee Meetings',
@@ -860,9 +922,14 @@ export function CommunityMeetingsPanel({
             const meetingInPerson = (meeting.platform || '').toLowerCase() === 'in person';
             const isHttpLink =
               /^https?:\/\//i.test(link) || (!meetingInPerson && /^[\w-]+\.[\w.-]+/.test(link));
-            const canEditMinutes = canManageMeetingMinutes(meeting);
+            const canEditMinutes = canWriteMeetingMinutes(meeting);
+            const canFinalizeMinutes = canFinalizeMeetingMinutes(meeting);
             const canAssignTaker = isSchedulerOrAdmin(meeting);
-            const hasMinutes = Boolean(meeting.minutes && meeting.minutes.trim());
+            const minutesEntries = getMeetingMinutesEntries(meeting);
+            const myMinutesEntry = minutesEntries.find((e) => e.authorId === user.id);
+            const hasMinutes = minutesEntries.length > 0;
+            const userAttended = hasUserAttendedMeeting(meeting, user.id);
+            const safeLinkHref = toSafeHref(link.startsWith('http') ? link : `https://${link}`);
             const isExpanded = Boolean(expandedIds[meeting.id]);
             const isEditingThisMinutes = editingMinutesId === meeting.id;
 
@@ -1122,9 +1189,9 @@ export function CommunityMeetingsPanel({
                           </span>
                           {link &&
                             meeting.status === 'scheduled' &&
-                            (isHttpLink ? (
+                            (isHttpLink && safeLinkHref ? (
                               <a
-                                href={link.startsWith('http') ? link : `https://${link}`}
+                                href={safeLinkHref}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/75 dark:bg-emerald-950/35 font-medium text-emerald-800 dark:text-emerald-300 hover:underline max-w-full"
@@ -1153,27 +1220,44 @@ export function CommunityMeetingsPanel({
                           )}
                         </div>
 
-                        {/* Meeting Minutes — Saved & Edited Directly Inside This Meeting Card */}
+                        {/* Meeting Minutes — Multi-Author with Named Author Headers */}
                         {isEditingThisMinutes ? (
                           <form
                             onSubmit={(e) => void handleSaveMinutes(e, meeting)}
                             className="rounded-xl border border-teal-200/90 dark:border-teal-800/70 bg-teal-50/35 dark:bg-teal-950/20 p-4 sm:p-5 space-y-4"
                           >
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-teal-200/60 dark:border-teal-800/50">
-                              <div className="flex items-center gap-2">
-                                <FileText
-                                  className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0"
-                                  aria-hidden="true"
-                                />
-                                <h5 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                                  {hasMinutes ? 'Edit Meeting Minutes' : 'Record Meeting Minutes'}
-                                </h5>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <FileText
+                                    className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <h5 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                                    {myMinutesEntry
+                                      ? isBn
+                                        ? 'আমার মিনিটস সম্পাদনা করুন'
+                                        : 'Edit My Meeting Minutes'
+                                      : hasMinutes
+                                        ? isBn
+                                          ? 'নতুন মিনিটস যুক্ত করুন'
+                                          : 'Add Your Meeting Minutes'
+                                        : isBn
+                                          ? 'মিটিং মিনিটস লিখুন'
+                                          : 'Record Meeting Minutes'}
+                                  </h5>
+                                </div>
+                                <p className="text-[11px] text-teal-800/80 dark:text-teal-300/80 mt-0.5">
+                                  {isBn
+                                    ? `এই এন্ট্রিটি আপনার নাম (${user.name}) সহ আলাদা হেডার দিয়ে সংরক্ষিত হবে।`
+                                    : `Saved under your name header: ${user.name}${user.memberCode ? ` (${user.memberCode})` : ''}. Other attendees' entries stay untouched.`}
+                                </p>
                               </div>
                               <button
                                 type="button"
                                 disabled={savingMinutes}
                                 onClick={cancelEditingMinutes}
-                                className="h-8 w-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                                className="h-8 w-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer shrink-0"
                                 aria-label="Close minutes editor"
                               >
                                 <X className="w-4 h-4" aria-hidden="true" />
@@ -1182,7 +1266,7 @@ export function CommunityMeetingsPanel({
 
                             <label className="block space-y-1.5">
                               <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-                                Discussion Notes / Minutes{' '}
+                                {isBn ? 'আলোচনা ও মিনিটস' : 'Discussion Notes / Minutes'}{' '}
                                 <span className="text-rose-600 dark:text-rose-400">*</span>
                               </span>
                               <textarea
@@ -1191,7 +1275,11 @@ export function CommunityMeetingsPanel({
                                 maxLength={10000}
                                 value={minutesText}
                                 onChange={(e) => setMinutesText(e.target.value)}
-                                placeholder="Summarize the discussion points, member feedback, and key context covered during the meeting…"
+                                placeholder={
+                                  isBn
+                                    ? 'মিটিংয়ে আলোচিত বিষয়, মতামত ও মূল সিদ্ধান্ত লিখুন…'
+                                    : 'Summarize discussion points, member feedback, and key context…'
+                                }
                                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
                               />
                             </label>
@@ -1199,7 +1287,7 @@ export function CommunityMeetingsPanel({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                               <label className="block space-y-1.5">
                                 <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-                                  Key Decisions{' '}
+                                  {isBn ? 'মূল সিদ্ধান্ত' : 'Key Decisions'}{' '}
                                   <span className="font-normal text-slate-400 dark:text-slate-500">
                                     (optional)
                                   </span>
@@ -1216,7 +1304,7 @@ export function CommunityMeetingsPanel({
 
                               <label className="block space-y-1.5">
                                 <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-                                  Action Items &amp; Next Steps{' '}
+                                  {isBn ? 'করনীয় ও পরবর্তী পদক্ষেপ' : 'Action Items & Next Steps'}{' '}
                                   <span className="font-normal text-slate-400 dark:text-slate-500">
                                     (optional)
                                   </span>
@@ -1232,29 +1320,31 @@ export function CommunityMeetingsPanel({
                               </label>
                             </div>
 
-                            <div className="flex flex-wrap items-end justify-between gap-3">
-                              <label className="block space-y-1.5 w-full sm:max-w-[13rem]">
-                                <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-                                  Total Attendees{' '}
-                                  <span className="font-normal text-slate-400 dark:text-slate-500">
-                                    (optional)
+                            {canFinalizeMinutes && (
+                              <div className="flex flex-wrap items-end justify-between gap-3">
+                                <label className="block space-y-1.5 w-full sm:max-w-[13rem]">
+                                  <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+                                    Total Attendees{' '}
+                                    <span className="font-normal text-slate-400 dark:text-slate-500">
+                                      (optional)
+                                    </span>
                                   </span>
-                                </span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={10000}
-                                  step={1}
-                                  inputMode="numeric"
-                                  value={attendeesInput}
-                                  onChange={(e) => setAttendeesInput(e.target.value)}
-                                  placeholder="e.g. 18"
-                                  className="w-full min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 text-sm tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
-                                />
-                              </label>
-                            </div>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={10000}
+                                    step={1}
+                                    inputMode="numeric"
+                                    value={attendeesInput}
+                                    onChange={(e) => setAttendeesInput(e.target.value)}
+                                    placeholder="e.g. 18"
+                                    className="w-full min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 text-sm tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
+                                  />
+                                </label>
+                              </div>
+                            )}
 
-                            {meeting.status === 'scheduled' && (
+                            {canFinalizeMinutes && meeting.status === 'scheduled' && (
                               <label className="flex items-start gap-3 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-white/90 dark:bg-slate-950/80 px-4 py-3 cursor-pointer">
                                 <input
                                   type="checkbox"
@@ -1292,9 +1382,13 @@ export function CommunityMeetingsPanel({
                                 ) : (
                                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                                 )}
-                                {meeting.status === 'scheduled' && markCompletedCheck
+                                {canFinalizeMinutes &&
+                                meeting.status === 'scheduled' &&
+                                markCompletedCheck
                                   ? 'Complete & Save Minutes'
-                                  : 'Save Minutes in Card'}
+                                  : myMinutesEntry
+                                    ? 'Update My Minutes'
+                                    : 'Save My Minutes'}
                               </button>
                             </div>
                           </form>
@@ -1309,6 +1403,11 @@ export function CommunityMeetingsPanel({
                                 <h5 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                                   Meeting Minutes
                                 </h5>
+                                {minutesEntries.length > 1 && (
+                                  <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                                    · {minutesEntries.length} contributors
+                                  </span>
+                                )}
                               </div>
                               <div className="flex flex-wrap items-center gap-2">
                                 <button
@@ -1326,55 +1425,71 @@ export function CommunityMeetingsPanel({
                                     className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 text-xs font-semibold text-emerald-800 dark:text-emerald-300 transition-colors cursor-pointer"
                                   >
                                     <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
-                                    Edit Minutes
+                                    {myMinutesEntry ? 'Edit My Minutes' : 'Add Minutes'}
                                   </button>
                                 )}
                               </div>
                             </div>
 
-                            <div className="space-y-1.5">
-                              <div className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
-                                Discussion Summary
-                              </div>
-                              <p className="text-[13.5px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                                {meeting.minutes}
-                              </p>
+                            <div className="space-y-3.5">
+                              {minutesEntries.map((entry, idx) => (
+                                <div
+                                  key={entry.id}
+                                  className="rounded-xl border border-slate-200/85 dark:border-slate-800 bg-white/95 dark:bg-slate-950/75 overflow-hidden"
+                                >
+                                  {/* Attributed Author Header */}
+                                  <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <span className="w-6 h-6 rounded-full bg-teal-100 dark:bg-teal-950/80 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300 font-bold text-[11px] inline-flex items-center justify-center shrink-0">
+                                        {entry.authorName.trim().slice(0, 1).toUpperCase() || idx + 1}
+                                      </span>
+                                      <span className="font-semibold text-slate-900 dark:text-white truncate">
+                                        {entry.authorName}
+                                      </span>
+                                      {entry.authorCode && (
+                                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                          ({entry.authorCode})
+                                        </span>
+                                      )}
+                                    </div>
+                                    <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                                      {formatDateTime(entry.updatedAt || entry.recordedAt)}
+                                      {entry.updatedAt ? ' · edited' : ''}
+                                    </span>
+                                  </div>
+
+                                  <div className="p-3.5 space-y-3">
+                                    <p className="text-[13.5px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                                      {entry.minutes}
+                                    </p>
+
+                                    {entry.keyDecisions && (
+                                      <div className="rounded-lg bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-900/50 px-3 py-2.5 space-y-1">
+                                        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald-800 dark:text-emerald-400 inline-flex items-center gap-1.5">
+                                          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                          Key Decisions
+                                        </div>
+                                        <p className="text-[13px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                                          {entry.keyDecisions}
+                                        </p>
+                                      </div>
+                                    )}
+
+                                    {entry.actionItems && (
+                                      <div className="rounded-lg bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/50 px-3 py-2.5 space-y-1">
+                                        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-amber-900 dark:text-amber-400 inline-flex items-center gap-1.5">
+                                          <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
+                                          Action Items &amp; Next Steps
+                                        </div>
+                                        <p className="text-[13px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                                          {entry.actionItems}
+                                        </p>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
                             </div>
-
-                            {meeting.keyDecisions && (
-                              <div className="rounded-lg bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-900/50 px-3.5 py-3 space-y-1">
-                                <div className="text-xs font-semibold uppercase tracking-[0.06em] text-emerald-800 dark:text-emerald-400 inline-flex items-center gap-1.5">
-                                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                  Key Decisions
-                                </div>
-                                <p className="text-[13.5px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                                  {meeting.keyDecisions}
-                                </p>
-                              </div>
-                            )}
-
-                            {meeting.actionItems && (
-                              <div className="rounded-lg bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/50 px-3.5 py-3 space-y-1">
-                                <div className="text-xs font-semibold uppercase tracking-[0.06em] text-amber-900 dark:text-amber-400 inline-flex items-center gap-1.5">
-                                  <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-                                  Action Items &amp; Next Steps
-                                </div>
-                                <p className="text-[13.5px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                                  {meeting.actionItems}
-                                </p>
-                              </div>
-                            )}
-
-                            {(meeting.minutesRecordedByName || meeting.minutesRecordedAt) && (
-                              <p className="text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-800 tabular-nums">
-                                Minutes saved
-                                {meeting.minutesRecordedByName ? ` by ${meeting.minutesRecordedByName}` : ''}
-                                {meeting.minutesRecordedAt
-                                  ? ` on ${formatDateTime(meeting.minutesRecordedAt)}`
-                                  : ''}
-                                .
-                              </p>
-                            )}
                           </div>
                         ) : (
                           meeting.status !== 'cancelled' && (
@@ -1383,8 +1498,10 @@ export function CommunityMeetingsPanel({
                                 <span className="font-semibold">Meeting minutes not saved yet.</span>{' '}
                                 <span className="text-amber-800/90 dark:text-amber-300/80">
                                   {canEditMinutes
-                                    ? 'Write and save notes, decisions, and action items directly inside this card.'
-                                    : 'Official notes will appear inside this card once posted.'}
+                                    ? userAttended && !canFinalizeMinutes
+                                      ? 'As an attendee, you can add your minutes under your own name header.'
+                                      : 'One or more attended members can add notes, decisions, and action items under their name.'
+                                    : 'Notes from attended members will appear here once submitted.'}
                                 </span>
                               </div>
                               {canEditMinutes && (
@@ -1399,6 +1516,108 @@ export function CommunityMeetingsPanel({
                               )}
                             </div>
                           )
+                        )}
+
+                        {/* Attended Members Checklist (Scheduler / Admin / Assigned Minutes Taker) */}
+                        {canFinalizeMinutes && meeting.status !== 'cancelled' && (
+                          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
+                                <Users className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                                {isBn ? 'উপস্থিত সদস্যবৃন্দ' : 'Attended Members'}
+                                <span className="font-mono text-slate-500 dark:text-slate-400">
+                                  ({Array.isArray(meeting.attendedMemberIds) ? meeting.attendedMemberIds.length : 0})
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => openAttendanceEditor(meeting)}
+                                className="text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+                              >
+                                {attendanceOpenId === meeting.id
+                                  ? isBn
+                                    ? 'বন্ধ করুন'
+                                    : 'Close'
+                                  : isBn
+                                    ? 'উপস্থিতি হালনাগাদ করুন'
+                                    : 'Manage Attendance'}
+                              </button>
+                            </div>
+
+                            {attendanceOpenId === meeting.id && (
+                              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3 space-y-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                  <span className="text-slate-500 dark:text-slate-400">
+                                    {isBn
+                                      ? 'যারা উপস্থিত থাকবেন চিহ্নিত করুন — তাঁরা নিজ নামে মিনিটস লিখতে পারবেন।'
+                                      : 'Checked members can each submit meeting minutes with their own name header.'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const joining = (meeting.rsvps || [])
+                                        .filter((r) => r.decision === 'will_join')
+                                        .map((r) => r.memberId);
+                                      setAttendanceDraft(Array.from(new Set(joining)));
+                                    }}
+                                    className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                  >
+                                    Use &ldquo;Will Join&rdquo; RSVPs
+                                  </button>
+                                </div>
+                                <div className="max-h-44 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                  {directory.map((m) => {
+                                    const checked = attendanceDraft.includes(m.id);
+                                    return (
+                                      <label
+                                        key={m.id}
+                                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                                          checked
+                                            ? 'border-teal-300 dark:border-teal-700 bg-teal-50/70 dark:bg-teal-950/35 text-teal-900 dark:text-teal-200'
+                                            : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                                        }`}
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={checked}
+                                          onChange={() =>
+                                            setAttendanceDraft((prev) =>
+                                              prev.includes(m.id)
+                                                ? prev.filter((x) => x !== m.id)
+                                                : [...prev, m.id]
+                                            )
+                                          }
+                                          className="w-3.5 h-3.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500 shrink-0"
+                                        />
+                                        <span className="truncate font-medium">{m.name}</span>
+                                        <span className="font-mono text-[10px] text-slate-400 ml-auto shrink-0">
+                                          {m.memberCode}
+                                        </span>
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                                <div className="flex justify-end gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    disabled={savingAttendance}
+                                    onClick={() => setAttendanceOpenId(null)}
+                                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={savingAttendance}
+                                    onClick={() => void handleSaveAttendance(meeting)}
+                                    className="px-3.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                                  >
+                                    {savingAttendance ? 'Saving…' : 'Save Attendance'}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         )}
 
                         {/* RSVP Section (Scheduled Meetings Only) */}
@@ -1726,81 +1945,6 @@ export function CommunityMeetingsPanel({
                           );
                         })}
                       </div>
-
-                      {(audienceMode === 'selected_members' || audienceMode === 'all_members') && (
-                        <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-950">
-                          <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2.5 bg-slate-50/80 dark:bg-slate-900/60">
-                            <Search className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-                            <input
-                              value={memberSearch}
-                              onChange={(e) => setMemberSearch(e.target.value)}
-                              placeholder="Search members by name or code…"
-                              className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
-                            />
-                            <div className="flex items-center gap-2 shrink-0">
-                              <button
-                                type="button"
-                                onClick={selectAllVisible}
-                                className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
-                              >
-                                Select all
-                              </button>
-                              {selectedMemberIds.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedMemberIds([])}
-                                  className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
-                                >
-                                  Clear
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                          <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
-                            {filteredDirectory.length === 0 ? (
-                              <p className="px-4 py-6 text-[13px] text-slate-500 text-center">
-                                No matching members found.
-                              </p>
-                            ) : (
-                              filteredDirectory.map((m) => {
-                                const checked = selectedMemberIds.includes(m.id);
-                                return (
-                                  <label
-                                    key={m.id}
-                                    className={`flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer transition-colors ${
-                                      checked
-                                        ? 'bg-emerald-50/45 dark:bg-emerald-950/20'
-                                        : 'hover:bg-slate-50 dark:hover:bg-slate-900/40'
-                                    }`}
-                                  >
-                                    <span className="flex items-center gap-3 min-w-0">
-                                      <input
-                                        type="checkbox"
-                                        checked={checked}
-                                        onChange={() => toggleMember(m.id)}
-                                        className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0"
-                                      />
-                                      <span className="text-[13.5px] font-medium text-slate-800 dark:text-slate-100 truncate">
-                                        {m.name}
-                                      </span>
-                                    </span>
-                                    <span className="font-mono text-xs tabular-nums text-slate-400 dark:text-slate-500 shrink-0">
-                                      {m.memberCode}
-                                    </span>
-                                  </label>
-                                );
-                              })
-                            )}
-                          </div>
-                          <div className="px-3.5 py-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 tabular-nums">
-                            {selectedMemberIds.length} member
-                            {selectedMemberIds.length === 1 ? '' : 's'} selected
-                            {audienceMode === 'all_members' && selectedMemberIds.length > 0
-                              ? ' · narrows broadcast to selected members'
-                              : ''}
-                          </div>
-                        </div>
-                      )}
                     </div>
 
                     {/* Section 4: Delegate Minutes Taker (Optional) */}

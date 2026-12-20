@@ -67,6 +67,10 @@ import {
 import { computeTargetLoanP2pFundingSummary } from '../utils/p2pDues.ts';
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
 import { getAllowedCommitteeDeskTabs } from '../utils/navigation.ts';
+import {
+  getAllowedMeetingAudiences,
+  getDefaultMeetingAudience,
+} from '../utils/meetings.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
@@ -648,8 +652,20 @@ export function CommitteeDeskView({
   const [pollVoterMemberIds, setPollVoterMemberIds] = useState<string[]>([]);
 
   // Schedule Meeting state
+  const meetingRoleFlags = useMemo(
+    () => ({
+      isAdmin: user.role === 'admin',
+      isShuraMember: user.role !== 'admin' && Boolean(isShuraMember),
+      isAccountsMember: user.role !== 'admin' && Boolean(isAccountsMember),
+    }),
+    [user.role, isShuraMember, isAccountsMember]
+  );
+  const allowedMeetingAudiences = useMemo(
+    () => getAllowedMeetingAudiences(meetingRoleFlags),
+    [meetingRoleFlags]
+  );
   const defaultMeetingAudience: NonNullable<CoopMeeting['audience']> =
-    isShuraMember && user.role !== 'admin' ? 'shura_committee' : 'all_members';
+    getDefaultMeetingAudience(meetingRoleFlags);
   const [meetingTitle, setMeetingTitle] = useState('');
   const [meetingWhen, setMeetingWhen] = useState('');
   const [meetingWhere, setMeetingWhere] = useState('');
@@ -665,8 +681,19 @@ export function CommitteeDeskView({
         hasUserSelectedTabRef.current = false;
       }
       setMeetingAudience(defaultMeetingAudience);
+    } else if (
+      allowedMeetingAudiences.length > 0 &&
+      !allowedMeetingAudiences.includes(meetingAudience)
+    ) {
+      setMeetingAudience(defaultMeetingAudience);
     }
-  }, [activeRoleKey, requestedTab?.tab, defaultMeetingAudience]);
+  }, [
+    activeRoleKey,
+    requestedTab?.tab,
+    defaultMeetingAudience,
+    allowedMeetingAudiences,
+    meetingAudience,
+  ]);
 
   const pendingContributions = contributions.filter(
     (c) => c.status === 'pending' && c.settlementChannel !== 'p2p'
@@ -1589,6 +1616,7 @@ export function CommitteeDeskView({
   function meetingAudienceLabel(audience?: CoopMeeting['audience']) {
     if (audience === 'shura_committee') return t('audienceShuraCommittee');
     if (audience === 'accounts_committee') return t('audienceAccountsCommittee');
+    if (audience === 'accounts_and_shura') return t('audienceAccountsAndShura');
     return t('audienceAllMembers');
   }
 
@@ -4954,9 +4982,13 @@ export function CommitteeDeskView({
                   }
                   className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-500/30 transition-colors"
                 >
-                  <option value="all_members">{t('audienceAllMembers')}</option>
-                  <option value="shura_committee">{t('audienceShuraCommittee')}</option>
-                  <option value="accounts_committee">{t('audienceAccountsCommittee')}</option>
+                  {allowedMeetingAudiences
+                    .filter((aud) => aud !== 'selected_members')
+                    .map((aud) => (
+                      <option key={aud} value={aud}>
+                        {meetingAudienceLabel(aud)}
+                      </option>
+                    ))}
                 </select>
               </div>
               <textarea

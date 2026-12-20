@@ -1787,7 +1787,6 @@ export const api = {
     platform?: string;
     platformLink?: string;
     audience?: CoopMeeting['audience'];
-    audienceMemberIds?: string[];
     minutesAssigneeId?: string;
   }) =>
     apiRequest<{ meeting: CoopMeeting }>('/api/meetings', {
@@ -1814,12 +1813,18 @@ export const api = {
       keyDecisions?: string;
       actionItems?: string;
       attendeesCount?: number;
+      attendedMemberIds?: string[];
       markCompleted?: boolean;
     }
   ) =>
     apiRequest<{ meeting: CoopMeeting }>(`/api/meetings/${id}/minutes`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    }),
+  updateMeetingAttendance: (id: string, attendedMemberIds: string[]) =>
+    apiRequest<{ meeting: CoopMeeting }>(`/api/meetings/${id}/attendance`, {
+      method: 'PATCH',
+      body: JSON.stringify({ attendedMemberIds }),
     }),
   assignMeetingMinutesTaker: (id: string, minutesAssigneeId: string | null) =>
     apiRequest<{ meeting: CoopMeeting }>(`/api/meetings/${id}/minutes-assignee`, {

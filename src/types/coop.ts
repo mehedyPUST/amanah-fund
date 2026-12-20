@@ -1115,6 +1115,7 @@ export type MeetingAudience =
   | 'all_members'
   | 'shura_committee'
   | 'accounts_committee'
+  | 'accounts_and_shura'
   | 'selected_members';
 
 export type MeetingRsvpDecision =
@@ -1130,6 +1131,18 @@ export interface MeetingRsvp {
   decision: MeetingRsvpDecision;
   note?: string;
   respondedAt: string;
+}
+
+export interface MeetingMinutesEntry {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorCode?: string;
+  minutes: string;
+  keyDecisions?: string;
+  actionItems?: string;
+  recordedAt: string;
+  updatedAt?: string;
 }
 
 export interface CoopMeeting {
@@ -1149,6 +1162,10 @@ export interface CoopMeeting {
   minutes?: string;
   keyDecisions?: string;
   actionItems?: string;
+  /** Individual attributed minutes entries submitted by one or more attended members */
+  minutesEntries?: MeetingMinutesEntry[];
+  /** Explicit member IDs recorded as attended by scheduler/admin (in addition to will_join RSVPs) */
+  attendedMemberIds?: string[];
   attendeesCount?: number;
   minutesRecordedById?: string;
   minutesRecordedByName?: string;

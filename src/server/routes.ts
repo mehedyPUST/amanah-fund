@@ -21,6 +21,8 @@ import type {
   CoopMeeting,
   CoopNotice,
   DecisionPoll,
+  MeetingAudience,
+  MeetingMinutesEntry,
   PollAudience,
   PollBallotMode,
   EmailTemplateCollection,
@@ -91,6 +93,15 @@ import {
 } from '../utils/emailValidation.ts';
 import { containsBanglaScript, isValidBanglaName } from '../utils/inputLanguage.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
+import {
+  buildLegacyMinutesSummaryFromEntries,
+  canUserFinalizeMeetingMinutes,
+  canUserViewMeeting,
+  canUserWriteMeetingMinutes,
+  getAllowedMeetingAudiences,
+  getDefaultMeetingAudience,
+  isMeetingAudienceAllowed,
+} from '../utils/meetings.ts';
 import { validateStrongPassword } from '../utils/passwordStrength.ts';
 import {
   type P2pAllocationRequestItem,
@@ -17330,23 +17341,13 @@ apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) =
     const state = await loadVaultState();
     const viewer = req.authUser!;
     const access = getMemberCommitteeAccess(state, viewer.id);
+    const viewFlags = {
+      isAdmin: viewer.role === 'admin',
+      isShuraMember: access.isShuraMember,
+      isAccountsMember: access.isAccountsMember,
+    };
     const meetings = [...(state.meetings || [])]
-      .filter((m) => {
-        if (viewer.role === 'admin') return true;
-        const selected = Array.isArray(m.audienceMemberIds) ? m.audienceMemberIds : [];
-        if (m.audience === 'selected_members' || selected.length > 0) {
-          // Explicit invite list takes priority when present
-          if (selected.length > 0) return selected.includes(viewer.id) || m.createdById === viewer.id;
-          return m.createdById === viewer.id;
-        }
-        if (m.audience === 'shura_committee') {
-          return access.isShuraMember;
-        }
-        if (m.audience === 'accounts_committee') {
-          return access.isAccountsMember;
-        }
-        return true;
-      })
+      .filter((m) => canUserViewMeeting(m, viewer.id, viewFlags))
       .sort((a, b) => b.scheduledFor.localeCompare(a.scheduledFor));
     res.json({ meetings });
   } catch (err) {
@@ -17368,24 +17369,59 @@ apiRouter.post(
       const platform = stripCrlf(req.body?.platform, 80);
       const platformLink = stripCrlf(req.body?.platformLink || req.body?.locationOrLink, 480);
       const locationOrLink = platformLink || stripCrlf(req.body?.locationOrLink, 480);
-      const rawAudience = String(req.body?.audience || 'all_members').trim();
-      const audience: NonNullable<CoopMeeting['audience']> =
-        rawAudience === 'shura_committee' ||
-        rawAudience === 'accounts_committee' ||
-        rawAudience === 'selected_members'
-          ? (rawAudience as NonNullable<CoopMeeting['audience']>)
-          : 'all_members';
 
-      const rawMemberIds = Array.isArray(req.body?.audienceMemberIds)
-        ? req.body.audienceMemberIds
-        : [];
-      const audienceMemberIds = Array.from(
-        new Set<string>(
-          rawMemberIds
-            .map((id: unknown) => (typeof id === 'string' ? id.trim() : ''))
-            .filter(Boolean)
-        )
-      ).slice(0, 200);
+      const stateForAuth = await loadVaultState();
+      const effectiveAccess = getEffectiveMemberCommitteeAccess(stateForAuth, viewer);
+      const roleFlags = {
+        isAdmin: viewer.role === 'admin',
+        isShuraMember: effectiveAccess.isShuraMember,
+        isAccountsMember: effectiveAccess.isAccountsMember,
+      };
+      const allowedAudiences = getAllowedMeetingAudiences(roleFlags);
+      if (allowedAudiences.length === 0) {
+        res.status(403).json({
+          error: 'Only admin, Shura members, and Accounts Committee members can schedule meetings.',
+        });
+        return;
+      }
+
+      const rawAudience =
+        typeof req.body?.audience === 'string' && req.body.audience.trim()
+          ? req.body.audience.trim()
+          : getDefaultMeetingAudience(roleFlags);
+      if (rawAudience === 'selected_members') {
+        res.status(400).json({
+          error: 'Custom member selection is not allowed when scheduling meetings.',
+        });
+        return;
+      }
+      if (Array.isArray(req.body?.audienceMemberIds) && req.body.audienceMemberIds.length > 0) {
+        res.status(400).json({
+          error: 'Custom member selection is not allowed when scheduling meetings.',
+        });
+        return;
+      }
+      const validAudiences: readonly MeetingAudience[] = [
+        'all_members',
+        'shura_committee',
+        'accounts_committee',
+        'accounts_and_shura',
+      ];
+      if (!validAudiences.includes(rawAudience as MeetingAudience)) {
+        res.status(400).json({ error: 'Invalid meeting audience.' });
+        return;
+      }
+      const audience = rawAudience as MeetingAudience;
+      if (!isMeetingAudienceAllowed(audience, roleFlags)) {
+        const message =
+          roleFlags.isAccountsMember && !roleFlags.isShuraMember
+            ? 'Accounts Committee can only mention Accounts Committee or Accounts & Shura.'
+            : roleFlags.isShuraMember && !roleFlags.isAccountsMember
+              ? 'Shura members can only mention All Members, Shura Committee, or Shura & Accounts.'
+              : 'You do not have permission to mention this meeting audience.';
+        res.status(403).json({ error: message });
+        return;
+      }
 
       if (!title || !scheduledFor || !locationOrLink) {
         res.status(400).json({
@@ -17396,12 +17432,6 @@ apiRouter.post(
       }
       if (Number.isNaN(Date.parse(scheduledFor))) {
         res.status(400).json({ error: 'Meeting date/time is invalid.' });
-        return;
-      }
-      if (audience === 'selected_members' && audienceMemberIds.length === 0) {
-        res.status(400).json({
-          error: 'Select at least one member who should receive this meeting notice.',
-        });
         return;
       }
 
@@ -17419,12 +17449,13 @@ apiRouter.post(
         ...(platform ? { platform } : {}),
         ...(platformLink ? { platformLink } : {}),
         audience,
-        ...(audienceMemberIds.length > 0 ? { audienceMemberIds } : {}),
         status: 'scheduled',
         createdById: viewer.id,
         createdByName: viewer.name,
         createdAt: new Date().toISOString(),
         rsvps: [],
+        minutesEntries: [],
+        attendedMemberIds: [],
       };
 
       await updateVaultState((draft) => {
@@ -17446,17 +17477,13 @@ apiRouter.post(
             ? 'Shura Committee'
             : audience === 'accounts_committee'
               ? 'Accounts Committee'
-              : audience === 'selected_members'
-                ? 'Selected Members'
+              : audience === 'accounts_and_shura'
+                ? 'Accounts & Shura Committees'
                 : 'Cooperative';
 
         const activeUsers = draft.users.filter((u) => u.status === 'active');
         let recipients = activeUsers;
-        if (audienceMemberIds.length > 0) {
-          const allow = new Set(audienceMemberIds);
-          allow.add(viewer.id);
-          recipients = activeUsers.filter((u) => allow.has(u.id));
-        } else if (audience === 'shura_committee') {
+        if (audience === 'shura_committee') {
           recipients = activeUsers.filter(
             (u) =>
               u.id === viewer.id ||
@@ -17467,6 +17494,13 @@ apiRouter.post(
             (u) =>
               u.id === viewer.id ||
               access.accountsMembers.some((seat) => seat.memberId === u.id)
+          );
+        } else if (audience === 'accounts_and_shura') {
+          recipients = activeUsers.filter(
+            (u) =>
+              u.id === viewer.id ||
+              access.accountsMembers.some((seat) => seat.memberId === u.id) ||
+              access.shuraMembers.some((seat) => seat.memberId === u.id)
           );
         }
 
@@ -17479,7 +17513,7 @@ apiRouter.post(
             recipientName: member.name,
             recipientUserId: member.id,
             subject: `Meeting scheduled: ${title}`,
-            body: `Assalamu Alaikum ${member.name},\n\n${viewer.name} scheduled a meeting for invited members.\n\nTitle: ${title}\nWhen: ${whenLabel}\nPlatform: ${whereLabel}\nAgenda: ${meeting.agenda}\n\nPlease open Meetings to RSVP (InshaAllah join, busy, reschedule request, or other).`,
+            body: `Assalamu Alaikum ${member.name},\n\n${viewer.name} scheduled a meeting for ${audienceLabel}.\n\nTitle: ${title}\nWhen: ${whenLabel}\nPlatform: ${whereLabel}\nAgenda: ${meeting.agenda}\n\nPlease open Meetings to RSVP (InshaAllah join, busy, reschedule request, or other).`,
             relatedId: meeting.id,
           });
         });
@@ -17497,7 +17531,6 @@ apiRouter.post(
             platform,
             platformLink: platformLink || locationOrLink,
             audience,
-            audienceMemberIds,
             recipientCount: recipients.length,
           },
         });
@@ -17562,22 +17595,12 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
         throw new Error('MEETING_NOT_OPEN');
       }
 
-      const selected = Array.isArray(meeting.audienceMemberIds)
-        ? meeting.audienceMemberIds
-        : [];
       const access = getMemberCommitteeAccess(draft, viewer.id);
-      const canSee =
-        viewer.role === 'admin' ||
-        meeting.createdById === viewer.id ||
-        (selected.length > 0
-          ? selected.includes(viewer.id)
-          : meeting.audience === 'shura_committee'
-            ? access.isShuraMember
-            : meeting.audience === 'accounts_committee'
-              ? access.isAccountsMember
-              : meeting.audience === 'selected_members'
-                ? false
-                : true);
+      const canSee = canUserViewMeeting(meeting, viewer.id, {
+        isAdmin: viewer.role === 'admin',
+        isShuraMember: access.isShuraMember,
+        isAccountsMember: access.isAccountsMember,
+      });
       if (!canSee) {
         throw new Error('MEETING_FORBIDDEN');
       }
@@ -17670,7 +17693,7 @@ apiRouter.patch(
 );
 
 apiRouter.patch(
-  '/meetings/:id/minutes',
+  '/meetings/:id/attendance',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -17681,6 +17704,97 @@ apiRouter.patch(
         return;
       }
 
+      const rawAttended = Array.isArray(req.body?.attendedMemberIds)
+        ? req.body.attendedMemberIds
+        : null;
+      if (!rawAttended) {
+        res.status(400).json({ error: 'attendedMemberIds must be an array.' });
+        return;
+      }
+
+      const requestedIds = Array.from(
+        new Set<string>(
+          rawAttended
+            .map((v: unknown) => (typeof v === 'string' ? v.trim() : ''))
+            .filter(Boolean)
+        )
+      ).slice(0, 500);
+
+      let found = false;
+      let forbidden = false;
+      let updated: CoopMeeting | null = null;
+
+      await updateVaultState((draft) => {
+        draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
+        const target = draft.meetings.find((m) => m.id === id);
+        if (!target) return draft;
+        found = true;
+
+        const isScheduler = target.createdById === actor.id;
+        const isAdminActor = actor.role === 'admin';
+        const isMinutesAssignee = Boolean(
+          target.minutesAssigneeId && target.minutesAssigneeId === actor.id
+        );
+        if (!isScheduler && !isAdminActor && !isMinutesAssignee) {
+          forbidden = true;
+          return draft;
+        }
+
+        const activeIds = new Set(
+          (draft.users || []).filter((u) => u.status === 'active').map((u) => u.id)
+        );
+        const validIds = requestedIds.filter((uid) => activeIds.has(uid));
+        target.attendedMemberIds = validIds;
+        target.attendeesCount = validIds.length;
+        updated = target;
+
+        appendAuditLog(draft, {
+          actor,
+          action: 'MEETING_ATTENDANCE_UPDATED',
+          resourceType: 'notification',
+          resourceId: target.id,
+          summary: `${actor.name} updated attendance (${validIds.length} members) for "${target.title}"`,
+          payload: { meetingId: target.id, attendeesCount: validIds.length },
+        });
+        return draft;
+      });
+
+      if (!found) {
+        res.status(404).json({ error: 'Meeting not found.' });
+        return;
+      }
+      if (forbidden) {
+        res.status(403).json({
+          error: 'Only the meeting scheduler, assigned minutes taker, or an admin can update attendance.',
+        });
+        return;
+      }
+
+      broadcastRealtimeEvent('meeting:updated', { meetingId: id });
+      res.json({ meeting: updated });
+    } catch (err) {
+      console.error('Update meeting attendance error:', err);
+      res.status(500).json({ error: 'Failed to update meeting attendance.' });
+    }
+  }
+);
+
+apiRouter.patch(
+  '/meetings/:id/minutes',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const actor = req.authUser;
+      if (!actor) {
+        res.status(401).json({ error: 'Authentication required.' });
+        return;
+      }
+      if (actor.status !== 'active') {
+        res.status(403).json({ error: 'Only active members can record meeting minutes.' });
+        return;
+      }
+
       const minutes = typeof req.body?.minutes === 'string' ? req.body.minutes.trim() : '';
       const keyDecisions =
         typeof req.body?.keyDecisions === 'string' ? req.body.keyDecisions.trim() : '';
@@ -17688,6 +17802,7 @@ apiRouter.patch(
         typeof req.body?.actionItems === 'string' ? req.body.actionItems.trim() : '';
       const markCompleted = Boolean(req.body?.markCompleted);
       const rawAttendees = req.body?.attendeesCount;
+      const hasRawAttendedList = Array.isArray(req.body?.attendedMemberIds);
       let attendeesCount: number | undefined;
 
       if (rawAttendees !== undefined && rawAttendees !== null && rawAttendees !== '') {
@@ -17718,6 +17833,7 @@ apiRouter.patch(
 
       let found = false;
       let forbidden = false;
+      let cancelled = false;
       let updated: CoopMeeting | null = null;
 
       await updateVaultState((draft) => {
@@ -17726,29 +17842,119 @@ apiRouter.patch(
         if (!target) return draft;
         found = true;
 
-        const isScheduler = target.createdById === actor.id;
+        if (target.status === 'cancelled') {
+          cancelled = true;
+          return draft;
+        }
+
         const isAdminActor = actor.role === 'admin';
-        const isMinutesAssignee = Boolean(
-          target.minutesAssigneeId && target.minutesAssigneeId === actor.id
-        );
-        if (!isScheduler && !isAdminActor && !isMinutesAssignee) {
+        const canFinalize = canUserFinalizeMeetingMinutes(target, actor.id, isAdminActor);
+        if (!canUserWriteMeetingMinutes(target, actor.id, isAdminActor)) {
           forbidden = true;
           return draft;
         }
 
         const nowIso = new Date().toISOString();
-        target.minutes = minutes;
-        target.keyDecisions = keyDecisions || undefined;
-        target.actionItems = actionItems || undefined;
-        target.attendeesCount = attendeesCount;
+
+        // Preserve any legacy single-author minutes entry before appending a new author
+        const entries: MeetingMinutesEntry[] = Array.isArray(target.minutesEntries)
+          ? [...target.minutesEntries]
+          : [];
+        if (entries.length === 0 && target.minutes && target.minutes.trim()) {
+          entries.push({
+            id: `legacy-${target.id}`,
+            authorId: target.minutesRecordedById || 'legacy',
+            authorName: target.minutesRecordedByName || 'Meeting Recorder',
+            minutes: target.minutes.trim(),
+            ...(target.keyDecisions ? { keyDecisions: target.keyDecisions } : {}),
+            ...(target.actionItems ? { actionItems: target.actionItems } : {}),
+            recordedAt: target.minutesRecordedAt || target.createdAt,
+          });
+        }
+
+        // Upsert this actor's own entry so multiple attended members each keep a named header
+        const existingIdx = entries.findIndex((entry) => entry.authorId === actor.id);
+        if (existingIdx >= 0) {
+          entries[existingIdx] = {
+            ...entries[existingIdx],
+            authorName: actor.name,
+            ...(actor.memberCode ? { authorCode: actor.memberCode } : {}),
+            minutes,
+            keyDecisions: keyDecisions || undefined,
+            actionItems: actionItems || undefined,
+            updatedAt: nowIso,
+          };
+        } else {
+          entries.push({
+            id: `min-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            authorId: actor.id,
+            authorName: actor.name,
+            ...(actor.memberCode ? { authorCode: actor.memberCode } : {}),
+            minutes,
+            ...(keyDecisions ? { keyDecisions } : {}),
+            ...(actionItems ? { actionItems } : {}),
+            recordedAt: nowIso,
+          });
+        }
+
+        target.minutesEntries = entries;
+        target.minutes = buildLegacyMinutesSummaryFromEntries(entries);
+        // Keep top-level keyDecisions/actionItems synced with combined or latest when single
+        if (entries.length === 1) {
+          target.keyDecisions = entries[0].keyDecisions || undefined;
+          target.actionItems = entries[0].actionItems || undefined;
+        } else {
+          const allDecisions = entries
+            .filter((e) => e.keyDecisions && e.keyDecisions.trim())
+            .map((e) => `[${e.authorName}] ${e.keyDecisions!.trim()}`)
+            .join('\n');
+          const allActions = entries
+            .filter((e) => e.actionItems && e.actionItems.trim())
+            .map((e) => `[${e.authorName}] ${e.actionItems!.trim()}`)
+            .join('\n');
+          target.keyDecisions = allDecisions || undefined;
+          target.actionItems = allActions || undefined;
+        }
+
         target.minutesRecordedById = actor.id;
         target.minutesRecordedByName = actor.name;
         target.minutesRecordedAt = nowIso;
 
-        if (markCompleted) {
-          target.status = 'completed';
-          target.completedAt = target.completedAt || nowIso;
+        if (canFinalize) {
+          if (hasRawAttendedList) {
+            const activeIds = new Set(
+              (draft.users || []).filter((u) => u.status === 'active').map((u) => u.id)
+            );
+            const cleanIds = Array.from(
+              new Set<string>(
+                (req.body.attendedMemberIds as unknown[])
+                  .map((v) => (typeof v === 'string' ? v.trim() : ''))
+                  .filter((uid) => uid && activeIds.has(uid))
+              )
+            ).slice(0, 500);
+            target.attendedMemberIds = cleanIds;
+            target.attendeesCount = attendeesCount ?? cleanIds.length;
+          } else if (attendeesCount !== undefined) {
+            target.attendeesCount = attendeesCount;
+          }
+          if (markCompleted) {
+            target.status = 'completed';
+            target.completedAt = target.completedAt || nowIso;
+          }
         }
+
+        appendAuditLog(draft, {
+          actor,
+          action: 'MEETING_MINUTES_SAVED',
+          resourceType: 'notification',
+          resourceId: target.id,
+          summary: `${actor.name} ${existingIdx >= 0 ? 'updated' : 'added'} minutes for "${target.title}" (${entries.length} author${entries.length === 1 ? '' : 's'})`,
+          payload: {
+            meetingId: target.id,
+            authorCount: entries.length,
+            completed: target.status === 'completed',
+          },
+        });
 
         updated = target;
         return draft;
@@ -17758,10 +17964,14 @@ apiRouter.patch(
         res.status(404).json({ error: 'Meeting not found.' });
         return;
       }
+      if (cancelled) {
+        res.status(409).json({ error: 'Cannot record minutes for a cancelled meeting.' });
+        return;
+      }
       if (forbidden) {
         res.status(403).json({
           error:
-            'Only the meeting scheduler, the assigned minutes taker, or an admin can record meeting minutes.',
+            'Only attended members, the assigned minutes taker, the meeting scheduler, or an admin can record meeting minutes.',
         });
         return;
       }
