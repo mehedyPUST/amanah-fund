@@ -3744,6 +3744,7 @@ export function DashboardShell() {
                     user={user}
                     isCommitteeStaff={isGovernanceCommittee}
                     config={overview?.config || null}
+                    onViewMemberProfile={handleViewMemberProfile}
                     onRefresh={handleRefreshWithAutoSync}
                   />
                 </section>

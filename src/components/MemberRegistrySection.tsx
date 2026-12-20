@@ -13,6 +13,7 @@ import {
   Loader2,
   Lock,
   Mail,
+  Sheet,
   ShieldCheck,
   Users,
   X,
@@ -33,6 +34,7 @@ import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
+import { AdminMemberSheetTable } from './AdminMemberSheetTable.tsx';
 import { AdminUserManagementPanel } from './AdminUserManagementPanel.tsx';
 import { NomineeDetailsList } from './NomineeDetailsList.tsx';
 import { PendingRegistrationsView } from './PendingRegistrationsView.tsx';
@@ -82,6 +84,7 @@ interface MemberRegistrySectionProps {
   user: PublicUser;
   config: FundConfig | null;
   isCommitteeStaff?: boolean;
+  onViewMemberProfile?: (memberId: string) => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -89,6 +92,7 @@ export function MemberRegistrySection({
   user,
   config,
   isCommitteeStaff = false,
+  onViewMemberProfile,
   onRefresh,
 }: MemberRegistrySectionProps) {
   const locale = useLocale() as AppLocale;
@@ -96,6 +100,38 @@ export function MemberRegistrySection({
   const tCommon = useTranslations('Common');
   const isStaff = user.role === 'admin' || isCommitteeStaff;
   const isAdmin = user.role === 'admin';
+
+  const [activeTab, setActiveTab] = useState<'manage' | 'sheet'>('manage');
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setActiveTab('manage');
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tab') === 'sheet') {
+        setActiveTab('sheet');
+      }
+    }
+  }, [isAdmin]);
+
+  const handleSelectTab = useCallback(
+    (nextTab: 'manage' | 'sheet') => {
+      if (!isAdmin && nextTab === 'sheet') return;
+      setActiveTab(nextTab);
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        if (nextTab === 'sheet') {
+          url.searchParams.set('tab', 'sheet');
+        } else {
+          url.searchParams.delete('tab');
+        }
+        window.history.replaceState(window.history.state, '', url.toString());
+      }
+    },
+    [isAdmin]
+  );
 
   const [members, setMembers] = useState<MemberSummary[]>([]);
   const [profileRequests, setProfileRequests] = useState<ProfileChangeRequest[]>([]);
@@ -416,8 +452,53 @@ export function MemberRegistrySection({
             )}
           </h2>
         </div>
+
+        {isAdmin && (
+          <div
+            role="tablist"
+            aria-label={t('eyebrow')}
+            className="inline-flex items-center p-1 rounded-xl border border-teal-200/80 dark:border-teal-800/70 bg-white/80 dark:bg-slate-950/55 shrink-0 self-start lg:self-auto"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'manage'}
+              onClick={() => handleSelectTab('manage')}
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+                activeTab === 'manage'
+                  ? 'bg-[#065f46] text-white shadow-2xs dark:bg-[#00684A]'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('tabManage')}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'sheet'}
+              onClick={() => handleSelectTab('sheet')}
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+                activeTab === 'sheet'
+                  ? 'bg-[#065f46] text-white shadow-2xs dark:bg-[#00684A]'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Sheet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('tabSheet')}</span>
+            </button>
+          </div>
+        )}
       </section>
 
+      {isAdmin && activeTab === 'sheet' ? (
+        <AdminMemberSheetTable
+          members={members}
+          currentUser={user}
+          loading={loading}
+          onViewMemberProfile={onViewMemberProfile}
+        />
+      ) : (
       <div className="space-y-6">
           {isAdmin && pendingProfileRequests.length > 0 && (
             <section className="amanah-card-amber backdrop-blur-xl border border-amber-200/85 dark:border-amber-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
@@ -504,6 +585,7 @@ export function MemberRegistrySection({
 
           {isAdmin && <PreApprovedPhonesPanel user={user} />}
       </div>
+      )}
 
       {/* Admin Inspection Modal: Full Applicant / Member Registration Details */}
       {portalMounted &&

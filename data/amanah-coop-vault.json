@@ -551,12 +551,6 @@
       "userId": "u-2",
       "revokedAt": "2026-12-20T02:44:37.274Z",
       "expiresAt": "2026-12-27T02:44:37.000Z"
-    },
-    {
-      "id": "sha:908f16e83ce248669866fc1e25e7b9bc7649d7b5",
-      "userId": "u-2",
-      "revokedAt": "2026-12-20T02:44:37.274Z",
-      "expiresAt": "2026-12-20T02:46:37.000Z"
     }
   ],
   "fcmTokens": [],
