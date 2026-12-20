@@ -296,6 +296,14 @@ export function HisabDeskDuesPanel({
                 </span>
               </>
             )}
+            {c.note && (
+              <div className="w-full pl-5 text-[11px] text-slate-600 dark:text-slate-400 whitespace-pre-line break-words">
+                <span className="font-medium text-slate-700 dark:text-slate-300">
+                  {t('p2pNoteDisplayLabel')}:
+                </span>{' '}
+                {c.note}
+              </div>
+            )}
           </div>
         ))}
 

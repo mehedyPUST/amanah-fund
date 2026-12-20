@@ -1785,7 +1785,10 @@ export function LoansView({
                       )}
                     </div>
                     {directive.note && (
-                      <p className="text-slate-600 dark:text-slate-300">
+                      <p className="text-slate-700 dark:text-slate-200 whitespace-pre-line break-words">
+                        <span className="font-semibold text-emerald-900 dark:text-emerald-300">
+                          {t('committeeNoteLabel')}:
+                        </span>{' '}
                         {directive.note}
                       </p>
                     )}

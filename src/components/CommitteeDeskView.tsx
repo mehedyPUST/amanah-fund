@@ -1934,6 +1934,7 @@ export function CommitteeDeskView({
         setP2pInstallmentNumber(ALL_DUE_OPTION);
         setP2pContribAmountMode('full');
         setP2pKistiAmountMode('full');
+        setP2pNote(item.note || '');
         setAssignModalOpen(true);
       },
     });
@@ -3565,8 +3566,14 @@ export function CommitteeDeskView({
                             </div>
 
                             {item.note && (
-                              <div className="text-slate-600 dark:text-slate-400">
-                                {item.note}
+                              <div className="mt-1 flex items-start gap-1.5 text-slate-700 dark:text-slate-300">
+                                <MessageSquare className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
+                                <span className="whitespace-pre-line break-words">
+                                  <span className="font-semibold text-slate-900 dark:text-white">
+                                    {t('p2pNoteDisplayLabel')}:
+                                  </span>{' '}
+                                  {item.note}
+                                </span>
                               </div>
                             )}
 
@@ -4473,18 +4480,30 @@ export function CommitteeDeskView({
                   </div>
                 )}
 
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    {t('p2pNoteLabel')}
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={240}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="p2p-assignment-note-input"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    >
+                      {t('p2pNoteLabel')}
+                    </label>
+                    <span className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
+                      {p2pNote.length}/500
+                    </span>
+                  </div>
+                  <textarea
+                    id="p2p-assignment-note-input"
+                    rows={3}
+                    maxLength={500}
                     value={p2pNote}
                     onChange={(e) => setP2pNote(e.target.value)}
                     placeholder={t('p2pNotePlaceholder')}
-                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+                    className="w-full min-h-[76px] px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35 resize-y leading-relaxed"
                   />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {t('p2pNoteHint')}
+                  </p>
                 </div>
 
                 {/* Live Summary & Guard Feedback */}

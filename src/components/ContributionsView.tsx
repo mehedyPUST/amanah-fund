@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRightLeft,
@@ -9,13 +8,9 @@ import {
   Check,
   Copy,
   ExternalLink,
-  FileImage,
-  FileText,
-  Lock,
   Plus,
   Search,
   Shield,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -43,11 +38,8 @@ import {
   round2,
   shortHash,
 } from '../utils/format.ts';
-import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
-import { isCentralAccountConfigured } from '../utils/centralAccount.ts';
 import {
-  allocateContributionAmountFifo,
   getMemberOpenP2pAssignedByMonth,
   listBillingMonthsBetweenInclusive,
 } from '../utils/p2pDues.ts';
@@ -61,8 +53,8 @@ import { toSafeHref } from '../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { ContributionGoalTracker } from './ContributionGoalTracker.tsx';
 import { MotionCard } from './MotionCard.tsx';
-import { ProviderSelect } from './ProviderSelect.tsx';
 import { StatusText } from './StatusText.tsx';
+import { SubmitCapitalDepositModal } from './SubmitCapitalDepositModal.tsx';
 import { useToast } from './ToastProvider.tsx';
 
 function shiftBillingMonth(baseMonth: string, offset: number): string {
@@ -161,17 +153,8 @@ export function ContributionsView({
     initialBillingMonth || defaultActiveBillingMonth,
   ]);
 
-  const [mounted, setMounted] = useState(false);
   const [depositModalOpen, setDepositModalOpen] = useState(false);
   const [prefillBanner, setPrefillBanner] = useState<string | null>(null);
-  const depositModalTokenRef = useRef<symbol | null>(null);
-  if (!depositModalTokenRef.current) {
-    depositModalTokenRef.current = Symbol('SubmitCapitalDepositModal');
-  }
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (initialBillingMonth) {
@@ -346,6 +329,7 @@ export function ContributionsView({
   }, [activeP2pAssignment, settlementChannel, selectionDueStats]);
 
   const [amount, setAmount] = useState(String(resolveMonthlyContributionTarget(config, currentMonth)));
+  const [amountEdited, setAmountEdited] = useState(false);
   const amountEditedRef = useRef(false);
   useEffect(() => {
     if (config && !amountEditedRef.current) {
@@ -399,27 +383,6 @@ export function ContributionsView({
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  useBodyScrollLock(depositModalOpen);
-
-  useEffect(() => {
-    if (!depositModalOpen || !depositModalTokenRef.current) return;
-    const token = depositModalTokenRef.current;
-    const unregister = registerTopModal(token);
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isTopModal(token)) {
-        e.preventDefault();
-        e.stopPropagation();
-        setDepositModalOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      unregister();
-      window.removeEventListener('keydown', handleKeyDown, true);
-    };
-  }, [depositModalOpen]);
-
   function copyP2pAccount(accountText: string, key: string) {
     if (!accountText) return;
     navigator.clipboard?.writeText(accountText).catch(() => {});
@@ -438,6 +401,7 @@ export function ContributionsView({
     setActiveP2pAssignmentId(null);
     setSettlementChannel('central_account');
     amountEditedRef.current = false;
+    setAmountEdited(false);
     setPrefillBanner(null);
     setDepositModalOpen(true);
     window.setTimeout(() => {
@@ -452,6 +416,7 @@ export function ContributionsView({
     setAdvanceMonths(months);
     setAdvanceMode(months.length > 1);
     amountEditedRef.current = false;
+    setAmountEdited(false);
   }
 
   function openDepositForP2pDirective(directive: P2pPaymentAssignment) {
@@ -466,6 +431,7 @@ export function ContributionsView({
     setAdvanceMonths(coveredMonths);
     setAdvanceMode(coveredMonths.length > 1);
     amountEditedRef.current = true;
+    setAmountEdited(false);
     setAmount(String(directive.assignedAmount));
     setActiveP2pAssignmentId(directive.id);
     setSettlementChannel('p2p');
@@ -554,8 +520,9 @@ export function ContributionsView({
         setProviderName(matchProviderOption(ext.providerName, ext.channel));
         if (ext.referenceId) setReferenceId(ext.referenceId);
         if (ext.senderAccount) setSenderAccount(ext.senderAccount);
-        if (ext.amount && ext.amount > 0) {
+        if (ext.amount && ext.amount > 0 && !activeP2pAssignment) {
           amountEditedRef.current = true;
+          setAmountEdited(true);
           setAmount(String(ext.amount));
         }
         const aiSummary = t('aiExtracted', {
@@ -716,6 +683,7 @@ export function ContributionsView({
         setP2pTargetLoanId('');
         setActiveP2pAssignmentId(null);
         amountEditedRef.current = false;
+        setAmountEdited(false);
         setPrefillBanner(null);
         setDepositModalOpen(false);
         setModal(null);
@@ -863,6 +831,7 @@ export function ContributionsView({
     setAdvanceMonths([item.billingMonth]);
     setActiveP2pAssignmentId(null);
     amountEditedRef.current = true;
+    setAmountEdited(true);
     setAmount(String(item.amount));
     setChannel(item.channel);
     setProviderName(item.providerName);
@@ -1218,7 +1187,10 @@ export function ContributionsView({
                       )}
                     </div>
                     {directive.note && (
-                      <p className="text-slate-600 dark:text-slate-300">
+                      <p className="text-slate-700 dark:text-slate-200 whitespace-pre-line break-words">
+                        <span className="font-semibold text-emerald-900 dark:text-emerald-300">
+                          {t('committeeNoteLabel')}:
+                        </span>{' '}
                         {directive.note}
                       </p>
                     )}
@@ -1857,706 +1829,118 @@ export function ContributionsView({
           )}
       </motion.section>
 
-      {mounted &&
-        !isAdmin &&
-        createPortal(
-          <AnimatePresence>
-            {depositModalOpen && (
-              <div
-                className="fixed inset-0 z-[70] flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pt-[max(1.5rem,env(safe-area-inset-top))] sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] overflow-y-auto"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="submit-capital-deposit-modal-title"
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.16 }}
-                  onClick={() => setDepositModalOpen(false)}
-                  className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
-                  aria-hidden="true"
-                />
-
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.97, y: 10 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.97, y: 10 }}
-                  transition={{ duration: 0.18 }}
-                  onClick={(e) => e.stopPropagation()}
-                  className="relative z-10 w-full max-w-xl bg-white/96 dark:bg-[#021923]/96 backdrop-blur-xl border border-slate-200/85 dark:border-[#123342] ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-2xl shadow-[0_24px_60px_-16px_rgba(15,23,42,0.3)] dark:shadow-[0_24px_60px_-16px_rgba(0,0,0,0.75)] overflow-hidden my-auto max-h-[90vh] flex flex-col"
-                >
-                  <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-[#123342] bg-slate-50/70 dark:bg-[#01141C]/80 flex items-start justify-between gap-4 shrink-0">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                        <span className="inline-flex items-center gap-1">
-                          <Lock className="w-3 h-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                          <span>{t('aesEnvelope')}</span>
-                        </span>
-                        <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                          ·
-                        </span>
-                        <span className="font-mono">{user.memberCode}</span>
-                      </div>
-                      <h2
-                        id="submit-capital-deposit-modal-title"
-                        className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white"
-                      >
-                        {t('submitCapitalDeposit')}
-                      </h2>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setDepositModalOpen(false)}
-                      aria-label={tCommon('closeDialog')}
-                      className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <form onSubmit={handleSubmit} className="px-5 sm:px-6 py-5 overflow-y-auto space-y-4">
-                    {prefillBanner && (
-                      <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 text-xs sm:text-[13px] text-amber-900 dark:text-amber-200 space-y-0.5">
-                        <div className="font-semibold">{t('prefilledTitle')}</div>
-                        <p className="text-amber-800 dark:text-amber-300 leading-relaxed">{prefillBanner}</p>
-                      </div>
-                    )}
-
-                    <div className="p-3.5 rounded-xl border border-dashed border-slate-200 dark:border-[#163948] bg-slate-50/70 dark:bg-[#01141C]/75 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                          <span>{t('slipProofLabel')}</span>
-                        </span>
-                        {receiptPhotoUrl && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setReceiptPhotoUrl('');
-                              setReceiptAiResult(null);
-                              setReceiptNotice(null);
-                            }}
-                            className="text-xs text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
-                          >
-                            {t('clear')}
-                          </button>
-                        )}
-                      </div>
-
-                      <label className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#021E2A] hover:border-emerald-400 text-[13px] font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer transition-colors">
-                        <FileImage className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                        <span>
-                          {scanningReceipt
-                            ? t('uploadingScanning')
-                            : receiptPhotoUrl
-                              ? t('replaceReceipt')
-                              : t('uploadAutoFill')}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp,application/pdf,.pdf"
-                          disabled={scanningReceipt}
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) void handleReceiptUploadAndScan(file);
-                            e.currentTarget.value = '';
-                          }}
-                        />
-                      </label>
-
-                      {receiptNotice && (
-                        <p className="text-xs text-emerald-700 dark:text-emerald-400 leading-relaxed">
-                          {receiptNotice}
-                        </p>
-                      )}
-                      {toSafeHref(receiptPhotoUrl) && (
-                        <a
-                          href={toSafeHref(receiptPhotoUrl)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
-                        >
-                          {isPdfFileUrl(receiptPhotoUrl) ? (
-                            <>
-                              <FileText className="w-3 h-3" aria-hidden="true" />
-                              <span>{t('viewSlipPdf')}</span>
-                            </>
-                          ) : (
-                            <span>{t('viewSlipImage')}</span>
-                          )}
-                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
-                          {t('primaryMonth')}
-                        </label>
-                        <input
-                          type="month"
-                          required
-                          value={billingMonth}
-                          onChange={(e) => {
-                            const next = e.target.value;
-                            setBillingMonth(next);
-                            if (!advanceMode) {
-                              setAdvanceMonths([next]);
-                            }
-                          }}
-                          className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
-                          {effectiveBillingMonths.length > 1
-                            ? t('totalMonthsAmount', { count: effectiveBillingMonths.length, ccy })
-                            : t('amountWithCcy', { ccy })}
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          required
-                          value={amount}
-                          onChange={(e) => {
-                            amountEditedRef.current = true;
-                            setAmount(e.target.value);
-                          }}
-                          className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={advanceMode}
-                            disabled={Boolean(activeP2pAssignment)}
-                            onChange={(e) => {
-                              const checked = e.target.checked;
-                              setAdvanceMode(checked);
-                              if (!checked) {
-                                setAdvanceMonths([billingMonth]);
-                              } else if (unpaidDueMonths.length > 1) {
-                                const months = unpaidDueMonths.map((d) => d.billingMonth);
-                                setBillingMonth(months[0]);
-                                setAdvanceMonths(months);
-                              } else {
-                                setAdvanceMonths([billingMonth, shiftBillingMonth(billingMonth, 1)]);
-                              }
-                            }}
-                            className="h-3.5 w-3.5 rounded border-slate-300 dark:border-[#163948] dark:bg-[#01131B] text-emerald-600 focus:ring-emerald-600/30 cursor-pointer disabled:opacity-50"
-                          />
-                          <span>{t('payMultipleAdvance')}</span>
-                        </label>
-                        {!activeP2pAssignment && unpaidDueMonths.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={selectAllUnpaidMonths}
-                            className="px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100/80 cursor-pointer"
-                          >
-                            {t('selectAllDueMonthsBtn', {
-                              count: unpaidDueMonths.length,
-                            })}
-                          </button>
-                        )}
-                      </div>
-
-                      <AnimatePresence initial={false}>
-                        {advanceMode && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.2 }}
-                            className="overflow-hidden p-2.5 rounded-xl border border-teal-200/80 dark:border-teal-900/50 bg-teal-50/45 dark:bg-teal-950/25 space-y-2"
-                          >
-                            <div className="grid grid-cols-3 gap-1.5">
-                              {selectableAdvanceMonthOptions.map((m) => {
-                                const active = effectiveBillingMonths.includes(m);
-                                const isPrimary = m === billingMonth;
-                                return (
-                                  <button
-                                    key={m}
-                                    type="button"
-                                    disabled={isPrimary || Boolean(activeP2pAssignment)}
-                                    onClick={() => toggleAdvanceMonth(m)}
-                                    className={`px-2 py-1 rounded-lg text-xs font-mono transition-colors cursor-pointer disabled:cursor-default ${
-                                      active
-                                        ? 'bg-emerald-600 text-white font-medium shadow-2xs'
-                                        : 'bg-white dark:bg-[#021E2A] border border-slate-200 dark:border-[#163948] text-slate-600 dark:text-slate-300 hover:border-teal-400'
-                                    }`}
-                                  >
-                                    {m}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                            <div className="text-xs font-mono tabular-nums text-teal-800 dark:text-teal-300">
-                              {(() => {
-                                const remMap = new Map<string, number>();
-                                for (const m of selectionDueStats.perMonth) {
-                                  const cap =
-                                    settlementChannel === 'central_account' &&
-                                    selectionDueStats.totalOpenP2p > 0
-                                      ? m.remainingCentralPayable
-                                      : m.remainingBeforeP2p > 0
-                                        ? m.remainingBeforeP2p
-                                        : m.target;
-                                  remMap.set(m.billingMonth, cap);
-                                }
-                                const split = allocateContributionAmountFifo(
-                                  Number(amount) || 0,
-                                  effectiveBillingMonths,
-                                  remMap
-                                );
-                                return split
-                                  .map(
-                                    (s) =>
-                                      `${formatBillingMonth(s.billingMonth)}: ${formatMoney(s.amount, ccy)}`
-                                  )
-                                  .join(' · ');
-                              })()}
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300">
-                        {t('settlementChannelLabel')}
-                      </label>
-                      <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSettlementChannel('central_account');
-                            if (!activeP2pAssignment) {
-                              amountEditedRef.current = false;
-                            }
-                          }}
-                          className={`py-1.5 px-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                            settlementChannel === 'central_account'
-                              ? 'bg-white dark:bg-[#052735] text-slate-900 dark:text-white shadow-xs ring-1 ring-emerald-500/25'
-                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                          }`}
-                        >
-                          {t('settlementCentralLabel')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSettlementChannel('p2p');
-                            if (!activeP2pAssignment) {
-                              amountEditedRef.current = false;
-                            }
-                          }}
-                          className={`py-1.5 px-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                            settlementChannel === 'p2p'
-                              ? 'bg-white dark:bg-[#052735] text-slate-900 dark:text-white shadow-xs ring-1 ring-sky-500/30'
-                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                          }`}
-                        >
-                          {t('settlementP2pLabel')}
-                        </button>
-                      </div>
-
-                      {settlementChannel === 'central_account' && (
-                        <div className="p-3 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/55 dark:bg-emerald-950/25 text-xs space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-emerald-900 dark:text-emerald-200 inline-flex items-center gap-1.5">
-                              <Building2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                              <span>{t('centralAccountHeading')}</span>
-                            </span>
-                            {isCentralAccountConfigured(config?.centralAccount) &&
-                              config?.centralAccount?.accountNumber && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const num = config.centralAccount?.accountNumber || '';
-                                    if (!num) return;
-                                    navigator.clipboard?.writeText(num).catch(() => {});
-                                    setCopiedAccountKey('central-account');
-                                    toast.success(t('centralAccountCopiedTitle'), num);
-                                    window.setTimeout(() => {
-                                      setCopiedAccountKey((prev) =>
-                                        prev === 'central-account' ? null : prev
-                                      );
-                                    }, 2000);
-                                  }}
-                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
-                                >
-                                  {copiedAccountKey === 'central-account' ? (
-                                    <Check className="w-3 h-3" aria-hidden="true" />
-                                  ) : (
-                                    <Copy className="w-3 h-3" aria-hidden="true" />
-                                  )}
-                                  <span>{t('centralAccountCopyBtn')}</span>
-                                </button>
-                              )}
-                          </div>
-                          {isCentralAccountConfigured(config?.centralAccount) &&
-                          config?.centralAccount ? (
-                            <div className="space-y-0.5 text-slate-700 dark:text-slate-300">
-                              <div className="font-medium text-slate-900 dark:text-white">
-                                {(config.centralAccount.channel || 'bank').toUpperCase()}
-                                {config.centralAccount.bankOrProvider
-                                  ? ` · ${config.centralAccount.bankOrProvider}`
-                                  : ''}
-                              </div>
-                              {config.centralAccount.accountName && (
-                                <div>
-                                  {t('centralAccountNameLabel')}:{' '}
-                                  <span className="font-medium">{config.centralAccount.accountName}</span>
-                                </div>
-                              )}
-                              {config.centralAccount.accountNumber && (
-                                <div className="font-mono">
-                                  {t('centralAccountNumberLabel')}:{' '}
-                                  <span className="font-semibold text-slate-900 dark:text-white">
-                                    {config.centralAccount.accountNumber}
-                                  </span>
-                                </div>
-                              )}
-                              {(config.centralAccount.branch || config.centralAccount.routingNumber) && (
-                                <div className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                                  {config.centralAccount.branch
-                                    ? `${t('centralAccountBranchLabel')}: ${config.centralAccount.branch}`
-                                    : ''}
-                                  {config.centralAccount.branch && config.centralAccount.routingNumber
-                                    ? ' · '
-                                    : ''}
-                                  {config.centralAccount.routingNumber
-                                    ? `${t('centralAccountRoutingLabel')}: ${config.centralAccount.routingNumber}`
-                                    : ''}
-                                </div>
-                              )}
-                              {config.centralAccount.instructions && (
-                                <p className="text-[11px] text-slate-600 dark:text-slate-400 pt-1">
-                                  {config.centralAccount.instructions}
-                                </p>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="text-amber-800 dark:text-amber-300 space-y-0.5">
-                              <div className="font-semibold">{t('centralAccountNotSet')}</div>
-                              <p className="text-[11px] opacity-90">
-                                {t('centralAccountNotSetHint')}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {settlementChannel === 'central_account' &&
-                        selectionDueStats.totalOpenP2p > 0 && (
-                          <div
-                            className={`p-2.5 rounded-xl border text-xs ${
-                              selectionDueStats.totalRemainingCentral <= 0
-                                ? 'border-amber-300 dark:border-amber-800 bg-amber-50/85 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
-                                : 'border-sky-200 dark:border-sky-800 bg-sky-50/75 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200'
-                            }`}
-                          >
-                            {selectionDueStats.totalRemainingCentral <= 0
-                              ? t('p2pReservedMonthDesc')
-                              : t('p2pPartialCentralMonthInfo', {
-                                  assigned: formatMoney(selectionDueStats.totalOpenP2p, ccy),
-                                  central: formatMoney(
-                                    selectionDueStats.totalRemainingCentral,
-                                    ccy
-                                  ),
-                                })}
-                          </div>
-                        )}
-
-                      {settlementChannel === 'p2p' && (
-                        <div className="p-3 rounded-xl border border-sky-200/85 dark:border-sky-900/60 bg-sky-50/75 dark:bg-sky-950/30 space-y-2.5">
-                          {activeP2pAssignment && (
-                            <div className="p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/85 dark:bg-emerald-950/40 text-xs space-y-1">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-semibold text-emerald-900 dark:text-emerald-200">
-                                  {t('activeDirectiveLinkedTitle')}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setActiveP2pAssignmentId(null)}
-                                  className="text-xs font-medium text-emerald-800 dark:text-emerald-300 hover:underline cursor-pointer"
-                                >
-                                  {t('detachDirectiveBtn')}
-                                </button>
-                              </div>
-                              <div className="font-mono text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center gap-2">
-                                <span>
-                                  {activeP2pAssignment.recipientName} ({activeP2pAssignment.recipientCode}) ·{' '}
-                                  {formatMoney(activeP2pAssignment.assignedAmount, ccy)} ·{' '}
-                                  {activeP2pAssignment.recipientProvider || '—'} ·{' '}
-                                  {activeP2pAssignment.recipientAccountFull ||
-                                    activeP2pAssignment.recipientAccountMasked ||
-                                    '—'}
-                                </span>
-                                {(activeP2pAssignment.recipientAccountFull ||
-                                  activeP2pAssignment.recipientAccountMasked) && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      copyP2pAccount(
-                                        activeP2pAssignment.recipientAccountFull ||
-                                          activeP2pAssignment.recipientAccountMasked ||
-                                          '',
-                                        `modal-contrib-${activeP2pAssignment.id}`
-                                      )
-                                    }
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/90 dark:bg-[#021923] border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-sans cursor-pointer"
-                                  >
-                                    <Copy className="w-3 h-3" aria-hidden="true" />
-                                    <span>
-                                      {copiedAccountKey === `modal-contrib-${activeP2pAssignment.id}`
-                                        ? t('copiedShort')
-                                        : t('copyAccountBtn')}
-                                    </span>
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-                          {myAssignedP2pContributions.length > 0 && !activeP2pAssignment && (
-                            <div className="p-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/50 bg-white/80 dark:bg-[#01131B] text-xs space-y-1.5">
-                              <div className="font-semibold text-emerald-800 dark:text-emerald-300">
-                                {t('attachAssignedDirectiveLabel')}
-                              </div>
-                              <div className="flex flex-wrap gap-1.5">
-                                {myAssignedP2pContributions.map((dir) => (
-                                  <button
-                                    key={dir.id}
-                                    type="button"
-                                    onClick={() => openDepositForP2pDirective(dir)}
-                                    className="px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 font-medium hover:bg-emerald-100/70 cursor-pointer"
-                                  >
-                                    {dir.recipientName} · {formatMoney(dir.assignedAmount, ccy)}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          <label className="block text-xs font-semibold text-sky-900 dark:text-sky-200">
-                            {t('p2pTargetSelectLabel')}
-                          </label>
-                          {loadingP2pTargets ? (
-                            <p className="text-xs text-sky-700 dark:text-sky-300">{t('loadingP2pTargets')}</p>
-                          ) : p2pTargets.length === 0 && !activeP2pAssignment ? (
-                            <p className="text-xs text-amber-800 dark:text-amber-300">{t('noP2pTargetsAvailable')}</p>
-                          ) : (
-                            <>
-                              <select
-                                value={p2pTargetLoanId}
-                                onChange={(e) => {
-                                  const nextLoanId = e.target.value;
-                                  setP2pTargetLoanId(nextLoanId);
-                                  if (
-                                    activeP2pAssignment &&
-                                    activeP2pAssignment.targetLoanId !== nextLoanId
-                                  ) {
-                                    setActiveP2pAssignmentId(null);
-                                  }
-                                }}
-                                className="w-full px-3 py-2 text-xs rounded-xl border border-sky-200 dark:border-sky-800 bg-white dark:bg-[#01131B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/30"
-                              >
-                                {activeP2pAssignment &&
-                                  !p2pTargets.some(
-                                    (item) => item.loanId === activeP2pAssignment.targetLoanId
-                                  ) && (
-                                    <option value={activeP2pAssignment.targetLoanId}>
-                                      {activeP2pAssignment.recipientName} ({activeP2pAssignment.recipientCode}) ·{' '}
-                                      {activeP2pAssignment.targetApplicationId || activeP2pAssignment.targetLoanId} ·{' '}
-                                      {formatMoney(activeP2pAssignment.assignedAmount, ccy)}
-                                    </option>
-                                  )}
-                                {p2pTargets.map((target) => {
-                                  const rem =
-                                    target.remainingAssignableAmount ?? target.remainingToFund;
-                                  return (
-                                    <option
-                                      key={target.loanId}
-                                      value={target.loanId}
-                                      disabled={!activeP2pAssignment && rem <= 0}
-                                    >
-                                      {target.borrowerName} ({target.borrowerCode}) ·{' '}
-                                      {target.applicationId || target.loanId} · {t('remainingShort')}{' '}
-                                      {formatMoney(rem, ccy)}
-                                    </option>
-                                  );
-                                })}
-                              </select>
-                              {(() => {
-                                const activeTarget = p2pTargets.find(
-                                  (target) => target.loanId === p2pTargetLoanId
-                                );
-                                if (!activeTarget) return null;
-                                return (
-                                  <div className="text-xs font-mono text-sky-900 dark:text-sky-200 space-y-0.5">
-                                    <div>
-                                      {t('p2pSendToAccount')}:{' '}
-                                      <strong>
-                                        {activeTarget.payoutChannel.toUpperCase()} · {activeTarget.provider} ·{' '}
-                                        {activeTarget.disbursementAccount || activeTarget.accountMasked}
-                                      </strong>
-                                    </div>
-                                    <p className="font-sans text-sky-800 dark:text-sky-300">
-                                      {t('p2pAckDelayHint')}
-                                    </p>
-                                  </div>
-                                );
-                              })()}
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                        {t('paymentChannel')}
-                      </label>
-                      <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setChannel('mfs');
-                            setProviderName(MFS_PROVIDERS[0]);
-                          }}
-                          className={`relative py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                            channel === 'mfs'
-                              ? 'text-slate-900 dark:text-white'
-                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                          }`}
-                        >
-                          {channel === 'mfs' && (
-                            <motion.span
-                              layoutId="contrib-channel-pill"
-                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                              className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
-                            />
-                          )}
-                          <span className="relative z-10">{t('mfsWallet')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setChannel('bank');
-                            setProviderName(BANK_PROVIDERS[0]);
-                          }}
-                          className={`relative py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                            channel === 'bank'
-                              ? 'text-slate-900 dark:text-white'
-                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                          }`}
-                        >
-                          {channel === 'bank' && (
-                            <motion.span
-                              layoutId="contrib-channel-pill"
-                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                              className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
-                            />
-                          )}
-                          <span className="relative z-10">{t('bdBankTransfer')}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        {channel === 'mfs' ? t('mfsWalletProvider') : t('bdBankName')}
-                      </label>
-                      <ProviderSelect
-                        options={channel === 'mfs' ? MFS_PROVIDERS : BANK_PROVIDERS}
-                        value={providerName}
-                        onChange={setProviderName}
-                        placeholder={
-                          channel === 'mfs'
-                            ? t('searchMfsWallet')
-                            : t('searchAllBdBanks', { count: BANK_PROVIDERS.length })
-                        }
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        {channel === 'mfs' ? t('senderMobileLabel') : t('senderAccountRouting')}
-                      </label>
-                      <input
-                        ref={senderInputRef}
-                        type="text"
-                        required
-                        value={senderAccount}
-                        onChange={(e) => setSenderAccount(e.target.value)}
-                        placeholder={channel === 'mfs' ? '017XX-XXXXXX' : '2050-XXXX-XXXX'}
-                        className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        {channel === 'mfs' ? t('txNumberMfs') : t('txNumberBank')}
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={referenceId}
-                        onChange={(e) => setReferenceId(e.target.value)}
-                        placeholder={channel === 'mfs' ? 'e.g. BKX9984120A' : 'e.g. IBBL-BEFTN-8821'}
-                        className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        {t('optionalNote')}
-                      </label>
-                      <input
-                        type="text"
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        placeholder={t('optionalNotePlaceholder')}
-                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
-                      />
-                    </div>
-
-                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-slate-200/80 dark:border-[#123342]">
-                      <button
-                        type="button"
-                        onClick={() => setDepositModalOpen(false)}
-                        className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      >
-                        {tCommon('cancel')}
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={modalBusy}
-                        className="py-2.5 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md transition-all duration-150 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Lock className="w-4 h-4" aria-hidden="true" />
-                        <span>{t('reviewSubmitBtn')}</span>
-                      </button>
-                    </div>
-                  </form>
-                </motion.div>
-              </div>
-            )}
-          </AnimatePresence>,
-          document.body
-        )}
+      {!isAdmin && (
+        <SubmitCapitalDepositModal
+          open={depositModalOpen}
+          onClose={() => setDepositModalOpen(false)}
+          user={user}
+          config={config}
+          modalBusy={modalBusy}
+          prefillBanner={prefillBanner}
+          hasDesignatedSmsReceiver={hasDesignatedSmsReceiver}
+          smsReceiverMemberName={smsReceiverMemberName}
+          billingMonth={billingMonth}
+          onBillingMonthChange={(next) => {
+            setBillingMonth(next);
+            if (!advanceMode) {
+              setAdvanceMonths([next]);
+            }
+          }}
+          advanceMode={advanceMode}
+          onToggleAdvanceMode={(checked) => {
+            setAdvanceMode(checked);
+            if (!checked) {
+              setAdvanceMonths([billingMonth]);
+            } else if (unpaidDueMonths.length > 1) {
+              const months = unpaidDueMonths.map((d) => d.billingMonth);
+              setBillingMonth(months[0]);
+              setAdvanceMonths(months);
+            } else {
+              setAdvanceMonths([billingMonth, shiftBillingMonth(billingMonth, 1)]);
+            }
+          }}
+          effectiveBillingMonths={effectiveBillingMonths}
+          selectableAdvanceMonthOptions={selectableAdvanceMonthOptions}
+          onToggleAdvanceMonth={toggleAdvanceMonth}
+          unpaidDueMonths={unpaidDueMonths}
+          onSelectAllUnpaidMonths={selectAllUnpaidMonths}
+          getMonthDueStats={getMonthDueStats}
+          selectionDueStats={selectionDueStats}
+          amount={amount}
+          onAmountChange={(value) => {
+            amountEditedRef.current = true;
+            setAmountEdited(true);
+            setAmount(value);
+          }}
+          amountEdited={amountEdited}
+          expectedAmountForSelection={expectedAmountForSelection}
+          onResetExpectedAmount={() => {
+            amountEditedRef.current = false;
+            setAmountEdited(false);
+            setAmount(String(expectedAmountForSelection));
+          }}
+          settlementChannel={settlementChannel}
+          onSelectSettlementChannel={(next) => {
+            setSettlementChannel(next);
+            if (next === 'central_account') {
+              // Detach any locked P2P directive when switching back to central deposit
+              setActiveP2pAssignmentId(null);
+              amountEditedRef.current = false;
+              setAmountEdited(false);
+            } else if (!activeP2pAssignment) {
+              amountEditedRef.current = false;
+              setAmountEdited(false);
+            }
+          }}
+          myAssignedP2pContributions={myAssignedP2pContributions}
+          activeP2pAssignment={activeP2pAssignment}
+          onSelectP2pDirective={openDepositForP2pDirective}
+          onDetachP2pDirective={() => {
+            setActiveP2pAssignmentId(null);
+            amountEditedRef.current = false;
+            setAmountEdited(false);
+          }}
+          p2pTargets={p2pTargets}
+          loadingP2pTargets={loadingP2pTargets}
+          p2pTargetLoanId={p2pTargetLoanId}
+          onSelectP2pTargetLoanId={(nextLoanId) => {
+            setP2pTargetLoanId(nextLoanId);
+            if (
+              activeP2pAssignment &&
+              activeP2pAssignment.targetLoanId !== nextLoanId
+            ) {
+              setActiveP2pAssignmentId(null);
+            }
+          }}
+          channel={channel}
+          onSelectChannel={(next) => {
+            setChannel(next);
+            setProviderName(next === 'mfs' ? MFS_PROVIDERS[0] : BANK_PROVIDERS[0]);
+          }}
+          providerName={providerName}
+          onProviderNameChange={setProviderName}
+          senderAccount={senderAccount}
+          onSenderAccountChange={setSenderAccount}
+          referenceId={referenceId}
+          onReferenceIdChange={setReferenceId}
+          notes={notes}
+          onNotesChange={setNotes}
+          receiptPhotoUrl={receiptPhotoUrl}
+          receiptAiResult={receiptAiResult}
+          receiptNotice={receiptNotice}
+          scanningReceipt={scanningReceipt}
+          onUploadReceipt={(file) => {
+            void handleReceiptUploadAndScan(file);
+          }}
+          onClearReceipt={() => {
+            setReceiptPhotoUrl('');
+            setReceiptAiResult(null);
+            setReceiptNotice(null);
+          }}
+          senderInputRef={senderInputRef}
+          onSubmit={handleSubmit}
+        />
+      )}
 
       <ActionModal
         open={Boolean(modal)}

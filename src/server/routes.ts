@@ -4262,7 +4262,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
     const viewer = req.authUser!;
     const payerUserId = String(req.body?.payerUserId || '').trim();
     const targetLoanId = String(req.body?.targetLoanId || '').trim();
-    const note = String(req.body?.note || '').trim();
+    const note = String(req.body?.note || '').trim().slice(0, 500);
     const rawRelevantMonth = req.body?.relevantMonth
       ? String(req.body.relevantMonth).trim()
       : '';
@@ -4597,6 +4597,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
             billingMonths: assignment.billingMonths || undefined,
             installmentNumber: assignment.installmentNumber,
             installmentNumbers: assignment.installmentNumbers || undefined,
+            ...(note ? { note } : {}),
           },
         });
       }
@@ -4618,7 +4619,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         recipientName: payer.name,
         recipientUserId: payer.id,
         subject: `P2P Payment Instruction (${createdAssignments.length > 1 ? 'Savings + Kisti' : createdAssignments[0].paymentType === 'contribution' ? 'Monthly Savings' : 'Loan Kisti'}): ${totalAssignedNow} ${draft.fundConfig.currency}`,
-        body: `Assalamu Alaikum ${payer.name}, Accounts Committee (${viewer.name}) assigned you to send ${totalAssignedNow} ${draft.fundConfig.currency} (${breakdownLabel}) via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) directly to ${targetLoan.borrowerName} (${targetLoan.borrowerCode}) for ${targetLoan.applicationId || targetLoan.id}. Open your dashboard to view full account details and submit the transfer reference.`,
+        body: `Assalamu Alaikum ${payer.name}, Accounts Committee (${viewer.name}) assigned you to send ${totalAssignedNow} ${draft.fundConfig.currency} (${breakdownLabel}) via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) directly to ${targetLoan.borrowerName} (${targetLoan.borrowerCode}) for ${targetLoan.applicationId || targetLoan.id}.${note ? ` Note from Accounts Committee: "${note}"` : ''} Open your dashboard to view full account details and submit the transfer reference.`,
         relatedId: createdAssignments[0].id,
       });
 

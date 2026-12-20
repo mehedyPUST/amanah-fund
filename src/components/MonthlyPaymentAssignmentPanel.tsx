@@ -379,10 +379,15 @@ export function MonthlyPaymentAssignmentPanel({
                     </div>
 
                     {assignment.note && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed flex items-start gap-2">
-                        <Info className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>{assignment.note}</span>
-                      </p>
+                      <div className="rounded-xl border border-teal-200/75 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/20 px-3 py-2.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed flex items-start gap-2">
+                        <Info className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="font-semibold text-teal-900 dark:text-teal-300">
+                            {t('committeeNoteLabel')}
+                          </div>
+                          <p className="whitespace-pre-line break-words">{assignment.note}</p>
+                        </div>
+                      </div>
                     )}
 
                     {/* Inline Response & Transfer Details Panel */}

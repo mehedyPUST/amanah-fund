@@ -553,6 +553,7 @@ export interface P2pOpenCommitmentItem {
   installmentNumbers?: number[];
   installmentAllocations?: Array<{ installmentNumber: number; amount: number; dueDate?: string }>;
   status: P2pAssignmentStatus;
+  note?: string;
   assigneeResponseStatus?: P2pAssigneeResponseStatus;
   assigneeNeedsReassignment?: boolean;
   isPartial?: boolean;

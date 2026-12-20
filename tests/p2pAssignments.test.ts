@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VaultState } from '../src/server/db.ts';
 import type { Contribution, FundConfig, LoanRequest, P2pPaymentAssignment, PreApprovedPhoneRecord } from '../src/types/coop.ts';
-import { encryptSensitiveObject } from '../src/server/crypto.ts';
+import { decryptSensitiveObject, encryptSensitiveObject } from '../src/server/crypto.ts';
 import { buildDashboardOverview } from '../src/server/coopService.ts';
 import { collectIncomingP2pAckItems, countPendingP2pInstallmentAcks } from '../src/utils/p2pAckItems.ts';
 import { isUserRole, normalizeUserRoles } from '../src/utils/roles.ts';
@@ -387,14 +387,23 @@ describe('Accounts Committee P2P routing assignments (masik chada & kisti)', () 
     expect(assignContribBody.assignment.status).toBe('assigned');
     expect(assignContribBody.assignment.paymentType).toBe('contribution');
     expect(assignContribBody.assignment.recipientAccountFull).toBe('01711223344');
+    expect(assignContribBody.assignment.note).toBe('Send monthly savings directly via bKash');
+    expect(
+      (assignContribBody as { payerDues?: { openCommitments?: Array<{ note?: string }> } })
+        .payerDues?.openCommitments?.[0]?.note
+    ).toBe('Send monthly savings directly via bKash');
 
     // Verify notification & audit trail created
+    const assignedNotification = mockState.emailNotifications.find(
+      (n) => n.recipientUserId === 'u-payer-contrib' && n.type === 'p2p_payment_assigned'
+    );
+    expect(assignedNotification).toBeDefined();
+    expect(assignedNotification?.body).toContain('Send monthly savings directly via bKash');
+    const assignedAudit = mockState.auditLogs.find((a) => a.action === 'P2P_PAYMENT_ASSIGNED');
+    expect(assignedAudit).toBeDefined();
     expect(
-      mockState.emailNotifications.some(
-        (n) => n.recipientUserId === 'u-payer-contrib' && n.type === 'p2p_payment_assigned'
-      )
-    ).toBe(true);
-    expect(mockState.auditLogs.some((a) => a.action === 'P2P_PAYMENT_ASSIGNED')).toBe(true);
+      decryptSensitiveObject<Record<string, unknown>>(assignedAudit!.encryptedPayload).note
+    ).toBe('Send monthly savings directly via bKash');
 
     // 2. Payer visibility: Bilal sees full recipient account; unrelated bystander sees neither assignment nor unmasked account
     const bilalListRes = await fetch(`${baseUrl}/api/p2p-assignments`, {
