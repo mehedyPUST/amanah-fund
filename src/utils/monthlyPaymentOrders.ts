@@ -1,6 +1,8 @@
 import type {
   CentralAccountConfig,
+  MonthlyPaymentOrderBatch,
   MonthlyPaymentOrderDestination,
+  MonthlyPaymentOrderIssuedMeta,
   MonthlyPaymentOrderKind,
   MonthlyPaymentOrderRoute,
   MonthlyPaymentOrderRow,
@@ -91,7 +93,46 @@ export interface BuildMonthlyPaymentOrdersOptions {
   requestedMonth?: string;
   viewerUserId?: string;
   includeDetails?: boolean;
+  canIssue?: boolean;
+  issuedBatches?: MonthlyPaymentOrderBatch[];
   referenceDate?: Date;
+}
+
+function createEmptySummary(): MonthlyPaymentOrdersSummary {
+  return {
+    totalMembers: 0,
+    membersSettled: 0,
+    membersInReview: 0,
+    membersCentralDue: 0,
+    membersP2pAssigned: 0,
+    membersSplit: 0,
+    totalSavingsTargetCurrentMonth: 0,
+    totalSavingsDueBeforeP2p: 0,
+    totalKistiDueBeforeP2p: 0,
+    totalOrderBeforeP2p: 0,
+    totalP2pAssigned: 0,
+    totalCentralDue: 0,
+    totalInFlightSubmitted: 0,
+  };
+}
+
+function toIssuedMeta(
+  batch: MonthlyPaymentOrderBatch,
+  includeDetails: boolean
+): MonthlyPaymentOrderIssuedMeta {
+  return {
+    id: batch.id,
+    month: batch.month,
+    version: batch.version,
+    issuedAt: batch.issuedAt,
+    issuedById: batch.issuedById,
+    issuedByCode: batch.issuedByCode,
+    ...(includeDetails ? { issuedByName: batch.issuedByName } : {}),
+    ...(batch.note ? { note: batch.note } : {}),
+    notifiedMemberCount: batch.notifiedMemberCount,
+    updatedAt: batch.updatedAt,
+    updatedByCode: batch.updatedByCode,
+  };
 }
 
 export function buildMonthlyPaymentOrdersReport(
@@ -102,6 +143,8 @@ export function buildMonthlyPaymentOrdersReport(
     requestedMonth,
     viewerUserId,
     includeDetails = false,
+    canIssue = false,
+    issuedBatches = [],
     referenceDate = new Date(),
   } = options;
 
@@ -121,6 +164,39 @@ export function buildMonthlyPaymentOrdersReport(
   );
   availableSet.add(selectedMonth);
   const availableMonths = Array.from(availableSet).sort().reverse();
+
+  const issuedByMonth = new Map<string, MonthlyPaymentOrderBatch>();
+  for (const b of issuedBatches) {
+    if (b && b.status === 'issued' && /^\d{4}-\d{2}$/.test(b.month)) {
+      issuedByMonth.set(b.month, b);
+    }
+  }
+  const issuedMonths = Array.from(issuedByMonth.keys()).sort().reverse();
+  const matchedBatch = issuedByMonth.get(selectedMonth) ?? null;
+  const isIssued = Boolean(matchedBatch);
+  const isDraftPreview = !isIssued && canIssue;
+
+  if (!isIssued && !canIssue) {
+    return {
+      month: selectedMonth,
+      currentMonthKey,
+      previousMonth: shiftYearMonth(selectedMonth, -1),
+      nextMonth: shiftYearMonth(selectedMonth, 1),
+      availableMonths,
+      issuedMonths,
+      issued: false,
+      isDraftPreview: false,
+      canIssue: false,
+      issuedMeta: null,
+      currency: source.fundConfig.currency || 'BDT',
+      fundName: source.fundConfig.fundName || 'Amanah Cooperative',
+      generatedAt: new Date().toISOString(),
+      privacyScoped: !includeDetails,
+      centralAccount: sanitizeCentralAccount(source.fundConfig.centralAccount),
+      summary: createEmptySummary(),
+      rows: [],
+    };
+  }
 
   const assignmentById = new Map<string, P2pPaymentAssignment>();
   for (const a of source.p2pAssignments || []) {
@@ -298,6 +374,11 @@ export function buildMonthlyPaymentOrdersReport(
     previousMonth: shiftYearMonth(selectedMonth, -1),
     nextMonth: shiftYearMonth(selectedMonth, 1),
     availableMonths,
+    issuedMonths,
+    issued: isIssued,
+    isDraftPreview,
+    canIssue,
+    issuedMeta: matchedBatch ? toIssuedMeta(matchedBatch, includeDetails) : null,
     currency: source.fundConfig.currency || 'BDT',
     fundName: source.fundConfig.fundName || 'Amanah Cooperative',
     generatedAt: new Date().toISOString(),

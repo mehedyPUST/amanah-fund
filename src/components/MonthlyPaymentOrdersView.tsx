@@ -1,11 +1,13 @@
 'use client';
 
 import { Fragment, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowUpRight,
+  Bell,
   Building2,
+  CalendarClock,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -19,7 +21,9 @@ import {
   Search,
   Send,
   ShieldCheck,
+  UsersRound,
   Wallet,
+  X,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
@@ -34,6 +38,7 @@ import type {
 import { api } from '../utils/api.ts';
 import {
   formatBillingMonth,
+  formatDateTime,
   formatMoney,
   formatShortDate,
   getDhakaCurrentYearMonth,
@@ -47,6 +52,9 @@ export interface MonthlyPaymentOrdersViewProps {
   config: FundConfig | null;
   isGovernanceCommittee?: boolean;
   onNavigateToMyPayment?: () => void;
+  onNavigateToCommittees?: () => void;
+  onNavigateToNotifications?: () => void;
+  onNavigateToP2pDesk?: () => void;
   onViewMemberProfile?: (memberId: string) => void;
 }
 
@@ -137,11 +145,15 @@ export function MonthlyPaymentOrdersView({
   config,
   isGovernanceCommittee = false,
   onNavigateToMyPayment,
+  onNavigateToCommittees,
+  onNavigateToNotifications,
+  onNavigateToP2pDesk,
   onViewMemberProfile,
 }: MonthlyPaymentOrdersViewProps) {
   const t = useTranslations('MonthlyPaymentOrders');
   const locale = useLocale();
   const toast = useToast();
+  const queryClient = useQueryClient();
 
   const initialMonth = useMemo(() => getDhakaCurrentYearMonth().monthKey, []);
   const [selectedMonth, setSelectedMonth] = useState<string>(initialMonth);
@@ -151,11 +163,45 @@ export function MonthlyPaymentOrdersView({
   const [expandedMemberIds, setExpandedMemberIds] = useState<Record<string, boolean>>({});
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [issueDialogOpen, setIssueDialogOpen] = useState(false);
+  const [issueNote, setIssueNote] = useState('');
+  const [notifyMembers, setNotifyMembers] = useState(true);
 
   const query = useQuery({
     queryKey: queryKeys.dashboard.monthlyPaymentOrders(selectedMonth),
     queryFn: () => api.getMonthlyPaymentOrders(selectedMonth),
     staleTime: 30_000,
+  });
+
+  const issueMutation = useMutation({
+    mutationFn: () =>
+      api.issueMonthlyPaymentOrders({
+        month: selectedMonth,
+        note: issueNote.trim() || undefined,
+        notifyMembers,
+      }),
+    onSuccess: (res) => {
+      queryClient.setQueryData(queryKeys.dashboard.monthlyPaymentOrders(selectedMonth), {
+        report: res.report,
+      });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.notifications() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
+      setIssueDialogOpen(false);
+      setIssueNote('');
+      toast.success(
+        res.report.issuedMeta && res.report.issuedMeta.version > 1
+          ? t('issuance.reissueSuccessTitle')
+          : t('issuance.successTitle'),
+        t('issuance.successDesc', {
+          month: formatMonthDisplay(selectedMonth, locale),
+          count: res.notifiedCount,
+        })
+      );
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : t('issuance.errorFallback');
+      toast.error(t('issuance.errorTitle'), msg);
+    },
   });
 
   const report = query.data?.report ?? null;
@@ -166,6 +212,9 @@ export function MonthlyPaymentOrdersView({
   const earliestMonth = availableMonths[availableMonths.length - 1] || selectedMonth;
   const canGoPrev = selectedMonth > earliestMonth;
   const canGoNext = selectedMonth < currentMonthKey;
+
+  const canShowSchedule = Boolean(report && (report.issued || report.isDraftPreview));
+  const latestIssuedMonth = report?.issuedMonths?.[0] ?? null;
 
   const statusLabel = (status: MonthlyPaymentOrderStatus): string => {
     switch (status) {
@@ -282,7 +331,7 @@ export function MonthlyPaymentOrdersView({
   };
 
   const handleDownloadPdf = () => {
-    if (!report) return;
+    if (!report || !canShowSchedule) return;
     try {
       setExportingPdf(true);
       exportMonthlyPaymentOrdersPdf({
@@ -308,6 +357,7 @@ export function MonthlyPaymentOrdersView({
   };
 
   const shiftMonth = (direction: -1 | 1) => {
+    setIssueDialogOpen(false);
     if (!report) {
       const idx = availableMonths.indexOf(selectedMonth);
       const next = availableMonths[idx - direction];
@@ -359,7 +409,10 @@ export function MonthlyPaymentOrdersView({
               </button>
               <select
                 value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
+                onChange={(e) => {
+                  setIssueDialogOpen(false);
+                  setSelectedMonth(e.target.value);
+                }}
                 aria-label={t('controls.selectMonth')}
                 className="h-10 bg-transparent px-2 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
               >
@@ -389,21 +442,23 @@ export function MonthlyPaymentOrdersView({
               onClick={() => query.refetch()}
               disabled={query.isFetching}
               aria-label={t('controls.refresh')}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] px-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#113142] disabled:opacity-50 transition-colors"
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] px-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#113142] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">{t('controls.refresh')}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleDownloadPdf}
-              disabled={!report || query.isLoading || exportingPdf}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 dark:bg-emerald-500 px-3.5 text-sm font-medium text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-            >
-              <FileDown className="h-4 w-4" />
-              <span>{exportingPdf ? t('controls.generatingPdf') : t('controls.downloadPdf')}</span>
-            </button>
+            {canShowSchedule && (
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                disabled={!report || query.isLoading || exportingPdf}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 dark:bg-emerald-500 px-3.5 text-sm font-medium text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+              >
+                <FileDown className="h-4 w-4" />
+                <span>{exportingPdf ? t('controls.generatingPdf') : t('controls.downloadPdf')}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -449,12 +504,283 @@ export function MonthlyPaymentOrdersView({
             <span>{t('error.retry')}</span>
           </button>
         </div>
+      ) : report && !report.issued && !report.isDraftPreview ? (
+        /* Unissued State for Non-Issuers (General Members, Shura, Bank Holders) */
+        <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] px-6 py-12 sm:px-10 sm:py-16">
+          <div className="mx-auto max-w-xl text-center space-y-5">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">
+              <CalendarClock className="h-6 w-6" />
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {formatMonthDisplay(report.month, locale)} · {t('pendingState.kicker')}
+              </p>
+              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 text-balance">
+                {t('pendingState.title')}
+              </h2>
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                {t('pendingState.description', {
+                  month: formatMonthDisplay(report.month, locale),
+                })}
+              </p>
+            </div>
+
+            <div className="mx-auto max-w-md border-t border-b border-slate-200/80 dark:border-[#1A3544] py-3 text-xs text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2">
+              <Bell className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
+              <span>{t('pendingState.notifyHint')}</span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => query.refetch()}
+                disabled={query.isFetching}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 dark:bg-emerald-500 px-4 text-sm font-medium text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-emerald-400 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+              >
+                <RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`} />
+                <span>{t('pendingState.checkAgain')}</span>
+              </button>
+
+              {latestIssuedMonth && latestIssuedMonth !== report.month && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedMonth(latestIssuedMonth)}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] px-4 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#113142] transition-colors whitespace-nowrap shrink-0"
+                >
+                  <span>
+                    {t('pendingState.viewLatestIssued', {
+                      month: formatMonthDisplay(latestIssuedMonth, locale),
+                    })}
+                  </span>
+                </button>
+              )}
+
+              {(onNavigateToCommittees || onNavigateToNotifications) && (
+                <button
+                  type="button"
+                  onClick={onNavigateToCommittees || onNavigateToNotifications}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] px-4 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#113142] transition-colors whitespace-nowrap shrink-0"
+                >
+                  <UsersRound className="h-4 w-4" />
+                  <span>{t('pendingState.contactAccounts')}</span>
+                </button>
+              )}
+            </div>
+
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t('pendingState.revisitHint')}
+            </p>
+          </div>
+        </div>
       ) : report ? (
         <>
+          {/* Draft Preview / Official Issued Governance Bar */}
+          {report.isDraftPreview && report.canIssue ? (
+            <div className="rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/75 dark:bg-[#231B0B] p-4 space-y-3">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                    <CalendarClock className="h-4 w-4 shrink-0" />
+                    <span>{t('issuance.draftTitle')}</span>
+                    <span className="font-normal text-amber-700/90 dark:text-amber-200/80">
+                      · {formatMonthDisplay(report.month, locale)}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-amber-900/90 dark:text-amber-100/90">
+                    {t('issuance.draftDesc')}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {onNavigateToP2pDesk && (
+                    <button
+                      type="button"
+                      onClick={onNavigateToP2pDesk}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#171208] px-3.5 text-sm font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-[#2B220F] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <span>{t('issuance.manageP2pBtn')}</span>
+                      <ArrowUpRight className="h-4 w-4" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIssueNote('');
+                      setNotifyMembers(true);
+                      setIssueDialogOpen((prev) => !prev);
+                    }}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 dark:bg-emerald-500 px-4 text-sm font-medium text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-emerald-400 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Send className="h-4 w-4" />
+                    <span>{t('issuance.issueBtn')}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : report.issued && report.issuedMeta ? (
+            <div className="rounded-xl border border-emerald-200/85 dark:border-emerald-800/60 bg-emerald-50/55 dark:bg-[#08241E] px-4 py-3">
+              <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+                <div className="space-y-0.5 text-xs sm:text-sm">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-medium text-emerald-900 dark:text-emerald-200">
+                    <Check className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                    <span>
+                      {t('issuance.issuedLine', {
+                        month: formatMonthDisplay(report.month, locale),
+                        version: report.issuedMeta.version,
+                      })}
+                    </span>
+                    <span aria-hidden="true" className="text-emerald-600/60">
+                      ·
+                    </span>
+                    <span className="font-mono text-xs tabular-nums text-emerald-800 dark:text-emerald-300">
+                      {formatDateTime(report.issuedMeta.updatedAt || report.issuedMeta.issuedAt)}
+                    </span>
+                    <span aria-hidden="true" className="text-emerald-600/60">
+                      ·
+                    </span>
+                    <span className="font-mono text-xs text-emerald-800 dark:text-emerald-300">
+                      {report.issuedMeta.issuedByCode}
+                    </span>
+                  </div>
+                  {report.issuedMeta.note && (
+                    <p className="text-xs text-emerald-800/90 dark:text-emerald-200/85 pl-6">
+                      “{report.issuedMeta.note}”
+                    </p>
+                  )}
+                </div>
+
+                {report.canIssue && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIssueNote(report.issuedMeta?.note || '');
+                      setNotifyMembers(true);
+                      setIssueDialogOpen((prev) => !prev);
+                    }}
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-emerald-300/90 dark:border-emerald-700 bg-white dark:bg-[#0B3229] px-3 text-xs font-medium text-emerald-900 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-[#0F4035] transition-colors whitespace-nowrap"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    <span>{t('issuance.reissueBtn')}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          {/* Confirmation Drawer for Issue / Re-issue */}
+          {report.canIssue && issueDialogOpen && (
+            <div className="rounded-xl border border-slate-300 dark:border-[#244A5C] bg-white dark:bg-[#0B2330] p-4 sm:p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
+                    {report.issued ? t('issuance.modalReissueTitle') : t('issuance.modalTitle')}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                    {t('issuance.modalSubtitle', {
+                      month: formatMonthDisplay(report.month, locale),
+                      count: report.summary.totalMembers,
+                    })}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIssueDialogOpen(false)}
+                  aria-label={t('issuance.cancelBtn')}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-[#113142]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-y border-slate-200/80 dark:border-[#1A3544] py-3 text-xs">
+                <div>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {t('kpi.totalOrderVolume')}
+                  </span>
+                  <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                    {formatMoney(report.summary.totalOrderBeforeP2p, currency)}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {t('kpi.p2pAssigned')}
+                  </span>
+                  <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-sky-700 dark:text-sky-400">
+                    {formatMoney(report.summary.totalP2pAssigned, currency)}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {t('kpi.centralPayable')}
+                  </span>
+                  <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-rose-700 dark:text-rose-400">
+                    {formatMoney(report.summary.totalCentralDue, currency)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label
+                  htmlFor="mpo-issue-note"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-200"
+                >
+                  {t('issuance.noteLabel')}
+                </label>
+                <textarea
+                  id="mpo-issue-note"
+                  rows={2}
+                  maxLength={400}
+                  value={issueNote}
+                  onChange={(e) => setIssueNote(e.target.value)}
+                  placeholder={t('issuance.notePlaceholder')}
+                  className="w-full rounded-lg border border-slate-200 dark:border-[#234556] bg-slate-50/70 dark:bg-[#071A24] px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-slate-400 dark:focus:border-sky-500 focus:outline-none"
+                />
+              </div>
+
+              <label className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={notifyMembers}
+                  onChange={(e) => setNotifyMembers(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                />
+                <span>
+                  {t('issuance.notifyCheckbox', { count: report.summary.totalMembers })}
+                </span>
+              </label>
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIssueDialogOpen(false)}
+                  disabled={issueMutation.isPending}
+                  className="h-10 rounded-lg border border-slate-200 dark:border-[#234556] px-4 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#113142] transition-colors"
+                >
+                  {t('issuance.cancelBtn')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => issueMutation.mutate()}
+                  disabled={issueMutation.isPending}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 dark:bg-emerald-500 px-4 text-sm font-medium text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-emerald-400 disabled:opacity-50 transition-colors"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>
+                    {issueMutation.isPending
+                      ? t('issuance.issuingBtn')
+                      : report.issued
+                        ? t('issuance.confirmReissueBtn')
+                        : t('issuance.confirmIssueBtn')}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* 4-Column Summary KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
                 {t('kpi.totalOrderVolume')}
               </div>
               <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-50">
@@ -469,7 +795,7 @@ export function MonthlyPaymentOrdersView({
             </div>
 
             <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
                 {t('kpi.centralPayable')}
               </div>
               <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-rose-700 dark:text-rose-400">
@@ -484,7 +810,7 @@ export function MonthlyPaymentOrdersView({
             </div>
 
             <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
                 {t('kpi.p2pAssigned')}
               </div>
               <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-sky-700 dark:text-sky-400">
@@ -499,7 +825,7 @@ export function MonthlyPaymentOrdersView({
             </div>
 
             <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
                 {t('kpi.settlementProgress')}
               </div>
               <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
@@ -551,7 +877,7 @@ export function MonthlyPaymentOrdersView({
                 <button
                   type="button"
                   onClick={handleCopyCentralAccount}
-                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-teal-300/90 dark:border-teal-700 bg-white dark:bg-[#0B3236] px-3 text-xs font-medium text-teal-800 dark:text-teal-200 hover:bg-teal-50 dark:hover:bg-[#0E3E43] transition-colors"
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-teal-300/90 dark:border-teal-700 bg-white dark:bg-[#0B3236] px-3 text-xs font-medium text-teal-800 dark:text-teal-200 hover:bg-teal-50 dark:hover:bg-[#0E3E43] transition-colors whitespace-nowrap"
                 >
                   {copiedAccount ? (
                     <>
@@ -569,7 +895,7 @@ export function MonthlyPaymentOrdersView({
             </div>
           )}
 
-          {/* Filter & Search Toolbar */}
+          {/* Filter & Search Toolbar + Table */}
           <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] overflow-hidden">
             <div className="border-b border-slate-200/80 dark:border-[#1A3544] p-3.5 space-y-3">
               <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
@@ -622,14 +948,13 @@ export function MonthlyPaymentOrdersView({
               <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
                 {STATUS_TABS.map((tab) => {
                   const active = statusFilter === tab;
-                  const label =
-                    tab === 'all' ? t('filters.allStatuses') : statusLabel(tab);
+                  const label = tab === 'all' ? t('filters.allStatuses') : statusLabel(tab);
                   return (
                     <button
                       key={tab}
                       type="button"
                       onClick={() => setStatusFilter(tab)}
-                      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors ${
+                      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-slate-900 text-white dark:bg-sky-500/20 dark:text-sky-200 border border-slate-900 dark:border-sky-400/50'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#113142] border border-transparent'
@@ -649,7 +974,6 @@ export function MonthlyPaymentOrdersView({
               </div>
             </div>
 
-            {/* Privacy note for non-governance viewers */}
             {report.privacyScoped && (
               <div className="flex items-center gap-2 border-b border-slate-200/70 dark:border-[#1A3544] bg-slate-50/60 dark:bg-[#081C26] px-4 py-2 text-xs text-slate-600 dark:text-slate-300">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
@@ -657,7 +981,6 @@ export function MonthlyPaymentOrdersView({
               </div>
             )}
 
-            {/* Empty State */}
             {filteredRows.length === 0 ? (
               <div className="px-6 py-12 text-center space-y-2">
                 <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
@@ -673,7 +996,7 @@ export function MonthlyPaymentOrdersView({
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-slate-200 dark:border-[#1E3B4A] bg-slate-50/90 dark:bg-[#081D28] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <tr className="border-b border-slate-200 dark:border-[#1E3B4A] bg-slate-50/90 dark:bg-[#081D28] text-[11px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
                         <th className="py-2.5 pl-4 pr-2 w-10 text-right">#</th>
                         <th className="py-2.5 px-2.5">{t('table.orderRef')}</th>
                         <th className="py-2.5 px-2.5">{t('table.member')}</th>
@@ -862,7 +1185,10 @@ export function MonthlyPaymentOrdersView({
                         <td className="py-3 px-2.5 text-right font-mono tabular-nums whitespace-nowrap text-rose-700 dark:text-rose-400">
                           {formatMoney(filteredTotals.centralDue, currency)}
                         </td>
-                        <td colSpan={3} className="py-3 pl-2.5 pr-4 text-right font-normal text-slate-600 dark:text-slate-300">
+                        <td
+                          colSpan={3}
+                          className="py-3 pl-2.5 pr-4 text-right font-normal text-slate-600 dark:text-slate-300"
+                        >
                           {t('table.noAdvanceNote')}
                         </td>
                       </tr>
@@ -991,7 +1317,6 @@ export function MonthlyPaymentOrdersView({
                     );
                   })}
 
-                  {/* Mobile Totals Footer */}
                   <div className="bg-slate-100/80 dark:bg-[#081D28] p-4 space-y-1.5 text-xs">
                     <div className="font-semibold text-slate-900 dark:text-slate-100">
                       {t('table.totalsLabel', { count: filteredRows.length })}
@@ -1042,7 +1367,6 @@ function ExpandedOrderDetails({
 }: ExpandedOrderDetailsProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-      {/* Savings Breakdown */}
       <div className="rounded-lg border border-slate-200/80 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-3 space-y-2">
         <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
           <Wallet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -1074,7 +1398,6 @@ function ExpandedOrderDetails({
         )}
       </div>
 
-      {/* Qard Hasan Installments */}
       <div className="rounded-lg border border-slate-200/80 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-3 space-y-2">
         <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
           <Building2 className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
@@ -1119,7 +1442,6 @@ function ExpandedOrderDetails({
         )}
       </div>
 
-      {/* Routing & P2P Destinations */}
       <div className="rounded-lg border border-slate-200/80 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-3 space-y-2.5">
         <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
           <Send className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
@@ -1128,9 +1450,7 @@ function ExpandedOrderDetails({
 
         {row.p2pDestinations.length === 0 ? (
           <p className="text-slate-500 dark:text-slate-400">
-            {row.totalCentralDue > 0
-              ? t('details.sendAllCentral')
-              : t('details.noOpenRouting')}
+            {row.totalCentralDue > 0 ? t('details.sendAllCentral') : t('details.noOpenRouting')}
           </p>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-[#17313F]">

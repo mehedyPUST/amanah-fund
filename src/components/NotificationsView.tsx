@@ -114,6 +114,7 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   p2p_transfer_acknowledged: 'P2P Transfer Confirmed',
   p2p_transfer_disputed: 'P2P Transfer Disputed',
   monthly_contribution_reminder: 'Monthly Savings Reminder',
+  monthly_payment_order_issued: 'Monthly Payment Order Issued',
   profit_distribution_notice: 'Halal Profit Distribution',
   meeting_scheduled: 'Cooperative Meeting Notice',
   decision_vote_requested: 'Decision Poll Open',
@@ -130,7 +131,8 @@ function getNotificationCategory(type: NotificationType): Exclude<CategoryFilter
     type === 'contribution_placed_manager' ||
     type === 'contribution_accepted' ||
     type === 'contribution_rejected' ||
-    type === 'monthly_contribution_reminder'
+    type === 'monthly_contribution_reminder' ||
+    type === 'monthly_payment_order_issued'
   ) {
     return 'contributions';
   }

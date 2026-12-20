@@ -1977,6 +1977,19 @@ export const api = {
         ? `/api/reports/monthly-payment-orders?month=${encodeURIComponent(month)}`
         : '/api/reports/monthly-payment-orders'
     ),
+  issueMonthlyPaymentOrders: (payload: {
+    month: string;
+    note?: string;
+    notifyMembers?: boolean;
+  }) =>
+    apiRequest<{
+      ok: boolean;
+      notifiedCount: number;
+      report: MonthlyPaymentOrdersReport;
+    }>('/api/reports/monthly-payment-orders/issue', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   emailMonthlyPdfSummary: (monthKey?: string) =>
     apiRequest<{
       ok: boolean;

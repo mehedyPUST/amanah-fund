@@ -4887,7 +4887,8 @@
       "p2p_transfer_disputed": "P2P Transfer Disputed",
       "p2p_payment_assigned": "P2P Payment Assigned by Accounts",
       "p2p_assignment_reassignment_needed": "P2P Reassignment Required",
-      "p2p_assignment_payment_details": "P2P Payment Details Submitted"
+      "p2p_assignment_payment_details": "P2P Payment Details Submitted",
+      "monthly_payment_order_issued": "Monthly Payment Order Issued"
     },
     "p2pResponse": {
       "panelTitle": "Assignment Response & Payment Details",
@@ -6501,6 +6502,39 @@
       "successTitle": "PDF downloaded",
       "successDesc": "Exported {month} payment orders ({count} members).",
       "errorTitle": "Failed to generate PDF report."
+    },
+    "pendingState": {
+      "kicker": "Pending issuance",
+      "title": "Monthly payment orders have not been issued yet",
+      "description": "The Accounts Committee has not yet assigned and issued the payment order list for {month}. Once P2P transfers and central bank assignments are finalized, the official schedule will appear here.",
+      "notifyHint": "You will receive a notification automatically as soon as this month's payment order is issued.",
+      "checkAgain": "Check Again",
+      "viewLatestIssued": "View {month}",
+      "contactAccounts": "Contact Accounts Committee",
+      "revisitHint": "Please check back shortly or reach out to the Accounts Committee if you have an urgent payment question."
+    },
+    "issuance": {
+      "draftTitle": "Draft preview — not yet published to members",
+      "draftDesc": "Review P2P assignments and automatic central bank remainders below. Once everything is finalized, issue this month's list so members can view it and receive their notifications.",
+      "manageP2pBtn": "Manage P2P Routing",
+      "issueBtn": "Issue Payment Orders",
+      "reissueBtn": "Re-issue Update",
+      "issuedLine": "Officially issued for {month} · Rev {version}",
+      "modalTitle": "Issue monthly payment orders",
+      "modalReissueTitle": "Re-issue updated monthly payment orders",
+      "modalSubtitle": "Publish the {month} payment order schedule for all {count} active members.",
+      "noteLabel": "Note for members (optional)",
+      "notePlaceholder": "e.g., Please complete assigned transfers before the 10th of the month.",
+      "notifyCheckbox": "Send in-app & email notifications to all {count} active members",
+      "cancelBtn": "Cancel",
+      "confirmIssueBtn": "Confirm & Issue",
+      "confirmReissueBtn": "Confirm & Re-issue",
+      "issuingBtn": "Issuing…",
+      "successTitle": "Payment orders issued",
+      "reissueSuccessTitle": "Updated payment orders re-issued",
+      "successDesc": "Published {month} schedule and notified {count} active members.",
+      "errorTitle": "Could not issue payment orders",
+      "errorFallback": "Please verify your committee access and try again."
     }
   }
 }

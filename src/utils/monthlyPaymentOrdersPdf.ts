@@ -231,17 +231,29 @@ export function exportMonthlyPaymentOrdersPdf({
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.1);
-  doc.setTextColor(110, 231, 183);
-  doc.text('OFFICIAL PAYMENT ORDER SCHEDULE', pageWidth - marginX - 12, y + 20, {
-    align: 'right',
-  });
+  if (report.issued) {
+    doc.setTextColor(110, 231, 183);
+    doc.text(
+      `OFFICIAL ISSUED SCHEDULE · REV ${report.issuedMeta?.version ?? 1}`,
+      pageWidth - marginX - 12,
+      y + 20,
+      { align: 'right' }
+    );
+  } else {
+    doc.setTextColor(251, 191, 36);
+    doc.text('DRAFT PREVIEW (NOT YET ISSUED)', pageWidth - marginX - 12, y + 20, {
+      align: 'right',
+    });
+  }
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.4);
   doc.setTextColor(203, 213, 225);
-  const preparerText = preparedBy
-    ? `Prepared by: ${preparedBy.memberCode}  |  ${generatedAt}`
-    : `Generated: ${generatedAt}`;
+  const preparerText = report.issued && report.issuedMeta
+    ? `Issued by: ${report.issuedMeta.issuedByCode}  |  ${formatDateTime(report.issuedMeta.updatedAt || report.issuedMeta.issuedAt)}`
+    : preparedBy
+      ? `Draft viewed by: ${preparedBy.memberCode}  |  ${generatedAt}`
+      : `Generated: ${generatedAt}`;
   doc.text(preparerText, pageWidth - marginX - 12, y + 36, { align: 'right' });
 
   y += 56;

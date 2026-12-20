@@ -20,6 +20,7 @@ const ADMIN_OUTBOX_BROADCAST_TYPES = new Set<NotificationType>([
   'decision_vote_requested',
   'loan_vote_requested',
   'monthly_contribution_reminder',
+  'monthly_payment_order_issued',
   'profit_distribution_notice',
   'signup_pending_admin',
   'profile_update_requested',
@@ -137,6 +138,7 @@ export function getNotificationTargetRoles(
     case 'contribution_accepted':
     case 'contribution_rejected':
     case 'monthly_contribution_reminder':
+    case 'monthly_payment_order_issued':
     case 'profit_distribution_notice':
     case 'loan_guarantor_requested':
     case 'loan_shura_declined':

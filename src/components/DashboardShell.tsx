@@ -1115,6 +1115,13 @@ export function DashboardShell() {
         'repayment:verified': handleLoanSync,
         'repayment:overdue': handleLoanSync,
         'p2p:assignment-updated': handleP2pAssignmentSync,
+        'payment-order:issued': () => {
+          invalidateDashboardKeys([
+            ['dashboard', 'monthly-payment-orders'],
+            queryKeys.dashboard.notifications(),
+            queryKeys.dashboard.overview(),
+          ]);
+        },
         'config:updated': handleSyncAll,
         'notification:created': handleNotificationAlert,
         'email-queue:updated': handleSyncAll,
@@ -3710,6 +3717,23 @@ export function DashboardShell() {
                     isGovernanceCommittee={isAdmin || isGovernanceCommittee}
                     onNavigateToMyPayment={
                       !isAdmin ? () => navigateToPage('my-amanah', false) : undefined
+                    }
+                    onNavigateToCommittees={
+                      canAccessDashboardSection('committees', roleAccess)
+                        ? () => navigateToPage('committees', false)
+                        : undefined
+                    }
+                    onNavigateToNotifications={() => navigateToPage('notifications', false)}
+                    onNavigateToP2pDesk={
+                      canAccessCommitteeDeskTab('p2p-routing', roleAccess)
+                        ? () => {
+                            setManagerDeskTabRequest((prev) => ({
+                              tab: 'p2p-routing',
+                              key: prev.key + 1,
+                            }));
+                            navigateToPage('committee-desk', false);
+                          }
+                        : undefined
                     }
                     onViewMemberProfile={handleViewMemberProfile}
                   />

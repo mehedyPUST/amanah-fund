@@ -318,6 +318,19 @@ export function buildBellAlerts({
         timestampLabel,
         targetTab: 'notifications',
       });
+    } else if (n.type === 'monthly_payment_order_issued') {
+      list.push({
+        id: `notif-${n.id}`,
+        notificationId: n.id,
+        group: 'treasury',
+        tone: 'emerald',
+        iconKey: 'contribution',
+        categoryLabel: tNotif('bell.categoryLoan'),
+        title: resolveTypeTitle('monthly_payment_order_issued', n.subject),
+        detail: n.subject,
+        timestampLabel,
+        targetTab: 'monthly-payment-orders',
+      });
     } else if (n.type === 'p2p_assignment_reassignment_needed') {
       const canDeskP2p = canAccessCommitteeDeskTab('p2p-routing', roleAccess);
       list.push({

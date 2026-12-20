@@ -265,14 +265,69 @@ describe('monthlyPaymentOrders', () => {
       p2pAssignments,
     };
 
+    // 1. Unissued month for regular member: strictly hidden (rows empty, zero summary)
+    const unissuedMemberReport = buildMonthlyPaymentOrdersReport(source, {
+      requestedMonth: '2026-12',
+      viewerUserId: splitUser.id,
+      includeDetails: false,
+      canIssue: false,
+      issuedBatches: [],
+      referenceDate,
+    });
+    expect(unissuedMemberReport.issued).toBe(false);
+    expect(unissuedMemberReport.isDraftPreview).toBe(false);
+    expect(unissuedMemberReport.canIssue).toBe(false);
+    expect(unissuedMemberReport.issuedMeta).toBeNull();
+    expect(unissuedMemberReport.rows).toHaveLength(0);
+    expect(unissuedMemberReport.summary.totalOrderBeforeP2p).toBe(0);
+
+    // 2. Unissued month for Accounts Committee / Admin: shows draft preview
+    const draftStaffReport = buildMonthlyPaymentOrdersReport(source, {
+      requestedMonth: '2026-12',
+      viewerUserId: admin.id,
+      includeDetails: true,
+      canIssue: true,
+      issuedBatches: [],
+      referenceDate,
+    });
+    expect(draftStaffReport.issued).toBe(false);
+    expect(draftStaffReport.isDraftPreview).toBe(true);
+    expect(draftStaffReport.canIssue).toBe(true);
+    expect(draftStaffReport.rows).toHaveLength(5);
+
+    const issuedBatch = {
+      id: 'mpo-2026-12',
+      month: '2026-12',
+      version: 1,
+      status: 'issued' as const,
+      issuedAt: '2026-12-05T08:00:00.000Z',
+      issuedById: admin.id,
+      issuedByName: admin.name,
+      issuedByCode: admin.memberCode,
+      note: 'Complete transfers by Dec 10.',
+      notifiedMemberCount: 5,
+      updatedAt: '2026-12-05T08:00:00.000Z',
+      updatedById: admin.id,
+      updatedByName: admin.name,
+      updatedByCode: admin.memberCode,
+      snapshotSummary: draftStaffReport.summary,
+    };
+
     const staffReport = buildMonthlyPaymentOrdersReport(source, {
       requestedMonth: '2026-12',
       viewerUserId: admin.id,
       includeDetails: true,
+      canIssue: true,
+      issuedBatches: [issuedBatch],
       referenceDate,
     });
 
     // Admin-only account is excluded from member payment order rows
+    expect(staffReport.issued).toBe(true);
+    expect(staffReport.isDraftPreview).toBe(false);
+    expect(staffReport.issuedMonths).toEqual(['2026-12']);
+    expect(staffReport.issuedMeta?.issuedByName).toBe('System Admin');
+    expect(staffReport.issuedMeta?.note).toBe('Complete transfers by Dec 10.');
     expect(staffReport.rows).toHaveLength(5);
     expect(staffReport.privacyScoped).toBe(false);
     expect(staffReport.centralAccount?.accountNumber).toBe('20501122334455');
@@ -320,15 +375,20 @@ describe('monthlyPaymentOrders', () => {
       totalInFlightSubmitted: 3000,
     });
 
-    // Privacy-scoped member view: sees own details only, strips other members' PII/notes/accounts
+    // Privacy-scoped member view on issued month: sees own details only, strips other members' PII/notes/accounts
     const memberReport = buildMonthlyPaymentOrdersReport(source, {
       requestedMonth: '2026-12',
       viewerUserId: splitUser.id,
       includeDetails: false,
+      canIssue: false,
+      issuedBatches: [issuedBatch],
       referenceDate,
     });
 
+    expect(memberReport.issued).toBe(true);
     expect(memberReport.privacyScoped).toBe(true);
+    expect(memberReport.issuedMeta?.issuedByCode).toBe('AC-000');
+    expect(memberReport.issuedMeta?.issuedByName).toBeUndefined();
     const mByCode = new Map(memberReport.rows.map((r) => [r.memberCode, r]));
 
     expect(mByCode.get('AC-004')?.isCurrentUser).toBe(true);

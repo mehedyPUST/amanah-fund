@@ -18,6 +18,7 @@ import type {
   HalalProject,
   LoanRequest,
   MobileMemberOverviewIconsConfig,
+  MonthlyPaymentOrderBatch,
   NotificationPreferences,
   P2pPaymentAssignment,
   PasswordResetRequest,
@@ -119,6 +120,7 @@ export interface VaultState {
   fcmTokens?: FcmDeviceTokenRecord[];
   committeeTerms?: CommitteeTerm[];
   p2pAssignments?: P2pPaymentAssignment[];
+  monthlyPaymentOrderBatches?: MonthlyPaymentOrderBatch[];
 }
 
 const VAULT_DIR = process.env.VERCEL
@@ -369,6 +371,7 @@ export function createEmptyVaultState(): VaultState {
     fcmTokens: [],
     committeeTerms: [],
     p2pAssignments: [],
+    monthlyPaymentOrderBatches: [],
   };
 }
 
@@ -478,6 +481,9 @@ export function normalizeVaultState(state: VaultState): VaultState {
       })
     : [];
   state.p2pAssignments = Array.isArray(state.p2pAssignments) ? state.p2pAssignments : [];
+  state.monthlyPaymentOrderBatches = Array.isArray(state.monthlyPaymentOrderBatches)
+    ? state.monthlyPaymentOrderBatches
+    : [];
   const nowMs = Date.now();
   state.revokedTokens = Array.isArray(state.revokedTokens)
     ? state.revokedTokens.filter((entry) => {
@@ -850,6 +856,8 @@ export async function initDatabase(options?: {
             db.collection('p2pAssignments').createIndex({ id: 1 }, { unique: true }),
             db.collection('p2pAssignments').createIndex({ payerUserId: 1, status: 1 }),
             db.collection('p2pAssignments').createIndex({ targetLoanId: 1, status: 1 }),
+            db.collection('monthlyPaymentOrderBatches').createIndex({ id: 1 }, { unique: true }),
+            db.collection('monthlyPaymentOrderBatches').createIndex({ month: 1 }, { unique: true }),
           ]);
 
           await db
@@ -975,6 +983,7 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     fcmTokens,
     committeeTerms,
     p2pAssignments,
+    monthlyPaymentOrderBatches,
   ] = await Promise.all([
     mongoDb.collection<StoredUser>('users').find({}, { projection: { _id: 0 } }).toArray(),
     mongoDb.collection<FundConfig>('fundConfig').findOne({ id: 'default-config' }, { projection: { _id: 0 } }),
@@ -995,6 +1004,7 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     mongoDb.collection<FcmDeviceTokenRecord>('fcmTokens').find({}, { projection: { _id: 0 } }).toArray(),
     mongoDb.collection<CommitteeTerm>('committeeTerms').find({}, { projection: { _id: 0 } }).sort({ termNumber: -1, createdAt: -1 }).toArray(),
     mongoDb.collection<P2pPaymentAssignment>('p2pAssignments').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray(),
+    mongoDb.collection<MonthlyPaymentOrderBatch>('monthlyPaymentOrderBatches').find({}, { projection: { _id: 0 } }).sort({ month: -1 }).toArray(),
   ]);
 
   return normalizeVaultState({
@@ -1017,6 +1027,7 @@ async function fetchVaultStateFromMongo(mongoDb: Db): Promise<VaultState> {
     fcmTokens,
     committeeTerms,
     p2pAssignments,
+    monthlyPaymentOrderBatches,
   });
 }
 
@@ -1347,6 +1358,12 @@ async function persistVaultCollectionsToMongo(
       'p2pAssignments',
       current.p2pAssignments || [],
       next.p2pAssignments || []
+    ),
+    syncCollectionById(
+      mongoDb,
+      'monthlyPaymentOrderBatches',
+      current.monthlyPaymentOrderBatches || [],
+      next.monthlyPaymentOrderBatches || []
     ),
   ]);
 }

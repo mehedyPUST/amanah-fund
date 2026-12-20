@@ -1296,6 +1296,7 @@ export type NotificationType =
   | 'p2p_assignment_reassignment_needed'
   | 'p2p_assignment_payment_details'
   | 'monthly_contribution_reminder'
+  | 'monthly_payment_order_issued'
   | 'profit_distribution_notice'
   | 'meeting_scheduled'
   | 'decision_vote_requested'
@@ -2062,12 +2063,49 @@ export interface MonthlyPaymentOrdersSummary {
   totalInFlightSubmitted: number;
 }
 
+export interface MonthlyPaymentOrderIssuedMeta {
+  id: string;
+  month: string;
+  version: number;
+  issuedAt: string;
+  issuedById: string;
+  issuedByCode: string;
+  issuedByName?: string;
+  note?: string;
+  notifiedMemberCount: number;
+  updatedAt?: string;
+  updatedByCode?: string;
+}
+
+export interface MonthlyPaymentOrderBatch {
+  id: string;
+  month: string;
+  version: number;
+  status: 'issued';
+  issuedAt: string;
+  issuedById: string;
+  issuedByName: string;
+  issuedByCode: string;
+  note?: string;
+  notifiedMemberCount: number;
+  updatedAt: string;
+  updatedById: string;
+  updatedByName: string;
+  updatedByCode: string;
+  snapshotSummary: MonthlyPaymentOrdersSummary;
+}
+
 export interface MonthlyPaymentOrdersReport {
   month: string;
   currentMonthKey: string;
   previousMonth: string;
   nextMonth: string;
   availableMonths: string[];
+  issuedMonths: string[];
+  issued: boolean;
+  isDraftPreview: boolean;
+  canIssue: boolean;
+  issuedMeta: MonthlyPaymentOrderIssuedMeta | null;
   currency: FundConfig['currency'];
   fundName: string;
   generatedAt: string;
@@ -2076,5 +2114,3 @@ export interface MonthlyPaymentOrdersReport {
   summary: MonthlyPaymentOrdersSummary;
   rows: MonthlyPaymentOrderRow[];
 }
-
-
