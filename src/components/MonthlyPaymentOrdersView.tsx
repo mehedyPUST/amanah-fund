@@ -330,11 +330,11 @@ export function MonthlyPaymentOrdersView({
     }
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!report || !canShowSchedule) return;
     try {
       setExportingPdf(true);
-      exportMonthlyPaymentOrdersPdf({
+      await exportMonthlyPaymentOrdersPdf({
         report,
         rows: filteredRows,
         isFiltered,
