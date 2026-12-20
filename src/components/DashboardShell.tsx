@@ -1908,6 +1908,22 @@ export function DashboardShell() {
     ]
   );
 
+  const handleGoToActiveRoleDesk = useCallback(() => {
+    if (switchingRole) return;
+    setAccessDeniedState(null);
+    setViewingMemberId(null);
+    setManagerDeskTabRequest(null);
+    const deskSection: DashboardSectionId =
+      activeSessionRole === 'member'
+        ? canActiveRoleOpenSection('my-amanah', roleAccess)
+          ? 'my-amanah'
+          : 'fund-overview'
+        : canActiveRoleOpenSection('committee-desk', roleAccess)
+          ? 'committee-desk'
+          : 'fund-overview';
+    navigateToPage(deskSection, true, true);
+  }, [activeSessionRole, navigateToPage, roleAccess, switchingRole]);
+
   async function handleSignOut() {
     if (signingOutRef.current) return;
     triggerHaptic('warning');
@@ -4057,6 +4073,7 @@ export function DashboardShell() {
         switchableRoles={accessDeniedState?.switchableRoles || []}
         switching={switchingRole}
         onSwitchAndOpen={handleSwitchRoleAndOpenTarget}
+        onGoToRoleDesk={handleGoToActiveRoleDesk}
         onClose={() => {
           if (!switchingRole) setAccessDeniedState(null);
         }}

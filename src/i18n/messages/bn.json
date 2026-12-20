@@ -1266,6 +1266,14 @@
       "switchRoleHint": "আপনার অ্যাকাউন্টে অনুমোদিত অন্য ভূমিকা রয়েছে। প্রবেশ করতে ভূমিকা পরিবর্তন করুন:",
       "switchAndOpen": "{role} ভূমিকায় যান",
       "stayHere": "এখানেই থাকুন",
+      "goToRoleDesk": "{desk}-এ যান",
+      "goToDeskByRole": {
+        "admin": "গভর্ন্যান্স ডেস্কে যান",
+        "shura_member": "শূরা ডেস্কে যান",
+        "accounts_committee": "হিসাব ডেস্কে যান",
+        "bank_holder": "ব্যাংক ডেস্কে যান",
+        "member": "আমার আমানাহ্-তে যান"
+      },
       "returnToOverview": "সারসংক্ষেপে ফিরুন",
       "deskTabs": {
         "contributions": "মাসিক সঞ্চয় যাচাই",

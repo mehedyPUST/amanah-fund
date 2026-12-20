@@ -1266,6 +1266,14 @@
       "switchRoleHint": "Your account has access via another role. Switch to continue:",
       "switchAndOpen": "Switch to {role} & Open",
       "stayHere": "Stay Here",
+      "goToRoleDesk": "Go to {desk}",
+      "goToDeskByRole": {
+        "admin": "Go to Governance Desk",
+        "shura_member": "Go to Shura Desk",
+        "accounts_committee": "Go to Accounts Desk",
+        "bank_holder": "Go to Bank Desk",
+        "member": "Go to My Amanah"
+      },
       "returnToOverview": "Back to Overview",
       "deskTabs": {
         "contributions": "Monthly Deposits",

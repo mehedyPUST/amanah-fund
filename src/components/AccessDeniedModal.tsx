@@ -18,6 +18,7 @@ export interface AccessDeniedModalProps {
   switchableRoles: SessionRole[];
   switching?: boolean;
   onSwitchAndOpen?: (role: SessionRole) => Promise<void> | void;
+  onGoToRoleDesk?: () => void;
   onClose: () => void;
 }
 
@@ -29,6 +30,7 @@ export function AccessDeniedModal({
   switchableRoles,
   switching = false,
   onSwitchAndOpen,
+  onGoToRoleDesk,
   onClose,
 }: AccessDeniedModalProps) {
   const locale = useLocale() as AppLocale;
@@ -94,6 +96,7 @@ export function AccessDeniedModal({
   const currentRoleLabel = translateRoleLabel(currentRole, locale);
   const allowedRoleNames = allowedRoles.map((r) => translateRoleLabel(r, locale)).join(', ');
   const canSwitch = Boolean(onSwitchAndOpen && switchableRoles.length > 0 && selectedSwitchRole);
+  const goToDeskLabel = t(`goToDeskByRole.${currentRole}`);
 
   return createPortal(
     <AnimatePresence>
@@ -248,16 +251,22 @@ export function AccessDeniedModal({
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 bg-slate-50/75 dark:bg-[#00151F]/70 border-t border-slate-100 dark:border-[#163948] flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+            <div className="px-6 py-4 bg-slate-50/75 dark:bg-[#00151F]/70 border-t border-slate-100 dark:border-[#163948] flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-end gap-2.5 shrink-0">
               {canSwitch && selectedSwitchRole ? (
                 <>
                   <button
                     type="button"
                     disabled={switching}
-                    onClick={() => onCloseRef.current()}
-                    className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#02232D] hover:bg-slate-50 dark:hover:bg-[#082B39] text-slate-700 dark:text-slate-200 text-sm font-medium transition-colors cursor-pointer disabled:opacity-55 whitespace-nowrap"
+                    onClick={() => {
+                      if (onGoToRoleDesk) {
+                        onGoToRoleDesk();
+                      } else {
+                        onCloseRef.current();
+                      }
+                    }}
+                    className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#02232D] hover:bg-slate-50 dark:hover:bg-[#082B39] text-slate-700 dark:text-slate-200 text-sm font-medium inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-55 whitespace-nowrap"
                   >
-                    {t('stayHere')}
+                    {goToDeskLabel}
                   </button>
                   <button
                     ref={primaryActionRef}
@@ -289,10 +298,16 @@ export function AccessDeniedModal({
                 <button
                   ref={primaryActionRef}
                   type="button"
-                  onClick={() => onCloseRef.current()}
+                  onClick={() => {
+                    if (onGoToRoleDesk) {
+                      onGoToRoleDesk();
+                    } else {
+                      onCloseRef.current();
+                    }
+                  }}
                   className="min-h-[42px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
-                  <span>{t('returnToOverview')}</span>
+                  <span>{goToDeskLabel}</span>
                 </button>
               )}
             </div>
