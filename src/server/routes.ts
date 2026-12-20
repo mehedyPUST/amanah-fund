@@ -10,6 +10,7 @@ import type {
   AccountsDisbursementRecord,
   AiRewriteContext,
   AiRewriteTone,
+  CentralAccountConfig,
   CommitteeKey,
   Contribution,
   FundSourceAllocationBreakdown,
@@ -60,6 +61,7 @@ import type {
   UserStatus,
 } from '../types/coop.ts';
 import { extractBdDistrict, formatBdAddress } from '../utils/bdLocations.ts';
+import { sanitizeCentralAccountConfig } from '../utils/centralAccount.ts';
 import {
   applyMonthlyContributionRateChange,
   computeContributionRateReviewStatus,
@@ -13890,10 +13892,26 @@ apiRouter.patch(
     try {
       if (!(await assertStepUpTotp(req, res))) return;
       const viewer = req.authUser!;
-      const body = req.body as Partial<Omit<FundConfig, 'mobileMemberOverviewIcons'>> & {
+      const body = req.body as Partial<
+        Omit<FundConfig, 'mobileMemberOverviewIcons' | 'centralAccount'>
+      > & {
         mobileMemberOverviewIcons?: MobileMemberOverviewIconsConfig | null;
+        centralAccount?: CentralAccountConfig | null;
         monthlyContributionNote?: string;
       };
+
+      const hasCentralAccountField = Object.prototype.hasOwnProperty.call(
+        body,
+        'centralAccount'
+      );
+      let validatedCentralAccount: CentralAccountConfig | null | undefined;
+      if (hasCentralAccountField) {
+        if (body.centralAccount !== null && typeof body.centralAccount !== 'object') {
+          res.status(400).json({ error: 'Invalid central account configuration.' });
+          return;
+        }
+        validatedCentralAccount = sanitizeCentralAccountConfig(body.centralAccount);
+      }
 
       const hasMobileMemberIconsField = Object.prototype.hasOwnProperty.call(
         body,
@@ -14357,6 +14375,18 @@ apiRouter.patch(
             delete cfg.mobileMemberOverviewIcons;
           } else if (validatedMobileMemberIcons) {
             cfg.mobileMemberOverviewIcons = validatedMobileMemberIcons;
+          }
+        }
+        if (hasCentralAccountField) {
+          const prevCentral = cfg.centralAccount || null;
+          const nextCentral = validatedCentralAccount || null;
+          if (JSON.stringify(prevCentral) !== JSON.stringify(nextCentral)) {
+            changes.centralAccount = { from: prevCentral, to: nextCentral };
+          }
+          if (nextCentral === null) {
+            delete cfg.centralAccount;
+          } else {
+            cfg.centralAccount = nextCentral;
           }
         }
         cfg.updatedAt = new Date().toISOString();

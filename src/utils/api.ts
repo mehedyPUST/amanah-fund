@@ -4,6 +4,7 @@ import type {
   AiRewriteResult,
   AiRewriteTone,
   AuditLogEntry,
+  CentralAccountConfig,
   CommitteesOverviewPayload,
   CommitteeKey,
   ConstitutionDocumentInfo,
@@ -1509,12 +1510,13 @@ export const api = {
       method: 'DELETE',
     }),
   updateConfig: (
-    payload: Omit<Partial<FundConfig>, 'emailTemplates' | 'mobileMemberOverviewIcons'> & {
+    payload: Omit<Partial<FundConfig>, 'emailTemplates' | 'mobileMemberOverviewIcons' | 'centralAccount'> & {
       emailTemplates?:
         | EmailTemplateCollection
         | Partial<Record<EmailTemplateKey, Partial<EmailTemplateFormat> | null>>
         | null;
       mobileMemberOverviewIcons?: MobileMemberOverviewIconsConfig | null;
+      centralAccount?: CentralAccountConfig | null;
       monthlyContributionNote?: string;
     }
   ) =>

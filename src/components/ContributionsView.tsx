@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRightLeft,
+  Building2,
   Check,
   Copy,
   ExternalLink,
@@ -44,6 +45,7 @@ import {
 } from '../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
+import { isCentralAccountConfigured } from '../utils/centralAccount.ts';
 import {
   allocateContributionAmountFifo,
   getMemberOpenP2pAssignedByMonth,
@@ -2144,6 +2146,93 @@ export function ContributionsView({
                           {t('settlementP2pLabel')}
                         </button>
                       </div>
+
+                      {settlementChannel === 'central_account' && (
+                        <div className="p-3 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/55 dark:bg-emerald-950/25 text-xs space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-emerald-900 dark:text-emerald-200 inline-flex items-center gap-1.5">
+                              <Building2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                              <span>{t('centralAccountHeading')}</span>
+                            </span>
+                            {isCentralAccountConfigured(config?.centralAccount) &&
+                              config?.centralAccount?.accountNumber && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const num = config.centralAccount?.accountNumber || '';
+                                    if (!num) return;
+                                    navigator.clipboard?.writeText(num).catch(() => {});
+                                    setCopiedAccountKey('central-account');
+                                    toast.success(t('centralAccountCopiedTitle'), num);
+                                    window.setTimeout(() => {
+                                      setCopiedAccountKey((prev) =>
+                                        prev === 'central-account' ? null : prev
+                                      );
+                                    }, 2000);
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                                >
+                                  {copiedAccountKey === 'central-account' ? (
+                                    <Check className="w-3 h-3" aria-hidden="true" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" aria-hidden="true" />
+                                  )}
+                                  <span>{t('centralAccountCopyBtn')}</span>
+                                </button>
+                              )}
+                          </div>
+                          {isCentralAccountConfigured(config?.centralAccount) &&
+                          config?.centralAccount ? (
+                            <div className="space-y-0.5 text-slate-700 dark:text-slate-300">
+                              <div className="font-medium text-slate-900 dark:text-white">
+                                {(config.centralAccount.channel || 'bank').toUpperCase()}
+                                {config.centralAccount.bankOrProvider
+                                  ? ` · ${config.centralAccount.bankOrProvider}`
+                                  : ''}
+                              </div>
+                              {config.centralAccount.accountName && (
+                                <div>
+                                  {t('centralAccountNameLabel')}:{' '}
+                                  <span className="font-medium">{config.centralAccount.accountName}</span>
+                                </div>
+                              )}
+                              {config.centralAccount.accountNumber && (
+                                <div className="font-mono">
+                                  {t('centralAccountNumberLabel')}:{' '}
+                                  <span className="font-semibold text-slate-900 dark:text-white">
+                                    {config.centralAccount.accountNumber}
+                                  </span>
+                                </div>
+                              )}
+                              {(config.centralAccount.branch || config.centralAccount.routingNumber) && (
+                                <div className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                                  {config.centralAccount.branch
+                                    ? `${t('centralAccountBranchLabel')}: ${config.centralAccount.branch}`
+                                    : ''}
+                                  {config.centralAccount.branch && config.centralAccount.routingNumber
+                                    ? ' · '
+                                    : ''}
+                                  {config.centralAccount.routingNumber
+                                    ? `${t('centralAccountRoutingLabel')}: ${config.centralAccount.routingNumber}`
+                                    : ''}
+                                </div>
+                              )}
+                              {config.centralAccount.instructions && (
+                                <p className="text-[11px] text-slate-600 dark:text-slate-400 pt-1">
+                                  {config.centralAccount.instructions}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-amber-800 dark:text-amber-300 space-y-0.5">
+                              <div className="font-semibold">{t('centralAccountNotSet')}</div>
+                              <p className="text-[11px] opacity-90">
+                                {t('centralAccountNotSetHint')}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {settlementChannel === 'central_account' &&
                         selectionDueStats.totalOpenP2p > 0 && (

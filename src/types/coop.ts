@@ -331,6 +331,16 @@ export interface MonthlyContributionRateEntry {
   note?: string;
 }
 
+export interface CentralAccountConfig {
+  channel?: 'bank' | 'mfs';
+  bankOrProvider?: string;
+  accountName?: string;
+  accountNumber?: string;
+  branch?: string;
+  routingNumber?: string;
+  instructions?: string;
+}
+
 export interface FundConfig {
   id: string;
   fundName: string;
@@ -354,6 +364,7 @@ export interface FundConfig {
   loanSavingsCapPct?: number;
   monthlyDueDay?: number;
   registrationFeeAmount?: number;
+  centralAccount?: CentralAccountConfig;
   halalInvestmentThesis: string;
   constitutionPdfUrl?: string;
   constitutionPdfName?: string;

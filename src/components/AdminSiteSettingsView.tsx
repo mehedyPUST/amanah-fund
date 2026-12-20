@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   BellRing,
   Briefcase,
+  Building2,
   Calendar,
   CheckCircle2,
   ClipboardCheck,
@@ -38,6 +39,7 @@ import {
   Vote,
 } from 'lucide-react';
 import type {
+  CentralAccountConfig,
   DashboardOverview,
   DashboardSectionId,
   FundConfig,
@@ -71,6 +73,12 @@ import {
   DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS,
   sanitizeMobileMemberOverviewIcons,
 } from '../utils/mobileOverviewTiles.ts';
+import {
+  areCentralAccountsEqual,
+  formatCentralAccountSummary,
+  isCentralAccountConfigured,
+  sanitizeCentralAccountConfig,
+} from '../utils/centralAccount.ts';
 import {
   DEFAULT_PROJECT_START_DATE,
   isValidIsoDateYmd,
@@ -235,6 +243,15 @@ export function AdminSiteSettingsView({
           allowManagerTiles: false,
         }) ?? DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS
     );
+  const [centralAccountDraft, setCentralAccountDraft] = useState<CentralAccountConfig>(() => ({
+    channel: config?.centralAccount?.channel || 'bank',
+    bankOrProvider: config?.centralAccount?.bankOrProvider || '',
+    accountName: config?.centralAccount?.accountName || '',
+    accountNumber: config?.centralAccount?.accountNumber || '',
+    branch: config?.centralAccount?.branch || '',
+    routingNumber: config?.centralAccount?.routingNumber || '',
+    instructions: config?.centralAccount?.instructions || '',
+  }));
 
   // Charter & Compliance state
   const [constitutionTitle, setConstitutionTitle] = useState(() => t('defaultConstitutionTitle'));
@@ -292,6 +309,15 @@ export function AdminSiteSettingsView({
         allowManagerTiles: false,
       }) ?? DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS
     );
+    setCentralAccountDraft({
+      channel: cfg.centralAccount?.channel || 'bank',
+      bankOrProvider: cfg.centralAccount?.bankOrProvider || '',
+      accountName: cfg.centralAccount?.accountName || '',
+      accountNumber: cfg.centralAccount?.accountNumber || '',
+      branch: cfg.centralAccount?.branch || '',
+      routingNumber: cfg.centralAccount?.routingNumber || '',
+      instructions: cfg.centralAccount?.instructions || '',
+    });
   }, []);
 
   useEffect(() => {
@@ -441,7 +467,8 @@ export function AdminSiteSettingsView({
       !areMobileOverviewConfigsEqual(
         mobileMemberOverviewIcons,
         config.mobileMemberOverviewIcons ?? DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS
-      )
+      ) ||
+      !areCentralAccountsEqual(centralAccountDraft, config.centralAccount)
     );
   }, [
     config,
@@ -466,6 +493,7 @@ export function AdminSiteSettingsView({
     monthlyReportAutoEmail,
     halalThesis,
     mobileMemberOverviewIcons,
+    centralAccountDraft,
   ]);
 
   const activeMembersCount =
@@ -611,6 +639,12 @@ export function AdminSiteSettingsView({
           value: monthlyReportAutoEmail ? t('enabled') : t('disabled'),
         },
         {
+          label: t('detailCentralAccount'),
+          value:
+            formatCentralAccountSummary(sanitizeCentralAccountConfig(centralAccountDraft)) ||
+            t('centralAccountNotSetBadge'),
+        },
+        {
           label: t('detailMobileIcons'),
           value: t('mobileIconsSummary', {
             services: mobileMemberOverviewIcons.services.length,
@@ -620,6 +654,7 @@ export function AdminSiteSettingsView({
       ],
       confirmLabel: t('confirmSavePolicyBtn'),
       run: async () => {
+        const sanitizedCentral = sanitizeCentralAccountConfig(centralAccountDraft);
         await api.updateConfig({
           fundName,
           currency,
@@ -642,6 +677,7 @@ export function AdminSiteSettingsView({
           voteThresholdDenominator: quorumDen,
           monthlyReportAutoEmail,
           halalInvestmentThesis: halalThesis,
+          centralAccount: sanitizedCentral ?? null,
           mobileMemberOverviewIcons,
         });
         setModal(null);
@@ -1848,7 +1884,196 @@ export function AdminSiteSettingsView({
                 </div>
               </div>
 
-              {/* Group 4: Default Member Mobile Overview Icons */}
+              {/* Group 4: Central Account Payment Details */}
+              <div className="space-y-3">
+                <div className="border-b border-slate-100 dark:border-slate-800 pb-2 flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                      <Building2 className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
+                      <span>{t('centralAccountGroupTitle')}</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {t('centralAccountGroupDesc')}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-xs font-semibold ${
+                        isCentralAccountConfigured(centralAccountDraft)
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {isCentralAccountConfigured(centralAccountDraft)
+                        ? t('centralAccountConfiguredBadge')
+                        : t('centralAccountNotSetBadge')}
+                    </span>
+                    {isCentralAccountConfigured(centralAccountDraft) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCentralAccountDraft({
+                            channel: 'bank',
+                            bankOrProvider: '',
+                            accountName: '',
+                            accountNumber: '',
+                            branch: '',
+                            routingNumber: '',
+                            instructions: '',
+                          })
+                        }
+                        className="text-xs font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                      >
+                        {t('centralAccountClearBtn')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {!isCentralAccountConfigured(centralAccountDraft) && (
+                  <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/75 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{t('centralAccountNotSetNotice')}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  <div>
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('centralAccountChannelLabel')}
+                    </label>
+                    <select
+                      value={centralAccountDraft.channel || 'bank'}
+                      onChange={(e) =>
+                        setCentralAccountDraft((prev) => ({
+                          ...prev,
+                          channel: e.target.value === 'mfs' ? 'mfs' : 'bank',
+                        }))
+                      }
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                    >
+                      <option value="bank">{t('centralAccountChannelBank')}</option>
+                      <option value="mfs">{t('centralAccountChannelMfs')}</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('centralAccountProviderLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      placeholder={t('centralAccountProviderPlaceholder')}
+                      value={centralAccountDraft.bankOrProvider || ''}
+                      onChange={(e) =>
+                        setCentralAccountDraft((prev) => ({
+                          ...prev,
+                          bankOrProvider: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('centralAccountNameLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      placeholder={t('centralAccountNamePlaceholder')}
+                      value={centralAccountDraft.accountName || ''}
+                      onChange={(e) =>
+                        setCentralAccountDraft((prev) => ({
+                          ...prev,
+                          accountName: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('centralAccountNumberLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      placeholder={t('centralAccountNumberPlaceholder')}
+                      value={centralAccountDraft.accountNumber || ''}
+                      onChange={(e) =>
+                        setCentralAccountDraft((prev) => ({
+                          ...prev,
+                          accountNumber: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('centralAccountBranchLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      placeholder={t('centralAccountBranchPlaceholder')}
+                      value={centralAccountDraft.branch || ''}
+                      onChange={(e) =>
+                        setCentralAccountDraft((prev) => ({
+                          ...prev,
+                          branch: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('centralAccountRoutingLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      placeholder={t('centralAccountRoutingPlaceholder')}
+                      value={centralAccountDraft.routingNumber || ''}
+                      onChange={(e) =>
+                        setCentralAccountDraft((prev) => ({
+                          ...prev,
+                          routingNumber: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t('centralAccountInstructionsLabel')}
+                    </label>
+                    <textarea
+                      rows={2}
+                      maxLength={500}
+                      placeholder={t('centralAccountInstructionsPlaceholder')}
+                      value={centralAccountDraft.instructions || ''}
+                      onChange={(e) =>
+                        setCentralAccountDraft((prev) => ({
+                          ...prev,
+                          instructions: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Group 5: Default Member Mobile Overview Icons */}
               <div className="space-y-3">
                 <div className="border-b border-slate-100 dark:border-slate-800 pb-2">
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
