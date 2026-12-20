@@ -498,7 +498,6 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'balance-sheet',
       'voting',
       'meetings',
-      'committees',
       'committee-desk',
       'notifications',
     ];
@@ -507,7 +506,6 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'transaction-history',
       'balance-sheet',
       'meetings',
-      'committees',
       'committee-desk',
       'notifications',
     ];
@@ -516,7 +514,6 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'fund-overview',
       'balance-sheet',
       'meetings',
-      'committees',
       'committee-desk',
       'notifications',
     ];
@@ -544,7 +541,6 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'Balance Sheet',
       'Poll',
       'Meetings',
-      'Committees',
       'Shura Desk',
       'Notifications',
     ]);
@@ -558,7 +554,6 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'Transactions',
       'Balance Sheet',
       'Meetings',
-      'Committees',
       'Accounts Desk',
       'Notifications',
     ]);
@@ -571,7 +566,6 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'Overview',
       'Balance Sheet',
       'Meetings',
-      'Committees',
       'Bank Desk',
       'Notifications',
     ]);
@@ -610,6 +604,13 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     expect(canActiveRoleOpenSection('site-settings', adminAccess)).toBe(true);
     expect(canActiveRoleOpenSection('site-settings', shuraAccess)).toBe(false);
     expect(canActiveRoleOpenSection('member-profile', bankAccess)).toBe(true);
+
+    expect(canActiveRoleOpenSection('committees', memberAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('committees', adminAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('committees', shuraAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('committees', accountsAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('committees', bankAccess)).toBe(false);
+    expect(getAllowedSessionRolesForSection('committees')).toEqual(['admin', 'member']);
 
     expect(getAllowedSessionRolesForSection('my-amanah')).toEqual(['member']);
     expect(getAllowedSessionRolesForSection('site-settings')).toEqual(['admin']);

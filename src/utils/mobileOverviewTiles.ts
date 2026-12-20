@@ -384,6 +384,10 @@ export function isMobileTileAllowed(
     return false;
   }
 
+  if (item.id === 'committees' && !allowAdminTiles && hasAnyCommitteeAccess) {
+    return false;
+  }
+
   if (!item.managerOnly) {
     return true;
   }
@@ -543,8 +547,14 @@ export function resolveMemberMobileOverviewIcons(params: {
     sanitizedCoop ??
     sanitizeMobileMemberOverviewIcons(DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS, accessOptions) ??
     DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS;
-  const services = [...base.services];
-  const more = [...base.more];
+  const services = base.services.filter((id) => {
+    const meta = MOBILE_MEMBER_TILE_MAP[id];
+    return Boolean(meta && isMobileTileAllowed(meta, accessOptions));
+  });
+  const more = base.more.filter((id) => {
+    const meta = MOBILE_MEMBER_TILE_MAP[id];
+    return Boolean(meta && isMobileTileAllowed(meta, accessOptions));
+  });
 
   // For managers who haven't customized their personal layout yet, ensure
   // permitted manager tools are included in More so nothing disappears when coop defaults change.

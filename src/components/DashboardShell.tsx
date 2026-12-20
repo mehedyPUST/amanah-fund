@@ -2668,14 +2668,18 @@ export function DashboardShell() {
         active: activeSection === 'members',
         onClick: () => navigateToPage('members', true),
       },
-      {
-        id: 'committees',
-        label: tNav('committees'),
-        Icon: Landmark,
-        iconColor: 'emerald' as NavIconColor,
-        active: activeSection === 'committees',
-        onClick: () => navigateToPage('committees', true),
-      },
+      ...(canAccessDashboardSection('committees', roleAccess)
+        ? [
+            {
+              id: 'committees',
+              label: tNav('committees'),
+              Icon: Landmark,
+              iconColor: 'emerald' as NavIconColor,
+              active: activeSection === 'committees',
+              onClick: () => navigateToPage('committees', true),
+            },
+          ]
+        : []),
       ...(!isAdmin
         ? [
             {
@@ -3661,7 +3665,7 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {activeSection === 'committees' && (
+              {canAccessDashboardSection('committees', roleAccess) && activeSection === 'committees' && (
                 <section id="committees" className="space-y-4 pb-8">
                   <CommitteesView
                     user={user}

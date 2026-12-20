@@ -217,11 +217,12 @@ export function canAccessDashboardSection(
     case 'meetings':
     case 'members':
     case 'balance-sheet':
-    case 'committees':
     case 'notifications':
     case 'my-profile':
     case 'member-profile':
       return true;
+    case 'committees':
+      return access.isAdmin || !access.isStaff;
     default:
       return false;
   }
@@ -327,7 +328,6 @@ export const SHURA_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'balance-sheet',
   'voting',
   'meetings',
-  'committees',
   'committee-desk',
   'notifications',
 ] as const;
@@ -337,7 +337,6 @@ export const ACCOUNTS_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'transaction-history',
   'balance-sheet',
   'meetings',
-  'committees',
   'committee-desk',
   'notifications',
 ] as const;
@@ -346,7 +345,6 @@ export const BANK_HOLDER_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
   'balance-sheet',
   'meetings',
-  'committees',
   'committee-desk',
   'notifications',
 ] as const;

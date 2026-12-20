@@ -36,7 +36,10 @@ import type {
 import { api } from '../utils/api.ts';
 import { downloadMembershipApplicationPdf } from '../utils/applicationFormPdf.ts';
 import { formatMoney, formatShortDate } from '../utils/format.ts';
-import { resolveDashboardRoleAccess } from '../utils/navigation.ts';
+import {
+  canAccessDashboardSection,
+  resolveDashboardRoleAccess,
+} from '../utils/navigation.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { isAdminOnlyUser, normalizeUserRoles } from '../utils/roles.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
@@ -390,7 +393,9 @@ export function ActiveMembersView({
   }, [enriched, search, roleFilter, sortBy, t]);
 
   const activeTerm = committees?.activeTerm ?? null;
-  const isViewerAdmin = resolveDashboardRoleAccess(user).isAdmin;
+  const viewerRoleAccess = resolveDashboardRoleAccess(user);
+  const isViewerAdmin = viewerRoleAccess.isAdmin;
+  const canViewCommittees = canAccessDashboardSection('committees', viewerRoleAccess);
 
   if (!user) {
     return (
@@ -497,17 +502,19 @@ export function ActiveMembersView({
             </p>
           </div>
 
-          {onNavigate && (
+          {onNavigate && (canViewCommittees || isViewerAdmin) && (
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => onNavigate('committees')}
-                className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white/95 dark:bg-[#01141C] hover:bg-slate-50 dark:hover:bg-[#052735] text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                <Landmark className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                <span>{t('openCommittees')}</span>
-                <ArrowRight className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-              </button>
+              {canViewCommittees && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('committees')}
+                  className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white/95 dark:bg-[#01141C] hover:bg-slate-50 dark:hover:bg-[#052735] text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Landmark className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <span>{t('openCommittees')}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                </button>
+              )}
               {isViewerAdmin && (
                 <button
                   type="button"
