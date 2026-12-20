@@ -17299,7 +17299,7 @@ apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) =
   try {
     const state = await loadVaultState();
     const viewer = req.authUser!;
-    const access = getEffectiveMemberCommitteeAccess(state, viewer);
+    const access = getMemberCommitteeAccess(state, viewer.id);
     const meetings = [...(state.meetings || [])]
       .filter((m) => {
         if (viewer.role === 'admin') return true;
@@ -17307,6 +17307,7 @@ apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) =
         if (m.audience === 'selected_members' || selected.length > 0) {
           // Explicit invite list takes priority when present
           if (selected.length > 0) return selected.includes(viewer.id) || m.createdById === viewer.id;
+          return m.createdById === viewer.id;
         }
         if (m.audience === 'shura_committee') {
           return access.isShuraMember;
@@ -17534,7 +17535,7 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
       const selected = Array.isArray(meeting.audienceMemberIds)
         ? meeting.audienceMemberIds
         : [];
-      const access = getEffectiveMemberCommitteeAccess(draft, viewer);
+      const access = getMemberCommitteeAccess(draft, viewer.id);
       const canSee =
         viewer.role === 'admin' ||
         meeting.createdById === viewer.id ||

@@ -607,12 +607,14 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     });
     expect(blockedPollCreateRes.status).toBe(403);
 
+    // Shura member switched to bank_holder STILL sees meetings targeting their actual Shura committee
     const bankMeetingsRes = await fetch(`${baseUrl}/api/meetings`, {
       headers: { 'x-amanah-session': currentToken },
     });
     expect(bankMeetingsRes.status).toBe(200);
     const bankMeetingsBody = (await bankMeetingsRes.json()) as { meetings: CoopMeeting[] };
-    expect(bankMeetingsBody.meetings).toHaveLength(0);
+    expect(bankMeetingsBody.meetings).toHaveLength(1);
+    expect(bankMeetingsBody.meetings[0]?.audience).toBe('shura_committee');
 
     // Non-SMS-receiver Bank Account Holder cannot verify central deposits & also only sees central account deposits
     const secondBankToken = signAuthToken(secondBankHolder, 'member', 'bank_holder');
@@ -692,12 +694,14 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       'member',
     ]);
 
+    // Shura member switched to plain member STILL sees meetings targeting their actual Shura committee
     const memberMeetingsRes = await fetch(`${baseUrl}/api/meetings`, {
       headers: { 'x-amanah-session': memberBody.sessionToken },
     });
     expect(memberMeetingsRes.status).toBe(200);
     const memberMeetingsBody = (await memberMeetingsRes.json()) as { meetings: CoopMeeting[] };
-    expect(memberMeetingsBody.meetings).toHaveLength(0);
+    expect(memberMeetingsBody.meetings).toHaveLength(1);
+    expect(memberMeetingsBody.meetings[0]?.audience).toBe('shura_committee');
 
     const deniedContribByMember = await fetch(
       `${baseUrl}/api/contributions/contrib-pending-1/review`,
@@ -710,7 +714,15 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(deniedContribByMember.status).toBe(403);
 
     // 6. Ordinary member without committee/admin rights gets 403 when trying to switch to shura_member
+    //    AND cannot see Shura-only meetings
     const borrowerToken = signAuthToken(borrowerUser, 'member', 'member');
+    const borrowerMeetingsRes = await fetch(`${baseUrl}/api/meetings`, {
+      headers: { 'x-amanah-session': borrowerToken },
+    });
+    expect(borrowerMeetingsRes.status).toBe(200);
+    const borrowerMeetingsBody = (await borrowerMeetingsRes.json()) as { meetings: CoopMeeting[] };
+    expect(borrowerMeetingsBody.meetings).toHaveLength(0);
+
     const deniedSwitchRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': borrowerToken },

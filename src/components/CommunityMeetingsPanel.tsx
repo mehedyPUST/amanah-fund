@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import {
   Ban,
   CalendarClock,
+  Calculator,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -19,11 +20,13 @@ import {
   PenLine,
   Plus,
   Search,
+  ShieldCheck,
   UserCheck,
   Users,
   Video,
   X,
 } from 'lucide-react';
+import { useLocale } from 'next-intl';
 import { AnimatePresence, motion } from 'motion/react';
 import type {
   CoopMeeting,
@@ -171,6 +174,29 @@ function buildMinutesPlainText(meeting: CoopMeeting): string {
   return lines.join('\n');
 }
 
+type MeetingGroupKey =
+  | 'selected_members'
+  | 'shura_committee'
+  | 'accounts_committee'
+  | 'all_members';
+
+const MEETING_GROUP_ORDER: readonly MeetingGroupKey[] = [
+  'selected_members',
+  'shura_committee',
+  'accounts_committee',
+  'all_members',
+] as const;
+
+function resolveMeetingGroupKey(meeting: CoopMeeting): MeetingGroupKey {
+  const selected = Array.isArray(meeting.audienceMemberIds) ? meeting.audienceMemberIds : [];
+  if (meeting.audience === 'selected_members' || selected.length > 0) {
+    return 'selected_members';
+  }
+  if (meeting.audience === 'shura_committee') return 'shura_committee';
+  if (meeting.audience === 'accounts_committee') return 'accounts_committee';
+  return 'all_members';
+}
+
 export function CommunityMeetingsPanel({
   user,
   isShuraMember = false,
@@ -178,6 +204,8 @@ export function CommunityMeetingsPanel({
   directory,
   onViewMemberProfile,
 }: CommunityMeetingsPanelProps) {
+  const locale = useLocale();
+  const isBn = locale === 'bn';
   const toast = useToast();
   const isAdmin = user.role === 'admin';
   const canSchedule = isAdmin || isShuraMember || isAccountsMember;
@@ -599,6 +627,52 @@ export function CommunityMeetingsPanel({
 
   const visibleList = activeTab === 'upcoming' ? upcoming : history;
 
+  const groupedVisibleMeetings = useMemo(() => {
+    const buckets: Record<MeetingGroupKey, CoopMeeting[]> = {
+      selected_members: [],
+      shura_committee: [],
+      accounts_committee: [],
+      all_members: [],
+    };
+    for (const m of visibleList) {
+      buckets[resolveMeetingGroupKey(m)].push(m);
+    }
+    const meta: Record<
+      MeetingGroupKey,
+      { label: string; Icon: typeof Users; accent: string; line: string }
+    > = {
+      selected_members: {
+        label: isBn ? 'ব্যক্তিগত ও নির্বাচিত সদস্যদের মিটিং' : 'Direct & Selected Member Meetings',
+        Icon: UserCheck,
+        accent: 'text-sky-700 dark:text-sky-400',
+        line: 'border-sky-200/80 dark:border-sky-900/60',
+      },
+      shura_committee: {
+        label: isBn ? 'শূরা কমিটির মিটিং' : 'Shura Committee Meetings',
+        Icon: ShieldCheck,
+        accent: 'text-amber-700 dark:text-amber-400',
+        line: 'border-amber-200/80 dark:border-amber-900/60',
+      },
+      accounts_committee: {
+        label: isBn ? 'হিসাব কমিটির মিটিং' : 'Accounts Committee Meetings',
+        Icon: Calculator,
+        accent: 'text-teal-700 dark:text-teal-400',
+        line: 'border-teal-200/80 dark:border-teal-900/60',
+      },
+      all_members: {
+        label: isBn ? 'সকল সদস্যের সাধারণ মিটিং' : 'All Members Meetings',
+        Icon: Users,
+        accent: 'text-emerald-700 dark:text-emerald-400',
+        line: 'border-emerald-200/80 dark:border-emerald-900/60',
+      },
+    };
+    return MEETING_GROUP_ORDER.filter((key) => buckets[key].length > 0).map((key) => ({
+      key,
+      ...meta[key],
+      items: buckets[key],
+    }));
+  }, [visibleList, isBn]);
+
   return (
     <div className="space-y-5">
       {/* Page Header */}
@@ -752,8 +826,22 @@ export function CommunityMeetingsPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-3.5">
-          {visibleList.map((meeting) => {
+        <div className="space-y-6">
+          {groupedVisibleMeetings.map((group) => {
+            const GroupIcon = group.Icon;
+            return (
+              <section key={group.key} className="space-y-3.5" aria-label={group.label}>
+                <div className={`flex items-center justify-between gap-3 pb-2 border-b ${group.line}`}>
+                  <h4 className={`inline-flex items-center gap-2 text-sm font-bold tracking-tight ${group.accent}`}>
+                    <GroupIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{group.label}</span>
+                  </h4>
+                  <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+                    {group.items.length}
+                  </span>
+                </div>
+                <div className="space-y-3.5">
+                  {group.items.map((meeting) => {
             const link = meeting.platformLink || meeting.locationOrLink;
             const myRsvp = (meeting.rsvps || []).find((r) => r.memberId === user.id);
             const rsvpCounts = (meeting.rsvps || []).reduce(
@@ -1432,6 +1520,10 @@ export function CommunityMeetingsPanel({
                   )}
                 </AnimatePresence>
               </article>
+            );
+          })}
+                </div>
+              </section>
             );
           })}
         </div>
