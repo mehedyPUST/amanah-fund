@@ -422,9 +422,9 @@ export function Navbar() {
                 transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 style={{
                   top: drawerTop,
-                  maxHeight: `calc(100dvh - ${drawerTop + 12}px)`,
+                  maxHeight: `calc(100dvh - ${drawerTop + 12}px - env(safe-area-inset-bottom))`,
                 }}
-                className="lg:hidden fixed left-2.5 sm:left-3.5 w-[min(84vw,300px)] overflow-y-auto z-[50] amanah-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-xl"
+                className="lg:hidden fixed left-[max(0.625rem,env(safe-area-inset-left))] sm:left-[max(0.875rem,env(safe-area-inset-left))] w-[min(84vw,300px)] overflow-y-auto z-[50] amanah-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-xl"
               >
             {isAuthenticated && user && (
               <Link

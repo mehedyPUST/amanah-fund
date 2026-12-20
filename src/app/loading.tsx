@@ -36,7 +36,7 @@ export default function AppLoading() {
   if (isFirstVisitLoad) {
     return (
       <div
-        className="min-h-dvh w-full amanah-ambient-canvas flex flex-col items-center justify-center p-6 text-center"
+        className="min-h-dvh w-full amanah-ambient-canvas flex flex-col items-center justify-center pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] text-center"
         role="status"
         aria-live="polite"
         aria-label={tCommon('loadingAppAria')}
@@ -57,7 +57,7 @@ export default function AppLoading() {
       <div className="amanah-route-progress" aria-hidden="true" />
 
       {/* Mobile keeps branded loading screen */}
-      <div className="lg:hidden min-h-dvh w-full flex flex-col items-center justify-center p-6 text-center">
+      <div className="lg:hidden min-h-dvh w-full flex flex-col items-center justify-center pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] text-center">
         {logoSplashContent}
       </div>
 

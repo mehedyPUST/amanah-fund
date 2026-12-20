@@ -241,12 +241,16 @@ function MobileBottomSheet({
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-subtle p-4 pb-6 space-y-4">
+            <div
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-subtle pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-4 space-y-4 ${
+                footer ? 'pb-6' : 'pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))]'
+              }`}
+            >
               {children}
             </div>
 
             {footer && (
-              <div className="px-4 py-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] border-t border-slate-200/80 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-md shrink-0">
+              <div className="pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] border-t border-slate-200/80 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-md shrink-0">
                 {footer}
               </div>
             )}
@@ -1290,7 +1294,7 @@ export function MobileDashboardHome({
         <div className="grid grid-cols-2 gap-2.5">
           <motion.button
             type="button"
-            onClick={() => openSheetWithHaptic('pulse')}
+            onClick={() => onNavigate('balance-sheet')}
             whileTap={{ scale: 0.96, y: 1.5 }}
             transition={MFS_TAP_SPRING}
             className="min-h-[104px] p-3.5 rounded-2xl amanah-card-emerald border shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"

@@ -141,7 +141,7 @@ export function MobileDashboardShellSkeleton() {
   return (
     <div className="lg:hidden flex-1 min-h-0 flex flex-col w-full" aria-hidden="true">
       {/* Mobile Top Bar Skeleton */}
-      <header className="h-[54px] sm:h-[56px] shrink-0 bg-white/90 dark:bg-slate-900/84 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 px-3 sm:px-5 flex items-center justify-between gap-2">
+      <header className="h-[calc(54px+env(safe-area-inset-top))] sm:h-[calc(56px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] shrink-0 bg-white/90 dark:bg-slate-900/84 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <Skeleton width={40} height={40} borderRadius={12} />
           <Skeleton width={118} height={16} />
@@ -152,12 +152,12 @@ export function MobileDashboardShellSkeleton() {
       </header>
 
       {/* Scrollable Mobile Workspace Skeleton */}
-      <main className="flex-1 min-h-0 overflow-hidden pl-2 pr-2 pt-3 pb-4 sm:pl-2.5 sm:pr-2.5 sm:pt-4">
+      <main className="flex-1 min-h-0 overflow-hidden pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-3 pb-4 sm:pl-[max(0.625rem,env(safe-area-inset-left))] sm:pr-[max(0.625rem,env(safe-area-inset-right))] sm:pt-4">
         <MobileDashboardHomeSkeleton />
       </main>
 
       {/* Sticky Mobile Footer Nav Skeleton */}
-      <nav className="shrink-0 bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-xl border-t border-slate-200/85 dark:border-[#163948] pb-[env(safe-area-inset-bottom)]">
+      <nav className="shrink-0 bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-xl border-t border-slate-200/85 dark:border-[#163948] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
         <div className="grid grid-cols-4 h-[60px] items-stretch px-1">
           {[0, 1, 2, 3].map((idx) => (
             <div

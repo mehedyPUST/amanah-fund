@@ -148,7 +148,7 @@ export function AgreementVerificationCard({
     : [];
 
   return (
-    <main className="relative min-h-dvh w-full flex items-center justify-center p-3.5 sm:p-6">
+    <main className="relative min-h-dvh w-full flex items-center justify-center pt-[max(0.875rem,env(safe-area-inset-top))] pb-[max(0.875rem,env(safe-area-inset-bottom))] pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))] sm:pt-[max(1.5rem,env(safe-area-inset-top))] sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]">
       <div
         aria-hidden="true"
         className="fixed inset-0 bg-slate-950/20 dark:bg-slate-950/70 backdrop-blur-xs pointer-events-none"

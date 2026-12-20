@@ -404,7 +404,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-label={tCommon('notificationsRegionAria')}
-        className="fixed z-[150] pointer-events-none inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-5 sm:w-[380px] lg:bottom-5 flex flex-col gap-2.5"
+        className="fixed z-[150] pointer-events-none left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:left-auto sm:right-[max(1.25rem,env(safe-area-inset-right))] sm:w-[380px] lg:bottom-5 flex flex-col gap-2.5"
       >
         <AnimatePresence initial={false} mode="popLayout">
           {toasts.map((item) => (

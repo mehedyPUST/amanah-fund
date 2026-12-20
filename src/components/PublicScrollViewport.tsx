@@ -101,7 +101,7 @@ export function PublicScrollViewport({ children }: { children: ReactNode }) {
         <PullToRefreshIndicator {...pullToRefresh} />
         <div
           key={pathname}
-          className="w-full space-y-6 sm:space-y-8 pb-4 animate__animated animate__fadeInUp animate__faster"
+          className="w-full space-y-6 sm:space-y-8 pb-[max(1rem,calc(env(safe-area-inset-bottom)+0.75rem))] lg:pb-4 animate__animated animate__fadeInUp animate__faster"
         >
           {children}
         </div>
@@ -118,7 +118,7 @@ export function PublicScrollViewport({ children }: { children: ReactNode }) {
             animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.94 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute right-4 sm:right-6 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-30 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border border-slate-200/90 dark:border-slate-700/85 bg-white/92 dark:bg-slate-900/92 backdrop-blur-xl text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-[0_12px_32px_-10px_rgba(15,23,42,0.28)] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,0.65)] hover:border-emerald-500/70 dark:hover:border-emerald-400/60 hover:text-emerald-700 dark:hover:text-emerald-300 hover:-translate-y-0.5 active:scale-[0.97] transition-[border-color,color,transform,box-shadow] duration-200 cursor-pointer"
+            className="absolute right-[max(1rem,env(safe-area-inset-right))] sm:right-[max(1.5rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-30 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border border-slate-200/90 dark:border-slate-700/85 bg-white/92 dark:bg-slate-900/92 backdrop-blur-xl text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-[0_12px_32px_-10px_rgba(15,23,42,0.28)] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,0.65)] hover:border-emerald-500/70 dark:hover:border-emerald-400/60 hover:text-emerald-700 dark:hover:text-emerald-300 hover:-translate-y-0.5 active:scale-[0.97] transition-[border-color,color,transform,box-shadow] duration-200 cursor-pointer"
           >
             <span className="w-6 h-6 rounded-xl bg-emerald-600/12 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />

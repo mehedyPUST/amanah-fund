@@ -2819,7 +2819,7 @@ export function DashboardShell() {
       </div>
 
       {/* GRID 2 */}
-      <header className="lg:col-start-2 lg:row-start-1 h-[54px] sm:h-[56px] lg:h-[60px] shrink-0 bg-white/98 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_-12px_rgba(0,10,15,0.62)] px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
+      <header className="lg:col-start-2 lg:row-start-1 h-[calc(54px+env(safe-area-inset-top))] sm:h-[calc(56px+env(safe-area-inset-top))] lg:h-[60px] pt-[env(safe-area-inset-top)] lg:pt-0 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] lg:px-5 shrink-0 bg-white/98 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl lg:rounded-2xl border-b lg:border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_-12px_rgba(0,10,15,0.62)] flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -3114,7 +3114,7 @@ export function DashboardShell() {
                 exit={{ opacity: 0, x: -24 }}
                 transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 aria-label={tCommon('dashboardMenuAria')}
-                className="fixed left-3 sm:left-4 top-[60px] sm:top-[64px] w-[72vw] max-w-[300px] max-h-[calc(100dvh-70px)] sm:max-h-[calc(100dvh-76px)] z-[50] lg:hidden amanah-card-emerald backdrop-blur-xl rounded-2xl border p-2.5 flex flex-col gap-1.5 shadow-xl"
+                className="fixed left-[max(0.75rem,env(safe-area-inset-left))] sm:left-[max(1rem,env(safe-area-inset-left))] top-[calc(60px+env(safe-area-inset-top))] sm:top-[calc(64px+env(safe-area-inset-top))] w-[72vw] max-w-[300px] max-h-[calc(100dvh-70px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[calc(100dvh-76px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] z-[50] lg:hidden amanah-card-emerald backdrop-blur-xl rounded-2xl border p-2.5 flex flex-col gap-1.5 shadow-xl"
               >
               {/* Compact User Profile Header */}
               <button
@@ -3238,7 +3238,7 @@ export function DashboardShell() {
       >
         <div
           ref={mainScrollRef}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scrollbar-subtle px-3 pt-3 pb-6 sm:px-4 sm:pt-4 sm:pb-6 lg:px-0 lg:pr-1.5 lg:pt-4 lg:pb-5"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scrollbar-subtle pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-3 pb-6 sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pt-4 sm:pb-6 lg:px-0 lg:pr-1.5 lg:pt-4 lg:pb-5"
         >
           <PullToRefreshIndicator {...pullToRefresh} />
           <div className="w-full space-y-3 sm:space-y-4 overflow-x-clip">
@@ -3798,7 +3798,7 @@ export function DashboardShell() {
       {/* Sticky Mobile Footer Navigation Bar */}
       <nav
         aria-label={tNav('primaryNav')}
-        className="lg:hidden shrink-0 z-30 bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-xl border-t border-slate-200/85 dark:border-[#163948] shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_-10px_28px_-12px_rgba(0,10,15,0.65)] pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden shrink-0 z-30 bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-xl border-t border-slate-200/85 dark:border-[#163948] shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_-10px_28px_-12px_rgba(0,10,15,0.65)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
         <div className="grid grid-cols-4 h-[60px] items-stretch px-1">
           {(

@@ -1277,7 +1277,7 @@ export function AppProviders({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -10, scale: 0.96 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                    className="fixed top-4 right-4 left-4 sm:left-auto sm:w-[360px] z-[140] rounded-xl border border-emerald-200/90 dark:border-[#00ED64]/35 bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-md shadow-xl p-3.5"
+                    className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] left-[max(1rem,env(safe-area-inset-left))] sm:left-auto sm:w-[360px] z-[140] rounded-xl border border-emerald-200/90 dark:border-[#00ED64]/35 bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-md shadow-xl p-3.5"
                     role="status"
                     aria-live="polite"
                   >
@@ -1328,7 +1328,7 @@ export function AppProviders({
                     aria-modal="true"
                     aria-label={activeMessages.Auth.totp.title}
                     onClick={cancelTotpPrompt}
-                    className="fixed inset-0 z-[105] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+                    className="fixed inset-0 z-[105] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
                   >
                     <motion.div
                       initial={{ opacity: 0, scale: 0.96, y: 8 }}

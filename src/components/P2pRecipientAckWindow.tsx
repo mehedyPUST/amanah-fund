@@ -351,7 +351,7 @@ export function P2pRecipientAckModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-xs"
+      className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center pt-[env(safe-area-inset-top)] sm:p-4 bg-slate-950/65 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="p2p-recipient-ack-modal-title"
@@ -361,7 +361,7 @@ export function P2pRecipientAckModal({
         }
       }}
     >
-      <div className="w-full sm:max-w-2xl max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-sky-200/90 dark:border-sky-800/70 bg-white dark:bg-[#021923] shadow-2xl overflow-hidden">
+      <div className="w-full sm:max-w-2xl max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-0.5rem))] flex flex-col rounded-t-2xl sm:rounded-2xl border border-sky-200/90 dark:border-sky-800/70 bg-white dark:bg-[#021923] shadow-2xl overflow-hidden">
         <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-sky-50/90 via-white to-emerald-50/70 dark:from-sky-950/50 dark:via-[#021923] dark:to-emerald-950/30 shrink-0">
           <div className="flex items-start gap-2.5 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-sky-700 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
@@ -665,7 +665,7 @@ export function P2pRecipientAckModal({
           })}
         </div>
 
-        <div className="px-4 sm:px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+        <div className="pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
           <p className="text-xs text-slate-600 dark:text-slate-400">
             {t('footerReminder')}
           </p>

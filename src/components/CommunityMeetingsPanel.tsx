@@ -1760,7 +1760,7 @@ export function CommunityMeetingsPanel({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="schedule-meeting-title"
-                className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/55 backdrop-blur-[2px]"
+                className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center pt-[env(safe-area-inset-top)] px-0 pb-0 sm:p-4 bg-slate-950/55 backdrop-blur-[2px]"
                 onClick={() => !submitting && setSchedulerOpen(false)}
               >
                 <motion.div
@@ -1769,7 +1769,7 @@ export function CommunityMeetingsPanel({
                   exit={{ y: 16, opacity: 0 }}
                   transition={{ duration: 0.22 }}
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full sm:max-w-[36rem] max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl overflow-hidden"
+                  className="w-full sm:max-w-[36rem] max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-0.5rem))] flex flex-col rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl overflow-hidden"
                 >
                   {/* Pinned Modal Header */}
                   <div className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950">
@@ -1976,7 +1976,7 @@ export function CommunityMeetingsPanel({
                   </form>
 
                   {/* Pinned Modal Footer */}
-                  <div className="shrink-0 flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50">
+                  <div className="shrink-0 flex items-center justify-end gap-2.5 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] sm:px-6 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50">
                     <button
                       type="button"
                       disabled={submitting}
