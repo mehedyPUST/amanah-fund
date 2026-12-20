@@ -278,10 +278,6 @@ export function OverviewView({
           (treasury.thisMonthClearanceClearedMembers / treasury.thisMonthClearanceTotalMembers) * 100
         )
       : 0;
-  const repaidReturnedPct =
-    treasury.approvedLoansDeducted > 0
-      ? Math.min(100, Math.round((treasury.totalRepaid / treasury.approvedLoansDeducted) * 100))
-      : 0;
 
   const clearanceCounts = {
     all: treasury.thisMonthMemberClearance.length,
@@ -843,7 +839,7 @@ export function OverviewView({
       )}
 
       {/* TIER 3: Core Treasury KPIs (Single-Elevation Neutral Cards, Tabular Figures) */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <button
           type="button"
           onClick={() => onNavigate('balance-sheet')}
@@ -902,33 +898,6 @@ export function OverviewView({
                   : t('kpi.borrowerPlural'),
               amount: formatMoney(treasury.totalLoansDisbursed, ccy),
             })}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('transaction-history')}
-          className={`${SURFACE_CLASS} p-4 sm:p-5 text-left hover:border-slate-300 dark:hover:border-[#24596f] transition-colors cursor-pointer flex flex-col justify-between gap-3`}
-        >
-          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">
-            <span className="truncate">{tOv('repaymentsReturnedPlus')}</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-          </div>
-          <div className="text-2xl font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white">
-            {formatMoney(treasury.totalRepaid, ccy)}
-          </div>
-          <div className="space-y-1.5">
-            <div className="h-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
-                style={{ width: `${repaidReturnedPct}%` }}
-              />
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
-              {treasury.approvedLoansDeducted > 0
-                ? tOv('restoredToCentralFund', { pct: repaidReturnedPct })
-                : tOv('revolvingPrincipal100')}
-            </div>
           </div>
         </button>
       </section>
