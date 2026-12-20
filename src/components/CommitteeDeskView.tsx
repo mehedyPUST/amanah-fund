@@ -2021,17 +2021,6 @@ export function CommitteeDeskView({
     }
   }, [visibleTabs, activeTab]);
 
-  const tabGridColsClass =
-    visibleTabs.length <= 2
-      ? 'grid-cols-2'
-      : visibleTabs.length <= 3
-        ? 'grid-cols-3'
-        : visibleTabs.length <= 4
-          ? 'grid-cols-2 sm:grid-cols-4'
-          : visibleTabs.length === 5
-            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
-            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
-
   const deskTitle =
     user.role === 'admin'
       ? t('governanceTitle')
@@ -2058,27 +2047,40 @@ export function CommitteeDeskView({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-3 sm:space-y-5"
+      className="space-y-5 sm:space-y-6"
     >
-      {/* Manager Desk Header + Clean Navigation Tabs */}
-      <section className="rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl p-4 sm:p-5 space-y-4 shadow-[0_4px_20px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_-14px_rgba(0,0,0,0.45)]">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-              <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+      {/* Editorial Treasury Header + Underline Queue Navigation */}
+      <header className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-6">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+              <ClipboardCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{deskTitle}</span>
             </div>
-            <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white [text-wrap:balance]">
               {deskSubtitle}
             </h2>
           </div>
-          <div className="text-xs font-mono tabular-nums px-3 py-1.5 rounded-xl border border-emerald-200/75 dark:border-emerald-800/60 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-300 shrink-0 self-start sm:self-center">
-            {t('availableFundBalanceLabel', { amount: formatMoney(availableLiquidity, ccy) })}
+
+          <div className="shrink-0 self-start sm:self-end text-left sm:text-right">
+            <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums tracking-tight text-emerald-700 dark:text-emerald-400">
+              {loading ? (
+                <Skeleton width={120} height={28} />
+              ) : (
+                t('availableFundBalanceLabel', {
+                  amount: formatMoney(availableLiquidity, ccy),
+                })
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Clean Uniform Queue Tabs */}
-        <div className={`grid ${tabGridColsClass} gap-2`}>
+        {/* Clean Hairline Underline Tab Rail */}
+        <nav
+          role="tablist"
+          aria-label={deskTitle}
+          className="border-b border-slate-200 dark:border-slate-800 flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar"
+        >
           {visibleTabs.map((tab) => {
             const active = activeTab === tab.id;
             const Icon = tab.Icon;
@@ -2086,47 +2088,50 @@ export function CommitteeDeskView({
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => {
                   hasUserSelectedTabRef.current = true;
                   setActiveTab(tab.id);
                 }}
-                className={`px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer active:scale-[0.99] ${
+                className={`relative min-h-[44px] py-2.5 text-xs sm:text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 rounded-t ${
                   active
-                    ? 'border-emerald-500/70 dark:border-emerald-500/60 bg-emerald-50/85 dark:bg-emerald-950/45 shadow-xs'
-                    : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-900'
+                    ? 'text-slate-900 dark:text-white font-semibold'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1.5 text-xs">
-                  <span
-                    className={`font-medium truncate ${
-                      active
-                        ? 'text-emerald-900 dark:text-emerald-200'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    {tab.label}
-                  </span>
-                  <Icon
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      active
-                        ? 'text-emerald-700 dark:text-emerald-400'
+                <Icon
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    active
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{tab.label}</span>
+                <span
+                  className={`font-mono text-xs tabular-nums ${
+                    active
+                      ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                      : tab.count > 0
+                        ? 'text-slate-700 dark:text-slate-300 font-medium'
                         : 'text-slate-400 dark:text-slate-500'
-                    }`}
-                    aria-hidden="true"
-                  />
-                </div>
-                <div
-                  className={`mt-1 text-lg font-bold font-mono tabular-nums ${
-                    active ? 'text-emerald-950 dark:text-white' : 'text-slate-900 dark:text-white'
                   }`}
                 >
-                  {loading ? <Skeleton width={28} height={22} /> : tab.count}
-                </div>
+                  {loading ? '—' : tab.count}
+                </span>
+                {active && (
+                  <motion.span
+                    layoutId="committee-desk-tab-line"
+                    transition={{ type: 'spring', bounce: 0.15, duration: 0.28 }}
+                    className="absolute inset-x-0 bottom-0 h-0.5 bg-emerald-600 dark:bg-emerald-400"
+                  />
+                )}
               </button>
             );
           })}
-        </div>
-      </section>
+        </nav>
+      </header>
 
       {/* Urgent over-target alert only when outside Qard Hasan tab */}
       {canActAsAccountsCommittee &&
@@ -2153,10 +2158,10 @@ export function CommitteeDeskView({
 
       {/* Collection Goal vs Shura Demand (shown on Qard Hasan tab where loan decisions happen) */}
       {canActAsAccountsCommittee && activeTab === 'qard-hasan' && (
-        <section className="rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white/95 dark:bg-slate-900/80 p-4 sm:p-5 space-y-3.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+          <div className="px-4 py-4 sm:px-6 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="space-y-0.5">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
                 {t('monthCollectionGoalTitle', {
                   month: formatBillingMonth(treasury?.thisMonthKey || currentMonthKey),
                 })}
@@ -2173,7 +2178,7 @@ export function CommitteeDeskView({
                 type="button"
                 disabled={modalBusy}
                 onClick={() => confirmReturnLoansToShura(returnableToShuraLoans)}
-                className="min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+                className="min-h-[38px] sm:min-h-[34px] px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors whitespace-nowrap"
               >
                 <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t('returnAllToShuraBtn')}</span>
@@ -2181,34 +2186,34 @@ export function CommitteeDeskView({
             )}
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-px rounded-xl border border-slate-200/75 dark:border-slate-800 bg-slate-200/75 dark:bg-slate-800 overflow-hidden">
-            <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="grid grid-cols-2 lg:grid-cols-4 border-b border-slate-200/80 dark:border-slate-800 divide-y lg:divide-y-0 divide-slate-200/80 dark:divide-slate-800">
+            <div className="px-4 py-3.5 sm:px-6 border-r border-slate-200/80 dark:border-slate-800">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 {t('goalMonthlySavingsLabel')}
               </div>
-              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {loading ? <Skeleton width={68} height={18} /> : formatMoney(thisMonthSavingsTarget, ccy)}
+              <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                {loading ? <Skeleton width={76} height={22} /> : formatMoney(thisMonthSavingsTarget, ccy)}
               </div>
             </div>
-            <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="px-4 py-3.5 sm:px-6 lg:border-r border-slate-200/80 dark:border-slate-800">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 {t('goalQardInstallmentsLabel')}
               </div>
-              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {loading ? <Skeleton width={68} height={18} /> : formatMoney(thisMonthKistiTarget, ccy)}
+              <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                {loading ? <Skeleton width={76} height={22} /> : formatMoney(thisMonthKistiTarget, ccy)}
               </div>
             </div>
-            <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
-              <div className="text-[11px] text-emerald-700 dark:text-emerald-400">
+            <div className="px-4 py-3.5 sm:px-6 border-r border-slate-200/80 dark:border-slate-800">
+              <div className="text-xs text-emerald-700 dark:text-emerald-400">
                 {t('goalTotalTargetLabel')}
               </div>
-              <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
-                {loading ? <Skeleton width={68} height={18} /> : formatMoney(thisMonthCollectionGoal, ccy)}
+              <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                {loading ? <Skeleton width={76} height={22} /> : formatMoney(thisMonthCollectionGoal, ccy)}
               </div>
             </div>
-            <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
+            <div className="px-4 py-3.5 sm:px-6">
               <div
-                className={`text-[11px] ${
+                className={`text-xs ${
                   collectionGoalOverage > 0
                     ? 'text-rose-700 dark:text-rose-400'
                     : 'text-teal-700 dark:text-teal-400'
@@ -2217,22 +2222,22 @@ export function CommitteeDeskView({
                 {t('goalShuraAcceptedLabel', { count: shuraAcceptedThisMonthLoans.length })}
               </div>
               <div
-                className={`mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums ${
+                className={`mt-1 text-base sm:text-lg font-bold font-mono tabular-nums ${
                   collectionGoalOverage > 0
-                    ? 'text-rose-800 dark:text-rose-300'
-                    : 'text-teal-800 dark:text-teal-300'
+                    ? 'text-rose-700 dark:text-rose-400'
+                    : 'text-teal-700 dark:text-teal-400'
                 }`}
               >
-                {loading ? <Skeleton width={68} height={18} /> : formatMoney(shuraAcceptedTotalDemand, ccy)}
+                {loading ? <Skeleton width={76} height={22} /> : formatMoney(shuraAcceptedTotalDemand, ccy)}
               </div>
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="h-2 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+          <div className="px-4 py-3.5 sm:px-6 space-y-2 bg-slate-50/40 dark:bg-slate-950/30">
+            <div className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
-                  collectionGoalOverage > 0 ? 'bg-rose-500' : 'bg-emerald-500'
+                  collectionGoalOverage > 0 ? 'bg-rose-500' : 'bg-emerald-600 dark:bg-emerald-500'
                 }`}
                 style={{ width: `${collectionGoalUsagePct}%` }}
               />
@@ -2372,11 +2377,11 @@ export function CommitteeDeskView({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -3 }}
           transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-          className="amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+          className="border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 space-y-4"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white">
                 {t('pendingContribHeading', { count: pendingContributions.length })}
               </h3>
             </div>
@@ -2595,9 +2600,9 @@ export function CommitteeDeskView({
           className="space-y-6"
         >
           {/* Shura Committee 5-Signature Verification Queue */}
-          <section className="amanah-card-amber border border-amber-200/85 dark:border-amber-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <section className="border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 space-y-4">
             <div className="space-y-1">
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
                 <span>{t('shuraQueueHeading', { count: shuraPendingLoans.length })}</span>
               </h3>
@@ -3338,13 +3343,13 @@ export function CommitteeDeskView({
             }}
             onCancelAssignment={confirmCancelP2pAssignment}
             ledgerContent={
-              <section className="amanah-card-emerald border border-emerald-200/85 dark:border-emerald-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="px-4 py-4 sm:px-6 border-b border-slate-200/75 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
                       {t('p2pLedgerHeading', { count: filteredP2pAssignments.length })}
                     </h3>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {t('p2pLedgerDesc')}
                     </p>
                   </div>
@@ -3355,7 +3360,7 @@ export function CommitteeDeskView({
                       onChange={(e) =>
                         setP2pTypeFilter(e.target.value as 'all' | P2pAssignmentPaymentType)
                       }
-                      className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                     >
                       <option value="all">{t('p2pFilterAllTypes')}</option>
                       <option value="contribution">{t('p2pTypeContribution')}</option>
@@ -3367,7 +3372,7 @@ export function CommitteeDeskView({
                       onChange={(e) =>
                         setP2pStatusFilter(e.target.value as 'all' | P2pAssignmentStatus)
                       }
-                      className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                     >
                       <option value="all">{t('p2pFilterAllStatuses')}</option>
                       <option value="assigned">{t('p2pStatusAssigned')}</option>
@@ -3379,25 +3384,25 @@ export function CommitteeDeskView({
                 </div>
 
                 {p2pAssignmentsQuery.isPending ? (
-                  <div className="space-y-2.5">
-                    <Skeleton height={76} />
-                    <Skeleton height={76} />
+                  <div className="p-4 sm:p-6 space-y-2.5">
+                    <Skeleton height={60} borderRadius={8} />
+                    <Skeleton height={60} borderRadius={8} />
                   </div>
                 ) : filteredP2pAssignments.length === 0 ? (
-                  <div className="p-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
+                  <div className="px-6 py-12 text-xs text-center text-slate-500 dark:text-slate-400">
                     {t('p2pNoAssignments')}
                   </div>
                 ) : (
-                  <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                     {filteredP2pAssignments.map((item) => {
-                      const statusTone =
+                      const statusTextClass =
                         item.status === 'completed'
-                          ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300'
+                          ? 'text-emerald-700 dark:text-emerald-400'
                           : item.status === 'submitted'
-                            ? 'border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/35 text-sky-700 dark:text-sky-300'
+                            ? 'text-sky-700 dark:text-sky-400'
                             : item.status === 'cancelled'
-                              ? 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-400'
-                              : 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/35 text-amber-700 dark:text-amber-300';
+                              ? 'text-slate-500 dark:text-slate-400'
+                              : 'text-amber-700 dark:text-amber-300';
                       const statusText =
                         item.status === 'completed'
                           ? t('p2pStatusCompleted')
@@ -3410,35 +3415,51 @@ export function CommitteeDeskView({
                       return (
                         <div
                           key={item.id}
-                          className="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          className="px-4 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
                         >
                           <div className="space-y-1 text-xs min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span
-                                className={`px-2 py-0.5 rounded-md border font-semibold ${
+                                className={`font-medium ${
                                   item.paymentType === 'contribution'
-                                    ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
-                                    : 'border-teal-200 dark:border-teal-800 bg-teal-50/80 dark:bg-teal-950/30 text-teal-700 dark:text-teal-300'
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-teal-700 dark:text-teal-400'
                                 }`}
                               >
                                 {item.paymentType === 'contribution'
                                   ? t('p2pTypeContribution')
                                   : t('p2pTypeInstallment')}
                               </span>
-                              <span className={`px-2 py-0.5 rounded-md border font-semibold ${statusTone}`}>
+                              <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                                ·
+                              </span>
+                              <span className={`font-medium ${statusTextClass}`}>
                                 {statusText}
                               </span>
                               {item.isPartial && (
-                                <span className="px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 font-semibold">
-                                  {t('p2pPartialBadge')}
-                                </span>
+                                <>
+                                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                                    ·
+                                  </span>
+                                  <span className="text-amber-700 dark:text-amber-300 font-medium">
+                                    {t('p2pPartialBadge')}
+                                  </span>
+                                </>
                               )}
                               {item.batchGroupId && (
-                                <span className="px-2 py-0.5 rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50/80 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 font-semibold">
-                                  {t('p2pBatchBadge')}
-                                </span>
+                                <>
+                                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                                    ·
+                                  </span>
+                                  <span className="text-sky-700 dark:text-sky-400 font-medium">
+                                    {t('p2pBatchBadge')}
+                                  </span>
+                                </>
                               )}
-                              <span className="font-mono font-bold text-slate-900 dark:text-white">
+                              <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                                ·
+                              </span>
+                              <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
                                 {formatMoney(item.assignedAmount, ccy)}
                               </span>
                             </div>
@@ -3527,7 +3548,7 @@ export function CommitteeDeskView({
                     })}
                   </div>
                 )}
-              </section>
+              </div>
             }
           />
 
@@ -4418,11 +4439,11 @@ export function CommitteeDeskView({
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.16 }}
-          className="amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+          transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+          className="border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 space-y-4"
         >
           <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+            <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white">
               {t('installmentsHeading', { count: pendingInstallments.length })}
             </h3>
           </div>

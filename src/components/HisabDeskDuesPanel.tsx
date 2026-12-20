@@ -5,15 +5,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import {
   ArrowRight,
-  ArrowRightLeft,
   Ban,
   Building2,
   CheckCircle2,
-  ClipboardCheck,
   HandCoins,
   Search,
   UserPlus,
-  Users,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type {
@@ -109,11 +106,15 @@ export function HisabDeskDuesPanel({
         assignedMemberCount += 1;
       }
     }
+    const allocatedBase = round2(totalAssignedOpen + totalDefaultCentral);
+    const assignedSharePct =
+      allocatedBase > 0 ? Math.min(100, Math.round((totalAssignedOpen / allocatedBase) * 100)) : 0;
     return {
       totalMonthDue,
       totalAssignedOpen,
       totalDefaultCentral,
       assignedMemberCount,
+      assignedSharePct,
     };
   }, [payerDuesList]);
 
@@ -164,25 +165,21 @@ export function HisabDeskDuesPanel({
     id: HisabSubTab;
     label: string;
     count: number;
-    Icon: typeof Users;
   }> = [
     {
       id: 'dues',
       label: th('subTabDues'),
       count: payerDuesList.length,
-      Icon: Users,
     },
     {
       id: 'applications',
       label: th('subTabApplications'),
       count: eligibleTargets.length,
-      Icon: HandCoins,
     },
     {
       id: 'ledger',
       label: th('subTabLedger'),
       count: assignments.length,
-      Icon: ArrowRightLeft,
     },
   ];
 
@@ -194,151 +191,268 @@ export function HisabDeskDuesPanel({
     { id: 'cleared', label: th('filterCleared') },
   ];
 
-  return (
-    <div className="space-y-4">
-      {/* Clean Header + Unified Summary Strip + Sub-Tabs */}
-      <section className="rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white/95 dark:bg-slate-900/80 p-4 sm:p-5 space-y-3.5 shadow-[0_4px_20px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_-14px_rgba(0,0,0,0.45)]">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <ClipboardCheck className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" aria-hidden="true" />
-            <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
-              {th('heading')}
-            </h3>
-          </div>
+  function renderMemberInstructions(member: P2pMemberDuesSummary) {
+    const commitments = member.openCommitments || [];
+    const centralRemainder = round2(Math.max(0, member.remainingAssignableTotalDue || 0));
+    const isCleared = member.totalDueBeforeP2p <= 0 && commitments.length === 0;
 
-          <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 shrink-0 self-start sm:self-center">
-            <span>{th('monthLabel')}</span>
-            <input
-              type="month"
-              max={currentMonthKey}
-              value={relevantMonth}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (!val || val <= currentMonthKey) {
-                  onRelevantMonthChange(val || currentMonthKey);
-                } else {
-                  onRelevantMonthChange(currentMonthKey);
-                }
-              }}
-              className="min-h-[38px] sm:min-h-0 px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
-            />
-          </label>
+    if (isCleared) {
+      return (
+        <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium text-xs">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{th('clearedLabel')}</span>
         </div>
+      );
+    }
 
-        {/* Unified 4-Column Summary Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-px rounded-xl border border-slate-200/75 dark:border-slate-800 bg-slate-200/75 dark:bg-slate-800 overflow-hidden">
-          <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {th('kpiTotalDue')}
-            </div>
-            <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {loadingDues ? <Skeleton width={76} height={20} /> : formatMoney(totals.totalMonthDue, ccy)}
-            </div>
-            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-              {formatBillingMonth(relevantMonth)}
-            </div>
-          </div>
-
-          <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
-            <div className="text-[11px] font-medium text-sky-700 dark:text-sky-400">
-              {th('kpiAssignedP2p')}
-            </div>
-            <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-sky-800 dark:text-sky-300">
-              {loadingDues ? <Skeleton width={76} height={20} /> : formatMoney(totals.totalAssignedOpen, ccy)}
-            </div>
-            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-              {totals.assignedMemberCount} / {payerDuesList.length}
-            </div>
-          </div>
-
-          <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
-            <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-              {th('kpiDefaultCentral')}
-            </div>
-            <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
-              {loadingDues ? <Skeleton width={76} height={20} /> : formatMoney(totals.totalDefaultCentral, ccy)}
-            </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              {th('defaultCentralLabel')}
-            </div>
-          </div>
-
-          <div className="p-3 bg-slate-50/90 dark:bg-slate-950/80">
-            <div
-              className={`text-[11px] font-medium inline-flex items-center gap-1 ${
-                isCentralSet
-                  ? 'text-teal-700 dark:text-teal-400'
-                  : 'text-amber-700 dark:text-amber-400'
-              }`}
+    return (
+      <div className="space-y-1.5">
+        {commitments.map((c) => (
+          <div
+            key={c.assignmentId}
+            className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-relaxed"
+          >
+            <ArrowRight
+              className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0"
+              aria-hidden="true"
+            />
+            <span className="font-semibold text-sky-800 dark:text-sky-300">
+              {th('assignedToLabel', {
+                name: c.recipientName,
+                code: c.recipientCode,
+              })}
+            </span>
+            <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+              {formatMoney(c.assignedAmount, ccy)}
+            </span>
+            <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-slate-600 dark:text-slate-400">
+              {c.paymentType === 'contribution' ? th('savingsLabel') : th('kistiLabel')}
+            </span>
+            {c.isPartial && (
+              <>
+                <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-amber-700 dark:text-amber-300 font-medium">
+                  {th('partialTag')}
+                </span>
+              </>
+            )}
+            <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
+              ·
+            </span>
+            <span
+              className={
+                c.status === 'submitted'
+                  ? 'text-sky-700 dark:text-sky-400 font-medium'
+                  : 'text-amber-700 dark:text-amber-300 font-medium'
+              }
             >
-              <Building2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>{th('kpiCentralInfo')}</span>
-            </div>
-            <div
-              className={`mt-0.5 text-xs sm:text-sm font-semibold truncate ${
+              {c.status === 'submitted' ? th('submittedTag') : th('openTag')}
+            </span>
+          </div>
+        ))}
+
+        {centralRemainder > 0 && (
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-relaxed">
+            <Building2
+              className={`w-3.5 h-3.5 shrink-0 ${
                 isCentralSet
-                  ? 'text-slate-900 dark:text-white font-mono'
-                  : 'text-amber-800 dark:text-amber-300'
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-amber-600 dark:text-amber-400'
               }`}
-              title={centralSummary || th('centralNotSet')}
+              aria-hidden="true"
+            />
+            <span className="font-medium text-emerald-800 dark:text-emerald-300">
+              {th('defaultCentralLabel')}
+            </span>
+            <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+              {formatMoney(centralRemainder, ccy)}
+            </span>
+            <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
+              ·
+            </span>
+            <span
+              className={
+                isCentralSet
+                  ? 'font-mono text-slate-600 dark:text-slate-400'
+                  : 'font-medium text-amber-700 dark:text-amber-300'
+              }
             >
               {isCentralSet ? centralSummary : th('centralNotSet')}
-            </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              {isCentralSet ? th('centralConfiguredSub') : th('centralNotSetSub')}
-            </div>
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+      {/* Unified Header Row */}
+      <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5 min-w-0">
+          <h3 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">
+            {th('heading')}
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            {formatBillingMonth(relevantMonth)}
+            <span className="mx-1.5 text-slate-300 dark:text-slate-700" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-sans">
+              {payerDuesList.length} / {eligibleTargets.length}
+            </span>
+          </p>
+        </div>
+
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0 self-start sm:self-center">
+          <span className="whitespace-nowrap">{th('monthLabel')}</span>
+          <input
+            type="month"
+            max={currentMonthKey}
+            value={relevantMonth}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (!val || val <= currentMonthKey) {
+                onRelevantMonthChange(val || currentMonthKey);
+              } else {
+                onRelevantMonthChange(currentMonthKey);
+              }
+            }}
+            className="min-h-[40px] sm:min-h-[34px] px-2.5 py-1 text-xs font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
+          />
+        </label>
+      </div>
+
+      {/* Unified 4-Column Hairline KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 border-b border-slate-200/80 dark:border-slate-800 divide-y lg:divide-y-0 divide-slate-200/80 dark:divide-slate-800">
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-r border-slate-200/80 dark:border-slate-800">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {th('kpiTotalDue')}
+          </div>
+          <div className="mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
+            {loadingDues ? <Skeleton width={88} height={24} /> : formatMoney(totals.totalMonthDue, ccy)}
+          </div>
+          <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            {formatBillingMonth(relevantMonth)}
           </div>
         </div>
 
-        {/* Sub-tab Navigation */}
-        <div className="flex flex-nowrap sm:flex-wrap gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/75 dark:border-slate-700/75 overflow-x-auto no-scrollbar max-w-full">
-          {subTabs.map((item) => {
-            const active = subTab === item.id;
-            const Icon = item.Icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSubTabChange(item.id)}
-                className={`relative min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 lg:border-r border-slate-200/80 dark:border-slate-800">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {th('kpiAssignedP2p')}
+          </div>
+          <div className="mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-sky-700 dark:text-sky-400 tracking-tight">
+            {loadingDues ? <Skeleton width={88} height={24} /> : formatMoney(totals.totalAssignedOpen, ccy)}
+          </div>
+          <div className="mt-1.5 flex items-center gap-2">
+            <div className="h-1 flex-1 rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden">
+              <div
+                className="h-full bg-sky-600 dark:bg-sky-500 rounded-full transition-all duration-300"
+                style={{ width: `${totals.assignedSharePct}%` }}
+              />
+            </div>
+            <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+              {totals.assignedMemberCount}/{payerDuesList.length}
+            </span>
+          </div>
+        </div>
+
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-r border-slate-200/80 dark:border-slate-800">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {th('kpiDefaultCentral')}
+          </div>
+          <div className="mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 tracking-tight">
+            {loadingDues ? <Skeleton width={88} height={24} /> : formatMoney(totals.totalDefaultCentral, ccy)}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">
+            {th('defaultCentralLabel')}
+          </div>
+        </div>
+
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {th('kpiCentralInfo')}
+          </div>
+          <div
+            className={`mt-1 text-sm sm:text-base font-semibold truncate ${
+              isCentralSet
+                ? 'text-slate-900 dark:text-white font-mono tabular-nums'
+                : 'text-amber-700 dark:text-amber-400'
+            }`}
+            title={centralSummary || th('centralNotSet')}
+          >
+            {isCentralSet ? centralSummary : th('centralNotSet')}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">
+            {isCentralSet ? th('centralConfiguredSub') : th('centralNotSetSub')}
+          </div>
+        </div>
+      </div>
+
+      {/* Sub-Tab Underline Bar */}
+      <div
+        role="tablist"
+        aria-label={th('heading')}
+        className="px-4 sm:px-6 border-b border-slate-200/80 dark:border-slate-800 flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar bg-slate-50/50 dark:bg-slate-950/35"
+      >
+        {subTabs.map((item) => {
+          const active = subTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onSubTabChange(item.id)}
+              className={`relative min-h-[44px] py-3 text-xs sm:text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 rounded-t ${
+                active
+                  ? 'text-slate-900 dark:text-white font-semibold'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <span>{item.label}</span>
+              <span
+                className={`font-mono text-xs tabular-nums ${
                   active
-                    ? 'text-sky-900 dark:text-sky-100'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                    : 'text-slate-400 dark:text-slate-500'
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="hisab-desk-subtab-pill"
-                    transition={{ type: 'spring', bounce: 0.18, duration: 0.35 }}
-                    className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 ring-1 ring-sky-500/25 shadow-xs"
-                  />
-                )}
-                <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" aria-hidden="true" />
-                <span className="relative z-10">{item.label}</span>
-                <span className="relative z-10 px-1.5 py-0.5 rounded text-[11px] font-mono tabular-nums bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  {item.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                {item.count}
+              </span>
+              {active && (
+                <motion.span
+                  layoutId="hisab-desk-subtab-line"
+                  transition={{ type: 'spring', bounce: 0.15, duration: 0.28 }}
+                  className="absolute inset-x-0 bottom-0 h-0.5 bg-emerald-600 dark:bg-emerald-400"
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
 
+      {/* Sub-Tab Bodies */}
       <AnimatePresence mode="wait" initial={false}>
         {/* SUB-TAB 1: ALL MEMBERS & DUES */}
         {subTab === 'dues' && (
-          <motion.section
+          <motion.div
             key="hisab-subtab-dues"
-            initial={{ opacity: 0, y: 5 }}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -3 }}
-            transition={{ duration: 0.15 }}
-            className="amanah-card-emerald border border-emerald-200/85 dark:border-emerald-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+            exit={{ opacity: 0, y: -2 }}
+            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
           >
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            {/* Search & Segmented Filter Toolbar */}
+            <div className="px-4 py-3 sm:px-6 border-b border-slate-200/70 dark:border-slate-800/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="relative w-full md:w-72">
                 <Search
-                  className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+                  className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -346,11 +460,11 @@ export function HisabDeskDuesPanel({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={th('searchPlaceholder')}
-                  className="w-full min-h-[40px] sm:min-h-0 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  className="w-full min-h-[40px] sm:min-h-[36px] pl-8 pr-3 py-1.5 text-xs sm:text-[13px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
                 />
               </div>
 
-              <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <div className="inline-flex items-center gap-0.5 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 overflow-x-auto no-scrollbar max-w-full">
                 {filterOptions.map((opt) => {
                   const active = duesFilter === opt.id;
                   return (
@@ -358,10 +472,10 @@ export function HisabDeskDuesPanel({
                       key={opt.id}
                       type="button"
                       onClick={() => setDuesFilter(opt.id)}
-                      className={`min-h-[34px] sm:min-h-0 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      className={`min-h-[32px] sm:min-h-[28px] px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         active
-                          ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-200'
-                          : 'border-slate-200 dark:border-slate-700 bg-white/75 dark:bg-slate-950/50 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {opt.label}
@@ -372,54 +486,44 @@ export function HisabDeskDuesPanel({
             </div>
 
             {loadingDues ? (
-              <div className="space-y-2.5">
+              <div className="p-4 sm:p-6 space-y-3">
                 {[1, 2, 3, 4].map((row) => (
-                  <Skeleton key={row} height={60} borderRadius={12} />
+                  <Skeleton key={row} height={48} borderRadius={8} />
                 ))}
               </div>
             ) : filteredMembers.length === 0 ? (
-              <div className="p-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
-                {th('noMembersMatch')}
+              <div className="px-6 py-12 text-center space-y-2">
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  {th('noMembersMatch')}
+                </p>
+                {duesFilter !== 'all' || search.trim() ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDuesFilter('all');
+                      setSearch('');
+                    }}
+                    className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    {th('filterAll')}
+                  </button>
+                ) : null}
               </div>
             ) : (
-              <div className="-mx-4 sm:-mx-5 overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-y border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400">
-                      <th className="py-2.5 px-4 sm:px-5 font-semibold whitespace-nowrap">
-                        {th('colMember')}
-                      </th>
-                      <th className="py-2.5 px-3 font-semibold whitespace-nowrap">
-                        {th('colDue')}
-                      </th>
-                      <th className="py-2.5 px-3 font-semibold whitespace-nowrap">
-                        {th('colInstruction')}
-                      </th>
-                      {canActAsAccountsCommittee && (
-                        <th className="py-2.5 px-4 sm:px-5 font-semibold text-right whitespace-nowrap">
-                          {th('colAction')}
-                        </th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                    {filteredMembers.map((member) => {
-                      const monthDue = round2(member.relevantMonthTotalDueBeforeP2p || 0);
-                      const arrears = round2(Math.max(0, member.totalDueBeforeP2p - monthDue));
-                      const commitments = member.openCommitments || [];
-                      const centralRemainder = round2(
-                        Math.max(0, member.remainingAssignableTotalDue || 0)
-                      );
-                      const isCleared =
-                        member.totalDueBeforeP2p <= 0 && commitments.length === 0;
-
-                      return (
-                        <tr
-                          key={member.memberId}
-                          className="hover:bg-emerald-50/25 dark:hover:bg-slate-800/35 transition-colors align-top"
-                        >
-                          <td className="py-3.5 px-4 sm:px-5 min-w-[180px]">
-                            <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+              <>
+                {/* Mobile Stacked Ledger Rows (< md) */}
+                <div className="md:hidden divide-y divide-slate-200/75 dark:divide-slate-800/80">
+                  {filteredMembers.map((member) => {
+                    const monthDue = round2(member.relevantMonthTotalDueBeforeP2p || 0);
+                    const arrears = round2(Math.max(0, member.totalDueBeforeP2p - monthDue));
+                    const centralRemainder = round2(
+                      Math.max(0, member.remainingAssignableTotalDue || 0)
+                    );
+                    return (
+                      <div key={`m-${member.memberId}`} className="p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-slate-900 dark:text-white flex flex-wrap items-baseline gap-x-1.5">
                               {onViewMemberProfile ? (
                                 <button
                                   type="button"
@@ -431,401 +535,465 @@ export function HisabDeskDuesPanel({
                               ) : (
                                 <span>{member.memberName}</span>
                               )}
-                              <span className="font-mono text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                                ({member.memberCode})
+                              <span className="font-mono text-xs font-normal text-slate-500 dark:text-slate-400">
+                                {member.memberCode}
                               </span>
                             </div>
                             {member.hasActiveLoan && (
-                              <div className="mt-0.5 text-[11px] text-teal-700 dark:text-teal-400 font-medium">
+                              <div className="mt-0.5 text-xs text-teal-700 dark:text-teal-400">
                                 {th('activeLoanTag')}
                                 {member.activeLoanApplicationId
                                   ? ` · ${member.activeLoanApplicationId}`
                                   : ''}
                               </div>
                             )}
-                          </td>
-
-                          <td className="py-3.5 px-3 min-w-[175px]">
+                          </div>
+                          <div className="text-right shrink-0">
                             <div className="font-mono tabular-nums font-bold text-sm text-slate-900 dark:text-white">
                               {formatMoney(monthDue, ccy)}
                             </div>
-                            <div className="mt-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-2">
-                              <span>
-                                {th('savingsLabel')}:{' '}
-                                {formatMoney(member.currentMonthContributionRemainingDue, ccy)}
-                              </span>
-                              {member.currentRelevantKistiDueBeforeP2p > 0 && (
-                                <span>
-                                  · {th('kistiLabel')}:{' '}
-                                  {formatMoney(member.currentRelevantKistiDueBeforeP2p, ccy)}
-                                </span>
-                              )}
+                            <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                              {th('savingsLabel')}:{' '}
+                              {formatMoney(member.currentMonthContributionRemainingDue, ccy)}
                             </div>
+                          </div>
+                        </div>
+
+                        {(member.currentRelevantKistiDueBeforeP2p > 0 || arrears > 0) && (
+                          <div className="text-xs font-mono tabular-nums flex flex-wrap gap-x-3 gap-y-0.5 text-slate-500 dark:text-slate-400">
+                            {member.currentRelevantKistiDueBeforeP2p > 0 && (
+                              <span>
+                                {th('kistiLabel')}:{' '}
+                                {formatMoney(member.currentRelevantKistiDueBeforeP2p, ccy)}
+                              </span>
+                            )}
                             {arrears > 0 && (
-                              <div className="mt-0.5 text-[11px] font-mono text-amber-700 dark:text-amber-300">
+                              <span className="text-amber-700 dark:text-amber-300">
                                 {th('arrearsInline', {
                                   amount: formatMoney(arrears, ccy),
                                   total: formatMoney(member.totalDueBeforeP2p, ccy),
                                 })}
-                              </div>
+                              </span>
                             )}
-                          </td>
+                          </div>
+                        )}
 
-                          <td className="py-3.5 px-3 min-w-[260px]">
-                            {isCleared ? (
-                              <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium">
-                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                <span>{th('clearedLabel')}</span>
-                              </div>
-                            ) : (
-                              <div className="space-y-1.5">
-                                {commitments.map((c) => (
-                                  <div
-                                    key={c.assignmentId}
-                                    className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]"
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/70">
+                          {renderMemberInstructions(member)}
+                        </div>
+
+                        {canActAsAccountsCommittee && centralRemainder > 0 && hasOpenTargetLoan && (
+                          <button
+                            type="button"
+                            onClick={() => onAssignForMember(member.memberId)}
+                            className="w-full min-h-[42px] px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                          >
+                            <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{th('assignBtn')}</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop High-Density Ledger Table (md+) */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs font-medium text-slate-500 dark:text-slate-400">
+                        <th className="py-2.5 pl-6 pr-3 whitespace-nowrap">{th('colMember')}</th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                          {th('colDue')}
+                        </th>
+                        <th className="py-2.5 px-4 whitespace-nowrap">{th('colInstruction')}</th>
+                        {canActAsAccountsCommittee && (
+                          <th className="py-2.5 pl-3 pr-6 text-right whitespace-nowrap">
+                            {th('colAction')}
+                          </th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                      {filteredMembers.map((member) => {
+                        const monthDue = round2(member.relevantMonthTotalDueBeforeP2p || 0);
+                        const arrears = round2(Math.max(0, member.totalDueBeforeP2p - monthDue));
+                        const centralRemainder = round2(
+                          Math.max(0, member.remainingAssignableTotalDue || 0)
+                        );
+
+                        return (
+                          <tr
+                            key={member.memberId}
+                            className="hover:bg-slate-50/80 dark:hover:bg-slate-800/35 transition-colors align-top"
+                          >
+                            <td className="py-3.5 pl-6 pr-3 min-w-[200px]">
+                              <div className="text-[13px] font-semibold text-slate-900 dark:text-white flex flex-wrap items-baseline gap-x-1.5">
+                                {onViewMemberProfile ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onViewMemberProfile(member.memberId)}
+                                    className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer text-left"
                                   >
-                                    <ArrowRight
-                                      className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0"
-                                      aria-hidden="true"
-                                    />
-                                    <span className="font-semibold text-sky-800 dark:text-sky-300">
-                                      {th('assignedToLabel', {
-                                        name: c.recipientName,
-                                        code: c.recipientCode,
-                                      })}
-                                    </span>
-                                    <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
-                                      {formatMoney(c.assignedAmount, ccy)}
-                                    </span>
-                                    <span className="text-slate-500 dark:text-slate-400">
-                                      ·{' '}
-                                      {c.paymentType === 'contribution'
-                                        ? th('savingsLabel')
-                                        : th('kistiLabel')}
-                                    </span>
-                                    {c.isPartial && (
-                                      <span className="text-amber-700 dark:text-amber-300 font-semibold">
-                                        · {th('partialTag')}
-                                      </span>
-                                    )}
-                                    <span
-                                      className={
-                                        c.status === 'submitted'
-                                          ? 'text-sky-700 dark:text-sky-400 font-medium'
-                                          : 'text-amber-700 dark:text-amber-300 font-medium'
-                                      }
-                                    >
-                                      ·{' '}
-                                      {c.status === 'submitted'
-                                        ? th('submittedTag')
-                                        : th('openTag')}
-                                    </span>
-                                  </div>
-                                ))}
-
-                                {centralRemainder > 0 && (
-                                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
-                                    <Building2
-                                      className={`w-3 h-3 shrink-0 ${
-                                        isCentralSet
-                                          ? 'text-emerald-600 dark:text-emerald-400'
-                                          : 'text-amber-600 dark:text-amber-400'
-                                      }`}
-                                      aria-hidden="true"
-                                    />
-                                    <span className="font-semibold text-emerald-800 dark:text-emerald-300">
-                                      {th('defaultCentralLabel')}
-                                    </span>
-                                    <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
-                                      {formatMoney(centralRemainder, ccy)}
-                                    </span>
-                                    <span
-                                      className={
-                                        isCentralSet
-                                          ? 'font-mono text-slate-600 dark:text-slate-400'
-                                          : 'font-medium text-amber-700 dark:text-amber-300'
-                                      }
-                                    >
-                                      · {isCentralSet ? centralSummary : th('centralNotSet')}
-                                    </span>
-                                  </div>
+                                    {member.memberName}
+                                  </button>
+                                ) : (
+                                  <span>{member.memberName}</span>
                                 )}
-                              </div>
-                            )}
-                          </td>
-
-                          {canActAsAccountsCommittee && (
-                            <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
-                              {centralRemainder > 0 && hasOpenTargetLoan ? (
-                                <button
-                                  type="button"
-                                  onClick={() => onAssignForMember(member.memberId)}
-                                  className="min-h-[34px] sm:min-h-0 px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                                >
-                                  <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>{th('assignBtn')}</span>
-                                </button>
-                              ) : (
-                                <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                                  —
+                                <span className="font-mono text-xs font-normal text-slate-500 dark:text-slate-400">
+                                  {member.memberCode}
                                 </span>
+                              </div>
+                              {member.hasActiveLoan && (
+                                <div className="mt-0.5 text-xs text-teal-700 dark:text-teal-400">
+                                  {th('activeLoanTag')}
+                                  {member.activeLoanApplicationId
+                                    ? ` · ${member.activeLoanApplicationId}`
+                                    : ''}
+                                </div>
                               )}
                             </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+
+                            <td className="py-3.5 px-3 text-right min-w-[180px]">
+                              <div className="font-mono tabular-nums font-bold text-sm text-slate-900 dark:text-white">
+                                {formatMoney(monthDue, ccy)}
+                              </div>
+                              <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 flex flex-wrap justify-end gap-x-1.5">
+                                <span>
+                                  {th('savingsLabel')}{' '}
+                                  {formatMoney(member.currentMonthContributionRemainingDue, ccy)}
+                                </span>
+                                {member.currentRelevantKistiDueBeforeP2p > 0 && (
+                                  <span>
+                                    · {th('kistiLabel')}{' '}
+                                    {formatMoney(member.currentRelevantKistiDueBeforeP2p, ccy)}
+                                  </span>
+                                )}
+                              </div>
+                              {arrears > 0 && (
+                                <div className="mt-0.5 text-xs font-mono tabular-nums text-amber-700 dark:text-amber-300">
+                                  {th('arrearsInline', {
+                                    amount: formatMoney(arrears, ccy),
+                                    total: formatMoney(member.totalDueBeforeP2p, ccy),
+                                  })}
+                                </div>
+                              )}
+                            </td>
+
+                            <td className="py-3.5 px-4 min-w-[280px]">
+                              {renderMemberInstructions(member)}
+                            </td>
+
+                            {canActAsAccountsCommittee && (
+                              <td className="py-3.5 pl-3 pr-6 text-right whitespace-nowrap">
+                                {centralRemainder > 0 && hasOpenTargetLoan ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onAssignForMember(member.memberId)}
+                                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                                  >
+                                    <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>{th('assignBtn')}</span>
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-slate-300 dark:text-slate-600">
+                                    —
+                                  </span>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
-          </motion.section>
+          </motion.div>
         )}
 
         {/* SUB-TAB 2: QARD HASAN APPLICATIONS & MEMBER ASSIGNMENT */}
         {subTab === 'applications' && (
           <motion.div
             key="hisab-subtab-applications"
-            initial={{ opacity: 0, y: 5 }}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -3 }}
-            transition={{ duration: 0.15 }}
-            className="space-y-4"
+            exit={{ opacity: 0, y: -2 }}
+            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+            className="divide-y divide-slate-200/80 dark:divide-slate-800"
           >
-            <section className="amanah-card-teal border border-teal-200/85 dark:border-teal-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <div className="px-4 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="space-y-0.5">
-                <h4 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  <HandCoins className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
-                  <span>{th('appsHeading', { count: eligibleTargets.length })}</span>
+                <h4 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
+                  {th('appsHeading', { count: eligibleTargets.length })}
                 </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
                   {th('appsDesc')}
                 </p>
               </div>
+            </div>
 
-              {eligibleTargets.length === 0 ? (
-                <div className="p-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
+            {eligibleTargets.length === 0 ? (
+              <div className="px-6 py-12 text-center space-y-2">
+                <HandCoins
+                  className="w-6 h-6 text-slate-300 dark:text-slate-600 mx-auto"
+                  aria-hidden="true"
+                />
+                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
                   {th('appsEmpty')}
-                </div>
-              ) : (
-                <div className="space-y-3.5">
-                  {eligibleTargets.map((target) => {
-                    const settled = round2(Math.max(0, target.p2pFundedAmount || 0));
-                    const submitted = round2(
-                      Math.max(0, target.p2pInFlightSubmittedAmount || 0)
-                    );
-                    const openAssigned = round2(
-                      Math.max(0, target.p2pOpenAssignedAmount || 0)
-                    );
-                    const remaining = round2(
-                      Math.max(
-                        0,
-                        target.remainingAssignableAmount ?? target.remainingToFund ?? 0
-                      )
-                    );
-                    const total = Math.max(1, target.amount);
-                    const settledPct = Math.min(100, (settled / total) * 100);
-                    const submittedPct = Math.min(100 - settledPct, (submitted / total) * 100);
-                    const openPct = Math.min(
-                      100 - settledPct - submittedPct,
-                      (openAssigned / total) * 100
-                    );
-                    const loanAssignments = assignmentsByLoan.get(target.loanId) || [];
+                </p>
+              </div>
+            ) : (
+              eligibleTargets.map((target) => {
+                const settled = round2(Math.max(0, target.p2pFundedAmount || 0));
+                const submitted = round2(Math.max(0, target.p2pInFlightSubmittedAmount || 0));
+                const openAssigned = round2(Math.max(0, target.p2pOpenAssignedAmount || 0));
+                const remaining = round2(
+                  Math.max(0, target.remainingAssignableAmount ?? target.remainingToFund ?? 0)
+                );
+                const total = Math.max(1, target.amount);
+                const settledPct = Math.min(100, (settled / total) * 100);
+                const submittedPct = Math.min(100 - settledPct, (submitted / total) * 100);
+                const openPct = Math.min(
+                  100 - settledPct - submittedPct,
+                  (openAssigned / total) * 100
+                );
+                const loanAssignments = assignmentsByLoan.get(target.loanId) || [];
 
-                    return (
-                      <div
-                        key={target.loanId}
-                        className="rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white/85 dark:bg-slate-950/60 p-4 space-y-3"
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                          <div className="space-y-1 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2 text-xs">
-                              <span className="font-mono font-semibold text-sky-700 dark:text-sky-400">
-                                {target.applicationId || target.loanId}
-                              </span>
+                return (
+                  <div key={target.loanId} className="px-4 py-5 sm:px-6 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                          <span className="font-mono font-semibold text-sky-700 dark:text-sky-400">
+                            {target.applicationId || target.loanId}
+                          </span>
+                          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                            ·
+                          </span>
+                          <span
+                            className={`font-medium ${
+                              target.urgencyLevel === 'emergency'
+                                ? 'text-rose-700 dark:text-rose-400'
+                                : target.urgencyLevel === 'high'
+                                  ? 'text-amber-700 dark:text-amber-300'
+                                  : 'text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {t(`urgencyLabel_${target.urgencyLevel}`)}
+                          </span>
+                          {remaining <= 0 && (
+                            <>
                               <span
-                                className={`font-semibold ${
-                                  target.urgencyLevel === 'emergency'
-                                    ? 'text-rose-700 dark:text-rose-400'
-                                    : target.urgencyLevel === 'high'
-                                      ? 'text-amber-700 dark:text-amber-300'
-                                      : 'text-slate-500 dark:text-slate-400'
-                                }`}
+                                className="text-slate-300 dark:text-slate-700"
+                                aria-hidden="true"
                               >
-                                · {t(`urgencyLabel_${target.urgencyLevel}`)}
+                                ·
                               </span>
-                              {remaining <= 0 && (
-                                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                  · {th('fullyCovered')}
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-sm font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                              {onViewMemberProfile ? (
-                                <button
-                                  type="button"
-                                  onClick={() => onViewMemberProfile(target.borrowerId)}
-                                  className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
-                                >
-                                  {target.borrowerName}
-                                </button>
-                              ) : (
-                                <span>{target.borrowerName}</span>
-                              )}
-                              <span className="font-mono text-xs font-normal text-slate-500 dark:text-slate-400">
-                                ({target.borrowerCode})
+                              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                {th('fullyCovered')}
                               </span>
-                              <span className="text-slate-400">·</span>
-                              <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                                {formatMoney(target.amount, ccy)}
-                              </span>
-                            </div>
-                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                              {target.payoutChannel.toUpperCase()} · {target.provider} ·{' '}
-                              {target.disbursementAccount || target.accountMasked}
-                            </div>
-                          </div>
+                            </>
+                          )}
+                        </div>
 
-                          {canActAsAccountsCommittee && remaining > 0 && (
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          {onViewMemberProfile ? (
                             <button
                               type="button"
-                              onClick={() => onAssignForLoan(target.loanId)}
-                              className="min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                              onClick={() => onViewMemberProfile(target.borrowerId)}
+                              className="text-base font-semibold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
                             >
-                              <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>{th('assignMemberBtn')}</span>
+                              {target.borrowerName}
                             </button>
-                          )}
-                        </div>
-
-                        {/* Segmented Funding Bar */}
-                        <div className="space-y-1.5">
-                          <div className="h-2 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden flex">
-                            {settledPct > 0 && (
-                              <div
-                                className="h-full bg-emerald-500 transition-all duration-300"
-                                style={{ width: `${settledPct}%` }}
-                              />
-                            )}
-                            {submittedPct > 0 && (
-                              <div
-                                className="h-full bg-sky-500 transition-all duration-300"
-                                style={{ width: `${submittedPct}%` }}
-                              />
-                            )}
-                            {openPct > 0 && (
-                              <div
-                                className="h-full bg-amber-500 transition-all duration-300"
-                                style={{ width: `${openPct}%` }}
-                              />
-                            )}
-                          </div>
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                              <span className="text-emerald-700 dark:text-emerald-400">
-                                {th('settledLabel')}: {formatMoney(settled, ccy)}
-                              </span>
-                              {submitted > 0 && (
-                                <span className="text-sky-700 dark:text-sky-400">
-                                  {th('submittedShort')}: {formatMoney(submitted, ccy)}
-                                </span>
-                              )}
-                              {openAssigned > 0 && (
-                                <span className="text-amber-700 dark:text-amber-300">
-                                  {th('assignedShort')}: {formatMoney(openAssigned, ccy)}
-                                </span>
-                              )}
-                            </div>
-                            <span
-                              className={
-                                remaining > 0
-                                  ? 'font-bold text-slate-900 dark:text-white'
-                                  : 'font-semibold text-emerald-700 dark:text-emerald-400'
-                              }
-                            >
-                              {th('remainingToAssign')}: {formatMoney(remaining, ccy)}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Assigned Members List on this Loan */}
-                        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                          <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                            {th('assignedMembersTitle', { count: loanAssignments.length })}
-                          </div>
-                          {loanAssignments.length === 0 ? (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
-                              {th('noMembersAssignedYet')}
-                            </p>
                           ) : (
-                            <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                              {loanAssignments.map((item) => (
-                                <div
-                                  key={item.id}
-                                  className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                                >
-                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-                                    <span className="font-medium text-slate-900 dark:text-white">
-                                      {item.payerName} ({item.payerCode})
-                                    </span>
-                                    <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
-                                      {formatMoney(item.assignedAmount, ccy)}
-                                    </span>
-                                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      ·{' '}
-                                      {item.paymentType === 'contribution'
-                                        ? th('savingsLabel')
-                                        : th('kistiLabel')}
-                                    </span>
-                                    {item.isPartial && (
-                                      <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                                        · {th('partialTag')}
-                                      </span>
-                                    )}
-                                    <span
-                                      className={`text-[11px] font-medium ${
-                                        item.status === 'completed'
-                                          ? 'text-emerald-700 dark:text-emerald-400'
-                                          : item.status === 'submitted'
-                                            ? 'text-sky-700 dark:text-sky-400'
-                                            : 'text-amber-700 dark:text-amber-300'
-                                      }`}
-                                    >
-                                      ·{' '}
-                                      {item.status === 'completed'
-                                        ? t('p2pStatusCompleted')
-                                        : item.status === 'submitted'
-                                          ? t('p2pStatusSubmitted')
-                                          : t('p2pStatusAssigned')}
-                                    </span>
-                                  </div>
-
-                                  {canActAsAccountsCommittee && item.status === 'assigned' && (
-                                    <button
-                                      type="button"
-                                      disabled={modalBusy}
-                                      onClick={() => onCancelAssignment(item)}
-                                      className="self-start sm:self-auto px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
-                                    >
-                                      <Ban className="w-3 h-3" aria-hidden="true" />
-                                      <span>{th('cancelAssignment')}</span>
-                                    </button>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
+                            <span className="text-base font-semibold text-slate-900 dark:text-white">
+                              {target.borrowerName}
+                            </span>
                           )}
+                          <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                            {target.borrowerCode}
+                          </span>
+                          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="font-mono tabular-nums text-base font-bold text-slate-900 dark:text-white">
+                            {formatMoney(target.amount, ccy)}
+                          </span>
+                        </div>
+
+                        <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                          {target.payoutChannel.toUpperCase()} · {target.provider} ·{' '}
+                          {target.disbursementAccount || target.accountMasked}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
+
+                      {canActAsAccountsCommittee && remaining > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onAssignForLoan(target.loanId)}
+                          className="min-h-[40px] sm:min-h-[34px] px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors whitespace-nowrap"
+                        >
+                          <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{th('assignMemberBtn')}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Proportional Allocation Bar */}
+                    <div className="space-y-2">
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+                        {settledPct > 0 && (
+                          <div
+                            className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-300"
+                            style={{ width: `${settledPct}%` }}
+                          />
+                        )}
+                        {submittedPct > 0 && (
+                          <div
+                            className="h-full bg-sky-500 transition-all duration-300"
+                            style={{ width: `${submittedPct}%` }}
+                          />
+                        )}
+                        {openPct > 0 && (
+                          <div
+                            className="h-full bg-amber-500 transition-all duration-300"
+                            style={{ width: `${openPct}%` }}
+                          />
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
+                          <span className="text-emerald-700 dark:text-emerald-400">
+                            {th('settledLabel')}: {formatMoney(settled, ccy)}
+                          </span>
+                          {submitted > 0 && (
+                            <span className="text-sky-700 dark:text-sky-400">
+                              {th('submittedShort')}: {formatMoney(submitted, ccy)}
+                            </span>
+                          )}
+                          {openAssigned > 0 && (
+                            <span className="text-amber-700 dark:text-amber-300">
+                              {th('assignedShort')}: {formatMoney(openAssigned, ccy)}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={
+                            remaining > 0
+                              ? 'font-bold text-slate-900 dark:text-white'
+                              : 'font-semibold text-emerald-700 dark:text-emerald-400'
+                          }
+                        >
+                          {th('remainingToAssign')}: {formatMoney(remaining, ccy)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Assigned Members Sub-List */}
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
+                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {th('assignedMembersTitle', { count: loanAssignments.length })}
+                      </div>
+                      {loanAssignments.length === 0 ? (
+                        <p className="text-xs text-slate-400 dark:text-slate-500">
+                          {th('noMembersAssignedYet')}
+                        </p>
+                      ) : (
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                          {loanAssignments.map((item) => (
+                            <div
+                              key={item.id}
+                              className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                                <span className="font-medium text-slate-900 dark:text-white">
+                                  {item.payerName}
+                                </span>
+                                <span className="font-mono text-slate-500 dark:text-slate-400">
+                                  {item.payerCode}
+                                </span>
+                                <span
+                                  className="text-slate-300 dark:text-slate-700"
+                                  aria-hidden="true"
+                                >
+                                  ·
+                                </span>
+                                <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                                  {formatMoney(item.assignedAmount, ccy)}
+                                </span>
+                                <span
+                                  className="text-slate-300 dark:text-slate-700"
+                                  aria-hidden="true"
+                                >
+                                  ·
+                                </span>
+                                <span className="text-slate-500 dark:text-slate-400">
+                                  {item.paymentType === 'contribution'
+                                    ? th('savingsLabel')
+                                    : th('kistiLabel')}
+                                </span>
+                                {item.isPartial && (
+                                  <>
+                                    <span
+                                      className="text-slate-300 dark:text-slate-700"
+                                      aria-hidden="true"
+                                    >
+                                      ·
+                                    </span>
+                                    <span className="font-medium text-amber-700 dark:text-amber-300">
+                                      {th('partialTag')}
+                                    </span>
+                                  </>
+                                )}
+                                <span
+                                  className="text-slate-300 dark:text-slate-700"
+                                  aria-hidden="true"
+                                >
+                                  ·
+                                </span>
+                                <span
+                                  className={`font-medium ${
+                                    item.status === 'completed'
+                                      ? 'text-emerald-700 dark:text-emerald-400'
+                                      : item.status === 'submitted'
+                                        ? 'text-sky-700 dark:text-sky-400'
+                                        : 'text-amber-700 dark:text-amber-300'
+                                  }`}
+                                >
+                                  {item.status === 'completed'
+                                    ? t('p2pStatusCompleted')
+                                    : item.status === 'submitted'
+                                      ? t('p2pStatusSubmitted')
+                                      : t('p2pStatusAssigned')}
+                                </span>
+                              </div>
+
+                              {canActAsAccountsCommittee && item.status === 'assigned' && (
+                                <button
+                                  type="button"
+                                  disabled={modalBusy}
+                                  onClick={() => onCancelAssignment(item)}
+                                  className="self-start sm:self-auto px-2.5 py-1 rounded-md text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                                >
+                                  <Ban className="w-3 h-3" aria-hidden="true" />
+                                  <span>{th('cancelAssignment')}</span>
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
 
             {otherLoanApplications.length > 0 && (
-              <section className="amanah-card-slate border border-slate-200/85 dark:border-slate-800 backdrop-blur-xl rounded-2xl p-4 sm:p-5 space-y-3">
-                <div className="space-y-0.5">
+              <div className="bg-slate-50/50 dark:bg-slate-950/35">
+                <div className="px-4 py-3.5 sm:px-6 border-b border-slate-200/70 dark:border-slate-800/80 space-y-0.5">
                   <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
                     {th('otherAppsHeading', { count: otherLoanApplications.length })}
                   </h4>
@@ -833,22 +1001,29 @@ export function HisabDeskDuesPanel({
                     {th('otherAppsDesc')}
                   </p>
                 </div>
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="divide-y divide-slate-200/60 dark:divide-slate-800/60">
                   {otherLoanApplications.map((loan) => (
                     <div
                       key={loan.id}
-                      className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                      className="px-4 py-3 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                     >
-                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
                         <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
                           {loan.applicationId || loan.id}
                         </span>
-                        <span>·</span>
-                        <span className="font-medium text-slate-900 dark:text-white">
-                          {loan.borrowerName} ({loan.borrowerCode})
+                        <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                          ·
                         </span>
-                        <span>·</span>
-                        <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                        <span className="font-medium text-slate-900 dark:text-white">
+                          {loan.borrowerName}
+                        </span>
+                        <span className="font-mono text-slate-500 dark:text-slate-400">
+                          {loan.borrowerCode}
+                        </span>
+                        <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
                           {formatMoney(loan.amount, ccy)}
                         </span>
                       </div>
@@ -856,7 +1031,7 @@ export function HisabDeskDuesPanel({
                     </div>
                   ))}
                 </div>
-              </section>
+              </div>
             )}
           </motion.div>
         )}
@@ -865,15 +1040,15 @@ export function HisabDeskDuesPanel({
         {subTab === 'ledger' && (
           <motion.div
             key="hisab-subtab-ledger"
-            initial={{ opacity: 0, y: 5 }}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -3 }}
-            transition={{ duration: 0.15 }}
+            exit={{ opacity: 0, y: -2 }}
+            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
           >
             {ledgerContent}
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </section>
   );
 }
