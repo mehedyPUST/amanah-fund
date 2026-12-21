@@ -990,10 +990,12 @@ apiRouter.post('/auth/google', authRateLimiter, async (req, res) => {
       return;
     }
 
-    let user = state.users.find((u) => u.email.toLowerCase() === verified.email);
+    let user = state.users.find((u) => (u.email || '').toLowerCase() === verified.email);
     if (!user) {
       const freshState = await loadVaultState({ bypassCache: true });
-      const freshUser = freshState.users.find((u) => u.email.toLowerCase() === verified.email);
+      const freshUser = freshState.users.find(
+        (u) => (u.email || '').toLowerCase() === verified.email
+      );
       if (freshUser) {
         state = freshState;
         user = freshUser;

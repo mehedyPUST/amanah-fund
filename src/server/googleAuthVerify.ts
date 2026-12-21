@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { getAuth } from 'firebase-admin/auth';
 import { isStrictGmailAddress } from '../utils/emailValidation.ts';
 import {
   getOrCreateFcmAdminApp,
@@ -13,6 +12,7 @@ const MAX_ID_TOKEN_LENGTH = 8192;
 const CLOCK_SKEW_SECONDS = 30;
 const DEFAULT_CERTS_TTL_MS = 60 * 60 * 1000;
 const MIN_REFETCH_INTERVAL_MS = 10 * 1000;
+const CERTS_FETCH_TIMEOUT_MS = 8 * 1000;
 
 export interface VerifiedGoogleIdentity {
   uid: string;
@@ -60,10 +60,24 @@ async function fetchGoogleSecureTokenCerts(forceRefresh = false): Promise<Record
     }
   }
 
-  const res = await fetch(GOOGLE_SECURE_TOKEN_CERTS_URL, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-  });
+  let res: Response;
+  try {
+    res = await fetch(GOOGLE_SECURE_TOKEN_CERTS_URL, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal:
+        typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+          ? AbortSignal.timeout(CERTS_FETCH_TIMEOUT_MS)
+          : undefined,
+    });
+  } catch (err) {
+    console.warn('[GoogleAuth] Failed to fetch Google signing certs:', err);
+    throw new GoogleIdTokenError(
+      'Unable to reach Google verification service. Please try again.',
+      503,
+      'GOOGLE_CERTS_UNAVAILABLE'
+    );
+  }
   if (!res.ok) {
     throw new GoogleIdTokenError(
       'Unable to fetch Google signing certificates. Please try again.',
@@ -191,17 +205,35 @@ export async function verifyGoogleFirebaseIdToken(
   }
 
   if (isPushServerConfigured() && !deps.fetchCerts) {
-    const adminApp = getOrCreateFcmAdminApp();
+    let adminApp = null;
+    try {
+      adminApp = getOrCreateFcmAdminApp();
+    } catch (initErr) {
+      console.warn('[GoogleAuth] Firebase Admin app init failed, falling back to Google certs:', initErr);
+      adminApp = null;
+    }
     if (adminApp) {
+      let getAuthFn: ((app?: typeof adminApp) => { verifyIdToken: (t: string, r?: boolean) => Promise<unknown> }) | null = null;
       try {
-        const decoded = (await getAuth(adminApp).verifyIdToken(
-          cleanToken,
-          true
-        )) as unknown as RawFirebaseIdTokenPayload;
-        return extractAndValidateGoogleClaims(decoded);
-      } catch (err) {
-        if (err instanceof GoogleIdTokenError) throw err;
-        throw mapAdminVerifyError(err);
+        const authMod = await import('firebase-admin/auth');
+        getAuthFn = authMod.getAuth as typeof getAuthFn;
+      } catch (importErr) {
+        console.warn('[GoogleAuth] firebase-admin/auth import failed, falling back to Google certs:', importErr);
+        getAuthFn = null;
+      }
+      if (getAuthFn) {
+        try {
+          const decoded = (await getAuthFn(adminApp).verifyIdToken(
+            cleanToken,
+            true
+          )) as RawFirebaseIdTokenPayload;
+          return extractAndValidateGoogleClaims(decoded);
+        } catch (err) {
+          if (err instanceof GoogleIdTokenError) throw err;
+          const code = (err as { code?: string } | null)?.code || '';
+          console.warn('[GoogleAuth] Admin verifyIdToken rejected token:', code || (err instanceof Error ? err.message : 'unknown'));
+          throw mapAdminVerifyError(err);
+        }
       }
     }
   }

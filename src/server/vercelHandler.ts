@@ -33,6 +33,10 @@ function getExpressApp(): express.Express {
       if (err?.type === 'entity.too.large' || err?.status === 413) {
         return res.status(413).json({ error: 'Request payload exceeds the maximum allowed size.' });
       }
+      console.error('[VercelAPI] Unhandled Express error:', err);
+      if (!res.headersSent) {
+        return res.status(500).json({ error: 'Server error while processing request.' });
+      }
       return nextFn(err);
     }
   );
@@ -57,7 +61,21 @@ function buildWebHeaders(nodeRes: http.ServerResponse): Headers {
 }
 
 export async function handleVercelApiRequest(request: Request): Promise<Response> {
-  await initDatabase();
+  try {
+    await initDatabase();
+  } catch (err) {
+    console.error('[VercelAPI] Database initialization failed:', err);
+    return new Response(
+      JSON.stringify({ error: 'Database service temporarily unavailable. Please retry shortly.' }),
+      {
+        status: 503,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+        },
+      }
+    );
+  }
 
   const now = Date.now();
   if (now - lastOverdueSyncAt > 15 * 60 * 1000) {

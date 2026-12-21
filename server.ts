@@ -134,6 +134,12 @@ async function startServer() {
         }
         return res.status(503).json({ error: 'Service temporarily unavailable (database offline)' });
       }
+      if (req.path.startsWith('/api') || req.originalUrl?.startsWith('/api')) {
+        console.error('[Server] Unhandled /api error:', err);
+        if (!res.headersSent) {
+          return res.status(500).json({ error: 'Server error while processing request.' });
+        }
+      }
       nextFn(err);
       return;
     }
