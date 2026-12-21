@@ -589,6 +589,13 @@ const authRateLimiter = createRateLimiter({
   message: 'Too many authentication attempts. Please wait a few minutes and try again.',
 });
 
+const roleSwitchRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 120,
+  keyPrefix: 'role-switch',
+  message: 'Too many role switch attempts. Please wait a moment and try again.',
+});
+
 const passwordResetRequestLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   maxRequests: 6,
@@ -2570,7 +2577,7 @@ apiRouter.get('/auth/me', requireAuth, async (req: AuthenticatedRequest, res) =>
 apiRouter.post(
   '/auth/switch-role',
   requireAuth,
-  authRateLimiter,
+  roleSwitchRateLimiter,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
@@ -2607,34 +2614,69 @@ apiRouter.post(
       });
 
       const previousSessionRole = viewer.activeSessionRole || viewer.role;
-      if (previousSessionRole !== requestedRole || viewer.role !== nextBaseRole) {
-        await updateVaultState((draft) => {
-          appendAuditLog(draft, {
-            actor: sanitized,
+      const isRoleChanged =
+        previousSessionRole !== requestedRole || viewer.role !== nextBaseRole;
+
+      // Idempotent no-op: keep existing valid session(s) unrevoked and return a fresh valid token for the same role.
+      if (!isRoleChanged) {
+        const activeToken = signAuthToken(dbUser, nextBaseRole, requestedRole);
+        setAuthCookie(req, res, activeToken);
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.json({ user: sanitized, sessionToken: activeToken });
+        return;
+      }
+
+      // Sign the replacement token BEFORE revoking prior tokens so a signing failure can never leave the user logged out.
+      const token = signAuthToken(dbUser, nextBaseRole, requestedRole);
+
+      // Persist audit log non-fatally with a timeout guard so transient DB latency cannot fail a valid role switch.
+      try {
+        let auditTimedOut = false;
+        await Promise.race([
+          updateVaultState((draft) => {
+            appendAuditLog(draft, {
+              actor: sanitized,
+              action: 'AUTH_ROLE_SWITCHED',
+              resourceType: 'auth',
+              resourceId: sanitized.id,
+              summary: `${sanitized.name} (${sanitized.memberCode}) switched session role from ${previousSessionRole} to ${requestedRole}`,
+              payload: {
+                previousRole: previousSessionRole,
+                activeRole: requestedRole,
+                baseRole: nextBaseRole,
+                availableSessionRoles,
+              },
+            });
+            return draft;
+          }),
+          new Promise<void>((resolve) => {
+            const timer = setTimeout(() => {
+              auditTimedOut = true;
+              resolve();
+            }, 8_000);
+            if (typeof timer.unref === 'function') timer.unref();
+          }),
+        ]);
+        if (auditTimedOut) {
+          console.warn('[Auth] Role switch audit log write exceeded 8s; continuing switch safely.');
+        } else {
+          broadcastRealtimeEvent('audit:updated', {
             action: 'AUTH_ROLE_SWITCHED',
             resourceType: 'auth',
             resourceId: sanitized.id,
-            summary: `${sanitized.name} (${sanitized.memberCode}) switched session role from ${previousSessionRole} to ${requestedRole}`,
-            payload: {
-              previousRole: previousSessionRole,
-              activeRole: requestedRole,
-              baseRole: nextBaseRole,
-              availableSessionRoles,
-            },
           });
-          return draft;
-        });
-
-        broadcastRealtimeEvent('audit:updated', {
-          action: 'AUTH_ROLE_SWITCHED',
-          resourceType: 'auth',
-          resourceId: sanitized.id,
-        });
+        }
+      } catch (auditErr) {
+        console.warn('[Auth] Failed to persist role switch audit log (continuing switch):', auditErr);
       }
 
       // Revoke the prior session token(s) (e.g., an admin token) so switching away ends prior-role access immediately.
-      await revokeRequestSessions(req);
-      const token = signAuthToken(dbUser, nextBaseRole, requestedRole);
+      try {
+        await revokeRequestSessions(req);
+      } catch (revokeErr) {
+        console.warn('[Auth] Failed to persist prior token revocation during role switch:', revokeErr);
+      }
+
       setAuthCookie(req, res, token);
 
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -13865,6 +13907,7 @@ apiRouter.patch(
         newCode: string;
       } | null = null;
       let preApprovedPhoneSynced = false;
+      let rotatedSelfSessionToken: string | undefined;
       const nextState = await updateVaultState((draft) => {
         const user = draft.users.find((u) => u.id === id);
         if (!user) return draft;
@@ -14107,6 +14150,19 @@ apiRouter.patch(
         }
         if (shouldInvalidateSessions) {
           user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+          if (user.id === viewer.id && user.status === 'active') {
+            const updatedGrantedRoles = normalizeUserRoles(user.role, user.roles);
+            const nextSelfBaseRole = updatedGrantedRoles.includes(viewer.role)
+              ? viewer.role
+              : user.role;
+            const selfAccess = getMemberCommitteeAccess(draft, user.id);
+            const selfAvailableRoles = resolveAvailableSessionRoles(user, selfAccess);
+            const nextSelfSessionRole =
+              viewer.activeSessionRole && selfAvailableRoles.includes(viewer.activeSessionRole)
+                ? viewer.activeSessionRole
+                : undefined;
+            rotatedSelfSessionToken = signAuthToken(user, nextSelfBaseRole, nextSelfSessionRole);
+          }
         }
 
         if (
@@ -14329,11 +14385,16 @@ apiRouter.patch(
         resourceType: 'auth',
         resourceId: id,
       });
+      if (rotatedSelfSessionToken) {
+        setAuthCookie(req, res, rotatedSelfSessionToken);
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      }
       res.json({
         members: buildMemberSummaries(nextState, true),
         approvedNow,
         emailSent,
         emailReason,
+        ...(rotatedSelfSessionToken ? { sessionToken: rotatedSelfSessionToken } : {}),
         ...(changedIdMeta
           ? {
               memberCodeChanged: true,

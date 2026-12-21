@@ -96,7 +96,39 @@ export const LOGOUT_MARKER_STORAGE_KEY = 'amanah_session_logged_out_v1';
 export const AUTH_BROADCAST_CHANNEL = 'amanah_auth_channel';
 const GOOGLE_ONBOARDING_KEY = 'amanah_google_onboarding';
 let memorySessionToken: string | null = null;
+let sessionTokenEpoch = 0;
+let activeRoleSwitchCount = 0;
+let lastRoleSwitchCompletedAt = 0;
+let roleSwitchBarrierResolve: (() => void) | null = null;
+let roleSwitchBarrierPromise: Promise<void> | null = null;
 let pendingSessionCheck: Promise<boolean> | null = null;
+
+export function isRoleSwitchTransitionActive(): boolean {
+  if (activeRoleSwitchCount > 0) return true;
+  return lastRoleSwitchCompletedAt > 0 && Date.now() - lastRoleSwitchCompletedAt < ROLE_SWITCH_GRACE_MS;
+}
+
+function beginRoleSwitchTransition(): void {
+  activeRoleSwitchCount += 1;
+  if (!roleSwitchBarrierPromise) {
+    roleSwitchBarrierPromise = new Promise<void>((resolve) => {
+      roleSwitchBarrierResolve = resolve;
+    });
+  }
+}
+
+function endRoleSwitchTransition(markCompleted: boolean): void {
+  activeRoleSwitchCount = Math.max(0, activeRoleSwitchCount - 1);
+  if (markCompleted) {
+    lastRoleSwitchCompletedAt = Date.now();
+  }
+  if (activeRoleSwitchCount === 0 && roleSwitchBarrierResolve) {
+    const resolve = roleSwitchBarrierResolve;
+    roleSwitchBarrierResolve = null;
+    roleSwitchBarrierPromise = null;
+    resolve();
+  }
+}
 
 export function getClientSessionToken(): string | null {
   if (typeof window === 'undefined') return null;
@@ -160,6 +192,9 @@ export function getClientSessionToken(): string | null {
 export function syncClientSessionTokenFromStorage(token: string | null): void {
   if (typeof window === 'undefined') return;
   const clean = token && token.trim() ? token.trim() : null;
+  if (clean !== memorySessionToken) {
+    sessionTokenEpoch += 1;
+  }
   memorySessionToken = clean;
   try {
     if (clean) {
@@ -176,6 +211,9 @@ export function syncClientSessionTokenFromStorage(token: string | null): void {
 export function setClientSessionToken(token: string | null): void {
   if (typeof window === 'undefined') return;
   const clean = token && token.trim() ? token.trim() : null;
+  if (clean !== memorySessionToken) {
+    sessionTokenEpoch += 1;
+  }
   memorySessionToken = clean;
   try {
     if (clean) {
@@ -206,7 +244,9 @@ export function clearClientSessionToken(): void {
 }
 
 const API_REQUEST_TIMEOUT_MS = 20_000;
-const SESSION_CONFIRM_TIMEOUT_MS = 10_000;
+const ROLE_SWITCH_TIMEOUT_MS = 45_000;
+const ROLE_SWITCH_GRACE_MS = 5_000;
+const SESSION_CONFIRM_TIMEOUT_MS = 15_000;
 
 function fetchWithTimeout(
   url: string,
@@ -239,16 +279,57 @@ function fetchWithTimeout(
   };
 }
 
-async function confirmSessionInvalidOnServer(tokenUsedForRequest: string | null): Promise<boolean> {
+async function probeSessionUserWithoutLogout(): Promise<{
+  status: number;
+  user: PublicUser | null;
+}> {
+  if (typeof window === 'undefined') return { status: 0, user: null };
+  try {
+    const activeToken = getClientSessionToken();
+    const { promise } = fetchWithTimeout(
+      '/api/auth/me',
+      {
+        credentials: 'include',
+        cache: 'no-store',
+        headers: {
+          'x-amanah-locale': getClientLocaleHeader(),
+          ...(activeToken ? { 'X-Amanah-Session': activeToken } : {}),
+        },
+      },
+      SESSION_CONFIRM_TIMEOUT_MS
+    );
+    const res = await promise;
+    if (res.ok) {
+      const data = (await res.json()) as { user?: PublicUser };
+      return { status: res.status, user: data?.user || null };
+    }
+    return { status: res.status, user: null };
+  } catch {
+    return { status: 0, user: null };
+  }
+}
+
+async function confirmSessionInvalidOnServer(
+  tokenUsedForRequest: string | null,
+  epochUsedForRequest: number
+): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   if (pendingSessionCheck) return pendingSessionCheck;
 
   pendingSessionCheck = (async () => {
     try {
-      const activeToken = getClientSessionToken();
-      if (activeToken !== tokenUsedForRequest) {
+      // Wait for any active role switch to finish so we never evaluate a token that is mid-rotation.
+      if (roleSwitchBarrierPromise) {
+        await roleSwitchBarrierPromise;
+      }
+      if (
+        isRoleSwitchTransitionActive() ||
+        epochUsedForRequest !== sessionTokenEpoch ||
+        getClientSessionToken() !== tokenUsedForRequest
+      ) {
         return false;
       }
+      const activeToken = getClientSessionToken();
       const { promise } = fetchWithTimeout(
         '/api/auth/me',
         {
@@ -263,8 +344,13 @@ async function confirmSessionInvalidOnServer(tokenUsedForRequest: string | null)
       );
       const res = await promise;
       // Only confirm unauthorized when /api/auth/me explicitly returns 401
-      // and no fresh login swapped the token while verifying.
-      return res.status === 401 && getClientSessionToken() === tokenUsedForRequest;
+      // and no fresh login or role switch swapped the token while verifying.
+      return (
+        res.status === 401 &&
+        !isRoleSwitchTransitionActive() &&
+        epochUsedForRequest === sessionTokenEpoch &&
+        getClientSessionToken() === tokenUsedForRequest
+      );
     } catch {
       // Network/transient failure must never log out a live session
       return false;
@@ -284,6 +370,7 @@ async function apiRequest<T>(
 ): Promise<T> {
   const sessionToken = getClientSessionToken();
   const tokenUsedForRequest = sessionToken;
+  const epochUsedForRequest = sessionTokenEpoch;
   let res: Response;
   try {
     const { promise } = fetchWithTimeout(
@@ -346,10 +433,12 @@ async function apiRequest<T>(
     }
 
     const isWorkspaceOAuthRoute = path.startsWith('/api/workspace/');
+    const isRoleSwitchRoute = path === '/api/auth/switch-role';
     if (
       res.status === 401 &&
       typeof window !== 'undefined' &&
       !isWorkspaceOAuthRoute &&
+      !isRoleSwitchRoute &&
       path !== '/api/auth/login' &&
       path !== '/api/auth/activate-membership' &&
       path !== '/api/auth/pin-login' &&
@@ -357,12 +446,22 @@ async function apiRequest<T>(
       path !== '/api/auth/logout'
     ) {
       const currentToken = getClientSessionToken();
-      if (currentToken === tokenUsedForRequest) {
+      const staleTokenResponse =
+        epochUsedForRequest !== sessionTokenEpoch || currentToken !== tokenUsedForRequest;
+      if (!staleTokenResponse && !isRoleSwitchTransitionActive()) {
         if (path === '/api/auth/me') {
           clearClientSessionToken();
         } else {
-          const confirmedInvalid = await confirmSessionInvalidOnServer(tokenUsedForRequest);
-          if (confirmedInvalid && getClientSessionToken() === tokenUsedForRequest) {
+          const confirmedInvalid = await confirmSessionInvalidOnServer(
+            tokenUsedForRequest,
+            epochUsedForRequest
+          );
+          if (
+            confirmedInvalid &&
+            !isRoleSwitchTransitionActive() &&
+            epochUsedForRequest === sessionTokenEpoch &&
+            getClientSessionToken() === tokenUsedForRequest
+          ) {
             clearClientSessionToken();
             window.dispatchEvent(new CustomEvent('amanah:unauthorized'));
           }
@@ -445,17 +544,78 @@ export interface RegisterMemberPayload {
 export const api = {
   getMe: () => apiRequest<{ user: PublicUser }>('/api/auth/me'),
   switchRole: async (role: SessionRole) => {
-    const res = await apiRequest<{ user: PublicUser; sessionToken?: string }>(
-      '/api/auth/switch-role',
-      {
-        method: 'POST',
-        body: JSON.stringify({ role }),
+    beginRoleSwitchTransition();
+    let switchCompleted = false;
+    const tokenAtStart = getClientSessionToken();
+    const maxAttempts = 2;
+    try {
+      let lastError: unknown;
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+          const res = await apiRequest<{ user: PublicUser; sessionToken?: string }>(
+            '/api/auth/switch-role',
+            {
+              method: 'POST',
+              body: JSON.stringify({ role }),
+            },
+            false,
+            ROLE_SWITCH_TIMEOUT_MS
+          );
+          if (res.sessionToken) {
+            setClientSessionToken(res.sessionToken);
+          }
+          switchCompleted = true;
+          return res;
+        } catch (err) {
+          lastError = err;
+          const typedErr = err as { status?: number; code?: string; name?: string } | null;
+          const status = typedErr?.status;
+          const code = typedErr?.code;
+          // Validation/permission failures should surface immediately without retrying.
+          if (status === 400 || status === 403) {
+            throw err;
+          }
+
+          // Recover cleanly if the server completed the switch before the response reached the client
+          // (or another tab rotated the session token mid-flight).
+          const probe = await probeSessionUserWithoutLogout();
+          if (probe.user) {
+            if (probe.user.activeSessionRole === role) {
+              switchCompleted = true;
+              return { user: probe.user };
+            }
+          }
+
+          const tokenChangedExternally = getClientSessionToken() !== tokenAtStart;
+          const isRetryableFailure =
+            code === 'REQUEST_TIMEOUT' ||
+            status === 408 ||
+            status === 429 ||
+            status === 500 ||
+            status === 502 ||
+            status === 503 ||
+            status === 504 ||
+            !status ||
+            (status === 401 && (Boolean(probe.user) || tokenChangedExternally));
+
+          if (isRetryableFailure && attempt < maxAttempts) {
+            await new Promise<void>((resolve) => {
+              globalThis.setTimeout(resolve, 600);
+            });
+            continue;
+          }
+
+          // Never trigger a spurious logout if the session is still alive on the server.
+          if (probe.user) {
+            throw err;
+          }
+          throw err;
+        }
       }
-    );
-    if (res.sessionToken) {
-      setClientSessionToken(res.sessionToken);
+      throw lastError ?? new Error('Failed to switch session role.');
+    } finally {
+      endRoleSwitchTransition(switchCompleted);
     }
-    return res;
   },
   getProfile: () => apiRequest<{ user: PublicUser }>('/api/profile'),
   updateProfile: async (payload: ProfileChangePayload) => {
@@ -1512,7 +1672,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  updateMember: (
+  updateMember: async (
     id: string,
     payload: {
       role?: UserRole;
@@ -1529,19 +1689,25 @@ export const api = {
       presentAddress?: string;
       permanentAddress?: string;
     }
-  ) =>
-    apiRequest<{
+  ) => {
+    const res = await apiRequest<{
       members: MemberSummary[];
       approvedNow?: boolean;
       emailSent?: boolean;
       emailReason?: string;
+      sessionToken?: string;
       memberCodeChanged?: boolean;
       memberCodeEmailSent?: boolean;
       memberCodeEmailReason?: string;
     }>(`/api/admin/members/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
-    }),
+    });
+    if (res.sessionToken) {
+      setClientSessionToken(res.sessionToken);
+    }
+    return res;
+  },
   declinePendingMember: (id: string) =>
     apiRequest<{ members: MemberSummary[] }>(`/api/admin/members/${id}`, {
       method: 'DELETE',

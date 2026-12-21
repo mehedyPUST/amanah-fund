@@ -189,11 +189,47 @@ class SharedRealtimeClient {
     };
   }
 
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
   /** Immediately close any open EventSource connection and clear session-bound stream state. */
   resetForSessionChange(): void {
+    this.clearReconnectTimer();
     this.teardownConnection();
     this.permanentlyDisabled = false;
     this.setStatus('disabled');
+  }
+
+  /** Close the old-session EventSource and reconnect with the latest session token after a brief settle delay. */
+  reconnectForSessionChange(delayMs = 150): void {
+    this.clearReconnectTimer();
+    this.teardownConnection();
+    this.permanentlyDisabled = false;
+    if (
+      typeof window === 'undefined' ||
+      this.subscriberCount === 0 ||
+      (typeof document !== 'undefined' && document.hidden)
+    ) {
+      this.setStatus('disabled');
+      return;
+    }
+    this.setStatus('reconnecting');
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (
+        this.subscriberCount > 0 &&
+        !this.permanentlyDisabled &&
+        !(typeof document !== 'undefined' && document.hidden)
+      ) {
+        this.ensureConnection();
+      }
+    }, delayMs);
   }
 }
 
@@ -208,4 +244,8 @@ export function subscribeRealtimeEvents(
 
 export function resetRealtimeClient(): void {
   sharedRealtimeClient.resetForSessionChange();
+}
+
+export function reconnectRealtimeClient(delayMs?: number): void {
+  sharedRealtimeClient.reconnectForSessionChange(delayMs);
 }

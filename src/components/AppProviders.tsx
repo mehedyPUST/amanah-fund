@@ -32,6 +32,7 @@ import {
   AUTH_BROADCAST_CHANNEL,
   clearClientSessionToken,
   getClientSessionToken,
+  isRoleSwitchTransitionActive,
   LOGOUT_MARKER_STORAGE_KEY,
   registerTotpChallengeHandler,
   SESSION_TOKEN_STORAGE_KEY,
@@ -55,7 +56,7 @@ import {
   subscribeWorkspaceAuth,
   type WorkspaceSessionInfo,
 } from '../utils/googleWorkspace.ts';
-import { resetRealtimeClient } from '../utils/realtimeClient.ts';
+import { reconnectRealtimeClient, resetRealtimeClient } from '../utils/realtimeClient.ts';
 import {
   getCachedFcmToken,
   subscribeForegroundFcmMessages,
@@ -169,6 +170,7 @@ export function AppProviders({
   const manualUpdateRequestedRef = useRef(false);
   const lastAuthCheckRef = useRef<number>(initialUser ? Date.now() : 0);
   const sessionVersionRef = useRef(0);
+  const roleSwitchQueueRef = useRef<{ role: SessionRole; promise: Promise<PublicUser> } | null>(null);
   const loggedOutClientSideRef = useRef(false);
   const tabSenderIdRef = useRef<string | null>(null);
   if (!tabSenderIdRef.current) {
@@ -556,6 +558,9 @@ export function AppProviders({
         return userRef.current;
       }
       const status = (err as { status?: number } | null)?.status;
+      if (isRoleSwitchTransitionActive()) {
+        return userRef.current;
+      }
       if (status === 401 || !userRef.current) {
         setUserState(null);
         clearPrivateQueryCaches();
@@ -595,21 +600,53 @@ export function AppProviders({
 
   const switchSessionRole = useCallback(
     async (nextRole: SessionRole): Promise<PublicUser> => {
-      const res = await api.switchRole(nextRole);
-      resetRealtimeClient();
-      setUser(res.user);
-      if (res.user.role !== 'admin') {
-        queryClient.removeQueries({ queryKey: queryKeys.admin.all });
+      // Deduplicate same-role concurrent switches and serialize different-role switches
+      // so two requests can never race on the prior session token.
+      const activeSwitch = roleSwitchQueueRef.current;
+      if (activeSwitch) {
+        if (activeSwitch.role === nextRole) {
+          return activeSwitch.promise;
+        }
+        try {
+          await activeSwitch.promise;
+        } catch {
+          // Proceed with the latest requested switch even if the prior attempt failed.
+        }
       }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
-        ...(res.user.role === 'admin'
-          ? [queryClient.invalidateQueries({ queryKey: queryKeys.admin.all })]
-          : []),
-        queryClient.invalidateQueries({ queryKey: queryKeys.public.all }),
-      ]);
-      return res.user;
+
+      const executeSwitch = async (): Promise<PublicUser> => {
+        // Bump sessionVersionRef BEFORE sending the request so any in-flight refreshUser()
+        // returning 401 with the old token is ignored instead of wiping user state.
+        sessionVersionRef.current += 1;
+        // Cancel background queries using the old token before the server revokes it.
+        await queryClient.cancelQueries().catch(() => undefined);
+
+        const res = await api.switchRole(nextRole);
+        setUser(res.user);
+        reconnectRealtimeClient();
+        if (res.user.role !== 'admin') {
+          queryClient.removeQueries({ queryKey: queryKeys.admin.all });
+        }
+        await Promise.allSettled([
+          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
+          ...(res.user.role === 'admin'
+            ? [queryClient.invalidateQueries({ queryKey: queryKeys.admin.all })]
+            : []),
+          queryClient.invalidateQueries({ queryKey: queryKeys.public.all }),
+        ]);
+        return res.user;
+      };
+
+      const switchPromise = executeSwitch();
+      roleSwitchQueueRef.current = { role: nextRole, promise: switchPromise };
+      try {
+        return await switchPromise;
+      } finally {
+        if (roleSwitchQueueRef.current?.promise === switchPromise) {
+          roleSwitchQueueRef.current = null;
+        }
+      }
     },
     [setUser, queryClient]
   );
@@ -706,6 +743,9 @@ export function AppProviders({
     };
 
     const handleUnauthorized = () => {
+      if (isRoleSwitchTransitionActive() || roleSwitchQueueRef.current) {
+        return;
+      }
       clearClientSessionToken();
       clearLocalSessionState();
       void clearCachedHtmlPages();
