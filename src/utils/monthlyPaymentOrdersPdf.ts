@@ -150,7 +150,7 @@ function buildP2pSubMeta(dest: MonthlyPaymentOrderDestination): string {
   if (dest.billingMonths && dest.billingMonths.length > 0) {
     parts.push(`Months: ${dest.billingMonths.join(', ')}`);
   } else if (dest.installmentNumbers && dest.installmentNumbers.length > 0) {
-    parts.push(`Kisti #${dest.installmentNumbers.join(', #')}`);
+    parts.push(`Installment #${dest.installmentNumbers.join(', #')}`);
   }
   return sanitizePdfText(parts.join(' · '));
 }
@@ -776,7 +776,11 @@ export async function exportMonthlyPaymentOrdersPdf({
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(5.9);
         doc.setTextColor(...THEME.muted);
-        doc.text(`${row.kistiDueCount} kisti`, colX[4] + wInstallment - 5, kistiY + 7.8, {
+        doc.text(
+          `${row.kistiDueCount} ${row.kistiDueCount === 1 ? 'installment' : 'installments'}`,
+          colX[4] + wInstallment - 5,
+          kistiY + 7.8,
+          {
           align: 'right',
         });
       }

@@ -108,7 +108,11 @@ export function getNotificationTargetRoles(
 
     // Dual-purpose installment notices (verification/reschedule vs borrower notice)
     case 'loan_repayment_notice': {
-      if (lower.includes('kisti verification') || lower.includes('repayment verification')) {
+      if (
+        lower.includes('installment verification') ||
+        lower.includes('kisti verification') ||
+        lower.includes('repayment verification')
+      ) {
         return ['accounts_committee', 'bank_holder', 'admin'];
       }
       if (lower.includes('reschedule request')) {

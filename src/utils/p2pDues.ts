@@ -969,14 +969,14 @@ export function validateP2pAssignmentAllocations(
           return {
             ok: false,
             code: 'INSTALLMENT_ALREADY_SETTLED',
-            message: `${dues.memberName} has no remaining due loan kisti available to assign.`,
+            message: `${dues.memberName} has no remaining due loan installments available to assign.`,
           };
         }
         if (amount > scopeRemaining) {
           return {
             ok: false,
             code: 'P2P_EXCEEDS_MEMBER_DUE',
-            message: `Kisti assignment (${amount}) exceeds ${dues.memberName}'s remaining assignable kisti due (${scopeRemaining}).`,
+            message: `Installment assignment (${amount}) exceeds ${dues.memberName}'s remaining assignable installment due (${scopeRemaining}).`,
           };
         }
 
@@ -1056,7 +1056,7 @@ export function validateP2pAssignmentAllocations(
           return {
             ok: false,
             code: 'P2P_EXCEEDS_MEMBER_DUE',
-            message: `Kisti #${item.installmentNumber} assignment (${amount}) exceeds ${dues.memberName}'s remaining assignable kisti due (${cap}).`,
+            message: `Installment #${item.installmentNumber} assignment (${amount}) exceeds ${dues.memberName}'s remaining assignable installment due (${cap}).`,
           };
         }
 
@@ -1086,7 +1086,7 @@ export function validateP2pAssignmentAllocations(
           return {
             ok: false,
             code: 'P2P_EXCEEDS_MEMBER_DUE',
-            message: `${dues.memberName} (${dues.memberCode}) has 0 remaining due loan kisti available to assign.`,
+            message: `${dues.memberName} (${dues.memberCode}) has 0 remaining due loan installments available to assign.`,
           };
         }
         if (amount > firstOpenDue.remainingAssignableAmount || amount > remainingKistiPool) {
@@ -1094,7 +1094,7 @@ export function validateP2pAssignmentAllocations(
           return {
             ok: false,
             code: 'P2P_EXCEEDS_MEMBER_DUE',
-            message: `Kisti #${firstOpenDue.installmentNumber} assignment (${amount}) exceeds ${dues.memberName}'s remaining assignable kisti due (${cap}).`,
+            message: `Installment #${firstOpenDue.installmentNumber} assignment (${amount}) exceeds ${dues.memberName}'s remaining assignable installment due (${cap}).`,
           };
         }
         const isPartial = amount < firstOpenDue.remainingDueBeforeP2p;

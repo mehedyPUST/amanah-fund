@@ -4897,7 +4897,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         return;
       }
       if (!Number.isFinite(installmentAmount) || installmentAmount <= 0) {
-        res.status(400).json({ error: 'Loan kisti transfer amount must be greater than zero.' });
+        res.status(400).json({ error: 'Loan installment transfer amount must be greater than zero.' });
         return;
       }
       if (billingMonth && !/^\d{4}-\d{2}$/.test(billingMonth)) {
@@ -5020,7 +5020,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
 
       if (!paymentType) {
         res.status(400).json({
-          error: 'Payment type must be "contribution" (Monthly Savings) or "installment" (Loan Kisti).',
+          error: 'Payment type must be "contribution" (Monthly Savings) or "installment" (Loan Installment).',
         });
         return;
       }
@@ -5201,7 +5201,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         .map((a) =>
           a.paymentType === 'contribution'
             ? `Monthly Savings${a.billingMonths?.length ? ` (${a.billingMonths.join(', ')})` : a.billingMonth ? ` (${a.billingMonth})` : ''}: ${a.assignedAmount}`
-            : `Qard Hasan Kisti${a.installmentNumbers?.length ? ` #${a.installmentNumbers.join(', #')}` : a.installmentNumber ? ` #${a.installmentNumber}` : ''}: ${a.assignedAmount}`
+            : `Qard Hasan Installment${a.installmentNumbers?.length ? ` #${a.installmentNumbers.join(', #')}` : a.installmentNumber ? ` #${a.installmentNumber}` : ''}: ${a.assignedAmount}`
         )
         .join(' + ');
 
@@ -5210,7 +5210,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         recipientEmail: payer.email,
         recipientName: payer.name,
         recipientUserId: payer.id,
-        subject: `P2P Payment Instruction (${createdAssignments.length > 1 ? 'Savings + Kisti' : createdAssignments[0].paymentType === 'contribution' ? 'Monthly Savings' : 'Loan Kisti'}): ${totalAssignedNow} ${draft.fundConfig.currency}`,
+        subject: `P2P Payment Instruction (${createdAssignments.length > 1 ? 'Savings + Installment' : createdAssignments[0].paymentType === 'contribution' ? 'Monthly Savings' : 'Loan Installment'}): ${totalAssignedNow} ${draft.fundConfig.currency}`,
         body: `Assalamu Alaikum ${payer.name}, Accounts Committee (${viewer.name}) assigned you to send ${totalAssignedNow} ${draft.fundConfig.currency} (${breakdownLabel}) via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) directly to ${targetLoan.borrowerName} (${targetLoan.borrowerCode}) for ${targetLoan.applicationId || targetLoan.id}.${note ? ` Note from Accounts Committee: "${note}"` : ''} Open your dashboard to view full account details and submit the transfer reference.`,
         relatedId: createdAssignments[0].id,
       });
@@ -5623,7 +5623,7 @@ apiRouter.patch(
           .map((a) =>
             a.paymentType === 'contribution'
               ? `Monthly Savings${a.billingMonths?.length ? ` (${a.billingMonths.join(', ')})` : a.billingMonth ? ` (${a.billingMonth})` : ''}: ${a.assignedAmount}`
-              : `Loan Kisti${a.installmentNumbers?.length ? ` #${a.installmentNumbers.join(', #')}` : a.installmentNumber ? ` #${a.installmentNumber}` : ''}: ${a.assignedAmount}`
+              : `Loan Installment${a.installmentNumbers?.length ? ` #${a.installmentNumbers.join(', #')}` : a.installmentNumber ? ` #${a.installmentNumber}` : ''}: ${a.assignedAmount}`
           )
           .join(' + ');
         const currency = draft.fundConfig.currency;
@@ -6235,7 +6235,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       return;
     }
     if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_TYPE_MISMATCH') {
-      res.status(400).json({ error: 'This P2P assignment is for loan kisti installment, not monthly savings.' });
+      res.status(400).json({ error: 'This P2P assignment is for loan installment, not monthly savings.' });
       return;
     }
     if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_OPEN') {
@@ -10645,7 +10645,7 @@ apiRouter.post(
             senderAccount,
             notes:
               notes ||
-              `Consolidated kisti payment (${coveredNumsLabel}, #${alloc.installmentNumber})`,
+              `Consolidated installment payment (${coveredNumsLabel}, #${alloc.installmentNumber})`,
           });
 
           const subEntry: InstallmentSubmissionEntry = {
@@ -10726,8 +10726,8 @@ apiRouter.post(
               recipientEmail: recipientUser.email,
               recipientName: recipientUser.name,
               recipientUserId: recipientUser.id,
-              subject: `P2P Kisti Transfer Sent (${coveredNumsLabel}) — Please Acknowledge (${submittedTotalAmount} ${draft.fundConfig.currency})`,
-              body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent consolidated Qard Hasan kisti (${coveredNumsLabel}, totaling ${submittedTotalAmount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${maskedRef}) directly to your personal account for ${targetLoan.applicationId || targetLoan.id}. Please acknowledge receipt in the app to post this transaction.`,
+              subject: `P2P Installment Transfer Sent (${coveredNumsLabel}) — Please Acknowledge (${submittedTotalAmount} ${draft.fundConfig.currency})`,
+              body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent consolidated Qard Hasan installment (${coveredNumsLabel}, totaling ${submittedTotalAmount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${maskedRef}) directly to your personal account for ${targetLoan.applicationId || targetLoan.id}. Please acknowledge receipt in the app to post this transaction.`,
               relatedId: `${loan.id}#${coveredAllocations[0].installmentNumber}`,
             });
           }
@@ -10739,8 +10739,8 @@ apiRouter.post(
               recipientEmail: acct.email,
               recipientName: acct.name,
               recipientUserId: acct.id,
-              subject: `Central Account Consolidated Kisti Verification: ${loan.applicationId || loan.id} (${coveredNumsLabel})`,
-              body: `${viewer.name} submitted consolidated kisti (${coveredNumsLabel}) totaling ${submittedTotalAmount} ${draft.fundConfig.currency} for ${loan.applicationId || loan.id} to Central Account via ${providerName} (${maskedRef}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
+              subject: `Central Account Consolidated Installment Verification: ${loan.applicationId || loan.id} (${coveredNumsLabel})`,
+              body: `${viewer.name} submitted consolidated installment (${coveredNumsLabel}) totaling ${submittedTotalAmount} ${draft.fundConfig.currency} for ${loan.applicationId || loan.id} to Central Account via ${providerName} (${maskedRef}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
               relatedId: `${loan.id}#${coveredAllocations[0].installmentNumber}`,
             });
           });
@@ -10754,8 +10754,8 @@ apiRouter.post(
           resourceId: `${loan.id}#${coveredAllocations[0].installmentNumber}`,
           summary:
             settlementChannel === 'p2p' && targetLoan
-              ? `${viewer.name} confirmed consolidated P2P kisti ${coveredNumsLabel} (${submittedTotalAmount}) directly to ${targetLoan.borrowerName}`
-              : `${viewer.name} submitted consolidated Central kisti ${coveredNumsLabel} (${submittedTotalAmount}) via ${providerName}`,
+              ? `${viewer.name} confirmed consolidated P2P installment ${coveredNumsLabel} (${submittedTotalAmount}) directly to ${targetLoan.borrowerName}`
+              : `${viewer.name} submitted consolidated Central installment ${coveredNumsLabel} (${submittedTotalAmount}) via ${providerName}`,
           payload: {
             loanId: loan.id,
             batchGroupId,
@@ -10788,11 +10788,11 @@ apiRouter.post(
             recipientName: borrower.name,
             fundName: latestState.fundConfig.fundName,
             currency: latestState.fundConfig.currency,
-            eventTitle: `Qard Hasan Kisti ${coveredNumsLabel} Submitted`,
+            eventTitle: `Qard Hasan Installment ${coveredNumsLabel} Submitted`,
             transactionType:
               settlementChannel === 'p2p'
-                ? 'P2P Consolidated Loan Kisti Repayment'
-                : 'Consolidated Loan Kisti Repayment',
+                ? 'P2P Consolidated Loan Installment Repayment'
+                : 'Consolidated Loan Installment Repayment',
             referenceId: `${finalLoan.id}#${coveredAllocations[0].installmentNumber}`,
             amount: submittedTotalAmount,
             statusLabel:
@@ -10801,8 +10801,8 @@ apiRouter.post(
                 : 'Pending Accounts Committee Verification',
             summaryText:
               settlementChannel === 'p2p'
-                ? `Consolidated P2P kisti transfer (${coveredNumsLabel}, ${submittedTotalAmount}) via ${providerName} was sent and awaits recipient acknowledgement.`
-                : `Consolidated kisti repayment (${coveredNumsLabel}, ${submittedTotalAmount}) via ${providerName} has been submitted for Accounts Committee verification.`,
+                ? `Consolidated P2P installment transfer (${coveredNumsLabel}, ${submittedTotalAmount}) via ${providerName} was sent and awaits recipient acknowledgement.`
+                : `Consolidated installment repayment (${coveredNumsLabel}, ${submittedTotalAmount}) via ${providerName} has been submitted for Accounts Committee verification.`,
             details: [
               { label: 'Loan ID', value: finalLoan.applicationId || finalLoan.id },
               { label: 'Covered Installments', value: coveredNumsLabel },
@@ -10861,7 +10861,7 @@ apiRouter.post(
         const rem = err.message.slice('CENTRAL_INSTALLMENT_EXCEEDS_UNASSIGNED_DUE:'.length);
         res.status(409).json({
           code: 'CENTRAL_INSTALLMENT_EXCEEDS_UNASSIGNED_DUE',
-          error: `Central Account kisti payment cannot exceed your remaining unassigned balance (${rem}) after active P2P assignments.`,
+          error: `Central Account installment payment cannot exceed your remaining unassigned balance (${rem}) after active P2P assignments.`,
         });
         return;
       }
@@ -10889,7 +10889,7 @@ apiRouter.post(
         return;
       }
       if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_TYPE_MISMATCH') {
-        res.status(400).json({ error: 'This P2P assignment is for monthly savings, not kisti.' });
+        res.status(400).json({ error: 'This P2P assignment is for monthly savings, not installments.' });
         return;
       }
       if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_OPEN') {
@@ -10931,7 +10931,7 @@ apiRouter.post(
         return;
       }
       console.error('Submit consolidated installments error:', err);
-      res.status(500).json({ error: 'Failed to submit consolidated kisti repayment.' });
+      res.status(500).json({ error: 'Failed to submit consolidated installment repayment.' });
     }
   }
 );
@@ -11191,7 +11191,7 @@ apiRouter.post(
               recipientEmail: recipientUser.email,
               recipientName: recipientUser.name,
               recipientUserId: recipientUser.id,
-              subject: `P2P Kisti Transfer Sent — Please Acknowledge Receipt (${resolvedAmount} ${draft.fundConfig.currency})`,
+              subject: `P2P Installment Transfer Sent — Please Acknowledge Receipt (${resolvedAmount} ${draft.fundConfig.currency})`,
               body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent Qard Hasan installment #${num} (${resolvedAmount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${maskedRef}) directly to your personal account for ${targetLoan.applicationId || targetLoan.id}. Please acknowledge receipt in the app to post this transaction.`,
               relatedId: `${loan.id}#${num}`,
             });
@@ -11204,7 +11204,7 @@ apiRouter.post(
               recipientEmail: acct.email,
               recipientName: acct.name,
               recipientUserId: acct.id,
-              subject: `Central Account Kisti Verification: ${loan.applicationId || loan.id} Installment #${num}`,
+              subject: `Central Account Installment Verification: ${loan.applicationId || loan.id} Installment #${num}`,
               body: `${viewer.name} submitted installment #${num} (${resolvedAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} to Central Account via ${providerName} (${maskedRef}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
               relatedId: `${loan.id}#${num}`,
             });
@@ -11321,7 +11321,7 @@ apiRouter.post(
         const rem = err.message.slice('CENTRAL_INSTALLMENT_EXCEEDS_UNASSIGNED_DUE:'.length);
         res.status(409).json({
           code: 'CENTRAL_INSTALLMENT_EXCEEDS_UNASSIGNED_DUE',
-          error: `Central Account kisti payment cannot exceed your remaining unassigned balance (${rem}) after active P2P assignments.`,
+          error: `Central Account installment payment cannot exceed your remaining unassigned balance (${rem}) after active P2P assignments.`,
         });
         return;
       }
@@ -11349,7 +11349,7 @@ apiRouter.post(
         return;
       }
       if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_TYPE_MISMATCH') {
-        res.status(400).json({ error: 'This P2P assignment is for monthly savings, not kisti.' });
+        res.status(400).json({ error: 'This P2P assignment is for monthly savings, not installments.' });
         return;
       }
       if (err instanceof Error && err.message === 'P2P_ASSIGNMENT_NOT_OPEN') {
@@ -11422,7 +11422,7 @@ apiRouter.post(
       }
       if (decision === 'dispute' && note.length < 3) {
         res.status(400).json({
-          error: 'Please enter a brief explanation when disputing a P2P kisti transfer receipt.',
+          error: 'Please enter a brief explanation when disputing a P2P installment transfer receipt.',
         });
         return;
       }
@@ -11497,7 +11497,7 @@ apiRouter.post(
               itemSub.p2pRecipientConfirmedAt = nowIso;
               itemSub.p2pRecipientConfirmedBy = viewer.id;
               itemSub.p2pRecipientNote =
-                note || 'P2P kisti receipt acknowledged by borrower recipient.';
+                note || 'P2P installment receipt acknowledged by borrower recipient.';
               itemSub.verifiedBy = viewer.id;
               itemSub.verifierName = `${viewer.name} (P2P Recipient)`;
 
@@ -11650,7 +11650,7 @@ apiRouter.post(
             inst.paidAt = nowIso;
             inst.p2pRecipientConfirmedAt = nowIso;
             inst.p2pRecipientConfirmedBy = viewer.id;
-            inst.p2pRecipientNote = note || 'P2P kisti receipt acknowledged by borrower recipient.';
+            inst.p2pRecipientNote = note || 'P2P installment receipt acknowledged by borrower recipient.';
             inst.verifiedBy = viewer.id;
             inst.verifierName = `${viewer.name} (P2P Recipient)`;
             inst.rejectionNote = undefined;
@@ -11736,8 +11736,8 @@ apiRouter.post(
                 : `P2P Installment ${kistiNumsLabel} Disputed (${loan.applicationId || loan.id})`,
             body:
               decision === 'acknowledge'
-                ? `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} confirmed receipt of your P2P kisti ${kistiNumsLabel} (${ackAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id}. Your remaining balance is now ${loan.remainingBalance} ${draft.fundConfig.currency}.`
-                : `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} disputed receipt of P2P kisti ${kistiNumsLabel} for ${loan.applicationId || loan.id}. Reason: "${note}".`,
+                ? `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} confirmed receipt of your P2P installment ${kistiNumsLabel} (${ackAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id}. Your remaining balance is now ${loan.remainingBalance} ${draft.fundConfig.currency}.`
+                : `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} disputed receipt of P2P installment ${kistiNumsLabel} for ${loan.applicationId || loan.id}. Reason: "${note}".`,
             relatedId: `${loan.id}#${num}`,
           });
         }
@@ -11750,7 +11750,7 @@ apiRouter.post(
               : 'REPAYMENT_P2P_DISPUTED',
           resourceType: 'repayment',
           resourceId: `${loan.id}#${num}`,
-          summary: `${viewer.name} ${decision === 'acknowledge' ? 'acknowledged receipt of' : 'disputed'} P2P kisti ${kistiNumsLabel} (${ackAmount}) from ${loan.borrowerName}`,
+          summary: `${viewer.name} ${decision === 'acknowledge' ? 'acknowledged receipt of' : 'disputed'} P2P installment ${kistiNumsLabel} (${ackAmount}) from ${loan.borrowerName}`,
           payload: {
             loanId: loan.id,
             installmentNumber: num,
@@ -11822,7 +11822,7 @@ apiRouter.post(
         return;
       }
       console.error('P2P installment acknowledge error:', err);
-      res.status(500).json({ error: 'Failed to process P2P kisti receipt confirmation.' });
+      res.status(500).json({ error: 'Failed to process P2P installment receipt confirmation.' });
     }
   }
 );

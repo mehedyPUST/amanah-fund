@@ -528,6 +528,7 @@ export function resolveNotificationTargetUrl(
         : '/dashboard?page=voting';
     case 'loan_repayment_notice': {
       if (
+        lower.includes('installment verification') ||
         lower.includes('kisti verification') ||
         lower.includes('repayment verification')
       ) {
