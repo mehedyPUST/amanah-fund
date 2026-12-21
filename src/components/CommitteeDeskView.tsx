@@ -3057,6 +3057,8 @@ export function CommitteeDeskView({
             onSubTabChange={setHisabSubTab}
             payerDuesList={payerDuesList}
             loadingDues={p2pPayerDuesQuery.isPending}
+            duesError={p2pPayerDuesQuery.isError}
+            onRetryDues={() => void p2pPayerDuesQuery.refetch()}
             eligibleTargets={eligibleP2pTargets}
             otherLoanApplications={otherLoanApplications}
             assignments={p2pAssignments}

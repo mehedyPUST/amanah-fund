@@ -29,8 +29,14 @@ import {
 } from '../utils/centralAccount.ts';
 import { formatBillingMonth, formatMoney, round2 } from '../utils/format.ts';
 import { StatusText } from './StatusText.tsx';
+import { MemberOutstandingSheet } from './MemberOutstandingSheet.tsx';
 
-export type HisabSubTab = 'applications' | 'payment-order' | 'dues' | 'ledger';
+export type HisabSubTab =
+  | 'applications'
+  | 'outstanding-sheet'
+  | 'payment-order'
+  | 'dues'
+  | 'ledger';
 type DuesFilter = 'all' | 'has_due' | 'assigned' | 'central' | 'cleared';
 
 interface HisabDeskDuesPanelProps {
@@ -43,6 +49,8 @@ interface HisabDeskDuesPanelProps {
   onSubTabChange: (tab: HisabSubTab) => void;
   payerDuesList: P2pMemberDuesSummary[];
   loadingDues: boolean;
+  duesError?: boolean;
+  onRetryDues?: () => void;
   eligibleTargets: P2pTargetLoanOption[];
   otherLoanApplications: LoanRequest[];
   assignments: P2pPaymentAssignment[];
@@ -67,6 +75,8 @@ export function HisabDeskDuesPanel({
   onSubTabChange,
   payerDuesList,
   loadingDues,
+  duesError = false,
+  onRetryDues,
   eligibleTargets,
   otherLoanApplications,
   assignments,
@@ -196,6 +206,11 @@ export function HisabDeskDuesPanel({
       id: 'applications',
       label: th('subTabApplications'),
       count: eligibleTargets.length,
+    },
+    {
+      id: 'outstanding-sheet',
+      label: th('subTabOutstandingSheet'),
+      count: payerDuesList.length,
     },
     ...(paymentOrderContent
       ? [
@@ -1198,6 +1213,30 @@ export function HisabDeskDuesPanel({
                 </div>
               </details>
             )}
+          </motion.div>
+        )}
+
+        {/* SUB-TAB: OVERALL MEMBER OUTSTANDING SHEET */}
+        {subTab === 'outstanding-sheet' && (
+          <motion.div
+            key="hisab-subtab-outstanding-sheet"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -2 }}
+            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <MemberOutstandingSheet
+              ccy={ccy}
+              relevantMonth={relevantMonth}
+              payerDuesList={payerDuesList}
+              loading={loadingDues}
+              error={duesError}
+              onRetry={onRetryDues}
+              canActAsAccountsCommittee={canActAsAccountsCommittee}
+              hasOpenTargetLoan={hasOpenTargetLoan}
+              onViewMemberProfile={onViewMemberProfile}
+              onAssignForMember={onAssignForMember}
+            />
           </motion.div>
         )}
 
