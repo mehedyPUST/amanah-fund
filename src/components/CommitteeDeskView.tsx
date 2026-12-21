@@ -69,6 +69,8 @@ import {
 } from './MeetingRescheduleRespondModal.tsx';
 import { CollectionGoalChart } from './CollectionGoalChart.tsx';
 import { HisabDeskDuesPanel, type HisabSubTab } from './HisabDeskDuesPanel.tsx';
+import { MonthlyPaymentOrdersView } from './MonthlyPaymentOrdersView.tsx';
+import { MultiMemberP2pAssignModal } from './MultiMemberP2pAssignModal.tsx';
 import { ProfileChangeDiffPreview } from './ProfileChangeDiffPreview.tsx';
 import { SignedLoanDossierModal } from './SignedLoanDossierModal.tsx';
 import { StatusText } from './StatusText.tsx';
@@ -233,8 +235,9 @@ export function CommitteeDeskView({
   const [p2pSubmitting, setP2pSubmitting] = useState(false);
   const [p2pStatusFilter, setP2pStatusFilter] = useState<'all' | P2pAssignmentStatus>('all');
   const [p2pTypeFilter, setP2pTypeFilter] = useState<'all' | P2pAssignmentPaymentType>('all');
-  const [hisabSubTab, setHisabSubTab] = useState<HisabSubTab>('dues');
+  const [hisabSubTab, setHisabSubTab] = useState<HisabSubTab>('applications');
   const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [multiAssignLoanId, setMultiAssignLoanId] = useState<string | null>(null);
 
   const p2pAssignmentsQuery = useQuery({
     queryKey: queryKeys.dashboard.p2pAssignments(),
@@ -878,6 +881,10 @@ export function CommitteeDeskView({
       } else if (pendingInstallments.length > 0) {
         setActiveTab('installments');
       }
+      return;
+    }
+    if (user.activeSessionRole === 'accounts_committee' && canActAsAccountsCommittee) {
+      setActiveTab('p2p-routing');
       return;
     }
     if (canConfirmCentral && pendingContributions.length > 0) {
@@ -1614,6 +1621,7 @@ export function CommitteeDeskView({
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
         queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-targets'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-payer-dues'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard', 'monthly-payment-orders'] }),
         onRefresh(),
       ]);
       toast.success(t('p2pAssignedToastTitle'), t('p2pAssignedToastDesc'));
@@ -1649,6 +1657,7 @@ export function CommitteeDeskView({
           queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
           queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-targets'] }),
           queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-payer-dues'] }),
+          queryClient.invalidateQueries({ queryKey: ['dashboard', 'monthly-payment-orders'] }),
           onRefresh(),
         ]);
         toast.info(t('p2pCancelledToastTitle'), t('p2pCancelledToastDesc'));
@@ -1682,6 +1691,7 @@ export function CommitteeDeskView({
           queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
           queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-targets'] }),
           queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-payer-dues'] }),
+          queryClient.invalidateQueries({ queryKey: ['dashboard', 'monthly-payment-orders'] }),
           onRefresh(),
         ]);
         toast.info(t('p2pCancelledToastTitle'), tP2pResp('reassignModalToastDesc'));
@@ -3069,19 +3079,22 @@ export function CommitteeDeskView({
               setAssignModalOpen(true);
             }}
             onAssignForLoan={(loanId) => {
-              setP2pTargetLoanId(loanId);
-              const target = eligibleP2pTargets.find((item) => item.loanId === loanId);
-              if (target && p2pPayerUserId === target.borrowerId) {
-                setP2pPayerUserId('');
-              }
-              setP2pBillingMonth(ALL_DUE_OPTION);
-              setP2pInstallmentNumber(ALL_DUE_OPTION);
-              setP2pContribAmountMode('full');
-              setP2pKistiAmountMode('full');
-              setAssignModalOpen(true);
+              setMultiAssignLoanId(loanId);
             }}
             onCancelAssignment={confirmCancelP2pAssignment}
             onReassignAssignment={confirmReassignP2pAssignment}
+            paymentOrderContent={
+              <MonthlyPaymentOrdersView
+                user={user}
+                config={config}
+                isGovernanceCommittee
+                embedded
+                controlledMonth={p2pRelevantMonth}
+                onMonthChange={setP2pRelevantMonth}
+                showBottomIssueBar
+                onViewMemberProfile={onViewMemberProfile}
+              />
+            }
             ledgerContent={
               <div>
                 <div className="px-4 py-4 sm:px-6 border-b border-slate-200/75 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -5015,6 +5028,56 @@ export function CommitteeDeskView({
         loan={dossierLoan}
         fundName={config?.fundName}
         onClose={() => setDossierLoan(null)}
+      />
+
+      <MultiMemberP2pAssignModal
+        open={Boolean(multiAssignLoanId)}
+        targetLoan={
+          multiAssignLoanId
+            ? eligibleP2pTargets.find((item) => item.loanId === multiAssignLoanId) || null
+            : null
+        }
+        payerDuesList={payerDuesList}
+        loadingDues={p2pPayerDuesQuery.isPending}
+        relevantMonth={p2pRelevantMonth}
+        ccy={ccy}
+        onClose={() => setMultiAssignLoanId(null)}
+        onAssigned={async (summary) => {
+          setMultiAssignLoanId(null);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
+            queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-targets'] }),
+            queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-payer-dues'] }),
+            queryClient.invalidateQueries({ queryKey: ['dashboard', 'monthly-payment-orders'] }),
+            onRefresh(),
+          ]);
+          if (summary.failedCount > 0) {
+            toast.info(
+              t('hisabDesk.multiModal.partialSuccessTitle'),
+              t('hisabDesk.multiModal.partialSuccessDesc', {
+                ok: summary.assignedCount,
+                failed: summary.failedCount,
+                error: summary.firstError || t('unexpectedError'),
+              })
+            );
+          } else if (summary.remainingAfter <= 0.005) {
+            toast.success(
+              t('hisabDesk.p2pAssignCompleteLabel'),
+              t('hisabDesk.multiModal.completeToastDesc', {
+                count: summary.assignedCount,
+                amount: formatMoney(summary.assignedTotal, ccy),
+              })
+            );
+          } else {
+            toast.success(
+              t('p2pAssignedToastTitle'),
+              t('hisabDesk.multiModal.assignedToastDesc', {
+                count: summary.assignedCount,
+                amount: formatMoney(summary.assignedTotal, ccy),
+              })
+            );
+          }
+        }}
       />
 
       <MeetingRescheduleRespondModal

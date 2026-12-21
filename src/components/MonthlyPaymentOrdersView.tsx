@@ -51,6 +51,10 @@ export interface MonthlyPaymentOrdersViewProps {
   user: PublicUser;
   config: FundConfig | null;
   isGovernanceCommittee?: boolean;
+  embedded?: boolean;
+  controlledMonth?: string;
+  onMonthChange?: (month: string) => void;
+  showBottomIssueBar?: boolean;
   onNavigateToMyPayment?: () => void;
   onNavigateToCommittees?: () => void;
   onNavigateToNotifications?: () => void;
@@ -144,6 +148,10 @@ export function MonthlyPaymentOrdersView({
   user,
   config,
   isGovernanceCommittee = false,
+  embedded = false,
+  controlledMonth,
+  onMonthChange,
+  showBottomIssueBar = false,
   onNavigateToMyPayment,
   onNavigateToCommittees,
   onNavigateToNotifications,
@@ -156,7 +164,12 @@ export function MonthlyPaymentOrdersView({
   const queryClient = useQueryClient();
 
   const initialMonth = useMemo(() => getDhakaCurrentYearMonth().monthKey, []);
-  const [selectedMonth, setSelectedMonth] = useState<string>(initialMonth);
+  const [internalMonth, setInternalMonth] = useState<string>(initialMonth);
+  const selectedMonth = controlledMonth || internalMonth;
+  const setSelectedMonth = (next: string) => {
+    setInternalMonth(next);
+    onMonthChange?.(next);
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [kindFilter, setKindFilter] = useState<KindFilter>('all');
@@ -375,77 +388,39 @@ export function MonthlyPaymentOrdersView({
   const centralAccount = report?.centralAccount ?? config?.centralAccount ?? null;
 
   return (
-    <div className="space-y-4">
+    <div className={embedded ? 'space-y-4 p-4 sm:p-6' : 'space-y-4'}>
       {/* Header Toolbar */}
-      <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4 sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-[#113142] text-slate-700 dark:text-sky-300 border border-slate-200/70 dark:border-[#244A5C]">
-                <ClipboardList className="h-4.5 w-4.5" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 truncate">
-                  {t('title')}
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                  {t('subtitle')}
-                </p>
-              </div>
-            </div>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+            {report?.issued && report.issuedMeta ? (
+              <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+                <Check className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {t('issuance.issuedLine', {
+                    month: formatMonthDisplay(report.month, locale),
+                    version: report.issuedMeta.version,
+                  })}
+                </span>
+              </span>
+            ) : report?.isDraftPreview ? (
+              <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+                <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('issuance.draftTitle')}</span>
+              </span>
+            ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Month Switcher */}
-            <div className="flex items-center rounded-lg border border-slate-200 dark:border-[#234556] bg-slate-50 dark:bg-[#071A24] overflow-hidden">
-              <button
-                type="button"
-                onClick={() => shiftMonth(-1)}
-                disabled={!canGoPrev || query.isFetching}
-                aria-label={t('controls.prevMonth')}
-                className="flex h-10 w-10 items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-[#113142] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <select
-                value={selectedMonth}
-                onChange={(e) => {
-                  setIssueDialogOpen(false);
-                  setSelectedMonth(e.target.value);
-                }}
-                aria-label={t('controls.selectMonth')}
-                className="h-10 bg-transparent px-2 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
-              >
-                {availableMonths.map((ym) => (
-                  <option
-                    key={ym}
-                    value={ym}
-                    className="bg-white text-slate-900 dark:bg-[#0B2330] dark:text-slate-100"
-                  >
-                    {formatMonthDisplay(ym, locale)}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => shiftMonth(1)}
-                disabled={!canGoNext || query.isFetching}
-                aria-label={t('controls.nextMonth')}
-                className="flex h-10 w-10 items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-[#113142] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => query.refetch()}
               disabled={query.isFetching}
               aria-label={t('controls.refresh')}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] px-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#113142] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] px-3 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#113142] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">{t('controls.refresh')}</span>
+              <RefreshCw className={`h-3.5 w-3.5 ${query.isFetching ? 'animate-spin' : ''}`} />
+              <span>{t('controls.refresh')}</span>
             </button>
 
             {canShowSchedule && (
@@ -453,15 +428,101 @@ export function MonthlyPaymentOrdersView({
                 type="button"
                 onClick={handleDownloadPdf}
                 disabled={!report || query.isLoading || exportingPdf}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 dark:bg-emerald-500 px-3.5 text-sm font-medium text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] px-3 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#113142] disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <FileDown className="h-4 w-4" />
+                <FileDown className="h-3.5 w-3.5" />
                 <span>{exportingPdf ? t('controls.generatingPdf') : t('controls.downloadPdf')}</span>
               </button>
             )}
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4 sm:p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-[#113142] text-slate-700 dark:text-sky-300 border border-slate-200/70 dark:border-[#244A5C]">
+                  <ClipboardList className="h-4.5 w-4.5" />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 truncate">
+                    {t('title')}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                    {t('subtitle')}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Month Switcher */}
+              <div className="flex items-center rounded-lg border border-slate-200 dark:border-[#234556] bg-slate-50 dark:bg-[#071A24] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(-1)}
+                  disabled={!canGoPrev || query.isFetching}
+                  aria-label={t('controls.prevMonth')}
+                  className="flex h-10 w-10 items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-[#113142] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => {
+                    setIssueDialogOpen(false);
+                    setSelectedMonth(e.target.value);
+                  }}
+                  aria-label={t('controls.selectMonth')}
+                  className="h-10 bg-transparent px-2 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
+                >
+                  {availableMonths.map((ym) => (
+                    <option
+                      key={ym}
+                      value={ym}
+                      className="bg-white text-slate-900 dark:bg-[#0B2330] dark:text-slate-100"
+                    >
+                      {formatMonthDisplay(ym, locale)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(1)}
+                  disabled={!canGoNext || query.isFetching}
+                  aria-label={t('controls.nextMonth')}
+                  className="flex h-10 w-10 items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-[#113142] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => query.refetch()}
+                disabled={query.isFetching}
+                aria-label={t('controls.refresh')}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] px-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#113142] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+              >
+                <RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">{t('controls.refresh')}</span>
+              </button>
+
+              {canShowSchedule && (
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={!report || query.isLoading || exportingPdf}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 dark:bg-emerald-500 px-3.5 text-sm font-medium text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+                >
+                  <FileDown className="h-4 w-4" />
+                  <span>{exportingPdf ? t('controls.generatingPdf') : t('controls.downloadPdf')}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Loading Skeleton */}
       {query.isLoading ? (
@@ -575,8 +636,8 @@ export function MonthlyPaymentOrdersView({
         </div>
       ) : report ? (
         <>
-          {/* Draft Preview / Official Issued Governance Bar */}
-          {report.isDraftPreview && report.canIssue ? (
+          {/* Draft Preview / Official Issued Governance Bar (hidden at top when bottom issue bar is active) */}
+          {!showBottomIssueBar && report.isDraftPreview && report.canIssue ? (
             <div className="rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/75 dark:bg-[#231B0B] p-4 space-y-3">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="space-y-1 min-w-0">
@@ -617,7 +678,7 @@ export function MonthlyPaymentOrdersView({
                 </div>
               </div>
             </div>
-          ) : report.issued && report.issuedMeta ? (
+          ) : !showBottomIssueBar && report.issued && report.issuedMeta ? (
             <div className="rounded-xl border border-emerald-200/85 dark:border-emerald-800/60 bg-emerald-50/55 dark:bg-[#08241E] px-4 py-3">
               <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
                 <div className="space-y-0.5 text-xs sm:text-sm">
@@ -667,8 +728,8 @@ export function MonthlyPaymentOrdersView({
             </div>
           ) : null}
 
-          {/* Confirmation Drawer for Issue / Re-issue */}
-          {report.canIssue && issueDialogOpen && (
+          {/* Confirmation Drawer for Issue / Re-issue (top position when standalone) */}
+          {!showBottomIssueBar && report.canIssue && issueDialogOpen && (
             <div className="rounded-xl border border-slate-300 dark:border-[#244A5C] bg-white dark:bg-[#0B2330] p-4 sm:p-5 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
@@ -1340,6 +1401,127 @@ export function MonthlyPaymentOrdersView({
               </>
             )}
           </div>
+
+          {/* Bottom-of-list Issue Monthly Payment Order Action Bar (Accounts Desk workflow) */}
+          {showBottomIssueBar && report.canIssue && (
+            <div className="rounded-xl border border-slate-200 dark:border-[#244A5C] bg-slate-50/90 dark:bg-[#081D28] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                    {report.issued && report.issuedMeta ? (
+                      <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+                        <Check className="h-4 w-4 shrink-0" />
+                        <span>
+                          {t('issuance.issuedLine', {
+                            month: formatMonthDisplay(report.month, locale),
+                            version: report.issuedMeta.version,
+                          })}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+                        <CalendarClock className="h-4 w-4 shrink-0" />
+                        <span>{t('issuance.draftTitle')}</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                    <span>
+                      {t('kpi.totalOrderVolume')}:{' '}
+                      <strong className="text-slate-900 dark:text-white">
+                        {formatMoney(report.summary.totalOrderBeforeP2p, currency)}
+                      </strong>
+                    </span>
+                    <span className="text-sky-700 dark:text-sky-400">
+                      {t('kpi.p2pAssigned')}:{' '}
+                      <strong>{formatMoney(report.summary.totalP2pAssigned, currency)}</strong>
+                    </span>
+                    <span className="text-rose-700 dark:text-rose-400">
+                      {t('kpi.centralPayable')}:{' '}
+                      <strong>{formatMoney(report.summary.totalCentralDue, currency)}</strong>
+                    </span>
+                  </div>
+                </div>
+
+                {!issueDialogOpen && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIssueNote(report.issuedMeta?.note || '');
+                      setNotifyMembers(true);
+                      setIssueDialogOpen(true);
+                    }}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Send className="h-4 w-4" />
+                    <span>
+                      {report.issued ? t('issuance.reissueBtn') : t('issuance.issueBtn')}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {issueDialogOpen && (
+                <div className="border-t border-slate-200 dark:border-[#1E3B4A] pt-4 space-y-3">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="mpo-bottom-issue-note"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-200"
+                    >
+                      {t('issuance.noteLabel')}
+                    </label>
+                    <textarea
+                      id="mpo-bottom-issue-note"
+                      rows={2}
+                      maxLength={400}
+                      value={issueNote}
+                      onChange={(e) => setIssueNote(e.target.value)}
+                      placeholder={t('issuance.notePlaceholder')}
+                      className="w-full rounded-lg border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+                    />
+                  </div>
+
+                  <label className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={notifyMembers}
+                      onChange={(e) => setNotifyMembers(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <span>
+                      {t('issuance.notifyCheckbox', { count: report.summary.totalMembers })}
+                    </span>
+                  </label>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIssueDialogOpen(false)}
+                      disabled={issueMutation.isPending}
+                      className="min-h-[40px] rounded-lg border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] px-4 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#113142] transition-colors cursor-pointer"
+                    >
+                      {t('issuance.cancelBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => issueMutation.mutate()}
+                      disabled={issueMutation.isPending}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-5 text-sm font-semibold text-white disabled:opacity-50 transition-colors cursor-pointer"
+                    >
+                      <Send className="h-4 w-4" />
+                      <span>
+                        {issueMutation.isPending
+                          ? t('issuance.issuingBtn')
+                          : report.issued
+                            ? t('issuance.confirmReissueBtn')
+                            : t('issuance.confirmIssueBtn')}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </>
       ) : null}
     </div>
