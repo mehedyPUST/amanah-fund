@@ -46,6 +46,7 @@ import { MeetingsView } from './MeetingsView.tsx';
 import { MobileDashboardShellSkeleton } from './DashboardSkeletons.tsx';
 import { HeaderNotificationBell } from './HeaderNotificationBell.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
+import { NavbarTodayDate } from './NavbarTodayDate.tsx';
 import { CommitteeDeskView, type CommitteeDeskTab } from './CommitteeDeskView.tsx';
 import { AccountProfileView } from './AccountProfileView.tsx';
 import { MemberPublicProfileView } from './MemberPublicProfileView.tsx';
@@ -3140,6 +3141,8 @@ export function DashboardShell() {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <NavbarTodayDate className="hidden lg:inline-flex" />
+
           <Link
             href="/"
             onClick={() => {
