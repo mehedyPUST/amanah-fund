@@ -311,6 +311,12 @@ import {
   sendTestPushToUser,
   upsertFcmDeviceTokenInState,
 } from './fcmService.ts';
+import {
+  applyMeetingRemindersToState,
+  getMeetingAudienceLabel,
+  isMeetingDueFor30MinReminder,
+  resolveMeetingRecipients,
+} from './meetingReminders.ts';
 
 registerVaultNotificationsCommitHook(dispatchPushForNewNotifications);
 
@@ -730,6 +736,77 @@ export async function syncOverdueInstallments(): Promise<number> {
     broadcastRealtimeEvent('notification:created', { type: 'loan_repayment_notice' });
   }
   return newlyOverdue.length;
+}
+
+let meetingReminderSweepInFlight: Promise<{ meetingsNotified: number; notificationCount: number }> | null = null;
+let lastMeetingReminderCheckMs = 0;
+
+export async function runMeetingReminderSweep(
+  nowMs = Date.now()
+): Promise<{ meetingsNotified: number; notificationCount: number }> {
+  if (meetingReminderSweepInFlight) {
+    return meetingReminderSweepInFlight;
+  }
+
+  const run = async () => {
+    const state = await loadVaultState();
+    const hasDue = (state.meetings || []).some((m) => isMeetingDueFor30MinReminder(m, nowMs));
+    if (!hasDue) {
+      return { meetingsNotified: 0, notificationCount: 0 };
+    }
+
+    let sweepResult = { meetingsNotified: 0, notificationCount: 0, emails: [] as ReturnType<typeof applyMeetingRemindersToState>['emails'] };
+    await updateVaultState((draft) => {
+      sweepResult = applyMeetingRemindersToState(draft, nowMs);
+      return draft;
+    });
+
+    if (sweepResult.meetingsNotified > 0) {
+      broadcastRealtimeEvent('meeting:updated', {
+        reminder30SentCount: sweepResult.meetingsNotified,
+      });
+      if (sweepResult.notificationCount > 0) {
+        broadcastRealtimeEvent('notification:created', {
+          type: 'meeting_scheduled',
+          reminder30: true,
+        });
+      }
+      if (sweepResult.emails.length > 0) {
+        void Promise.allSettled(
+          sweepResult.emails.map((email) =>
+            sendEmail({
+              to: email.to,
+              subject: email.subject,
+              text: email.text,
+              html: email.html,
+              category: 'general',
+            })
+          )
+        ).catch((err) => {
+          console.warn('[MeetingReminder] Background email dispatch error:', err);
+        });
+      }
+    }
+
+    return {
+      meetingsNotified: sweepResult.meetingsNotified,
+      notificationCount: sweepResult.notificationCount,
+    };
+  };
+
+  meetingReminderSweepInFlight = run().finally(() => {
+    meetingReminderSweepInFlight = null;
+  });
+  return meetingReminderSweepInFlight;
+}
+
+function maybeTriggerMeetingReminderSweep(): void {
+  const now = Date.now();
+  if (now - lastMeetingReminderCheckMs < 30 * 1000) return;
+  lastMeetingReminderCheckMs = now;
+  void runMeetingReminderSweep(now).catch((err) => {
+    console.warn('[MeetingReminder] Non-blocking sweep failed:', err);
+  });
 }
 
 export const apiRouter = Router();
@@ -18171,6 +18248,7 @@ apiRouter.post(
 
 apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
+    maybeTriggerMeetingReminderSweep();
     const state = await loadVaultState();
     const viewer = req.authUser!;
     const access = getMemberCommitteeAccess(state, viewer.id);
@@ -18357,38 +18435,8 @@ apiRouter.post(
         draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
         draft.meetings.unshift(meeting);
 
-        const access = getMemberCommitteeAccess(draft, viewer.id);
-        const audienceLabel =
-          audience === 'shura_committee'
-            ? 'Shura Committee'
-            : audience === 'accounts_committee'
-              ? 'Accounts Committee'
-              : audience === 'accounts_and_shura'
-                ? 'Accounts & Shura Committees'
-                : 'Cooperative';
-
-        const activeUsers = draft.users.filter((u) => u.status === 'active');
-        let recipients = activeUsers;
-        if (audience === 'shura_committee') {
-          recipients = activeUsers.filter(
-            (u) =>
-              u.id === viewer.id ||
-              access.shuraMembers.some((seat) => seat.memberId === u.id)
-          );
-        } else if (audience === 'accounts_committee') {
-          recipients = activeUsers.filter(
-            (u) =>
-              u.id === viewer.id ||
-              access.accountsMembers.some((seat) => seat.memberId === u.id)
-          );
-        } else if (audience === 'accounts_and_shura') {
-          recipients = activeUsers.filter(
-            (u) =>
-              u.id === viewer.id ||
-              access.accountsMembers.some((seat) => seat.memberId === u.id) ||
-              access.shuraMembers.some((seat) => seat.memberId === u.id)
-          );
-        }
+        const audienceLabel = getMeetingAudienceLabel(audience);
+        const recipients = resolveMeetingRecipients(draft, meeting, viewer.id);
 
         const whenLabel = normalizedScheduledFor;
         const whereLabel = [platform, platformLink || locationOrLink].filter(Boolean).join(' · ');
@@ -18689,9 +18737,16 @@ apiRouter.patch(
           return draft;
         }
 
+        const previousScheduledFor = target.scheduledFor;
         if (rawTitle !== undefined) target.title = rawTitle;
         if (rawAgenda !== undefined) target.agenda = rawAgenda || 'Regular cooperative treasury & member review session.';
-        if (normalizedScheduledFor !== undefined) target.scheduledFor = normalizedScheduledFor;
+        if (normalizedScheduledFor !== undefined) {
+          target.scheduledFor = normalizedScheduledFor;
+          if (normalizedScheduledFor !== previousScheduledFor) {
+            delete target.reminder30SentAt;
+            delete target.reminder30ForScheduledFor;
+          }
+        }
         if (rawPlatform !== undefined) {
           if (rawPlatform) target.platform = rawPlatform;
           else delete target.platform;
@@ -18730,49 +18785,10 @@ apiRouter.patch(
         }
 
         const effectiveAudience = target.audience || 'all_members';
-        const audienceLabel =
-          effectiveAudience === 'shura_committee'
-            ? 'Shura Committee'
-            : effectiveAudience === 'accounts_committee'
-              ? 'Accounts Committee'
-              : effectiveAudience === 'accounts_and_shura'
-                ? 'Accounts & Shura Committees'
-                : effectiveAudience === 'selected_members'
-                  ? 'Selected Members'
-                  : 'Cooperative';
+        const audienceLabel = getMeetingAudienceLabel(effectiveAudience);
 
         if (notifyMembers) {
-          const access = getMemberCommitteeAccess(draft, viewer.id);
-          const activeUsers = (draft.users || []).filter((u) => u.status === 'active');
-          const selectedIds = Array.isArray(target.audienceMemberIds) ? target.audienceMemberIds : [];
-          let recipients = activeUsers;
-          if (effectiveAudience === 'selected_members' && selectedIds.length > 0) {
-            recipients = activeUsers.filter(
-              (u) => u.id === viewer.id || u.id === target.createdById || selectedIds.includes(u.id)
-            );
-          } else if (effectiveAudience === 'shura_committee') {
-            recipients = activeUsers.filter(
-              (u) =>
-                u.id === viewer.id ||
-                u.id === target.createdById ||
-                access.shuraMembers.some((seat) => seat.memberId === u.id)
-            );
-          } else if (effectiveAudience === 'accounts_committee') {
-            recipients = activeUsers.filter(
-              (u) =>
-                u.id === viewer.id ||
-                u.id === target.createdById ||
-                access.accountsMembers.some((seat) => seat.memberId === u.id)
-            );
-          } else if (effectiveAudience === 'accounts_and_shura') {
-            recipients = activeUsers.filter(
-              (u) =>
-                u.id === viewer.id ||
-                u.id === target.createdById ||
-                access.accountsMembers.some((seat) => seat.memberId === u.id) ||
-                access.shuraMembers.some((seat) => seat.memberId === u.id)
-            );
-          }
+          const recipients = resolveMeetingRecipients(draft, target, viewer.id);
           const whereLabel = [target.platform, target.platformLink || target.locationOrLink]
             .filter(Boolean)
             .join(' · ');
@@ -18935,47 +18951,21 @@ apiRouter.patch(
           return draft;
         }
 
+        const previousStatus = target.status;
         target.status = status;
         if (status === 'completed' && !target.completedAt) {
           target.completedAt = new Date().toISOString();
         }
         if (status === 'scheduled') {
           delete target.completedAt;
+          if (previousStatus !== 'scheduled') {
+            delete target.reminder30SentAt;
+            delete target.reminder30ForScheduledFor;
+          }
         }
 
         if (notifyMembers) {
-          const access = getMemberCommitteeAccess(draft, viewer.id);
-          const activeUsers = (draft.users || []).filter((u) => u.status === 'active');
-          const effectiveAudience = target.audience || 'all_members';
-          const selectedIds = Array.isArray(target.audienceMemberIds) ? target.audienceMemberIds : [];
-          let recipients = activeUsers;
-          if (effectiveAudience === 'selected_members' && selectedIds.length > 0) {
-            recipients = activeUsers.filter(
-              (u) => u.id === viewer.id || u.id === target.createdById || selectedIds.includes(u.id)
-            );
-          } else if (effectiveAudience === 'shura_committee') {
-            recipients = activeUsers.filter(
-              (u) =>
-                u.id === viewer.id ||
-                u.id === target.createdById ||
-                access.shuraMembers.some((seat) => seat.memberId === u.id)
-            );
-          } else if (effectiveAudience === 'accounts_committee') {
-            recipients = activeUsers.filter(
-              (u) =>
-                u.id === viewer.id ||
-                u.id === target.createdById ||
-                access.accountsMembers.some((seat) => seat.memberId === u.id)
-            );
-          } else if (effectiveAudience === 'accounts_and_shura') {
-            recipients = activeUsers.filter(
-              (u) =>
-                u.id === viewer.id ||
-                u.id === target.createdById ||
-                access.accountsMembers.some((seat) => seat.memberId === u.id) ||
-                access.shuraMembers.some((seat) => seat.memberId === u.id)
-            );
-          }
+          const recipients = resolveMeetingRecipients(draft, target, viewer.id);
 
           const whereLabel = [target.platform, target.platformLink || target.locationOrLink]
             .filter(Boolean)

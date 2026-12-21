@@ -1183,6 +1183,10 @@ export interface CoopMeeting {
   createdByName: string;
   createdAt: string;
   rsvps?: MeetingRsvp[];
+  /** ISO timestamp when the automatic 30-minute pre-meeting reminder was sent */
+  reminder30SentAt?: string;
+  /** Exact scheduledFor ISO value that reminder30SentAt covers; cleared on reschedule */
+  reminder30ForScheduledFor?: string;
 }
 
 export interface ProfileChangePayload {

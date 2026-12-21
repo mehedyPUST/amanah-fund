@@ -461,6 +461,8 @@ export function normalizeVaultState(state: VaultState): VaultState {
           const createdAt = toIso(m.createdAt) || scheduledFor;
           const completedAt = toIso(m.completedAt);
           const minutesRecordedAt = toIso(m.minutesRecordedAt);
+          const reminder30SentAt = toIso(m.reminder30SentAt);
+          const reminder30ForScheduledFor = toIso(m.reminder30ForScheduledFor);
           const normalizedMinutesEntries = Array.isArray(m.minutesEntries)
             ? m.minutesEntries
                 .filter((entry) => Boolean(entry && typeof entry === 'object'))
@@ -491,6 +493,8 @@ export function normalizeVaultState(state: VaultState): VaultState {
             createdAt,
             ...(completedAt ? { completedAt } : {}),
             ...(minutesRecordedAt ? { minutesRecordedAt } : {}),
+            ...(reminder30SentAt ? { reminder30SentAt } : {}),
+            ...(reminder30ForScheduledFor ? { reminder30ForScheduledFor } : {}),
             locationOrLink,
             ...(platformLink ? { platformLink } : {}),
             status: normalizedStatus,

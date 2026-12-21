@@ -22,6 +22,7 @@ import {
   MapPin,
   PenLine,
   Pencil,
+  Phone,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -89,31 +90,43 @@ const PLATFORMS = [
 const RSVP_OPTIONS: Array<{
   id: MeetingRsvpDecision;
   label: string;
+  labelBn: string;
   description: string;
+  descriptionBn: string;
   tone: string;
 }> = [
   {
     id: 'will_join',
-    label: 'InshaAllah, I will join',
-    description: 'Count me present for this session.',
+    label: 'InshaAllah, I will attend',
+    labelBn: 'ইনশাআল্লাহ, আমি উপস্থিত থাকবো',
+    description: 'Count me in — I plan to join on time.',
+    descriptionBn: 'যথাসময়ে সভায় অংশগ্রহণ করার চেষ্টা করবো।',
     tone: 'border-emerald-300 bg-emerald-50/80 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',
   },
   {
     id: 'busy_respect',
-    label: 'I will be busy',
-    description: 'Any decision taken in the meeting, I will respect.',
+    label: 'Unable to attend',
+    labelBn: 'উপস্থিত থাকতে পারবো না',
+    description: "Sorry I can't make it; I respect all decisions made by the group.",
+    descriptionBn:
+      'দুঃখিত, ব্যস্ততার কারণে থাকতে পারছি না; সভার সকল সিদ্ধান্তে আমার পূর্ণ শ্রদ্ধা থাকবে।',
     tone: 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300',
   },
   {
     id: 'request_reschedule',
-    label: 'Request reschedule',
-    description: 'This timing is important for me — please consider moving it.',
+    label: 'Request a different time',
+    labelBn: 'সময় পরিবর্তনের অনুরোধ',
+    description: "I'd really like to join — please consider rescheduling if possible.",
+    descriptionBn:
+      'আমি এই সভায় থাকতে আগ্রহী; সম্ভব হলে সময়টি পরিবর্তনের অনুরোধ করছি।',
     tone: 'border-amber-300 bg-amber-50/80 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300',
   },
   {
     id: 'other',
-    label: 'Other',
-    description: 'Share a short custom note.',
+    label: 'Other / Share a note',
+    labelBn: 'অন্যান্য / সংক্ষিপ্ত বার্তা',
+    description: 'Leave a brief update for the host and members.',
+    descriptionBn: 'আয়োজক ও সদস্যদের জন্য আপনার সংক্ষিপ্ত বার্তা লিখুন।',
     tone: 'border-sky-300 bg-sky-50/80 text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300',
   },
 ];
@@ -317,6 +330,8 @@ export function CommunityMeetingsPanel({
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
   const [rsvpBusyId, setRsvpBusyId] = useState<string | null>(null);
   const [rsvpNote, setRsvpNote] = useState<Record<string, string>>({});
+  const [rsvpDraftDecision, setRsvpDraftDecision] = useState<Record<string, MeetingRsvpDecision>>({});
+  const rsvpNoteRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
 
   // Inline minutes editor state (saved per-author inside the meeting card)
   const [editingMinutesId, setEditingMinutesId] = useState<string | null>(null);
@@ -948,20 +963,35 @@ export function CommunityMeetingsPanel({
     }
   }
 
-  async function submitRsvp(meetingId: string, decision: MeetingRsvpDecision) {
-    const note = (rsvpNote[meetingId] || '').trim();
+  async function submitRsvp(
+    meetingId: string,
+    decision: MeetingRsvpDecision,
+    fallbackNote?: string
+  ) {
+    const note = (rsvpNote[meetingId] ?? fallbackNote ?? '').trim();
     if ((decision === 'other' || decision === 'request_reschedule') && !note) {
       toast.error(
-        'Note required',
+        isBn ? 'সংক্ষিপ্ত বার্তা প্রয়োজন' : 'Short note required',
         decision === 'other'
-          ? 'Please add a short custom note.'
-          : 'Please share why a reschedule matters for you.'
+          ? isBn
+            ? 'অনুগ্রহ করে আপনার সংক্ষিপ্ত বার্তাটি লিখুন।'
+            : 'Please share a brief note for the host and members.'
+          : isBn
+            ? 'অনুগ্রহ করে জানান কোন সময়টি আপনার জন্য সুবিধাজনক হবে।'
+            : 'Please share why another time would work better for you.'
       );
+      rsvpNoteRefs.current[meetingId]?.focus();
       return;
     }
     setRsvpBusyId(meetingId);
     try {
       await api.rsvpMeeting(meetingId, { decision, note: note || undefined });
+      setRsvpDraftDecision((prev) => {
+        if (!(meetingId in prev)) return prev;
+        const next = { ...prev };
+        delete next[meetingId];
+        return next;
+      });
       toast.success('RSVP saved', 'Your response was recorded.');
       await loadMeetings();
     } catch (err) {
@@ -1294,10 +1324,12 @@ export function CommunityMeetingsPanel({
               meeting.createdAt,
               nowTick
             );
-            const meetingInPerson = (meeting.platform || '').toLowerCase() === 'in person';
+            const meetingPlatformLower = (meeting.platform || '').trim().toLowerCase();
+            const meetingInPerson = meetingPlatformLower === 'in person';
+            const meetingPhoneCall = meetingPlatformLower === 'phone call';
             const isHttpLink =
               Boolean(link) &&
-              (/^https?:\/\//i.test(link) || (!meetingInPerson && /^[\w-]+\.[\w.-]+/.test(link)));
+              (/^https?:\/\//i.test(link) || (!meetingInPerson && !meetingPhoneCall && /^[\w-]+\.[\w.-]+/.test(link)));
             const canEditMinutes = canWriteMeetingMinutes({ ...meeting, status: meetingStatus });
             const canFinalizeMinutes = canFinalizeMeetingMinutes(meeting);
             const canManageMeeting = isSchedulerOrAdmin(meeting);
@@ -1308,10 +1340,17 @@ export function CommunityMeetingsPanel({
             const userAttended = hasUserAttendedMeeting(meeting, user.id);
             const hasExplicitScheme = Boolean(link) && /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(link);
             const safeLinkHref = hasExplicitScheme
-              ? toSafeHref(link, { allowRelative: false })
+              ? toSafeHref(link, { allowRelative: false, allowMailtoTel: meetingPhoneCall })
               : isHttpLink
                 ? toSafeHref(`https://${link}`, { allowRelative: false })
                 : undefined;
+            const platformHref =
+              !meetingInPerson && link
+                ? meetingPhoneCall && !hasExplicitScheme
+                  ? toSafeHref(`tel:${link}`, { allowRelative: false, allowMailtoTel: true })
+                  : safeLinkHref
+                : undefined;
+            const platformOpensExternal = Boolean(platformHref && /^https?:/i.test(platformHref));
             const safeAgendaPdfHref = meeting.agendaPdfUrl
               ? toSafeHref(meeting.agendaPdfUrl)
               : undefined;
@@ -1404,14 +1443,36 @@ export function CommunityMeetingsPanel({
                             <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
                               •
                             </span>
-                            <span className="inline-flex items-center gap-1">
-                              {meetingInPerson ? (
-                                <MapPin className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
-                              ) : (
-                                <Video className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
-                              )}
-                              {meeting.platform}
-                            </span>
+                            {meetingStatus === 'scheduled' && platformHref ? (
+                              <a
+                                href={platformHref}
+                                target={platformOpensExternal ? '_blank' : undefined}
+                                rel={platformOpensExternal ? 'noopener noreferrer' : undefined}
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => e.stopPropagation()}
+                                aria-label={`Open ${meeting.platform} meeting link`}
+                                className="inline-flex items-center gap-1 font-semibold text-teal-700 dark:text-teal-300 hover:text-emerald-700 dark:hover:text-emerald-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 rounded px-1 -mx-1"
+                              >
+                                {meetingPhoneCall ? (
+                                  <Phone className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                                ) : (
+                                  <Video className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                                )}
+                                <span>{meeting.platform}</span>
+                                <ExternalLink className="w-3 h-3 opacity-80" aria-hidden="true" />
+                              </a>
+                            ) : (
+                              <span className="inline-flex items-center gap-1">
+                                {meetingInPerson ? (
+                                  <MapPin className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                                ) : meetingPhoneCall ? (
+                                  <Phone className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                                ) : (
+                                  <Video className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                                )}
+                                {meeting.platform}
+                              </span>
+                            )}
                           </>
                         )}
                         {meeting.status === 'completed' && typeof meeting.attendeesCount === 'number' && (
@@ -1587,20 +1648,43 @@ export function CommunityMeetingsPanel({
 
                         {/* Logistics Row */}
                         <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-medium text-slate-700 dark:text-slate-200">
-                            {meetingInPerson ? (
-                              <MapPin
-                                className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <Video
-                                className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0"
-                                aria-hidden="true"
-                              />
-                            )}
-                            {meeting.platform || 'Platform'}
-                          </span>
+                          {meeting.status === 'scheduled' && platformHref ? (
+                            <a
+                              href={platformHref}
+                              target={platformOpensExternal ? '_blank' : undefined}
+                              rel={platformOpensExternal ? 'noopener noreferrer' : undefined}
+                              aria-label={`Open ${meeting.platform || 'meeting'} platform`}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-300 dark:border-teal-700 bg-teal-600 hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500 font-semibold text-white transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50"
+                            >
+                              {meetingPhoneCall ? (
+                                <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              ) : (
+                                <Video className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              )}
+                              <span>{meeting.platform || 'Join Platform'}</span>
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-90" aria-hidden="true" />
+                            </a>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-medium text-slate-700 dark:text-slate-200">
+                              {meetingInPerson ? (
+                                <MapPin
+                                  className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              ) : meetingPhoneCall ? (
+                                <Phone
+                                  className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Video
+                                  className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              {meeting.platform || 'Platform'}
+                            </span>
+                          )}
                           {link &&
                             meeting.status === 'scheduled' &&
                             (isHttpLink && safeLinkHref ? (
@@ -2035,61 +2119,143 @@ export function CommunityMeetingsPanel({
                         )}
 
                         {/* RSVP Section (Scheduled Meetings Only) */}
-                        {meeting.status === 'scheduled' && (
-                          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">
-                                Your Response
-                              </span>
-                              {myRsvp && (
-                                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                  Response recorded
+                        {meeting.status === 'scheduled' && (() => {
+                          const selectedDecision = rsvpDraftDecision[meeting.id] ?? myRsvp?.decision;
+                          const currentNote = rsvpNote[meeting.id] ?? myRsvp?.note ?? '';
+                          const needsNote =
+                            selectedDecision === 'request_reschedule' || selectedDecision === 'other';
+                          const hasUnsavedRsvp =
+                            Boolean(selectedDecision) &&
+                            (selectedDecision !== myRsvp?.decision ||
+                              currentNote.trim() !== (myRsvp?.note || '').trim());
+                          const isBusy = rsvpBusyId === meeting.id;
+                          return (
+                            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span
+                                  id={`rsvp-label-${meeting.id}`}
+                                  className="text-[13px] font-semibold text-slate-800 dark:text-slate-100"
+                                >
+                                  {isBn ? 'আপনার মতামত' : 'Your Response'}
                                 </span>
-                              )}
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                              {RSVP_OPTIONS.map((opt) => {
-                                const active = myRsvp?.decision === opt.id;
-                                return (
-                                  <button
-                                    key={opt.id}
-                                    type="button"
-                                    disabled={rsvpBusyId === meeting.id}
-                                    onClick={() => void submitRsvp(meeting.id, opt.id)}
-                                    className={`text-left rounded-xl border px-3.5 py-3 transition-all cursor-pointer disabled:opacity-60 ${
-                                      active
-                                        ? opt.tone + ' ring-2 ring-emerald-500/25'
-                                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-emerald-300 dark:hover:border-emerald-700'
-                                    }`}
-                                  >
-                                    <div className="text-[13.5px] font-semibold text-slate-900 dark:text-slate-50 inline-flex items-center gap-1.5 leading-snug">
-                                      {active && (
-                                        <Check
-                                          className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
-                                          aria-hidden="true"
-                                        />
+                                {myRsvp && (
+                                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                    {isBn ? 'আপনার মতামত সংরক্ষিত হয়েছে' : 'Response recorded'}
+                                  </span>
+                                )}
+                              </div>
+                              <div
+                                role="radiogroup"
+                                aria-labelledby={`rsvp-label-${meeting.id}`}
+                                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+                              >
+                                {RSVP_OPTIONS.map((opt) => {
+                                  const active = selectedDecision === opt.id;
+                                  const radioId = `rsvp-${meeting.id}-${opt.id}`;
+                                  return (
+                                    <label
+                                      key={opt.id}
+                                      htmlFor={radioId}
+                                      className={`flex items-start gap-3 text-left rounded-xl border px-3.5 py-3 transition-all select-none ${
+                                        isBusy ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                                      } ${
+                                        active
+                                          ? opt.tone + ' ring-2 ring-emerald-500/25'
+                                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-emerald-300 dark:hover:border-emerald-700'
+                                      }`}
+                                    >
+                                      <input
+                                        id={radioId}
+                                        type="radio"
+                                        name={`meeting-rsvp-${meeting.id}`}
+                                        value={opt.id}
+                                        checked={active}
+                                        disabled={isBusy}
+                                        onChange={() => {
+                                          setRsvpDraftDecision((prev) => ({
+                                            ...prev,
+                                            [meeting.id]: opt.id,
+                                          }));
+                                          const noteText = (rsvpNote[meeting.id] ?? myRsvp?.note ?? '').trim();
+                                          if (
+                                            (opt.id === 'request_reschedule' || opt.id === 'other') &&
+                                            !noteText
+                                          ) {
+                                            setTimeout(() => {
+                                              rsvpNoteRefs.current[meeting.id]?.focus();
+                                            }, 0);
+                                            return;
+                                          }
+                                          void submitRsvp(meeting.id, opt.id, myRsvp?.note);
+                                        }}
+                                        className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600 cursor-pointer disabled:cursor-not-allowed"
+                                      />
+                                      <span className="min-w-0 flex-1">
+                                        <span className="text-[13.5px] font-semibold text-slate-900 dark:text-slate-50 inline-flex items-center gap-1.5 leading-snug">
+                                          {isBn ? opt.labelBn : opt.label}
+                                        </span>
+                                        <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                                          {isBn ? opt.descriptionBn : opt.description}
+                                        </span>
+                                      </span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                              <div className="space-y-2">
+                                <textarea
+                                  ref={(el) => {
+                                    rsvpNoteRefs.current[meeting.id] = el;
+                                  }}
+                                  value={currentNote}
+                                  onChange={(e) =>
+                                    setRsvpNote((prev) => ({ ...prev, [meeting.id]: e.target.value }))
+                                  }
+                                  rows={2}
+                                  placeholder={
+                                    isBn
+                                      ? 'ঐচ্ছিক বার্তা (সময় পরিবর্তনের অনুরোধ বা অন্যান্য অপশনের জন্য আবশ্যক)…'
+                                      : 'Optional note (required when requesting a different time or sharing an update)…'
+                                  }
+                                  className={`w-full text-[13.5px] leading-relaxed rounded-xl border bg-slate-50/80 dark:bg-slate-900 px-3.5 py-2.5 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors ${
+                                    needsNote && !currentNote.trim()
+                                      ? 'border-amber-400 dark:border-amber-600'
+                                      : 'border-slate-200 dark:border-slate-700'
+                                  }`}
+                                />
+                                {selectedDecision && (needsNote || hasUnsavedRsvp) && (
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                                      {needsNote && !currentNote.trim()
+                                        ? isBn
+                                          ? 'এই অপশনের জন্য সংক্ষিপ্ত নোট লিখুন এবং সেভ করুন।'
+                                          : 'Add a short note and click Save Response.'
+                                        : isBn
+                                          ? 'আপনার উত্তর আপডেট করতে সেভ করুন।'
+                                          : 'Save to record your response.'}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        void submitRsvp(meeting.id, selectedDecision, myRsvp?.note)
+                                      }
+                                      className="inline-flex items-center gap-1.5 min-h-[36px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                                    >
+                                      {isBusy ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                      ) : (
+                                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
                                       )}
-                                      {opt.label}
-                                    </div>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                                      {opt.description}
-                                    </p>
-                                  </button>
-                                );
-                              })}
+                                      {isBn ? 'উত্তর সেভ করুন' : 'Save Response'}
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                            <textarea
-                              value={rsvpNote[meeting.id] ?? myRsvp?.note ?? ''}
-                              onChange={(e) =>
-                                setRsvpNote((prev) => ({ ...prev, [meeting.id]: e.target.value }))
-                              }
-                              rows={2}
-                              placeholder="Optional note (required when requesting a reschedule or selecting Other)…"
-                              className="w-full text-[13.5px] leading-relaxed rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900 px-3.5 py-2.5 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
-                            />
-                          </div>
-                        )}
+                          );
+                        })()}
 
                         {/* Scheduler / Admin / Assigned Minutes Taker Actions */}
                         {(canManageMeeting || (meetingStatus === 'scheduled' && canEditMinutes)) && (
