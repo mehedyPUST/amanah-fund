@@ -566,7 +566,6 @@ export async function sendTempPasswordEmail(options: {
     ...payload,
     category: 'password_reset',
     skipQueue: true,
-    bypassAuthCooldown: true,
   });
 }
 

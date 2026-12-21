@@ -14358,7 +14358,7 @@ apiRouter.patch(
   }
 );
 
-const ADMIN_TEMP_PW_EMAIL_TIMEOUT_MS = 10_000;
+const ADMIN_TEMP_PW_EMAIL_TIMEOUT_MS = 6_000;
 
 function generateStrongTempPassword(): string {
   const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -14402,13 +14402,15 @@ apiRouter.post(
       }
 
       const generatedTemp = customTemp || generateStrongTempPassword();
-      const hashed = bcrypt.hashSync(generatedTemp, 10);
+      const hashed = await bcrypt.hash(generatedTemp, 10);
 
       let targetUser: StoredUser | null = null;
       let fundName = 'Amanah Cooperative Treasury';
       let emailTemplates: EmailTemplateCollection | undefined;
+      let resolvedRequestIds: string[] = [];
+      let createdNotificationId = '';
 
-      await updateVaultState((draft) => {
+      const committedState = await updateVaultState((draft) => {
         draft.passwordResetRequests = Array.isArray(draft.passwordResetRequests)
           ? draft.passwordResetRequests
           : [];
@@ -14422,6 +14424,43 @@ apiRouter.post(
           user.authProvider === 'google' || user.authProvider === 'both' ? 'both' : 'password';
         user.tokenVersion = (user.tokenVersion ?? 0) + 1;
         delete user.passwordResetOtp;
+
+        const now = new Date().toISOString();
+        resolvedRequestIds = [];
+        draft.passwordResetRequests.forEach((r) => {
+          if (r.userId === user.id && r.status === 'pending') {
+            r.status = 'completed';
+            r.resolvedAt = now;
+            r.resolvedById = viewer.id;
+            r.resolvedByName = viewer.name;
+            r.emailSent = false;
+            resolvedRequestIds.push(r.id);
+          }
+        });
+
+        const notif = queueEmailNotification(draft, {
+          type: 'cooperative_notice',
+          recipientEmail: user.email,
+          recipientName: user.name,
+          recipientUserId: user.id,
+          subject: `Temporary Password Issued (${user.memberCode})`,
+          body: `Administrator ${viewer.name} reset your password and issued a temporary password. Please check your email or contact administration if you have not received it.`,
+          relatedId: user.id,
+        });
+        createdNotificationId = notif.id;
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'ADMIN_TEMP_PASSWORD_RESET',
+          resourceType: 'auth',
+          resourceId: user.id,
+          summary: `${viewer.name} reset password for ${user.name} (${user.memberCode}) — temporary credential issued`,
+          payload: {
+            targetUserId: user.id,
+            email: user.email,
+            resolvedRequestCount: resolvedRequestIds.length,
+          },
+        });
         return draft;
       });
 
@@ -14460,48 +14499,33 @@ apiRouter.post(
         if (emailTimeoutId) clearTimeout(emailTimeoutId);
       }
 
-      const nextState = await updateVaultState((draft) => {
-        draft.passwordResetRequests = Array.isArray(draft.passwordResetRequests)
-          ? draft.passwordResetRequests
-          : [];
-        const now = new Date().toISOString();
-        draft.passwordResetRequests.forEach((r) => {
-          if (r.userId === resolvedUser.id && r.status === 'pending') {
-            r.status = 'completed';
-            r.resolvedAt = now;
-            r.resolvedById = viewer.id;
-            r.resolvedByName = viewer.name;
-            r.emailSent = emailResult.sent;
+      const responseRequests = (committedState.passwordResetRequests || []).map((r) =>
+        resolvedRequestIds.includes(r.id) ? { ...r, emailSent: emailResult.sent } : r
+      );
+
+      if (emailResult.sent && (resolvedRequestIds.length > 0 || createdNotificationId)) {
+        const idsToMarkSent = new Set(resolvedRequestIds);
+        void updateVaultState((draft) => {
+          if (Array.isArray(draft.passwordResetRequests) && idsToMarkSent.size > 0) {
+            draft.passwordResetRequests.forEach((r) => {
+              if (idsToMarkSent.has(r.id)) {
+                r.emailSent = true;
+              }
+            });
           }
+          if (createdNotificationId) {
+            const existingNotif = (draft.emailNotifications || []).find(
+              (n) => n.id === createdNotificationId
+            );
+            if (existingNotif) {
+              existingNotif.body = `Administrator ${viewer.name} issued a temporary password for your account and dispatched it via email to ${resolvedUser.email}.`;
+            }
+          }
+          return draft;
+        }).catch((err) => {
+          console.warn('Background password reset delivery status update failed:', err);
         });
-
-        queueEmailNotification(draft, {
-          type: 'cooperative_notice',
-          recipientEmail: resolvedUser.email,
-          recipientName: resolvedUser.name,
-          recipientUserId: resolvedUser.id,
-          subject: `Temporary Password Issued (${resolvedUser.memberCode})`,
-          body: emailResult.sent
-            ? `Administrator ${viewer.name} issued a temporary password for your account and dispatched it via email to ${resolvedUser.email}.`
-            : `Administrator ${viewer.name} reset your password. Please contact administration if you did not receive the temporary credential via email.`,
-          relatedId: resolvedUser.id,
-        });
-
-        appendAuditLog(draft, {
-          actor: viewer,
-          action: 'ADMIN_TEMP_PASSWORD_RESET',
-          resourceType: 'auth',
-          resourceId: resolvedUser.id,
-          summary: `${viewer.name} reset password for ${resolvedUser.name} (${resolvedUser.memberCode}) — ${emailResult.sent ? 'temporary password emailed via SMTP' : 'SMTP not configured; issued directly'}`,
-          payload: {
-            targetUserId: resolvedUser.id,
-            email: resolvedUser.email,
-            emailSent: emailResult.sent,
-            emailReason: emailResult.reason,
-          },
-        });
-        return draft;
-      });
+      }
 
       broadcastRealtimeEvent('members:updated', { userId: resolvedUser.id });
       broadcastRealtimeEvent('notification:created', { type: 'cooperative_notice' });
@@ -14521,7 +14545,7 @@ apiRouter.post(
         memberName: resolvedUser.name,
         memberCode: resolvedUser.memberCode,
         tempPassword: emailResult.sent ? undefined : generatedTemp,
-        requests: nextState.passwordResetRequests || [],
+        requests: responseRequests,
       });
     } catch (err) {
       console.error('Admin temp password reset error:', err);

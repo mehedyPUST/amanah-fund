@@ -276,7 +276,12 @@ async function confirmSessionInvalidOnServer(tokenUsedForRequest: string | null)
   return pendingSessionCheck;
 }
 
-async function apiRequest<T>(path: string, init?: RequestInit, hasRetriedTotp = false): Promise<T> {
+async function apiRequest<T>(
+  path: string,
+  init?: RequestInit,
+  hasRetriedTotp = false,
+  timeoutMs: number = API_REQUEST_TIMEOUT_MS
+): Promise<T> {
   const sessionToken = getClientSessionToken();
   const tokenUsedForRequest = sessionToken;
   let res: Response;
@@ -294,7 +299,7 @@ async function apiRequest<T>(path: string, init?: RequestInit, hasRetriedTotp = 
           ...(init?.headers || {}),
         },
       },
-      API_REQUEST_TIMEOUT_MS
+      timeoutMs
     );
     res = await promise;
   } catch (err) {
@@ -335,7 +340,8 @@ async function apiRequest<T>(path: string, init?: RequestInit, hasRetriedTotp = 
             'X-TOTP-Code': totpCode,
           },
         },
-        true
+        true,
+        timeoutMs
       );
     }
 
@@ -1955,10 +1961,15 @@ export const api = {
       recipientEmail: string;
       memberName: string;
       memberCode: string;
-    }>(`/api/admin/members/${id}/reset-password`, {
-      method: 'POST',
-      body: JSON.stringify(tempPassword ? { tempPassword } : {}),
-    }),
+    }>(
+      `/api/admin/members/${id}/reset-password`,
+      {
+        method: 'POST',
+        body: JSON.stringify(tempPassword ? { tempPassword } : {}),
+      },
+      false,
+      35_000
+    ),
   getPreApprovedPhones: () =>
     apiRequest<{ phones: PreApprovedPhoneRecord[] }>('/api/admin/preapproved-phones'),
   addPreApprovedPhones: (payload: { phone?: string; phones?: string; label?: string }) =>
