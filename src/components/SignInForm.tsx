@@ -266,7 +266,13 @@ export function SignInForm() {
   }, []);
 
   useEffect(() => {
-    if (!authChecking && user && !noticeModal?.redirectHomeOnClose && !redirectingRef.current) {
+    if (
+      !authChecking &&
+      user &&
+      !user.mustChangePassword &&
+      !noticeModal?.redirectHomeOnClose &&
+      !redirectingRef.current
+    ) {
       redirectingRef.current = true;
       setMobileBrowseMode(false);
       return navigateWithHardFallback(router, getPostLoginTarget());
@@ -296,7 +302,9 @@ export function SignInForm() {
       setAutoLogoutNotice(null);
       setSelectedPinAccountId(res.user.id);
       setMobileBrowseMode(false);
-      openLoginSuccessModal(res.user);
+      if (!res.user.mustChangePassword) {
+        openLoginSuccessModal(res.user);
+      }
       setUser(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : tAuth('signInPage.signInFailed'));

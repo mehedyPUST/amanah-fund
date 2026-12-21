@@ -4,9 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Check,
   CheckCircle2,
-  Copy,
   Eye,
   KeyRound,
   Mail,
@@ -32,6 +30,10 @@ import { ALL_USER_ROLES, normalizeUserRoles, userHasRole } from '../utils/roles.
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
+import {
+  AdminPasswordResetModal,
+  type AdminPasswordResetTarget,
+} from './AdminPasswordResetModal.tsx';
 import { StatusText } from './StatusText.tsx';
 
 interface AdminUserManagementPanelProps {
@@ -81,69 +83,6 @@ function suggestNextAmanahMemberId(list: MemberSummary[]): string {
   return `AC${String(Math.max(1, maxNum + 1)).padStart(3, '0')}`;
 }
 
-async function copyTempPasswordToClipboard(value: string) {
-  try {
-    await navigator.clipboard.writeText(value);
-  } catch {
-    const textarea = document.createElement('textarea');
-    textarea.value = value;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    document.body.removeChild(textarea);
-  }
-}
-
-function TempPasswordCopyBox({
-  value,
-  label,
-  copyLabel,
-  copiedLabel,
-}: {
-  value: string;
-  label: string;
-  copyLabel: string;
-  copiedLabel: string;
-}) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 p-3.5 flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
-          {label}
-        </div>
-        <div className="mt-0.5 font-mono text-base font-bold tracking-wider text-slate-900 dark:text-white select-all break-all">
-          {value}
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={() => {
-          void copyTempPasswordToClipboard(value).then(() => {
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 2000);
-          });
-        }}
-        className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#001E2B] hover:bg-amber-100 dark:hover:bg-amber-900/40 text-xs font-semibold text-amber-900 dark:text-amber-200 cursor-pointer transition-colors"
-      >
-        {copied ? (
-          <>
-            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            <span>{copiedLabel}</span>
-          </>
-        ) : (
-          <>
-            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{copyLabel}</span>
-          </>
-        )}
-      </button>
-    </div>
-  );
-}
-
 export function AdminUserManagementPanel({
   members,
   currentUser,
@@ -171,6 +110,7 @@ export function AdminUserManagementPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [modal, setModal] = useState<UserMgmtModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
+  const [resetTarget, setResetTarget] = useState<AdminPasswordResetTarget | null>(null);
   const [resetRequests, setResetRequests] = useState<PasswordResetRequest[]>([]);
 
   const loadResetRequests = useCallback(async () => {
@@ -596,84 +536,12 @@ export function AdminUserManagementPanel({
     member: { id: string; name: string; memberCode: string; email: string },
     pendingReq?: PasswordResetRequest
   ) {
-    setModal({
-      mode: 'confirm',
-      tone: 'amber',
-      title: t('resetPwTitle'),
-      description: t('resetPwDesc'),
-      details: [
-        { label: t('member'), value: `${member.name} (${member.memberCode})` },
-        { label: t('email'), value: member.email },
-        ...(pendingReq ? [{ label: t('requestId'), value: pendingReq.id }] : []),
-      ],
-      inputLabel: t('customTempPwOptional'),
-      inputPlaceholder: t('customTempPwPlaceholder'),
-      inputRequired: false,
-      initialInputValue: '',
-      confirmLabel: t('generateSendTempPwBtn'),
-      run: async (inputValue: string) => {
-        const customTemp = inputValue.trim();
-        if (customTemp && customTemp.length < 6) {
-          setModal({
-            mode: 'notice',
-            tone: 'red',
-            title: t('resetPwFailedTitle'),
-            description: t('customTempPwTooShort'),
-          });
-          return;
-        }
-        setBusyId(member.id);
-        try {
-          const res = await api.adminResetMemberPassword(member.id, customTemp || undefined);
-          const errorCode = res.emailError || 'SMTP_NOT_CONFIGURED';
-          const isNotConfigured = errorCode === 'SMTP_NOT_CONFIGURED';
-          setModal({
-            mode: 'notice',
-            tone: res.emailSent ? 'emerald' : 'amber',
-            title: res.emailSent
-              ? t('tempPwSentTitle')
-              : isNotConfigured
-                ? t('tempPwNoSmtpTitle')
-                : t('tempPwEmailFailedTitle'),
-            description: res.emailSent
-              ? t('tempPwSentDesc', { email: res.recipientEmail })
-              : t('tempPwNoSmtpDesc', {
-                  name: res.memberName,
-                  error: errorCode,
-                }),
-            details: [
-              { label: t('member'), value: `${res.memberName} (${res.memberCode})` },
-              {
-                label: t('emailDispatch'),
-                value: res.emailSent ? t('deliveredViaSmtp') : t('notDelivered'),
-              },
-            ],
-            customContent:
-              !res.emailSent && res.tempPassword ? (
-                <TempPasswordCopyBox
-                  value={res.tempPassword}
-                  label={t('tempPassword')}
-                  copyLabel={t('copyTempPassword')}
-                  copiedLabel={t('copiedTempPassword')}
-                />
-              ) : undefined,
-          });
-          try {
-            await Promise.all([loadResetRequests(), onRefreshAll()]);
-          } catch {
-            // Keep the reset result & temp password visible even if background refresh fails
-          }
-        } catch (err) {
-          setModal({
-            mode: 'notice',
-            tone: 'red',
-            title: t('resetPwFailedTitle'),
-            description: err instanceof Error ? err.message : t('resetPwFailedDesc'),
-          });
-        } finally {
-          setBusyId(null);
-        }
-      },
+    setResetTarget({
+      id: member.id,
+      name: member.name,
+      memberCode: member.memberCode,
+      email: member.email,
+      pendingRequest: pendingReq,
     });
   }
 
@@ -2067,6 +1935,13 @@ export function AdminUserManagementPanel({
         }
         onClose={() => {
           if (!modalBusy) setModal(null);
+        }}
+      />
+      <AdminPasswordResetModal
+        target={resetTarget}
+        onClose={() => setResetTarget(null)}
+        onCompleted={async () => {
+          await Promise.all([loadResetRequests(), onRefreshAll()]);
         }}
       />
     </section>

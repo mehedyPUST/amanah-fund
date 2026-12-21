@@ -603,6 +603,13 @@ const passwordResetVerifyLimiter = createRateLimiter({
   message: 'Too many OTP verification attempts. Please wait a few minutes and try again.',
 });
 
+const adminPasswordResetLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 20,
+  keyPrefix: 'admin-pwd-reset',
+  message: 'Too many admin password reset actions. Please wait a few minutes and try again.',
+});
+
 const uploadRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   maxRequests: 40,
@@ -756,7 +763,10 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
       return;
     }
 
-    const state = await loadVaultState();
+    let state = await loadVaultState();
+    if (state.users.length === 0) {
+      state = await loadVaultState({ bypassCache: true });
+    }
     if (state.users.length === 0) {
       res.status(401).json({
         error:
@@ -764,7 +774,23 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
       });
       return;
     }
-    const user = state.users.find((u) => u.email.toLowerCase() === email);
+    let user = state.users.find((u) => u.email.toLowerCase() === email);
+    let passwordMatched =
+      user && user.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
+
+    // Retry once against fresh storage in case a password reset just occurred on another worker
+    if (!user || !passwordMatched) {
+      const freshState = await loadVaultState({ bypassCache: true });
+      const freshUser = freshState.users.find((u) => u.email.toLowerCase() === email);
+      if (freshUser) {
+        state = freshState;
+        user = freshUser;
+        passwordMatched = freshUser.passwordHash
+          ? await bcrypt.compare(password, freshUser.passwordHash)
+          : false;
+      }
+    }
+
     if (!user) {
       res.status(401).json({ error: 'Invalid email or password.' });
       return;
@@ -776,7 +802,7 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
       });
       return;
     }
-    if (!bcrypt.compareSync(password, user.passwordHash)) {
+    if (!passwordMatched) {
       res.status(401).json({ error: 'Invalid email or password.' });
       return;
     }
@@ -819,7 +845,9 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
     const token = signAuthToken(user, initialBaseRole, initialSessionRole);
     setAuthCookie(req, res, token);
 
-    await updateVaultState((draft) => {
+    res.json({ user: sanitized, sessionToken: token });
+
+    void updateVaultState((draft) => {
       appendAuditLog(draft, {
         actor: sanitized,
         action: 'AUTH_LOGIN',
@@ -829,14 +857,17 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
         payload: { email: sanitized.email, role: sanitized.role },
       });
       return draft;
-    });
-
-    broadcastRealtimeEvent('audit:updated', {
-      action: 'AUTH_LOGIN',
-      resourceType: 'auth',
-      resourceId: sanitized.id,
-    });
-    res.json({ user: sanitized, sessionToken: token });
+    })
+      .then(() => {
+        broadcastRealtimeEvent('audit:updated', {
+          action: 'AUTH_LOGIN',
+          resourceType: 'auth',
+          resourceId: sanitized.id,
+        });
+      })
+      .catch((auditErr) => {
+        console.warn('Background login audit write failed:', auditErr);
+      });
   } catch (err) {
     console.error('Login error:', err);
     res.status(500).json({ error: 'Authentication service failed.' });
@@ -1205,6 +1236,7 @@ apiRouter.post('/auth/reset-password-otp', passwordResetVerifyLimiter, async (re
         target.authProvider === 'google' || target.authProvider === 'both' ? 'both' : 'password';
       target.tokenVersion = (target.tokenVersion || 0) + 1;
       delete target.passwordResetOtp;
+      delete target.mustChangePassword;
 
       const nowIso = new Date(nowMs).toISOString();
       draft.passwordResetRequests = Array.isArray(draft.passwordResetRequests)
@@ -2945,6 +2977,15 @@ apiRouter.post('/auth/pin-login', authRateLimiter, async (req, res) => {
       }
 
       const verifiedUser = user!;
+      if (verifiedUser.mustChangePassword) {
+        failureResult = {
+          status: 403,
+          code: 'PASSWORD_CHANGE_REQUIRED',
+          message:
+            'Your password was reset by an administrator. Please sign in with your email and temporary password to set a new personal password.',
+        };
+        return draft;
+      }
       matchedDeviceName = verification.device.deviceName;
       const initialSanitized = sanitizeUserWithSessionRoles(draft, verifiedUser);
       const initialSessionRole = initialSanitized.activeSessionRole || 'member';
@@ -3134,6 +3175,8 @@ apiRouter.get('/profile', requireAuth, async (req: AuthenticatedRequest, res) =>
 
 apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
     const viewer = req.authUser!;
     const currentPassword = String(req.body?.currentPassword || '');
     const newPassword = String(req.body?.newPassword || '');
@@ -3142,21 +3185,38 @@ apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedReques
       res.status(400).json({ error: 'New password must be at least 6 characters long.' });
       return;
     }
+    if (Buffer.byteLength(newPassword, 'utf8') > 72) {
+      res.status(400).json({ error: 'New password must be 72 characters or fewer.' });
+      return;
+    }
 
+    const hashedNew = await bcrypt.hash(newPassword, 10);
     let updatedUser: ReturnType<typeof sanitizeUser> | null = null;
     let rotatedSessionToken: string | undefined;
-    await updateVaultState((draft) => {
+    await updateVaultState(async (draft) => {
       const target = draft.users.find((u) => u.id === viewer.id);
       if (!target) return draft;
 
+      const wasForcedChange = Boolean(target.mustChangePassword);
+      if (wasForcedChange && newPassword.length < 8) {
+        throw new Error('FORCED_PASSWORD_TOO_SHORT');
+      }
+
       if (target.passwordHash) {
-        if (!currentPassword || !bcrypt.compareSync(currentPassword, target.passwordHash)) {
+        const matchesCurrent = currentPassword
+          ? await bcrypt.compare(currentPassword, target.passwordHash)
+          : false;
+        if (!matchesCurrent) {
           throw new Error('INVALID_CURRENT_PASSWORD');
+        }
+        if (wasForcedChange && (await bcrypt.compare(newPassword, target.passwordHash))) {
+          throw new Error('SAME_AS_TEMP_PASSWORD');
         }
       }
 
-      target.passwordHash = bcrypt.hashSync(newPassword, 10);
+      target.passwordHash = hashedNew;
       target.tokenVersion = (target.tokenVersion ?? 0) + 1;
+      delete target.mustChangePassword;
       if (target.authProvider === 'google') {
         target.authProvider = 'both';
       }
@@ -3176,8 +3236,13 @@ apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedReques
         action: 'MEMBER_PASSWORD_CHANGED',
         resourceType: 'auth',
         resourceId: target.id,
-        summary: `${target.name} (${target.memberCode}) changed their account password directly`,
-        payload: { userId: target.id },
+        summary: wasForcedChange
+          ? `${target.name} (${target.memberCode}) replaced their temporary password on first sign-in`
+          : `${target.name} (${target.memberCode}) changed their account password directly`,
+        payload: {
+          userId: target.id,
+          forcedFirstLoginChange: wasForcedChange,
+        },
       });
 
       return draft;
@@ -3205,6 +3270,16 @@ apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedReques
   } catch (err) {
     if (err instanceof Error && err.message === 'INVALID_CURRENT_PASSWORD') {
       res.status(403).json({ error: 'Current password is incorrect.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'FORCED_PASSWORD_TOO_SHORT') {
+      res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+      return;
+    }
+    if (err instanceof Error && err.message === 'SAME_AS_TEMP_PASSWORD') {
+      res.status(400).json({
+        error: 'Please choose a new password that is different from your temporary password.',
+      });
       return;
     }
     console.error('Password change error:', err);
@@ -14390,14 +14465,21 @@ apiRouter.post(
   '/admin/members/:id/reset-password',
   requireAuth,
   requireRole(['admin']),
+  adminPasswordResetLimiter,
   async (req: AuthenticatedRequest, res) => {
     try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.setHeader('Pragma', 'no-cache');
       if (!(await assertStepUpTotp(req, res))) return;
       const viewer = req.authUser!;
       const targetId = String(req.params.id || '');
       const customTemp = String(req.body?.tempPassword || '').trim();
       if (customTemp && customTemp.length < 6) {
         res.status(400).json({ error: 'Temporary password must be at least 6 characters.' });
+        return;
+      }
+      if (customTemp && Buffer.byteLength(customTemp, 'utf8') > 72) {
+        res.status(400).json({ error: 'Temporary password must be 72 characters or fewer.' });
         return;
       }
 
@@ -14423,6 +14505,7 @@ apiRouter.post(
         user.authProvider =
           user.authProvider === 'google' || user.authProvider === 'both' ? 'both' : 'password';
         user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+        user.mustChangePassword = true;
         delete user.passwordResetOtp;
 
         const now = new Date().toISOString();

@@ -91,6 +91,7 @@ export interface StoredUser {
   encryptedActivationOtp?: EncryptedEnvelope;
   activationMeta?: StoredMemberActivationMeta;
   passwordResetOtp?: StoredPasswordResetOtp;
+  mustChangePassword?: boolean;
 }
 
 export interface StoredPasswordResetOtp {

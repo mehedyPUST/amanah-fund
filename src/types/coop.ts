@@ -210,6 +210,7 @@ export interface PublicUser {
   notificationPreferences?: NotificationPreferences;
   mobileOverviewIcons?: MobileMemberOverviewIconsConfig | null;
   themePreference?: ThemePreference;
+  mustChangePassword?: boolean;
   registrationDetails?: UserRegistrationDetails;
 }
 

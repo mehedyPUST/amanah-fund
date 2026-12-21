@@ -63,6 +63,7 @@ import {
   type IncomingForegroundPush,
 } from '../utils/fcmClient.ts';
 import { installGlobalMobileHaptics, triggerHaptic } from '../utils/haptics.ts';
+import { ForcePasswordChangeModal } from './ForcePasswordChangeModal.tsx';
 import { OfflineIndicator } from './OfflineIndicator.tsx';
 import { PwaBootSplash } from './PwaBootSplash.tsx';
 import { ToastProvider } from './ToastProvider.tsx';
@@ -1266,6 +1267,15 @@ export function AppProviders({
             >
               <ToastProvider>
                 {children}
+                <ForcePasswordChangeModal
+                  open={Boolean(user?.mustChangePassword)}
+                  userEmail={user?.email}
+                  onSuccess={(updatedUser) => {
+                    setUser(updatedUser);
+                    void queryClient.invalidateQueries();
+                  }}
+                  onLogout={logout}
+                />
                 <OfflineIndicator />
                 <PwaBootSplash />
               </ToastProvider>

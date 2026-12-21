@@ -135,6 +135,7 @@ export function sanitizeUser(
     user.themePreference === 'classic'
       ? { themePreference: user.themePreference }
       : {}),
+    ...(user.mustChangePassword ? { mustChangePassword: true } : {}),
   };
 }
 
@@ -563,6 +564,24 @@ export async function requireAuth(
       ? { activeSessionRole: matchedSession.sessionRole, sessionRoleLocked: true }
       : undefined
   );
+
+  if (user.mustChangePassword) {
+    const requestPath = String(req.originalUrl || req.path || '').split('?')[0];
+    const allowedWhileForced =
+      requestPath === '/api/auth/me' ||
+      requestPath === '/api/auth/logout' ||
+      requestPath === '/api/profile/password' ||
+      requestPath === '/auth/me' ||
+      requestPath === '/auth/logout' ||
+      requestPath === '/profile/password';
+    if (!allowedWhileForced) {
+      res.status(403).json({
+        error: 'Please set a new personal password before continuing.',
+        code: 'PASSWORD_CHANGE_REQUIRED',
+      });
+      return;
+    }
+  }
   next();
 }
 
