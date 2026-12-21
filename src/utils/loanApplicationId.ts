@@ -3,6 +3,9 @@ import { getDhakaCurrentYearMonth } from './format.ts';
 import { isLoanOnOrAfterProjectStart } from './projectDates.ts';
 
 const LEGACY_GENERATED_APP_ID_REGEX = /^APP-QH-\d{8}-[A-F0-9]+$/i;
+const MONTH_LETTERS = 'ABCDEFGHIJKL';
+const NEW_QH_APP_ID_REGEX = /^QH[^-]+-(\d{2})([A-L])-(\d+)$/i;
+const OLD_QH_APP_ID_REGEX = /^QH(\d+)Y(\d{4})M(\d{2})/i;
 
 export function normalizeLoanApplicantCode(memberCode?: string): string {
   const cleaned = String(memberCode || '')
@@ -11,6 +14,15 @@ export function normalizeLoanApplicantCode(memberCode?: string): string {
     .replace(/[^A-Za-z0-9]/g, '')
     .toUpperCase();
   return cleaned || 'AC000';
+}
+
+export function normalizeLoanMemberNumber(memberCode?: string): string {
+  const applicantCode = normalizeLoanApplicantCode(memberCode);
+  const digitsOnly = applicantCode.replace(/^[A-Z]+/i, '').replace(/\D/g, '');
+  if (digitsOnly) {
+    return digitsOnly.length >= 3 ? digitsOnly : digitsOnly.padStart(3, '0');
+  }
+  return applicantCode || '000';
 }
 
 export function isLegacyOrMissingLoanApplicationId(
@@ -30,9 +42,9 @@ export function generateUniqueLoanApplicationId(
   }
 ): string {
   const { year, month } = getDhakaCurrentYearMonth(now);
-  const yearStr = String(year);
-  const monthStr = String(month).padStart(2, '0');
-  const accountSegment = normalizeLoanApplicantCode(options?.memberCode);
+  const yearShort = String(year).slice(-2);
+  const monthLetter = MONTH_LETTERS[Math.min(11, Math.max(0, month - 1))] || 'A';
+  const memberNumber = normalizeLoanMemberNumber(options?.memberCode);
   const projectStart = options?.projectStartDate || '';
 
   const existing = new Set<string>();
@@ -56,10 +68,25 @@ export function generateUniqueLoanApplicationId(
       projectLoansThroughYear += 1;
     }
 
-    const qhMatch = /^QH(\d+)Y(\d{4})M(\d{2})/i.exec(loan.applicationId || '');
-    if (qhMatch) {
-      const parsedSerial = Number(qhMatch[1]);
-      const parsedYear = Number(qhMatch[2]);
+    const appId = loan.applicationId || '';
+    const newMatch = NEW_QH_APP_ID_REGEX.exec(appId);
+    if (newMatch) {
+      const parsedYear = 2000 + Number(newMatch[1]);
+      const parsedSerial = Number(newMatch[3]);
+      if (
+        Number.isFinite(parsedSerial) &&
+        (!Number.isFinite(parsedYear) || parsedYear <= year) &&
+        parsedSerial > maxSerial
+      ) {
+        maxSerial = parsedSerial;
+      }
+      continue;
+    }
+
+    const oldMatch = OLD_QH_APP_ID_REGEX.exec(appId);
+    if (oldMatch) {
+      const parsedSerial = Number(oldMatch[1]);
+      const parsedYear = Number(oldMatch[2]);
       if (
         Number.isFinite(parsedSerial) &&
         (!Number.isFinite(parsedYear) || parsedYear <= year) &&
@@ -73,13 +100,13 @@ export function generateUniqueLoanApplicationId(
   let nextSerial = Math.max(projectLoansThroughYear, maxSerial) + 1;
   while (nextSerial < 1000000) {
     const serialStr = String(nextSerial).padStart(3, '0');
-    const candidate = `QH${serialStr}Y${yearStr}M${monthStr}${accountSegment}`;
+    const candidate = `QH${memberNumber}-${yearShort}${monthLetter}-${serialStr}`;
     if (!existing.has(candidate.toUpperCase())) {
       return candidate;
     }
     nextSerial += 1;
   }
-  return `QH${String(nextSerial).padStart(3, '0')}Y${yearStr}M${monthStr}${accountSegment}`;
+  return `QH${memberNumber}-${yearShort}${monthLetter}-${String(nextSerial).padStart(3, '0')}`;
 }
 
 export function backfillLegacyLoanApplicationIds(

@@ -329,7 +329,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(data.loan.amount).toBe(15000.46);
     expect(data.loan.installmentMonths).toBe(6);
     expect(data.loan.status).toBe('pending_shura_review');
-    expect(data.loan.applicationId).toMatch(/^QH001Y\d{4}M\d{2}AC002$/);
+    expect(data.loan.applicationId).toMatch(/^QH002-\d{2}[A-L]-001$/);
     expect(data.loan.applicantSignature?.authMethod).toBe('password');
     expect(data.loan.signedApplicationJson?.applicationId).toBe(data.loan.applicationId);
     expect(data.loan.signedApplicationJson?.documentSha256).toBeTruthy();
@@ -529,7 +529,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(memberOv.personal.eligibility.noActiveLoan).toBe(false);
     expect(memberOv.personal.eligibility.activeLoanId).toBe(loan.id);
     expect(memberOv.personal.eligibility.activeApplicationId).toBe(loan.applicationId);
-    expect(memberOv.personal.eligibility.activeApplicationId).toMatch(/^QH001Y\d{4}M\d{2}AC002$/);
+    expect(memberOv.personal.eligibility.activeApplicationId).toMatch(/^QH002-\d{2}[A-L]-001$/);
     expect(memberOv.treasury.pendingShuraReviewCount).toBe(1);
 
     const borrowerLoansRes = await fetch(`${baseUrl}/api/loans`, {
@@ -1128,7 +1128,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(header).toBe('%PDF-');
   });
 
-  it('generates Qard Hasan application IDs in QH{serial}Y{YYYY}M{MM}{AccountID} format with cumulative project serial', () => {
+  it('generates Qard Hasan application IDs in QH{memberNumber}-{YY}{MonthLetter}-{serial} format with cumulative project serial', () => {
     const dec2026 = new Date('2026-12-15T10:00:00.000Z');
     const jan2027 = new Date('2027-01-10T10:00:00.000Z');
 
@@ -1136,7 +1136,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       memberCode: 'AC001',
       projectStartDate: '2026-01-01',
     });
-    expect(first).toBe('QH001Y2026M12AC001');
+    expect(first).toBe('QH001-26L-001');
 
     const existingWithPreProject = [
       {
@@ -1146,7 +1146,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       },
       {
         id: 'qh-2026-001',
-        applicationId: 'QH001Y2026M12AC001',
+        applicationId: 'QH001-26L-001',
         requestedAt: '2026-12-15T10:00:00.000Z',
       },
     ] as LoanRequest[];
@@ -1155,7 +1155,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       memberCode: 'AC-002',
       projectStartDate: '2026-01-01',
     });
-    expect(second).toBe('QH002Y2026M12AC002');
+    expect(second).toBe('QH002-26L-002');
 
     const thirdNextYear = generateUniqueLoanApplicationId(
       [
@@ -1172,7 +1172,24 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
         projectStartDate: '2026-01-01',
       }
     );
-    expect(thirdNextYear).toBe('QH003Y2027M01AC001');
+    expect(thirdNextYear).toBe('QH001-27A-003');
+
+    // Keeps serial continuity when older QH{serial}Y{YYYY}M{MM}{code} records exist
+    const afterLegacyQh = generateUniqueLoanApplicationId(
+      [
+        {
+          id: 'qh-old-fmt',
+          applicationId: 'QH007Y2026M12AC005',
+          requestedAt: '2026-12-15T10:00:00.000Z',
+        } as LoanRequest,
+      ],
+      dec2026,
+      {
+        memberCode: 'AC003',
+        projectStartDate: '2026-01-01',
+      }
+    );
+    expect(afterLegacyQh).toBe('QH003-26L-008');
   });
 
   it('backfills legacy or missing loan application IDs while preserving valid QH and custom fixture IDs', () => {
@@ -1216,8 +1233,8 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
 
     const migrated = backfillLegacyLoanApplicationIds(loans, users, '2026-01-01');
     expect(migrated[1].applicationId).toBe('QH001Y2026M12AC001');
-    expect(migrated[2].applicationId).toMatch(/^QH\d{3}Y2026M12AC002$/);
-    expect(migrated[0].applicationId).toMatch(/^QH\d{3}Y2026M12AC001$/);
+    expect(migrated[2].applicationId).toMatch(/^QH002-26L-\d{3}$/);
+    expect(migrated[0].applicationId).toMatch(/^QH001-26L-\d{3}$/);
     expect(migrated[0].applicationId).not.toBe(migrated[2].applicationId);
     expect(migrated[0].signedApplicationJson?.applicationId).toBe(migrated[0].applicationId);
     expect(migrated[3].applicationId).toBe('APP-QH-P2P-1');
