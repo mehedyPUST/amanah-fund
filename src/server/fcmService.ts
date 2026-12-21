@@ -19,6 +19,7 @@ import type {
   SessionRole,
   UserRole,
 } from '../types/coop.ts';
+import { getCommitteeDeskUrlSlug } from '../utils/navigation.ts';
 import { userHasRole } from '../utils/roles.ts';
 import { updateVaultState, type VaultState } from './db.ts';
 import { getMemberCommitteeAccess, type CommitteeAccessSummary } from './loanWorkflowService.ts';
@@ -313,13 +314,13 @@ export function resolveNotificationTargetUrl(
       case 'member_code_updated':
         return '/dashboard?page=my-profile';
       case 'contribution_placed_manager':
-        return isStaff ? '/dashboard?page=committee-desk' : '/dashboard?page=monthly-contribution';
+        return isStaff ? '/dashboard?page=governance-desk' : '/dashboard?page=monthly-contribution';
       case 'p2p_payment_assigned':
         return lower.includes('installment') || subject.includes('কিস্তি')
           ? '/dashboard?page=qard-hasan'
           : '/dashboard?page=monthly-contribution';
       case 'p2p_assignment_reassignment_needed':
-        return isStaff ? '/dashboard?page=committee-desk&tab=p2p-routing' : '/dashboard?page=notifications';
+        return isStaff ? '/dashboard?page=governance-desk&tab=p2p-routing' : '/dashboard?page=notifications';
       case 'p2p_assignment_payment_details':
         return '/dashboard?page=qard-hasan';
       case 'contribution_accepted':
@@ -330,7 +331,7 @@ export function resolveNotificationTargetUrl(
           : '/dashboard?page=monthly-contribution';
       case 'loan_vote_requested':
         if (isStaff && (lower.includes('initiate vote') || lower.includes('ready to initiate'))) {
-          return '/dashboard?page=committee-desk';
+          return '/dashboard?page=governance-desk';
         }
         return '/dashboard?page=voting';
       case 'decision_vote_requested':
@@ -403,7 +404,10 @@ export function resolveNotificationTargetUrl(
     case 'contribution_placed_manager': {
       const reviewerRole = pickDepositReviewerRole();
       if (reviewerRole) {
-        return appendPushRoleParam('/dashboard?page=committee-desk&tab=contributions', reviewerRole);
+        return appendPushRoleParam(
+          `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=contributions`,
+          reviewerRole
+        );
       }
       return appendPushRoleParam('/dashboard?page=monthly-contribution', personalRoleParam);
     }
@@ -417,7 +421,10 @@ export function resolveNotificationTargetUrl(
     case 'p2p_assignment_reassignment_needed': {
       const reviewerRole = pickAccountsOrAdminRole();
       if (reviewerRole) {
-        return appendPushRoleParam('/dashboard?page=committee-desk&tab=p2p-routing', reviewerRole);
+        return appendPushRoleParam(
+          `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=p2p-routing`,
+          reviewerRole
+        );
       }
       return '/dashboard?page=notifications';
     }
@@ -434,7 +441,10 @@ export function resolveNotificationTargetUrl(
     case 'loan_shura_review_requested': {
       const reviewerRole = pickShuraOrAdminRole();
       if (reviewerRole) {
-        return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', reviewerRole);
+        return appendPushRoleParam(
+          `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=qard-hasan`,
+          reviewerRole
+        );
       }
       return hasMemberRole
         ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
@@ -443,20 +453,26 @@ export function resolveNotificationTargetUrl(
     case 'loan_accounts_handover': {
       if (lower.includes('cheque disbursement ready')) {
         if (isBankHolder) {
-          return appendPushRoleParam('/dashboard?page=committee-desk&tab=contributions', 'bank_holder');
+          return appendPushRoleParam('/dashboard?page=bank-desk&tab=contributions', 'bank_holder');
         }
         const accountsRole = pickAccountsOrAdminRole();
         if (accountsRole) {
-          return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', accountsRole);
+          return appendPushRoleParam(
+            `/dashboard?page=${getCommitteeDeskUrlSlug(accountsRole)}&tab=qard-hasan`,
+            accountsRole
+          );
         }
       }
       if (lower.includes('accounts disbursement required')) {
         const accountsRole = pickAccountsOrAdminRole();
         if (accountsRole) {
-          return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', accountsRole);
+          return appendPushRoleParam(
+            `/dashboard?page=${getCommitteeDeskUrlSlug(accountsRole)}&tab=qard-hasan`,
+            accountsRole
+          );
         }
         if (isBankHolder) {
-          return appendPushRoleParam('/dashboard?page=committee-desk&tab=contributions', 'bank_holder');
+          return appendPushRoleParam('/dashboard?page=bank-desk&tab=contributions', 'bank_holder');
         }
       }
       if (
@@ -470,7 +486,10 @@ export function resolveNotificationTargetUrl(
       }
       const fallbackAccountsRole = pickAccountsOrAdminRole();
       if (fallbackAccountsRole) {
-        return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', fallbackAccountsRole);
+        return appendPushRoleParam(
+          `/dashboard?page=${getCommitteeDeskUrlSlug(fallbackAccountsRole)}&tab=qard-hasan`,
+          fallbackAccountsRole
+        );
       }
       return hasMemberRole
         ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
@@ -486,7 +505,10 @@ export function resolveNotificationTargetUrl(
               ? 'admin'
               : null;
         if (deskRole) {
-          return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', deskRole);
+          return appendPushRoleParam(
+            `/dashboard?page=${getCommitteeDeskUrlSlug(deskRole)}&tab=qard-hasan`,
+            deskRole
+          );
         }
       }
       // voting is visible in admin, shura_member, and member (hidden in accounts_committee / bank_holder)
@@ -511,13 +533,19 @@ export function resolveNotificationTargetUrl(
       ) {
         const reviewerRole = pickDepositReviewerRole();
         if (reviewerRole) {
-          return appendPushRoleParam('/dashboard?page=committee-desk&tab=installments', reviewerRole);
+          return appendPushRoleParam(
+            `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=installments`,
+            reviewerRole
+          );
         }
       }
       if (lower.includes('reschedule request')) {
         const reviewerRole = pickAccountsOrAdminRole();
         if (reviewerRole) {
-          return appendPushRoleParam('/dashboard?page=committee-desk&tab=qard-hasan', reviewerRole);
+          return appendPushRoleParam(
+            `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=qard-hasan`,
+            reviewerRole
+          );
         }
       }
       return hasMemberRole

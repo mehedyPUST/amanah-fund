@@ -17,14 +17,18 @@ import {
   ALL_COMMITTEE_DESK_TABS,
   canAccessCommitteeDeskTab,
   canAccessDashboardSection,
+  canActiveRoleOpenDeskSlug,
   canActiveRoleOpenSection,
   getAllowedCommitteeDeskTabs,
+  getAllowedSessionRolesForDeskSlug,
   getAllowedSessionRolesForDeskTab,
   getAllowedSessionRolesForSection,
+  getCommitteeDeskUrlSlug,
   getDashboardSectionLabel,
   getDeskLabel,
   getRoleSidebarSections,
   normalizeRequestedDashboardSection,
+  resolveCommitteeDeskSlugToRole,
   resolveDashboardRoleAccess,
   resolveRoleAccessForSessionRole,
   resolveSectionAlias,
@@ -650,5 +654,46 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'accounts_committee',
       'bank_holder',
     ]);
+  });
+
+  it('maps each committee desk to a distinct semantic URL slug with legacy alias support', () => {
+    expect(getCommitteeDeskUrlSlug('shura_member')).toBe('shura-desk');
+    expect(getCommitteeDeskUrlSlug('accounts_committee')).toBe('accounts-desk');
+    expect(getCommitteeDeskUrlSlug('bank_holder')).toBe('bank-desk');
+    expect(getCommitteeDeskUrlSlug('admin')).toBe('governance-desk');
+
+    expect(resolveCommitteeDeskSlugToRole('shura-desk')).toBe('shura_member');
+    expect(resolveCommitteeDeskSlugToRole('accounts-desk')).toBe('accounts_committee');
+    expect(resolveCommitteeDeskSlugToRole('bank-desk')).toBe('bank_holder');
+    expect(resolveCommitteeDeskSlugToRole('governance-desk')).toBe('admin');
+    expect(resolveCommitteeDeskSlugToRole('committee-desk')).toBeNull();
+    expect(resolveCommitteeDeskSlugToRole('unknown-desk')).toBeNull();
+
+    expect(resolveSectionAlias('shura-desk', { isAdmin: false })).toBe('committee-desk');
+    expect(resolveSectionAlias('accounts-desk', { isAdmin: false })).toBe('committee-desk');
+    expect(resolveSectionAlias('bank-desk', { isAdmin: false })).toBe('committee-desk');
+    expect(resolveSectionAlias('governance-desk', { isAdmin: true })).toBe('committee-desk');
+
+    const shuraAccess = resolveRoleAccessForSessionRole('shura_member');
+    const accountsAccess = resolveRoleAccessForSessionRole('accounts_committee');
+    const bankAccess = resolveRoleAccessForSessionRole('bank_holder');
+    const adminAccess = resolveRoleAccessForSessionRole('admin');
+
+    expect(canActiveRoleOpenDeskSlug('shura-desk', shuraAccess)).toBe(true);
+    expect(canActiveRoleOpenDeskSlug('accounts-desk', shuraAccess)).toBe(false);
+    expect(canActiveRoleOpenDeskSlug('accounts-desk', accountsAccess)).toBe(true);
+    expect(canActiveRoleOpenDeskSlug('bank-desk', bankAccess)).toBe(true);
+    expect(canActiveRoleOpenDeskSlug('shura-desk', bankAccess)).toBe(false);
+    expect(canActiveRoleOpenDeskSlug('governance-desk', accountsAccess)).toBe(false);
+    expect(canActiveRoleOpenDeskSlug('shura-desk', adminAccess)).toBe(true);
+    expect(canActiveRoleOpenDeskSlug('governance-desk', adminAccess)).toBe(true);
+
+    expect(getAllowedSessionRolesForDeskSlug('shura-desk')).toEqual(['admin', 'shura_member']);
+    expect(getAllowedSessionRolesForDeskSlug('accounts-desk')).toEqual([
+      'admin',
+      'accounts_committee',
+    ]);
+    expect(getAllowedSessionRolesForDeskSlug('bank-desk')).toEqual(['admin', 'bank_holder']);
+    expect(getAllowedSessionRolesForDeskSlug('governance-desk')).toEqual(['admin']);
   });
 });

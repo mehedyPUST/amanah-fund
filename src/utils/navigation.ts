@@ -21,6 +21,78 @@ export type MyAmanahRequestedTab =
   | 'contributions'
   | 'qard-hasan';
 
+export type CommitteeDeskUrlSlug =
+  | 'shura-desk'
+  | 'accounts-desk'
+  | 'bank-desk'
+  | 'governance-desk';
+
+export function getCommitteeDeskUrlSlug(
+  sessionRole?: SessionRole | null,
+  baseRole?: UserRole | null
+): CommitteeDeskUrlSlug {
+  if (sessionRole === 'shura_member') return 'shura-desk';
+  if (sessionRole === 'accounts_committee') return 'accounts-desk';
+  if (sessionRole === 'bank_holder') return 'bank-desk';
+  if (sessionRole === 'admin' || baseRole === 'admin') return 'governance-desk';
+  return 'governance-desk';
+}
+
+export function resolveCommitteeDeskSlugToRole(
+  rawPage: string | null | undefined
+): SessionRole | null {
+  switch (rawPage) {
+    case 'shura-desk':
+      return 'shura_member';
+    case 'accounts-desk':
+      return 'accounts_committee';
+    case 'bank-desk':
+      return 'bank_holder';
+    case 'governance-desk':
+      return 'admin';
+    default:
+      return null;
+  }
+}
+
+export function getCommitteeDeskSlugLabel(
+  slug: CommitteeDeskUrlSlug,
+  locale: AppLocale = 'bn'
+): string {
+  const targetRole = resolveCommitteeDeskSlugToRole(slug);
+  return getDeskLabel(targetRole === 'admin' ? 'admin' : 'member', locale, targetRole);
+}
+
+export function getAllowedSessionRolesForDeskSlug(slug: CommitteeDeskUrlSlug): SessionRole[] {
+  switch (slug) {
+    case 'shura-desk':
+      return ['admin', 'shura_member'];
+    case 'accounts-desk':
+      return ['admin', 'accounts_committee'];
+    case 'bank-desk':
+      return ['admin', 'bank_holder'];
+    case 'governance-desk':
+      return ['admin'];
+  }
+}
+
+export function canActiveRoleOpenDeskSlug(
+  slug: CommitteeDeskUrlSlug,
+  access: Pick<DashboardRoleAccess, 'isAdmin' | 'isShuraMember' | 'isAccountsMember' | 'isBankHolderMember'>
+): boolean {
+  if (access.isAdmin) return true;
+  switch (slug) {
+    case 'shura-desk':
+      return access.isShuraMember;
+    case 'accounts-desk':
+      return access.isAccountsMember;
+    case 'bank-desk':
+      return access.isBankHolderMember;
+    case 'governance-desk':
+      return false;
+  }
+}
+
 export type DashboardPersonalRoleContext = Partial<
   Pick<
     DashboardOverview['personal'],
@@ -276,7 +348,7 @@ export function normalizeRequestedDashboardSection(
         ? 'site-activity'
         : rawRequested === 'email-queue'
           ? 'site-settings'
-          : rawRequested === 'manager-desk'
+          : rawRequested === 'manager-desk' || resolveCommitteeDeskSlugToRole(rawRequested) !== null
             ? 'committee-desk'
             : rawRequested === 'ballot'
               ? 'voting'
@@ -450,7 +522,7 @@ export function resolveSectionAlias(
         ? 'site-activity'
         : rawRequested === 'email-queue'
           ? 'site-settings'
-          : rawRequested === 'manager-desk'
+          : rawRequested === 'manager-desk' || resolveCommitteeDeskSlugToRole(rawRequested) !== null
             ? 'committee-desk'
             : rawRequested === 'ballot'
               ? 'voting'

@@ -129,6 +129,7 @@ interface CommitteeDeskViewProps {
   meetings: CoopMeeting[];
   profileChangeRequests: ProfileChangeRequest[];
   requestedTab?: { tab: CommitteeDeskTab; key: number } | null;
+  onTabChange?: (tab: CommitteeDeskTab) => void;
   onViewMemberProfile?: (memberId: string) => void;
   onNavigateToMeetings?: () => void;
   onNavigateToVoting?: () => void;
@@ -156,6 +157,7 @@ export function CommitteeDeskView({
   meetings,
   profileChangeRequests,
   requestedTab = null,
+  onTabChange,
   onViewMemberProfile,
   onNavigateToMeetings,
   onNavigateToVoting,
@@ -1891,6 +1893,7 @@ export function CommitteeDeskView({
                 onClick={() => {
                   hasUserSelectedTabRef.current = true;
                   setActiveTab(tab.id);
+                  onTabChange?.(tab.id);
                 }}
                 className={`relative min-h-[44px] py-2.5 text-xs sm:text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 rounded-t ${
                   active
@@ -2996,6 +2999,7 @@ export function CommitteeDeskView({
                                 hasUserSelectedTabRef.current = true;
                                 setP2pTargetLoanId(loan.id);
                                 setActiveTab('p2p-routing');
+                                onTabChange?.('p2p-routing');
                               }}
                               className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50/80 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
                             >

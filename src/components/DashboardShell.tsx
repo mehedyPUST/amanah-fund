@@ -103,15 +103,21 @@ import {
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import {
   ALL_COMMITTEE_DESK_TABS,
+  type CommitteeDeskUrlSlug,
   canAccessCommitteeDeskTab,
   canAccessDashboardSection,
+  canActiveRoleOpenDeskSlug,
   canActiveRoleOpenSection,
+  getAllowedSessionRolesForDeskSlug,
   getAllowedSessionRolesForDeskTab,
   getAllowedSessionRolesForSection,
+  getCommitteeDeskSlugLabel,
+  getCommitteeDeskUrlSlug,
   getDashboardSectionLabel,
   getDeskLabel,
   getRoleSidebarSections,
   normalizeRequestedDashboardSection,
+  resolveCommitteeDeskSlugToRole,
   resolveDashboardRoleAccess,
   resolveRoleAccessForSessionRole,
   resolveSectionAlias,
@@ -423,6 +429,7 @@ export function DashboardShell() {
   } | null>(null);
   const [accessDeniedState, setAccessDeniedState] = useState<{
     targetSection: DashboardSectionId;
+    deskSlug?: CommitteeDeskUrlSlug;
     deskTab?: CommitteeDeskTab;
     myAmanahTab?: MyAmanahTab;
     targetLabel: string;
@@ -1202,41 +1209,59 @@ export function DashboardShell() {
     (
       targetSection: DashboardSectionId,
       options?: {
+        deskSlug?: CommitteeDeskUrlSlug;
         deskTab?: CommitteeDeskTab;
         myAmanahTab?: MyAmanahTab;
       }
     ) => {
       const deskTab = options?.deskTab;
+      const deskSlug = options?.deskSlug;
       const isDeskTabDenied = Boolean(deskTab);
-      const allowedRoles = isDeskTabDenied && deskTab
-        ? getAllowedSessionRolesForDeskTab(deskTab)
-        : getAllowedSessionRolesForSection(targetSection);
-      const switchableRoles = allowedRoles.filter(
+      const allowedRoles = deskSlug
+        ? isDeskTabDenied && deskTab
+          ? getAllowedSessionRolesForDeskSlug(deskSlug).filter((role) =>
+              getAllowedSessionRolesForDeskTab(deskTab).includes(role)
+            )
+          : getAllowedSessionRolesForDeskSlug(deskSlug)
+        : isDeskTabDenied && deskTab
+          ? getAllowedSessionRolesForDeskTab(deskTab)
+          : getAllowedSessionRolesForSection(targetSection);
+      const effectiveAllowedRoles =
+        allowedRoles.length > 0
+          ? allowedRoles
+          : isDeskTabDenied && deskTab
+            ? getAllowedSessionRolesForDeskTab(deskTab)
+            : getAllowedSessionRolesForSection(targetSection);
+      const switchableRoles = effectiveAllowedRoles.filter(
         (role) => role !== activeSessionRole && grantedRoles.includes(role)
       );
+      const deskDisplayLabel = deskSlug
+        ? getCommitteeDeskSlugLabel(deskSlug, locale)
+        : canActiveRoleOpenSection('committee-desk', roleAccess)
+          ? getDeskLabel(roleAccess.baseRole, locale, activeSessionRole)
+          : getDashboardSectionLabel('committee-desk', 'member', locale, null);
       const targetLabel =
         isDeskTabDenied && deskTab
-          ? `${
-              canActiveRoleOpenSection('committee-desk', roleAccess)
-                ? getDeskLabel(roleAccess.baseRole, locale, activeSessionRole)
-                : getDashboardSectionLabel('committee-desk', 'member', locale, null)
-            } · ${tDash(`accessDenied.deskTabs.${deskTab}`)}`
-          : getDashboardSectionLabel(
-              targetSection,
-              sessionRoleToBaseRole(allowedRoles[0] ?? 'member'),
-              locale,
-              allowedRoles[0]
-            );
+          ? `${deskDisplayLabel} · ${tDash(`accessDenied.deskTabs.${deskTab}`)}`
+          : deskSlug
+            ? deskDisplayLabel
+            : getDashboardSectionLabel(
+                targetSection,
+                sessionRoleToBaseRole(effectiveAllowedRoles[0] ?? 'member'),
+                locale,
+                effectiveAllowedRoles[0]
+              );
 
       triggerHaptic('warning');
       drawerHistoryPushedRef.current = false;
       setMobileNavOpen(false);
       setAccessDeniedState({
         targetSection,
+        deskSlug,
         deskTab,
         myAmanahTab: options?.myAmanahTab,
         targetLabel,
-        allowedRoles,
+        allowedRoles: effectiveAllowedRoles,
         switchableRoles,
       });
     },
@@ -1248,7 +1273,8 @@ export function DashboardShell() {
       sectionId: DashboardSectionId,
       closeMobile = true,
       pushHistory = true,
-      preserveBillingMonth = false
+      preserveBillingMonth = false,
+      deskTabOverride?: CommitteeDeskTab
     ) => {
       const requestedAmanahTab: MyAmanahTab | null =
         !isAdmin && sectionId === 'monthly-contribution'
@@ -1323,24 +1349,30 @@ export function DashboardShell() {
       }
       if (pushHistory && typeof window !== 'undefined') {
         const url = new URL(window.location.href);
+        const pageParam =
+          targetId === 'committee-desk'
+            ? getCommitteeDeskUrlSlug(roleAccess.activeSessionRole, roleAccess.baseRole)
+            : targetId;
         const expectedTabParam =
-          targetId === 'my-amanah' &&
-          requestedAmanahTab &&
-          requestedAmanahTab !== 'payment-assignment'
-            ? requestedAmanahTab
-            : targetId === 'balance-sheet' &&
-                requestedLedgerTab &&
-                requestedLedgerTab !== 'sheet'
-              ? requestedLedgerTab
-              : targetId === 'members' &&
-                  requestedDirectoryTab &&
-                  requestedDirectoryTab !== 'members'
-                ? requestedDirectoryTab
-                : targetId === 'fund-overview' && requestedOverviewTab === 'analytics'
-                  ? 'analytics'
-                  : null;
+          targetId === 'committee-desk' && deskTabOverride
+            ? deskTabOverride
+            : targetId === 'my-amanah' &&
+                requestedAmanahTab &&
+                requestedAmanahTab !== 'payment-assignment'
+              ? requestedAmanahTab
+              : targetId === 'balance-sheet' &&
+                  requestedLedgerTab &&
+                  requestedLedgerTab !== 'sheet'
+                ? requestedLedgerTab
+                : targetId === 'members' &&
+                    requestedDirectoryTab &&
+                    requestedDirectoryTab !== 'members'
+                  ? requestedDirectoryTab
+                  : targetId === 'fund-overview' && requestedOverviewTab === 'analytics'
+                    ? 'analytics'
+                    : null;
         const alreadyOnTarget =
-          url.searchParams.get('page') === targetId &&
+          url.searchParams.get('page') === pageParam &&
           (url.searchParams.get('tab') || null) === expectedTabParam &&
           !url.searchParams.has('memberId') &&
           !url.searchParams.has('dm');
@@ -1350,7 +1382,7 @@ export function DashboardShell() {
           if (alreadyOnTarget || (targetId === 'fund-overview' && !expectedTabParam && !url.searchParams.get('page') && !url.searchParams.has('memberId') && !url.searchParams.has('dm'))) {
             window.history.back();
           } else {
-            url.searchParams.set('page', targetId);
+            url.searchParams.set('page', pageParam);
             if (expectedTabParam) {
               url.searchParams.set('tab', expectedTabParam);
             } else {
@@ -1358,10 +1390,10 @@ export function DashboardShell() {
             }
             url.searchParams.delete('memberId');
             url.searchParams.delete('dm');
-            window.history.replaceState({ page: targetId, tab: expectedTabParam }, '', url);
+            window.history.replaceState({ page: pageParam, tab: expectedTabParam }, '', url);
           }
         } else if (!alreadyOnTarget) {
-          url.searchParams.set('page', targetId);
+          url.searchParams.set('page', pageParam);
           if (expectedTabParam) {
             url.searchParams.set('tab', expectedTabParam);
           } else {
@@ -1369,7 +1401,7 @@ export function DashboardShell() {
           }
           url.searchParams.delete('memberId');
           url.searchParams.delete('dm');
-          window.history.pushState({ page: targetId, tab: expectedTabParam }, '', url);
+          window.history.pushState({ page: pageParam, tab: expectedTabParam }, '', url);
         }
       } else if (closeMobile && drawerHistoryPushedRef.current && typeof window !== 'undefined') {
         drawerHistoryPushedRef.current = false;
@@ -1476,7 +1508,7 @@ export function DashboardShell() {
         return;
       }
       setManagerDeskTabRequest({ tab, key: Date.now() });
-      navigateToPage('committee-desk', true);
+      navigateToPage('committee-desk', true, true, false, tab);
     },
     [navigateToPage, openAccessDeniedModal, roleAccess]
   );
@@ -1643,8 +1675,12 @@ export function DashboardShell() {
                         ? 'analytics'
                         : null);
 
+              const canonicalPageParam =
+                targetSection === 'committee-desk'
+                  ? getCommitteeDeskUrlSlug(nextAccess.activeSessionRole, nextAccess.baseRole)
+                  : targetSection;
               const canonicalUrl = new URL(window.location.href);
-              canonicalUrl.searchParams.set('page', targetSection);
+              canonicalUrl.searchParams.set('page', canonicalPageParam);
               if (canonicalTab) {
                 canonicalUrl.searchParams.set('tab', canonicalTab);
               } else {
@@ -1658,7 +1694,7 @@ export function DashboardShell() {
               canonicalUrl.searchParams.delete('role');
               canonicalUrl.searchParams.delete('dm');
               window.history.replaceState(
-                { page: targetSection, tab: canonicalTab },
+                { page: canonicalPageParam, tab: canonicalTab },
                 '',
                 canonicalUrl
               );
@@ -1718,10 +1754,23 @@ export function DashboardShell() {
       }
 
       const aliasedSection = resolveSectionAlias(rawRequested, roleAccess);
+      const requestedDeskSlug: CommitteeDeskUrlSlug | null =
+        rawRequested && resolveCommitteeDeskSlugToRole(rawRequested) !== null
+          ? (rawRequested as CommitteeDeskUrlSlug)
+          : null;
+      const activeDeskSlug = getCommitteeDeskUrlSlug(
+        roleAccess.activeSessionRole,
+        roleAccess.baseRole
+      );
 
       // Defer access checks until session and committee overview finish loading so
       // committee members do not get a false Access Denied flash on hard reload.
-      if (!roleReady && aliasedSection && !canActiveRoleOpenSection(aliasedSection, roleAccess)) {
+      if (
+        !roleReady &&
+        aliasedSection &&
+        (!canActiveRoleOpenSection(aliasedSection, roleAccess) ||
+          (requestedDeskSlug && !canActiveRoleOpenDeskSlug(requestedDeskSlug, roleAccess)))
+      ) {
         return;
       }
 
@@ -1729,7 +1778,8 @@ export function DashboardShell() {
         roleReady &&
         aliasedSection &&
         !(aliasedSection === 'member-profile' && !requestedMemberId) &&
-        !canActiveRoleOpenSection(aliasedSection, roleAccess)
+        (!canActiveRoleOpenSection(aliasedSection, roleAccess) ||
+          (requestedDeskSlug && !canActiveRoleOpenDeskSlug(requestedDeskSlug, roleAccess)))
       ) {
         const safeSection: DashboardSectionId = canActiveRoleOpenSection(
           activeSectionRef.current,
@@ -1737,12 +1787,13 @@ export function DashboardShell() {
         )
           ? activeSectionRef.current
           : 'fund-overview';
+        const safePageParam = safeSection === 'committee-desk' ? activeDeskSlug : safeSection;
         const canonicalUrl = new URL(window.location.href);
-        canonicalUrl.searchParams.set('page', safeSection);
+        canonicalUrl.searchParams.set('page', safePageParam);
         canonicalUrl.searchParams.delete('tab');
         canonicalUrl.searchParams.delete('memberId');
         canonicalUrl.searchParams.delete('dm');
-        window.history.replaceState({ page: safeSection }, '', canonicalUrl);
+        window.history.replaceState({ page: safePageParam }, '', canonicalUrl);
 
         const deniedDeskTab =
           aliasedSection === 'committee-desk' &&
@@ -1765,6 +1816,7 @@ export function DashboardShell() {
 
         setActiveSection(safeSection);
         openAccessDeniedModal(aliasedSection, {
+          deskSlug: requestedDeskSlug ?? undefined,
           deskTab: deniedDeskTab,
           myAmanahTab: deniedAmanahTab,
         });
@@ -1783,17 +1835,22 @@ export function DashboardShell() {
         requestedDeskTab &&
         !canAccessCommitteeDeskTab(requestedDeskTab, roleAccess)
       ) {
+        const resolvedDeskPage =
+          requestedDeskSlug && roleAccess.isAdmin ? requestedDeskSlug : activeDeskSlug;
         const canonicalUrl = new URL(window.location.href);
-        canonicalUrl.searchParams.set('page', 'committee-desk');
+        canonicalUrl.searchParams.set('page', resolvedDeskPage);
         canonicalUrl.searchParams.delete('tab');
         canonicalUrl.searchParams.delete('memberId');
         canonicalUrl.searchParams.delete('dm');
-        window.history.replaceState({ page: 'committee-desk' }, '', canonicalUrl);
+        window.history.replaceState({ page: resolvedDeskPage }, '', canonicalUrl);
 
         setViewingMemberId(null);
         setNavDirection(resolveNavDirection(activeSectionRef.current, 'committee-desk'));
         setActiveSection('committee-desk');
-        openAccessDeniedModal('committee-desk', { deskTab: requestedDeskTab });
+        openAccessDeniedModal('committee-desk', {
+          deskSlug: requestedDeskSlug ?? undefined,
+          deskTab: requestedDeskTab,
+        });
         return;
       }
 
@@ -1875,8 +1932,15 @@ export function DashboardShell() {
                   ? 'analytics'
                   : null;
 
+      const canonicalPageSlug =
+        valid === 'committee-desk'
+          ? requestedDeskSlug && roleAccess.isAdmin
+            ? requestedDeskSlug
+            : activeDeskSlug
+          : valid;
+
       if (
-        (rawRequested && rawRequested !== valid) ||
+        (rawRequested && rawRequested !== canonicalPageSlug) ||
         normalizedTarget.wasRedirected ||
         (normalizedTarget.section === 'member-profile' && !requestedMemberId) ||
         (valid === 'committee-desk' && rawTab && !keepDeskTabParam) ||
@@ -1885,7 +1949,7 @@ export function DashboardShell() {
         (valid === 'fund-overview' && rawTab && rawTab !== canonicalSubTab)
       ) {
         const canonicalUrl = new URL(window.location.href);
-        canonicalUrl.searchParams.set('page', valid);
+        canonicalUrl.searchParams.set('page', canonicalPageSlug);
         if (canonicalSubTab) {
           canonicalUrl.searchParams.set('tab', canonicalSubTab);
         } else {
@@ -1895,7 +1959,7 @@ export function DashboardShell() {
         canonicalUrl.searchParams.delete('dm');
         window.history.replaceState(
           {
-            page: valid,
+            page: canonicalPageSlug,
             tab: canonicalSubTab,
           },
           '',
@@ -2007,6 +2071,17 @@ export function DashboardShell() {
             window.history.replaceState({ page: 'fund-overview' }, '', url);
           }
         } else if (
+          activeSectionRef.current === 'committee-desk' &&
+          typeof window !== 'undefined'
+        ) {
+          const nextDeskSlug = getCommitteeDeskUrlSlug(nextAccess.activeSessionRole, nextAccess.baseRole);
+          const url = new URL(window.location.href);
+          url.searchParams.set('page', nextDeskSlug);
+          url.searchParams.delete('tab');
+          url.searchParams.delete('memberId');
+          url.searchParams.delete('dm');
+          window.history.replaceState({ page: nextDeskSlug }, '', url);
+        } else if (
           activeSectionRef.current === 'balance-sheet' &&
           nextRole === 'bank_holder' &&
           typeof window !== 'undefined'
@@ -2091,9 +2166,13 @@ export function DashboardShell() {
             ? nextMyAmanahTab
             : nextLedgerTab ?? nextDirectoryTab ?? nextOverviewTab);
 
+        const effectivePageParam =
+          effectiveTarget === 'committee-desk'
+            ? getCommitteeDeskUrlSlug(nextRole, sessionRoleToBaseRole(nextRole))
+            : effectiveTarget;
         if (typeof window !== 'undefined') {
           const url = new URL(window.location.href);
-          url.searchParams.set('page', effectiveTarget);
+          url.searchParams.set('page', effectivePageParam);
           if (expectedTabParam) {
             url.searchParams.set('tab', expectedTabParam);
           } else {
@@ -2101,7 +2180,11 @@ export function DashboardShell() {
           }
           url.searchParams.delete('memberId');
           url.searchParams.delete('dm');
-          window.history.replaceState({ page: effectiveTarget, tab: expectedTabParam }, '', url);
+          window.history.replaceState(
+            { page: effectivePageParam, tab: expectedTabParam },
+            '',
+            url
+          );
         }
 
         setAccessDeniedState(null);
@@ -3974,13 +4057,7 @@ export function DashboardShell() {
                     onNavigateToNotifications={() => navigateToPage('notifications', false)}
                     onNavigateToP2pDesk={
                       canAccessCommitteeDeskTab('p2p-routing', roleAccess)
-                        ? () => {
-                            setManagerDeskTabRequest((prev) => ({
-                              tab: 'p2p-routing',
-                              key: prev.key + 1,
-                            }));
-                            navigateToPage('committee-desk', false);
-                          }
+                        ? () => openManagerDeskTab('p2p-routing')
                         : undefined
                     }
                     onViewMemberProfile={handleViewMemberProfile}
@@ -4066,6 +4143,25 @@ export function DashboardShell() {
                     meetings={meetings}
                     profileChangeRequests={profileChangeRequests}
                     requestedTab={managerDeskTabRequest}
+                    onTabChange={(tab) => {
+                      setManagerDeskTabRequest({ tab, key: Date.now() });
+                      if (typeof window !== 'undefined') {
+                        const url = new URL(window.location.href);
+                        const currentPage = url.searchParams.get('page');
+                        const deskSlug =
+                          roleAccess.isAdmin &&
+                          currentPage &&
+                          resolveCommitteeDeskSlugToRole(currentPage) !== null
+                            ? currentPage
+                            : getCommitteeDeskUrlSlug(
+                                roleAccess.activeSessionRole,
+                                roleAccess.baseRole
+                              );
+                        url.searchParams.set('page', deskSlug);
+                        url.searchParams.set('tab', tab);
+                        window.history.replaceState({ page: deskSlug, tab }, '', url);
+                      }
+                    }}
                     onViewMemberProfile={handleViewMemberProfile}
                     onNavigateToMeetings={() => navigateToPage('meetings', false)}
                     onNavigateToVoting={() => navigateToPage('voting', false)}
