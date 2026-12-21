@@ -250,13 +250,13 @@ export function Navbar() {
       setMobileBrowseMode(false);
       await logout();
     } catch {
-      // Always continue redirecting home even if teardown reported an error
+      // Always continue redirecting to login even if teardown reported an error
     } finally {
       setMobileOpen(false);
       if (typeof window !== 'undefined') {
-        window.location.replace('/');
+        window.location.replace('/login');
       } else {
-        router.replace('/');
+        router.replace('/login');
       }
       setSigningOut(false);
     }

@@ -747,7 +747,7 @@ export function AppProviders({
       clearLocalSessionState();
       void clearCachedHtmlPages();
       if (window.location.pathname.startsWith('/dashboard')) {
-        window.location.replace('/');
+        window.location.replace('/login');
       }
     };
 
@@ -1323,7 +1323,15 @@ export function AppProviders({
                     setUser(updatedUser);
                     void queryClient.invalidateQueries();
                   }}
-                  onLogout={logout}
+                  onLogout={async () => {
+                    try {
+                      await logout();
+                    } finally {
+                      if (typeof window !== 'undefined') {
+                        window.location.replace('/login');
+                      }
+                    }
+                  }}
                 />
                 <OfflineIndicator />
                 <PwaBootSplash />

@@ -2255,12 +2255,12 @@ export function DashboardShell() {
     try {
       await logout();
     } catch {
-      // Always continue redirecting home even if teardown reported a client error
+      // Always continue redirecting to login even if teardown reported a client error
     } finally {
       if (typeof window !== 'undefined') {
-        window.location.replace('/');
+        window.location.replace('/login');
       } else {
-        router.replace('/');
+        router.replace('/login');
       }
       window.setTimeout(() => {
         signingOutRef.current = false;
