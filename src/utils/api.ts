@@ -440,6 +440,7 @@ async function apiRequest<T>(
       !isWorkspaceOAuthRoute &&
       !isRoleSwitchRoute &&
       path !== '/api/auth/login' &&
+      path !== '/api/auth/google' &&
       path !== '/api/auth/activate-membership' &&
       path !== '/api/auth/pin-login' &&
       path !== '/api/auth/register' &&
@@ -675,6 +676,29 @@ export const api = {
     >('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
+    });
+    if ('user' in res && res.sessionToken) {
+      setClientSessionToken(res.sessionToken);
+    }
+    return res;
+  },
+  loginWithGoogle: async (idToken: string) => {
+    const res = await apiRequest<
+      | { user: PublicUser; sessionToken?: string; activationRequired?: false }
+      | {
+          activationRequired: true;
+          activationToken: string;
+          applicant: {
+            id: string;
+            name: string;
+            email: string;
+            fundName: string;
+          };
+          message: string;
+        }
+    >('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ idToken }),
     });
     if ('user' in res && res.sessionToken) {
       setClientSessionToken(res.sessionToken);

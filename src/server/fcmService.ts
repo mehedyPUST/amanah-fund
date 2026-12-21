@@ -154,7 +154,7 @@ export function isPushServerConfigured(): boolean {
   return false;
 }
 
-function getOrCreateFcmAdminApp(): App | null {
+export function getOrCreateFcmAdminApp(): App | null {
   const existing = getApps().find((app) => app.name === FCM_APP_NAME);
   if (existing) return existing;
 

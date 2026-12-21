@@ -312,6 +312,10 @@ import {
   upsertFcmDeviceTokenInState,
 } from './fcmService.ts';
 import {
+  GoogleIdTokenError,
+  verifyGoogleFirebaseIdToken,
+} from './googleAuthVerify.ts';
+import {
   applyMeetingRemindersToState,
   getMeetingAudienceLabel,
   isMeetingDueFor30MinReminder,
@@ -961,6 +965,117 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
   } catch (err) {
     console.error('Login error:', err);
     res.status(500).json({ error: 'Authentication service failed.' });
+  }
+});
+
+apiRouter.post('/auth/google', authRateLimiter, async (req, res) => {
+  try {
+    const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '';
+    if (!idToken) {
+      res.status(400).json({ error: 'Google ID token is required.' });
+      return;
+    }
+
+    const verified = await verifyGoogleFirebaseIdToken(idToken);
+
+    let state = await loadVaultState();
+    if (state.users.length === 0) {
+      state = await loadVaultState({ bypassCache: true });
+    }
+    if (state.users.length === 0) {
+      res.status(401).json({
+        error:
+          'No member accounts exist yet. Use "Join Amanah" to register the first cooperative administrator account.',
+      });
+      return;
+    }
+
+    let user = state.users.find((u) => u.email.toLowerCase() === verified.email);
+    if (!user) {
+      const freshState = await loadVaultState({ bypassCache: true });
+      const freshUser = freshState.users.find((u) => u.email.toLowerCase() === verified.email);
+      if (freshUser) {
+        state = freshState;
+        user = freshUser;
+      }
+    }
+
+    if (!user) {
+      res.status(401).json({
+        error:
+          'No Amanah account is registered with this Gmail address. Please use your registered Gmail or apply via Join Amanah.',
+      });
+      return;
+    }
+    if (user.status === 'pending_approval') {
+      res.status(403).json({
+        error:
+          'Your membership application is awaiting administrator review. Once approved, your official Member ID and 6-digit Activation OTP will be emailed to you.',
+      });
+      return;
+    }
+    if (user.status === 'pending_activation') {
+      const activationToken = signActivationChallengeToken(user);
+      res.json({
+        activationRequired: true,
+        activationToken,
+        applicant: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          fundName: state.fundConfig.fundName,
+        },
+        message:
+          'Your application has been approved. Enter your official Member ID and 6-digit Activation OTP to confirm your final agreement and activate your Amanah account.',
+      });
+      return;
+    }
+    if (user.status !== 'active') {
+      res.status(403).json({ error: 'Account is suspended. Contact an administrator.' });
+      return;
+    }
+
+    const initialSanitized = sanitizeUserWithSessionRoles(state, user);
+    const initialSessionRole = initialSanitized.activeSessionRole || 'member';
+    const initialBaseRole = sessionRoleToBaseRole(initialSessionRole);
+    const sanitized = sanitizeUserWithSessionRoles(state, user, {
+      activeBaseRole: initialBaseRole,
+      activeSessionRole: initialSessionRole,
+      sessionRoleLocked: true,
+    });
+    const token = signAuthToken(user, initialBaseRole, initialSessionRole);
+    setAuthCookie(req, res, token);
+
+    res.json({ user: sanitized, sessionToken: token });
+
+    void updateVaultState((draft) => {
+      appendAuditLog(draft, {
+        actor: sanitized,
+        action: 'AUTH_LOGIN',
+        resourceType: 'auth',
+        resourceId: sanitized.id,
+        summary: `${sanitized.name} (${sanitized.role}) signed in via verified Google Sign-In`,
+        payload: { email: sanitized.email, role: sanitized.role, authMethod: 'google' },
+      });
+      return draft;
+    })
+      .then(() => {
+        broadcastRealtimeEvent('audit:updated', {
+          action: 'AUTH_LOGIN',
+          resourceType: 'auth',
+          resourceId: sanitized.id,
+        });
+      })
+      .catch((auditErr) => {
+        console.warn('Background Google login audit write failed:', auditErr);
+      });
+  } catch (err) {
+    if (err instanceof GoogleIdTokenError) {
+      res.status(err.statusCode).json({ error: err.message, code: err.code });
+      return;
+    }
+    console.error('Google login error:', err);
+    res.status(500).json({ error: 'Google authentication service failed.' });
   }
 });
 

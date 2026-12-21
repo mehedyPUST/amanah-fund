@@ -27,6 +27,10 @@ import { translateRoleLabel } from '../i18n/messages.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
 import type { PublicUser, SessionRole } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
+import {
+  signInWithGoogleForMemberLogin,
+  signOutFirebaseAuthOnly,
+} from '../utils/googleWorkspace.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import {
   getMobileAutoLogoutNotice,
@@ -62,6 +66,34 @@ interface ActivationChallengeState {
   message: string;
 }
 
+function GoogleLogoMark({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+      />
+    </svg>
+  );
+}
+
 export function SignInForm() {
   const router = useRouter();
   const { user, authChecking, setUser, switchSessionRole, locale } = useCoopSession();
@@ -72,6 +104,7 @@ export function SignInForm() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const redirectingRef = useRef(false);
   const redirectCleanupRef = useRef<(() => void) | null>(null);
@@ -310,6 +343,46 @@ export function SignInForm() {
       setError(err instanceof Error ? err.message : tAuth('signInPage.signInFailed'));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    if (loading || googleLoading) return;
+    setError(null);
+    setGoogleLoading(true);
+    let signedInWithFirebase = false;
+    try {
+      const { idToken } = await signInWithGoogleForMemberLogin();
+      signedInWithFirebase = true;
+      const res = await api.loginWithGoogle(idToken);
+      if (!('user' in res)) {
+        setActivationChallenge({
+          activationToken: res.activationToken,
+          applicant: res.applicant,
+          message: res.message,
+        });
+        setActivationMemberId('');
+        setActivationOtp('');
+        setActivationAgreed(false);
+        setActivationError(null);
+        return;
+      }
+
+      setMobileAutoLogoutNotice(null);
+      setAutoLogoutNotice(null);
+      setSelectedPinAccountId(res.user.id);
+      setMobileBrowseMode(false);
+      if (!res.user.mustChangePassword) {
+        openLoginSuccessModal(res.user);
+      }
+      setUser(res.user);
+    } catch (err) {
+      if (signedInWithFirebase) {
+        void signOutFirebaseAuthOnly();
+      }
+      setError(err instanceof Error ? err.message : tAuth('googleSignInFailed'));
+    } finally {
+      setGoogleLoading(false);
     }
   }
 
@@ -803,13 +876,36 @@ export function SignInForm() {
 
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || googleLoading}
                   className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold shadow-sm shadow-emerald-900/15 flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                 >
                   <Lock className="w-4 h-4" aria-hidden="true" />
                   <span>{loading ? tAuth('signingIn') : tAuth('signIn')}</span>
                 </button>
               </form>
+
+              <div className="flex items-center gap-3" aria-hidden="true">
+                <div className="h-px flex-1 bg-slate-200/90 dark:bg-[#163948]" />
+                <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  {tAuth('orContinueWith')}
+                </span>
+                <div className="h-px flex-1 bg-slate-200/90 dark:bg-[#163948]" />
+              </div>
+
+              <button
+                type="button"
+                disabled={loading || googleLoading}
+                onClick={() => {
+                  triggerHaptic('selection');
+                  void handleGoogleSignIn();
+                }}
+                className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl border border-slate-300/90 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] hover:bg-slate-50 dark:hover:bg-[#082B39] disabled:opacity-60 text-slate-800 dark:text-slate-100 text-sm font-semibold shadow-xs flex items-center justify-center gap-2.5 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
+              >
+                <GoogleLogoMark className="w-4.5 h-4.5 shrink-0" />
+                <span>
+                  {googleLoading ? tAuth('signingInWithGoogle') : tAuth('continueWithGoogle')}
+                </span>
+              </button>
 
               {hasRegisteredPinAccount && (
                 <button
@@ -1197,13 +1293,33 @@ export function SignInForm() {
 
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || googleLoading}
                   className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:opacity-60 text-white text-sm font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.99] transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                 >
                   <Lock className="w-4 h-4" aria-hidden="true" />
                   <span>{loading ? tAuth('signingIn') : tAuth('signIn')}</span>
                 </button>
               </form>
+
+              <div className="flex items-center gap-3" aria-hidden="true">
+                <div className="h-px flex-1 bg-slate-200/90 dark:bg-[#163948]" />
+                <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  {tAuth('orContinueWith')}
+                </span>
+                <div className="h-px flex-1 bg-slate-200/90 dark:bg-[#163948]" />
+              </div>
+
+              <button
+                type="button"
+                disabled={loading || googleLoading}
+                onClick={() => void handleGoogleSignIn()}
+                className="w-full py-2.5 px-4 rounded-xl border border-slate-300/90 dark:border-[#1c4b5e] bg-white dark:bg-[#00151F] hover:bg-slate-50 dark:hover:bg-[#082B39] disabled:opacity-60 text-slate-800 dark:text-slate-100 text-sm font-semibold shadow-xs active:scale-[0.99] transition-all duration-150 flex items-center justify-center gap-2.5 cursor-pointer whitespace-nowrap"
+              >
+                <GoogleLogoMark className="w-4 h-4 shrink-0" />
+                <span>
+                  {googleLoading ? tAuth('signingInWithGoogle') : tAuth('continueWithGoogle')}
+                </span>
+              </button>
 
               {hasRegisteredPinAccount && (
                 <button

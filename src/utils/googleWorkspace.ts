@@ -121,6 +121,11 @@ function formatGoogleAuthError(err: unknown): Error {
       `Domain "${currentHost}" is not authorized for Google sign-in in Firebase project "${firebaseConfig.projectId}". Add "${currentHost}" in Firebase Console → Authentication → Settings → Authorized domains, then retry.`
     );
   }
+  if (code === 'auth/operation-not-allowed') {
+    return new Error(
+      `Google sign-in is not enabled in Firebase project "${firebaseConfig.projectId}". Enable the Google provider in Firebase Console → Authentication → Sign-in method.`
+    );
+  }
   if (code === 'auth/network-request-failed') {
     return new Error('Network error while connecting to Google. Please check your connection and try again.');
   }
@@ -128,6 +133,46 @@ function formatGoogleAuthError(err: unknown): Error {
     return err;
   }
   return new Error('Failed to sign in with Google. Please try again.');
+}
+
+/**
+ * Basic identity-only Google Sign-In for already-registered members.
+ * Deliberately requests NO Workspace scopes (no Gmail send / Sheets access).
+ */
+export async function signInWithGoogleForMemberLogin(): Promise<{
+  idToken: string;
+  email: string | null;
+}> {
+  const auth = ensureFirebaseAuth();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  isSigningIn = true;
+  try {
+    const result = await signInWithPopup(auth, provider);
+    const idToken = await result.user.getIdToken(true);
+    if (!idToken) {
+      throw new Error('Google did not return a verification token. Please try again.');
+    }
+    return {
+      idToken,
+      email: result.user.email || null,
+    };
+  } catch (err) {
+    throw formatGoogleAuthError(err);
+  } finally {
+    isSigningIn = false;
+  }
+}
+
+/** Signs out the browser Firebase Auth session without altering Workspace OAuth state unless cleared. */
+export async function signOutFirebaseAuthOnly(): Promise<void> {
+  try {
+    const auth = ensureFirebaseAuth();
+    await signOut(auth);
+  } catch {
+    // ignore cleanup errors
+  }
 }
 
 export async function connectGoogleWorkspace(): Promise<WorkspaceSessionInfo> {
