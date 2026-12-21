@@ -651,15 +651,6 @@ export interface LoanVote {
   isSelf?: boolean;
 }
 
-export interface LoanGuarantor {
-  memberId: string;
-  memberName: string;
-  memberCode: string;
-  status: 'pending' | 'accepted' | 'declined';
-  respondedAt?: string;
-  note?: string;
-}
-
 export interface LoanRescheduleRequest {
   requestedMonths: number;
   reason: string;
@@ -909,13 +900,6 @@ export interface SignedLoanApplicationDocument {
   shuraVotesCount?: number;
   shuraDeclineSummary?: ShuraDeclineSummary;
   shuraCompletedAt?: string;
-  guarantors?: Array<{
-    memberId: string;
-    memberName: string;
-    memberCode: string;
-    status: LoanGuarantor['status'];
-    respondedAt?: string;
-  }>;
   installments?: Array<{
     installmentNumber: number;
     dueDate: string;
@@ -946,7 +930,6 @@ export interface LoanRequest {
   encryptedSensitiveNotes: EncryptedEnvelope;
   decryptedSensitiveNotes?: LoanSensitiveDetails;
   status:
-    | 'pending_guarantor'
     | 'pending_manager_review'
     | 'pending_shura_review'
     | 'shura_declined'
@@ -957,7 +940,6 @@ export interface LoanRequest {
     | 'active'
     | 'repaid'
     | 'rejected';
-  guarantors?: LoanGuarantor[];
   rescheduleRequest?: LoanRescheduleRequest;
   eligibilitySnapshot: EligibilityCheck;
   applicantSignature?: LoanApplicantSignature;
@@ -1282,7 +1264,6 @@ export type NotificationType =
   | 'contribution_accepted'
   | 'contribution_rejected'
   | 'loan_vote_requested'
-  | 'loan_guarantor_requested'
   | 'loan_shura_review_requested'
   | 'loan_shura_declined'
   | 'loan_shura_all_signed'
@@ -1621,7 +1602,6 @@ export interface MemberPublicProfileFundSummary {
   totalRepaid: number;
   totalLoansTakenCount: number;
   loansRepaidCount: number;
-  guarantorCount: number;
   recentContributions: MemberPublicProfileContributionItem[];
 }
 

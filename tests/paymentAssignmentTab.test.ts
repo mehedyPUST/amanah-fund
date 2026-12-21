@@ -174,7 +174,6 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
       },
       status: 'active',
       requestedAt: '2026-11-02T00:00:00.000Z',
-      guarantors: [],
       votes: [],
       requiredApprovals: 5,
       totalEligibleVoters: 10,

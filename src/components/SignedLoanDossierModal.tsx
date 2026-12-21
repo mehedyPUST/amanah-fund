@@ -114,10 +114,6 @@ export function SignedLoanDossierModal({
           ? rawDocData.shuraReviews
           : loan?.shuraReviews || [],
       shuraDeclineSummary: rawDocData.shuraDeclineSummary || loan?.shuraDeclineSummary,
-      guarantors:
-        rawDocData.guarantors && rawDocData.guarantors.length > 0
-          ? rawDocData.guarantors
-          : loan?.guarantors,
       installments:
         rawDocData.installments && rawDocData.installments.length > 0
           ? rawDocData.installments

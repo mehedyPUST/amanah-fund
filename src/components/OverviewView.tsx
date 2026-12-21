@@ -228,7 +228,6 @@ export function OverviewView({
             'shura_declined',
             'pending_accounts_decision',
             'deferred_next_month',
-            'pending_guarantor',
             'pending_manager_review',
             'pending_vote',
             'approved_pending_disbursement',
@@ -245,15 +244,6 @@ export function OverviewView({
         : null)
     : null;
 
-  const myGuarantorRequests = !isAdmin
-    ? loans.filter(
-        (l) =>
-          l.status === 'pending_guarantor' &&
-          l.guarantors?.some((g) => g.memberId === user.id && g.status === 'pending')
-      )
-    : [];
-
-  const pendingGuarantorLoansCount = loans.filter((l) => l.status === 'pending_guarantor').length;
   const pendingAccountsDecisionCount = loans.filter(
     (l) => l.status === 'pending_accounts_decision'
   ).length;
@@ -352,24 +342,6 @@ export function OverviewView({
           : onNavigate('qard-hasan'),
     });
   }
-  if (myGuarantorRequests.length > 0) {
-    actionAlerts.push({
-      id: 'guarantor-request',
-      tone: 'amber',
-      Icon: UserCheck,
-      title: `${myGuarantorRequests.length} ${
-        myGuarantorRequests.length === 1
-          ? tOv('guarantorWaitingSingle')
-          : tOv('guarantorWaitingMulti')
-      }`,
-      description: `${myGuarantorRequests[0].borrowerName} (${myGuarantorRequests[0].id}) · ${formatMoney(
-        myGuarantorRequests[0].amount,
-        ccy
-      )}`,
-      actionLabel: t('alerts.openQardHasan'),
-      onAction: () => onNavigate('qard-hasan'),
-    });
-  }
   if (treasury.overdueInstallmentsCount > 0) {
     actionAlerts.push({
       id: 'overdue-installments',
@@ -430,9 +402,7 @@ export function OverviewView({
       label: tOv('queueShuraReviewTitle'),
       owner: tOv('queueShuraReviewOwner'),
       hint: canDeskQard
-        ? pendingGuarantorLoansCount > 0
-          ? tOv('queueShuraReviewDeskHintPlus', { count: pendingGuarantorLoansCount })
-          : tOv('queueShuraReviewDeskHint', { desk: activeDeskLabel })
+        ? tOv('queueShuraReviewDeskHint', { desk: activeDeskLabel })
         : tOv('queueShuraReviewViewHint'),
       count: pendingLoanReviewTotal,
       tone: 'amber',
@@ -677,15 +647,6 @@ export function OverviewView({
           stageCaption = tOv('stageShuraReturned', {
             reason: loan.shuraDeclineSummary?.reason || tOv('stageShuraReturnedFallback'),
           });
-        } else if (loan.status === 'pending_guarantor') {
-          progressPct = 15;
-          const pendingNames = (loan.guarantors || [])
-            .filter((g) => g.status === 'pending')
-            .map((g) => g.memberName)
-            .join(', ');
-          stageCaption = pendingNames
-            ? tOv('stageGuarantorNames', { names: pendingNames })
-            : tOv('stageGuarantor');
         } else if (loan.status === 'pending_manager_review') {
           progressPct = 35;
           stageCaption = tOv('stageManagerReview', { desk: activeDeskLabel });
@@ -717,24 +678,22 @@ export function OverviewView({
         }
 
         const stageIdx =
-          loan.status === 'pending_guarantor'
+          loan.status === 'pending_shura_review' ||
+          loan.status === 'shura_declined' ||
+          loan.status === 'pending_manager_review'
             ? 0
-            : loan.status === 'pending_shura_review' ||
-                loan.status === 'shura_declined' ||
-                loan.status === 'pending_manager_review'
+            : loan.status === 'pending_vote'
               ? 1
-              : loan.status === 'pending_vote'
+              : loan.status === 'pending_accounts_decision' ||
+                  loan.status === 'deferred_next_month' ||
+                  loan.status === 'approved_pending_disbursement'
                 ? 2
-                : loan.status === 'pending_accounts_decision' ||
-                    loan.status === 'deferred_next_month' ||
-                    loan.status === 'approved_pending_disbursement'
-                  ? 3
-                  : 4;
+                : 3;
         const stageLabels = [
-          t('mobile.loanStepGuarantor'),
           t('mobile.loanStepShura'),
           t('mobile.loanStepBallot'),
-          stageIdx >= 4 ? t('mobile.loanStepRepay') : t('mobile.loanStepPayout'),
+          t('mobile.loanStepPayout'),
+          t('mobile.loanStepRepay'),
         ];
 
         return (
@@ -799,8 +758,8 @@ export function OverviewView({
             <div className="space-y-3 pt-1 border-t border-slate-100 dark:border-[#163948]">
               <div className="grid grid-cols-4 gap-2.5 pt-2">
                 {stageLabels.map((lbl, idx) => {
-                  const done = stageIdx > idx || (stageIdx === 4 && idx === 3 && progressPct === 100);
-                  const active = Math.min(stageIdx, 3) === idx;
+                  const done = stageIdx > idx || (stageIdx === 3 && idx === 3 && progressPct === 100);
+                  const active = stageIdx === idx;
                   return (
                     <div key={lbl} className="space-y-1.5">
                       <div

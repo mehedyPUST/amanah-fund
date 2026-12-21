@@ -129,17 +129,6 @@ export function MyAmanahView({
     setLoanCentralRepayRequest({ key: Date.now() });
     handleSelectTab('qard-hasan');
   }
-
-  const guarantorActionCount = useMemo(
-    () =>
-      loans.filter(
-        (l) =>
-          l.status === 'pending_guarantor' &&
-          l.guarantors.some((g) => g.memberId === user.id && g.status === 'pending')
-      ).length,
-    [loans, user.id]
-  );
-
   const lockedSessionRole = user.sessionRoleLocked ? user.activeSessionRole : undefined;
   const isAccountsMember = lockedSessionRole
     ? lockedSessionRole === 'accounts_committee'
@@ -164,16 +153,15 @@ export function MyAmanahView({
   }, [overview, isSmsReceiver, isAccountsMember]);
 
   const qardHasanCount = useMemo(() => {
-    if (!overview) return guarantorActionCount;
+    if (!overview) return 0;
     return (
-      guarantorActionCount +
       (isShuraMember ? overview.personal.pendingMyShuraSignatureCount || 0 : 0) +
       (isAccountsMember
         ? overview.personal.pendingAccountsDisbursementCount || 0
         : 0) +
       (overview.personal.missedInstallmentsCount || 0)
     );
-  }, [overview, guarantorActionCount, isShuraMember, isAccountsMember]);
+  }, [overview, isShuraMember, isAccountsMember]);
 
   const p2pAssignmentsQuery = useQuery({
     queryKey: queryKeys.dashboard.p2pAssignments(),
@@ -265,7 +253,6 @@ export function MyAmanahView({
           'shura_declined',
           'pending_accounts_decision',
           'deferred_next_month',
-          'pending_guarantor',
           'pending_manager_review',
           'pending_vote',
           'approved_pending_disbursement',

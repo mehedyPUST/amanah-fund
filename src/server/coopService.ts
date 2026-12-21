@@ -281,7 +281,6 @@ export function evaluateLoanEligibility(
   const allUserLoans = state.loans.filter((l) => l.borrowerId === userId);
   const activeOrPendingLoan = allUserLoans.find((l) =>
     [
-      'pending_guarantor',
       'pending_manager_review',
       'pending_shura_review',
       'pending_vote',
@@ -1228,8 +1227,7 @@ export function hydrateLoanForViewer(
     (loan.voteResultRevealed !== false &&
       loan.status !== 'pending_vote' &&
       loan.status !== 'pending_manager_review' &&
-      loan.status !== 'pending_shura_review' &&
-      loan.status !== 'pending_guarantor');
+      loan.status !== 'pending_shura_review');
 
   // Before reveal: everyone sees only the number of ballots cast — not the tally.
   // After reveal (or admin audit): show approve/reject counts.
@@ -1548,7 +1546,6 @@ export function buildMemberSummaries(
     );
     const hasActiveLoan = userLoans.some((l) =>
       [
-        'pending_guarantor',
         'pending_manager_review',
         'pending_shura_review',
         'pending_vote',
@@ -1720,12 +1717,6 @@ export function buildMemberPublicProfile(
   const totalRepaid = round2(takenLoans.reduce((sum, l) => sum + l.totalRepaid, 0));
   const loansRepaidCount = memberLoans.filter((l) => l.status === 'repaid').length;
 
-  const guarantorCount = state.loans.filter(
-    (l) =>
-      isLoanOnOrAfterProjectStart(l, projectStartDate) &&
-      (l.guarantors || []).some((g) => g.memberId === target.id && g.status === 'accepted')
-  ).length;
-
   const recentContributions = [...memberApproved]
     .sort((a, b) => b.billingMonth.localeCompare(a.billingMonth) || b.submittedAt.localeCompare(a.submittedAt))
     .slice(0, 12)
@@ -1772,7 +1763,6 @@ export function buildMemberPublicProfile(
       totalRepaid,
       totalLoansTakenCount: takenLoans.length,
       loansRepaidCount,
-      guarantorCount,
       recentContributions,
     },
   };

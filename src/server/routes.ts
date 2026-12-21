@@ -32,7 +32,6 @@ import type {
   HalalProject,
   InstallmentItem,
   InstallmentSubmissionEntry,
-  LoanGuarantor,
   LoanRequest,
   LoanUrgencyLevel,
   LoanVote,
@@ -8056,7 +8055,6 @@ apiRouter.post('/loans/:id/withdraw', requireAuth, async (req: AuthenticatedRequ
       if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
       const previousStatus = loan.status;
       if (
-        previousStatus !== 'pending_guarantor' &&
         previousStatus !== 'pending_manager_review' &&
         previousStatus !== 'pending_shura_review' &&
         previousStatus !== 'shura_declined'
@@ -8125,136 +8123,6 @@ apiRouter.post('/loans/:id/withdraw', requireAuth, async (req: AuthenticatedRequ
     res.status(500).json({ error: 'Failed to withdraw loan application.' });
   }
 });
-
-apiRouter.post('/loans/:id/guarantor-respond', requireAuth, async (req: AuthenticatedRequest, res) => {
-  try {
-    const { id } = req.params;
-    const viewer = req.authUser!;
-    const decision =
-      req.body?.decision === 'accept'
-        ? 'accept'
-        : req.body?.decision === 'decline'
-          ? 'decline'
-          : null;
-    const note = String(req.body?.note || '').trim();
-
-    if (!decision) {
-      res.status(400).json({ error: 'Decision must be "accept" or "decline".' });
-      return;
-    }
-
-    let updatedLoan: LoanRequest | null = null;
-    let movedToVote = false;
-
-    await updateVaultState((draft) => {
-      const loan = draft.loans.find((l) => l.id === id);
-      if (!loan) return draft;
-      if (loan.status !== 'pending_guarantor') {
-        throw new Error('NOT_PENDING_GUARANTOR');
-      }
-      const guarantor = (loan.guarantors || []).find((g) => g.memberId === viewer.id);
-      if (!guarantor) {
-        throw new Error('NOT_A_GUARANTOR');
-      }
-      if (guarantor.status !== 'pending') {
-        throw new Error('ALREADY_RESPONDED');
-      }
-
-      const respondedAt = new Date().toISOString();
-      guarantor.status = decision === 'accept' ? 'accepted' : 'declined';
-      guarantor.respondedAt = respondedAt;
-      guarantor.note = note || undefined;
-
-      const borrower = draft.users.find((u) => u.id === loan.borrowerId);
-
-      if (decision === 'decline') {
-        loan.status = 'rejected';
-        if (borrower) {
-          queueEmailNotification(draft, {
-            type: 'loan_rejected_notice',
-            recipientEmail: borrower.email,
-            recipientName: borrower.name,
-            recipientUserId: borrower.id,
-            subject: `Guarantor Declined Qard Hasan Co-Sign: ${loan.applicationId || loan.id}`,
-            body: `Assalamu Alaikum ${borrower.name}, ${viewer.name} (${viewer.memberCode}) declined the guarantor co-sign request for ${loan.applicationId || loan.id}.${note ? ` Note: ${note}` : ''}`,
-            relatedId: loan.id,
-          });
-        }
-      } else if ((loan.guarantors || []).every((g) => g.status === 'accepted')) {
-        loan.status = 'pending_manager_review';
-        movedToVote = true;
-        const access = getMemberCommitteeAccess(draft, viewer.id);
-        const governanceUsers = [...access.shuraMembers, ...access.accountsMembers]
-          .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
-          .filter((u): u is StoredUser => Boolean(u));
-        const reviewers =
-          governanceUsers.length > 0
-            ? Array.from(new Map(governanceUsers.map((u) => [u.id, u])).values())
-            : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'admin'));
-        reviewers.forEach((mgr) => {
-          queueEmailNotification(draft, {
-            type: 'loan_vote_requested',
-            recipientEmail: mgr.email,
-            recipientName: mgr.name,
-            recipientUserId: mgr.id,
-            subject: `Guarantor Accepted — Ready to Initiate Vote: ${loan.borrowerName} (${loan.applicationId || loan.id})`,
-            body: `All guarantors co-signed ${loan.borrowerName}'s ${loan.amount} ${draft.fundConfig.currency} Qard Hasan request (${loan.applicationId || loan.id}). Open Accounts & Governance Desk to initiate member voting.`,
-            relatedId: loan.id,
-          });
-        });
-      }
-
-      updatedLoan = loan;
-
-      appendAuditLog(draft, {
-        actor: viewer,
-        action: decision === 'accept' ? 'LOAN_GUARANTOR_ACCEPTED' : 'LOAN_GUARANTOR_DECLINED',
-        resourceType: 'loan',
-        resourceId: loan.id,
-        summary: `${viewer.name} ${decision === 'accept' ? 'accepted' : 'declined'} guarantor co-sign for ${loan.borrowerName} (${loan.applicationId || loan.id})`,
-        payload: {
-          loanId: loan.id,
-          decision,
-          resultingStatus: loan.status,
-        },
-      });
-      return draft;
-    });
-
-    if (!updatedLoan) {
-      res.status(404).json({ error: 'Loan request not found.' });
-      return;
-    }
-
-    broadcastRealtimeEvent('loan:voted', { loanId: id });
-    if (movedToVote) {
-      broadcastRealtimeEvent('notification:created', { type: 'loan_vote_requested', loanId: id });
-    }
-    broadcastRealtimeEvent('audit:updated', {
-      action: decision === 'accept' ? 'LOAN_GUARANTOR_ACCEPTED' : 'LOAN_GUARANTOR_DECLINED',
-      resourceType: 'loan',
-      resourceId: id,
-    });
-
-    res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
-  } catch (err) {
-    if (err instanceof Error && err.message === 'NOT_PENDING_GUARANTOR') {
-      res.status(409).json({ error: 'This loan is no longer awaiting guarantor co-signature.' });
-      return;
-    }
-    if (err instanceof Error && err.message === 'NOT_A_GUARANTOR') {
-      res.status(403).json({ error: 'You are not listed as a guarantor on this loan request.' });
-      return;
-    }
-    if (err instanceof Error && err.message === 'ALREADY_RESPONDED') {
-      res.status(409).json({ error: 'You have already responded as guarantor for this loan.' });
-      return;
-    }
-    console.error('Guarantor response error:', err);
-    res.status(500).json({ error: 'Failed to record guarantor response.' });
-  }
-});
-
 apiRouter.post(
   '/loans/:id/initiate-vote',
   requireAuth,
@@ -14020,11 +13888,6 @@ apiRouter.patch(
             }
             if (loan.applicantSignature?.signedById === id) {
               loan.applicantSignature.signedByCode = normalizedMemberCode;
-            }
-            for (const guarantor of loan.guarantors || []) {
-              if (guarantor.memberId === id) {
-                guarantor.memberCode = normalizedMemberCode;
-              }
             }
             for (const assigned of loan.shuraAssignedMembers || []) {
               if (assigned.memberId === id) {

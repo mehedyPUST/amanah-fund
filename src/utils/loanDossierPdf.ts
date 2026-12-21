@@ -697,20 +697,6 @@ export async function buildLoanSignedDossierPdf(params: {
       { label: 'Supporting Context / Revision Notes', value: docData.request.emergencyContext, weight: 1 },
     ]);
   }
-  if (docData.guarantors && docData.guarantors.length > 0) {
-    drawKvRow([
-      {
-        label: 'Co-Signing Guarantors',
-        value: docData.guarantors
-          .map(
-            (g) =>
-              `${g.memberName} (${g.memberCode}) — ${g.status.toUpperCase()}`
-          )
-          .join('  |  '),
-        weight: 1,
-      },
-    ]);
-  }
   y += 3.5;
 
   // =========================================================================

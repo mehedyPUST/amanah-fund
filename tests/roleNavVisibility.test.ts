@@ -61,7 +61,6 @@ const ALL_NOTIFICATION_TYPES: readonly NotificationType[] = [
   'contribution_accepted',
   'contribution_rejected',
   'loan_vote_requested',
-  'loan_guarantor_requested',
   'loan_shura_review_requested',
   'loan_shura_declined',
   'loan_shura_all_signed',

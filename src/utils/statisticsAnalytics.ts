@@ -271,7 +271,6 @@ function classifyLoanStage(status: LoanRequest['status']): LoanStageBucketKey {
     case 'shura_declined':
     case 'rejected':
       return 'declined';
-    case 'pending_guarantor':
     case 'pending_manager_review':
     case 'pending_shura_review':
     case 'pending_vote':

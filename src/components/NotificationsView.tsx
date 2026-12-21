@@ -95,7 +95,6 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   contribution_accepted: 'Savings Accepted',
   contribution_rejected: 'Savings Correction Needed',
   loan_vote_requested: 'Qard Hasan Vote Open',
-  loan_guarantor_requested: 'Guarantor Co-Sign Request',
   loan_shura_review_requested: 'Shura Verification Needed',
   loan_shura_declined: 'Shura Committee Returned Application',
   loan_shura_all_signed: 'All 5 Shura Signatures Verified',
@@ -143,7 +142,6 @@ function getNotificationCategory(type: NotificationType): Exclude<CategoryFilter
     return 'meetings';
   }
   if (
-    type === 'loan_guarantor_requested' ||
     type === 'loan_shura_review_requested' ||
     type === 'loan_shura_declined' ||
     type === 'loan_shura_all_signed' ||
@@ -1581,8 +1579,7 @@ export function NotificationsView({
                               );
                             }
                             if (
-                              (group.type === 'loan_guarantor_requested' ||
-                                group.type === 'loan_shura_review_requested' ||
+                              (group.type === 'loan_shura_review_requested' ||
                                 group.type === 'loan_shura_declined' ||
                                 group.type === 'loan_shura_all_signed' ||
                                 group.type === 'loan_accounts_handover' ||

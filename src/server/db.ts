@@ -674,7 +674,18 @@ export function normalizeVaultState(state: VaultState): VaultState {
     Array.isArray(state.loans) ? state.loans : [],
     state.users,
     state.fundConfig?.projectStartDate
-  );
+  ).map((loan) => {
+    const rawLoan = loan as unknown as Record<string, unknown>;
+    if (rawLoan.status === 'pending_guarantor' || 'guarantors' in rawLoan) {
+      const cleaned = { ...loan };
+      if ((cleaned.status as string) === 'pending_guarantor') {
+        cleaned.status = 'pending_shura_review';
+      }
+      delete (cleaned as unknown as Record<string, unknown>).guarantors;
+      return cleaned;
+    }
+    return loan;
+  });
   const activeVoters = Math.max(1, state.users.filter((u) => u.status === 'active').length);
   const reqApprovals = Math.max(
     1,

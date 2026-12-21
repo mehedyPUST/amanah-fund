@@ -647,7 +647,6 @@ export function CommitteeDeskView({
   const shuraPendingLoans = loans
     .filter((l) => l.status === 'pending_shura_review')
     .sort(byPriorityDesc);
-  const pendingGuarantorLoans = loans.filter((l) => l.status === 'pending_guarantor');
   const pendingReviewLoans = loans
     .filter((l) => l.status === 'pending_manager_review')
     .sort(byPriorityDesc);
@@ -827,8 +826,7 @@ export function CommitteeDeskView({
       ? shuraPendingLoans.length +
         pendingReviewLoans.length +
         pendingDisbursementLoans.length +
-        votingLoans.length +
-        pendingGuarantorLoans.length
+        votingLoans.length
       : isShuraMember
         ? shuraPendingLoans.length + pendingReviewLoans.length + votingLoans.length
         : isAccountsMember
@@ -1683,7 +1681,6 @@ export function CommitteeDeskView({
         (l) =>
           !eligibleIds.has(l.id) &&
           (l.status === 'pending_shura_review' ||
-            l.status === 'pending_guarantor' ||
             l.status === 'pending_manager_review' ||
             l.status === 'pending_vote' ||
             l.status === 'deferred_next_month' ||
@@ -2627,69 +2624,6 @@ export function CommitteeDeskView({
               </div>
             )}
           </section>
-
-          {pendingGuarantorLoans.length > 0 && (
-            <section className="amanah-card-amber backdrop-blur-xl border border-amber-200/85 dark:border-amber-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
-              <div>
-                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                  {t('guarantorHeading', { count: pendingGuarantorLoans.length })}
-                </h3>
-              </div>
-              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                {pendingGuarantorLoans.map((loan) => (
-                  <div
-                    key={loan.id}
-                    className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-amber-50/35 dark:bg-amber-950/15"
-                  >
-                    <div className="space-y-1 text-xs">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                          {loan.applicationId || loan.id}
-                        </span>
-                        <StatusText status={loan.status} />
-                      </div>
-                      <div className="font-semibold text-slate-900 dark:text-white text-sm">
-                        {onViewMemberProfile ? (
-                          <button
-                            type="button"
-                            onClick={() => onViewMemberProfile(loan.borrowerId)}
-                            className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
-                          >
-                            {loan.borrowerName}
-                          </button>
-                        ) : (
-                          loan.borrowerName
-                        )}{' '}
-                        ({loan.borrowerCode}) ·{' '}
-                        <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>{' '}
-                        {t('monthsInline', { months: loan.installmentMonths })}
-                      </div>
-                      <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{loan.purpose}</p>
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-600 dark:text-slate-400">
-                        <span>{t('guarantorsLabel')}</span>
-                        {(loan.guarantors || []).map((g) => (
-                          <span
-                            key={g.memberId}
-                            className={`px-2 py-0.5 rounded border ${
-                              g.status === 'accepted'
-                                ? 'border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30'
-                                : 'border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30'
-                            }`}
-                          >
-                            {g.memberName} ({g.memberCode}): {statusLabel(g.status)}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-white/80 dark:bg-slate-900/80 shrink-0">
-                      {t('waitingGuarantorBadge')}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
           {/* Stage 2: Ongoing Ballots */}
           <section className="amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div>

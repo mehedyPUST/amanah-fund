@@ -1015,17 +1015,6 @@ export function buildSignedLoanApplicationJson(params: {
     ),
     ...(loan.shuraDeclineSummary ? { shuraDeclineSummary: loan.shuraDeclineSummary } : {}),
     ...(loan.shuraCompletedAt ? { shuraCompletedAt: loan.shuraCompletedAt } : {}),
-    ...(loan.guarantors && loan.guarantors.length > 0
-      ? {
-          guarantors: loan.guarantors.map((g) => ({
-            memberId: g.memberId,
-            memberName: g.memberName,
-            memberCode: g.memberCode,
-            status: g.status,
-            ...(g.respondedAt ? { respondedAt: g.respondedAt } : {}),
-          })),
-        }
-      : {}),
     ...(loan.installments && loan.installments.length > 0
       ? {
           installments: loan.installments.map((inst) => ({

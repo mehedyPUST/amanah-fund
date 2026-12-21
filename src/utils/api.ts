@@ -1234,7 +1234,6 @@ export const api = {
     disbursementAccount: string;
     bankBranch?: string;
     bankAccountName?: string;
-    guarantorIds?: string[];
     authMethod?: 'pin' | 'password' | 'auto';
     authSecret: string;
   }) =>
@@ -1372,11 +1371,6 @@ export const api = {
   withdrawLoan: (id: string) =>
     apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/withdraw`, {
       method: 'POST',
-    }),
-  respondAsGuarantor: (id: string, decision: 'accept' | 'decline', note?: string) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/guarantor-respond`, {
-      method: 'POST',
-      body: JSON.stringify({ decision, note }),
     }),
   initiateLoanVote: (id: string, payload?: { durationHours?: number }) =>
     apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/initiate-vote`, {

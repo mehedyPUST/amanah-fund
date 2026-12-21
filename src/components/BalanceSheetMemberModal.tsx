@@ -726,9 +726,6 @@ export function BalanceSheetMemberModal({
                         <div className="mt-1 font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-white">
                           {profile.fundSummary.loansRepaidCount}/{profile.fundSummary.totalLoansTakenCount} repaid
                         </div>
-                        <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                          {profile.fundSummary.guarantorCount} co-signs
-                        </div>
                       </div>
                     </div>
 

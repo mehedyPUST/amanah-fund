@@ -818,38 +818,6 @@ export function LoansView({
       });
     }
   }
-
-  function confirmGuarantorRespond(loan: LoanRequest, decision: 'accept' | 'decline') {
-    setModal({
-      mode: 'confirm',
-      tone: decision === 'accept' ? 'emerald' : 'red',
-      title:
-        decision === 'accept'
-          ? t('coSignTitle', { id: loan.id })
-          : t('declinePledgeTitle', { id: loan.id }),
-      description:
-        decision === 'accept'
-          ? t('coSignDesc', { name: loan.borrowerName, amount: formatMoney(loan.amount, ccy) })
-          : t('declinePledgeDesc', { name: loan.borrowerName }),
-      details: [
-        { label: t('detailBorrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-        { label: t('detailAmount'), value: formatMoney(loan.amount, ccy) },
-        { label: t('detailPurpose'), value: loan.purpose },
-      ],
-      confirmLabel: decision === 'accept' ? t('confirmCoSignBtn') : t('confirmDeclineBtn'),
-      run: async () => {
-        await api.respondAsGuarantor(loan.id, decision);
-        setModal(null);
-        await onRefresh();
-        if (decision === 'accept') {
-          toast.success(t('pledgeCoSignedTitle'), t('pledgeCoSignedDesc', { id: loan.id }));
-        } else {
-          toast.warning(t('pledgeDeclinedTitle'), t('pledgeDeclinedDesc', { id: loan.id }));
-        }
-      },
-    });
-  }
-
   function handleRequestReschedule(loanId: string, e: FormEvent) {
     e.preventDefault();
     const months = Number(rescheduleMonths);
@@ -1260,13 +1228,6 @@ export function LoansView({
 
   const isBorrowerLoan = (l: LoanRequest) =>
     l.borrowerId === user.id || (Boolean(user.memberCode) && l.borrowerCode === user.memberCode);
-
-  const myGuarantorRequests = effectiveLoans.filter(
-    (l) =>
-      l.status === 'pending_guarantor' &&
-      l.guarantors?.some((g) => g.memberId === user.id && g.status === 'pending')
-  );
-
   const myLoanIncomingP2pAssignments = useMemo(
     () =>
       allP2pAssignments.filter(
@@ -1370,7 +1331,6 @@ export function LoansView({
       (l) =>
         isBorrowerLoan(l) &&
         [
-          'pending_guarantor',
           'pending_manager_review',
           'pending_shura_review',
           'pending_vote',
@@ -1395,11 +1355,7 @@ export function LoansView({
   let loanBarColorClass = 'bg-slate-400 dark:bg-slate-600';
 
   if (myActiveOrPendingLoan) {
-    if (myActiveOrPendingLoan.status === 'pending_guarantor') {
-      loanProgressPct = 15;
-      loanProgressCaption = t('progressGuarantor');
-      loanBarColorClass = 'bg-amber-500';
-    } else if (myActiveOrPendingLoan.status === 'pending_shura_review') {
+    if (myActiveOrPendingLoan.status === 'pending_shura_review') {
       const round = myActiveOrPendingLoan.shuraReviewRound || 1;
       const reqSigs = Math.max(5, myActiveOrPendingLoan.shuraRequiredSignatures || 5);
       const sigs =
@@ -2527,56 +2483,6 @@ export function LoansView({
           )}
         </section>
       )}
-
-      {myGuarantorRequests.length > 0 && (
-        <section className="bg-amber-50/80 dark:bg-amber-950/35 backdrop-blur-xl border border-amber-200/80 dark:border-amber-900/60 ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-5 space-y-3 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]">
-          <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
-            <UserCheck className="w-4 h-4 text-amber-700 dark:text-amber-400" aria-hidden="true" />
-            <span>
-              {myGuarantorRequests.length > 1
-                ? t('pendingGuarantorMulti', { count: myGuarantorRequests.length })
-                : t('pendingGuarantorSingle', { count: myGuarantorRequests.length })}
-            </span>
-          </div>
-          <div className="divide-y divide-amber-200/70 dark:divide-amber-900/40">
-            {myGuarantorRequests.map((loan) => (
-              <div
-                key={loan.id}
-                className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="text-xs space-y-0.5">
-                  <div className="font-semibold text-slate-900 dark:text-white">
-                    {loan.borrowerName} ({loan.borrowerCode}) ·{' '}
-                    <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>
-                  </div>
-                  <div className="text-slate-600 dark:text-slate-300">
-                    {loan.applicationId || loan.id} · {loan.purpose} ({t('monthlyInstallmentsCount', { count: loan.installmentMonths })})
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0 [&>button]:min-h-[44px] sm:[&>button]:min-h-0">
-                  <button
-                    type="button"
-                    disabled={modalBusy}
-                    onClick={() => confirmGuarantorRespond(loan, 'accept')}
-                    className="px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
-                  >
-                    {t('acceptCoSign')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={modalBusy}
-                    onClick={() => confirmGuarantorRespond(loan, 'decline')}
-                    className="px-3.5 py-2 sm:py-1.5 rounded-xl border border-red-200 dark:border-red-900/70 bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 hover:bg-red-50 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    {t('decline')}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {!isAdmin && (
         <section
           aria-label={t('borrowingSummaryAria')}
@@ -2757,8 +2663,7 @@ export function LoansView({
                   {myActiveOrPendingLoan &&
                     (myActiveOrPendingLoan.status === 'pending_manager_review' ||
                       myActiveOrPendingLoan.status === 'pending_shura_review' ||
-                      myActiveOrPendingLoan.status === 'shura_declined' ||
-                      myActiveOrPendingLoan.status === 'pending_guarantor') && (
+                      myActiveOrPendingLoan.status === 'shura_declined') && (
                       <div className="pt-2.5 border-t border-slate-200/75 dark:border-[#123342]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                           {t('withdrawHint')}
@@ -3451,34 +3356,6 @@ export function LoansView({
                       </div>
                     );
                   })()}
-
-                  {activeSelectedLoan.guarantors && activeSelectedLoan.guarantors.length > 0 && (
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
-                        <UserCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                        <span>{t('coSigningGuarantors')}</span>
-                      </span>
-                      <div className="flex flex-wrap items-center gap-3">
-                        {activeSelectedLoan.guarantors.map((g) => (
-                          <span key={g.memberId} className="font-mono text-slate-700 dark:text-slate-300">
-                            {g.memberName} ({g.memberCode}) ·{' '}
-                            <span
-                              className={
-                                g.status === 'accepted'
-                                  ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                                  : g.status === 'declined'
-                                    ? 'text-red-700 dark:text-red-400 font-semibold'
-                                    : 'text-amber-700 dark:text-amber-400 font-semibold'
-                              }
-                            >
-                              {g.status}
-                            </span>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
                   {activeSelectedLoan.status === 'active' && (
                     <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

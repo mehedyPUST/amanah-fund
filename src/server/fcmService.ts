@@ -335,7 +335,6 @@ export function resolveNotificationTargetUrl(
         return '/dashboard?page=voting';
       case 'decision_vote_requested':
         return '/dashboard?page=voting';
-      case 'loan_guarantor_requested':
       case 'loan_shura_review_requested':
       case 'loan_shura_declined':
       case 'loan_shura_all_signed':
@@ -525,7 +524,6 @@ export function resolveNotificationTargetUrl(
         ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
         : '/dashboard?page=notifications';
     }
-    case 'loan_guarantor_requested':
     case 'loan_shura_declined':
     case 'loan_shura_all_signed':
     case 'loan_disbursed_active':

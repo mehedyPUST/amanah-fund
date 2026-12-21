@@ -46,7 +46,7 @@ describe('Role-based notification classification & filtering', () => {
     expect(
       getNotificationTargetRoles({
         type: 'loan_vote_requested',
-        subject: 'Guarantor Accepted — Ready to Initiate Vote: Rahim (LN-1)',
+        subject: 'Shura Approved — Ready to Initiate Vote: Rahim (LN-1)',
       })
     ).toEqual(['shura_member', 'accounts_committee', 'admin']);
 

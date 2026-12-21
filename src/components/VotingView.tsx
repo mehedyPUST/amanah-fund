@@ -639,63 +639,12 @@ export function VotingView({
       },
     });
   }
-
-  function handleGuarantorRespond(loanId: string, decision: 'accept' | 'decline') {
-    const loan = loans.find((l) => l.id === loanId);
-    setModal({
-      mode: 'confirm',
-      tone: decision === 'accept' ? 'emerald' : 'red',
-      title: decision === 'accept' ? t('acceptGuarantorTitle') : t('declineGuarantorTitle'),
-      description: decision === 'accept' ? t('acceptGuarantorDesc') : t('declineGuarantorDesc'),
-      details: [
-        { label: t('detailLoanId'), value: loanId },
-        ...(loan
-          ? [
-              { label: t('detailBorrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-              { label: t('detailAmount'), value: formatMoney(loan.amount, ccy) },
-            ]
-          : []),
-      ],
-      confirmLabel: decision === 'accept' ? t('acceptCoSignBtn') : t('declineRequestBtn'),
-      run: async () => {
-        setBusyId(loanId);
-        try {
-          await api.respondAsGuarantor(loanId, decision);
-          await onRefresh();
-          setModal({
-            mode: 'notice',
-            tone: 'emerald',
-            title: decision === 'accept' ? t('coSignRecordedTitle') : t('coSignDeclinedTitle'),
-            description:
-              decision === 'accept'
-                ? t('coSignRecordedDesc', { loanId })
-                : t('coSignDeclinedDesc', { loanId }),
-          });
-        } catch (err) {
-          setModal({
-            mode: 'notice',
-            tone: 'red',
-            title: t('guarantorFailedTitle'),
-            description: err instanceof Error ? err.message : t('guarantorFailedDesc'),
-          });
-        } finally {
-          setBusyId(null);
-        }
-      },
-    });
-  }
-
   const openProjects = projects.filter((p) => p.votingStatus === 'open');
   const closedProjects = projects.filter((p) => p.votingStatus !== 'open');
 
   const openPolls = polls.filter((p) => p.status === 'open');
   const closedPolls = polls.filter((p) => p.status !== 'open');
 
-  const guarantorPendingForMe = loans.filter(
-    (l) =>
-      l.status === 'pending_guarantor' &&
-      l.guarantors?.some((g) => g.memberId === user.id && g.status === 'pending')
-  );
   const pendingOrApprovedLoans = loans.filter(
     (l) => l.status === 'pending_vote' || l.status === 'approved_pending_disbursement'
   );
@@ -703,7 +652,6 @@ export function VotingView({
     (l) =>
       l.status !== 'pending_vote' &&
       l.status !== 'approved_pending_disbursement' &&
-      l.status !== 'pending_guarantor' &&
       l.status !== 'pending_manager_review'
   );
 
@@ -989,63 +937,6 @@ export function VotingView({
           )}
         </AnimatePresence>
       </section>
-
-      {!isAdmin && guarantorPendingForMe.length > 0 && (
-        <section className="bg-amber-50/85 dark:bg-amber-950/35 backdrop-blur-xl border border-amber-200/80 dark:border-amber-900/60 ring-1 ring-inset ring-white/60 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-3 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)]">
-          <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
-            <UserCheck className="w-4 h-4 text-amber-700 dark:text-amber-400" aria-hidden="true" />
-            <span>{t('awaitingGuarantorHeading', { count: guarantorPendingForMe.length })}</span>
-          </div>
-          <div className="divide-y divide-amber-200/70 dark:divide-amber-900/40">
-            {guarantorPendingForMe.map((loan) => (
-              <div
-                key={loan.id}
-                className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="text-xs space-y-0.5">
-                  <div className="font-semibold text-slate-900 dark:text-white">
-                    {onViewMemberProfile ? (
-                      <button
-                        type="button"
-                        onClick={() => onViewMemberProfile(loan.borrowerId)}
-                        className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer text-left"
-                      >
-                        {loan.borrowerName}
-                      </button>
-                    ) : (
-                      loan.borrowerName
-                    )}{' '}
-                    ({loan.borrowerCode}) ·{' '}
-                    <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>
-                  </div>
-                  <div className="text-slate-600 dark:text-slate-300">
-                    {loan.applicationId || loan.id} · {loan.purpose}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0 [&>button]:min-h-[44px] sm:[&>button]:min-h-0 [&>button]:justify-center">
-                  <button
-                    type="button"
-                    disabled={busyId === loan.id}
-                    onClick={() => void handleGuarantorRespond(loan.id, 'accept')}
-                    className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium shadow-xs active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
-                  >
-                    {t('acceptCoSignBtn')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === loan.id}
-                    onClick={() => void handleGuarantorRespond(loan.id, 'decline')}
-                    className="px-3.5 py-1.5 rounded-xl border border-red-200 dark:border-red-900/70 bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-medium cursor-pointer disabled:opacity-50"
-                  >
-                    {t('decline')}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {loading ? (
         <div className="space-y-4">
           {[1, 2].map((i) => (
@@ -1164,20 +1055,6 @@ export function VotingView({
                               amount: formatMoney(loan.monthlyInstallment, ccy),
                             })}
                           </div>
-                          {loan.guarantors && loan.guarantors.length > 0 && (
-                            <div className="text-xs text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5">
-                              <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                              <span>
-                                {t('coSignedBy', {
-                                  names:
-                                    loan.guarantors
-                                      .filter((g) => g.status === 'accepted')
-                                      .map((g) => `${g.memberName} (${g.memberCode})`)
-                                      .join(', ') || t('guarantorsFallback'),
-                                })}
-                              </span>
-                            </div>
-                          )}
 
                           {/* Full applicant summary for voters */}
                           {loan.status === 'pending_vote' && !isRevealed && (

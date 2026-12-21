@@ -51,10 +51,6 @@ const STATUS_META: Record<
     colorClass: 'text-amber-700 dark:text-amber-400',
     Icon: Clock,
   },
-  pending_guarantor: {
-    colorClass: 'text-amber-700 dark:text-amber-400',
-    Icon: Clock,
-  },
   pending_manager_review: {
     colorClass: 'text-amber-700 dark:text-amber-400',
     Icon: Clock,

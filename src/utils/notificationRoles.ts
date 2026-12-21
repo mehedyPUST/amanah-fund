@@ -140,7 +140,6 @@ export function getNotificationTargetRoles(
     case 'monthly_contribution_reminder':
     case 'monthly_payment_order_issued':
     case 'profit_distribution_notice':
-    case 'loan_guarantor_requested':
     case 'loan_shura_declined':
     case 'loan_shura_all_signed':
     case 'loan_deferred_next_month':

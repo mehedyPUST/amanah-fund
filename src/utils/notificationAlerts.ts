@@ -401,19 +401,6 @@ export function buildBellAlerts({
         timestampLabel,
         targetTab: 'notifications',
       });
-    } else if (n.type === 'loan_guarantor_requested') {
-      list.push({
-        id: `notif-${n.id}`,
-        notificationId: n.id,
-        group: 'governance',
-        tone: 'amber',
-        iconKey: 'loan',
-        categoryLabel: tNotif('bell.categoryLoan'),
-        title: tNotif('types.loan_guarantor_requested'),
-        detail: n.subject,
-        timestampLabel,
-        targetTab: canAccessMemberQard ? 'qard-hasan' : 'notifications',
-      });
     } else if (n.type === 'loan_vote_requested' || n.type === 'decision_vote_requested') {
       const isManagerReviewNotice =
         canDeskQard &&

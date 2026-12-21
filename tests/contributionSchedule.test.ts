@@ -227,7 +227,6 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
         purpose: 'Medical expense',
         installmentMonths: 4,
         monthlyInstallment: 2500,
-        guarantors: [],
         encryptedSensitiveNotes: encryptSensitiveObject({
           emergencyContext: 'Medical expense',
           disbursementAccount: '01700000001',

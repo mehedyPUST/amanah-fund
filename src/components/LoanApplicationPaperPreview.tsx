@@ -295,16 +295,6 @@ export function LoanApplicationPaperPreview({
                   value={docData.request.emergencyContext}
                 />
               )}
-            {docData.guarantors && docData.guarantors.length > 0 && (
-              <PaperCell
-                label="Co-Signing Guarantors"
-                value={docData.guarantors
-                  .map(
-                    (g) => `${g.memberName} (${g.memberCode}) — ${g.status.toUpperCase()}`
-                  )
-                  .join('  |  ')}
-              />
-            )}
           </div>
         </div>
 

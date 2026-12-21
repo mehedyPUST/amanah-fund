@@ -387,7 +387,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(validRes.status).toBe(201);
     const data = (await validRes.json()) as { loan: LoanRequest };
     expect(data.loan.status).toBe('pending_shura_review');
-    expect(data.loan.guarantors).toBeUndefined();
+    expect('guarantors' in (data.loan as unknown as Record<string, unknown>)).toBe(false);
   });
 
   it('rejects missing/wrong password or PIN, duplicate concurrent loans, invalid amounts, and admin loan requests', async () => {

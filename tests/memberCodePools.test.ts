@@ -428,14 +428,6 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
           eligible: true,
           reasons: [],
         },
-        guarantors: [
-          {
-            memberId: 'mem-2',
-            memberName: 'Member Two',
-            memberCode: 'AC002',
-            status: 'accepted',
-          },
-        ],
         signedApplicationJson: {
           schemaVersion: '1.0',
           fundName: 'Amanah Cooperative Society',
@@ -581,7 +573,6 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
       expect(mockState.users[1].activationMeta?.memberCode).toBe('AC-077');
       expect(mockState.contributions[0].memberCode).toBe('AC-077');
       expect(mockState.loans[0].borrowerCode).toBe('AC-077');
-      expect(mockState.loans[0].guarantors?.[0].memberCode).toBe('AC-077');
       // Signed application JSON retains its immutable digest
       expect(mockState.loans[0].signedApplicationJson?.documentSha256).toBe(
         'immutable-sha256-digest'

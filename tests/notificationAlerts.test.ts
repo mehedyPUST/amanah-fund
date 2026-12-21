@@ -12,7 +12,6 @@ const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'contribution_accepted',
   'contribution_rejected',
   'loan_vote_requested',
-  'loan_guarantor_requested',
   'loan_approved_confirmation',
   'loan_rejected_notice',
   'loan_repayment_notice',

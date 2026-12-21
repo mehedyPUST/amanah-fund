@@ -27,7 +27,7 @@ URL-synced (`?page=<sectionId>`) multi-page workspace with `AnimatePresence` tra
   - **My Profile (`my-profile`)**: View and update encrypted KYC details, configure **Step-Up 2FA (TOTP Authenticator)** QR/secret enrollment, and manage **In-App Alert & Subtle Web Audio Sound Chime** preferences.
   - **Notification (`notification`)**: In-app dispatch & alerts center with notification/sound toggles, unread tracking, **Header Notification Bell**, and Gmail notification dispatch sync.
   - **Statistics (`statistics`)**: **Monthly Financial Snapshot**, **Treasury Growth Chart**, and **Audit Trends Charts** built with Recharts.
-  - **Ballot (`ballot`)**: Guarantor co-signature review cards plus live anonymized **2/3 Supermajority Voting** (`⌈2/3 × active members⌉`) for Qard Hasan loan requests and Halal investment placements.
+  - **Ballot (`ballot`)**: Live anonymized **2/3 Supermajority Voting** (`⌈2/3 × active members⌉`) for Qard Hasan loan requests and Halal investment placements.
   - **Transaction History (`transaction-history`)**: Filterable General Ledger with automated **CSV**, **PDF Financial Statement**, and **Annual Zakat & Cooperative Equity PDF** (`2.5%` indicative Zakat certificate) exports.
   - **Community (`community`)**: Registered-member discussion feed with category filters, image uploads, **Interactive Multi/Single-Choice Polls**, **`@mention` Autocomplete & Notifications**, multi-reactions, threaded comments, and **AES-256-GCM encrypted 1-on-1 Private Messages** with live read timestamps.
 
@@ -89,7 +89,7 @@ Central Balance = (+ Approved Contributions) − (Approved / Active Loans) + (Ve
 │   │   ├── RecentTransactions.tsx         # Latest monthly contributions & loan repayments
 │   │   ├── ContributionsView.tsx          # Multi-month deposits, Gemini receipt scan & manager verification
 │   │   ├── ContributionGoalTracker.tsx    # Yearly savings goal progress bar
-│   │   ├── LoansView.tsx                  # Qard Hasan eligibility, guarantors, rescheduling & repayments
+│   │   ├── LoansView.tsx                  # Qard Hasan eligibility, rescheduling & repayments
 │   │   ├── RequestQardHasanLoanForm.tsx   # Qard Hasan application form
 │   │   ├── RequestQardHasanModal.tsx      # Accessible modal wrapper for loan requests
 │   │   ├── StatisticsView.tsx             # Treasury analytics page container
@@ -97,7 +97,7 @@ Central Balance = (+ Approved Contributions) − (Approved / Active Loans) + (Ve
 │   │   ├── TreasuryGrowthChart.tsx        # Recharts treasury trajectory chart
 │   │   ├── CashflowChart.tsx              # Monthly cashflow breakdown chart
 │   │   ├── AuditTrendsCharts.tsx          # Recharts compliance & audit analytics
-│   │   ├── VotingView.tsx                 # Guarantor co-signing & anonymized 2/3 member ballots
+│   │   ├── VotingView.tsx                 # Anonymized 2/3 member ballots
 │   │   ├── HalalProjectsView.tsx          # Post-maturity Halal ventures & pro-rata profit distribution
 │   │   ├── TransactionHistory.tsx         # Full General Ledger, CSV, PDF & Zakat statement exports
 │   │   ├── CommunityView.tsx              # Member discussions, polls, @mentions, reactions & DMs
@@ -205,7 +205,7 @@ Chronological summary of major engineering milestones across the **Amanah** coop
    - Implemented KYC application registration (`SignUpForm`) with NID, permanent/present addresses, reference member validation, photo & agreement uploads, and an Admin Onboarding Queue (`PendingRegistrationsView`) with full KYC inspection, Approve/Reject actions, and `AdminUserManagementPanel` RBAC lifecycle controls.
 3. **Core Cooperative Accounting, Qard Hasan & Democratic 2/3 Consensus**
    - Added monthly contribution deposits with multi-month batching (`ContributionsView`), `ContributionGoalTracker`, `ContributionTiers`, and `RequestQardHasanLoanForm` / `RequestQardHasanModal` with automated 4-point eligibility enforcement.
-   - Implemented `VotingView` for anonymized `2/3` supermajority Qard Hasan loan ballots (`⌈2/3 × active members⌉`) and Halal venture approvals, guarantor co-signing workflows (`pending_guarantor`), 0% loan rescheduling, and automated hourly overdue installment sweeps.
+   - Implemented `VotingView` for anonymized `2/3` supermajority Qard Hasan loan ballots (`⌈2/3 × active members⌉`) and Halal venture approvals, 0% loan rescheduling, and automated hourly overdue installment sweeps.
 4. **Recharts Analytics, Financial PDFs & Real-Time Notifications**
    - Built interactive Recharts visualizations (`TreasuryGrowthChart`, `CashflowChart`, `MonthlyFinancialSnapshot`, `AuditTrendsCharts`) in `StatisticsView`.
    - Added `pdfStatement.ts` (`jsPDF`) inside `TransactionHistory` for CSV ledger exports, downloadable PDF Financial Statements, and Annual Zakat & Cooperative Equity (`2.5%`) certificates.

@@ -575,7 +575,6 @@ export function MobileDashboardHome({
             'shura_declined',
             'pending_accounts_decision',
             'deferred_next_month',
-            'pending_guarantor',
             'pending_manager_review',
             'pending_vote',
             'approved_pending_disbursement',
@@ -591,18 +590,6 @@ export function MobileDashboardHome({
           ) || null
         : null)
     : null;
-
-  const myGuarantorRequests = !isAdmin
-    ? loans.filter(
-        (l) =>
-          l.status === 'pending_guarantor' &&
-          l.guarantors?.some((g) => g.memberId === user.id && g.status === 'pending')
-      )
-    : [];
-
-  const pendingGuarantorLoansCount = loans.filter(
-    (l) => l.status === 'pending_guarantor'
-  ).length;
 
   const totalQueueCount =
     treasury.pendingShuraReviewCount +
@@ -658,15 +645,6 @@ export function MobileDashboardHome({
       stageCaption = tDash('overviewView.stageShuraReturned', {
         reason: loan.shuraDeclineSummary?.reason || tDash('overviewView.stageShuraReturnedFallback'),
       });
-    } else if (loan.status === 'pending_guarantor') {
-      progressPct = 15;
-      const pendingNames = (loan.guarantors || [])
-        .filter((g) => g.status === 'pending')
-        .map((g) => g.memberName)
-        .join(', ');
-      stageCaption = pendingNames
-        ? tDash('mobile.waitingGuarantorNames', { names: pendingNames })
-        : tDash('mobile.waitingGuarantor');
     } else if (loan.status === 'pending_manager_review') {
       progressPct = 35;
       stageCaption = tDash('mobile.queuedInDesk', {
@@ -955,7 +933,6 @@ export function MobileDashboardHome({
       {/* 1. Actionable Alerts & Active Loan Stage Tracker */}
       {(incomingP2pAckItems.length > 0 ||
         (!isAdmin && (personal.pendingP2pAckCount || 0) > 0) ||
-        myGuarantorRequests.length > 0 ||
         (!isAdmin && !personal.eligibility.noOverdueInstallments) ||
         (isAdmin && treasury.overdueInstallmentsCount > 0) ||
         (isAdmin && treasury.pendingMembersCount > 0) ||
@@ -979,30 +956,6 @@ export function MobileDashboardHome({
                 onNavigateLoans={() => onNavigate('qard-hasan')}
               />
             )}
-
-          {myGuarantorRequests.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onNavigate('qard-hasan')}
-              className="w-full min-h-[52px] px-3.5 py-2.5 rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-gradient-to-r from-amber-50/95 to-amber-50/40 dark:from-amber-950/40 dark:to-[#02232D] flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform cursor-pointer animate__animated animate__fadeIn"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-9 h-9 rounded-xl border border-amber-700/20 dark:border-[#5C4408] bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:bg-none dark:bg-[#291F05] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-none flex items-center justify-center shrink-0">
-                  <MemberRegistryIcon className="w-[18px] h-[18px] text-amber-700 mdb-icon-gold" strokeWidth={1.7} />
-                </span>
-                <div className="min-w-0">
-                  <div className="text-[13px] font-semibold text-amber-900 dark:text-amber-200 truncate">
-                    {tDash('alerts.guarantorPending', { count: myGuarantorRequests.length })}
-                  </div>
-                  <div className="text-xs text-amber-800 dark:text-amber-300 truncate">
-                    {myGuarantorRequests[0].borrowerName} ·{' '}
-                    {formatMoney(myGuarantorRequests[0].amount, ccy)}
-                  </div>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
-            </button>
-          )}
 
           {((!isAdmin && !personal.eligibility.noOverdueInstallments) ||
             (isAdmin && treasury.overdueInstallmentsCount > 0)) && (
@@ -1057,24 +1010,22 @@ export function MobileDashboardHome({
 
           {loanProgress && (() => {
             const stageIdx =
-              loanProgress.loan.status === 'pending_guarantor'
+              loanProgress.loan.status === 'pending_shura_review' ||
+              loanProgress.loan.status === 'shura_declined' ||
+              loanProgress.loan.status === 'pending_manager_review'
                 ? 0
-                : loanProgress.loan.status === 'pending_shura_review' ||
-                    loanProgress.loan.status === 'shura_declined' ||
-                    loanProgress.loan.status === 'pending_manager_review'
+                : loanProgress.loan.status === 'pending_vote'
                   ? 1
-                  : loanProgress.loan.status === 'pending_vote'
+                  : loanProgress.loan.status === 'pending_accounts_decision' ||
+                      loanProgress.loan.status === 'deferred_next_month' ||
+                      loanProgress.loan.status === 'approved_pending_disbursement'
                     ? 2
-                    : loanProgress.loan.status === 'pending_accounts_decision' ||
-                        loanProgress.loan.status === 'deferred_next_month' ||
-                        loanProgress.loan.status === 'approved_pending_disbursement'
-                      ? 3
-                      : 4;
+                    : 3;
             const stageLabels = [
-              tDash('mobile.loanStepGuarantor'),
               tDash('mobile.loanStepShura'),
               tDash('mobile.loanStepBallot'),
-              stageIdx >= 4 ? tDash('mobile.loanStepRepay') : tDash('mobile.loanStepPayout'),
+              tDash('mobile.loanStepPayout'),
+              tDash('mobile.loanStepRepay'),
             ];
             return (
               <div className="rounded-2xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/65 dark:bg-teal-950/25 p-3.5 space-y-2.5">
@@ -1117,8 +1068,8 @@ export function MobileDashboardHome({
                 {/* 4-Stage Visual Stepper */}
                 <div className="grid grid-cols-4 gap-1 pt-0.5">
                   {stageLabels.map((lbl, idx) => {
-                    const done = stageIdx > idx || (stageIdx === 4 && idx === 3 && loanProgress.progressPct === 100);
-                    const active = Math.min(stageIdx, 3) === idx;
+                    const done = stageIdx > idx || (stageIdx === 3 && idx === 3 && loanProgress.progressPct === 100);
+                    const active = stageIdx === idx;
                     return (
                       <div key={lbl} className="space-y-1">
                         <div
@@ -1605,11 +1556,9 @@ export function MobileDashboardHome({
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                   {canDeskQard
-                    ? pendingGuarantorLoansCount > 0
-                      ? tDash('sheets.initiateBallotGuarantor', { count: pendingGuarantorLoansCount })
-                      : tDash('sheets.initiateBallotInDesk', {
-                          desk: activeDeskLabel,
-                        })
+                    ? tDash('sheets.initiateBallotInDesk', {
+                        desk: activeDeskLabel,
+                      })
                     : tDash('sheets.inspectLoanQueue')}
                 </div>
               </div>

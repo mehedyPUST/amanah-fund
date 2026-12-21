@@ -1094,7 +1094,6 @@ export function DashboardShell() {
         'loan:voted': handleLoanSync,
         'loan:vote_initiated': handleLoanSync,
         'loan:vote_revealed': handleLoanSync,
-        'loan:guarantor': handleLoanSync,
         'poll:created': handlePollSync,
         'poll:voted': handlePollSync,
         'poll:revealed': handlePollSync,
@@ -1430,8 +1429,7 @@ export function DashboardShell() {
               (l.status === 'pending_shura_review' ||
                 l.status === 'pending_accounts_decision' ||
                 l.status === 'deferred_next_month' ||
-                l.status === 'pending_manager_review' ||
-                l.status === 'pending_guarantor')
+                l.status === 'pending_manager_review')
           ) || null;
         const withdrawId =
           pendingLoan?.id ||

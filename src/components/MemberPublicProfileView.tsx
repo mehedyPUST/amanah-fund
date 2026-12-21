@@ -486,15 +486,6 @@ export function MemberPublicProfileView({
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>
-                    {t('guarantorCoSigns')}{' '}
-                    <strong className="font-mono text-slate-900 dark:text-white">
-                      {fundSummary.guarantorCount}
-                    </strong>
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
                   <Award className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                   <span>
                     {t('halalDividends')}{' '}
