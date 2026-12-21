@@ -55,22 +55,33 @@ describe('calendarDates', () => {
     const bn = getDhakaMultiCalendarDate(dhakaTuesday, 'bn');
     const en = getDhakaMultiCalendarDate(dhakaTuesday, 'en');
 
+    expect(bn.todayLabel).toBe('আজ');
     expect(bn.weekday).toBe('মঙ্গলবার');
     expect(bn.gregorian).toBe('২২ ডিসেম্বর ২০২৬');
     expect(bn.bangla).toBe('৭ পৌষ ১৪৩৩ বঙ্গাব্দ');
-    expect(bn.hijri).toContain('হিজরি');
-    expect(bn.secondaryLine).toContain(' · ');
+    expect(bn.hijri).toBe('১২ রজব ১৪৪৮ হিজরি');
+    expect(bn.secondaryLine).toBe('১২ রজব ১৪৪৮ হিজরি · ৭ পৌষ ১৪৩৩ বঙ্গাব্দ');
 
+    expect(en.todayLabel).toBe('Today');
     expect(en.weekday).toBe('Tuesday');
     expect(en.gregorian).toBe('22 December 2026');
     expect(en.bangla).toBe('7 Poush 1433 BS');
-    expect(en.hijri).toContain('AH');
+    expect(en.hijri).toBe('12 Rajab 1448 AH');
+
+    // Verify 1 Rajab 1448 AH = 11 Dec 2026 and 11 Rajab = 21 Dec 2026 (Islamic Foundation BD)
+    expect(getDhakaMultiCalendarDate(new Date('2026-12-11T06:00:00Z'), 'bn').hijri).toBe(
+      '১ রজব ১৪৪৮ হিজরি'
+    );
+    expect(getDhakaMultiCalendarDate(new Date('2026-12-21T06:00:00Z'), 'bn').hijri).toBe(
+      '১১ রজব ১৪৪৮ হিজরি'
+    );
   });
 
   it('supports optional Hijri day offset cleanly', () => {
     const sample = new Date('2026-12-21T06:00:00Z');
     const base = getDhakaMultiCalendarDate(sample, 'en');
-    const minusOne = getDhakaMultiCalendarDate(sample, 'en', { hijriDayOffset: -1 });
-    expect(base.hijri).not.toBe(minusOne.hijri);
+    const zeroOffset = getDhakaMultiCalendarDate(sample, 'en', { hijriDayOffset: 0 });
+    expect(base.hijri).toBe('11 Rajab 1448 AH');
+    expect(zeroOffset.hijri).toBe('12 Rajab 1448 AH');
   });
 });

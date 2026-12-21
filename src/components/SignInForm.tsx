@@ -54,7 +54,6 @@ import {
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
-import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { LoginSuccessModal } from './LoginSuccessModal.tsx';
 import { MobilePinLoginPanel } from './MobilePinLoginPanel.tsx';
 
@@ -584,7 +583,7 @@ export function SignInForm() {
     return (
       <div className="py-4 sm:py-8">
         <div className="lg:hidden w-full max-w-sm mx-auto rounded-3xl bg-white/95 dark:bg-[#001E2B]/96 border border-slate-200/80 dark:border-[#163948] overflow-hidden shadow-[0_16px_44px_-16px_rgba(15,23,42,0.14)]">
-          <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 px-5 py-4">
+          <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 classic:bg-none classic:bg-[#f85606] px-5 py-4">
             <Skeleton width={160} height={22} baseColor="rgba(255,255,255,0.2)" highlightColor="rgba(255,255,255,0.35)" />
           </div>
           <div className="p-5 space-y-4">
@@ -620,28 +619,14 @@ export function SignInForm() {
         className="lg:hidden w-full max-w-sm mx-auto rounded-3xl bg-white/96 dark:bg-[#001E2B]/96 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] shadow-[0_16px_44px_-16px_rgba(15,23,42,0.14)] dark:shadow-[0_20px_50px_-16px_rgba(0,10,15,0.65)] overflow-hidden"
       >
         {/* Brand Header */}
-        <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 text-white px-4 sm:px-5 py-3.5 sm:py-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <AmanahLogo
-                size="md"
-                decorative
-                className="shadow-sm shrink-0"
-              />
-              <div className="min-w-0">
-                <h1 className="font-display text-base sm:text-lg font-bold tracking-tight truncate">
-                  {tCommon('brandName')}
-                </h1>
-                <p className="text-xs sm:text-[13px] text-emerald-100/85 truncate">
-                  {tAuth('mobileGate.tagline')}
-                </p>
-              </div>
-            </div>
-            <LanguageSwitcher
-              variant="compact"
-              surface="inverted"
-              className="shrink-0"
-            />
+        <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 classic:bg-none classic:bg-[#f85606] text-white px-4 sm:px-5 py-3.5 sm:py-4">
+          <div className="min-w-0">
+            <h1 className="font-display text-base sm:text-lg font-bold tracking-tight truncate">
+              {tCommon('brandName')}
+            </h1>
+            <p className="text-xs sm:text-[13px] text-emerald-100/85 classic:text-white/90 truncate">
+              {tAuth('mobileGate.tagline')}
+            </p>
           </div>
         </div>
 
@@ -1026,15 +1011,25 @@ export function SignInForm() {
               : tAuth('signInPage.subtitle')}
           </p>
 
-          <div className="pt-4 mt-1 border-t border-slate-200/80 dark:border-[#163948] w-full max-w-sm space-y-1 min-h-[58px]">
+          <div className="pt-4 mt-1 border-t border-slate-200/80 dark:border-[#163948] w-full max-w-sm flex flex-col items-center space-y-2.5 min-h-[104px]">
             {todayCalendar ? (
               <>
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 tabular-nums">
-                  {todayCalendar.headline}
-                </p>
-                <p className="text-[13px] text-slate-500 dark:text-slate-400 tabular-nums">
-                  {todayCalendar.secondaryLine}
-                </p>
+                <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white border-b-2 border-emerald-600/75 dark:border-[#00ED64]/75 pb-0.5 px-2">
+                  {todayCalendar.todayLabel}
+                </h2>
+                <div className="space-y-0.5 text-center tabular-nums">
+                  <p className="text-[15px] font-semibold text-slate-800 dark:text-slate-100">
+                    {todayCalendar.headline}
+                  </p>
+                  {todayCalendar.hijri ? (
+                    <p className="text-[13px] font-medium text-emerald-700 dark:text-[#00ED64]">
+                      {todayCalendar.hijri}
+                    </p>
+                  ) : null}
+                  <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                    {todayCalendar.bangla}
+                  </p>
+                </div>
               </>
             ) : null}
           </div>

@@ -125,6 +125,7 @@ const WEEKDAY_MAP: Record<string, number> = {
 export type CalendarLocale = 'bn' | 'en';
 
 export interface MultiCalendarDate {
+  todayLabel: string;
   weekday: string;
   gregorian: string;
   hijri: string;
@@ -217,14 +218,21 @@ export function getBanglaCalendarParts(
 
 function getHijriCalendarParts(
   date: Date,
-  dayOffset = 0
+  explicitDayOffset?: number
 ): { year: number; monthIndex: number; day: number } | null {
-  const shifted = dayOffset === 0 ? date : new Date(date.getTime() + dayOffset * 86_400_000);
-  const calendars = ['en-u-ca-islamic-umalqura', 'en-u-ca-islamic-civil', 'en-u-ca-islamic'];
+  // Bangladesh local moon sighting (Islamic Foundation Bangladesh) typically observes
+  // Hijri dates 1 day after Saudi Umm al-Qura tabular dates; civil already aligns closely.
+  const calendars: Array<{ id: string; defaultOffset: number }> = [
+    { id: 'en-u-ca-islamic-umalqura', defaultOffset: -1 },
+    { id: 'en-u-ca-islamic-civil', defaultOffset: 0 },
+    { id: 'en-u-ca-islamic', defaultOffset: -1 },
+  ];
 
   for (const cal of calendars) {
+    const dayOffset = explicitDayOffset !== undefined ? explicitDayOffset : cal.defaultOffset;
+    const shifted = dayOffset === 0 ? date : new Date(date.getTime() + dayOffset * 86_400_000);
     try {
-      const parts = new Intl.DateTimeFormat(cal, {
+      const parts = new Intl.DateTimeFormat(cal.id, {
         timeZone: DHAKA_TIME_ZONE,
         year: 'numeric',
         month: 'numeric',
@@ -271,6 +279,7 @@ export function getDhakaMultiCalendarDate(
   const locale: CalendarLocale = localeInput === 'bn' ? 'bn' : 'en';
   const { year, month, day, weekdayIndex } = getDhakaDateParts(date);
 
+  const todayLabel = locale === 'bn' ? 'আজ' : 'Today';
   const weekday = locale === 'bn' ? BN_WEEKDAYS[weekdayIndex] : EN_WEEKDAYS[weekdayIndex];
   const gregMonth =
     locale === 'bn' ? BN_GREGORIAN_MONTHS[month - 1] : EN_GREGORIAN_MONTHS[month - 1];
@@ -289,7 +298,7 @@ export function getDhakaMultiCalendarDate(
       ? `${formatNum(banglaParts.day, locale)} ${banglaMonth} ${formatNum(banglaParts.year, locale)} বঙ্গাব্দ`
       : `${banglaParts.day} ${banglaMonth} ${banglaParts.year} BS`;
 
-  const hijriParts = getHijriCalendarParts(date, options?.hijriDayOffset ?? 0);
+  const hijriParts = getHijriCalendarParts(date, options?.hijriDayOffset);
   const hijri = hijriParts
     ? locale === 'bn'
       ? `${formatNum(hijriParts.day, locale)} ${BN_HIJRI_MONTHS[hijriParts.monthIndex]} ${formatNum(hijriParts.year, locale)} হিজরি`
@@ -300,6 +309,7 @@ export function getDhakaMultiCalendarDate(
   const secondaryLine = hijri ? `${hijri} · ${bangla}` : bangla;
 
   return {
+    todayLabel,
     weekday,
     gregorian,
     hijri,
