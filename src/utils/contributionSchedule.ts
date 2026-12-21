@@ -323,6 +323,16 @@ export function computeAnnualContributionGoalSummary({
   const hasCustomGoal =
     customGoal !== null && Number.isFinite(customGoal) && customGoal > 0;
   const yearlyGoal = hasCustomGoal ? round2(customGoal) : defaultYearlyGoal;
+  const baseMonthlyPace =
+    activeMonthsCount > 0 ? Math.floor((yearlyGoal / activeMonthsCount) * 100) / 100 : 0;
+  const lastActiveIndex = baseMonths.reduce(
+    (acc, m) => (m.isActiveMonth ? m.index : acc),
+    -1
+  );
+  const lastActiveCustomTarget =
+    activeMonthsCount > 0
+      ? round2(yearlyGoal - baseMonthlyPace * (activeMonthsCount - 1))
+      : 0;
   const monthlyPaceTarget =
     activeMonthsCount > 0 ? round2(yearlyGoal / activeMonthsCount) : 0;
 
@@ -333,7 +343,9 @@ export function computeAnnualContributionGoalSummary({
     targetAmount: !m.isActiveMonth
       ? 0
       : hasCustomGoal
-        ? monthlyPaceTarget
+        ? m.index === lastActiveIndex
+          ? lastActiveCustomTarget
+          : baseMonthlyPace
         : m.standardTarget,
     approvedAmount: 0,
     pendingAmount: 0,

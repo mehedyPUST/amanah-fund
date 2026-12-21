@@ -358,6 +358,8 @@ export function computeLoanPortfolioStats(
       const breakdown =
         loan.accountsDisbursement?.fundingBreakdown ??
         loan.accountsDecision?.fundingBreakdown;
+      const explicitSource =
+        loan.accountsDisbursement?.fundingSource ?? loan.accountsDecision?.fundingSource;
       if (breakdown) {
         fromMonthlyContributions = round2(
           fromMonthlyContributions + (breakdown.fromMonthlyContributions || 0)
@@ -367,25 +369,46 @@ export function computeLoanPortfolioStats(
         );
         fromCentralOwnFund = round2(fromCentralOwnFund + (breakdown.fromCentralOwnFund || 0));
       } else if (loan.status === 'active' || loan.status === 'repaid') {
-        fromCentralOwnFund = round2(fromCentralOwnFund + loan.amount);
+        if (explicitSource === 'installment_refunds') {
+          fromInstallmentRefunds = round2(fromInstallmentRefunds + loan.amount);
+        } else if (explicitSource === 'central_own_fund') {
+          fromCentralOwnFund = round2(fromCentralOwnFund + loan.amount);
+        } else {
+          fromMonthlyContributions = round2(fromMonthlyContributions + loan.amount);
+        }
       }
     }
 
     if (loan.status === 'active' || loan.status === 'repaid') {
       (loan.installments || []).forEach((inst) => {
         const remaining = Math.max(0, round2(inst.amount - (inst.paidAmount || 0)));
+        const rawPending =
+          typeof inst.pendingAmount === 'number' && Number.isFinite(inst.pendingAmount)
+            ? Math.max(0, round2(inst.pendingAmount))
+            : 0;
+        const clampedPending = Math.min(remaining, rawPending);
+
         if (inst.status === 'paid') {
           paidCount += 1;
           paidAmount = round2(paidAmount + (inst.paidAmount || inst.amount));
         } else if (inst.status === 'overdue') {
           overdueCount += 1;
-          overdueAmount = round2(overdueAmount + remaining);
+          if (clampedPending > 0) {
+            inVerificationAmount = round2(inVerificationAmount + clampedPending);
+            overdueAmount = round2(overdueAmount + round2(remaining - clampedPending));
+          } else {
+            overdueAmount = round2(overdueAmount + remaining);
+          }
         } else if (
           inst.status === 'pending_verification' ||
           inst.status === 'awaiting_recipient_ack'
         ) {
           inVerificationCount += 1;
-          inVerificationAmount = round2(inVerificationAmount + (inst.pendingAmount || remaining));
+          const verifAmt = clampedPending > 0 ? clampedPending : remaining;
+          inVerificationAmount = round2(inVerificationAmount + verifAmt);
+          if (verifAmt < remaining) {
+            scheduledAmount = round2(scheduledAmount + round2(remaining - verifAmt));
+          }
         } else {
           scheduledCount += 1;
           scheduledAmount = round2(scheduledAmount + remaining);

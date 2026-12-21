@@ -8,6 +8,7 @@ import type {
 import { formatBdAddress, isBdAddressComplete } from './bdLocations.ts';
 import { isValidIsoDate } from './dateInput.ts';
 import { isStrictGmailAddress, validateOptionalSecondaryEmail } from './emailValidation.ts';
+import { getDhakaTodayYmd } from './format.ts';
 import { containsBanglaScript, isValidBanglaName } from './inputLanguage.ts';
 import { evaluatePasswordStrength } from './passwordStrength.ts';
 import { normalizeBdMobile } from './phoneWhitelist.ts';
@@ -180,9 +181,7 @@ export function isValidOptionalSocialUrl(
 export function calculateAgeYears(isoDob: string, referenceDate = new Date()): number | null {
   if (!isValidIsoDate(isoDob)) return null;
   const [year, month, day] = isoDob.split('-').map(Number);
-  const refYear = referenceDate.getUTCFullYear();
-  const refMonth = referenceDate.getUTCMonth() + 1;
-  const refDay = referenceDate.getUTCDate();
+  const [refYear, refMonth, refDay] = getDhakaTodayYmd(referenceDate).split('-').map(Number);
 
   let age = refYear - year;
   if (refMonth < month || (refMonth === month && refDay < day)) {
@@ -194,9 +193,7 @@ export function calculateAgeYears(isoDob: string, referenceDate = new Date()): n
 export function isIsoDateInFuture(isoDate: string, referenceDate = new Date()): boolean {
   if (!isValidIsoDate(isoDate)) return false;
   const [year, month, day] = isoDate.split('-').map(Number);
-  const refYear = referenceDate.getUTCFullYear();
-  const refMonth = referenceDate.getUTCMonth() + 1;
-  const refDay = referenceDate.getUTCDate();
+  const [refYear, refMonth, refDay] = getDhakaTodayYmd(referenceDate).split('-').map(Number);
   if (year !== refYear) return year > refYear;
   if (month !== refMonth) return month > refMonth;
   return day > refDay;

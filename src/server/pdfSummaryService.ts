@@ -3,10 +3,11 @@ import type { PublicUser } from '../types/coop.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import { buildSemanticDownloadFileName } from '../utils/fileNames.ts';
 import {
+  computeEffectiveMemberStartMonth,
   isContributionOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
-import { getDhakaCurrentYearMonth, round2 } from '../utils/format.ts';
+import { getDhakaCurrentYearMonth, getDhakaTodayYmd, round2 } from '../utils/format.ts';
 import { isAdminOnlyUser } from '../utils/roles.ts';
 import { buildDashboardOverview } from './coopService.ts';
 import type { VaultState } from './db.ts';
@@ -57,11 +58,13 @@ function fmtMoney(amount: number, currency: string): string {
 export const MONTHLY_REPORT_SEND_DAY = 15;
 
 export function isMonthlyPdfScheduleDue(now = new Date()): boolean {
-  return now.getUTCDate() >= MONTHLY_REPORT_SEND_DAY;
+  const day = Number(getDhakaTodayYmd(now).slice(8, 10));
+  return day >= MONTHLY_REPORT_SEND_DAY;
 }
 
 export function getPreviousMonthKey(now = new Date()): string {
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  const { year, month } = getDhakaCurrentYearMonth(now);
+  const d = new Date(Date.UTC(year, month - 2, 1));
   return d.toISOString().slice(0, 7);
 }
 
@@ -84,8 +87,12 @@ export function buildMonthlyFundSummaryData(
 
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const overview = buildDashboardOverview(state, syntheticViewer);
+  const projectStartYm = projectStartDate.slice(0, 7);
   const contributingMembers = state.users.filter(
     (u) => u.status === 'active' && !isAdminOnlyUser(u)
+  );
+  const eligibleMembersForMonth = contributingMembers.filter(
+    (u) => computeEffectiveMemberStartMonth(u.joinedAt, projectStartYm, targetMonth) <= targetMonth
   );
   const monthContribs = state.contributions.filter(
     (c) =>
@@ -95,7 +102,7 @@ export function buildMonthlyFundSummaryData(
   const approvedForMonth = monthContribs.filter((c) => c.status === 'approved');
 
   const perMemberTarget =
-    targetMonth >= projectStartDate.slice(0, 7)
+    targetMonth >= projectStartYm
       ? round2(resolveMonthlyContributionTarget(state.fundConfig, targetMonth))
       : 0;
   const approvedByMember = new Map<string, number>();
@@ -103,13 +110,13 @@ export function buildMonthlyFundSummaryData(
     approvedByMember.set(c.userId, round2((approvedByMember.get(c.userId) || 0) + c.amount));
   });
   const clearedMembersCount =
-    targetMonth >= projectStartDate.slice(0, 7) && perMemberTarget > 0
-      ? state.users.filter(
-          (u) => u.status === 'active' && (approvedByMember.get(u.id) || 0) >= perMemberTarget
+    targetMonth >= projectStartYm && perMemberTarget > 0
+      ? eligibleMembersForMonth.filter(
+          (u) => (approvedByMember.get(u.id) || 0) >= perMemberTarget
         ).length
-      : contributingMembers.length;
+      : eligibleMembersForMonth.length;
   const collected = round2(approvedForMonth.reduce((sum, c) => sum + c.amount, 0));
-  const target = round2(contributingMembers.length * perMemberTarget);
+  const target = round2(eligibleMembersForMonth.length * perMemberTarget);
 
   const activeLoans = (overview.treasury.activeBorrowers || []).map((item) => ({
     id: item.loanId,

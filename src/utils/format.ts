@@ -54,6 +54,19 @@ export function getDhakaTodayYmd(referenceDate: Date = new Date()): string {
     : referenceDate.toISOString().slice(0, 10);
 }
 
+/**
+ * Converts an ISO timestamp, YYYY-MM-DD date, or YYYY-MM key into its Asia/Dhaka (UTC+6) YYYY-MM month key.
+ */
+export function getDhakaYearMonthFromIso(iso?: string): string {
+  const raw = String(iso || '').trim();
+  if (!raw) return '';
+  if (/^\d{4}-\d{2}$/.test(raw)) return raw;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw.slice(0, 7);
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw.slice(0, 7);
+  return getDhakaCurrentYearMonth(parsed).monthKey;
+}
+
 export function formatShortDate(iso?: string): string {
   if (!iso) return '—';
   const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso.trim());

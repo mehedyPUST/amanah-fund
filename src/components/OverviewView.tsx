@@ -38,6 +38,7 @@ import {
 } from '../utils/navigation.ts';
 import { collectIncomingP2pAckItems } from '../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../utils/projectDates.ts';
+import { computeCharterProgressPct } from '../utils/statisticsAnalytics.ts';
 import type { CommitteeDeskTab } from './CommitteeDeskView.tsx';
 import { P2pRecipientAckDashboardCard } from './P2pRecipientAckWindow.tsx';
 import { StatusText } from './StatusText.tsx';
@@ -62,16 +63,6 @@ type ClearanceFilter = 'all' | 'cleared' | 'pending' | 'due';
 
 const SURFACE_CLASS =
   'bg-white/95 dark:bg-[#001E2B]/92 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-2xl';
-
-function computeCharterProgressPct(startIso: string, maturityIso: string): number {
-  const start = Date.parse(startIso);
-  const end = Date.parse(maturityIso);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
-  const now = Date.now();
-  if (now <= start) return 0;
-  if (now >= end) return 100;
-  return Math.max(2, Math.min(99, Math.round(((now - start) / (end - start)) * 100)));
-}
 
 export function OverviewView({
   overview,

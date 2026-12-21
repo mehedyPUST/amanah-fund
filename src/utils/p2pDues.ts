@@ -11,7 +11,12 @@ import type {
   P2pPaymentAssignment,
   PublicUser,
 } from '../types/coop.ts';
-import { getDhakaCurrentYearMonth, getDhakaTodayYmd, round2 } from './format.ts';
+import {
+  getDhakaCurrentYearMonth,
+  getDhakaTodayYmd,
+  getDhakaYearMonthFromIso,
+  round2,
+} from './format.ts';
 import { isAdminOnlyUser } from './roles.ts';
 import { resolveMonthlyContributionTarget } from './contributionSchedule.ts';
 import {
@@ -214,6 +219,9 @@ export function allocateContributionAmountFifo(
       break;
     }
     const dueForMonth = round2(Math.max(0, remainingDueByMonth.get(bm) ?? 0));
+    if (dueForMonth <= 0 && remainingDueByMonth.size > 0) {
+      continue;
+    }
     const cap = dueForMonth > 0 ? dueForMonth : cleanTotal;
     const take = round2(Math.min(left, cap));
     if (take > 0) {
@@ -408,7 +416,9 @@ export function computeMemberP2pDuesSummary(
     const targetAmount = round2(
       resolveMonthlyContributionTarget(source.fundConfig, ym, referenceDate)
     );
-    const monthEntries = memberContribs.filter((c) => c.billingMonth === ym);
+    const monthEntries = memberContribs.filter(
+      (c) => (c.billingMonth || getDhakaYearMonthFromIso(c.submittedAt)) === ym
+    );
     const approvedAmount = round2(
       monthEntries.filter((c) => c.status === 'approved').reduce((s, c) => s + c.amount, 0)
     );
@@ -514,17 +524,28 @@ export function computeMemberP2pDuesSummary(
   let currentRelevantKistiOpenAssigned = 0;
   let totalKistiDueBeforeP2p = 0;
 
-  if (primaryActiveLoan) {
-    const sortedInsts = [...(primaryActiveLoan.installments || [])].sort(
+  const currentMonthKey = getDhakaCurrentYearMonth(referenceDate).monthKey;
+  const remainingOpenByInst = new Map(openAssignedByInst);
+
+  for (const loan of activeLoans) {
+    const sortedInsts = [...(loan.installments || [])].sort(
       (a, b) => a.installmentNumber - b.installmentNumber
     );
     for (const inst of sortedInsts) {
       const dueMonth = (inst.dueDate || '').slice(0, 7);
       const remainingBeforeP2p = getInstallmentRemainingDueBeforeP2p(inst);
       const pendingAmount = getInstallmentPendingAmount(inst);
-      const openForInst = openAssignedByInst.get(inst.installmentNumber) || 0;
+      const availOpenForInst = remainingOpenByInst.get(inst.installmentNumber) || 0;
+      const openForInst = round2(Math.min(availOpenForInst, remainingBeforeP2p));
+      if (openForInst > 0) {
+        remainingOpenByInst.set(
+          inst.installmentNumber,
+          round2(Math.max(0, availOpenForInst - openForInst))
+        );
+      }
       const isDueUpToRelevantMonth =
-        Boolean(dueMonth && dueMonth <= relevantMonth) || inst.status === 'overdue';
+        Boolean(dueMonth && dueMonth <= relevantMonth) ||
+        (relevantMonth >= currentMonthKey && inst.status === 'overdue');
 
       if (isDueUpToRelevantMonth && remainingBeforeP2p > 0) {
         const isOverdue = inst.status === 'overdue' || inst.dueDate < todayYmd;
@@ -537,8 +558,8 @@ export function computeMemberP2pDuesSummary(
           currentRelevantKistiOpenAssigned = round2(currentRelevantKistiOpenAssigned + openForInst);
         }
         rawDueInstallments.push({
-          loanId: primaryActiveLoan.id,
-          applicationId: primaryActiveLoan.applicationId || primaryActiveLoan.id,
+          loanId: loan.id,
+          applicationId: loan.applicationId || loan.id,
           installmentNumber: inst.installmentNumber,
           dueDate: inst.dueDate,
           dueMonth,
@@ -550,12 +571,14 @@ export function computeMemberP2pDuesSummary(
           openAssignedForInst: openForInst,
           remainingDueBeforeP2p: remainingBeforeP2p,
         });
-      } else if (!isDueUpToRelevantMonth && remainingBeforeP2p > 0 && !nextUpcomingInstallment) {
-        nextUpcomingInstallment = {
-          installmentNumber: inst.installmentNumber,
-          dueDate: inst.dueDate,
-          amount: remainingBeforeP2p,
-        };
+      } else if (!isDueUpToRelevantMonth && remainingBeforeP2p > 0) {
+        if (!nextUpcomingInstallment || inst.dueDate < nextUpcomingInstallment.dueDate) {
+          nextUpcomingInstallment = {
+            installmentNumber: inst.installmentNumber,
+            dueDate: inst.dueDate,
+            amount: remainingBeforeP2p,
+          };
+        }
       }
     }
   }

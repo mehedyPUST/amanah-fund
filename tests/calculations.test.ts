@@ -10,15 +10,22 @@ import {
 } from '../src/server/coopService.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
 import type { VaultState } from '../src/server/db.ts';
-import { buildMonthlyFundSummaryData } from '../src/server/pdfSummaryService.ts';
+import { computeSeparatedFundPools } from '../src/server/loanWorkflowService.ts';
+import {
+  buildMonthlyFundSummaryData,
+  getPreviousMonthKey,
+  isMonthlyPdfScheduleDue,
+} from '../src/server/pdfSummaryService.ts';
 import type { PublicUser } from '../src/types/coop.ts';
 import { computeAnnualContributionGoalSummary } from '../src/utils/contributionSchedule.ts';
 import {
   computeInstallmentDueDate,
   getDhakaCurrentYearMonth,
   getDhakaTodayYmd,
+  getDhakaYearMonthFromIso,
   round2,
 } from '../src/utils/format.ts';
+import { allocateContributionAmountFifo } from '../src/utils/p2pDues.ts';
 
 function makeCalculationState(): VaultState {
   return {
@@ -965,6 +972,323 @@ describe('Calculation fixes & financial precision', () => {
     expect(fullYearSummary.elapsedMonths).toBe(12);
     expect(fullYearSummary.expectedToDate).toBe(58000);
   });
+
+  it('converts UTC boundary timestamps to Asia/Dhaka YYYY-MM keys consistently', () => {
+    expect(getDhakaYearMonthFromIso('2026-04-30T20:00:00.000Z')).toBe('2026-05');
+    expect(getDhakaYearMonthFromIso('2026-04-30T17:59:59.000Z')).toBe('2026-04');
+    expect(getDhakaYearMonthFromIso('2026-04-15')).toBe('2026-04');
+    expect(getDhakaYearMonthFromIso('2026-04')).toBe('2026-04');
+    expect(isMonthlyPdfScheduleDue(new Date('2026-04-14T20:00:00.000Z'))).toBe(true);
+    expect(isMonthlyPdfScheduleDue(new Date('2026-04-14T17:00:00.000Z'))).toBe(false);
+    expect(getPreviousMonthKey(new Date('2026-04-30T20:00:00.000Z'))).toBe('2026-04');
+  });
+
+  it('tracks P2P pre-funded central balance, partial overdue amount, and full-target leaderboard streaks', () => {
+    const state = makeCalculationState();
+    const { monthKey: currentYm } = getDhakaCurrentYearMonth();
+    const prevDate = new Date(Date.UTC(Number(currentYm.slice(0, 4)), Number(currentYm.slice(5, 7)) - 2, 1));
+    const prevYm = prevDate.toISOString().slice(0, 7);
+    const nextDate = new Date(Date.UTC(Number(currentYm.slice(0, 4)), Number(currentYm.slice(5, 7)), 1));
+    const nextYm = nextDate.toISOString().slice(0, 7);
+    state.fundConfig.projectStartDate = `${prevYm}-01`;
+
+    // Pure admin somehow has a deposit — must not count in clearedMembersCount
+    state.contributions.push(
+      {
+        id: 'c-admin-test',
+        userId: 'u-admin',
+        memberName: 'Pure Admin',
+        memberCode: 'AC-000',
+        billingMonth: currentYm,
+        amount: 5000,
+        channel: 'bank',
+        providerName: 'Bank',
+        maskedReference: '••00',
+        encryptedDetails: encryptSensitiveObject({ referenceId: 'A0', senderAccount: '1' }),
+        status: 'approved',
+        submittedAt: `${currentYm}-02T00:00:00.000Z`,
+        entryHash: 'ha0',
+      },
+      // Dual-role member pays partial amount (< 5000) in currentYm -> must NOT earn paidMonths streak
+      {
+        id: 'c-dual-part',
+        userId: 'u-dual',
+        memberName: 'Dual Role Member',
+        memberCode: 'AC-001',
+        billingMonth: currentYm,
+        amount: 2000,
+        channel: 'mfs',
+        providerName: 'bKash',
+        maskedReference: '••11',
+        encryptedDetails: encryptSensitiveObject({ referenceId: 'D1', senderAccount: '1' }),
+        status: 'approved',
+        settlementChannel: 'p2p',
+        submittedAt: `${currentYm}-03T00:00:00.000Z`,
+        entryHash: 'hd1',
+      }
+    );
+
+    // Undisbursed loan with 2000 pre-funded P2P already recorded in approved contributions
+    state.loans.push({
+      id: 'loan-prefund',
+      borrowerId: 'u-m2',
+      borrowerName: 'Bilal Hasan',
+      borrowerCode: 'AC-002',
+      amount: 10000,
+      installmentMonths: 2,
+      monthlyInstallment: 5000,
+      purpose: 'Medical',
+      encryptedSensitiveNotes: encryptSensitiveObject({
+        channel: 'mfs',
+        provider: 'bKash',
+        disbursementAccount: '1',
+      }),
+      status: 'approved_pending_disbursement',
+      p2pFundedAmount: 2000,
+      requestedAt: `${currentYm}-01T00:00:00.000Z`,
+      votes: [],
+      requiredApprovals: 1,
+      totalEligibleVoters: 2,
+      installments: [],
+      totalRepaid: 0,
+      remainingBalance: 0,
+      eligibilitySnapshot: {
+        noActiveLoan: true,
+        noOverdueInstallments: true,
+        overdueCount: 0,
+        beforeMaturityDate: true,
+        eligible: true,
+        reasons: [],
+      },
+      entryHash: 'hlp',
+    });
+
+    // Active loan with:
+    // - inst #1 overdue partially paid (1500 of 5000 paid) -> missedInstallmentsAmount should be 3500
+    // - inst #2 due nextYm paid early in prevYm -> must NOT appear in currentYm or nextYm double-counted
+    state.loans.push({
+      id: 'loan-active-math',
+      borrowerId: 'u-dual',
+      borrowerName: 'Dual Role Member',
+      borrowerCode: 'AC-001',
+      amount: 10000,
+      installmentMonths: 2,
+      monthlyInstallment: 5000,
+      purpose: 'Education',
+      encryptedSensitiveNotes: encryptSensitiveObject({
+        channel: 'bank',
+        provider: 'Bank',
+        disbursementAccount: '1',
+      }),
+      status: 'active',
+      requestedAt: `${prevYm}-01T00:00:00.000Z`,
+      disbursedAt: `${prevYm}-02T00:00:00.000Z`,
+      votes: [],
+      requiredApprovals: 1,
+      totalEligibleVoters: 2,
+      installments: [
+        {
+          installmentNumber: 1,
+          dueDate: `${prevYm}-15`,
+          amount: 5000,
+          status: 'overdue',
+          paidAmount: 1500,
+          paidAt: `${prevYm}-20T00:00:00.000Z`,
+        },
+        {
+          installmentNumber: 2,
+          dueDate: `${nextYm}-15`,
+          amount: 5000,
+          status: 'paid',
+          paidAmount: 5000,
+          paidAt: `${prevYm}-25T00:00:00.000Z`,
+        },
+      ],
+      totalRepaid: 6500,
+      remainingBalance: 3500,
+      eligibilitySnapshot: {
+        noActiveLoan: true,
+        noOverdueInstallments: true,
+        overdueCount: 0,
+        beforeMaturityDate: true,
+        eligible: true,
+        reasons: [],
+      },
+      entryHash: 'hla',
+    });
+
+    const dualUser = toPublic(state.users[1]);
+    const overview = buildDashboardOverview(state, dualUser);
+    // totalContributionsPool = 7000, disbursed = 10000, repaid = 6500, preFundedNotDisbursedP2p = 2000 => 1500
+    expect(overview.treasury.currentBalance).toBe(1500);
+    expect(overview.personal.missedInstallmentsAmount).toBe(3500);
+    expect(overview.treasury.thisMonthHasanInstallmentNeed).toBe(3500);
+    expect(overview.treasury.thisMonthHasanInstallmentCollected).toBe(0);
+
+    const dualBoard = overview.leaderboard.find((e) => e.userId === 'u-dual');
+    expect(dualBoard?.approvedMonthsCount).toBe(0);
+
+    const pdf = buildMonthlyFundSummaryData(state, currentYm);
+    expect(pdf.clearedMembersCount).toBe(0);
+  });
+
+  it('reconciles partialSubmissions across pools, deficits, and monthly balance sheets', () => {
+    const state = makeCalculationState();
+    state.fundConfig.projectStartDate = '2026-01-01';
+    state.users[2].joinedAt = '2026-03-01T00:00:00.000Z';
+
+    state.contributions.push({
+      id: 'c-1',
+      userId: 'u-dual',
+      memberName: 'Dual Role Member',
+      memberCode: 'AC-001',
+      billingMonth: '2026-01',
+      amount: 5000,
+      channel: 'bank',
+      providerName: 'Bank',
+      maskedReference: '••01',
+      encryptedDetails: encryptSensitiveObject({ referenceId: 'R1', senderAccount: '1' }),
+      status: 'approved',
+      submittedAt: '2026-01-05T00:00:00.000Z',
+      entryHash: 'h1',
+    });
+
+    // Loan funded 10,000 from monthly_contributions (creates 5,000 deficit on monthly pool)
+    // and repaid with mixed partialSubmissions (2,000 central in Jan, 3,000 p2p in Feb)
+    state.loans.push({
+      id: 'l-split',
+      borrowerId: 'u-dual',
+      borrowerName: 'Dual Role Member',
+      borrowerCode: 'AC-001',
+      amount: 10000,
+      installmentMonths: 2,
+      monthlyInstallment: 5000,
+      purpose: 'Business',
+      encryptedSensitiveNotes: encryptSensitiveObject({
+        channel: 'bank',
+        provider: 'Bank',
+        disbursementAccount: '1',
+      }),
+      status: 'active',
+      requestedAt: '2026-01-06T00:00:00.000Z',
+      disbursedAt: '2026-01-07T00:00:00.000Z',
+      accountsDisbursement: {
+        disbursedById: 'u-admin',
+        disbursedByName: 'Admin',
+        disbursedAt: '2026-01-07T00:00:00.000Z',
+        channel: 'bank',
+        provider: 'Bank',
+        transactionNumber: 'TXN-1',
+        signatureHash: 'sig-1',
+        settlementChannel: 'central_account',
+        fundingSource: 'monthly_contributions',
+      },
+      votes: [],
+      requiredApprovals: 1,
+      totalEligibleVoters: 2,
+      installments: [
+        {
+          installmentNumber: 1,
+          dueDate: '2026-02-15',
+          amount: 5000,
+          status: 'paid',
+          paidAmount: 5000,
+          paidAt: '2026-02-10T00:00:00.000Z',
+          settlementChannel: 'central_account',
+          partialSubmissions: [
+            {
+              id: 'sub-1',
+              amount: 2000,
+              status: 'paid',
+              settlementChannel: 'central_account',
+              repaymentChannel: 'bank',
+              repaymentProvider: 'Bank',
+              maskedReference: '••1',
+              submittedAt: '2026-01-20T00:00:00.000Z',
+              paidAt: '2026-01-20T00:00:00.000Z',
+            },
+            {
+              id: 'sub-2',
+              amount: 3000,
+              status: 'paid',
+              settlementChannel: 'p2p',
+              repaymentChannel: 'mfs',
+              repaymentProvider: 'bKash',
+              maskedReference: '••2',
+              submittedAt: '2026-02-10T00:00:00.000Z',
+              paidAt: '2026-02-10T00:00:00.000Z',
+            },
+          ],
+        },
+        {
+          installmentNumber: 2,
+          dueDate: '2026-03-15',
+          amount: 5000,
+          status: 'scheduled',
+          paidAmount: 0,
+        },
+      ],
+      totalRepaid: 5000,
+      remainingBalance: 5000,
+      eligibilitySnapshot: {
+        noActiveLoan: true,
+        noOverdueInstallments: true,
+        overdueCount: 0,
+        beforeMaturityDate: true,
+        eligible: true,
+        reasons: [],
+      },
+      entryHash: 'hls',
+    });
+
+    const pools = computeSeparatedFundPools(state);
+    expect(pools.p2pDirectSettledTotal).toBe(3000);
+    // Monthly net = 5000 - 10000 = -5000, refund net = 5000 - 0 = +5000 => combined available = 0
+    expect(pools.monthlyContributionsAvailable).toBe(0);
+    expect(pools.installmentRefundsAvailable).toBe(0);
+
+    const janSheet = buildMonthlySheetData(state, '2026-01');
+    const janDual = janSheet.rows.find((r) => r.userId === 'u-dual');
+    const janLateJoiner = janSheet.rows.find((r) => r.userId === 'u-m2');
+    expect(janDual?.thisMonth.repaidAmount).toBe(2000);
+    expect(janDual?.dueHasanaAmount).toBe(8000);
+    expect(janLateJoiner?.contributionStatus).toBe('paid');
+  });
+
+  it('skips already-settled months in FIFO allocation and sums custom annual goal buckets exactly', () => {
+    const allocs = allocateContributionAmountFifo(
+      5000,
+      ['2026-01', '2026-02', '2026-03'],
+      new Map([
+        ['2026-01', 0],
+        ['2026-02', 3000],
+        ['2026-03', 5000],
+      ])
+    );
+    expect(allocs).toEqual([
+      { billingMonth: '2026-02', amount: 3000 },
+      { billingMonth: '2026-03', amount: 2000 },
+    ]);
+
+    const state = makeCalculationState();
+    state.fundConfig.projectStartDate = '2026-01-01';
+    const customGoalSummary = computeAnnualContributionGoalSummary({
+      user: { id: 'u-m2', joinedAt: '2026-01-01T00:00:00.000Z' },
+      contributions: [],
+      config: state.fundConfig,
+      customGoal: 10000,
+      selectedYear: 2026,
+      currentYear: 2026,
+      currentMonthIndex: 5,
+      nowBillingMonth: '2026-06',
+    });
+    const bucketSum = round2(
+      customGoalSummary.monthlyBuckets.reduce((sum, b) => sum + b.targetAmount, 0)
+    );
+    expect(bucketSum).toBe(10000);
+    expect(customGoalSummary.monthlyBuckets[11].targetAmount).toBe(833.37);
+  });
 });
+
 
 

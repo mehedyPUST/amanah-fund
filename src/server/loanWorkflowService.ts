@@ -25,7 +25,12 @@ import {
   MAX_PIN_FAILED_ATTEMPTS,
   PIN_LOCKOUT_MS,
 } from './deviceAuthService.ts';
-import { computeInstallmentDueDate, getDhakaCurrentYearMonth, round2 } from '../utils/format.ts';
+import {
+  computeInstallmentDueDate,
+  getDhakaCurrentYearMonth,
+  getDhakaYearMonthFromIso,
+  round2,
+} from '../utils/format.ts';
 import {
   isContributionOnOrAfterProjectStart,
   isLoanOnOrAfterProjectStart,
@@ -494,8 +499,41 @@ export function computeSeparatedFundPools(
     let instPaidCentral = 0;
     let instPaidP2p = 0;
     for (const inst of loan.installments || []) {
-      if (inst.status === 'paid') {
+      const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+      if (subs.length > 0) {
+        let subPaidSum = 0;
+        for (const sub of subs) {
+          if (sub.status === 'paid') {
+            const subAmt = round2(Math.max(0, sub.amount || 0));
+            subPaidSum = round2(subPaidSum + subAmt);
+            if (sub.settlementChannel === 'p2p') {
+              instPaidP2p = round2(instPaidP2p + subAmt);
+            } else {
+              instPaidCentral = round2(instPaidCentral + subAmt);
+            }
+          } else if (sub.status === 'awaiting_recipient_ack') {
+            p2pPendingAckCount += 1;
+            p2pPendingAckAmount = round2(p2pPendingAckAmount + (sub.amount || 0));
+          }
+        }
+        const paidTarget = round2(inst.status === 'paid' ? inst.paidAmount || inst.amount || 0 : inst.paidAmount || 0);
+        const residual = round2(Math.max(0, paidTarget - subPaidSum));
+        if (residual > 0) {
+          if (inst.settlementChannel === 'p2p') {
+            instPaidP2p = round2(instPaidP2p + residual);
+          } else {
+            instPaidCentral = round2(instPaidCentral + residual);
+          }
+        }
+      } else if (inst.status === 'paid') {
         const amt = inst.paidAmount || inst.amount || 0;
+        if (inst.settlementChannel === 'p2p') {
+          instPaidP2p = round2(instPaidP2p + amt);
+        } else {
+          instPaidCentral = round2(instPaidCentral + amt);
+        }
+      } else if ((inst.paidAmount || 0) > 0) {
+        const amt = inst.paidAmount || 0;
         if (inst.settlementChannel === 'p2p') {
           instPaidP2p = round2(instPaidP2p + amt);
         } else {
@@ -532,12 +570,12 @@ export function computeSeparatedFundPools(
     }
   }
 
-  const monthlyContributionsAvailable = round2(
-    Math.max(0, monthlyContributionsInflow - monthlyContributionsDisbursed)
-  );
-  const installmentRefundsAvailable = round2(
-    Math.max(0, installmentRefundsInflow - installmentRefundsDisbursed)
-  );
+  const rawMonthlyNet = round2(monthlyContributionsInflow - monthlyContributionsDisbursed);
+  const rawRefundNet = round2(installmentRefundsInflow - installmentRefundsDisbursed);
+  const monthlyDeficit = Math.max(0, round2(-rawMonthlyNet));
+  const refundDeficit = Math.max(0, round2(-rawRefundNet));
+  const monthlyContributionsAvailable = round2(Math.max(0, rawMonthlyNet - refundDeficit));
+  const installmentRefundsAvailable = round2(Math.max(0, rawRefundNet - monthlyDeficit));
   const centralAccountCashBalance = round2(
     centralContribInflow + centralRepaidInflow - centralDisbursedOutflow
   );
@@ -584,13 +622,48 @@ export function evaluateMonthlyCollectionPriorityPlan(
   for (const loan of projectLoans) {
     if (loan.status !== 'active' && loan.status !== 'repaid') continue;
     for (const inst of loan.installments || []) {
-      if (inst.status !== 'paid') continue;
-      const dueInMonth = (inst.dueDate || '').slice(0, 7) === monthKey;
-      const paidInMonth = Boolean(inst.paidAt && inst.paidAt.slice(0, 7) === monthKey);
-      if (dueInMonth || paidInMonth) {
-        monthlyInstallmentRefundsCollected = round2(
-          monthlyInstallmentRefundsCollected + (inst.paidAmount || inst.amount || 0)
+      const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+      if (subs.length > 0) {
+        let subPaidSum = 0;
+        for (const sub of subs) {
+          if (sub.status !== 'paid') continue;
+          const subAmt = round2(Math.max(0, sub.amount || 0));
+          subPaidSum = round2(subPaidSum + subAmt);
+          const subYm = sub.paidAt
+            ? getDhakaYearMonthFromIso(sub.paidAt)
+            : (inst.dueDate || '').slice(0, 7);
+          if (subYm === monthKey) {
+            monthlyInstallmentRefundsCollected = round2(
+              monthlyInstallmentRefundsCollected + subAmt
+            );
+          }
+        }
+        const paidTotal = round2(
+          inst.status === 'paid' ? inst.paidAmount || inst.amount || 0 : inst.paidAmount || 0
         );
+        const residual = round2(Math.max(0, paidTotal - subPaidSum));
+        if (residual > 0) {
+          const fallbackYm = inst.paidAt
+            ? getDhakaYearMonthFromIso(inst.paidAt)
+            : (inst.dueDate || '').slice(0, 7);
+          if (fallbackYm === monthKey) {
+            monthlyInstallmentRefundsCollected = round2(
+              monthlyInstallmentRefundsCollected + residual
+            );
+          }
+        }
+        continue;
+      }
+
+      if (inst.status === 'paid') {
+        const effectiveYm = inst.paidAt
+          ? getDhakaYearMonthFromIso(inst.paidAt)
+          : (inst.dueDate || '').slice(0, 7);
+        if (effectiveYm === monthKey) {
+          monthlyInstallmentRefundsCollected = round2(
+            monthlyInstallmentRefundsCollected + (inst.paidAmount || inst.amount || 0)
+          );
+        }
       }
     }
   }
@@ -603,7 +676,7 @@ export function evaluateMonthlyCollectionPriorityPlan(
     projectLoans
       .filter((l) => {
         if (l.status !== 'active' && l.status !== 'repaid') return false;
-        const disbYm = (l.disbursedAt || l.approvedAt || l.requestedAt || '').slice(0, 7);
+        const disbYm = getDhakaYearMonthFromIso(l.disbursedAt || l.approvedAt || l.requestedAt);
         return disbYm === monthKey;
       })
       .reduce((sum, l) => sum + l.amount, 0)

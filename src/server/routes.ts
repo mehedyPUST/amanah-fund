@@ -12263,14 +12263,47 @@ apiRouter.patch(
         loan.rescheduleRequest.reviewNote = reviewNote || undefined;
 
         if (decision === 'approve') {
-          const settledOrPending = loan.installments.filter(
-            (i) => i.status === 'paid' || i.status === 'pending_verification'
-          );
+          const settledOrPending: InstallmentItem[] = [];
+          for (const inst of loan.installments) {
+            const paidAmt = round2(Math.max(0, inst.paidAmount || 0));
+            const pendingAmt = round2(Math.max(0, getInstallmentPendingAmount(inst)));
+
+            if (inst.status === 'paid') {
+              const settledAmt = paidAmt > 0 ? paidAmt : round2(inst.amount || 0);
+              settledOrPending.push({
+                ...inst,
+                amount: settledAmt,
+                paidAmount: settledAmt,
+                pendingAmount: 0,
+              });
+            } else if (
+              inst.status === 'pending_verification' ||
+              inst.status === 'awaiting_recipient_ack'
+            ) {
+              const committedAmt = round2(paidAmt + pendingAmt);
+              if (committedAmt > 0) {
+                settledOrPending.push({
+                  ...inst,
+                  amount: Math.min(round2(inst.amount || committedAmt), committedAmt),
+                  paidAmount: paidAmt,
+                  pendingAmount: pendingAmt,
+                });
+              }
+            } else if (paidAmt > 0) {
+              // Freeze any partial repayment already settled so it is never erased or rescheduled
+              settledOrPending.push({
+                ...inst,
+                amount: paidAmt,
+                paidAmount: paidAmt,
+                pendingAmount: 0,
+                status: 'paid',
+                paidAt: inst.paidAt || reviewedAt,
+              });
+            }
+          }
+
           const allocatedSoFar = round2(
-            settledOrPending.reduce(
-              (sum, i) => sum + (i.status === 'paid' ? i.paidAmount : i.amount),
-              0
-            )
+            settledOrPending.reduce((sum, i) => sum + round2(i.amount || 0), 0)
           );
           const remainingToSchedule = Math.max(0, round2(loan.amount - allocatedSoFar));
           if (remainingToSchedule <= 0) {
@@ -12301,6 +12334,11 @@ apiRouter.patch(
             loan.installmentMonths = loan.installments.length;
             loan.monthlyInstallment = round2(remainingToSchedule / newCount);
           }
+
+          loan.totalRepaid = round2(
+            loan.installments.reduce((sum, i) => sum + round2(i.paidAmount || 0), 0)
+          );
+          loan.remainingBalance = Math.max(0, round2(loan.amount - loan.totalRepaid));
         }
 
         updatedLoan = loan;

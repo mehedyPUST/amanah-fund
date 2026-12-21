@@ -64,7 +64,12 @@ import {
   userHasRole,
 } from '../utils/roles.ts';
 import { resolveMonthlyContributionTarget, shiftYearMonth } from '../utils/contributionSchedule.ts';
-import { getDhakaCurrentYearMonth, getDhakaTodayYmd, round2 } from '../utils/format.ts';
+import {
+  getDhakaCurrentYearMonth,
+  getDhakaTodayYmd,
+  getDhakaYearMonthFromIso,
+  round2,
+} from '../utils/format.ts';
 import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
 import {
   computeEffectiveMemberStartMonth,
@@ -413,7 +418,7 @@ export function computeRequiredApprovals(state: VaultState): {
   const activeVoters =
     shuraIds.size > 0
       ? state.users.filter((u) => u.status === 'active' && shuraIds.has(u.id)).length
-      : state.users.filter((u) => u.status === 'active').length;
+      : state.users.filter((u) => u.status === 'active' && !isAdminOnlyUser(u)).length;
   const requiredApprovals =
     activeVoters <= 0
       ? 0
@@ -492,7 +497,16 @@ export function buildDashboardOverview(
   );
 
   // Central balance: + Approved Contributions - Disbursed Loans + Verified Loan Repayments
-  const centralBalance = round2(totalContributionsPool - approvedLoansDeducted + totalRepaid);
+  // Exclude confirmed P2P pre-funded amounts on not-yet-disbursed loans, since those approved
+  // P2P inflows already bypassed central custody while being counted in totalContributionsPool / repayments.
+  const preFundedNotDisbursedP2p = round2(
+    projectLoans
+      .filter((l) => l.status !== 'active' && l.status !== 'repaid')
+      .reduce((sum, l) => sum + (l.p2pFundedAmount || 0), 0)
+  );
+  const centralBalance = round2(
+    totalContributionsPool - approvedLoansDeducted + totalRepaid - preFundedNotDisbursedP2p
+  );
   const availableLiquidity = round2(Math.max(0, centralBalance));
   const amanahHeight = totalContributionsPool;
   const quardHasanTotalCurrent = activeLoansOutstanding;
@@ -634,30 +648,67 @@ export function buildDashboardOverview(
     .forEach((l) => {
       l.installments.forEach((inst) => {
         const dueInCurrentMonth = inst.dueDate.slice(0, 7) === currentMonthKey;
-        const paidInCurrentMonth = Boolean(
-          inst.status === 'paid' && inst.paidAt && inst.paidAt.slice(0, 7) === currentMonthKey
-        );
-        const isCurrentMonthObligation =
-          dueInCurrentMonth || inst.status === 'overdue' || paidInCurrentMonth;
+        const paidYm = inst.paidAt
+          ? getDhakaYearMonthFromIso(inst.paidAt)
+          : inst.dueDate.slice(0, 7);
+        const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
 
-        if (isCurrentMonthObligation) {
-          const targetAmt =
-            inst.status === 'paid'
-              ? Math.max(inst.amount || 0, inst.paidAmount || 0)
-              : inst.amount || 0;
-          thisMonthHasanInstallmentNeed += targetAmt;
+        if (inst.status === 'paid') {
+          if (subs.length > 0) {
+            let subPaidTotal = 0;
+            let paidThisMonth = 0;
+            for (const sub of subs) {
+              if (sub.status !== 'paid') continue;
+              const subAmt = Math.max(0, sub.amount || 0);
+              subPaidTotal += subAmt;
+              const subYm = sub.paidAt ? getDhakaYearMonthFromIso(sub.paidAt) : paidYm;
+              if (subYm === currentMonthKey) {
+                paidThisMonth += subAmt;
+              }
+            }
+            const totalPaid = inst.paidAmount || inst.amount || 0;
+            const residual = Math.max(0, round2(totalPaid - subPaidTotal));
+            if (residual > 0 && paidYm === currentMonthKey) {
+              paidThisMonth += residual;
+            }
+            if (paidThisMonth > 0) {
+              thisMonthHasanInstallmentNeed += paidThisMonth;
+              thisMonthHasanInstallmentCollected += paidThisMonth;
+            }
+          } else if (paidYm === currentMonthKey) {
+            const paidAmt = inst.paidAmount || inst.amount || 0;
+            thisMonthHasanInstallmentNeed += Math.max(inst.amount || 0, paidAmt);
+            thisMonthHasanInstallmentCollected += paidAmt;
+          }
+          return;
         }
-        if (inst.status === 'paid' && (dueInCurrentMonth || paidInCurrentMonth)) {
-          thisMonthHasanInstallmentCollected += inst.paidAmount || 0;
-        } else if (Array.isArray(inst.partialSubmissions) && inst.partialSubmissions.length > 0) {
-          thisMonthHasanInstallmentCollected += inst.partialSubmissions
-            .filter(
-              (sub) =>
-                sub.status === 'paid' &&
-                sub.paidAt &&
-                sub.paidAt.slice(0, 7) === currentMonthKey
-            )
-            .reduce((sum, sub) => sum + (sub.amount || 0), 0);
+
+        let paidThisMonth = 0;
+        if (subs.length > 0) {
+          let subPaidTotal = 0;
+          for (const sub of subs) {
+            if (sub.status !== 'paid') continue;
+            const subAmt = Math.max(0, sub.amount || 0);
+            subPaidTotal += subAmt;
+            const subYm = sub.paidAt ? getDhakaYearMonthFromIso(sub.paidAt) : paidYm;
+            if (subYm === currentMonthKey) {
+              paidThisMonth += subAmt;
+            }
+          }
+          const residual = Math.max(0, round2((inst.paidAmount || 0) - subPaidTotal));
+          if (residual > 0 && paidYm === currentMonthKey) {
+            paidThisMonth += residual;
+          }
+        } else if ((inst.paidAmount || 0) > 0 && paidYm === currentMonthKey) {
+          paidThisMonth = inst.paidAmount || 0;
+        }
+
+        const remainingDue = Math.max(0, round2((inst.amount || 0) - (inst.paidAmount || 0)));
+        thisMonthHasanInstallmentCollected += paidThisMonth;
+        if (dueInCurrentMonth || inst.status === 'overdue') {
+          thisMonthHasanInstallmentNeed += remainingDue + paidThisMonth;
+        } else if (paidThisMonth > 0) {
+          thisMonthHasanInstallmentNeed += paidThisMonth;
         }
       });
     });
@@ -793,7 +844,7 @@ export function buildDashboardOverview(
   );
   const missedInstallmentsCount = overduePersonalInsts.length;
   const missedInstallmentsAmount = round2(
-    overduePersonalInsts.reduce((s, i) => s + i.amount, 0)
+    overduePersonalInsts.reduce((s, i) => s + Math.max(0, round2((i.amount || 0) - (i.paidAmount || 0))), 0)
   );
 
   const nextLoanInsts = personalActiveLoans
@@ -852,15 +903,40 @@ export function buildDashboardOverview(
     pt.contributions = round2(pt.contributions + c.amount);
   });
   disbursedLoans.forEach((l) => {
-    const disbYm = (l.disbursedAt || l.approvedAt || l.requestedAt).slice(0, 7);
+    const disbYm = getDhakaYearMonthFromIso(l.disbursedAt || l.approvedAt || l.requestedAt);
     if (disbYm) {
       const pt = ensureMonth(disbYm);
       pt.disbursed = round2(pt.disbursed + l.amount);
     }
     l.installments.forEach((inst) => {
-      if (inst.status === 'paid' && inst.paidAt) {
-        const pt = ensureMonth(inst.paidAt.slice(0, 7));
-        pt.repaid = round2(pt.repaid + inst.paidAmount);
+      const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+      const fallbackPaidYm = getDhakaYearMonthFromIso(inst.paidAt || inst.dueDate);
+      if (subs.length > 0) {
+        let subPaidTotal = 0;
+        for (const sub of subs) {
+          if (sub.status !== 'paid') continue;
+          const subAmt = round2(Math.max(0, sub.amount || 0));
+          subPaidTotal = round2(subPaidTotal + subAmt);
+          const subYm = getDhakaYearMonthFromIso(sub.paidAt) || fallbackPaidYm;
+          if (subYm && subAmt > 0) {
+            const pt = ensureMonth(subYm);
+            pt.repaid = round2(pt.repaid + subAmt);
+          }
+        }
+        const paidTarget = round2(
+          inst.status === 'paid' ? inst.paidAmount || inst.amount || 0 : inst.paidAmount || 0
+        );
+        const residual = round2(Math.max(0, paidTarget - subPaidTotal));
+        if (residual > 0 && fallbackPaidYm) {
+          const pt = ensureMonth(fallbackPaidYm);
+          pt.repaid = round2(pt.repaid + residual);
+        }
+      } else if (inst.status === 'paid' && inst.paidAt) {
+        const pt = ensureMonth(getDhakaYearMonthFromIso(inst.paidAt));
+        pt.repaid = round2(pt.repaid + (inst.paidAmount || inst.amount || 0));
+      } else if ((inst.paidAmount || 0) > 0 && fallbackPaidYm) {
+        const pt = ensureMonth(fallbackPaidYm);
+        pt.repaid = round2(pt.repaid + (inst.paidAmount || 0));
       }
     });
   });
@@ -902,7 +978,23 @@ export function buildDashboardOverview(
     .map((member) => {
       const memberApproved = approvedContributions.filter((c) => c.userId === member.id);
       const totalContributed = round2(memberApproved.reduce((sum, c) => sum + c.amount, 0));
-      const paidMonths = new Set(memberApproved.map((c) => c.billingMonth));
+      const approvedByMonth = new Map<string, number>();
+      for (const c of memberApproved) {
+        approvedByMonth.set(
+          c.billingMonth,
+          round2((approvedByMonth.get(c.billingMonth) || 0) + c.amount)
+        );
+      }
+      const paidMonths = new Set(
+        Array.from(approvedByMonth.entries())
+          .filter(([ym, amt]) => {
+            const target = round2(
+              resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate)
+            );
+            return target <= 0 ? amt > 0 : amt >= target;
+          })
+          .map(([ym]) => ym)
+      );
       const approvedMonthsCount = paidMonths.size;
       const currentMonthPaid = paidMonths.has(currentMonthKey);
 
@@ -1675,7 +1767,23 @@ export function buildMemberPublicProfile(
   const memberPending = memberContribs.filter((c) => c.status === 'pending');
 
   const totalContributed = round2(memberApproved.reduce((sum, c) => sum + c.amount, 0));
-  const paidMonths = new Set(memberApproved.map((c) => c.billingMonth));
+  const memberApprovedByMonth = new Map<string, number>();
+  for (const c of memberApproved) {
+    memberApprovedByMonth.set(
+      c.billingMonth,
+      round2((memberApprovedByMonth.get(c.billingMonth) || 0) + c.amount)
+    );
+  }
+  const paidMonths = new Set(
+    Array.from(memberApprovedByMonth.entries())
+      .filter(([ym, amt]) => {
+        const ymTarget = round2(
+          resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate)
+        );
+        return ymTarget <= 0 ? amt > 0 : amt >= ymTarget;
+      })
+      .map(([ym]) => ym)
+  );
   const approvedMonthsCount = paidMonths.size;
 
   const now = referenceDate;
@@ -2370,22 +2478,54 @@ export function buildMonthlySheetData(
   );
 
   const getLoanMonth = (loan: LoanRequest): string =>
-    (loan.disbursedAt || loan.approvedAt || loan.requestedAt || '').slice(0, 7);
+    getDhakaYearMonthFromIso(loan.disbursedAt || loan.approvedAt || loan.requestedAt || '');
 
   const getInstallmentPaidMonth = (
     inst: NonNullable<LoanRequest['installments']>[number],
     loan: LoanRequest
-  ): string => (inst.paidAt || loan.completedAt || getLoanMonth(loan) || '').slice(0, 7);
+  ): string =>
+    getDhakaYearMonthFromIso(inst.paidAt || inst.submittedAt || loan.completedAt || getLoanMonth(loan) || '');
+
+  const getInstallmentPaidInRange = (
+    inst: NonNullable<LoanRequest['installments']>[number],
+    loan: LoanRequest,
+    targetMonth: string,
+    inclusive: boolean
+  ): number => {
+    const matches = (ym: string) => (!ym ? true : inclusive ? ym <= targetMonth : ym < targetMonth);
+    const fallbackPaidMonth = getInstallmentPaidMonth(inst, loan);
+    const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+    const totalPaid = round2(
+      inst.status === 'paid' ? inst.paidAmount || inst.amount || 0 : inst.paidAmount || 0
+    );
+    if (totalPaid <= 0 && subs.length === 0) return 0;
+
+    if (subs.length > 0) {
+      let sum = 0;
+      let subPaidTotal = 0;
+      for (const sub of subs) {
+        if (sub.status !== 'paid') continue;
+        const subAmt = round2(Math.max(0, sub.amount || 0));
+        subPaidTotal = round2(subPaidTotal + subAmt);
+        const subYm = getDhakaYearMonthFromIso(sub.paidAt) || fallbackPaidMonth;
+        if (matches(subYm)) {
+          sum = round2(sum + subAmt);
+        }
+      }
+      const residual = round2(Math.max(0, totalPaid - subPaidTotal));
+      if (residual > 0 && matches(fallbackPaidMonth)) {
+        sum = round2(sum + residual);
+      }
+      return sum;
+    }
+
+    return matches(fallbackPaidMonth) ? totalPaid : 0;
+  };
 
   const getPaidBeforeMonth = (loan: LoanRequest, targetMonth: string): number => {
     let repaid = 0;
     for (const inst of loan.installments || []) {
-      if (inst.status === 'paid') {
-        const paidMonth = getInstallmentPaidMonth(inst, loan);
-        if (!paidMonth || paidMonth < targetMonth) {
-          repaid += inst.paidAmount || inst.amount || 0;
-        }
-      }
+      repaid = round2(repaid + getInstallmentPaidInRange(inst, loan, targetMonth, false));
     }
     return round2(repaid);
   };
@@ -2393,12 +2533,7 @@ export function buildMonthlySheetData(
   const getPaidThroughMonth = (loan: LoanRequest, targetMonth: string): number => {
     let repaid = 0;
     for (const inst of loan.installments || []) {
-      if (inst.status === 'paid') {
-        const paidMonth = getInstallmentPaidMonth(inst, loan);
-        if (!paidMonth || paidMonth <= targetMonth) {
-          repaid += inst.paidAmount || inst.amount || 0;
-        }
-      }
+      repaid = round2(repaid + getInstallmentPaidInRange(inst, loan, targetMonth, true));
     }
     return round2(repaid);
   };
@@ -2422,9 +2557,16 @@ export function buildMonthlySheetData(
       monthSet.add(lm);
     }
     for (const inst of l.installments || []) {
-      const pm = (inst.paidAt || '').slice(0, 7);
+      const pm = getDhakaYearMonthFromIso(inst.paidAt || '');
       if (/^\d{4}-\d{2}$/.test(pm) && pm >= projectStartYm) {
         monthSet.add(pm);
+      }
+      for (const sub of inst.partialSubmissions || []) {
+        if (sub.status !== 'paid') continue;
+        const sm = getDhakaYearMonthFromIso(sub.paidAt || '');
+        if (/^\d{4}-\d{2}$/.test(sm) && sm >= projectStartYm) {
+          monthSet.add(sm);
+        }
       }
     }
   }
@@ -2468,11 +2610,17 @@ export function buildMonthlySheetData(
         .filter((c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack')
         .reduce((sum, c) => sum + c.amount, 0)
     );
-    const effectiveMonthTarget = month < projectStartYm ? 0 : monthlyTarget;
+    const effectiveStartYm = computeEffectiveMemberStartMonth(
+      member.joinedAt,
+      projectStartYm,
+      month
+    );
+    const effectiveMonthTarget =
+      month < projectStartYm || month < effectiveStartYm ? 0 : monthlyTarget;
 
     let contributionStatus: MonthlySheetMemberRow['contributionStatus'] = 'due';
-    if (month < projectStartYm) {
-      contributionStatus = approvedAmt > 0 ? 'paid' : 'due';
+    if (month < projectStartYm || month < effectiveStartYm) {
+      contributionStatus = 'paid';
     } else if (approvedAmt >= effectiveMonthTarget) {
       contributionStatus = 'paid';
     } else if (approvedAmt > 0) {
@@ -2483,11 +2631,6 @@ export function buildMonthlySheetData(
 
     let overallContributionDueMonths = 0;
     let overallContributionDueAmount = 0;
-    const effectiveStartYm = computeEffectiveMemberStartMonth(
-      member.joinedAt,
-      projectStartYm,
-      month
-    );
     if (effectiveStartYm <= month) {
       const billingMonths = listBillingMonthsBetween(effectiveStartYm, month);
       for (const ym of billingMonths) {
@@ -2554,7 +2697,7 @@ export function buildMonthlySheetData(
         totalDueAsOfMonth = round2(totalDueAsOfMonth + closingRemaining);
         relevantLoansForMonth.push(loan);
       } else {
-        const completedMonth = (loan.completedAt || '').slice(0, 7);
+        const completedMonth = getDhakaYearMonthFromIso(loan.completedAt || '');
         if (completedMonth === month) {
           relevantLoansForMonth.push(loan);
         }
@@ -2564,10 +2707,9 @@ export function buildMonthlySheetData(
         const dueYm = (inst.dueDate || '').slice(0, 7);
         const paidMonth = getInstallmentPaidMonth(inst, loan);
         const isPaidByMonth = inst.status === 'paid' && (!paidMonth || paidMonth <= month);
-        const partialPaid =
-          !isPaidByMonth && (inst.paidAmount || 0) > 0 && (!paidMonth || paidMonth <= month)
-            ? inst.paidAmount || 0
-            : 0;
+        const partialPaid = !isPaidByMonth
+          ? getInstallmentPaidInRange(inst, loan, month, true)
+          : 0;
         const remainingForInst = isPaidByMonth
           ? 0
           : Math.max(0, round2((inst.amount || 0) - partialPaid));

@@ -299,9 +299,9 @@ describe('statisticsAnalytics', () => {
     expect(portfolio.settlementMix.p2pPct).toBe(67);
     expect(portfolio.settlementMix.centralPct).toBe(33);
 
-    expect(portfolio.sourceAllocationTotals.fromMonthlyContributions).toBe(12000);
+    expect(portfolio.sourceAllocationTotals.fromMonthlyContributions).toBe(22000);
     expect(portfolio.sourceAllocationTotals.fromInstallmentRefunds).toBe(5000);
-    expect(portfolio.sourceAllocationTotals.fromCentralOwnFund).toBe(13000);
+    expect(portfolio.sourceAllocationTotals.fromCentralOwnFund).toBe(3000);
 
     expect(portfolio.installmentHealth.paidCount).toBe(3);
     expect(portfolio.installmentHealth.overdueCount).toBe(1);
@@ -309,6 +309,47 @@ describe('statisticsAnalytics', () => {
     expect(portfolio.installmentHealth.scheduledCount).toBe(1);
     expect(portfolio.installmentHealth.onTimePaidPct).toBe(60);
     expect(portfolio.installmentHealth.overdueRatePct).toBe(20);
+  });
+
+  it('conserves total installment value when pending_verification or overdue is partially submitted', () => {
+    const config = makeOverview().config;
+    const loans: LoanRequest[] = [
+      makeLoan({
+        id: 'l-partial',
+        amount: 10000,
+        status: 'active',
+        installments: [
+          {
+            installmentNumber: 1,
+            dueDate: '2026-04-01',
+            amount: 5000,
+            paidAmount: 1000,
+            pendingAmount: 1500,
+            status: 'pending_verification',
+          },
+          {
+            installmentNumber: 2,
+            dueDate: '2026-03-01',
+            amount: 5000,
+            paidAmount: 500,
+            pendingAmount: 1000,
+            status: 'overdue',
+          },
+        ],
+      }),
+    ];
+
+    const portfolio = computeLoanPortfolioStats(loans, config);
+    expect(portfolio.installmentHealth.inVerificationAmount).toBe(2500);
+    expect(portfolio.installmentHealth.scheduledAmount).toBe(2500);
+    expect(portfolio.installmentHealth.overdueAmount).toBe(3500);
+    // 1000 + 500 already paid + 2500 pending + 2500 scheduled + 3500 overdue = 10000
+    expect(
+      1500 +
+        portfolio.installmentHealth.inVerificationAmount +
+        portfolio.installmentHealth.scheduledAmount +
+        portfolio.installmentHealth.overdueAmount
+    ).toBe(10000);
   });
 
   it('computes cooperative collection target stats from overview monthlySeries', () => {
