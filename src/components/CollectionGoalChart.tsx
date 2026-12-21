@@ -19,7 +19,7 @@ import { Target } from 'lucide-react';
 import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
 import { useCoopSession } from './AppProviders.tsx';
-import type { Contribution, DashboardOverview, FundConfig } from '../types/coop.ts';
+import type { Contribution, DashboardOverview, FundConfig } from '../types/cooperative.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import {
   formatBillingMonth,

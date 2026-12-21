@@ -18,8 +18,8 @@ import {
   Sheet,
 } from 'lucide-react';
 import Skeleton from 'react-loading-skeleton';
-import type { MemberSummary, PublicUser, UserStatus } from '../types/coop.ts';
-import { extractBdDistrict } from '../utils/bdLocations.ts';
+import type { MemberSummary, PublicUser, UserStatus } from '../types/cooperative.ts';
+import { extractBdDistrict } from '../utils/bangladeshLocations.ts';
 import { escapeCsvCell } from '../utils/format.ts';
 
 type SheetSortKey =

@@ -9,7 +9,7 @@ import type {
   DashboardSectionId,
   LoanRequest,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import {
   getDhakaMultiCalendarDate,
   type MultiCalendarDate,

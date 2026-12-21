@@ -1,4 +1,4 @@
-import type { StructuredBdAddress } from '../types/coop.ts';
+import type { StructuredBdAddress } from '../types/cooperative.ts';
 
 export interface BdDistrictData {
   name: string;

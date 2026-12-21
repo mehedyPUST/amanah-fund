@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EmailNotification, NotificationType, PublicUser } from '../src/types/coop.ts';
+import type { EmailNotification, NotificationType, PublicUser } from '../src/types/cooperative.ts';
 import {
   doesNotificationMatchSessionRole,
   filterNotificationsByRoleScope,

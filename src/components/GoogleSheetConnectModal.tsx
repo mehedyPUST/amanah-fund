@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { FundConfig } from '../types/coop.ts';
+import type { FundConfig } from '../types/cooperative.ts';
 import {
   api,
   type GoogleSheetInspectResponse,

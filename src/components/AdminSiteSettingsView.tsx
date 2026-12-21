@@ -45,7 +45,7 @@ import type {
   LoanRequest,
   MonthlyContributionRateEntry,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';

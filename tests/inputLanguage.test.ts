@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateAndNormalizeNominees } from '../src/server/coopService.ts';
+import { validateAndNormalizeNominees } from '../src/server/cooperativeService.ts';
 import {
   containsBanglaScript,
   containsLatinLetters,

@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
-import type { VaultState } from '../src/server/db.ts';
+import type { DatabaseState } from '../src/server/database.ts';
 import { computeInstallmentDueDate } from '../src/utils/format.ts';
 import {
   buildLoanSignedDossierPdf,
@@ -19,9 +19,9 @@ import type {
   DashboardOverview,
   LoanRequest,
   SignedLoanApplicationDocument,
-} from '../src/types/coop.ts';
+} from '../src/types/cooperative.ts';
 
-let mockState: VaultState;
+let mockState: DatabaseState;
 
 const TEST_PASSWORD = 'MemberPass123!';
 const TEST_PASSWORD_HASH = bcrypt.hashSync(TEST_PASSWORD, 4);
@@ -44,7 +44,7 @@ function makeSeat(
   };
 }
 
-function createTestVault(): VaultState {
+function createTestVault(): DatabaseState {
   const shuraUsers = Array.from({ length: 5 }, (_, idx) => ({
     id: `u-shura-${idx + 1}`,
     name: `Shura Member ${idx + 1}`,
@@ -203,15 +203,15 @@ function createTestVault(): VaultState {
   };
 }
 
-vi.mock('../src/server/db.ts', () => ({
-  initDatabase: async () => 'encrypted_local_vault' as const,
+vi.mock('../src/server/database.ts', () => ({
+  initializeDatabase: async () => 'encrypted_local_vault' as const,
   getStorageEngine: () => 'encrypted_local_vault' as const,
   getStorageDiagnostic: () => ({
     storageEngine: 'encrypted_local_vault' as const,
     storageReason: 'missing_uri' as const,
     connectionErrorCode: null,
   }),
-  loadVaultState: async () => structuredClone(mockState),
+  loadDatabaseState: async () => structuredClone(mockState),
   findActiveUserByIds: async (ids: string[]) => {
     for (const id of ids) {
       const found = mockState.users.find((u) => u.id === id && u.status === 'active');
@@ -230,12 +230,12 @@ vi.mock('../src/server/db.ts', () => ({
       activeReferences: active.map((u) => ({ name: u.name, memberCode: u.memberCode })),
     };
   },
-  updateVaultState: async (mutator: (state: VaultState) => VaultState | Promise<VaultState>) => {
+  updateDatabaseState: async (mutator: (state: DatabaseState) => DatabaseState | Promise<DatabaseState>) => {
     const next = await mutator(structuredClone(mockState));
     mockState = next;
     return structuredClone(mockState);
   },
-  registerVaultNotificationsCommitHook: () => undefined,
+  registerNotificationCommitHook: () => undefined,
   revokeSessionTokens: async (
     entries: Array<{ id: string; userId?: string; expiresAt: string }>
   ) => {

@@ -43,9 +43,9 @@ import {
   StructuredBdAddress,
   UserRegistrationDetails,
   UserRole,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { computeAgreementFallbackId } from '../utils/agreementQr.ts';
-import { formatBdAddress } from '../utils/bdLocations.ts';
+import { formatBdAddress } from '../utils/bangladeshLocations.ts';
 import {
   containsBanglaScript,
   isValidBanglaName,
@@ -80,7 +80,7 @@ import {
 } from '../utils/projectDates.ts';
 import { canUserViewMeeting } from '../utils/meetings.ts';
 import { countPendingP2pInstallmentAcks } from '../utils/p2pAckItems.ts';
-import { getStorageEngine, type StoredUser, type VaultState } from './db.ts';
+import { getStorageEngine, type StoredUser, type DatabaseState } from './database.ts';
 import {
   buildSignedLoanApplicationJson,
   canUserViewLoanDossier,
@@ -96,7 +96,7 @@ import {
 } from './loanWorkflowService.ts';
 
 export function queueEmailNotification(
-  state: VaultState,
+  state: DatabaseState,
   params: {
     type: NotificationType;
     recipientEmail: string;
@@ -139,7 +139,7 @@ const ADMIN_OUTBOX_BROADCAST_TYPES = new Set<NotificationType>([
 ]);
 
 export function filterNotificationsForViewer(
-  state: VaultState,
+  state: DatabaseState,
   viewer: Pick<
     PublicUser,
     'id' | 'email' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'
@@ -177,7 +177,7 @@ export function filterNotificationsForViewer(
 }
 
 export function appendAuditLog(
-  state: VaultState,
+  state: DatabaseState,
   params: {
     actor: PublicUser;
     action: string;
@@ -222,7 +222,7 @@ export function appendAuditLog(
 }
 
 export function applyOverdueChecksToState(
-  state: VaultState,
+  state: DatabaseState,
   referenceDate = new Date()
 ): { changed: boolean; newlyOverdue: Array<{ loanId: string; borrowerId: string; installmentNumber: number }> } {
   const todayYmd = getDhakaTodayYmd(referenceDate);
@@ -263,7 +263,7 @@ export function applyOverdueChecksToState(
 }
 
 export function evaluateLoanEligibility(
-  state: VaultState,
+  state: DatabaseState,
   userId: string,
   referenceDate = new Date(),
   activeSessionRole?: UserRole
@@ -408,7 +408,7 @@ export function evaluateLoanEligibility(
   };
 }
 
-export function computeRequiredApprovals(state: VaultState): {
+export function computeRequiredApprovals(state: DatabaseState): {
   activeVoters: number;
   requiredApprovals: number;
 } {
@@ -461,7 +461,7 @@ function listBillingMonthsBetween(startYm: string, endYm: string): string[] {
 }
 
 export function buildDashboardOverview(
-  state: VaultState,
+  state: DatabaseState,
   currentUser: PublicUser,
   referenceDate = new Date()
 ): DashboardOverview {
@@ -509,7 +509,7 @@ export function buildDashboardOverview(
   );
   const availableLiquidity = round2(Math.max(0, centralBalance));
   const amanahHeight = totalContributionsPool;
-  const quardHasanTotalCurrent = activeLoansOutstanding;
+  const qardHasanTotalCurrent = activeLoansOutstanding;
 
   const pendingLoansReviewCount = projectLoans.filter(
     (l) => l.status === 'pending_manager_review'
@@ -1117,7 +1117,7 @@ export function buildDashboardOverview(
       approvedContributionsCount: approvedContributions.length,
       amanahHeight,
       currentBalance: centralBalance,
-      quardHasanTotalCurrent,
+      qardHasanTotalCurrent,
       totalLoansDisbursed,
       approvedLoansDeducted,
       totalRepaid,
@@ -1202,7 +1202,7 @@ export function buildDashboardOverview(
 export function hydrateContributionForViewer(
   contribution: Contribution,
   viewer: PublicUser,
-  state?: VaultState
+  state?: DatabaseState
 ): Contribution {
   const access = state ? getEffectiveMemberCommitteeAccess(state, viewer) : null;
   const isP2pRecipient =
@@ -1233,7 +1233,7 @@ export function hydrateContributionForViewer(
 export function hydrateLoanForViewer(
   loan: LoanRequest,
   viewer: PublicUser,
-  state?: VaultState
+  state?: DatabaseState
 ): LoanRequest {
   const access = state ? getEffectiveMemberCommitteeAccess(state, viewer) : null;
   const canDecryptSensitive = state
@@ -1506,7 +1506,7 @@ export function resolvePollEffectiveVoters(poll: DecisionPoll): {
 
 export function canUserViewPoll(
   poll: DecisionPoll,
-  state: VaultState,
+  state: DatabaseState,
   viewer: Pick<PublicUser, 'id' | 'role' | 'status' | 'activeSessionRole' | 'sessionRoleLocked'>
 ): boolean {
   if (viewer.role === 'admin') return true;
@@ -1525,7 +1525,7 @@ export function canUserViewPoll(
 
 export function canUserVoteOnPoll(
   poll: DecisionPoll,
-  state: VaultState,
+  state: DatabaseState,
   viewer: Pick<PublicUser, 'id' | 'role' | 'status' | 'activeSessionRole' | 'sessionRoleLocked'>
 ): boolean {
   if (viewer.role === 'admin') return false;
@@ -1538,7 +1538,7 @@ export function canUserVoteOnPoll(
 
 export function shouldNotifyMemberForPoll(
   poll: DecisionPoll,
-  state: VaultState,
+  state: DatabaseState,
   member: StoredUser
 ): boolean {
   if (member.status !== 'active') return false;
@@ -1555,7 +1555,7 @@ export function shouldNotifyMemberForPoll(
 export function hydrateDecisionPollForViewer(
   poll: DecisionPoll,
   viewer: PublicUser,
-  state?: VaultState
+  state?: DatabaseState
 ): DecisionPoll {
   const isAdmin = viewer.role === 'admin';
   const isCreator = poll.createdById === viewer.id;
@@ -1619,7 +1619,7 @@ export function hydrateDecisionPollForViewer(
 }
 
 export function buildMemberSummaries(
-  state: VaultState,
+  state: DatabaseState,
   includeRegistrationDetails = false
 ): MemberSummary[] {
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
@@ -1734,7 +1734,7 @@ export function buildMemberSummaries(
 }
 
 export function buildMemberPublicProfile(
-  state: VaultState,
+  state: DatabaseState,
   targetUserId: string,
   viewer: PublicUser,
   referenceDate = new Date()
@@ -1940,7 +1940,7 @@ export function extractGoogleSpreadsheetId(raw: string): string {
 }
 
 export function buildGoogleSheetsBlueprint(
-  state: VaultState,
+  state: DatabaseState,
   targetMonth?: string
 ): SheetTabBlueprint[] {
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
@@ -2437,7 +2437,7 @@ export function validateAndNormalizeNominees(
 }
 
 export function buildMonthlySheetData(
-  state: VaultState,
+  state: DatabaseState,
   requestedMonth?: string,
   referenceDate = new Date()
 ): MonthlySheetData {
@@ -2997,7 +2997,7 @@ export function extractPreviousProfileValues(
 }
 
 export function hydrateProfileChangeRequestsForViewer(
-  state: VaultState,
+  state: DatabaseState,
   viewer: { id: string; role: UserRole }
 ): ProfileChangeRequest[] {
   const isAdmin = viewer.role === 'admin';
@@ -3035,7 +3035,7 @@ function safeDecodeToken(raw: string): string {
 }
 
 function resolveMemberApprovalDate(
-  state: VaultState,
+  state: DatabaseState,
   user: StoredUser,
   reg?: UserRegistrationDetails
 ): string | null {
@@ -3070,7 +3070,7 @@ function resolveMemberApprovalDate(
  * to non-sensitive membership verification metadata suitable for public display.
  */
 export function verifyDigitalAgreementByToken(
-  state: VaultState,
+  state: DatabaseState,
   rawToken: string
 ): PublicAgreementVerification | null {
   const cleaned = safeDecodeToken(String(rawToken || '')).trim();
@@ -3196,7 +3196,7 @@ function toCommitteeEligibleMember(u: StoredUser): CommitteeEligibleMember {
 }
 
 function resolveCommitteeSeats(
-  state: VaultState,
+  state: DatabaseState,
   memberIdsRaw: unknown,
   key: CommitteeKey,
   nowIso: string,
@@ -3305,7 +3305,7 @@ function resolveValidatedSmsReceiverId(
   return trimmed;
 }
 
-function hydrateActiveTermSnapshots(state: VaultState, term: CommitteeTerm): CommitteeTerm {
+function hydrateActiveTermSnapshots(state: DatabaseState, term: CommitteeTerm): CommitteeTerm {
   const userById = new Map((state.users || []).map((u) => [u.id, u]));
   const refreshSeat = (seat: CommitteeMemberSeat): CommitteeMemberSeat => {
     const liveUser = userById.get(seat.memberId);
@@ -3338,7 +3338,7 @@ function hydrateActiveTermSnapshots(state: VaultState, term: CommitteeTerm): Com
 }
 
 export function buildCommitteesOverview(
-  state: VaultState,
+  state: DatabaseState,
   referenceDate = new Date()
 ): CommitteesOverviewPayload {
   const activeUsers = (state.users || [])
@@ -3406,7 +3406,7 @@ export interface CommitteeTermMutationInput {
 }
 
 export function createCommitteeTermInState(
-  state: VaultState,
+  state: DatabaseState,
   actor: PublicUser,
   input: CommitteeTermMutationInput,
   now = new Date()
@@ -3529,7 +3529,7 @@ export function createCommitteeTermInState(
 }
 
 export function updateCommitteeTermInState(
-  state: VaultState,
+  state: DatabaseState,
   actor: PublicUser,
   termId: string,
   input: CommitteeTermMutationInput,
@@ -3682,7 +3682,7 @@ export function updateCommitteeTermInState(
 }
 
 export function removeCommitteeMemberInState(
-  state: VaultState,
+  state: DatabaseState,
   actor: PublicUser,
   termId: string,
   committeeKey: CommitteeKey,
@@ -3758,7 +3758,7 @@ export function removeCommitteeMemberInState(
 }
 
 export function archiveAndRenewCommitteeTermInState(
-  state: VaultState,
+  state: DatabaseState,
   actor: PublicUser,
   termId: string,
   input: CommitteeTermMutationInput = {},

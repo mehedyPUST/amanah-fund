@@ -1,6 +1,6 @@
 'use client';
 
-import type { MobileMemberTileId } from '../types/coop.ts';
+import type { MobileMemberTileId } from '../types/cooperative.ts';
 import {
   AboutSecurityIcon,
   ActiveBorrowersIcon,

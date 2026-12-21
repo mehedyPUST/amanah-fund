@@ -34,14 +34,14 @@ import type {
   PublicUser,
   PushNotificationStatusResponse,
   SessionRole,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import {
   getPushClientCapabilities,
   syncFcmPushSubscription,
   unregisterFcmPushSubscription,
   type PushClientCapabilities,
-} from '../utils/fcmClient.ts';
+} from '../utils/pushNotificationClient.ts';
 import { formatDateTime, formatMoney } from '../utils/format.ts';
 import { getWorkspaceToken, type WorkspaceSessionInfo } from '../utils/googleWorkspace.ts';
 import {

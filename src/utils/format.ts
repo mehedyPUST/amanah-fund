@@ -1,4 +1,4 @@
-import type { FundConfig } from '../types/coop.ts';
+import type { FundConfig } from '../types/cooperative.ts';
 
 const CURRENCY_SYMBOLS: Record<FundConfig['currency'], string> = {
   BDT: '৳',

@@ -14,7 +14,7 @@ import type {
   FcmPushPlatform,
   FirebaseClientWebConfig,
   PushNotificationStatusResponse,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from './api.ts';
 
 const FCM_TOKEN_STORAGE_KEY = 'amanah_fcm_token_v1';

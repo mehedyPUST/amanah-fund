@@ -29,7 +29,7 @@ import type {
   EmailNotification,
   LoanRequest,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { resolveDashboardRoleAccess } from '../utils/navigation.ts';
 import {

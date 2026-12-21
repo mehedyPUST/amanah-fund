@@ -1,4 +1,4 @@
-import type { SessionRole, UserRole } from '../types/coop.ts';
+import type { SessionRole, UserRole } from '../types/cooperative.ts';
 
 export const ALL_USER_ROLES: readonly UserRole[] = ['admin', 'member'] as const;
 

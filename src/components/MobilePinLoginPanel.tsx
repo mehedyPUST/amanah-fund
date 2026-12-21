@@ -14,7 +14,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { PublicUser } from '../types/coop.ts';
+import type { PublicUser } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import {

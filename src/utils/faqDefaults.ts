@@ -1,5 +1,5 @@
 import type { AppLocale } from '../i18n/config.ts';
-import type { FaqCategory, FaqItem } from '../types/coop.ts';
+import type { FaqCategory, FaqItem } from '../types/cooperative.ts';
 
 export type FaqFilterCategory = 'all' | FaqCategory;
 type FaqCardHue = 'emerald' | 'violet' | 'teal' | 'amber' | 'sky';

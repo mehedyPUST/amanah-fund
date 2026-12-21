@@ -3,10 +3,10 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VaultState } from '../src/server/db.ts';
-import type { Contribution, FundConfig, LoanRequest, P2pPaymentAssignment, PreApprovedPhoneRecord } from '../src/types/coop.ts';
+import type { DatabaseState } from '../src/server/database.ts';
+import type { Contribution, FundConfig, LoanRequest, P2pPaymentAssignment, PreApprovedPhoneRecord } from '../src/types/cooperative.ts';
 import { decryptSensitiveObject, encryptSensitiveObject } from '../src/server/crypto.ts';
-import { buildDashboardOverview } from '../src/server/coopService.ts';
+import { buildDashboardOverview } from '../src/server/cooperativeService.ts';
 import { collectIncomingP2pAckItems, countPendingP2pInstallmentAcks } from '../src/utils/p2pAckItems.ts';
 import { isUserRole, normalizeUserRoles } from '../src/utils/roles.ts';
 
@@ -30,7 +30,7 @@ function buildFundConfig(): FundConfig {
   };
 }
 
-function makeP2pAssignmentVaultState(): VaultState {
+function makeP2pAssignmentVaultState(): DatabaseState {
   const passwordHash = bcrypt.hashSync('Password123!', 10);
   const joinedAt = '2026-01-01T00:00:00.000Z';
 
@@ -262,17 +262,17 @@ function makeP2pAssignmentVaultState(): VaultState {
   };
 }
 
-let mockState: VaultState = makeP2pAssignmentVaultState();
+let mockState: DatabaseState = makeP2pAssignmentVaultState();
 
-vi.mock('../src/server/db.ts', () => ({
-  initDatabase: async () => 'encrypted_local_vault' as const,
+vi.mock('../src/server/database.ts', () => ({
+  initializeDatabase: async () => 'encrypted_local_vault' as const,
   getStorageEngine: () => 'encrypted_local_vault' as const,
   getStorageDiagnostic: () => ({
     storageEngine: 'encrypted_local_vault' as const,
     storageReason: 'missing_uri' as const,
     connectionErrorCode: null,
   }),
-  loadVaultState: async () => structuredClone(mockState),
+  loadDatabaseState: async () => structuredClone(mockState),
   findActiveUserByIds: async (ids: string[]) => {
     for (const id of ids) {
       const found = mockState.users.find((u) => u.id === id && u.status === 'active');
@@ -289,12 +289,12 @@ vi.mock('../src/server/db.ts', () => ({
     activeMembersCount: mockState.users.length,
     activeReferences: mockState.users.map((u) => ({ name: u.name, memberCode: u.memberCode })),
   }),
-  updateVaultState: async (mutator: (state: VaultState) => VaultState | Promise<VaultState>) => {
+  updateDatabaseState: async (mutator: (state: DatabaseState) => DatabaseState | Promise<DatabaseState>) => {
     const next = await mutator(structuredClone(mockState));
     mockState = next;
     return structuredClone(mockState);
   },
-  registerVaultNotificationsCommitHook: () => undefined,
+  registerNotificationCommitHook: () => undefined,
   revokeSessionTokens: async () => undefined,
   findRevokedTokenIds: async () => new Set<string>(),
 }));

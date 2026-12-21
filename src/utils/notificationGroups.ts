@@ -1,4 +1,4 @@
-import type { EmailNotification, NotificationType, PublicUser } from '../types/coop.ts';
+import type { EmailNotification, NotificationType, PublicUser } from '../types/cooperative.ts';
 import { isNotificationForUser } from './notificationAlerts.ts';
 
 const BROADCAST_GROUPABLE_TYPES = new Set<NotificationType>([

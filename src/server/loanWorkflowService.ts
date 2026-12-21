@@ -17,9 +17,9 @@ import type {
   PublicUser,
   SignedLoanApplicationDocument,
   UserRegistrationDetails,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { computeSha256Hash, decryptSensitiveObject } from './crypto.ts';
-import type { StoredUser, VaultState } from './db.ts';
+import type { StoredUser, DatabaseState } from './database.ts';
 import {
   isValidFourDigitPin,
   MAX_PIN_FAILED_ATTEMPTS,
@@ -180,7 +180,7 @@ export function verifyMemberSecretCredential(
 
 
 
-export function getActiveCommitteeTerm(state: VaultState): CommitteeTerm | null {
+export function getActiveCommitteeTerm(state: DatabaseState): CommitteeTerm | null {
   const terms = [...(state.committeeTerms || [])].sort(
     (a, b) =>
       (b.termNumber || 0) - (a.termNumber || 0) ||
@@ -205,7 +205,7 @@ export interface CommitteeAccessSummary {
 }
 
 export function getMemberCommitteeAccess(
-  state: VaultState,
+  state: DatabaseState,
   userId: string
 ): CommitteeAccessSummary {
   const activeTerm = getActiveCommitteeTerm(state);
@@ -239,7 +239,7 @@ export function getMemberCommitteeAccess(
 }
 
 export function getEffectiveMemberCommitteeAccess(
-  state: VaultState,
+  state: DatabaseState,
   viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>
 ): CommitteeAccessSummary {
   const raw = getMemberCommitteeAccess(state, viewer.id);
@@ -289,7 +289,7 @@ export function getEffectiveMemberCommitteeAccess(
 }
 
 export function canUserViewLoanDossier(
-  state: VaultState,
+  state: DatabaseState,
   viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>,
   loan: LoanRequest
 ): boolean {
@@ -431,7 +431,7 @@ export function normalizeFundingBreakdown(params: {
 }
 
 export function computeSeparatedFundPools(
-  state: VaultState,
+  state: DatabaseState,
   explicitProjectStartDate?: string
 ): FundSourcePoolsSummary {
   const projectStartDate =
@@ -597,7 +597,7 @@ export function computeSeparatedFundPools(
 }
 
 export function evaluateMonthlyCollectionPriorityPlan(
-  state: VaultState,
+  state: DatabaseState,
   referenceDate = new Date()
 ): MonthlyLiquidityPlanSummary {
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
@@ -959,7 +959,7 @@ export function extractApplicantProfileForDossier(user?: StoredUser): {
 }
 
 export function buildSignedLoanApplicationJson(params: {
-  state: VaultState;
+  state: DatabaseState;
   loan: LoanRequest;
   sensitiveNotes?: LoanSensitiveDetails;
   nowIso?: string;

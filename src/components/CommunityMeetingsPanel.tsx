@@ -43,7 +43,7 @@ import type {
   MeetingRsvpDecision,
   PublicUser,
   UserRole,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime } from '../utils/format.ts';
 import {

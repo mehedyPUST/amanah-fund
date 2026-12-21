@@ -15,7 +15,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
-import type { DashboardOverview, HalalProject, PublicUser } from '../types/coop.ts';
+import type { DashboardOverview, HalalProject, PublicUser } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime, formatMoney, formatShortDate, round2, shortHash } from '../utils/format.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';

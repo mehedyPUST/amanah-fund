@@ -15,7 +15,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import type { PublicAgreementVerification } from '../types/coop.ts';
+import type { PublicAgreementVerification } from '../types/cooperative.ts';
 import { formatShortDate } from '../utils/format.ts';
 import { AmanahLogo } from './AmanahLogo.tsx';
 

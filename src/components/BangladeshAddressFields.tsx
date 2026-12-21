@@ -3,13 +3,13 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { MapPin } from 'lucide-react';
-import type { StructuredBdAddress } from '../types/coop.ts';
+import type { StructuredBdAddress } from '../types/cooperative.ts';
 import {
   BD_DIVISIONS,
   formatBdAddress,
   getDistrictsForDivision,
   getUpazilasForDistrict,
-} from '../utils/bdLocations.ts';
+} from '../utils/bangladeshLocations.ts';
 import { containsBanglaScript } from '../utils/inputLanguage.ts';
 
 interface BangladeshAddressFieldsProps {

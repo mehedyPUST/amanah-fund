@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { PasswordResetRequest } from '../types/coop.ts';
+import type { PasswordResetRequest } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 

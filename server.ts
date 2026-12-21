@@ -19,7 +19,7 @@ async function startServer() {
 
   const readyPromise = Promise.all([
     nextApp.prepare(),
-    import('./src/server/db.ts').then(({ initDatabase }) => initDatabase()),
+    import('./src/server/database.ts').then(({ initializeDatabase }) => initializeDatabase()),
     import('./src/server/routes.ts'),
     import('./src/server/emailQueueService.ts'),
   ])

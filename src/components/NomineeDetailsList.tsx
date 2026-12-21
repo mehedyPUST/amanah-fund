@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ExternalLink, Users } from 'lucide-react';
-import type { NomineeInfo } from '../types/coop.ts';
+import type { NomineeInfo } from '../types/cooperative.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 
 interface NomineeDetailsListProps {

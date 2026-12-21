@@ -1,4 +1,4 @@
-import type { CentralAccountConfig } from '../types/coop.ts';
+import type { CentralAccountConfig } from '../types/cooperative.ts';
 
 const MAX_FIELD_LEN = 120;
 const MAX_INSTRUCTIONS_LEN = 500;

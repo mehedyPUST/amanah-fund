@@ -9,7 +9,7 @@ import {
   getBranchEntriesForBank,
   getBranchesForBank,
   isKnownBdBank,
-} from '../src/utils/bdBanks.ts';
+} from '../src/utils/bangladeshBanks.ts';
 
 describe('Bangladesh Bank & Branch Catalog', () => {
   it('covers all scheduled Bangladesh banks across every category with 11,400+ branches', () => {

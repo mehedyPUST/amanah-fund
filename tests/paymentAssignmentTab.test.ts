@@ -8,7 +8,7 @@ import type {
   LoanRequest,
   P2pPaymentAssignment,
   PublicUser,
-} from '../src/types/coop.ts';
+} from '../src/types/cooperative.ts';
 import {
   normalizeRequestedDashboardSection,
   resolveRoleAccessForSessionRole,

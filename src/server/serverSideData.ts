@@ -16,7 +16,7 @@ import type {
   ProfileChangeRequest,
   PublicAgreementVerification,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { sortFaqItems } from '../utils/faqDefaults.ts';
 import { SESSION_COOKIE_NAME, verifySessionTokensToUser } from './auth.ts';
 import {
@@ -30,17 +30,17 @@ import {
   hydrateLoanForViewer,
   hydrateProfileChangeRequestsForViewer,
   verifyDigitalAgreementByToken,
-} from './coopService.ts';
+} from './cooperativeService.ts';
 import {
   getStorageEngine,
   loadFaqsOnly,
   loadFundConfigOnly,
   loadNoticesOnly,
   loadUserBootstrapSummary,
-  loadVaultState,
+  loadDatabaseState,
   type StorageEngine,
-  type VaultState,
-} from './db.ts';
+  type DatabaseState,
+} from './database.ts';
 import {
   resolveAvailableSessionRoles,
   resolveEffectiveActiveSessionRole,
@@ -62,7 +62,7 @@ export async function getServerSessionUser(): Promise<PublicUser | null> {
   }
 }
 
-export function buildConstitutionFromState(state: VaultState): ConstitutionDocumentInfo {
+export function buildConstitutionFromState(state: DatabaseState): ConstitutionDocumentInfo {
   const cfg = state.fundConfig;
   return {
     constitutionPdfUrl: cfg.constitutionPdfUrl || null,
@@ -73,13 +73,13 @@ export function buildConstitutionFromState(state: VaultState): ConstitutionDocum
   };
 }
 
-export function buildFaqsFromState(state: VaultState): { faqs: FaqItem[] } {
+export function buildFaqsFromState(state: DatabaseState): { faqs: FaqItem[] } {
   return {
     faqs: sortFaqItems(Array.isArray(state.faqs) ? state.faqs : []),
   };
 }
 
-export function buildNoticesFromState(state: VaultState): { notices: CoopNotice[] } {
+export function buildNoticesFromState(state: DatabaseState): { notices: CoopNotice[] } {
   const notices = [...(state.notices || [])].sort((a, b) => {
     const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
     if (pinDiff !== 0) return pinDiff;
@@ -88,7 +88,7 @@ export function buildNoticesFromState(state: VaultState): { notices: CoopNotice[
   return { notices };
 }
 
-export function buildBootstrapStatusFromState(state: VaultState): {
+export function buildBootstrapStatusFromState(state: DatabaseState): {
   hasMembers: boolean;
   activeMembersCount: number;
   storageEngine: StorageEngine;
@@ -100,7 +100,7 @@ export function buildBootstrapStatusFromState(state: VaultState): {
   };
 }
 
-export function buildReferencesFromState(state: VaultState): {
+export function buildReferencesFromState(state: DatabaseState): {
   members: Array<{ name: string; memberCode: string }>;
   hasMembers: boolean;
 } {
@@ -113,7 +113,7 @@ export function buildReferencesFromState(state: VaultState): {
 }
 
 export function buildDashboardBundleFromState(
-  state: VaultState,
+  state: DatabaseState,
   viewer: PublicUser
 ): {
   overview: DashboardOverview;
@@ -331,7 +331,7 @@ export async function prefetchDashboardPageState(): Promise<DehydratedState> {
       return dehydrate(queryClient);
     }
 
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const rawAccess = getMemberCommitteeAccess(state, user.id);
     const availableSessionRoles = resolveAvailableSessionRoles(user, rawAccess);
     const activeSessionRole = resolveEffectiveActiveSessionRole(
@@ -407,7 +407,7 @@ export async function getPublicAgreementVerification(
   token: string
 ): Promise<{ verification: PublicAgreementVerification | null; projectHeading: string }> {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const projectHeading = state.fundConfig?.fundName?.trim() || 'Amanah Cooperative';
     const verification = verifyDigitalAgreementByToken(state, token);
     return { verification, projectHeading };

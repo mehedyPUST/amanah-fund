@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Ban, CalendarClock, Loader2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { CoopMeeting, MeetingRescheduleRequest } from '../types/coop.ts';
+import type { CoopMeeting, MeetingRescheduleRequest } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime } from '../utils/format.ts';
 import { useBodyScrollLock } from '../utils/modalLock.ts';

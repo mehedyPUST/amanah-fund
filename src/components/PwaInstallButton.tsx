@@ -6,20 +6,20 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
-import { usePWAInstall } from '../utils/usePWAInstall.ts';
+import { usePwaInstall } from '../utils/usePwaInstall.ts';
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 
-interface PWAInstallButtonProps {
+interface PwaInstallButtonProps {
   compact?: boolean;
   className?: string;
 }
 
-export function PWAInstallButton({ compact = false, className = '' }: PWAInstallButtonProps) {
+export function PwaInstallButton({ compact = false, className = '' }: PwaInstallButtonProps) {
   const tPwa = useTranslations('PWA');
   const tCommon = useTranslations('Common');
   const { isInstalled, isIOS, isInIframe, hasNativePrompt, canInstall, promptInstall } =
-    usePWAInstall();
+    usePwaInstall();
   const [guideMode, setGuideMode] = useState<'ios' | 'iframe' | 'manual' | null>(null);
   const [installedNoticeOpen, setInstalledNoticeOpen] = useState(false);
   const [mounted, setMounted] = useState(false);

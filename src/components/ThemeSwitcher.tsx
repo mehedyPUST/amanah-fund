@@ -2,7 +2,7 @@
 
 import { Flame, Moon, Sun } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { ThemePreference } from '../types/coop.ts';
+import type { ThemePreference } from '../types/cooperative.ts';
 import { useCoopSession } from './AppProviders.tsx';
 
 interface ThemeSwitcherProps {

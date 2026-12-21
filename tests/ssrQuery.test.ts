@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { makeQueryClient } from '../src/lib/queryClient.ts';
 import { queryKeys } from '../src/lib/queryKeys.ts';
 import { sanitizeUser } from '../src/server/auth.ts';
-import { parseMongoUri, type VaultState } from '../src/server/db.ts';
+import { parseMongoConnectionUri, type DatabaseState } from '../src/server/database.ts';
 import {
   buildBootstrapStatusFromState,
   buildConstitutionFromState,
@@ -11,9 +11,9 @@ import {
   buildFaqsFromState,
   buildNoticesFromState,
   buildReferencesFromState,
-} from '../src/server/ssrData.ts';
+} from '../src/server/serverSideData.ts';
 
-function makeTestVaultState(): VaultState {
+function makeTestVaultState(): DatabaseState {
   return {
     users: [],
     fundConfig: {
@@ -164,17 +164,17 @@ describe('TanStack Query SSR dehydration & CSR hydration', () => {
   });
 
   it('sanitizes quoted MONGODB_URI values and classifies invalid/missing URIs cleanly', () => {
-    expect(parseMongoUri(undefined)).toEqual({ uri: null, reason: 'missing_uri' });
-    expect(parseMongoUri('   ')).toEqual({ uri: null, reason: 'missing_uri' });
-    expect(parseMongoUri('mongodb+srv://<username>:<db_password>@cluster.mongodb.net/')).toEqual({
+    expect(parseMongoConnectionUri(undefined)).toEqual({ uri: null, reason: 'missing_uri' });
+    expect(parseMongoConnectionUri('   ')).toEqual({ uri: null, reason: 'missing_uri' });
+    expect(parseMongoConnectionUri('mongodb+srv://<username>:<db_password>@cluster.mongodb.net/')).toEqual({
       uri: null,
       reason: 'placeholder_uri',
     });
-    expect(parseMongoUri('https://example.com/db')).toEqual({
+    expect(parseMongoConnectionUri('https://example.com/db')).toEqual({
       uri: null,
       reason: 'invalid_uri_scheme',
     });
-    expect(parseMongoUri('  "mongodb+srv://user:pass@cluster0.abc.mongodb.net/?retryWrites=true"  ')).toEqual({
+    expect(parseMongoConnectionUri('  "mongodb+srv://user:pass@cluster0.abc.mongodb.net/?retryWrites=true"  ')).toEqual({
       uri: 'mongodb+srv://user:pass@cluster0.abc.mongodb.net/?retryWrites=true',
       reason: null,
     });

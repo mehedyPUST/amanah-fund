@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { ArrowRight, Check, Loader2, ShieldCheck, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
-import type { SessionRole } from '../types/coop.ts';
+import type { SessionRole } from '../types/cooperative.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 import { SessionRolePicker } from './SessionRolePicker.tsx';
 

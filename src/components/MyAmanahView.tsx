@@ -25,7 +25,7 @@ import type {
   LoanRequest,
   P2pPaymentAssignment,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import { formatBillingMonth, formatDateTime, formatMoney, formatShortDate } from '../utils/format.ts';

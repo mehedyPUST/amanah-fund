@@ -30,7 +30,7 @@ import { translateRoleLabel, translateStatusLabel } from '../i18n/messages.ts';
 import type {
   MemberPublicProfile,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import {
   formatMoney,

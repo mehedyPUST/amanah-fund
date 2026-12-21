@@ -20,7 +20,7 @@ import {
   type SignUpStep4Input,
   type SignUpStep5Input,
 } from '../src/utils/signUpValidation.ts';
-import type { StructuredBdAddress } from '../src/types/coop.ts';
+import type { StructuredBdAddress } from '../src/types/cooperative.ts';
 
 const REF_DATE = new Date('2026-06-15T00:00:00.000Z');
 

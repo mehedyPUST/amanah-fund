@@ -32,7 +32,7 @@ import type {
   FundConfig,
   MemberKycDossier,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { downloadMembershipApplicationPdf } from '../utils/applicationFormPdf.ts';
 import { formatMoney, formatShortDate } from '../utils/format.ts';

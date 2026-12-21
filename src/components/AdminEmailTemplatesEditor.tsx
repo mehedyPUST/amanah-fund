@@ -18,7 +18,7 @@ import type {
   EmailTemplateFormat,
   EmailTemplateKey,
   FundConfig,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import {
   buildSampleTemplateVars,

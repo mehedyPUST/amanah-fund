@@ -4,7 +4,7 @@ import type {
   LoanRequest,
   ShuraCommitteeReviewEntry,
   SignedLoanApplicationDocument,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { generateAgreementQrDataUrl } from './agreementQr.ts';
 import { buildSemanticDownloadFileName } from './fileNames.ts';
 import { formatDateOnly, formatDateTime, formatMoney } from './format.ts';

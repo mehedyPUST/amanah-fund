@@ -34,7 +34,7 @@ import type {
   MonthlyPaymentOrderRow,
   MonthlyPaymentOrderStatus,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import {
   formatBillingMonth,

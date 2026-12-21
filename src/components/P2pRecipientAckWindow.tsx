@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { FundConfig } from '../types/coop.ts';
+import type { FundConfig } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import {
   formatBillingMonth,

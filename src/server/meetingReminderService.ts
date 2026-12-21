@@ -2,10 +2,10 @@ import type {
   CoopMeeting,
   MeetingAudience,
   PublicUser,
-} from '../types/coop.ts';
-import type { VaultState } from './db.ts';
+} from '../types/cooperative.ts';
+import type { DatabaseState } from './database.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
-import { queueEmailNotification } from './coopService.ts';
+import { queueEmailNotification } from './cooperativeService.ts';
 import { getMemberCommitteeAccess } from './loanWorkflowService.ts';
 
 export const MEETING_REMINDER_WINDOW_MS = 30 * 60 * 1000;
@@ -87,7 +87,7 @@ export function resolveSafeMeetingPlatformHref(
  * strictly enforcing audience isolation across committees and selected members.
  */
 export function resolveMeetingRecipients(
-  state: VaultState,
+  state: DatabaseState,
   meeting: Pick<
     CoopMeeting,
     'audience' | 'audienceMemberIds' | 'createdById' | 'minutesAssigneeId'
@@ -223,7 +223,7 @@ export function buildMeetingReminderHtml(params: {
  * payloads for SMTP delivery.
  */
 export function applyMeetingRemindersToState(
-  state: VaultState,
+  state: DatabaseState,
   nowMs = Date.now()
 ): MeetingReminderSweepResult {
   const meetings = Array.isArray(state.meetings) ? state.meetings : [];

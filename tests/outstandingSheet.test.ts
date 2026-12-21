@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { P2pMemberDuesSummary } from '../src/types/coop.ts';
+import type { P2pMemberDuesSummary } from '../src/types/cooperative.ts';
 import {
   buildOutstandingSheetMatrix,
   buildOutstandingSheetRows,

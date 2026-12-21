@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { CoopMeeting, PublicUser, UserRole } from '../types/coop.ts';
+import type { CoopMeeting, PublicUser, UserRole } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { CommunityMeetingsPanel } from './CommunityMeetingsPanel.tsx';
 

@@ -12,7 +12,7 @@ import type {
   LoanRequest,
   MonthlyLiquidityPlanSummary,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import type { WorkspaceSessionInfo } from '../utils/googleWorkspace.ts';
 import { BalanceSheetView } from './BalanceSheetView.tsx';
 import { MonthlyPaymentOrdersView } from './MonthlyPaymentOrdersView.tsx';

@@ -6,13 +6,13 @@ import {
   buildMemberSummaries,
   buildMonthlySheetData,
   evaluateLoanEligibility,
-} from '../src/server/coopService.ts';
-import type { VaultState } from '../src/server/db.ts';
-import { createEmptyVaultState, normalizeVaultState } from '../src/server/db.ts';
+} from '../src/server/cooperativeService.ts';
+import type { DatabaseState } from '../src/server/database.ts';
+import { createEmptyDatabaseState, normalizeDatabaseState } from '../src/server/database.ts';
 import { sanitizeUser } from '../src/server/auth.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
-import { buildMonthlyFundSummaryData } from '../src/server/pdfSummaryService.ts';
-import type { Contribution, EligibilityCheck, LoanRequest } from '../src/types/coop.ts';
+import { buildMonthlyFundSummaryData } from '../src/server/monthlyReportService.ts';
+import type { Contribution, EligibilityCheck, LoanRequest } from '../src/types/cooperative.ts';
 import {
   computeEffectiveMemberStartMonth,
   DEFAULT_PROJECT_START_DATE,
@@ -31,8 +31,8 @@ const MOCK_ELIGIBILITY: EligibilityCheck = {
   reasons: [],
 };
 
-function buildFixtureState(projectStartDate: string): VaultState {
-  const base = createEmptyVaultState();
+function buildFixtureState(projectStartDate: string): DatabaseState {
+  const base = createEmptyDatabaseState();
   base.fundConfig = {
     ...base.fundConfig,
     projectStartDate,
@@ -402,7 +402,7 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
 
     // Vault normalization ensures invalid/missing projectStartDate falls back to DEFAULT_PROJECT_START_DATE
     const badState = buildFixtureState('2026-02-31');
-    const normalized = normalizeVaultState(badState);
+    const normalized = normalizeDatabaseState(badState);
     expect(normalized.fundConfig.projectStartDate).toBe(DEFAULT_PROJECT_START_DATE);
   });
 });

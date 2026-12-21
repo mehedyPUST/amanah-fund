@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Landmark, UsersRound } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
-import type { DashboardSectionId, FundConfig, PublicUser } from '../types/coop.ts';
+import type { DashboardSectionId, FundConfig, PublicUser } from '../types/cooperative.ts';
 import { ActiveMembersView } from './ActiveMembersView.tsx';
 import { CommitteesView } from './CommitteesView.tsx';
 

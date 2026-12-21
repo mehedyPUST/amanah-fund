@@ -1,4 +1,4 @@
-import type { P2pMemberDuesSummary } from '../types/coop.ts';
+import type { P2pMemberDuesSummary } from '../types/cooperative.ts';
 import { escapeCsvCell, round2 } from './format.ts';
 
 export type OutstandingSheetFilter =

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { CoopMeeting } from '../src/types/coop.ts';
-import type { StoredUser, VaultState } from '../src/server/db.ts';
+import type { CoopMeeting } from '../src/types/cooperative.ts';
+import type { StoredUser, DatabaseState } from '../src/server/database.ts';
 import {
   MEETING_REMINDER_WINDOW_MS,
   applyMeetingRemindersToState,
   isMeetingDueFor30MinReminder,
   resolveMeetingRecipients,
   resolveSafeMeetingPlatformHref,
-} from '../src/server/meetingReminders.ts';
+} from '../src/server/meetingReminderService.ts';
 
 function makeUser(overrides: Partial<StoredUser> & { id: string; email: string; name: string }): StoredUser {
   return {
@@ -39,7 +39,7 @@ function makeMeeting(overrides: Partial<CoopMeeting> = {}): CoopMeeting {
   };
 }
 
-function makeState(meetings: CoopMeeting[] = []): VaultState {
+function makeState(meetings: CoopMeeting[] = []): DatabaseState {
   const joinedAt = '2026-01-01T00:00:00.000Z';
   return {
     users: [
@@ -93,7 +93,7 @@ function makeState(meetings: CoopMeeting[] = []): VaultState {
       fundName: 'Amanah Co-op',
       currency: 'BDT',
     },
-  } as unknown as VaultState;
+  } as unknown as DatabaseState;
 }
 
 describe('resolveSafeMeetingPlatformHref', () => {

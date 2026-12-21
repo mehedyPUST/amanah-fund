@@ -6,7 +6,7 @@ import type {
   InstallmentItem,
   LoanRequest,
   SignedLoanApplicationDocument,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { generateAgreementQrDataUrl } from '../utils/agreementQr.ts';
 import { formatDateOnly, formatDateTime, formatMoney } from '../utils/format.ts';
 import { buildOfficialShuraSeatRows } from '../utils/loanDossierPdf.ts';

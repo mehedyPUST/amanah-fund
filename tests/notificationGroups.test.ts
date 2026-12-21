@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EmailNotification, PublicUser } from '../src/types/coop.ts';
+import type { EmailNotification, PublicUser } from '../src/types/cooperative.ts';
 import { groupNotificationsForView } from '../src/utils/notificationGroups.ts';
 
 const adminViewer: Pick<PublicUser, 'id' | 'email' | 'role'> = {

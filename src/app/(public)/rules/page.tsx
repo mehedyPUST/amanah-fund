@@ -1,10 +1,10 @@
 import { HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
-import { FAQSection } from '../../../components/FAQSection.tsx';
+import { FaqSection } from '../../../components/FaqSection.tsx';
 import { HowItWorks } from '../../../components/HowItWorks.tsx';
 import { Rules } from '../../../components/Rules.tsx';
 import { RulesMobileActionStrip } from '../../../components/RulesMobileActionStrip.tsx';
-import { prefetchRulesPageState } from '../../../server/ssrData.ts';
+import { prefetchRulesPageState } from '../../../server/serverSideData.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +41,7 @@ export default async function RulesPage() {
         </div>
 
         <div id="rules-faq" className="scroll-mt-4">
-          <FAQSection embedded />
+          <FaqSection embedded />
         </div>
 
         <div id="rules-how-it-works" className="scroll-mt-4">

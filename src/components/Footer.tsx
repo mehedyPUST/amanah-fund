@@ -8,7 +8,7 @@ import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { setMobileBrowseMode } from '../utils/mobileSession.ts';
-import { PWAInstallButton } from './PWAInstallButton.tsx';
+import { PwaInstallButton } from './PwaInstallButton.tsx';
 import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 
 export function Footer() {
@@ -151,7 +151,7 @@ export function Footer() {
                 </Link>
               )}
 
-              <PWAInstallButton className="w-full justify-center min-h-[40px] px-4 sm:col-span-2 lg:col-span-1" />
+              <PwaInstallButton className="w-full justify-center min-h-[40px] px-4 sm:col-span-2 lg:col-span-1" />
             </div>
           </div>
         </div>

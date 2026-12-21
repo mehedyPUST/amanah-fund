@@ -24,7 +24,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import { translateRoleLabel } from '../i18n/messages.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
-import type { PublicUser, SessionRole } from '../types/coop.ts';
+import type { PublicUser, SessionRole } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import {
   getDhakaMultiCalendarDate,

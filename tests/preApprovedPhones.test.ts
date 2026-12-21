@@ -8,9 +8,9 @@ import {
   verifyMemberActivationInState,
 } from '../src/server/activationService.ts';
 import { signAuthToken } from '../src/server/auth.ts';
-import { createEmptyVaultState, loadVaultState, normalizeVaultState, updateVaultState } from '../src/server/db.ts';
+import { createEmptyDatabaseState, loadDatabaseState, normalizeDatabaseState, updateDatabaseState } from '../src/server/database.ts';
 import { apiRouter } from '../src/server/routes.ts';
-import type { PublicUser } from '../src/types/coop.ts';
+import type { PublicUser } from '../src/types/cooperative.ts';
 import {
   isValidBdMobile,
   normalizeBdMobile,
@@ -35,20 +35,20 @@ describe('Pre-approved phone whitelist & normalization', () => {
   });
 
   it('starts with an empty preApprovedPhones list without auto-seeding', () => {
-    const empty = createEmptyVaultState();
+    const empty = createEmptyDatabaseState();
     expect(empty.preApprovedPhones).toEqual([]);
     expect(empty.faqs).toEqual([]);
 
-    const legacy = createEmptyVaultState();
+    const legacy = createEmptyDatabaseState();
     delete legacy.preApprovedPhones;
     delete legacy.faqs;
-    const migrated = normalizeVaultState(legacy);
+    const migrated = normalizeDatabaseState(legacy);
     expect(migrated.preApprovedPhones).toEqual([]);
     expect(migrated.faqs).toEqual([]);
   });
 
   it('auto-issues Member ID and unique 6-digit OTP for pre-approved registrants and completes activation', () => {
-    const state = createEmptyVaultState();
+    const state = createEmptyDatabaseState();
     const joinedAt = '2026-12-13T00:00:00.000Z';
     state.users.push({
       id: 'usr-pre-1',
@@ -109,11 +109,11 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
   const addedTestPhone = '01888776655';
 
   beforeAll(async () => {
-    const initial = await loadVaultState({ bypassCache: true });
+    const initial = await loadDatabaseState({ bypassCache: true });
     restoreSnapshot = JSON.stringify(initial);
 
     // Ensure test admin & regular member exist in vault, with one admin-added pre-approved phone
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const adminUser = {
         id: 'test-adm-phone',
         name: 'Test Admin',
@@ -173,7 +173,7 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     }
     if (restoreSnapshot) {
       const parsed = JSON.parse(restoreSnapshot);
-      await updateVaultState(() => parsed);
+      await updateDatabaseState(() => parsed);
     }
   });
 
@@ -362,7 +362,7 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     expect(shortMobileRes.status).toBe(400);
 
     // Confirm vault state has valid encrypted OTP on listed registrant and correct audit actions
-    const stateAfter = await loadVaultState({ bypassCache: true });
+    const stateAfter = await loadDatabaseState({ bypassCache: true });
     const listedStored = stateAfter.users.find((u) => u.email === 'listed-applicant@gmail.com');
     expect(listedStored?.status).toBe('pending_activation');
     const issuedOtp = decryptActivationOtpForEmailDelivery(listedStored!);

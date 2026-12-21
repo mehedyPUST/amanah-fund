@@ -17,7 +17,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import { queryKeys } from '../lib/queryKeys.ts';
-import type { FaqCategory, FaqItem } from '../types/coop.ts';
+import type { FaqCategory, FaqItem } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import {
@@ -31,7 +31,7 @@ import { ActionModal } from './ActionModal.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { MotionCard } from './MotionCard.tsx';
 
-export function FAQSection({ embedded = true }: { embedded?: boolean }) {
+export function FaqSection({ embedded = true }: { embedded?: boolean }) {
   const { user, authChecking, locale } = useCoopSession();
   const tFaq = useTranslations('Public.faq');
   const tCommon = useTranslations('Common');

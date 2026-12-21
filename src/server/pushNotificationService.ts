@@ -18,10 +18,10 @@ import type {
   PushTestResponse,
   SessionRole,
   UserRole,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { getCommitteeDeskUrlSlug } from '../utils/navigation.ts';
 import { userHasRole } from '../utils/roles.ts';
-import { updateVaultState, type VaultState } from './db.ts';
+import { updateDatabaseState, type DatabaseState } from './database.ts';
 import { getMemberCommitteeAccess, type CommitteeAccessSummary } from './loanWorkflowService.ts';
 
 const FCM_APP_NAME = 'amanah-fcm-server';
@@ -199,7 +199,7 @@ export function sanitizeFcmPlatform(value: unknown): FcmPushPlatform {
 }
 
 export function upsertFcmDeviceTokenInState(
-  state: VaultState,
+  state: DatabaseState,
   params: {
     userId: string;
     token: string;
@@ -249,7 +249,7 @@ export function upsertFcmDeviceTokenInState(
 }
 
 export function removeFcmDeviceTokenInState(
-  state: VaultState,
+  state: DatabaseState,
   userId: string,
   token?: string
 ): number {
@@ -267,7 +267,7 @@ export function removeFcmDeviceTokenInState(
 }
 
 export function pruneInvalidFcmTokensInState(
-  state: VaultState,
+  state: DatabaseState,
   invalidTokens: string[]
 ): number {
   if (invalidTokens.length === 0) return 0;
@@ -682,7 +682,7 @@ async function sendMulticastPush(
 }
 
 export async function dispatchPushPayloads(
-  state: VaultState,
+  state: DatabaseState,
   payloads: PushDispatchPayload[]
 ): Promise<{
   deliveredCount: number;
@@ -742,7 +742,7 @@ export async function dispatchPushPayloads(
   if (allInvalid.length > 0 || allDelivered.length > 0) {
     const deliveredSet = new Set(allDelivered);
     const nowIso = new Date().toISOString();
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       if (allInvalid.length > 0) {
         pruneInvalidFcmTokensInState(draft, allInvalid);
       }
@@ -768,7 +768,7 @@ export async function dispatchPushPayloads(
 
 export async function dispatchPushForNewNotifications(
   addedNotifications: EmailNotification[],
-  state: VaultState
+  state: DatabaseState
 ): Promise<void> {
   if (addedNotifications.length === 0 || !isPushServerConfigured()) return;
   const fcmTokens = Array.isArray(state.fcmTokens) ? state.fcmTokens : [];
@@ -817,7 +817,7 @@ export async function dispatchPushForNewNotifications(
 }
 
 export async function sendTestPushToUser(
-  state: VaultState,
+  state: DatabaseState,
   userId: string
 ): Promise<PushTestResponse> {
   const userTokens = (state.fcmTokens || [])
@@ -865,7 +865,7 @@ export async function sendTestPushToUser(
   if (result.invalidTokens.length > 0 || result.deliveredTokens.length > 0) {
     const deliveredSet = new Set(result.deliveredTokens);
     const nowIso = new Date().toISOString();
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       if (result.invalidTokens.length > 0) {
         pruneInvalidFcmTokensInState(draft, result.invalidTokens);
       }

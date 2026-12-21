@@ -1,12 +1,12 @@
 import { HydrationBoundary } from '@tanstack/react-query';
-import { FAQSection } from '../../components/FAQSection.tsx';
+import { FaqSection } from '../../components/FaqSection.tsx';
 import { Hero, HeroLifecycle } from '../../components/Hero.tsx';
 import { HomeHighlights } from '../../components/HomeHighlights.tsx';
 import { HomeNoticeBoardSection } from '../../components/HomeNoticeBoardSection.tsx';
 import { HowItWorks } from '../../components/HowItWorks.tsx';
 import { MembershipChecklistSection } from '../../components/MembershipChecklistSection.tsx';
-import { loadFundConfigOnly } from '../../server/db.ts';
-import { prefetchHomePageState } from '../../server/ssrData.ts';
+import { loadFundConfigOnly } from '../../server/database.ts';
+import { prefetchHomePageState } from '../../server/serverSideData.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +52,7 @@ export default async function HomePage() {
           <MembershipChecklistSection embedded />
         </section>
 
-        <FAQSection embedded />
+        <FaqSection embedded />
       </div>
     </HydrationBoundary>
   );

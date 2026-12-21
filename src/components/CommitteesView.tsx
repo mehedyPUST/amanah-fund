@@ -36,12 +36,12 @@ import type {
   CommitteesOverviewPayload,
   CommitteeTerm,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import {
   areAllCommitteeSeatsFilled,
   COMMITTEE_SEAT_LIMITS,
   TOTAL_COMMITTEE_SEATS,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime, formatShortDate, getDhakaTodayYmd } from '../utils/format.ts';
 import { triggerHaptic } from '../utils/haptics.ts';

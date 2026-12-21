@@ -25,7 +25,7 @@ import type {
   FundConfig,
   LoanRequest,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { downloadContributionAndLoanPdfStatement } from '../utils/transactionStatementPdf.ts';
 import {
   escapeCsvCell,

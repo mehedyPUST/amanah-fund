@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FaqItem } from '../src/types/coop.ts';
+import type { FaqItem } from '../src/types/cooperative.ts';
 import { getLocalizedFaqText, sortFaqItems } from '../src/utils/faqDefaults.ts';
 
 describe('FAQ bilingual localization & sorting', () => {

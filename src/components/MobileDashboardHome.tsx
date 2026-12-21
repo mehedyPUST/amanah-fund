@@ -27,7 +27,7 @@ import type {
   MobileMemberTileId,
   PublicUser,
   SessionRole,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { formatBillingMonth, formatMoney, formatShortDate } from '../utils/format.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import { setMobileBrowseMode } from '../utils/mobileSession.ts';

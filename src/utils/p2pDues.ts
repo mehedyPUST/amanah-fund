@@ -10,7 +10,7 @@ import type {
   P2pOpenCommitmentItem,
   P2pPaymentAssignment,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import {
   getDhakaCurrentYearMonth,
   getDhakaTodayYmd,

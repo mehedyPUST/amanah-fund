@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { translateRoleLabel } from '../i18n/messages.ts';
-import type { SessionRole } from '../types/coop.ts';
+import type { SessionRole } from '../types/cooperative.ts';
 import { resolveAvailableSessionRoles, sanitizeSessionRoleArray } from '../utils/roles.ts';
 import { isTopModal, registerTopModal } from '../utils/modalLock.ts';
 import { useCoopSession } from './AppProviders.tsx';

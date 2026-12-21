@@ -26,7 +26,7 @@ import {
   type AppLocale,
 } from '../i18n/config.ts';
 import { getMessagesForLocale } from '../i18n/messages.ts';
-import type { PublicUser, SessionRole, ThemePreference } from '../types/coop.ts';
+import type { PublicUser, SessionRole, ThemePreference } from '../types/cooperative.ts';
 import {
   api,
   AUTH_BROADCAST_CHANNEL,
@@ -62,7 +62,7 @@ import {
   subscribeForegroundFcmMessages,
   syncFcmPushSubscription,
   type IncomingForegroundPush,
-} from '../utils/fcmClient.ts';
+} from '../utils/pushNotificationClient.ts';
 import { installGlobalMobileHaptics, triggerHaptic } from '../utils/haptics.ts';
 import { ForcePasswordChangeModal } from './ForcePasswordChangeModal.tsx';
 import { OfflineIndicator } from './OfflineIndicator.tsx';

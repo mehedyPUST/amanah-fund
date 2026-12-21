@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { sanitizeUser, signAuthToken } from '../src/server/auth.ts';
-import { evaluateLoanEligibility } from '../src/server/coopService.ts';
-import type { StoredUser, VaultState } from '../src/server/db.ts';
+import { evaluateLoanEligibility } from '../src/server/cooperativeService.ts';
+import type { StoredUser, DatabaseState } from '../src/server/database.ts';
 import { getEffectiveMemberCommitteeAccess } from '../src/server/loanWorkflowService.ts';
 import {
   ALL_SESSION_ROLES,
@@ -31,7 +31,7 @@ function makeUser(overrides: Partial<StoredUser> = {}): StoredUser {
   };
 }
 
-function makeMinimalVault(users: StoredUser[]): VaultState {
+function makeMinimalVault(users: StoredUser[]): DatabaseState {
   return {
     users,
     fundConfig: {
@@ -293,7 +293,7 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     const decodedLegacy = jwt.decode(legacyMemberToken) as { sessionRole?: string } | null;
     expect(decodedLegacy?.sessionRole).toBeUndefined();
 
-    // Committee permissions on VaultState strictly follow locked sessionRole
+    // Committee permissions on DatabaseState strictly follow locked sessionRole
     const state = makeMinimalVault([multiSeatUser]);
     state.committeeTerms = [
       {

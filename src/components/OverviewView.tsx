@@ -28,7 +28,7 @@ import type {
   DashboardSectionId,
   LoanRequest,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { computeContributionRateReviewStatus } from '../utils/contributionSchedule.ts';
 import { formatBillingMonth, formatMoney, formatShortDate } from '../utils/format.ts';
 import {
@@ -912,7 +912,7 @@ export function OverviewView({
             <HandCoins className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
           </div>
           <div className="text-2xl font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white">
-            {formatMoney(treasury.quardHasanTotalCurrent, ccy)}
+            {formatMoney(treasury.qardHasanTotalCurrent, ccy)}
           </div>
           <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums truncate">
             {tOv('activeBorrowersDisbursed', {

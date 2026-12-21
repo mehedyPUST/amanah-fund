@@ -17,7 +17,7 @@ import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import Skeleton from 'react-loading-skeleton';
 import { queryKeys } from '../lib/queryKeys.ts';
-import type { FaqCategory, FaqItem } from '../types/coop.ts';
+import type { FaqCategory, FaqItem } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import {
   FAQ_CATEGORIES,

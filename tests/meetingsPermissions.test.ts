@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CoopMeeting, MeetingMinutesEntry } from '../src/types/coop.ts';
+import type { CoopMeeting, MeetingMinutesEntry } from '../src/types/cooperative.ts';
 import {
   buildLegacyMinutesSummaryFromEntries,
   canRoleScheduleMeetings,

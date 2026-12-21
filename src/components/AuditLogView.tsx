@@ -31,7 +31,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import type { AppLocale } from '../i18n/config.ts';
 import { translateRoleLabel } from '../i18n/messages.ts';
-import type { AuditLogEntry, PublicUser, UserRole } from '../types/coop.ts';
+import type { AuditLogEntry, PublicUser, UserRole } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime, shortHash } from '../utils/format.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';

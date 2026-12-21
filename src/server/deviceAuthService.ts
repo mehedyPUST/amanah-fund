@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import type { RegisteredDeviceSummary } from '../types/coop.ts';
+import type { RegisteredDeviceSummary } from '../types/cooperative.ts';
 import { computeSha256Hash } from './crypto.ts';
-import type { StoredRegisteredDevice, StoredUser } from './db.ts';
+import type { StoredRegisteredDevice, StoredUser } from './database.ts';
 
 export const MAX_REGISTERED_DEVICES_PER_USER = 10;
 export const MAX_PIN_FAILED_ATTEMPTS = 5;

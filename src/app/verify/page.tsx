@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { AgreementVerificationCard } from '../../components/AgreementVerificationCard.tsx';
-import { getPublicFundHeading } from '../../server/ssrData.ts';
+import { getPublicFundHeading } from '../../server/serverSideData.ts';
 
 export const dynamic = 'force-dynamic';
 

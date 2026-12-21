@@ -1,4 +1,4 @@
-import type { Contribution, FundConfig, LoanRequest } from '../types/coop.ts';
+import type { Contribution, FundConfig, LoanRequest } from '../types/cooperative.ts';
 
 export const DEFAULT_PROJECT_START_DATE = '2026-01-01';
 

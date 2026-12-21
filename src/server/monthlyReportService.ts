@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import type { PublicUser } from '../types/coop.ts';
+import type { PublicUser } from '../types/cooperative.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import { buildSemanticDownloadFileName } from '../utils/fileNames.ts';
 import {
@@ -9,8 +9,8 @@ import {
 } from '../utils/projectDates.ts';
 import { getDhakaCurrentYearMonth, getDhakaTodayYmd, round2 } from '../utils/format.ts';
 import { isAdminOnlyUser } from '../utils/roles.ts';
-import { buildDashboardOverview } from './coopService.ts';
-import type { VaultState } from './db.ts';
+import { buildDashboardOverview } from './cooperativeService.ts';
+import type { DatabaseState } from './database.ts';
 import { getActiveCommitteeTerm } from './loanWorkflowService.ts';
 
 export interface MonthlyFundSummaryData {
@@ -69,7 +69,7 @@ export function getPreviousMonthKey(now = new Date()): string {
 }
 
 export function buildMonthlyFundSummaryData(
-  state: VaultState,
+  state: DatabaseState,
   monthKey?: string
 ): MonthlyFundSummaryData {
   const targetMonth =
@@ -161,7 +161,7 @@ export function buildMonthlyFundSummaryData(
 }
 
 export function generateMonthlyFundSummaryPdfBuffer(
-  state: VaultState,
+  state: DatabaseState,
   monthKey?: string
 ): { buffer: Buffer; filename: string; summary: MonthlyFundSummaryData } {
   const summary = buildMonthlyFundSummaryData(state, monthKey);

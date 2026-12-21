@@ -5,7 +5,7 @@ import { ArrowRight, Award, CheckCircle2, Flame, Trophy } from 'lucide-react';
 import { motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
-import type { DashboardSectionId, FundConfig, LeaderboardEntry } from '../types/coop.ts';
+import type { DashboardSectionId, FundConfig, LeaderboardEntry } from '../types/cooperative.ts';
 import { formatMoney } from '../utils/format.ts';
 import { MotionCard } from './MotionCard.tsx';
 

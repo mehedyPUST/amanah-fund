@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { UploadDocumentCategory } from '../types/coop.ts';
+import type { UploadDocumentCategory } from '../types/cooperative.ts';
 
 export interface ImageKitConfig {
   privateKey: string;

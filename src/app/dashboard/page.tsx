@@ -1,7 +1,7 @@
 import { HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
 import { DashboardShell } from '../../components/DashboardShell.tsx';
-import { prefetchDashboardPageState } from '../../server/ssrData.ts';
+import { prefetchDashboardPageState } from '../../server/serverSideData.ts';
 
 export const dynamic = 'force-dynamic';
 

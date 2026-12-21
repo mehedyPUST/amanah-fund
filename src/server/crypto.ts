@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { EncryptedEnvelope } from '../types/coop.ts';
+import type { EncryptedEnvelope } from '../types/cooperative.ts';
 
 const KEY_VERSION = 'aes-256-gcm-v1';
 let warnedWeakKey = false;

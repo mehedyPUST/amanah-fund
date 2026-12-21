@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import type { PublicUser, SessionRole, UserRole } from '../types/coop.ts';
+import type { PublicUser, SessionRole, UserRole } from '../types/cooperative.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
 import {
   isSessionRole,
@@ -16,7 +16,7 @@ import {
   findRevokedTokenIds,
   revokeSessionTokens,
   type StoredUser,
-} from './db.ts';
+} from './database.ts';
 import { sanitizeRegisteredDevices } from './deviceAuthService.ts';
 
 export const SESSION_COOKIE_NAME = 'amanah_session';

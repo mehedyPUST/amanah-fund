@@ -6,7 +6,7 @@ import type {
   EmailQueueItem,
   EmailTemplateCollection,
   EmailTemplateKey,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import {
   buildSampleTemplateVars,
   darkenHexColor,

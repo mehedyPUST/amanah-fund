@@ -50,7 +50,7 @@ import type {
   NomineeInfo,
   StructuredBdAddress,
   UserRegistrationDetails,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import {
   downloadMembershipApplicationPdf,
@@ -60,7 +60,7 @@ import {
   areBdAddressesEqual,
   createEmptyBdAddress,
   formatBdAddress,
-} from '../utils/bdLocations.ts';
+} from '../utils/bangladeshLocations.ts';
 import {
   containsBanglaScript,
   containsLatinLetters,
@@ -98,7 +98,7 @@ import {
 import { ActionModal } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
-import { BdBankBranchFields } from './BdBankBranchFields.tsx';
+import { BangladeshBankBranchFields } from './BangladeshBankBranchFields.tsx';
 import { DateInput } from './DateInput.tsx';
 import { IdentityDocOptimizerModal } from './IdentityDocOptimizerModal.tsx';
 import { MemberAgreementPaperPreview } from './MemberAgreementPaperPreview.tsx';
@@ -3864,7 +3864,7 @@ export function SignUpForm() {
 
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-                    <BdBankBranchFields
+                    <BangladeshBankBranchFields
                       bankName={bankName}
                       branchName={branchName}
                       onBankNameChange={setBankName}

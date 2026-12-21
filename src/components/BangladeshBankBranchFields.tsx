@@ -14,7 +14,7 @@ import {
   isKnownBdBank,
   type BdBankCategory,
   type BdBranchEntry,
-} from '../utils/bdBanks.ts';
+} from '../utils/bangladeshBanks.ts';
 import { containsBanglaScript } from '../utils/inputLanguage.ts';
 import { isTopModal, registerTopModal } from '../utils/modalLock.ts';
 
@@ -54,7 +54,7 @@ function computePortalCoords(triggerEl: HTMLElement, minPopoverWidth = 300): Dro
   };
 }
 
-interface BdBankBranchFieldsProps {
+interface BangladeshBankBranchFieldsProps {
   bankName: string;
   branchName: string;
   onBankNameChange: (value: string) => void;
@@ -65,7 +65,7 @@ interface BdBankBranchFieldsProps {
   resetTrigger?: number;
 }
 
-export function BdBankBranchFields({
+export function BangladeshBankBranchFields({
   bankName,
   branchName,
   onBankNameChange,
@@ -74,7 +74,7 @@ export function BdBankBranchFields({
   idPrefix = 'signup',
   compact = false,
   resetTrigger = 0,
-}: BdBankBranchFieldsProps) {
+}: BangladeshBankBranchFieldsProps) {
   const t = useTranslations('Auth.signUpPage');
 
   const trimmedBank = bankName.trim();

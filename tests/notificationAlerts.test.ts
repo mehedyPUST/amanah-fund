@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildDashboardOverview } from '../src/server/coopService.ts';
-import type { VaultState } from '../src/server/db.ts';
-import type { EmailNotification, NotificationType, PublicUser } from '../src/types/coop.ts';
+import { buildDashboardOverview } from '../src/server/cooperativeService.ts';
+import type { DatabaseState } from '../src/server/database.ts';
+import type { EmailNotification, NotificationType, PublicUser } from '../src/types/cooperative.ts';
 import { buildBellAlerts, isNotificationForUser } from '../src/utils/notificationAlerts.ts';
 
 const ALL_NOTIFICATION_TYPES: NotificationType[] = [
@@ -66,7 +66,7 @@ function createNotification(
   };
 }
 
-function createMinimalVault(user: PublicUser, notifications: EmailNotification[]): VaultState {
+function createMinimalVault(user: PublicUser, notifications: EmailNotification[]): DatabaseState {
   return {
     users: [
       {

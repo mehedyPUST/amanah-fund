@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeUser } from '../src/server/auth.ts';
-import { buildDashboardOverview, buildMonthlySheetData } from '../src/server/coopService.ts';
+import { buildDashboardOverview, buildMonthlySheetData } from '../src/server/cooperativeService.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
-import { createEmptyVaultState, normalizeVaultState, type VaultState } from '../src/server/db.ts';
-import { buildMonthlyFundSummaryData } from '../src/server/pdfSummaryService.ts';
-import type { Contribution } from '../src/types/coop.ts';
+import { createEmptyDatabaseState, normalizeDatabaseState, type DatabaseState } from '../src/server/database.ts';
+import { buildMonthlyFundSummaryData } from '../src/server/monthlyReportService.ts';
+import type { Contribution } from '../src/types/cooperative.ts';
 import {
   applyMonthlyContributionRateChange,
   computeContributionRateReviewStatus,
@@ -12,8 +12,8 @@ import {
   resolveMonthlyContributionTarget,
 } from '../src/utils/contributionSchedule.ts';
 
-function createSixMonthFixture(opts?: { omitMonths?: string[]; includeJuly5k?: boolean }): VaultState {
-  const state = createEmptyVaultState();
+function createSixMonthFixture(opts?: { omitMonths?: string[]; includeJuly5k?: boolean }): DatabaseState {
+  const state = createEmptyDatabaseState();
   state.fundConfig = {
     ...state.fundConfig,
     projectStartDate: '2026-01-01',
@@ -195,12 +195,12 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     expect(augustOverview.config.monthlyContributionAmount).toBe(5000);
     expect(resolveMonthlyContributionTarget(state.fundConfig, '2026-07', refAugust)).toBe(3000);
 
-    // normalizeVaultState filters invalid entries safely
+    // normalizeDatabaseState filters invalid entries safely
     state.fundConfig.monthlyContributionSchedule.push({
       effectiveFromMonth: 'bad-month',
       amount: -100,
     });
-    const normalized = normalizeVaultState(state);
+    const normalized = normalizeDatabaseState(state);
     expect(normalized.fundConfig.monthlyContributionSchedule).toHaveLength(2);
   });
 

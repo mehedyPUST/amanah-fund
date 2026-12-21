@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { isSafeUploadedUrl } from '../src/server/coopService.ts';
+import { isSafeUploadedUrl } from '../src/server/cooperativeService.ts';
 import {
   buildImageKitAuthHeader,
   checkImageKitHealth,
@@ -12,7 +12,7 @@ import {
   getImageKitEnvDiagnostics,
   isImageKitUrl,
   normalizeImageKitUrlEndpoint,
-} from '../src/server/imagekitStorage.ts';
+} from '../src/server/mediaStorageService.ts';
 
 describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () => {
   it('strips wrapping quotes, normalizes URL endpoints, and flags partial config', () => {

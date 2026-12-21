@@ -45,7 +45,7 @@ import type {
   P2pTargetLoanOption,
   PublicUser,
   SettlementChannel,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import {
   BANK_PROVIDERS,

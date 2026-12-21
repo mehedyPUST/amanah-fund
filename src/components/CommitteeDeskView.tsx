@@ -46,7 +46,7 @@ import type {
   P2pPaymentAssignment,
   ProfileChangeRequest,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
 import { api } from '../utils/api.ts';
 import {

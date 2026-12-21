@@ -28,7 +28,7 @@ import type {
   LoanUrgencyLevel,
   MemberPrimaryBankInfo,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import {
   MFS_PROVIDERS,
@@ -37,7 +37,7 @@ import {
   formatShortDate,
 } from '../utils/format.ts';
 import { downloadLoanSignedJson } from '../utils/loanDossierPdf.ts';
-import { BdBankBranchFields } from './BdBankBranchFields.tsx';
+import { BangladeshBankBranchFields } from './BangladeshBankBranchFields.tsx';
 import { ProviderSelect } from './ProviderSelect.tsx';
 import { useToast } from './ToastProvider.tsx';
 
@@ -1163,7 +1163,7 @@ export function RequestQardHasanLoanForm({
                     </p>
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <BdBankBranchFields
+                    <BangladeshBankBranchFields
                       bankName={otherBankName}
                       branchName={otherBranchName}
                       onBankNameChange={setOtherBankName}

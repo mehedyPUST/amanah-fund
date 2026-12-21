@@ -7,10 +7,10 @@ import {
   createCommitteeTermInState,
   removeCommitteeMemberInState,
   updateCommitteeTermInState,
-} from '../src/server/coopService.ts';
+} from '../src/server/cooperativeService.ts';
 import { getMemberCommitteeAccess } from '../src/server/loanWorkflowService.ts';
-import type { StoredUser, VaultState } from '../src/server/db.ts';
-import type { PublicUser } from '../src/types/coop.ts';
+import type { StoredUser, DatabaseState } from '../src/server/database.ts';
+import type { PublicUser } from '../src/types/cooperative.ts';
 
 function makeUser(overrides: Partial<StoredUser> = {}): StoredUser {
   return {
@@ -46,7 +46,7 @@ function makeActor(): PublicUser {
   };
 }
 
-function makeVault(users: StoredUser[]): VaultState {
+function makeVault(users: StoredUser[]): DatabaseState {
   return {
     users,
     fundConfig: {

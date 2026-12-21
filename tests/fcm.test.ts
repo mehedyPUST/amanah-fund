@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { VaultState } from '../src/server/db.ts';
+import type { DatabaseState } from '../src/server/database.ts';
 import {
   getPublicFirebaseWebConfig,
   pruneInvalidFcmTokensInState,
   removeFcmDeviceTokenInState,
   resolveNotificationTargetUrl,
   upsertFcmDeviceTokenInState,
-} from '../src/server/fcmService.ts';
+} from '../src/server/pushNotificationService.ts';
 
-function createMinimalVault(): VaultState {
+function createMinimalVault(): DatabaseState {
   return {
     users: [],
     fundConfig: {

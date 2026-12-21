@@ -6,7 +6,7 @@ import type {
   FundConfig,
   LoanRequest,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { buildSemanticDownloadFileName } from './fileNames.ts';
 import { formatBillingMonth, formatDateTime, formatShortDate, round2 } from './format.ts';
 

@@ -23,7 +23,7 @@ import type {
   LoanRequest,
   P2pPaymentAssignment,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { isCentralAccountConfigured } from '../utils/centralAccount.ts';
 import { formatBillingMonth, formatMoney, formatShortDate } from '../utils/format.ts';
 import { buildMemberPaymentAssignmentSummary } from '../utils/paymentAssignmentSummary.ts';

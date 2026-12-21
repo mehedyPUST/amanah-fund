@@ -25,7 +25,7 @@ import type {
   PublicUser,
   UserRole,
   UserStatus,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { formatDateTime, formatShortDate } from '../utils/format.ts';
 import { ALL_USER_ROLES, normalizeUserRoles, userHasRole } from '../utils/roles.ts';

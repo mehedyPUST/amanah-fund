@@ -23,7 +23,7 @@ import type {
   FundConfig,
   LoanRequest,
   MonthlyCashflowPoint,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import {
   formatBillingMonth,
   formatMoney,

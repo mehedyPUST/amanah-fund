@@ -2,7 +2,7 @@ import type {
   AiRewriteContext,
   AiRewriteResult,
   AiRewriteTone,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 
 const GROQ_API_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 export const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';

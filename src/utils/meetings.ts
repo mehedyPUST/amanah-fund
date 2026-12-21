@@ -2,7 +2,7 @@ import type {
   CoopMeeting,
   MeetingAudience,
   MeetingMinutesEntry,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 
 export interface MeetingActorRoleFlags {
   isAdmin: boolean;

@@ -19,7 +19,7 @@ import {
 import { motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
-import type { FundConfig } from '../types/coop.ts';
+import type { FundConfig } from '../types/cooperative.ts';
 import {
   api,
   type GoogleSheetInspectResponse,

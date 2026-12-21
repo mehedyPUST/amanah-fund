@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { CommitteeDeskTab } from '../src/components/CommitteeDeskView.tsx';
-import { buildDashboardOverview } from '../src/server/coopService.ts';
-import type { VaultState } from '../src/server/db.ts';
+import { buildDashboardOverview } from '../src/server/cooperativeService.ts';
+import type { DatabaseState } from '../src/server/database.ts';
 import type {
   DashboardSectionId,
   EmailNotification,
   NotificationType,
   PublicUser,
   SessionRole,
-} from '../src/types/coop.ts';
+} from '../src/types/cooperative.ts';
 import {
   filterMobileTileCatalog,
   resolveMemberMobileOverviewIcons,
@@ -110,7 +110,7 @@ function createTestUser(overrides: Partial<PublicUser> = {}): PublicUser {
   };
 }
 
-function createVaultForUser(user: PublicUser): VaultState {
+function createVaultForUser(user: PublicUser): DatabaseState {
   return {
     users: [
       {

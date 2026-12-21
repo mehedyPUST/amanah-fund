@@ -1,4 +1,4 @@
-import bdBankBranchData from '../data/bdBankBranches.json';
+import bdBankBranchData from '../data/bangladeshBankBranches.json';
 
 export type BdBankCategory =
   | 'islamic'

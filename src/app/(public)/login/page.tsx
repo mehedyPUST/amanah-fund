@@ -1,7 +1,7 @@
 import { HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
 import { SignInForm } from '../../../components/SignInForm.tsx';
-import { prefetchLoginPageState } from '../../../server/ssrData.ts';
+import { prefetchLoginPageState } from '../../../server/serverSideData.ts';
 
 export const dynamic = 'force-dynamic';
 

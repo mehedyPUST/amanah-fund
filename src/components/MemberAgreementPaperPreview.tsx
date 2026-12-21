@@ -5,7 +5,7 @@ import type {
   StructuredBdAddress,
   UserRegistrationDetails,
   UserStatus,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { ExternalLink } from 'lucide-react';
 import {
   buildDigitalAgreementQrPayload,

@@ -15,7 +15,7 @@ import { triggerHaptic } from '../utils/haptics.ts';
 import { isTopModal, registerTopModal } from '../utils/modalLock.ts';
 import { useCoopSession } from './AppProviders.tsx';
 
-interface PWAUpdateButtonProps {
+interface PwaUpdateButtonProps {
   compact?: boolean;
   fullWidth?: boolean;
   align?: 'center' | 'start';
@@ -47,14 +47,14 @@ function formatLastCheckedLabel(timestampMs: number | null, fallback: string): s
   }
 }
 
-export function PWAUpdateButton({
+export function PwaUpdateButton({
   compact = false,
   fullWidth = false,
   align = 'center',
   popoverAlign = 'stretch',
   popoverPlacement,
   className = '',
-}: PWAUpdateButtonProps) {
+}: PwaUpdateButtonProps) {
   const tPwa = useTranslations('PWA');
   const tCommon = useTranslations('Common');
   const { pwaUpdate } = useCoopSession();

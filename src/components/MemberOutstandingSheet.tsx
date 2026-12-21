@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
-import type { FundConfig, P2pMemberDuesSummary } from '../types/coop.ts';
+import type { FundConfig, P2pMemberDuesSummary } from '../types/cooperative.ts';
 import { formatBillingMonth, formatMoney } from '../utils/format.ts';
 import {
   buildOutstandingSheetMatrix,

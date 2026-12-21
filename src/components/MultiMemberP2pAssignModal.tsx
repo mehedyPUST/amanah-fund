@@ -16,7 +16,7 @@ import type {
   FundConfig,
   P2pMemberDuesSummary,
   P2pTargetLoanOption,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { formatMoney, round2 } from '../utils/format.ts';
 import {

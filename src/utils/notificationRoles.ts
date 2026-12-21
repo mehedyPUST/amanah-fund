@@ -3,7 +3,7 @@ import type {
   NotificationType,
   PublicUser,
   SessionRole,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { isMeetingOrNoticeBoardNotification } from './notificationAlerts.ts';
 import { resolveAvailableSessionRoles, sanitizeSessionRoleArray } from './roles.ts';
 
@@ -50,7 +50,7 @@ export function isDirectNotificationRecipient(
 
 /**
  * Determines which session role(s) a notification is functionally relevant to.
- * Aligns with push-routing semantics in `src/server/fcmService.ts` and server
+ * Aligns with push-routing semantics in `src/server/pushNotificationService.ts` and server
  * dispatch subjects in `src/server/routes.ts`.
  */
 export function getNotificationTargetRoles(

@@ -28,7 +28,7 @@ import type {
   PublicUser,
   ReceiptAiExtraction,
   SettlementChannel,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { isCentralAccountConfigured } from '../utils/centralAccount.ts';
 import {
   BANK_PROVIDERS,

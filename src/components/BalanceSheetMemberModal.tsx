@@ -24,7 +24,7 @@ import type {
   FundConfig,
   MemberPublicProfile,
   MonthlySheetMemberRow,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { formatMoney, formatShortDate } from '../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';

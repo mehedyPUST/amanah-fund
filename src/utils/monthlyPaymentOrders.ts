@@ -10,7 +10,7 @@ import type {
   MonthlyPaymentOrdersReport,
   MonthlyPaymentOrdersSummary,
   P2pPaymentAssignment,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { getDhakaCurrentYearMonth, round2 } from './format.ts';
 import {
   computeMemberP2pDuesSummary,

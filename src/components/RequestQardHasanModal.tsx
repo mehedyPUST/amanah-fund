@@ -6,7 +6,7 @@ import { Lock, ShieldCheck, X, XCircle } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
-import type { EligibilityCheck, FundConfig, LoanRequest, PublicUser } from '../types/coop.ts';
+import type { EligibilityCheck, FundConfig, LoanRequest, PublicUser } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { formatMoney } from '../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';

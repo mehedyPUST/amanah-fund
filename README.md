@@ -49,7 +49,7 @@ Central Balance = (+ Approved Contributions) − (Approved / Active Loans) + (Ve
 - **SHA-256 Hash-Chained Audit Log**: Every mutating operation appends an immutable, non-editable cryptographic entry linking `prevHash -> entryHash` with per-block SHA-256 verification and before/after diffs for administrative changes.
 - **Automated Overdue Scheduler**: Background sweep checks active loan installment deadlines on startup and hourly intervals, marking past-due items `overdue` and dispatching single-send reminder alerts.
 - **ImageKit.io Cloud Media Storage (`/api/upload`, `/api/admin/constitution`, `/api/uploads/:filename`)**: Accepts both PDF documents (`application/pdf` with `%PDF-` header validation) and photos (`PNG`, `JPG`, `WEBP`, `GIF`) up to `10 MB`, automatically renaming every upload to a clean semantic filename (e.g. `member-signed-agreement-bilal-hasan-YYYY-MM-DD-<hex>.pdf`, `contribution-receipt-ac-002-2026-11-YYYY-MM-DD-<hex>.png`, `cooperative-constitution-...pdf`) and organizing assets into semantic ImageKit.io subfolders (`governance`, `kyc`, `receipts`, `community`, `documents`) with automatic local vault fallback when omitted.
-- **Dual Persistence Engine**: Connects to **MongoDB Atlas** (`amanah_coop`) with startup indexes and atomic `bulkWrite`/`deleteMany` sync when `MONGODB_URI` is configured, or falls back seamlessly to an encrypted local JSON vault (`data/amanah-coop-vault.json`) serialized via a promise write queue.
+- **Dual Persistence Engine**: Connects to **MongoDB Atlas** (`amanah_coop`) with startup indexes and atomic `bulkWrite`/`deleteMany` sync when `MONGODB_URI` is configured, or falls back seamlessly to an encrypted local JSON vault (`data/amanah-database.json`) serialized via a promise write queue.
 
 ---
 
@@ -147,7 +147,7 @@ IMAGEKIT_URL_ENDPOINT= # Optional ImageKit.io URL Endpoint (e.g. https://ik.imag
 IMAGEKIT_FOLDER=      # Optional destination folder inside ImageKit.io (defaults to /amanah)
 ENCRYPTION_KEY=       # Optional 64-char hex key for AES-256-GCM encryption (falls back to SHA-256 of JWT_SECRET)
 JWT_SECRET=           # Secret for signing HttpOnly JWT session cookies & onboarding tokens
-MONGODB_URI=          # Optional MongoDB Atlas URI (falls back to data/amanah-coop-vault.json if omitted)
+MONGODB_URI=          # Optional MongoDB Atlas URI (falls back to data/amanah-database.json if omitted)
 IMGBB_API_KEY=        # Optional legacy image-only fallback key when ImageKit.io is not configured
 GEMINI_API_KEY=       # Optional server-side Gemini API key (enables AI receipt slip extraction)
 FIREBASE_PROJECT_ID=  # Optional override for firebase-applet-config.json projectId
@@ -217,7 +217,7 @@ Chronological summary of major engineering milestones across the **Amanah** coop
    - Built `CommunityView` supporting categorized posts, image attachments, multi-reactions, threaded comments, interactive single/multi-choice `CommunityPoll`s, `@mention` autocomplete/alerts, and AES-256-GCM encrypted 1-on-1 Direct Messages.
    - Added 2-stage Firebase Google Sign-In (`googleAuth.ts`) feeding progressive KYC (`/signup?mode=google`), Nominee registration & share-percentage validation (`NomineeDetailsList`), `ManagerCycleView` & `ManagerRotationTimeline` round-robin tenure scheduling, `MyAmanahView`, `MemberPublicProfileView`, Gemini AI payment slip OCR extraction (`geminiService.ts`), and RFC 6238 TOTP Two-Factor Authentication (`totp.ts`).
 7. **ImageKit.io Storage for User-Uploaded PDFs & Photos**
-   - Migrated media storage to `src/server/imagekitStorage.ts` using ImageKit.io Upload API v1 (`IMAGEKIT_PRIVATE_KEY`, optional `IMAGEKIT_FOLDER`) with automatic local vault disk fallback.
+   - Migrated media storage to `src/server/mediaStorageService.ts` using ImageKit.io Upload API v1 (`IMAGEKIT_PRIVATE_KEY`, optional `IMAGEKIT_FOLDER`) with automatic local vault disk fallback.
    - Upgraded KYC Agreement Paper uploads, Contribution receipt uploads, Loan repayment slips, and Gemini AI receipt extraction to store and preview both **PDF documents** (`application/pdf` with `%PDF-` signature validation) and **photos** cleanly across `SignUpForm`, `MemberProfile`, `PendingRegistrationsView`, `MemberRegistrySection`, `AdminReportsView`, `ContributionsView`, `LoansView`, and `CommunityView`.
 8. **Dynamic Admin Constitution PDF & Semantic Document Naming**
    - Removed all hardcoded physical PDF assets from the codebase and introduced dynamic cooperative Constitution PDF management (`GET /api/constitution`, `POST /api/admin/constitution`, `DELETE /api/admin/constitution`) inside `AdminSiteSettingsView`, dynamically reflected across `Rules` and `SignUpForm`.

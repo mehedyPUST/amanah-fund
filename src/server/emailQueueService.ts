@@ -4,8 +4,8 @@ import type {
   EmailQueueCategory,
   EmailQueueItem,
   EmailQueueStats,
-} from '../types/coop.ts';
-import { loadVaultState, updateVaultState, type VaultState } from './db.ts';
+} from '../types/cooperative.ts';
+import { loadDatabaseState, updateDatabaseState, type DatabaseState } from './database.ts';
 import {
   deliverEmailDirect,
   type EmailAttachmentInput,
@@ -13,7 +13,7 @@ import {
   isFatalSmtpError,
   registerEmailFailureHandler,
 } from './emailService.ts';
-import { broadcastRealtimeEvent } from './realtime.ts';
+import { broadcastRealtimeEvent } from './realtimeService.ts';
 
 export const DEFAULT_EMAIL_MAX_ATTEMPTS = 5;
 const MAX_STORED_SENT_HISTORY = 200;
@@ -76,7 +76,7 @@ function decodeAttachmentsFromQueue(
   }));
 }
 
-function pruneSentHistoryInState(state: VaultState): void {
+function pruneSentHistoryInState(state: DatabaseState): void {
   const queue = state.emailQueue || [];
   let sentCount = 0;
   state.emailQueue = queue.filter((item) => {
@@ -87,7 +87,7 @@ function pruneSentHistoryInState(state: VaultState): void {
 }
 
 export function enqueueEmailFailureInState(
-  state: VaultState,
+  state: DatabaseState,
   payload: {
     to: string[];
     subject: string;
@@ -132,7 +132,7 @@ export function enqueueEmailFailureInState(
 }
 
 export function markQueueItemSuccessInState(
-  state: VaultState,
+  state: DatabaseState,
   id: string,
   messageId?: string,
   nowDate = new Date()
@@ -152,7 +152,7 @@ export function markQueueItemSuccessInState(
 }
 
 export function markQueueItemRetryFailedInState(
-  state: VaultState,
+  state: DatabaseState,
   id: string,
   reason: string,
   nowDate = new Date()
@@ -178,7 +178,7 @@ export function markQueueItemRetryFailedInState(
 }
 
 export function scheduleManualRetryInState(
-  state: VaultState,
+  state: DatabaseState,
   id: string,
   nowDate = new Date()
 ): EmailQueueItem | null {
@@ -241,7 +241,7 @@ export async function enqueueFailedEmail(
   reason: string
 ): Promise<EmailQueueItem> {
   let created!: EmailQueueItem;
-  await updateVaultState((draft) => {
+  await updateDatabaseState((draft) => {
     created = enqueueEmailFailureInState(draft, payload, reason);
     return draft;
   });
@@ -276,7 +276,7 @@ export async function processDueEmailQueue(options?: {
   let failed = 0;
 
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const nowMs = Date.now();
     const limit = Math.max(1, Math.min(50, options?.limit ?? 20));
     const dueItems = (state.emailQueue || [])
@@ -307,13 +307,13 @@ export async function processDueEmailQueue(options?: {
 
       if (result.sent) {
         sent += 1;
-        await updateVaultState((draft) => {
+        await updateDatabaseState((draft) => {
           markQueueItemSuccessInState(draft, item.id, result.messageId);
           return draft;
         });
       } else {
         failed += 1;
-        await updateVaultState((draft) => {
+        await updateDatabaseState((draft) => {
           markQueueItemRetryFailedInState(
             draft,
             item.id,
@@ -346,7 +346,7 @@ export async function retryEmailQueueItemNow(id: string): Promise<{
   reason?: string;
   item?: EmailQueueItem;
 }> {
-  const state = await loadVaultState();
+  const state = await loadDatabaseState();
   const target = (state.emailQueue || []).find((q) => q.id === id);
   if (!target) {
     return { found: false, sent: false, reason: 'NOT_FOUND' };
@@ -362,7 +362,7 @@ export async function retryEmailQueueItemNow(id: string): Promise<{
   });
 
   let updatedItem: EmailQueueItem | null = null;
-  await updateVaultState((draft) => {
+  await updateDatabaseState((draft) => {
     const existing = (draft.emailQueue || []).find((q) => q.id === id);
     if (!existing) return draft;
     if (result.sent) {
@@ -402,7 +402,7 @@ export async function retryAllFailedEmailQueueItems(): Promise<{
   failed: number;
 }> {
   let queuedCount = 0;
-  await updateVaultState((draft) => {
+  await updateDatabaseState((draft) => {
     draft.emailQueue = Array.isArray(draft.emailQueue) ? draft.emailQueue : [];
     for (const item of draft.emailQueue) {
       if (item.status === 'failed' || item.status === 'retrying' || item.status === 'pending') {

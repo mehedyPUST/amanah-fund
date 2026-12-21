@@ -7,7 +7,7 @@ import type {
   MonthClearanceEntry,
   MonthlyCashflowPoint,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { resolveMonthlyContributionTarget } from './contributionSchedule.ts';
 import { formatBillingMonth, getDhakaCurrentYearMonth, round2 } from './format.ts';
 import { isLoanOnOrAfterProjectStart, resolveProjectStartDate } from './projectDates.ts';

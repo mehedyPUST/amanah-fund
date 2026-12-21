@@ -62,8 +62,8 @@ import type {
   UserRegistrationDetails,
   UserRole,
   UserStatus,
-} from '../types/coop.ts';
-import { extractBdDistrict, formatBdAddress } from '../utils/bdLocations.ts';
+} from '../types/cooperative.ts';
+import { extractBdDistrict, formatBdAddress } from '../utils/bangladeshLocations.ts';
 import { sanitizeCentralAccountConfig } from '../utils/centralAccount.ts';
 import {
   applyMonthlyContributionRateChange,
@@ -194,7 +194,7 @@ import {
   shouldNotifyMemberForPoll,
   validateAndNormalizeNominees,
   verifyDigitalAgreementByToken,
-} from './coopService.ts';
+} from './cooperativeService.ts';
 import {
   computeSha256Hash,
   decryptSensitiveObject,
@@ -209,12 +209,12 @@ import {
   loadNoticesOnly,
   loadPreApprovedPhonesOnly,
   loadUserBootstrapSummary,
-  loadVaultState,
-  registerVaultNotificationsCommitHook,
+  loadDatabaseState,
+  registerNotificationCommitHook,
   type StoredUser,
-  type VaultState,
-  updateVaultState,
-} from './db.ts';
+  type DatabaseState,
+  updateDatabaseState,
+} from './database.ts';
 import {
   buildApplicantSignatureRecord,
   buildSignedLoanApplicationJson,
@@ -259,12 +259,12 @@ import {
   sanitizeQueueItemForMonitor,
 } from './emailQueueService.ts';
 import { sortFaqItems } from '../utils/faqDefaults.ts';
-import { verifyPaymentReceiptImage } from './geminiService.ts';
+import { verifyPaymentReceiptImage } from './receiptVerificationService.ts';
 import {
   getGroqModel,
   isGroqConfigured,
   rewriteCooperativeText,
-} from './groqService.ts';
+} from './textRewriteService.ts';
 import { createRateLimiter } from './rateLimit.ts';
 import {
   IDENTITY_DOC_CATEGORIES,
@@ -278,16 +278,16 @@ import {
   listImageKitFilesInFolder,
   uploadToImageKit,
   validateAndDecodeUpload,
-} from './imagekitStorage.ts';
+} from './mediaStorageService.ts';
 import {
   generateMonthlyFundSummaryPdfBuffer,
   getPreviousMonthKey,
   isMonthlyPdfScheduleDue,
-} from './pdfSummaryService.ts';
+} from './monthlyReportService.ts';
 import {
   broadcastRealtimeEvent,
   registerSseClient,
-} from './realtime.ts';
+} from './realtimeService.ts';
 import { buildOtpAuthUri, generateTotpSecret, verifyTotpCode } from './totp.ts';
 import {
   isValidFourDigitPin,
@@ -310,7 +310,7 @@ import {
   sanitizeFcmPlatform,
   sendTestPushToUser,
   upsertFcmDeviceTokenInState,
-} from './fcmService.ts';
+} from './pushNotificationService.ts';
 import {
   GoogleIdTokenError,
   verifyGoogleFirebaseIdToken,
@@ -320,13 +320,13 @@ import {
   getMeetingAudienceLabel,
   isMeetingDueFor30MinReminder,
   resolveMeetingRecipients,
-} from './meetingReminders.ts';
+} from './meetingReminderService.ts';
 
-registerVaultNotificationsCommitHook(dispatchPushForNewNotifications);
+registerNotificationCommitHook(dispatchPushForNewNotifications);
 
 function dispatchTransactionEmails(items: TransactionEmailSummaryInput[]): void {
   if (items.length === 0) return;
-  void loadVaultState()
+  void loadDatabaseState()
     .then((state) => {
       const templateOverrides = state.fundConfig?.emailTemplates;
       return Promise.allSettled(
@@ -373,7 +373,7 @@ function nextLoanId(loans: LoanRequest[], year = getDhakaCurrentYearMonth().year
 }
 
 function sanitizeUserWithSessionRoles(
-  state: VaultState,
+  state: DatabaseState,
   user: StoredUser,
   options?: {
     activeBaseRole?: UserRole;
@@ -405,7 +405,7 @@ function sanitizeUserWithSessionRoles(
 }
 
 function hasAccountsCommitteeAccess(
-  state: VaultState,
+  state: DatabaseState,
   viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>
 ): boolean {
   const access = getEffectiveMemberCommitteeAccess(state, viewer);
@@ -416,7 +416,7 @@ function hasAccountsCommitteeAccess(
 }
 
 function hasCentralDepositVerifierAccess(
-  state: VaultState,
+  state: DatabaseState,
   viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>
 ): boolean {
   const access = getEffectiveMemberCommitteeAccess(state, viewer);
@@ -426,7 +426,7 @@ function hasCentralDepositVerifierAccess(
   return hasAccountsCommitteeAccess(state, viewer);
 }
 
-function resolveCentralDepositReviewers(state: VaultState): StoredUser[] {
+function resolveCentralDepositReviewers(state: DatabaseState): StoredUser[] {
   const access = getMemberCommitteeAccess(state, '');
   if (access.hasDesignatedSmsReceiver && access.smsReceiverSeat) {
     const smsReceiver = state.users.find(
@@ -446,7 +446,7 @@ function resolveCentralDepositReviewers(state: VaultState): StoredUser[] {
 }
 
 function hasGovernanceCommitteeAccess(
-  state: VaultState,
+  state: DatabaseState,
   viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>
 ): boolean {
   if (viewer.role === 'admin') return true;
@@ -469,7 +469,7 @@ async function requireGovernanceAccess(
     return;
   }
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     if (hasGovernanceCommitteeAccess(state, viewer)) {
       next();
       return;
@@ -485,7 +485,7 @@ async function requireGovernanceAccess(
 }
 
 function hasShuraCommitteeAccess(
-  state: VaultState,
+  state: DatabaseState,
   viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>
 ): boolean {
   const access = getEffectiveMemberCommitteeAccess(state, viewer);
@@ -503,7 +503,7 @@ async function requireShuraAccess(
     return;
   }
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     if (hasShuraCommitteeAccess(state, viewer)) {
       next();
       return;
@@ -518,7 +518,7 @@ async function requireShuraAccess(
 }
 
 function resolveLoanPayoutInfo(
-  state: VaultState,
+  state: DatabaseState,
   loan: LoanRequest
 ): {
   payoutChannel: 'bank' | 'mfs';
@@ -567,7 +567,7 @@ function resolveLoanPayoutInfo(
 function hydrateP2pAssignmentForViewer(
   assignment: P2pPaymentAssignment,
   viewer: { id: string; role: UserRole },
-  state: VaultState
+  state: DatabaseState
 ): P2pPaymentAssignment {
   const canViewFull =
     assignment.payerUserId === viewer.id ||
@@ -660,7 +660,7 @@ async function assertStepUpTotp(req: AuthenticatedRequest, res: Response): Promi
     res.status(401).json({ error: 'Authentication required.' });
     return false;
   }
-  const state = await loadVaultState();
+  const state = await loadDatabaseState();
   const dbUser = state.users.find((u) => u.id === viewer.id);
   if (!dbUser || !dbUser.totpEnabled || !dbUser.encryptedTotpSecret) {
     return true;
@@ -697,8 +697,8 @@ async function assertStepUpTotp(req: AuthenticatedRequest, res: Response): Promi
   }
 }
 
-async function loadAndSyncOverdueState(): Promise<VaultState> {
-  const state = await loadVaultState();
+async function loadAndSyncOverdueState(): Promise<DatabaseState> {
+  const state = await loadDatabaseState();
   try {
     const preview = applyOverdueChecksToState(structuredClone(state));
     if (!preview.changed) {
@@ -706,7 +706,7 @@ async function loadAndSyncOverdueState(): Promise<VaultState> {
     }
 
     let newlyOverdue: Array<{ loanId: string; borrowerId: string; installmentNumber: number }> = [];
-    const updated = await updateVaultState((draft) => {
+    const updated = await updateDatabaseState((draft) => {
       const res = applyOverdueChecksToState(draft);
       newlyOverdue = res.newlyOverdue;
       return draft;
@@ -724,12 +724,12 @@ async function loadAndSyncOverdueState(): Promise<VaultState> {
 }
 
 export async function syncOverdueInstallments(): Promise<number> {
-  const state = await loadVaultState();
+  const state = await loadDatabaseState();
   const preview = applyOverdueChecksToState(structuredClone(state));
   if (!preview.changed) return 0;
 
   let newlyOverdue: Array<{ loanId: string; borrowerId: string; installmentNumber: number }> = [];
-  await updateVaultState((draft) => {
+  await updateDatabaseState((draft) => {
     const res = applyOverdueChecksToState(draft);
     newlyOverdue = res.newlyOverdue;
     return draft;
@@ -753,14 +753,14 @@ export async function runMeetingReminderSweep(
   }
 
   const run = async () => {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const hasDue = (state.meetings || []).some((m) => isMeetingDueFor30MinReminder(m, nowMs));
     if (!hasDue) {
       return { meetingsNotified: 0, notificationCount: 0 };
     }
 
     let sweepResult = { meetingsNotified: 0, notificationCount: 0, emails: [] as ReturnType<typeof applyMeetingRemindersToState>['emails'] };
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       sweepResult = applyMeetingRemindersToState(draft, nowMs);
       return draft;
     });
@@ -857,9 +857,9 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
       return;
     }
 
-    let state = await loadVaultState();
+    let state = await loadDatabaseState();
     if (state.users.length === 0) {
-      state = await loadVaultState({ bypassCache: true });
+      state = await loadDatabaseState({ bypassCache: true });
     }
     if (state.users.length === 0) {
       res.status(401).json({
@@ -874,7 +874,7 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
 
     // Retry once against fresh storage in case a password reset just occurred on another worker
     if (!user || !passwordMatched) {
-      const freshState = await loadVaultState({ bypassCache: true });
+      const freshState = await loadDatabaseState({ bypassCache: true });
       const freshUser = freshState.users.find((u) => u.email.toLowerCase() === email);
       if (freshUser) {
         state = freshState;
@@ -941,7 +941,7 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
 
     res.json({ user: sanitized, sessionToken: token });
 
-    void updateVaultState((draft) => {
+    void updateDatabaseState((draft) => {
       appendAuditLog(draft, {
         actor: sanitized,
         action: 'AUTH_LOGIN',
@@ -978,9 +978,9 @@ apiRouter.post('/auth/google', authRateLimiter, async (req, res) => {
 
     const verified = await verifyGoogleFirebaseIdToken(idToken);
 
-    let state = await loadVaultState();
+    let state = await loadDatabaseState();
     if (state.users.length === 0) {
-      state = await loadVaultState({ bypassCache: true });
+      state = await loadDatabaseState({ bypassCache: true });
     }
     if (state.users.length === 0) {
       res.status(401).json({
@@ -992,7 +992,7 @@ apiRouter.post('/auth/google', authRateLimiter, async (req, res) => {
 
     let user = state.users.find((u) => (u.email || '').toLowerCase() === verified.email);
     if (!user) {
-      const freshState = await loadVaultState({ bypassCache: true });
+      const freshState = await loadDatabaseState({ bypassCache: true });
       const freshUser = freshState.users.find(
         (u) => (u.email || '').toLowerCase() === verified.email
       );
@@ -1050,7 +1050,7 @@ apiRouter.post('/auth/google', authRateLimiter, async (req, res) => {
 
     res.json({ user: sanitized, sessionToken: token });
 
-    void updateVaultState((draft) => {
+    void updateDatabaseState((draft) => {
       appendAuditLog(draft, {
         actor: sanitized,
         action: 'AUTH_LOGIN',
@@ -1102,7 +1102,7 @@ apiRouter.post('/auth/activate-membership', authRateLimiter, async (req, res) =>
       }
       targetUserId = payload.sub;
     } else if (fallbackEmail && fallbackPassword) {
-      const currentState = await loadVaultState();
+      const currentState = await loadDatabaseState();
       const matched = currentState.users.find((u) => u.email.toLowerCase() === fallbackEmail);
       if (!matched || !matched.passwordHash || !bcrypt.compareSync(fallbackPassword, matched.passwordHash)) {
         res.status(401).json({ error: 'Invalid email or password.' });
@@ -1118,7 +1118,7 @@ apiRouter.post('/auth/activate-membership', authRateLimiter, async (req, res) =>
     }
 
     let verificationOutcome: ReturnType<typeof verifyMemberActivationInState> | null = null;
-    const nextState = await updateVaultState((draft) => {
+    const nextState = await updateDatabaseState((draft) => {
       verificationOutcome = verifyMemberActivationInState(draft, {
         userId: targetUserId,
         memberCode,
@@ -1255,7 +1255,7 @@ apiRouter.post('/auth/forgot-password', passwordResetRequestLimiter, async (req,
     } | null = null;
     let shouldSend = false;
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const target = draft.users.find((u) => u.email.toLowerCase() === email);
       if (!target || target.status !== 'active') return draft;
 
@@ -1318,7 +1318,7 @@ apiRouter.post('/auth/forgot-password', passwordResetRequestLimiter, async (req,
       });
 
       if (!emailResult.sent) {
-        await updateVaultState((draft) => {
+        await updateDatabaseState((draft) => {
           const target = draft.users.find((u) => u.id === info.userId);
           if (target) {
             delete target.passwordResetOtp;
@@ -1333,7 +1333,7 @@ apiRouter.post('/auth/forgot-password', passwordResetRequestLimiter, async (req,
         return;
       }
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         const target = draft.users.find((u) => u.id === info.userId);
         if (!target) return draft;
         appendAuditLog(draft, {
@@ -1398,7 +1398,7 @@ apiRouter.post('/auth/reset-password-otp', passwordResetVerifyLimiter, async (re
       fundName: string;
     } | null = null;
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const target = draft.users.find((u) => u.email.toLowerCase() === email);
       if (!target || target.status !== 'active' || !target.passwordResetOtp) {
         failureStatus = 400;
@@ -1679,7 +1679,7 @@ function collectProfileChangeMediaUrls(ch?: ProfileChangePayload | null): string
   return Array.from(new Set(urls));
 }
 
-function collectVaultMediaUrls(state: VaultState): {
+function collectVaultMediaUrls(state: DatabaseState): {
   rawUrls: string[];
   normalizedKeys: Set<string>;
 } {
@@ -1735,7 +1735,7 @@ function collectVaultMediaUrls(state: VaultState): {
   return { rawUrls: Array.from(rawSet), normalizedKeys: keySet };
 }
 
-function summarizeVaultMediaUrls(state: VaultState, configuredEndpoint?: string) {
+function summarizeVaultMediaUrls(state: DatabaseState, configuredEndpoint?: string) {
   const { rawUrls } = collectVaultMediaUrls(state);
   let imagekitCount = 0;
   let localVaultCount = 0;
@@ -1761,7 +1761,7 @@ function summarizeVaultMediaUrls(state: VaultState, configuredEndpoint?: string)
 
 async function cleanupOrphanedMediaAssets(
   candidates: Array<{ url?: string | null; fileId?: string | null }>,
-  latestState: VaultState
+  latestState: DatabaseState
 ): Promise<void> {
   if (candidates.length === 0) return;
   const { normalizedKeys } = collectVaultMediaUrls(latestState);
@@ -1841,7 +1841,7 @@ async function handleFileUpload(req: AuthenticatedRequest, res: Response) {
         });
         return;
       }
-      const stateForUpload = await loadVaultState();
+      const stateForUpload = await loadDatabaseState();
       if (!hasGovernanceCommitteeAccess(stateForUpload, optionalUser)) {
         res.status(403).json({
           error:
@@ -1996,7 +1996,7 @@ apiRouter.post('/upload/imagekit-auth', uploadRateLimiter, async (req: Authentic
         });
         return;
       }
-      const stateForUpload = await loadVaultState();
+      const stateForUpload = await loadDatabaseState();
       if (!hasGovernanceCommitteeAccess(stateForUpload, optionalUser)) {
         res.status(403).json({
           error:
@@ -2113,7 +2113,7 @@ apiRouter.get('/public/verify-agreement/:token', publicVerifyRateLimiter, async 
       return;
     }
 
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const verification = verifyDigitalAgreementByToken(state, rawToken);
     if (!verification) {
       res.status(404).json({
@@ -2184,7 +2184,7 @@ apiRouter.post('/auth/check-preapproved-mobile', authRateLimiter, async (req, re
       return;
     }
 
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const phones = state.preApprovedPhones || [];
     const listed = phones.some(
       (entry) => normalizeBdMobile(entry.phone) === normalizedMobile
@@ -2236,7 +2236,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     const spouseNameBn = maritalStatus === 'single' ? undefined : rawSpouseNameBn || undefined;
     const dateOfBirth = String(req.body?.dateOfBirth || '').trim();
     const rawReferenceMemberName = String(req.body?.referenceMemberName || '').trim();
-    const currentVaultSnapshot = await loadVaultState();
+    const currentVaultSnapshot = await loadDatabaseState();
     const isFirstAccountBootstrap = currentVaultSnapshot.users.length === 0;
     let referenceMemberName =
       rawReferenceMemberName || (isFirstAccountBootstrap ? 'Founding Administrator (Self)' : '');
@@ -2505,7 +2505,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     } | null = null;
 
     let matchedPreApprovedPhoneId: string | null = null;
-    let nextRegisterState = await updateVaultState((draft) => {
+    let nextRegisterState = await updateDatabaseState((draft) => {
       if (draft.users.some((u) => u.email.toLowerCase() === email)) {
         throw new Error('EMAIL_IN_USE');
       }
@@ -2677,7 +2677,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
         console.warn('[EmailService] Pre-approved auto activation email failed safely:', autoEmailReason);
       }
 
-      nextRegisterState = await updateVaultState((draft) => {
+      nextRegisterState = await updateDatabaseState((draft) => {
         const target = draft.users.find((u) => u.id === createdUser.id);
         if (target?.activationMeta) {
           target.activationMeta.emailSent = autoEmailSent;
@@ -2809,7 +2809,7 @@ apiRouter.post('/auth/logout', async (req, res) => {
 apiRouter.get('/auth/me', requireAuth, async (req: AuthenticatedRequest, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const dbUser = state.users.find((u) => u.id === req.authUser!.id && u.status === 'active');
     if (dbUser) {
       const enriched = sanitizeUserWithSessionRoles(state, dbUser, {
@@ -2842,7 +2842,7 @@ apiRouter.post(
         return;
       }
 
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const dbUser = state.users.find((u) => u.id === viewer.id && u.status === 'active');
       if (!dbUser) {
         res.status(401).json({ error: 'Account is inactive or not found.' });
@@ -2885,7 +2885,7 @@ apiRouter.post(
       try {
         let auditTimedOut = false;
         await Promise.race([
-          updateVaultState((draft) => {
+          updateDatabaseState((draft) => {
             appendAuditLog(draft, {
               actor: sanitized,
               action: 'AUTH_ROLE_SWITCHED',
@@ -2951,7 +2951,7 @@ apiRouter.post('/auth/2fa/setup', requireAuth, async (req: AuthenticatedRequest,
     });
     const qrDataUrl = await QRCode.toDataURL(otpAuthUri, { width: 220, margin: 1 });
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const user = draft.users.find((u) => u.id === viewer.id);
       if (!user) {
         throw new Error('USER_NOT_FOUND');
@@ -2989,7 +2989,7 @@ apiRouter.post('/auth/2fa/enable', requireAuth, async (req: AuthenticatedRequest
     }
 
     let updatedUser: ReturnType<typeof sanitizeUser> | null = null;
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const user = draft.users.find((u) => u.id === viewer.id);
       if (!user || !user.encryptedTotpSecret) {
         throw new Error('NO_SETUP');
@@ -3041,7 +3041,7 @@ apiRouter.post('/auth/2fa/disable', requireAuth, async (req: AuthenticatedReques
     const code = String(req.body?.code || '').trim();
     let updatedUser: ReturnType<typeof sanitizeUser> | null = null;
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const user = draft.users.find((u) => u.id === viewer.id);
       if (!user) return draft;
       if (user.totpEnabled && user.encryptedTotpSecret) {
@@ -3107,7 +3107,7 @@ apiRouter.post(
       let isUpdate = false;
       let updatedUser: ReturnType<typeof sanitizeUser> | null = null;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         const user = draft.users.find((u) => u.id === viewer.id);
         if (!user || user.status !== 'active') {
           throw new Error('USER_NOT_ACTIVE');
@@ -3177,7 +3177,7 @@ apiRouter.delete('/auth/devices/:deviceId', requireAuth, async (req: Authenticat
     let removedName = '';
     let updatedUser: ReturnType<typeof sanitizeUser> | null = null;
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const user = draft.users.find((u) => u.id === viewer.id);
       if (!user) return draft;
       const removed = revokeDeviceOnUser(user, deviceId);
@@ -3250,7 +3250,7 @@ apiRouter.post('/auth/pin-login', authRateLimiter, async (req, res) => {
     let signedToken = '';
     let matchedDeviceName = '';
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const user = draft.users.find((u) => u.id === userId);
       const verification = verifyRegisteredDevicePinLogin(user, { deviceId, deviceSecret, pin });
       if ('code' in verification) {
@@ -3368,7 +3368,7 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
       if (body.mobileOverviewIcons === null) {
         parsedMobileIcons = null;
       } else {
-        const currentState = await loadVaultState();
+        const currentState = await loadDatabaseState();
         const effectiveAccess = getEffectiveMemberCommitteeAccess(currentState, viewer);
         const canUseGovernanceTiles =
           hasGovernanceCommitteeAccess(currentState, viewer) ||
@@ -3388,7 +3388,7 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
 
     let updatedUser: ReturnType<typeof sanitizeUser> | null = null;
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const target = draft.users.find((u) => u.id === viewer.id);
       if (!target) return draft;
       target.notificationPreferences = {
@@ -3433,7 +3433,7 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
 
 apiRouter.get('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const storedUser = state.users.find((u) => u.id === req.authUser!.id);
     if (!storedUser) {
       res.status(404).json({ error: 'Member profile not found.' });
@@ -3487,7 +3487,7 @@ apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedReques
     const hashedNew = await bcrypt.hash(newPassword, 10);
     let updatedUser: ReturnType<typeof sanitizeUser> | null = null;
     let rotatedSessionToken: string | undefined;
-    await updateVaultState(async (draft) => {
+    await updateDatabaseState(async (draft) => {
       const target = draft.users.find((u) => u.id === viewer.id);
       if (!target) return draft;
 
@@ -3583,7 +3583,7 @@ apiRouter.post('/profile/password', requireAuth, async (req: AuthenticatedReques
 
 apiRouter.get('/profile/change-requests', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const viewer = req.authUser!;
     const list = hydrateProfileChangeRequestsForViewer(state, viewer);
     res.json({ requests: list });
@@ -3864,7 +3864,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
       }) | null = null;
       const supersededPendingUrls: string[] = [];
 
-      const nextPendingState = await updateVaultState((draft) => {
+      const nextPendingState = await updateDatabaseState((draft) => {
         const target = draft.users.find((u) => u.id === viewer.id);
         if (!target) return draft;
 
@@ -4145,7 +4145,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
     let rotatedSessionToken: string | undefined;
     const replacedAdminUrls: string[] = [];
 
-    const nextDirectState = await updateVaultState((draft) => {
+    const nextDirectState = await updateDatabaseState((draft) => {
       const target = draft.users.find((u) => u.id === viewer.id);
       if (!target) return draft;
 
@@ -4355,7 +4355,7 @@ apiRouter.patch(
 
       let reviewedReq: ProfileChangeRequest | null = null;
       const orphanCandidateUrls: string[] = [];
-      const nextReviewState = await updateVaultState((draft) => {
+      const nextReviewState = await updateDatabaseState((draft) => {
         draft.profileChangeRequests = Array.isArray(draft.profileChangeRequests)
           ? draft.profileChangeRequests
           : [];
@@ -4606,7 +4606,7 @@ apiRouter.patch(
 // ---------------------------------------------------------------------------
 
 apiRouter.post(
-  '/gemini/verify-receipt',
+  ['/receipts/verify', '/gemini/verify-receipt'],
   requireAuth,
   geminiRateLimiter,
   async (req: AuthenticatedRequest, res) => {
@@ -4616,7 +4616,7 @@ apiRouter.post(
         res.status(400).json({ error: 'Receipt image payload is required.' });
         return;
       }
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const result = await verifyPaymentReceiptImage({
         imageBase64,
         currency: state.fundConfig.currency,
@@ -4648,7 +4648,7 @@ const ALLOWED_AI_REWRITE_CONTEXTS = new Set<AiRewriteContext>([
 ]);
 
 apiRouter.post(
-  '/ai/rewrite',
+  ['/assistant/rewrite', '/ai/rewrite'],
   requireAuth,
   groqAiRateLimiter,
   async (req: AuthenticatedRequest, res) => {
@@ -4664,7 +4664,7 @@ apiRouter.post(
         context === 'notice' ||
         context === 'poll'
       ) {
-        const currentState = await loadVaultState();
+        const currentState = await loadDatabaseState();
         if (!hasGovernanceCommitteeAccess(currentState, viewer)) {
           res.status(403).json({
             error:
@@ -4734,7 +4734,7 @@ apiRouter.get('/dashboard', requireAuth, async (req: AuthenticatedRequest, res) 
 
 apiRouter.get('/p2p/targets', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const viewer = req.authUser!;
     const viewerDb = state.users.find((u) => u.id === viewer.id);
     if (!viewerDb || viewerDb.status !== 'active') {
@@ -4796,7 +4796,7 @@ apiRouter.get('/p2p/targets', requireAuth, async (req: AuthenticatedRequest, res
 
 apiRouter.get('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const viewer = req.authUser!;
     const isGovernance = hasGovernanceCommitteeAccess(state, viewer);
     const rawType = typeof req.query?.paymentType === 'string' ? req.query.paymentType.trim() : '';
@@ -5056,7 +5056,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
     }
 
     const createdAssignments: P2pPaymentAssignment[] = [];
-    const latestState = await updateVaultState((draft) => {
+    const latestState = await updateDatabaseState((draft) => {
       if (!hasAccountsCommitteeAccess(draft, viewer)) {
         throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
       }
@@ -5330,7 +5330,7 @@ apiRouter.patch(
       const reason = String(req.body?.reason || '').trim();
 
       let updated: P2pPaymentAssignment | null = null;
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         if (!hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
         }
@@ -5555,7 +5555,7 @@ apiRouter.patch(
         | 'p2p_assignment_payment_details'
         | null = null;
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         const primary = (draft.p2pAssignments || []).find((a) => a.id === id);
         if (!primary) {
           throw new Error('P2P_ASSIGNMENT_NOT_FOUND');
@@ -5780,7 +5780,7 @@ apiRouter.patch(
 
 apiRouter.get('/contributions', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const viewer = req.authUser!;
     const access = getEffectiveMemberCommitteeAccess(state, viewer);
     const isGovernance =
@@ -5870,7 +5870,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
     const submittedAt = new Date().toISOString();
     const createdList: Contribution[] = [];
 
-    const latestState = await updateVaultState((draft) => {
+    const latestState = await updateDatabaseState((draft) => {
       const refDate = new Date();
       const currentMonthKey = getDhakaCurrentYearMonth(refDate).monthKey;
       const futureMonths = billingMonths.filter((m) => m > currentMonthKey);
@@ -6293,7 +6293,7 @@ apiRouter.post(
       let updated: Contribution | null = null;
       let batchUpdated: Contribution[] = [];
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         const target = draft.contributions.find((c) => c.id === id);
         if (!target) return draft;
 
@@ -6506,7 +6506,7 @@ apiRouter.patch(
       const viewer = req.authUser!;
       let updated: Contribution | null = null;
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         if (!hasCentralDepositVerifierAccess(draft, viewer)) {
           const access = getMemberCommitteeAccess(draft, viewer.id);
           throw new Error(
@@ -6827,7 +6827,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
     let authFailure: { status: number; code: string; message: string } | null = null;
     let currency: FundConfig['currency'] = 'BDT';
 
-    const latestState = await updateVaultState((draft) => {
+    const latestState = await updateDatabaseState((draft) => {
       const dbUser = draft.users.find((u) => u.id === viewer.id);
       if (!dbUser || dbUser.status !== 'active') {
         throw new Error('UNVERIFIED_MEMBER');
@@ -7169,7 +7169,7 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
     let updatedLoan: LoanRequest | null = null;
     let reachedAllSignatures = false;
 
-    const latestState = await updateVaultState((draft) => {
+    const latestState = await updateDatabaseState((draft) => {
       const loan = draft.loans.find((l) => l.id === id);
       if (!loan) return draft;
 
@@ -7512,7 +7512,7 @@ apiRouter.patch('/loans/:id/priority', requireAuth, async (req: AuthenticatedReq
     const note = String(req.body?.note || '').trim().slice(0, 300);
 
     let updatedLoan: LoanRequest | null = null;
-    const latestState = await updateVaultState((draft) => {
+    const latestState = await updateDatabaseState((draft) => {
       const loan = draft.loans.find((l) => l.id === id);
       if (!loan) return draft;
 
@@ -7669,7 +7669,7 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
     let shuraResubmitEmails: TransactionEmailSummaryInput[] = [];
     let authFailure: { status: number; code: string; message: string } | null = null;
 
-    const latestState = await updateVaultState((draft) => {
+    const latestState = await updateDatabaseState((draft) => {
       const loan = draft.loans.find((l) => l.id === id);
       if (!loan) throw new Error('LOAN_NOT_FOUND');
       if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
@@ -7945,7 +7945,7 @@ apiRouter.get('/loans/:id/signed-document', requireAuth, async (req: Authenticat
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const loan = state.loans.find((l) => l.id === id);
     if (!loan) {
       res.status(404).json({ error: 'Loan application not found.' });
@@ -7988,7 +7988,7 @@ apiRouter.post('/loans/:id/appeal', requireAuth, async (req: AuthenticatedReques
     let updatedLoan: LoanRequest | null = null;
     let shuraEmails: TransactionEmailSummaryInput[] = [];
 
-    const latestState = await updateVaultState((draft) => {
+    const latestState = await updateDatabaseState((draft) => {
       const loan = draft.loans.find((l) => l.id === id);
       if (!loan) throw new Error('LOAN_NOT_FOUND');
       if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
@@ -8165,7 +8165,7 @@ apiRouter.post('/loans/:id/acknowledge-dismiss', requireAuth, async (req: Authen
     const note = String(req.body?.note || '').trim().slice(0, 500);
     let updatedLoan: LoanRequest | null = null;
 
-    const latestState = await updateVaultState((draft) => {
+    const latestState = await updateDatabaseState((draft) => {
       const loan = draft.loans.find((l) => l.id === id);
       if (!loan) throw new Error('LOAN_NOT_FOUND');
       if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
@@ -8250,7 +8250,7 @@ apiRouter.post('/loans/:id/withdraw', requireAuth, async (req: AuthenticatedRequ
     const viewer = req.authUser!;
     let updatedLoan: LoanRequest | null = null;
 
-    const latestState = await updateVaultState((draft) => {
+    const latestState = await updateDatabaseState((draft) => {
       const loan = draft.loans.find((l) => l.id === id);
       if (!loan) throw new Error('LOAN_NOT_FOUND');
       if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
@@ -8339,7 +8339,7 @@ apiRouter.post(
         : 48;
       let updatedLoan: LoanRequest | null = null;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
         if (loan.borrowerId === viewer.id) {
@@ -8481,7 +8481,7 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
 
     let updatedLoan: LoanRequest | null = null;
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const voterRecord = draft.users.find((u) => u.id === viewer.id);
       if (!voterRecord || voterRecord.status !== 'active') {
         throw new Error('UNVERIFIED_MEMBER');
@@ -8609,7 +8609,7 @@ apiRouter.post(
         : 24;
       let updatedLoan: LoanRequest | null = null;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
         if (loan.status !== 'pending_vote' || loan.voteResultRevealed) {
@@ -8676,7 +8676,7 @@ apiRouter.post(
       let updatedLoan: LoanRequest | null = null;
       let passed = false;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
         if (loan.status !== 'pending_vote') {
@@ -8742,7 +8742,7 @@ apiRouter.post(
 
       {
         const finalLoan = updatedLoan as LoanRequest;
-        const st = await loadVaultState();
+        const st = await loadDatabaseState();
         const borrower = st.users.find((u) => u.id === finalLoan.borrowerId);
         if (borrower?.email) {
           const approveVotes = finalLoan.votes.filter((v) => v.decision === 'approve').length;
@@ -8826,7 +8826,7 @@ apiRouter.patch(
       let updatedLoan: LoanRequest | null = null;
       let reviewedBorrowerId = '';
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
 
@@ -8901,7 +8901,7 @@ apiRouter.patch(
 
       {
         const finalLoan = updatedLoan as LoanRequest;
-        const st = await loadVaultState();
+        const st = await loadDatabaseState();
         const borrower = st.users.find((u) => u.id === finalLoan.borrowerId);
         if (borrower?.email) {
           dispatchTransactionEmails([
@@ -8986,7 +8986,7 @@ apiRouter.post(
       let deferredLoans: LoanRequest[] = [];
       let resultingPlan: ReturnType<typeof evaluateMonthlyCollectionPriorityPlan> | null = null;
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         if (!hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
         }
@@ -9132,7 +9132,7 @@ apiRouter.post(
       let totalDemand = 0;
       let monthKey = '';
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         if (!hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
         }
@@ -9307,7 +9307,7 @@ apiRouter.post(
       const requestedDeferMonth = String(req.body?.deferToMonth || '').trim();
       let updatedLoan: LoanRequest | null = null;
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         if (!hasShuraCommitteeAccess(draft, viewer)) {
           throw new Error('NOT_SHURA_COMMITTEE_MEMBER');
         }
@@ -9537,7 +9537,7 @@ apiRouter.post(
 
       let updatedLoan: LoanRequest | null = null;
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         const access = getEffectiveMemberCommitteeAccess(draft, viewer);
         if (!access.isBankHolderMember) {
           throw new Error('NOT_BANK_HOLDER_MEMBER');
@@ -9775,7 +9775,7 @@ apiRouter.post(
 
       let updatedLoan: LoanRequest | null = null;
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         if (!hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
         }
@@ -10109,7 +10109,7 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
 
     let updatedLoan: LoanRequest | null = null;
 
-    const latestState = await updateVaultState((draft) => {
+    const latestState = await updateDatabaseState((draft) => {
       const loan = draft.loans.find((l) => l.id === id);
       if (!loan) return draft;
 
@@ -10452,7 +10452,7 @@ apiRouter.post(
       let coveredAllocations: Array<{ installmentNumber: number; amount: number; dueDate?: string }> =
         [];
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
 
@@ -10990,7 +10990,7 @@ apiRouter.post(
       let updatedLoan: LoanRequest | null = null;
       let submittedEntryAmount = 0;
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
 
@@ -11433,7 +11433,7 @@ apiRouter.post(
       let ackAmount = 0;
       let coveredInstNums: number[] = [num];
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
 
@@ -11858,7 +11858,7 @@ apiRouter.patch(
       let verifiedAmount = 0;
       let coveredInstNums: number[] = [num];
 
-      const latestState = await updateVaultState((draft) => {
+      const latestState = await updateDatabaseState((draft) => {
         if (!hasCentralDepositVerifierAccess(draft, viewer)) {
           const access = getMemberCommitteeAccess(draft, viewer.id);
           throw new Error(
@@ -12235,7 +12235,7 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
     }
 
     let updatedLoan: LoanRequest | null = null;
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const loan = draft.loans.find((l) => l.id === id);
       if (!loan) return draft;
       if (loan.borrowerId !== viewer.id && viewer.role === 'member') {
@@ -12363,7 +12363,7 @@ apiRouter.patch(
       }
 
       let updatedLoan: LoanRequest | null = null;
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
         if (loan.borrowerId === viewer.id) {
@@ -12528,7 +12528,7 @@ apiRouter.patch(
 
 apiRouter.get('/halal-projects', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const viewer = req.authUser!;
     res.json({
       projects: state.halalProjects.map((project) => hydrateHalalProjectForViewer(project, viewer)),
@@ -12565,7 +12565,7 @@ apiRouter.post(
       const viewer = req.authUser!;
       let project!: HalalProject;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         const { activeVoters, requiredApprovals } = computeRequiredApprovals(draft);
         project = {
           id: `halal-proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -12639,7 +12639,7 @@ apiRouter.post('/halal-projects/:id/vote', requireAuth, async (req: Authenticate
     }
     let updatedProject: HalalProject | null = null;
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const project = draft.halalProjects.find((p) => p.id === id);
       if (!project) return draft;
 
@@ -12724,7 +12724,7 @@ apiRouter.post(
       const viewer = req.authUser!;
       let updatedProject: HalalProject | null = null;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         const project = draft.halalProjects.find((p) => p.id === id);
         if (!project) return draft;
         if (project.votingStatus !== 'open') {
@@ -12813,7 +12813,7 @@ apiRouter.post(
       }
 
       let updatedProject: HalalProject | null = null;
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         const project = draft.halalProjects.find((p) => p.id === id);
         if (!project) return draft;
         if (project.votingStatus !== 'approved' && project.status === 'proposed') {
@@ -12933,7 +12933,7 @@ apiRouter.post(
         const finalProj = updatedProject as HalalProject;
         const latestDist = finalProj.distributions?.[0];
         if (latestDist) {
-          const st = await loadVaultState();
+          const st = await loadDatabaseState();
           const txEmails: TransactionEmailSummaryInput[] = [];
           latestDist.allocations.forEach((alloc) => {
             const m = st.users.find((u) => u.id === alloc.userId);
@@ -12988,7 +12988,7 @@ apiRouter.post(
 
 apiRouter.get('/members/active', requireAuth, async (_req: AuthenticatedRequest, res) => {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const summaries = buildMemberSummaries(state, true);
     const activeMembers = summaries
       .filter((m) => m.status === 'active')
@@ -13030,7 +13030,7 @@ apiRouter.get('/members/:id/profile', requireAuth, async (req: AuthenticatedRequ
       return;
     }
 
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const profile = buildMemberPublicProfile(state, memberId, req.authUser!);
     if (!profile) {
       res.status(404).json({ error: 'Verified member profile not found.' });
@@ -13052,7 +13052,7 @@ apiRouter.get('/members/:id/kyc', requireAuth, async (req: AuthenticatedRequest,
       return;
     }
 
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const target = state.users.find((u) => u.id === memberId);
     if (!target || (target.status !== 'active' && req.authUser?.role !== 'admin')) {
       res.status(404).json({ error: 'Verified member KYC record not found.' });
@@ -13090,7 +13090,7 @@ apiRouter.get('/members/:id/kyc', requireAuth, async (req: AuthenticatedRequest,
 
 apiRouter.get('/committees', requireAuth, async (_req: AuthenticatedRequest, res) => {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const committees = buildCommitteesOverview(state);
     res.json({ committees });
   } catch (err) {
@@ -13121,7 +13121,7 @@ apiRouter.post(
       const viewer = req.authUser!;
       let createdId = '';
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const created = createCommitteeTermInState(draft, viewer, body);
         createdId = created.id;
         return draft;
@@ -13166,7 +13166,7 @@ apiRouter.patch(
       };
       const viewer = req.authUser!;
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         updateCommitteeTermInState(draft, viewer, id, body);
         return draft;
       });
@@ -13205,7 +13205,7 @@ apiRouter.delete(
       const committeeKey = rawKey as CommitteeKey;
       const viewer = req.authUser!;
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         removeCommitteeMemberInState(draft, viewer, id, committeeKey, memberId);
         return draft;
       });
@@ -13253,7 +13253,7 @@ apiRouter.post(
       const viewer = req.authUser!;
       let newTermId = '';
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const result = archiveAndRenewCommitteeTermInState(draft, viewer, id, body);
         newTermId = result.newTerm.id;
         return draft;
@@ -13286,7 +13286,7 @@ apiRouter.get(
   requireRole(['admin']),
   async (_req: AuthenticatedRequest, res) => {
     try {
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const registrations = buildMemberSummaries(state, true)
         .filter((m) => m.status === 'pending_approval' || m.status === 'pending_activation')
         .sort((a, b) => {
@@ -13331,7 +13331,7 @@ apiRouter.post(
         issuedAt: string;
       } | null = null;
 
-      let nextState = await updateVaultState((draft) => {
+      let nextState = await updateDatabaseState((draft) => {
         const issued = issueMemberActivationInState(draft, {
           targetUserId: id,
           admin: viewer,
@@ -13391,7 +13391,7 @@ apiRouter.post(
         console.warn('[EmailService] Activation codes email failed safely:', emailReason);
       }
 
-      nextState = await updateVaultState((draft) => {
+      nextState = await updateDatabaseState((draft) => {
         const target = draft.users.find((u) => u.id === id);
         if (target?.activationMeta) {
           target.activationMeta.emailSent = emailSent;
@@ -13483,7 +13483,7 @@ apiRouter.post(
     try {
       const id = String(req.params.id || '');
       const viewer = req.authUser!;
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const target = state.users.find((u) => u.id === id);
 
       if (!target) {
@@ -13530,7 +13530,7 @@ apiRouter.post(
         emailReason = emailErr instanceof Error ? emailErr.message : 'SMTP delivery failed';
       }
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const userInDraft = draft.users.find((u) => u.id === id);
         if (userInDraft?.activationMeta) {
           userInDraft.activationMeta.emailSent = emailSent;
@@ -13587,12 +13587,12 @@ apiRouter.post(
 );
 
 apiRouter.get(
-  '/admin/preapproved-phones',
+  ['/admin/pre-approved-phones', '/admin/preapproved-phones'],
   requireAuth,
   requireRole(['admin']),
   async (_req: AuthenticatedRequest, res) => {
     try {
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const phones = resolvePreApprovedPhonesWithJoinStatus(
         state.preApprovedPhones,
         state.users
@@ -13606,7 +13606,7 @@ apiRouter.get(
 );
 
 apiRouter.post(
-  '/admin/preapproved-phones',
+  ['/admin/pre-approved-phones', '/admin/preapproved-phones'],
   requireAuth,
   requireRole(['admin']),
   async (req: AuthenticatedRequest, res) => {
@@ -13635,7 +13635,7 @@ apiRouter.post(
       const added: string[] = [];
       const duplicates: string[] = [];
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         draft.preApprovedPhones = Array.isArray(draft.preApprovedPhones)
           ? draft.preApprovedPhones
           : [];
@@ -13722,7 +13722,7 @@ apiRouter.post(
 );
 
 apiRouter.delete(
-  '/admin/preapproved-phones/:id',
+  ['/admin/pre-approved-phones/:id', '/admin/preapproved-phones/:id'],
   requireAuth,
   requireRole(['admin']),
   async (req: AuthenticatedRequest, res) => {
@@ -13735,7 +13735,7 @@ apiRouter.delete(
       }
 
       let removedRecord: PreApprovedPhoneRecord | null = null;
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         draft.preApprovedPhones = Array.isArray(draft.preApprovedPhones)
           ? draft.preApprovedPhones
           : [];
@@ -13793,7 +13793,7 @@ apiRouter.get(
   requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const includeDetails = req.authUser?.role === 'admin';
       res.json({ members: buildMemberSummaries(state, includeDetails) });
     } catch (err) {
@@ -13886,7 +13886,7 @@ apiRouter.post(
       const passwordHash = bcrypt.hashSync(password, 10);
       let newUser!: StoredUser;
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         if (draft.users.some((u) => u.email.toLowerCase() === email)) {
           throw new Error('EMAIL_IN_USE');
         }
@@ -14067,7 +14067,7 @@ apiRouter.patch(
       } | null = null;
       let preApprovedPhoneSynced = false;
       let rotatedSelfSessionToken: string | undefined;
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const user = draft.users.find((u) => u.id === id);
         if (!user) return draft;
         found = true;
@@ -14596,7 +14596,7 @@ apiRouter.delete(
       let wasPending = false;
       let clearedPreApproved = false;
       const removedMediaUrls: string[] = [];
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const idx = draft.users.findIndex((u) => u.id === id);
         if (idx === -1) return draft;
         const target = draft.users[idx];
@@ -14701,7 +14701,7 @@ apiRouter.get(
   requireRole(['admin']),
   async (_req, res) => {
     try {
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const requests = (state.passwordResetRequests || []).slice().sort((a, b) =>
         b.requestedAt.localeCompare(a.requestedAt)
       );
@@ -14724,7 +14724,7 @@ apiRouter.patch(
       const resolutionNote = String(req.body?.note || '').trim().slice(0, 300);
       let found = false;
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         draft.passwordResetRequests = Array.isArray(draft.passwordResetRequests)
           ? draft.passwordResetRequests
           : [];
@@ -14822,7 +14822,7 @@ apiRouter.post(
       let resolvedRequestIds: string[] = [];
       let createdNotificationId = '';
 
-      const committedState = await updateVaultState((draft) => {
+      const committedState = await updateDatabaseState((draft) => {
         draft.passwordResetRequests = Array.isArray(draft.passwordResetRequests)
           ? draft.passwordResetRequests
           : [];
@@ -14918,7 +14918,7 @@ apiRouter.post(
 
       if (emailResult.sent && (resolvedRequestIds.length > 0 || createdNotificationId)) {
         const idsToMarkSent = new Set(resolvedRequestIds);
-        void updateVaultState((draft) => {
+        void updateDatabaseState((draft) => {
           if (Array.isArray(draft.passwordResetRequests) && idsToMarkSent.size > 0) {
             draft.passwordResetRequests.forEach((r) => {
               if (idsToMarkSent.has(r.id)) {
@@ -14968,7 +14968,7 @@ apiRouter.post(
 );
 
 apiRouter.patch(
-  '/admin/config',
+  ['/admin/fund-config', '/admin/config'],
   requireAuth,
   requireRole(['admin']),
   async (req: AuthenticatedRequest, res) => {
@@ -15162,7 +15162,7 @@ apiRouter.patch(
         return;
       }
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const cfg = draft.fundConfig;
         const changes: Record<string, { from: unknown; to: unknown }> = {};
 
@@ -15597,7 +15597,7 @@ apiRouter.post(
 
       let recordedReview: ContributionRateReviewRecord | null = null;
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const cfg = draft.fundConfig;
         const intervalMonths = resolveContributionReviewIntervalMonths(cfg);
         const periodStartMonth = shiftYearMonth(cycleMonth, -(intervalMonths - 1));
@@ -15729,7 +15729,7 @@ apiRouter.get(
   requireRole(['admin']),
   async (_req: AuthenticatedRequest, res) => {
     try {
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const smtpSummary = getSmtpStatusSummary();
       const queueStats = computeEmailQueueStats(state.emailQueue || []);
       const imageKitCfg = getImageKitConfig();
@@ -15822,7 +15822,7 @@ apiRouter.post(
         return;
       }
 
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const overrides = req.body?.template
         ? mergeEmailTemplateCollections(state.fundConfig.emailTemplates, {
             [rawKey]: req.body.template,
@@ -15869,7 +15869,7 @@ apiRouter.get(
   requireRole(['admin']),
   async (req: AuthenticatedRequest, res) => {
     try {
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const allItems = state.emailQueue || [];
       const stats = computeEmailQueueStats(allItems);
       const statusFilter = String(req.query?.status || 'all').trim().toLowerCase();
@@ -15920,7 +15920,7 @@ apiRouter.post(
       });
 
       if (result.processed > 0) {
-        await updateVaultState((draft) => {
+        await updateDatabaseState((draft) => {
           appendAuditLog(draft, {
             actor: viewer,
             action: 'EMAIL_QUEUE_PROCESSED',
@@ -15934,7 +15934,7 @@ apiRouter.post(
         broadcastRealtimeEvent('audit:updated', { action: 'EMAIL_QUEUE_PROCESSED' });
       }
 
-      const nextState = await loadVaultState();
+      const nextState = await loadDatabaseState();
       res.json({
         ok: true,
         ...result,
@@ -15958,7 +15958,7 @@ apiRouter.post(
       const result = await retryAllFailedEmailQueueItems();
 
       if (result.queuedCount > 0) {
-        await updateVaultState((draft) => {
+        await updateDatabaseState((draft) => {
           appendAuditLog(draft, {
             actor: viewer,
             action: 'EMAIL_QUEUE_RETRY_ALL',
@@ -15972,7 +15972,7 @@ apiRouter.post(
         broadcastRealtimeEvent('audit:updated', { action: 'EMAIL_QUEUE_RETRY_ALL' });
       }
 
-      const nextState = await loadVaultState();
+      const nextState = await loadDatabaseState();
       res.json({
         ok: true,
         ...result,
@@ -16000,7 +16000,7 @@ apiRouter.post(
         return;
       }
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         appendAuditLog(draft, {
           actor: viewer,
           action: 'EMAIL_QUEUE_ITEM_RETRIED',
@@ -16013,7 +16013,7 @@ apiRouter.post(
       });
       broadcastRealtimeEvent('audit:updated', { action: 'EMAIL_QUEUE_ITEM_RETRIED' });
 
-      const nextState = await loadVaultState();
+      const nextState = await loadDatabaseState();
       res.json({
         ok: true,
         sent: result.sent,
@@ -16037,7 +16037,7 @@ apiRouter.delete(
     try {
       const viewer = req.authUser!;
       let removedCount = 0;
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const before = (draft.emailQueue || []).length;
         draft.emailQueue = (draft.emailQueue || []).filter((item) => item.status !== 'sent');
         removedCount = before - draft.emailQueue.length;
@@ -16078,7 +16078,7 @@ apiRouter.delete(
       const id = String(req.params.id || '');
       let removedSubject = '';
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const idx = (draft.emailQueue || []).findIndex((q) => q.id === id);
         if (idx === -1) return draft;
         const [removed] = draft.emailQueue!.splice(idx, 1);
@@ -16130,7 +16130,7 @@ apiRouter.post(
         req.body?.title || req.body?.name || 'cooperative-constitution'
       ).trim();
 
-      const currentState = await loadVaultState();
+      const currentState = await loadDatabaseState();
       const imagekitConfig = getImageKitConfig();
 
       let storedUrl = '';
@@ -16213,7 +16213,7 @@ apiRouter.post(
       const uploadedAt = new Date().toISOString();
       let previousUrl: string | undefined;
       let previousFileId: string | undefined;
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const cfg = draft.fundConfig;
         const previousName = cfg.constitutionPdfName || null;
         previousUrl = cfg.constitutionPdfUrl;
@@ -16288,7 +16288,7 @@ apiRouter.delete(
       let removedUrl: string | undefined;
       let removedFileId: string | undefined;
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const cfg = draft.fundConfig;
         const previousName = cfg.constitutionPdfName || null;
         removedUrl = cfg.constitutionPdfUrl;
@@ -16349,7 +16349,7 @@ apiRouter.post(
 
       const cfg = getImageKitConfig();
       const health = await checkImageKitHealth({ config: cfg });
-      let state = await loadVaultState();
+      let state = await loadDatabaseState();
 
       let migratedLocalCount = 0;
       let missingLocalCount = 0;
@@ -16464,7 +16464,7 @@ apiRouter.post(
       }
 
       if (needsDbWrite) {
-        state = await updateVaultState((draft) => {
+        state = await updateDatabaseState((draft) => {
           if (draft.fundConfig.constitutionPdfUrl) {
             const migrated = localMigratedMap.get(draft.fundConfig.constitutionPdfUrl);
             if (migrated) {
@@ -16611,7 +16611,7 @@ apiRouter.post(
         );
         purgedOrphansCount = batchResult.deletedCount;
         if (purgedOrphansCount > 0) {
-          await updateVaultState((draft) => {
+          await updateDatabaseState((draft) => {
             appendAuditLog(draft, {
               actor: viewer,
               action: 'MEDIA_IMAGEKIT_ORPHANS_PURGED',
@@ -16675,7 +16675,7 @@ apiRouter.post(
 
 apiRouter.get('/notifications', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const viewer = req.authUser!;
     const notifications = filterNotificationsForViewer(state, viewer);
 
@@ -16692,7 +16692,7 @@ apiRouter.patch('/notifications/:id/read', requireAuth, async (req: Authenticate
     const viewer = req.authUser!;
     let found = false;
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const isStaff = hasGovernanceCommitteeAccess(draft, viewer);
       const notif = draft.emailNotifications.find((n) => n.id === id);
       if (!notif) return draft;
@@ -16742,7 +16742,7 @@ apiRouter.post(
       const billingMonth = rawBillingMonth || getDhakaCurrentYearMonth().monthKey;
       let createdCount = 0;
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         const activeMembers = draft.users.filter((u) => u.status === 'active');
 
         // Monthly contribution reminders for active members without approved/pending contribution this month
@@ -16823,7 +16823,7 @@ apiRouter.post(
 apiRouter.get('/notifications/push/status', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const viewer = req.authUser!;
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const storedUser = state.users.find((u) => u.id === viewer.id);
     const firebaseConfig = getPublicFirebaseWebConfig();
     const vapidPublicKey = getFirebaseVapidPublicKey();
@@ -16868,7 +16868,7 @@ apiRouter.post('/notifications/push/subscribe', requireAuth, async (req: Authent
 
     let deviceId = '';
     let devicesCount = 0;
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       const target = draft.users.find((u) => u.id === viewer.id && u.status === 'active');
       if (!target) {
         throw new Error('ACTIVE_USER_NOT_FOUND');
@@ -16912,7 +16912,7 @@ apiRouter.delete('/notifications/push/subscribe', requireAuth, async (req: Authe
 
     let removedCount = 0;
     let devicesCount = 0;
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       removedCount = removeFcmDeviceTokenInState(draft, viewer.id, rawToken || undefined);
       devicesCount = (draft.fcmTokens || []).filter((t) => t.userId === viewer.id).length;
       return draft;
@@ -16928,7 +16928,7 @@ apiRouter.delete('/notifications/push/subscribe', requireAuth, async (req: Authe
 apiRouter.post('/notifications/push/test', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const viewer = req.authUser!;
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const result = await sendTestPushToUser(state, viewer.id);
     res.json(result);
   } catch (err) {
@@ -17013,7 +17013,7 @@ apiRouter.get(
         typeof req.query?.month === 'string' && /^\d{4}-\d{2}$/.test(req.query.month)
           ? req.query.month
           : undefined;
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const tabs = buildGoogleSheetsBlueprint(state, requestedMonth);
       const resolvedMonth =
         requestedMonth || getDhakaCurrentYearMonth().monthKey;
@@ -17047,7 +17047,7 @@ apiRouter.post(
       const maxRows =
         Number.isFinite(maxRowsRaw) && maxRowsRaw >= 1 ? Math.min(50, Math.round(maxRowsRaw)) : 20;
 
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const spreadsheetId = rawTarget
         ? extractGoogleSpreadsheetId(rawTarget)
         : state.fundConfig.googleSheetId || '';
@@ -17184,7 +17184,7 @@ apiRouter.post(
       const viewer = req.authUser!;
       const nowIso = new Date().toISOString();
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         draft.fundConfig.googleSheetId = resolvedId;
         draft.fundConfig.googleSheetUrl = spreadsheetUrl;
         draft.fundConfig.googleSheetTitle = title;
@@ -17238,7 +17238,7 @@ apiRouter.post(
       const nowIso = new Date().toISOString();
       let previousSheetId = '';
 
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         previousSheetId = draft.fundConfig.googleSheetId || '';
         draft.fundConfig.googleSheetId = undefined;
         draft.fundConfig.googleSheetUrl = undefined;
@@ -17310,7 +17310,7 @@ apiRouter.post(
         return;
       }
 
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const blueprint = buildGoogleSheetsBlueprint(state, requestedMonth);
       let spreadsheetId = createNew
         ? ''
@@ -17468,7 +17468,7 @@ apiRouter.post(
       const lastSheetSyncAt = new Date().toISOString();
       const resolvedMonth =
         requestedMonth || getDhakaCurrentYearMonth().monthKey;
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         draft.fundConfig.googleSheetId = spreadsheetId;
         draft.fundConfig.googleSheetUrl = spreadsheetUrl;
         if (spreadsheetTitle) {
@@ -17544,7 +17544,7 @@ apiRouter.post(
         ? (req.body.notificationIds as string[])
         : null;
 
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const visibleNotifications = filterNotificationsForViewer(state, viewer);
       const targets = visibleNotifications
         .filter((n) => {
@@ -17610,7 +17610,7 @@ apiRouter.post(
       }
 
       const sentAt = new Date().toISOString();
-      const nextState = await updateVaultState((draft) => {
+      const nextState = await updateDatabaseState((draft) => {
         draft.emailNotifications.forEach((n) => {
           if (sentIds.includes(n.id)) {
             n.deliveryChannel = 'gmail_api';
@@ -17660,7 +17660,7 @@ apiRouter.get(
   requireGovernanceAccess,
   async (_req, res) => {
     try {
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const rawLogs = state.auditLogs;
       const brokenLinks: string[] = [];
 
@@ -17773,7 +17773,7 @@ apiRouter.get(
         return;
       }
       const type = rawType as 'contributions' | 'loans' | 'members' | 'audit';
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const viewer = req.authUser!;
 
       let csv = '';
@@ -17955,7 +17955,7 @@ apiRouter.get(
             : `amanah-audit-trail-${new Date().toISOString().slice(0, 10)}.csv`;
       }
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         appendAuditLog(draft, {
           actor: viewer,
           action: 'REPORT_EXPORTED',
@@ -17992,7 +17992,7 @@ apiRouter.get(
 
 apiRouter.get('/polls', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const viewer = req.authUser!;
     const polls = (state.decisionPolls || [])
       .filter((p) => canUserViewPoll(p, state, viewer))
@@ -18116,8 +18116,8 @@ apiRouter.post(
         votes: [],
       };
 
-      let latestState: VaultState | null = null;
-      await updateVaultState((draft) => {
+      let latestState: DatabaseState | null = null;
+      await updateDatabaseState((draft) => {
         const activeUserIds = new Set(
           (draft.users || []).filter((u) => u.status === 'active').map((u) => u.id)
         );
@@ -18227,8 +18227,8 @@ apiRouter.post('/polls/:id/vote', requireAuth, async (req: AuthenticatedRequest,
     }
 
     let updatedPoll: DecisionPoll | null = null;
-    let latestState: VaultState | null = null;
-    await updateVaultState((draft) => {
+    let latestState: DatabaseState | null = null;
+    await updateDatabaseState((draft) => {
       draft.decisionPolls = Array.isArray(draft.decisionPolls) ? draft.decisionPolls : [];
       const poll = draft.decisionPolls.find((p) => p.id === id);
       if (!poll) return draft;
@@ -18332,9 +18332,9 @@ apiRouter.post(
       const { id } = req.params;
       const viewer = req.authUser!;
       let updatedPoll: DecisionPoll | null = null;
-      let latestState: VaultState | null = null;
+      let latestState: DatabaseState | null = null;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.decisionPolls = Array.isArray(draft.decisionPolls) ? draft.decisionPolls : [];
         const poll = draft.decisionPolls.find((p) => p.id === id);
         if (!poll) return draft;
@@ -18410,7 +18410,7 @@ apiRouter.post(
 
 apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     maybeTriggerMeetingReminderSweep(state);
     const viewer = req.authUser!;
     const access = getMemberCommitteeAccess(state, viewer.id);
@@ -18452,7 +18452,7 @@ apiRouter.post(
       const platformLink = stripCrlf(req.body?.platformLink || req.body?.locationOrLink, 480);
       const locationOrLink = platformLink || stripCrlf(req.body?.locationOrLink, 480);
 
-      const stateForAuth = await loadVaultState();
+      const stateForAuth = await loadDatabaseState();
       const effectiveAccess = getEffectiveMemberCommitteeAccess(stateForAuth, viewer);
       const roleFlags = {
         isAdmin: viewer.role === 'admin',
@@ -18584,7 +18584,7 @@ apiRouter.post(
         attendedMemberIds: [],
       };
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         if (rawMinutesAssigneeId) {
           const assignee = (draft.users || []).find(
             (u) => u.id === rawMinutesAssigneeId && u.status === 'active'
@@ -18671,7 +18671,7 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
       rawDecision === 'busy_respect' ||
       rawDecision === 'request_reschedule' ||
       rawDecision === 'other'
-        ? (rawDecision as import('../types/coop.ts').MeetingRsvpDecision)
+        ? (rawDecision as import('../types/cooperative.ts').MeetingRsvpDecision)
         : null;
     const note = String(req.body?.note || '').trim().slice(0, 500);
 
@@ -18693,11 +18693,11 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
       return;
     }
 
-    let updated: import('../types/coop.ts').CoopMeeting | null = null;
-    let createdRequest: import('../types/coop.ts').MeetingRescheduleRequest | null = null;
+    let updated: import('../types/cooperative.ts').CoopMeeting | null = null;
+    let createdRequest: import('../types/cooperative.ts').MeetingRescheduleRequest | null = null;
     const schedulerEmails: Array<{ to: string; subject: string; text: string }> = [];
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
       const meeting = draft.meetings.find((m) => m.id === id);
       if (!meeting) return draft;
@@ -18743,7 +18743,7 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
           existingPending.requestedAt = nowIso;
           createdRequest = existingPending;
         } else {
-          const newReq: import('../types/coop.ts').MeetingRescheduleRequest = {
+          const newReq: import('../types/cooperative.ts').MeetingRescheduleRequest = {
             id: `rsch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             meetingId: meeting.id,
             requesterId: viewer.id,
@@ -18890,11 +18890,11 @@ apiRouter.post(
       let foundRequest = false;
       let forbidden = false;
       let updatedMeeting: CoopMeeting | null = null;
-      let updatedRequest: import('../types/coop.ts').MeetingRescheduleRequest | null = null;
+      let updatedRequest: import('../types/cooperative.ts').MeetingRescheduleRequest | null = null;
       let notifiedCount = 0;
       const outgoingEmails: Array<{ to: string; subject: string; text: string }> = [];
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
         const meeting = draft.meetings.find((m) => m.id === id);
         if (!meeting) return draft;
@@ -19110,7 +19110,7 @@ apiRouter.patch(
       const viewer = req.authUser!;
       const notifyMembers = Boolean(req.body?.notifyMembers);
 
-      const stateForAuth = await loadVaultState();
+      const stateForAuth = await loadDatabaseState();
       const effectiveAccess = getEffectiveMemberCommitteeAccess(stateForAuth, viewer);
       const roleFlags = {
         isAdmin: viewer.role === 'admin',
@@ -19226,7 +19226,7 @@ apiRouter.patch(
       let updated: CoopMeeting | null = null;
       let notifiedCount = 0;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
         const target = draft.meetings.find((m) => m.id === id);
         if (!target) return draft;
@@ -19370,7 +19370,7 @@ apiRouter.delete(
       let found = false;
       let forbidden = false;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
         const idx = draft.meetings.findIndex((m) => m.id === id);
         if (idx < 0) return draft;
@@ -19440,7 +19440,7 @@ apiRouter.patch(
       let updated: CoopMeeting | null = null;
       let notifiedCount = 0;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
         const target = draft.meetings.find((m) => m.id === id);
         if (!target) return draft;
@@ -19569,7 +19569,7 @@ apiRouter.patch(
       let forbidden = false;
       let updated: CoopMeeting | null = null;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
         const target = draft.meetings.find((m) => m.id === id);
         if (!target) return draft;
@@ -19681,7 +19681,7 @@ apiRouter.patch(
       let cancelled = false;
       let updated: CoopMeeting | null = null;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
         const target = draft.meetings.find((m) => m.id === id);
         if (!target) return draft;
@@ -19855,7 +19855,7 @@ apiRouter.patch(
       let invalidAssignee = false;
       let updated: CoopMeeting | null = null;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
         const target = draft.meetings.find((m) => m.id === id);
         if (!target) return draft;
@@ -19977,7 +19977,7 @@ apiRouter.post(
         updatedAt: now,
       };
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.notices = Array.isArray(draft.notices) ? draft.notices : [];
         draft.notices.unshift(notice);
 
@@ -20049,7 +20049,7 @@ apiRouter.patch(
       }
 
       let updated: CoopNotice | null = null;
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.notices = Array.isArray(draft.notices) ? draft.notices : [];
         const target = draft.notices.find((n) => n.id === id);
         if (!target) return draft;
@@ -20102,7 +20102,7 @@ apiRouter.delete(
       const { id } = req.params;
       let removed: CoopNotice | null = null;
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.notices = Array.isArray(draft.notices) ? draft.notices : [];
         const idx = draft.notices.findIndex((n) => n.id === id);
         if (idx === -1) return draft;
@@ -20203,7 +20203,7 @@ apiRouter.post(
       let createdFaq = null as FaqItem | null;
       let sortedFaqs: FaqItem[] = [];
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.faqs = Array.isArray(draft.faqs) ? draft.faqs : [];
         const maxOrder = draft.faqs.reduce(
           (max, item) => (typeof item.sortOrder === 'number' && item.sortOrder > max ? item.sortOrder : max),
@@ -20307,7 +20307,7 @@ apiRouter.patch(
       let updatedFaq: FaqItem | null = null;
       let sortedFaqs: FaqItem[] = [];
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.faqs = Array.isArray(draft.faqs) ? draft.faqs : [];
         const target = draft.faqs.find((item) => item.id === id);
         if (!target) return draft;
@@ -20373,7 +20373,7 @@ apiRouter.delete(
       let removed: FaqItem | null = null;
       let sortedFaqs: FaqItem[] = [];
 
-      await updateVaultState((draft) => {
+      await updateDatabaseState((draft) => {
         draft.faqs = Array.isArray(draft.faqs) ? draft.faqs : [];
         const idx = draft.faqs.findIndex((item) => item.id === id);
         if (idx === -1) return draft;
@@ -20422,7 +20422,7 @@ apiRouter.get(
         res.status(400).json({ error: 'Month parameter must use YYYY-MM format.' });
         return;
       }
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const sheet = buildMonthlySheetData(state, monthParam || undefined);
       res.json({ sheet });
     } catch (err) {
@@ -20509,7 +20509,7 @@ apiRouter.post(
       let isReissue = false;
       let notifiedCount = 0;
 
-      const updatedState = await updateVaultState((draft) => {
+      const updatedState = await updateDatabaseState((draft) => {
         draft.monthlyPaymentOrderBatches = Array.isArray(draft.monthlyPaymentOrderBatches)
           ? draft.monthlyPaymentOrderBatches
           : [];
@@ -20662,7 +20662,7 @@ apiRouter.get('/reports/monthly-pdf/download', requireAuth, async (req: Authenti
       ? monthParam
       : getDhakaCurrentYearMonth().monthKey;
 
-    const state = await loadVaultState();
+    const state = await loadDatabaseState();
     const { buffer, filename } = generateMonthlyFundSummaryPdfBuffer(state, monthKey);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', buildContentDispositionHeader('attachment', filename));
@@ -20680,7 +20680,7 @@ async function dispatchMonthlyPdfReport(options: {
   actor: ReturnType<typeof sanitizeUser> | null;
   isAutomated: boolean;
 }) {
-  const state = await loadVaultState();
+  const state = await loadDatabaseState();
   const recipients = state.users
     .filter((u) => u.status === 'active' && Boolean(u.email))
     .map((u) => ({ email: u.email, name: u.name }));
@@ -20700,7 +20700,7 @@ async function dispatchMonthlyPdfReport(options: {
   });
 
   if (emailStats.sentCount > 0 || !options.isAutomated) {
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       if (emailStats.sentCount > 0) {
         draft.fundConfig.lastMonthlyPdfSentMonth = summary.monthKey;
       }
@@ -20778,7 +20778,7 @@ apiRouter.get(
   requireGovernanceAccess,
   async (_req, res) => {
     try {
-      const state = await loadVaultState();
+      const state = await loadDatabaseState();
       const tabs = buildGoogleSheetsBlueprint(state);
       const dateStr = new Date().toISOString().slice(0, 10);
       const backupPayload = {
@@ -20824,7 +20824,7 @@ export async function runMonthlyPdfSummaryJobIfDue(now = new Date()): Promise<bo
     return false;
   }
 
-  const state = await loadVaultState();
+  const state = await loadDatabaseState();
   if (state.fundConfig.monthlyReportAutoEmail === false) {
     return false;
   }

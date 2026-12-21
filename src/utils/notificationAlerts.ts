@@ -6,7 +6,7 @@ import type {
   EmailNotification,
   LoanRequest,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import {
   computeContributionRateReviewStatus,
   resolveMonthlyContributionTarget,

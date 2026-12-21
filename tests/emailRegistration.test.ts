@@ -10,9 +10,9 @@ import {
   validateOptionalSecondaryEmail,
 } from '../src/utils/emailValidation.ts';
 import { decryptSensitiveObject } from '../src/server/crypto.ts';
-import { loadVaultState, updateVaultState } from '../src/server/db.ts';
+import { loadDatabaseState, updateDatabaseState } from '../src/server/database.ts';
 import { apiRouter } from '../src/server/routes.ts';
-import type { UserRegistrationDetails } from '../src/types/coop.ts';
+import type { UserRegistrationDetails } from '../src/types/cooperative.ts';
 import { formatProfileChangeEntries, buildProfileDiffEntries } from '../src/utils/profileChanges.ts';
 
 describe('Gmail-only primary email & optional secondary email validation', () => {
@@ -105,10 +105,10 @@ describe('HTTP registration enforcement for Gmail-only & optional secondaryEmail
   let restoreSnapshot: string | null = null;
 
   beforeAll(async () => {
-    const initial = await loadVaultState({ bypassCache: true });
+    const initial = await loadDatabaseState({ bypassCache: true });
     restoreSnapshot = JSON.stringify(initial);
 
-    await updateVaultState((draft) => {
+    await updateDatabaseState((draft) => {
       draft.users = draft.users.filter(
         (u) => u.email.toLowerCase() !== 'tariq.coop@gmail.com'
       );
@@ -134,7 +134,7 @@ describe('HTTP registration enforcement for Gmail-only & optional secondaryEmail
     }
     if (restoreSnapshot) {
       const parsed = JSON.parse(restoreSnapshot);
-      await updateVaultState(() => parsed);
+      await updateDatabaseState(() => parsed);
     }
   });
 
@@ -238,7 +238,7 @@ describe('HTTP registration enforcement for Gmail-only & optional secondaryEmail
     expect(okRes.status).toBe(201);
     const data = await okRes.json();
     expect(data.user.email).toBe('tariq.coop@gmail.com');
-    const savedState = await loadVaultState({ bypassCache: true });
+    const savedState = await loadDatabaseState({ bypassCache: true });
     const storedUser = savedState.users.find((u) => u.id === data.user.id);
     expect(storedUser?.encryptedRegistrationDetails).toBeTruthy();
     const decryptedReg = decryptSensitiveObject<UserRegistrationDetails>(

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, HandCoins, LayoutDashboard } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { FundConfig } from '../types/coop.ts';
+import type { FundConfig } from '../types/cooperative.ts';
 import { formatMoney } from '../utils/format.ts';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';

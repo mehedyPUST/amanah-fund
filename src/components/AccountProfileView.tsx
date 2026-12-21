@@ -50,13 +50,13 @@ import type {
   PublicUser,
   StructuredBdAddress,
   UserRegistrationDetails,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import {
   syncFcmPushSubscription,
   unregisterFcmPushSubscription,
-} from '../utils/fcmClient.ts';
+} from '../utils/pushNotificationClient.ts';
 import { downloadMembershipApplicationPdf } from '../utils/applicationFormPdf.ts';
 import {
   buildDigitalAgreementQrPayload,
@@ -68,7 +68,7 @@ import {
   formatBdAddress,
   hydrateStructuredBdAddress,
   isBdAddressComplete,
-} from '../utils/bdLocations.ts';
+} from '../utils/bangladeshLocations.ts';
 import { formatDateTime, isPdfFileUrl } from '../utils/format.ts';
 import { isValidEmailSyntax, validateOptionalSecondaryEmail } from '../utils/emailValidation.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
@@ -95,7 +95,7 @@ import { MAX_IDENTITY_DOC_BYTES } from '../utils/imageOptimize.ts';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
-import { BdBankBranchFields } from './BdBankBranchFields.tsx';
+import { BangladeshBankBranchFields } from './BangladeshBankBranchFields.tsx';
 import { DateInput } from './DateInput.tsx';
 import { IdentityDocOptimizerModal } from './IdentityDocOptimizerModal.tsx';
 import { MemberAgreementPaperPreview } from './MemberAgreementPaperPreview.tsx';
@@ -3058,7 +3058,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
 
                         <div className="space-y-4">
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <BdBankBranchFields
+                            <BangladeshBankBranchFields
                               bankName={bankName}
                               branchName={branchName}
                               onBankNameChange={setBankName}

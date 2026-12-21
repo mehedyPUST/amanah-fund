@@ -7,16 +7,16 @@ import {
   buildMonthlySheetData,
   evaluateLoanEligibility,
   validateAndNormalizeNominees,
-} from '../src/server/coopService.ts';
+} from '../src/server/cooperativeService.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
-import type { VaultState } from '../src/server/db.ts';
+import type { DatabaseState } from '../src/server/database.ts';
 import { computeSeparatedFundPools } from '../src/server/loanWorkflowService.ts';
 import {
   buildMonthlyFundSummaryData,
   getPreviousMonthKey,
   isMonthlyPdfScheduleDue,
-} from '../src/server/pdfSummaryService.ts';
-import type { PublicUser } from '../src/types/coop.ts';
+} from '../src/server/monthlyReportService.ts';
+import type { PublicUser } from '../src/types/cooperative.ts';
 import { computeAnnualContributionGoalSummary } from '../src/utils/contributionSchedule.ts';
 import {
   computeInstallmentDueDate,
@@ -27,7 +27,7 @@ import {
 } from '../src/utils/format.ts';
 import { allocateContributionAmountFifo } from '../src/utils/p2pDues.ts';
 
-function makeCalculationState(): VaultState {
+function makeCalculationState(): DatabaseState {
   return {
     users: [
       {
@@ -91,7 +91,7 @@ function makeCalculationState(): VaultState {
   };
 }
 
-function toPublic(u: VaultState['users'][number]): PublicUser {
+function toPublic(u: DatabaseState['users'][number]): PublicUser {
   return {
     id: u.id,
     name: u.name,

@@ -577,13 +577,26 @@
       "expiresAt": "2026-12-27T15:06:46.000Z"
     },
     {
-      "id": "sha:85fba829a9d945f8b4b6be5333ef73e7bdeb5617",
+      "id": "jti:fec0ff50-8dd2-4b51-a9ad-955bb3271890",
       "userId": "u-2",
-      "revokedAt": "2026-12-20T15:06:46.610Z",
-      "expiresAt": "2026-12-20T15:08:46.000Z"
+      "revokedAt": "2026-12-21T19:56:53.805Z",
+      "expiresAt": "2026-12-28T19:56:53.000Z"
+    },
+    {
+      "id": "jti:45424b22-0e4a-4681-895a-b1bfecf732cd",
+      "userId": "u-2",
+      "revokedAt": "2026-12-21T20:00:38.680Z",
+      "expiresAt": "2026-12-28T20:00:38.000Z"
+    },
+    {
+      "id": "sha:261b463a33533924d2bb60acdefbe73d9f7de5b8",
+      "userId": "u-2",
+      "revokedAt": "2026-12-21T20:00:38.680Z",
+      "expiresAt": "2026-12-21T20:02:38.000Z"
     }
   ],
   "fcmTokens": [],
   "committeeTerms": [],
-  "p2pAssignments": []
+  "p2pAssignments": [],
+  "monthlyPaymentOrderBatches": []
 }

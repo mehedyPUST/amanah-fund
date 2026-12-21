@@ -1515,7 +1515,7 @@ export interface DashboardOverview {
     approvedContributionsCount?: number;
     amanahHeight: number;
     currentBalance: number;
-    quardHasanTotalCurrent: number;
+    qardHasanTotalCurrent: number;
     totalLoansDisbursed: number;
     approvedLoansDeducted: number;
     totalRepaid: number;

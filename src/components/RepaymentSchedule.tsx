@@ -19,7 +19,7 @@ import type {
   InstallmentItem,
   LoanRequest,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { formatMoney, formatShortDate, getDhakaTodayYmd } from '../utils/format.ts';
 import { MotionCard } from './MotionCard.tsx';
 

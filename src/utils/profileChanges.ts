@@ -5,13 +5,13 @@ import type {
   NomineeInfo,
   ProfileChangePayload,
   StructuredBdAddress,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import {
   areBdAddressesEqual,
   createEmptyBdAddress,
   formatBdAddress,
   hydrateStructuredBdAddress,
-} from './bdLocations.ts';
+} from './bangladeshLocations.ts';
 import {
   normalizeGenderToEnglish,
   normalizeMaritalStatusToEnglish,

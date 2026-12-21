@@ -46,7 +46,7 @@ import type {
   MonthlySheetData,
   MonthlySheetMemberRow,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
 import { formatMoney, getDhakaCurrentYearMonth, round2 } from '../utils/format.ts';

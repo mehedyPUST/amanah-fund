@@ -2,7 +2,7 @@ import type {
   Contribution,
   LoanRequest,
   P2pPaymentAssignment,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { round2 } from './format.ts';
 import {
   isContributionOnOrAfterProjectStart,

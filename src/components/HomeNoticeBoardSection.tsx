@@ -20,7 +20,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import { translateRoleLabel } from '../i18n/messages.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
-import type { CoopNotice, NoticePriority } from '../types/coop.ts';
+import type { CoopNotice, NoticePriority } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { ActionModal } from './ActionModal.tsx';

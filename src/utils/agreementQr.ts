@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import type { UserRegistrationDetails, UserStatus } from '../types/coop.ts';
+import type { UserRegistrationDetails, UserStatus } from '../types/cooperative.ts';
 
 export interface AgreementQrInput {
   applicantName: string;

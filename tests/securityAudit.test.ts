@@ -4,12 +4,12 @@ import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VaultState } from '../src/server/db.ts';
-import type { FundConfig, PreApprovedPhoneRecord } from '../src/types/coop.ts';
+import type { DatabaseState } from '../src/server/database.ts';
+import type { FundConfig, PreApprovedPhoneRecord } from '../src/types/cooperative.ts';
 import { decryptSensitiveObject, encryptSensitiveObject } from '../src/server/crypto.ts';
-import { escapeCsvCell } from '../src/server/coopService.ts';
-import { validateAndDecodeUpload } from '../src/server/imagekitStorage.ts';
-import { verifyPaymentReceiptImage } from '../src/server/geminiService.ts';
+import { escapeCsvCell } from '../src/server/cooperativeService.ts';
+import { validateAndDecodeUpload } from '../src/server/mediaStorageService.ts';
+import { verifyPaymentReceiptImage } from '../src/server/receiptVerificationService.ts';
 import { normalizeSafeHttpUrl, stripCrlf, toSafeHref } from '../src/utils/safeUrl.ts';
 import { mergeEmailTemplateCollections } from '../src/utils/emailTemplates.ts';
 import { generateTotpSecret } from '../src/server/totp.ts';
@@ -33,7 +33,7 @@ function buildBaseFundConfig(): FundConfig {
   };
 }
 
-function makeSecurityMockState(): VaultState {
+function makeSecurityMockState(): DatabaseState {
   const passwordHash = bcrypt.hashSync('Password123!', 10);
   const joinedAt = '2026-01-01T00:00:00.000Z';
   return {
@@ -84,17 +84,17 @@ function makeSecurityMockState(): VaultState {
   };
 }
 
-let mockState: VaultState = makeSecurityMockState();
+let mockState: DatabaseState = makeSecurityMockState();
 
-vi.mock('../src/server/db.ts', () => ({
-  initDatabase: async () => 'encrypted_local_vault' as const,
+vi.mock('../src/server/database.ts', () => ({
+  initializeDatabase: async () => 'encrypted_local_vault' as const,
   getStorageEngine: () => 'encrypted_local_vault' as const,
   getStorageDiagnostic: () => ({
     storageEngine: 'encrypted_local_vault' as const,
     storageReason: 'missing_uri' as const,
     connectionErrorCode: null,
   }),
-  loadVaultState: async () => structuredClone(mockState),
+  loadDatabaseState: async () => structuredClone(mockState),
   findActiveUserByIds: async (ids: string[]) => {
     for (const id of ids) {
       const found = mockState.users.find((u) => u.id === id && u.status === 'active');
@@ -114,12 +114,12 @@ vi.mock('../src/server/db.ts', () => ({
       activeReferences: active.map((u) => ({ name: u.name, memberCode: u.memberCode })),
     };
   },
-  updateVaultState: async (mutator: (state: VaultState) => VaultState | Promise<VaultState>) => {
+  updateDatabaseState: async (mutator: (state: DatabaseState) => DatabaseState | Promise<DatabaseState>) => {
     const next = await mutator(structuredClone(mockState));
     mockState = next;
     return structuredClone(mockState);
   },
-  registerVaultNotificationsCommitHook: () => undefined,
+  registerNotificationCommitHook: () => undefined,
   revokeSessionTokens: async (
     entries: Array<{ id: string; userId?: string; expiresAt: string }>
   ) => {

@@ -2,7 +2,7 @@ import type {
   EmailTemplateCollection,
   EmailTemplateFormat,
   EmailTemplateKey,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 
 export const EMAIL_TEMPLATE_KEYS: readonly EmailTemplateKey[] = [
   'transactionSummary',

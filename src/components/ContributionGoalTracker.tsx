@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
-import type { Contribution, FundConfig, PublicUser } from '../types/coop.ts';
+import type { Contribution, FundConfig, PublicUser } from '../types/cooperative.ts';
 import {
   formatBillingMonth,
   formatDateTime,

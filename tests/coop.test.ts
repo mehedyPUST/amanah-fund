@@ -13,7 +13,7 @@ import {
   hydrateLoanForViewer,
   hydrateProfileChangeRequestsForViewer,
   validateAndNormalizeNominees,
-} from '../src/server/coopService.ts';
+} from '../src/server/cooperativeService.ts';
 import {
   buildDigitalAgreementRecord,
   decryptActivationOtpForEmailDelivery,
@@ -28,7 +28,7 @@ import {
   decryptSensitiveObject,
   encryptSensitiveObject,
 } from '../src/server/crypto.ts';
-import type { VaultState } from '../src/server/db.ts';
+import type { DatabaseState } from '../src/server/database.ts';
 import jwt from 'jsonwebtoken';
 import {
   clearAuthCookie,
@@ -46,7 +46,7 @@ import {
   verifyActivationChallengeToken,
   verifySessionTokenToUser,
 } from '../src/server/auth.ts';
-import { findRevokedTokenIds } from '../src/server/db.ts';
+import { findRevokedTokenIds } from '../src/server/database.ts';
 import {
   isValidFourDigitPin,
   registerDeviceOnUser,
@@ -60,7 +60,7 @@ import {
   getImageKitConfig,
   uploadToImageKit,
   validateAndDecodeUpload,
-} from '../src/server/imagekitStorage.ts';
+} from '../src/server/mediaStorageService.ts';
 import {
   buildOtpAuthUri,
   generateTotpCode,
@@ -95,13 +95,13 @@ import {
   generateMonthlyFundSummaryPdfBuffer,
   getPreviousMonthKey,
   isMonthlyPdfScheduleDue,
-} from '../src/server/pdfSummaryService.ts';
+} from '../src/server/monthlyReportService.ts';
 import {
   callGroqJson,
   extractJsonObjectFromText,
   getGroqModel,
   DEFAULT_GROQ_MODEL,
-} from '../src/server/groqService.ts';
+} from '../src/server/textRewriteService.ts';
 import {
   EMAIL_TEMPLATE_KEYS,
   mergeEmailTemplateCollections,
@@ -114,7 +114,7 @@ import {
   areBdAddressesEqual,
   extractBdDistrict,
   hydrateStructuredBdAddress,
-} from '../src/utils/bdLocations.ts';
+} from '../src/utils/bangladeshLocations.ts';
 import {
   buildProfileDiffEntries,
   formatProfileChangeEntries,
@@ -127,9 +127,9 @@ import {
   setClientSessionToken,
   syncClientSessionTokenFromStorage,
 } from '../src/utils/api.ts';
-import type { LoanRequest, PublicUser } from '../src/types/coop.ts';
+import type { LoanRequest, PublicUser } from '../src/types/cooperative.ts';
 
-function makeBaseState(): VaultState {
+function makeBaseState(): DatabaseState {
   const nowYear = new Date().getUTCFullYear();
   return {
     users: [

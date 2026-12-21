@@ -69,7 +69,7 @@ import { NotificationsView } from './NotificationsView.tsx';
 import { OverviewView } from './OverviewView.tsx';
 import { PullToRefreshIndicator, usePullToRefresh } from './PullToRefresh.tsx';
 import { ActionModal } from './ActionModal.tsx';
-import { PWAUpdateButton } from './PWAUpdateButton.tsx';
+import { PwaUpdateButton } from './PwaUpdateButton.tsx';
 import { RequestQardHasanModal } from './RequestQardHasanModal.tsx';
 import { DashboardRoleSwitcher } from './SessionRolePicker.tsx';
 import { ThemeSwitcher } from './ThemeSwitcher.tsx';
@@ -92,7 +92,7 @@ import type {
   ProfileChangeRequest,
   SessionRole,
   UserRole,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { formatDateTime, formatMoney } from '../utils/format.ts';
 import { getWorkspaceToken } from '../utils/googleWorkspace.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
@@ -3192,7 +3192,7 @@ export function DashboardShell() {
             />
           </div>
 
-          <PWAUpdateButton compact className="hidden lg:inline-flex" />
+          <PwaUpdateButton compact className="hidden lg:inline-flex" />
 
           <button
             type="button"
@@ -3476,7 +3476,7 @@ export function DashboardShell() {
                   <Home className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
                   <span className="truncate">{tNav('home')}</span>
                 </Link>
-                <PWAUpdateButton
+                <PwaUpdateButton
                   fullWidth
                   align="start"
                   popoverPlacement="top"

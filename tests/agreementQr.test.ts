@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { verifyDigitalAgreementByToken } from '../src/server/coopService.ts';
+import { verifyDigitalAgreementByToken } from '../src/server/cooperativeService.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
-import type { VaultState } from '../src/server/db.ts';
-import type { UserRegistrationDetails } from '../src/types/coop.ts';
+import type { DatabaseState } from '../src/server/database.ts';
+import type { UserRegistrationDetails } from '../src/types/cooperative.ts';
 import {
   buildDigitalAgreementQrPayload,
   buildDigitalAgreementVerifyUrl,
@@ -37,7 +37,7 @@ function sampleRegistration(
   };
 }
 
-function makeTestVaultState(): VaultState {
+function makeTestVaultState(): DatabaseState {
   const activeReg = sampleRegistration();
   const pendingReviewReg = sampleRegistration({
     digitalAgreement: {

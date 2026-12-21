@@ -5,7 +5,7 @@ import type {
   MonthlyPaymentOrderRow,
   MonthlyPaymentOrdersReport,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { buildSemanticDownloadFileName } from './fileNames.ts';
 import { formatDateTime, round2 } from './format.ts';
 

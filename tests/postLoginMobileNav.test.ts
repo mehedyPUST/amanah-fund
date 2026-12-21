@@ -4,10 +4,10 @@ import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VaultState } from '../src/server/db.ts';
-import { buildDashboardBundleFromState } from '../src/server/ssrData.ts';
+import type { DatabaseState } from '../src/server/database.ts';
+import { buildDashboardBundleFromState } from '../src/server/serverSideData.ts';
 
-function makeCleanMockVaultState(): VaultState {
+function makeCleanMockVaultState(): DatabaseState {
   return {
     users: [],
     fundConfig: {
@@ -44,18 +44,18 @@ function makeCleanMockVaultState(): VaultState {
   };
 }
 
-let mockState: VaultState = makeCleanMockVaultState();
+let mockState: DatabaseState = makeCleanMockVaultState();
 
-vi.mock('../src/server/db.ts', async () => {
-  const actual = await vi.importActual<typeof import('../src/server/db.ts')>('../src/server/db.ts');
+vi.mock('../src/server/database.ts', async () => {
+  const actual = await vi.importActual<typeof import('../src/server/database.ts')>('../src/server/database.ts');
   return {
     ...actual,
-    initDatabase: async () => undefined,
-    loadVaultState: async () => structuredClone(mockState),
-    saveVaultState: async (next: VaultState) => {
+    initializeDatabase: async () => undefined,
+    loadDatabaseState: async () => structuredClone(mockState),
+    saveVaultState: async (next: DatabaseState) => {
       mockState = structuredClone(next);
     },
-    updateVaultState: async (updater: (draft: VaultState) => VaultState | void | Promise<VaultState | void>) => {
+    updateDatabaseState: async (updater: (draft: DatabaseState) => DatabaseState | void | Promise<DatabaseState | void>) => {
       const draft = structuredClone(mockState);
       const result = await updater(draft);
       mockState = result ? structuredClone(result) : draft;

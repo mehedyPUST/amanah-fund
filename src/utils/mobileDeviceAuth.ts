@@ -1,6 +1,6 @@
 'use client';
 
-import type { PublicUser, UserRole } from '../types/coop.ts';
+import type { PublicUser, UserRole } from '../types/cooperative.ts';
 
 const REGISTERED_MOBILE_ACCOUNTS_KEY = 'amanah_registered_mobile_accounts_v1';
 const SELECTED_PIN_ACCOUNT_KEY = 'amanah_selected_pin_account_id_v1';

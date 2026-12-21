@@ -1,7 +1,7 @@
 import type {
   MobileMemberOverviewIconsConfig,
   MobileMemberTileId,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 
 export type MobileMemberTileNavKey =
   | 'contributions'

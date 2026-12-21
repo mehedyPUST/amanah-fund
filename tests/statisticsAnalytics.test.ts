@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { DashboardOverview, LoanRequest, PublicUser } from '../src/types/coop.ts';
+import type { DashboardOverview, LoanRequest, PublicUser } from '../src/types/cooperative.ts';
 import {
   computeCharterProgressPct,
   computeCollectionClearanceStats,
@@ -79,7 +79,7 @@ function makeOverview(overrides: Partial<DashboardOverview> = {}): DashboardOver
       totalContributionsPool: 100000,
       amanahHeight: 100000,
       currentBalance: 75000,
-      quardHasanTotalCurrent: 25000,
+      qardHasanTotalCurrent: 25000,
       totalLoansDisbursed: 40000,
       approvedLoansDeducted: 40000,
       totalRepaid: 15000,

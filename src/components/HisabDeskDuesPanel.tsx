@@ -22,7 +22,7 @@ import type {
   P2pMemberDuesSummary,
   P2pPaymentAssignment,
   P2pTargetLoanOption,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import {
   formatCentralAccountSummary,
   isCentralAccountConfigured,

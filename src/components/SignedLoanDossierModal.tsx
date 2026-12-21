@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
-import type { LoanRequest, SignedLoanApplicationDocument } from '../types/coop.ts';
+import type { LoanRequest, SignedLoanApplicationDocument } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { formatDateOnly, formatDateTime, formatMoney } from '../utils/format.ts';
 import {

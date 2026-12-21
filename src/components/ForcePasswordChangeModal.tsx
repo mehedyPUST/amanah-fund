@@ -14,7 +14,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { PublicUser } from '../types/coop.ts';
+import type { PublicUser } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { useBodyScrollLock } from '../utils/modalLock.ts';
 

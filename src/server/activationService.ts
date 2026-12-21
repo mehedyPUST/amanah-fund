@@ -5,10 +5,10 @@ import type {
   PublicUser,
   UsedActivationOtpRecord,
   UserRegistrationDetails,
-} from '../types/coop.ts';
-import { appendAuditLog, queueEmailNotification } from './coopService.ts';
+} from '../types/cooperative.ts';
+import { appendAuditLog, queueEmailNotification } from './cooperativeService.ts';
 import { computeSha256Hash, decryptSensitiveObject, encryptSensitiveObject } from './crypto.ts';
-import type { StoredUser, VaultState } from './db.ts';
+import type { StoredUser, DatabaseState } from './database.ts';
 
 export const DIGITAL_AGREEMENT_CHARTER_VERSION =
   'Constitution Charter (Articles 1–22 · Rev. Dec 2026 · VISION-36: 2027–2036)';
@@ -198,7 +198,7 @@ export function generateNextAdminCreatedMemberId(
  * Generates a cryptographically random 6-digit numeric OTP guaranteed never to have been
  * issued or used to activate any other member in the cooperative vault's lifetime.
  */
-export function generateUniqueSixDigitOtp(state: VaultState): string {
+export function generateUniqueSixDigitOtp(state: DatabaseState): string {
   const usedSet = new Set<string>();
 
   for (const rec of state.usedActivationOtps || []) {
@@ -274,7 +274,7 @@ export function decryptActivationOtpForEmailDelivery(user: StoredUser): string |
 }
 
 export function issueMemberActivationInState(
-  state: VaultState,
+  state: DatabaseState,
   params: {
     targetUserId: string;
     admin: PublicUser;
@@ -402,7 +402,7 @@ export type VerifyActivationResult =
     };
 
 export function verifyMemberActivationInState(
-  state: VaultState,
+  state: DatabaseState,
   params: {
     userId: string;
     memberCode: string;

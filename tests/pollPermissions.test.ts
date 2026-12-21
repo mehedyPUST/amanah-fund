@@ -4,9 +4,9 @@ import {
   canUserVoteOnPoll,
   hydrateDecisionPollForViewer,
   shouldNotifyMemberForPoll,
-} from '../src/server/coopService.ts';
-import { createEmptyVaultState, type StoredUser, type VaultState } from '../src/server/db.ts';
-import type { DecisionPoll, PublicUser } from '../src/types/coop.ts';
+} from '../src/server/cooperativeService.ts';
+import { createEmptyDatabaseState, type StoredUser, type DatabaseState } from '../src/server/database.ts';
+import type { DecisionPoll, PublicUser } from '../src/types/cooperative.ts';
 
 function makeStoredUser(id: string, name: string, role: StoredUser['role'] = 'member'): StoredUser {
   return {
@@ -36,14 +36,14 @@ function toPublicUser(u: StoredUser): PublicUser {
 }
 
 function buildTestState(): {
-  state: VaultState;
+  state: DatabaseState;
   admin: StoredUser;
   shura: StoredUser;
   accounts: StoredUser;
   alice: StoredUser;
   bob: StoredUser;
 } {
-  const state = createEmptyVaultState();
+  const state = createEmptyDatabaseState();
   const admin = makeStoredUser('admin', 'Admin User', 'admin');
   const shura = makeStoredUser('shura', 'Shura Lead', 'member');
   const accounts = makeStoredUser('accounts', 'Accounts Lead', 'member');

@@ -6,7 +6,7 @@ import type {
   P2pMemberDuesSummary,
   P2pPaymentAssignment,
   PublicUser,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import { resolveMonthlyContributionTarget } from './contributionSchedule.ts';
 import { getDhakaCurrentYearMonth, round2 } from './format.ts';
 import { computeMemberP2pDuesSummary } from './p2pDues.ts';

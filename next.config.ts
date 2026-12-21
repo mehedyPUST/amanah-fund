@@ -64,13 +64,18 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
       {
-        source: '/assets/aistudio/__________Rev._ca01754a.pdf',
-        destination: '/documents/amanah-cooperative-constitution.pdf',
+        source: '/register',
+        destination: '/signup-and-agreement',
         permanent: true,
       },
       {
-        source: '/assets/aistudio/image_5fd8619d.png',
-        destination: '/images/amanah-dashboard-banner.png',
+        source: '/signin',
+        destination: '/login',
+        permanent: true,
+      },
+      {
+        source: '/verify-agreement',
+        destination: '/verify',
         permanent: true,
       },
     ];

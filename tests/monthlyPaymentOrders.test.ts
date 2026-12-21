@@ -6,7 +6,7 @@ import type {
   LoanRequest,
   P2pPaymentAssignment,
   PublicUser,
-} from '../src/types/coop.ts';
+} from '../src/types/cooperative.ts';
 import type { P2pDuesCalculationSource } from '../src/utils/p2pDues.ts';
 import {
   buildMonthlyOrderRef,

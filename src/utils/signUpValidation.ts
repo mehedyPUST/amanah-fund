@@ -4,8 +4,8 @@ import type {
   MemberGender,
   NomineeGender,
   StructuredBdAddress,
-} from '../types/coop.ts';
-import { formatBdAddress, isBdAddressComplete } from './bdLocations.ts';
+} from '../types/cooperative.ts';
+import { formatBdAddress, isBdAddressComplete } from './bangladeshLocations.ts';
 import { isValidIsoDate } from './dateInput.ts';
 import { isStrictGmailAddress, validateOptionalSecondaryEmail } from './emailValidation.ts';
 import { getDhakaTodayYmd } from './format.ts';

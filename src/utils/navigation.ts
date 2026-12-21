@@ -7,7 +7,7 @@ import type {
   PublicUser,
   SessionRole,
   UserRole,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 import {
   ALL_SESSION_ROLES,
   resolveAvailableSessionRoles,

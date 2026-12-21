@@ -23,7 +23,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import type { AppLocale } from '../i18n/config.ts';
-import type { MemberSummary, PublicUser } from '../types/coop.ts';
+import type { MemberSummary, PublicUser } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { downloadMembershipApplicationPdf } from '../utils/applicationFormPdf.ts';
 import { formatDateTime, isPdfFileUrl } from '../utils/format.ts';

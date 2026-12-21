@@ -71,7 +71,7 @@ import type {
   UploadDocumentCategory,
   UserRole,
   UserStatus,
-} from '../types/coop.ts';
+} from '../types/cooperative.ts';
 
 type TotpChallengeHandler = (message: string) => Promise<string | null>;
 let totpChallengeHandler: TotpChallengeHandler | null = null;
@@ -1050,7 +1050,7 @@ export const api = {
       reader.onerror = () => reject(new Error('Failed to read selected receipt image.'));
       reader.readAsDataURL(file);
     });
-    return apiRequest<{ extraction: ReceiptAiExtraction }>('/api/gemini/verify-receipt', {
+    return apiRequest<{ extraction: ReceiptAiExtraction }>('/api/receipts/verify', {
       method: 'POST',
       body: JSON.stringify({ imageBase64 }),
     });
@@ -1565,7 +1565,7 @@ export const api = {
     }),
 
   getActiveMembers: () =>
-    apiRequest<{ members: import('../types/coop.ts').ActiveMemberDirectoryItem[] }>(
+    apiRequest<{ members: import('../types/cooperative.ts').ActiveMemberDirectoryItem[] }>(
       '/api/members/active'
     ),
   getMemberProfile: (memberId: string) =>
@@ -1573,7 +1573,7 @@ export const api = {
       `/api/members/${encodeURIComponent(memberId)}/profile`
     ),
   getMemberKyc: (memberId: string) =>
-    apiRequest<{ kyc: import('../types/coop.ts').MemberKycDossier }>(
+    apiRequest<{ kyc: import('../types/cooperative.ts').MemberKycDossier }>(
       `/api/members/${encodeURIComponent(memberId)}/kyc`
     ),
   getCommittees: () =>
@@ -1750,7 +1750,7 @@ export const api = {
       monthlyContributionNote?: string;
     }
   ) =>
-    apiRequest<{ config: FundConfig }>('/api/admin/config', {
+    apiRequest<{ config: FundConfig }>('/api/admin/fund-config', {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
@@ -2054,11 +2054,11 @@ export const api = {
     }),
   rsvpMeeting: (
     id: string,
-    payload: { decision: import('../types/coop.ts').MeetingRsvpDecision; note?: string }
+    payload: { decision: import('../types/cooperative.ts').MeetingRsvpDecision; note?: string }
   ) =>
     apiRequest<{
       meeting: CoopMeeting;
-      rescheduleRequest?: import('../types/coop.ts').MeetingRescheduleRequest | null;
+      rescheduleRequest?: import('../types/cooperative.ts').MeetingRescheduleRequest | null;
     }>(`/api/meetings/${id}/rsvp`, {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -2074,7 +2074,7 @@ export const api = {
   ) =>
     apiRequest<{
       meeting: CoopMeeting;
-      request: import('../types/coop.ts').MeetingRescheduleRequest;
+      request: import('../types/cooperative.ts').MeetingRescheduleRequest;
       notifiedCount: number;
     }>(`/api/meetings/${meetingId}/reschedule-requests/${requestId}/respond`, {
       method: 'POST',
@@ -2216,20 +2216,20 @@ export const api = {
       35_000
     ),
   getPreApprovedPhones: () =>
-    apiRequest<{ phones: PreApprovedPhoneRecord[] }>('/api/admin/preapproved-phones'),
+    apiRequest<{ phones: PreApprovedPhoneRecord[] }>('/api/admin/pre-approved-phones'),
   addPreApprovedPhones: (payload: { phone?: string; phones?: string; label?: string }) =>
     apiRequest<{
       phones: PreApprovedPhoneRecord[];
       added: string[];
       duplicates: string[];
       invalid: string[];
-    }>('/api/admin/preapproved-phones', {
+    }>('/api/admin/pre-approved-phones', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
   removePreApprovedPhone: (id: string) =>
     apiRequest<{ ok: boolean; id: string; phones: PreApprovedPhoneRecord[] }>(
-      `/api/admin/preapproved-phones/${encodeURIComponent(id)}`,
+      `/api/admin/pre-approved-phones/${encodeURIComponent(id)}`,
       {
         method: 'DELETE',
       }
@@ -2314,7 +2314,7 @@ export const api = {
     title?: string;
     tone?: AiRewriteTone;
   }) =>
-    apiRequest<{ result: AiRewriteResult }>('/api/ai/rewrite', {
+    apiRequest<{ result: AiRewriteResult }>('/api/assistant/rewrite', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

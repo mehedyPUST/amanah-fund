@@ -21,7 +21,7 @@ import { translateRoleLabel } from '../i18n/messages.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import { setMobileBrowseMode } from '../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
-import { PWAUpdateButton } from './PWAUpdateButton.tsx';
+import { PwaUpdateButton } from './PwaUpdateButton.tsx';
 import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 
 export function Navbar() {
@@ -340,7 +340,7 @@ export function Navbar() {
             className="hidden lg:inline-flex"
           />
 
-          <PWAUpdateButton compact className="hidden lg:inline-flex" />
+          <PwaUpdateButton compact className="hidden lg:inline-flex" />
 
           <ThemeSwitcher
             variant="icon"
@@ -505,7 +505,7 @@ export function Navbar() {
             </div>
 
               <div className="pt-1.5 border-t border-slate-200/80 dark:border-[#163948] flex flex-col gap-1.5">
-                <PWAUpdateButton
+                <PwaUpdateButton
                   fullWidth
                   align="start"
                   popoverPlacement="bottom"

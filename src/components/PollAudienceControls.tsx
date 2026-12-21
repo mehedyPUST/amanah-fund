@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Eye, Lock, Search, Users, Vote } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { PollAudience, PollBallotMode } from '../types/coop.ts';
+import type { PollAudience, PollBallotMode } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 
 export interface PollDirectoryMember {

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
-import type { PreApprovedPhoneRecord, PublicUser } from '../types/coop.ts';
+import type { PreApprovedPhoneRecord, PublicUser } from '../types/cooperative.ts';
 import { api } from '../utils/api.ts';
 import { formatShortDate } from '../utils/format.ts';
 import { parseMultipleBdMobiles } from '../utils/phoneWhitelist.ts';

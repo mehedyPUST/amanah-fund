@@ -2,7 +2,7 @@ import http from 'node:http';
 import { Socket } from 'node:net';
 import cookieParser from 'cookie-parser';
 import express from 'express';
-import { initDatabase } from './db.ts';
+import { initializeDatabase } from './database.ts';
 import { apiRouter, syncOverdueInstallments } from './routes.ts';
 
 let cachedExpressApp: express.Express | null = null;
@@ -33,7 +33,7 @@ function getExpressApp(): express.Express {
       if (err?.type === 'entity.too.large' || err?.status === 413) {
         return res.status(413).json({ error: 'Request payload exceeds the maximum allowed size.' });
       }
-      console.error('[VercelAPI] Unhandled Express error:', err);
+      console.error('[ApiHandler] Unhandled Express error:', err);
       if (!res.headersSent) {
         return res.status(500).json({ error: 'Server error while processing request.' });
       }
@@ -60,11 +60,11 @@ function buildWebHeaders(nodeRes: http.ServerResponse): Headers {
   return headers;
 }
 
-export async function handleVercelApiRequest(request: Request): Promise<Response> {
+export async function handleApiRequest(request: Request): Promise<Response> {
   try {
-    await initDatabase();
+    await initializeDatabase();
   } catch (err) {
-    console.error('[VercelAPI] Database initialization failed:', err);
+    console.error('[ApiHandler] Database initialization failed:', err);
     return new Response(
       JSON.stringify({ error: 'Database service temporarily unavailable. Please retry shortly.' }),
       {

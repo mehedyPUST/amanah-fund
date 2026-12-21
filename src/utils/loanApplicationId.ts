@@ -1,4 +1,4 @@
-import type { LoanRequest } from '../types/coop.ts';
+import type { LoanRequest } from '../types/cooperative.ts';
 import { getDhakaCurrentYearMonth } from './format.ts';
 import { isLoanOnOrAfterProjectStart } from './projectDates.ts';
 

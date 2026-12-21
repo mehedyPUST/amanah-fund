@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { AppLocale } from '../i18n/config.ts';
 import { translateRoleLabel } from '../i18n/messages.ts';
-import type { SessionRole } from '../types/coop.ts';
+import type { SessionRole } from '../types/cooperative.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
 
 export interface AccessDeniedModalProps {

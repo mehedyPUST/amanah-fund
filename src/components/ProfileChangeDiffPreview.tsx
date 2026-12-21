@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRight, FileCheck2 } from 'lucide-react';
-import type { ProfileChangeRequest } from '../types/coop.ts';
+import type { ProfileChangeRequest } from '../types/cooperative.ts';
 import { formatDateTime } from '../utils/format.ts';
 import { normalizeGenderToEnglish, normalizeRelationToEnglish } from '../utils/inputLanguage.ts';
 import { buildProfileDiffEntries } from '../utils/profileChanges.ts';
