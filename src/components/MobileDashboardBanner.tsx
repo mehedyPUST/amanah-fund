@@ -1,48 +1,54 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import {
-  AboutSecurityIcon,
-  ActiveBorrowersIcon,
-  ContributionIcon,
-  ManagerDeskIcon,
-  QardHasanIcon,
-  VotingIcon,
-  type TileIconComponent,
-} from './MobileTileIcons.tsx';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type {
   DashboardOverview,
   DashboardSectionId,
   LoanRequest,
   PublicUser,
 } from '../types/coop.ts';
+import {
+  getDhakaMultiCalendarDate,
+  type MultiCalendarDate,
+} from '../utils/calendarDates.ts';
 import { formatMoney, formatShortDate } from '../utils/format.ts';
 import { triggerHaptic } from '../utils/haptics.ts';
 import { resolveDashboardRoleAccess } from '../utils/navigation.ts';
-
-const LIFECYCLE_IMAGE_URL =
-  'https://i.ibb.co.com/S4dSNDDf/Gemini-Generated-Image-78977406ad2fca69.jpg';
+import {
+  AboutSecurityIcon,
+  ActiveBorrowersIcon,
+  CharterIcon,
+  ContributionIcon,
+  ManagerDeskIcon,
+  MeetingsIcon,
+  QardHasanIcon,
+  VotingIcon,
+  type TileIconComponent,
+} from './MobileTileIcons.tsx';
 
 type BannerHue = 'emerald' | 'teal' | 'amber' | 'sky';
+
+type SlideVisual =
+  | { kind: 'brand' }
+  | { kind: 'ring'; pct: number; strokeClass: string; textClass: string }
+  | { kind: 'icon'; Icon: TileIconComponent; boxClass: string; iconClass: string };
 
 interface BannerSlide {
   id: string;
   hue: BannerHue;
+  isToday?: boolean;
   kicker: string;
   kickerClass: string;
   title: string;
   isNumericTitle?: boolean;
   titleSuffix?: string;
   subtitle: string;
+  subtitleParts?: Array<{ text: string; className?: string; mono?: boolean }>;
   isProseSubtitle?: boolean;
-  visual:
-    | { kind: 'brand' }
-    | { kind: 'investment' }
-    | { kind: 'ring'; pct: number; strokeClass: string; textClass: string }
-    | { kind: 'icon'; Icon: TileIconComponent; boxClass: string; iconClass: string };
+  visual: SlideVisual;
   onClick: () => void;
 }
 
@@ -72,25 +78,47 @@ const CARD_SURFACE_CLASS: Record<BannerHue, string> = {
 };
 
 const ACTIVE_BAR_CLASS: Record<BannerHue, string> = {
-  emerald: 'bg-emerald-600 dark:bg-emerald-400',
-  teal: 'bg-teal-600 dark:bg-teal-400',
-  amber: 'bg-amber-600 dark:bg-amber-400',
-  sky: 'bg-sky-600 dark:bg-sky-400',
+  emerald: 'bg-emerald-600 dark:bg-emerald-400 classic:bg-[#f85606]',
+  teal: 'bg-teal-600 dark:bg-teal-400 classic:bg-[#f85606]',
+  amber: 'bg-amber-600 dark:bg-amber-400 classic:bg-[#f85606]',
+  sky: 'bg-sky-600 dark:bg-sky-400 classic:bg-[#f85606]',
 };
 
 const CHEVRON_CLASS: Record<BannerHue, string> = {
-  emerald: 'text-emerald-700 dark:text-emerald-400',
-  teal: 'text-teal-700 dark:text-teal-400',
-  amber: 'text-amber-700 dark:text-amber-400',
-  sky: 'text-sky-700 dark:text-sky-400',
+  emerald: 'text-emerald-700 dark:text-emerald-400 classic:text-[#f85606]',
+  teal: 'text-teal-700 dark:text-teal-400 classic:text-[#f85606]',
+  amber: 'text-amber-700 dark:text-amber-400 classic:text-[#f85606]',
+  sky: 'text-sky-700 dark:text-sky-400 classic:text-[#f85606]',
 };
 
 const CORNER_GLOW_CLASS: Record<BannerHue, string> = {
-  emerald: 'from-emerald-400/14 via-teal-400/6 to-transparent dark:from-emerald-500/14 dark:via-teal-500/6',
-  teal: 'from-teal-400/14 via-emerald-400/6 to-transparent dark:from-teal-500/14 dark:via-emerald-500/6',
-  amber: 'from-amber-400/14 via-orange-400/6 to-transparent dark:from-amber-500/14 dark:via-orange-500/6',
-  sky: 'from-sky-400/14 via-teal-400/6 to-transparent dark:from-sky-500/14 dark:via-teal-500/6',
+  emerald:
+    'from-emerald-400/14 via-teal-400/6 to-transparent dark:from-emerald-500/14 dark:via-teal-500/6 classic:hidden',
+  teal: 'from-teal-400/14 via-emerald-400/6 to-transparent dark:from-teal-500/14 dark:via-emerald-500/6 classic:hidden',
+  amber:
+    'from-amber-400/14 via-orange-400/6 to-transparent dark:from-amber-500/14 dark:via-orange-500/6 classic:hidden',
+  sky: 'from-sky-400/14 via-teal-400/6 to-transparent dark:from-sky-500/14 dark:via-teal-500/6 classic:hidden',
 };
+
+const ICON_BOX_EMERALD =
+  'bg-emerald-50/90 dark:bg-[#023430] border-emerald-700/18 dark:border-[#0B5340] classic:bg-[#fff5ef] classic:border-[#ffc6a6]';
+const ICON_CLASS_EMERALD =
+  'text-emerald-700 dark:text-emerald-300 classic:text-[#f85606]';
+
+const ICON_BOX_TEAL =
+  'bg-teal-50/90 dark:bg-[#042E38] border-teal-700/18 dark:border-[#114B59] classic:bg-[#fff5ef] classic:border-[#ffc6a6]';
+const ICON_CLASS_TEAL =
+  'text-teal-700 dark:text-teal-300 classic:text-[#f85606]';
+
+const ICON_BOX_AMBER =
+  'bg-amber-50/90 dark:bg-[#291F05] border-amber-700/20 dark:border-[#5C4408] classic:bg-[#fff5ef] classic:border-[#ffc6a6]';
+const ICON_CLASS_AMBER =
+  'text-amber-700 dark:text-amber-300 classic:text-[#c43c00]';
+
+const ICON_BOX_SKY =
+  'bg-sky-50/90 dark:bg-[#06293B] border-sky-700/20 dark:border-[#144B66] classic:bg-[#fff5ef] classic:border-[#ffc6a6]';
+const ICON_CLASS_SKY =
+  'text-sky-700 dark:text-sky-300 classic:text-[#f85606]';
 
 function SlideProgressRing({
   pct,
@@ -155,6 +183,7 @@ export function MobileDashboardBanner({
   onOpenSheet,
   onNavigate,
 }: MobileDashboardBannerProps) {
+  const locale = useLocale();
   const tCommon = useTranslations('Common');
   const tDash = useTranslations('Dashboard');
   const tLife = useTranslations('Public.hero.lifecycle');
@@ -163,12 +192,30 @@ export function MobileDashboardBanner({
   const [mouseHovered, setMouseHovered] = useState(false);
   const [touchInteracting, setTouchInteracting] = useState(false);
   const [bannerImgFailed, setBannerImgFailed] = useState(false);
-  const [investmentImgFailed, setInvestmentImgFailed] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [isPageHidden, setIsPageHidden] = useState(false);
+  const [todayCalendar, setTodayCalendar] = useState<MultiCalendarDate | null>(null);
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const resumeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const syncCalendar = () => {
+      setTodayCalendar(getDhakaMultiCalendarDate(new Date(), locale));
+    };
+    syncCalendar();
+    const timer = window.setInterval(syncCalendar, 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncCalendar();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [locale]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -211,32 +258,70 @@ export function MobileDashboardBanner({
 
   const slides: BannerSlide[] = useMemo(() => {
     const list: BannerSlide[] = [
+      // Slide 1: Dynamic Today's Date (Asia/Dhaka + Bangladesh Hijri & Bangabda)
+      {
+        id: 'today-date',
+        hue: 'emerald',
+        isToday: true,
+        kicker: todayCalendar?.todayLabel ?? (locale === 'bn' ? 'আজ' : 'Today'),
+        kickerClass: 'text-emerald-700 dark:text-[#00ED64]',
+        title: todayCalendar?.headline ?? '',
+        subtitle: todayCalendar?.secondaryLine ?? '',
+        subtitleParts: todayCalendar
+          ? [
+              ...(todayCalendar.hijri
+                ? [
+                    {
+                      text: todayCalendar.hijri,
+                      className: 'font-medium text-emerald-700 dark:text-[#00ED64] classic:text-[#f85606]',
+                    },
+                  ]
+                : []),
+              {
+                text: todayCalendar.bangla,
+                className: 'text-slate-600 dark:text-slate-300',
+              },
+            ]
+          : undefined,
+        visual: {
+          kind: 'icon',
+          Icon: CalendarDays as unknown as TileIconComponent,
+          boxClass: ICON_BOX_EMERALD,
+          iconClass: ICON_CLASS_EMERALD,
+        },
+        onClick: () => onOpenSheet('pulse'),
+      },
+
+      // Slide 2: Brand Charter & Fund Maturity
       {
         id: 'brand-charter',
         hue: 'emerald',
         kicker: phase === 'qard_hasan' ? tDash('phase1Title') : tDash('phase2Title'),
-        kickerClass: 'text-emerald-700 dark:text-emerald-400',
+        kickerClass: 'text-emerald-700 dark:text-emerald-400 classic:text-[#c43c00]',
         title: config.fundName,
         subtitle: `${tDash('targetMaturity', { date: formatShortDate(config.maturityDate) })} · ${tCommon('daysRemaining', { days: daysUntilMaturity })}`,
+        subtitleParts: [
+          {
+            text: tDash('targetMaturity', { date: formatShortDate(config.maturityDate) }),
+            className: 'text-slate-600 dark:text-slate-300',
+            mono: true,
+          },
+          {
+            text: tCommon('daysRemaining', { days: daysUntilMaturity }),
+            className: 'text-amber-700 dark:text-amber-400 classic:text-[#c43c00] font-semibold',
+            mono: true,
+          },
+        ],
         visual: { kind: 'brand' },
         onClick: () => onOpenSheet('pulse'),
       },
-      {
-        id: 'halal-investment',
-        hue: 'teal',
-        kicker: tLife('stage2Index'),
-        kickerClass: 'text-teal-700 dark:text-teal-400',
-        title: tLife('stage2Title'),
-        subtitle: config.halalInvestmentThesis || tLife('caption'),
-        isProseSubtitle: true,
-        visual: { kind: 'investment' },
-        onClick: () => onOpenSheet('pulse'),
-      },
+
+      // Slide 3: Monthly Savings Collection Pulse
       {
         id: 'monthly-pulse',
         hue: 'teal',
         kicker: tDash('sheets.pulseTitle', { month: treasury.thisMonthKey }),
-        kickerClass: 'text-teal-700 dark:text-teal-400',
+        kickerClass: 'text-teal-700 dark:text-teal-400 classic:text-[#c43c00]',
         title: formatMoney(treasury.thisMonthContributionCollected, ccy),
         isNumericTitle: true,
         titleSuffix: `/ ${formatMoney(treasury.thisMonthContributionTarget, ccy)}`,
@@ -249,13 +334,32 @@ export function MobileDashboardBanner({
         visual: {
           kind: 'ring',
           pct: thisMonthContribPct,
-          strokeClass: 'stroke-teal-600 dark:stroke-teal-400',
-          textClass: 'text-teal-800 dark:text-teal-300',
+          strokeClass: 'stroke-teal-600 dark:stroke-teal-400 classic:stroke-[#f85606]',
+          textClass: 'text-teal-800 dark:text-teal-300 classic:text-[#c43c00]',
+        },
+        onClick: () => onOpenSheet('pulse'),
+      },
+
+      // Slide 4: Halal Investment & Cooperative Roadmap (local icon, zero fragile external URL)
+      {
+        id: 'halal-investment',
+        hue: 'sky',
+        kicker: tLife('stage2Index'),
+        kickerClass: 'text-sky-700 dark:text-sky-400 classic:text-[#c43c00]',
+        title: tLife('stage2Title'),
+        subtitle: config.halalInvestmentThesis || tLife('caption'),
+        isProseSubtitle: true,
+        visual: {
+          kind: 'icon',
+          Icon: QardHasanIcon,
+          boxClass: ICON_BOX_SKY,
+          iconClass: ICON_CLASS_SKY,
         },
         onClick: () => onOpenSheet('pulse'),
       },
     ];
 
+    // Slide 5: Role-Aware Operational Desk / Member Personal Standing
     if (isAdmin) {
       list.push({
         id: 'admin-queues',
@@ -263,8 +367,8 @@ export function MobileDashboardBanner({
         kicker: tDash('mobile.banner.governanceStatus'),
         kickerClass:
           totalQueueCount > 0
-            ? 'text-amber-700 dark:text-amber-400'
-            : 'text-emerald-700 dark:text-emerald-400',
+            ? 'text-amber-700 dark:text-amber-400 classic:text-[#c43c00]'
+            : 'text-emerald-700 dark:text-emerald-400 classic:text-[#c43c00]',
         title:
           totalQueueCount > 0
             ? tDash('mobile.banner.pendingApprovalsCount', { count: totalQueueCount })
@@ -277,14 +381,8 @@ export function MobileDashboardBanner({
         visual: {
           kind: 'icon',
           Icon: ManagerDeskIcon,
-          boxClass:
-            totalQueueCount > 0
-              ? 'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:bg-none dark:bg-[#291F05] border-amber-700/20 dark:border-[#5C4408]'
-              : 'bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:bg-none dark:bg-[#023430] border-emerald-700/20 dark:border-[#0B5340]',
-          iconClass:
-            totalQueueCount > 0
-              ? 'text-amber-700 mdb-icon-gold'
-              : 'text-emerald-700 mdb-icon-emerald',
+          boxClass: totalQueueCount > 0 ? ICON_BOX_AMBER : ICON_BOX_EMERALD,
+          iconClass: totalQueueCount > 0 ? ICON_CLASS_AMBER : ICON_CLASS_EMERALD,
         },
         onClick: () =>
           totalQueueCount > 0 ? onOpenSheet('queues') : onNavigate('committee-desk'),
@@ -294,7 +392,7 @@ export function MobileDashboardBanner({
         id: 'member-due-reminder',
         hue: 'amber',
         kicker: tDash('mobile.banner.monthlyDuesReminder'),
-        kickerClass: 'text-amber-700 dark:text-amber-400',
+        kickerClass: 'text-amber-700 dark:text-amber-400 classic:text-[#c43c00]',
         title: formatMoney(personal.dueContributionAmount, ccy),
         isNumericTitle: true,
         titleSuffix: tDash('mobile.banner.dueNowSuffix'),
@@ -305,9 +403,8 @@ export function MobileDashboardBanner({
         visual: {
           kind: 'icon',
           Icon: ContributionIcon,
-          boxClass:
-            'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:bg-none dark:bg-[#291F05] border-amber-700/20 dark:border-[#5C4408]',
-          iconClass: 'text-amber-700 mdb-icon-gold',
+          boxClass: ICON_BOX_AMBER,
+          iconClass: ICON_CLASS_AMBER,
         },
         onClick: () => onNavigate('monthly-contribution'),
       });
@@ -316,15 +413,16 @@ export function MobileDashboardBanner({
         id: 'member-loan-progress',
         hue: 'sky',
         kicker: `${tDash('alerts.activeLoanRequest')} · ${loanProgress.loan.id}`,
-        kickerClass: 'text-sky-700 dark:text-sky-400',
+        kickerClass: 'text-sky-700 dark:text-sky-400 classic:text-[#c43c00]',
         title: formatMoney(loanProgress.loan.amount, ccy),
         isNumericTitle: true,
         subtitle: loanProgress.stageCaption,
+        isProseSubtitle: true,
         visual: {
           kind: 'ring',
           pct: loanProgress.progressPct,
-          strokeClass: 'stroke-sky-600 dark:stroke-sky-400',
-          textClass: 'text-sky-800 dark:text-sky-300',
+          strokeClass: 'stroke-sky-600 dark:stroke-sky-400 classic:stroke-[#f85606]',
+          textClass: 'text-sky-800 dark:text-sky-300 classic:text-[#c43c00]',
         },
         onClick: () =>
           onNavigate(
@@ -336,7 +434,7 @@ export function MobileDashboardBanner({
         id: 'member-standing',
         hue: 'teal',
         kicker: `${tDash('mobile.banner.yourStanding')} · ${user.memberCode}`,
-        kickerClass: 'text-teal-700 dark:text-teal-400',
+        kickerClass: 'text-teal-700 dark:text-teal-400 classic:text-[#c43c00]',
         title: formatMoney(personal.totalContributed, ccy),
         isNumericTitle: true,
         subtitle: tDash('mobile.banner.depositsVerifiedZeroDue', {
@@ -345,21 +443,21 @@ export function MobileDashboardBanner({
         visual: {
           kind: 'icon',
           Icon: AboutSecurityIcon,
-          boxClass:
-            'bg-gradient-to-br from-teal-50 via-teal-50/85 to-teal-100/90 dark:bg-none dark:bg-[#042E38] border-teal-700/20 dark:border-[#114B59]',
-          iconClass: 'text-teal-700 mdb-icon-teal',
+          boxClass: ICON_BOX_TEAL,
+          iconClass: ICON_CLASS_TEAL,
         },
         onClick: () => onNavigate('my-amanah'),
       });
     }
 
+    // Slide 6: Governance Ballots / Upcoming Meetings / Qard Hasan Liquidity Reserve
     const totalOpenBallots = treasury.pendingVotesCount + treasury.openDecisionPollsCount;
     if (totalOpenBallots > 0) {
       list.push({
         id: 'open-ballots',
         hue: 'amber',
         kicker: tDash('mobile.banner.shuraBallotsOpen'),
-        kickerClass: 'text-amber-700 dark:text-amber-400',
+        kickerClass: 'text-amber-700 dark:text-amber-400 classic:text-[#c43c00]',
         title: tDash('mobile.banner.activeBallotsCount', { count: totalOpenBallots }),
         subtitle: tDash('mobile.banner.ballotsBreakdown', {
           loans: treasury.pendingVotesCount,
@@ -368,18 +466,38 @@ export function MobileDashboardBanner({
         visual: {
           kind: 'icon',
           Icon: VotingIcon,
-          boxClass:
-            'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:bg-none dark:bg-[#291F05] border-amber-700/20 dark:border-[#5C4408]',
-          iconClass: 'text-amber-700 mdb-icon-gold',
+          boxClass: ICON_BOX_AMBER,
+          iconClass: ICON_CLASS_AMBER,
         },
         onClick: () => onNavigate('voting'),
+      });
+    } else if (treasury.upcomingMeetingsCount > 0) {
+      list.push({
+        id: 'upcoming-meetings',
+        hue: 'sky',
+        kicker: tDash('mobile.banner.upcomingMeetingKicker'),
+        kickerClass: 'text-sky-700 dark:text-sky-400 classic:text-[#c43c00]',
+        title: tDash('mobile.banner.scheduledMeetingsCount', {
+          count: treasury.upcomingMeetingsCount,
+        }),
+        subtitle: tDash('mobile.banner.meetingsLiquidityMeta', {
+          amount: formatMoney(treasury.availableLiquidity, ccy),
+          members: treasury.activeMembersCount,
+        }),
+        visual: {
+          kind: 'icon',
+          Icon: MeetingsIcon,
+          boxClass: ICON_BOX_SKY,
+          iconClass: ICON_CLASS_SKY,
+        },
+        onClick: () => onNavigate('meetings'),
       });
     } else {
       list.push({
         id: 'liquidity-reserve',
-        hue: 'sky',
+        hue: 'emerald',
         kicker: `${tDash('kpi.liquidityReserve')} · ${tDash('quickCards.zeroInterest')}`,
-        kickerClass: 'text-sky-700 dark:text-sky-400',
+        kickerClass: 'text-emerald-700 dark:text-emerald-400 classic:text-[#c43c00]',
         title: formatMoney(treasury.availableLiquidity, ccy),
         isNumericTitle: true,
         subtitle: tDash('mobile.banner.liquidityStatsMeta', {
@@ -389,9 +507,8 @@ export function MobileDashboardBanner({
         visual: {
           kind: 'icon',
           Icon: ActiveBorrowersIcon,
-          boxClass:
-            'bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:bg-none dark:bg-[#023430] border-emerald-700/20 dark:border-[#0B5340]',
-          iconClass: 'text-emerald-700 mdb-icon-emerald',
+          boxClass: ICON_BOX_EMERALD,
+          iconClass: ICON_CLASS_EMERALD,
         },
         onClick: () =>
           treasury.activeBorrowers.length > 0
@@ -409,6 +526,7 @@ export function MobileDashboardBanner({
     daysUntilMaturity,
     isAdmin,
     loanProgress,
+    locale,
     onNavigate,
     onOpenSheet,
     personal.approvedContributionsCount,
@@ -421,6 +539,7 @@ export function MobileDashboardBanner({
     tDash,
     tLife,
     thisMonthContribPct,
+    todayCalendar,
     totalQueueCount,
     treasury.activeBorrowers.length,
     treasury.activeMembersCount,
@@ -436,6 +555,7 @@ export function MobileDashboardBanner({
     treasury.thisMonthContributionTarget,
     treasury.thisMonthDueRemaining,
     treasury.thisMonthKey,
+    treasury.upcomingMeetingsCount,
     user.memberCode,
   ]);
 
@@ -505,15 +625,13 @@ export function MobileDashboardBanner({
         scheduleInteractionResume(1600);
       }}
       onTouchCancel={() => scheduleInteractionResume(1200)}
-      className={`relative w-full min-h-[124px] sm:min-h-[132px] overflow-hidden rounded-2xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.56)] transition-colors duration-300 select-none ${CARD_SURFACE_CLASS[currentSlide.hue]}`}
+      className={`relative w-full min-h-[126px] sm:min-h-[132px] overflow-hidden rounded-2xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] classic:ring-0 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_30px_-12px_rgba(0,0,0,0.56)] transition-colors duration-300 select-none ${CARD_SURFACE_CLASS[currentSlide.hue]}`}
     >
-      {/* Subtle geometric accent shimmer */}
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute -top-10 -right-10 w-44 h-44 rounded-full bg-gradient-to-br blur-2xl transition-colors duration-300 ${CORNER_GLOW_CLASS[currentSlide.hue]}`}
       />
 
-      {/* Persistent Horizontal Slide Track (Zero Unmount/Remount — Images Load Once) */}
       <motion.div
         animate={{ x: `-${safeIndex * 100}%` }}
         transition={
@@ -521,7 +639,7 @@ export function MobileDashboardBanner({
             ? { duration: 0.01 }
             : { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
         }
-        className="relative z-10 flex items-stretch w-full min-h-[124px] sm:min-h-[132px] will-change-transform"
+        className="relative z-10 flex items-stretch w-full min-h-[126px] sm:min-h-[132px] will-change-transform"
       >
         {slides.map((slide, idx) => {
           const isActive = idx === safeIndex;
@@ -535,54 +653,34 @@ export function MobileDashboardBanner({
               }}
               tabIndex={isActive ? 0 : -1}
               aria-hidden={!isActive}
-              aria-label={`${slide.kicker} · ${slide.title}`}
-              className={`w-full min-h-[124px] sm:min-h-[132px] shrink-0 px-4 pt-3 pb-7 sm:px-5 sm:pt-3.5 sm:pb-7 flex items-center justify-between gap-2.5 text-left cursor-pointer active:opacity-95 transition-opacity ${
+              aria-label={slide.title ? `${slide.kicker} · ${slide.title}` : slide.kicker}
+              className={`w-full min-h-[126px] sm:min-h-[132px] shrink-0 px-4 pt-3 pb-7 sm:px-5 sm:pt-3.5 sm:pb-7 flex items-center justify-between gap-2.5 text-left cursor-pointer active:opacity-95 transition-opacity ${
                 isActive ? 'pointer-events-auto' : 'pointer-events-none'
               }`}
             >
-              {slide.visual.kind === 'brand' ? (
-                <>
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 leading-snug line-clamp-1">
-                      {slide.kicker}
-                    </div>
-                    <h2 className="text-[15.5px] sm:text-base font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">
-                      {slide.title}
-                    </h2>
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-mono tabular-nums leading-snug">
-                      <span className="text-slate-600 dark:text-slate-300">
-                        {tDash('targetMaturity', { date: formatShortDate(config.maturityDate) })}
-                      </span>
-                      <span aria-hidden="true" className="text-slate-400 dark:text-slate-600">
-                        ·
-                      </span>
-                      <span className="text-amber-700 dark:text-amber-400 font-semibold">
-                        {tCommon('daysRemaining', { days: daysUntilMaturity })}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    {!bannerImgFailed && (
-                      <div className="w-[122px] sm:w-[160px] h-[74px] sm:h-[86px] overflow-hidden flex items-center justify-center pointer-events-none select-none">
-                        <img
-                          src="/images/amanah-dashboard-banner.png"
-                          alt=""
-                          aria-hidden="true"
-                          onError={() => setBannerImgFailed(true)}
-                          className="w-full h-full object-contain scale-[1.55] mix-blend-multiply dark:invert dark:hue-rotate-180 dark:mix-blend-screen dark:opacity-90"
-                        />
+              {/* Content Column */}
+              <div className="flex-1 min-w-0 space-y-1">
+                {slide.isToday ? (
+                  todayCalendar ? (
+                    <>
+                      <div>
+                        <span className="inline-block font-display text-[15px] font-bold tracking-tight text-slate-900 dark:text-white border-b-2 border-emerald-600/75 dark:border-[#00ED64]/75 classic:border-[#f85606] pb-0.5 leading-none">
+                          {slide.kicker}
+                        </span>
                       </div>
-                    )}
-                    <ChevronRight
-                      className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="flex-1 min-w-0 space-y-0.5">
+                      <h2 className="text-[15px] sm:text-base font-bold tracking-tight text-slate-900 dark:text-white leading-snug truncate tabular-nums">
+                        {slide.title}
+                      </h2>
+                    </>
+                  ) : (
+                    <div className="space-y-1.5" aria-hidden="true">
+                      <div className="h-4 w-10 rounded bg-slate-200/70 dark:bg-slate-700/60" />
+                      <div className="h-5 w-44 rounded bg-slate-200/70 dark:bg-slate-700/60" />
+                      <div className="h-3.5 w-52 rounded bg-slate-200/60 dark:bg-slate-700/50" />
+                    </div>
+                  )
+                ) : (
+                  <>
                     <div
                       className={`text-xs font-semibold leading-snug truncate ${slide.kickerClass}`}
                     >
@@ -590,7 +688,7 @@ export function MobileDashboardBanner({
                     </div>
                     <div className="flex items-baseline gap-1.5 min-w-0">
                       <h2
-                        className={`text-[15px] sm:text-base font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate ${
+                        className={`text-[15.5px] sm:text-base font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate ${
                           slide.isNumericTitle ? 'font-mono tabular-nums' : ''
                         }`}
                       >
@@ -602,6 +700,33 @@ export function MobileDashboardBanner({
                         </span>
                       )}
                     </div>
+                  </>
+                )}
+
+                {(!slide.isToday || todayCalendar) &&
+                  (slide.subtitleParts && slide.subtitleParts.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-snug tabular-nums">
+                      {slide.subtitleParts.map((part, pIdx) => (
+                        <span key={`${slide.id}-p-${pIdx}`} className="inline-flex items-center gap-1.5">
+                          {pIdx > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className="text-slate-400 dark:text-slate-600"
+                            >
+                              ·
+                            </span>
+                          )}
+                          <span
+                            className={`${part.mono ? 'font-mono' : ''} ${
+                              part.className || 'text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {part.text}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
                     <div
                       className={`text-xs text-slate-600 dark:text-slate-300 leading-snug truncate ${
                         slide.isProseSubtitle ? '' : 'font-mono tabular-nums'
@@ -609,58 +734,65 @@ export function MobileDashboardBanner({
                     >
                       {slide.subtitle}
                     </div>
-                  </div>
+                  ))}
+              </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {slide.visual.kind === 'investment' &&
-                      (!investmentImgFailed ? (
-                        <div className="w-[96px] sm:w-[122px] h-[66px] sm:h-[74px] rounded-xl overflow-hidden border border-teal-300/70 dark:border-[#114B59] bg-slate-100 dark:bg-[#02232D] shadow-xs pointer-events-none select-none shrink-0">
-                          <img
-                            src={LIFECYCLE_IMAGE_URL}
-                            alt={tLife('caption')}
-                            onError={() => setInvestmentImgFailed(true)}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      ) : (
-                        <span className="w-12 h-12 rounded-2xl border bg-gradient-to-br from-teal-50 via-teal-50/85 to-teal-100/90 dark:bg-none dark:bg-[#042E38] border-teal-700/20 dark:border-[#114B59] shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_3px_10px_-5px_rgba(16,185,129,0.14)] dark:shadow-none flex items-center justify-center shrink-0">
-                          <QardHasanIcon className="w-5 h-5 text-teal-700 mdb-icon-teal" strokeWidth={1.7} aria-hidden="true" />
-                        </span>
-                      ))}
-
-                    {slide.visual.kind === 'ring' && (
-                      <SlideProgressRing
-                        pct={slide.visual.pct}
-                        strokeClass={slide.visual.strokeClass}
-                        textClass={slide.visual.textClass}
+              {/* Right Visual Anchor */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {slide.visual.kind === 'brand' &&
+                  (!bannerImgFailed ? (
+                    <div className="w-[116px] sm:w-[152px] h-[72px] sm:h-[84px] overflow-hidden flex items-center justify-center pointer-events-none select-none">
+                      <img
+                        src="/images/amanah-dashboard-banner.png"
+                        alt=""
+                        aria-hidden="true"
+                        onError={() => setBannerImgFailed(true)}
+                        className="w-full h-full object-contain scale-[1.52] mix-blend-multiply dark:invert dark:hue-rotate-180 dark:mix-blend-screen dark:opacity-90"
                       />
-                    )}
+                    </div>
+                  ) : (
+                    <span
+                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${ICON_BOX_EMERALD}`}
+                    >
+                      <CharterIcon
+                        className={`w-[22px] h-[22px] ${ICON_CLASS_EMERALD}`}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </span>
+                  ))}
 
-                    {slide.visual.kind === 'icon' && (
-                      <span
-                        className={`w-12 h-12 rounded-2xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_3px_10px_-5px_rgba(0,104,74,0.14)] dark:shadow-none flex items-center justify-center shrink-0 ${slide.visual.boxClass}`}
-                      >
-                        <slide.visual.Icon
-                          className={`w-[22px] h-[22px] ${slide.visual.iconClass}`}
-                          strokeWidth={1.7}
-                          aria-hidden="true"
-                        />
-                      </span>
-                    )}
+                {slide.visual.kind === 'ring' && (
+                  <SlideProgressRing
+                    pct={slide.visual.pct}
+                    strokeClass={slide.visual.strokeClass}
+                    textClass={slide.visual.textClass}
+                  />
+                )}
 
-                    <ChevronRight
-                      className={`w-4 h-4 shrink-0 ${CHEVRON_CLASS[slide.hue]}`}
+                {slide.visual.kind === 'icon' && (
+                  <span
+                    className={`w-12 h-12 rounded-2xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_3px_10px_-5px_rgba(0,104,74,0.12)] dark:shadow-none classic:shadow-none flex items-center justify-center shrink-0 ${slide.visual.boxClass}`}
+                  >
+                    <slide.visual.Icon
+                      className={`w-[22px] h-[22px] ${slide.visual.iconClass}`}
+                      strokeWidth={1.75}
                       aria-hidden="true"
                     />
-                  </div>
-                </>
-              )}
+                  </span>
+                )}
+
+                <ChevronRight
+                  className={`w-4 h-4 shrink-0 ${CHEVRON_CLASS[slide.hue]}`}
+                  aria-hidden="true"
+                />
+              </div>
             </button>
           );
         })}
       </motion.div>
 
-      {/* Compact Bottom Slide Controls (Sibling to Primary Button — Zero Button Nesting) */}
+      {/* Compact Bottom Slide Controls */}
       <div className="absolute inset-x-0 bottom-0 z-20 px-3.5 sm:px-4 pb-1.5 flex items-center justify-between gap-2 pointer-events-none">
         <div
           className="flex items-center gap-1 pointer-events-auto"

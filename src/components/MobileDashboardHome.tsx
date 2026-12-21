@@ -850,7 +850,7 @@ export function MobileDashboardHome({
 
   return (
     <div className="space-y-3.5">
-      {/* Sliding Cooperative Highlights & Intelligence Banner */}
+      {/* Architecture-Aligned 6-Slide Mobile Dashboard Banner */}
       <MobileDashboardBanner
         config={config}
         treasury={treasury}

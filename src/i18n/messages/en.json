@@ -1488,7 +1488,10 @@
         "shuraBallotsOpen": "Shura Quorum Consensus Open",
         "activeBallotsCount": "{count} Active Ballot(s)",
         "ballotsBreakdown": "{loans} Qard Hasan · {polls} polls · 75% quorum",
-        "liquidityStatsMeta": "{borrowers} active borrowers · {members} members"
+        "liquidityStatsMeta": "{borrowers} active borrowers · {members} members",
+        "upcomingMeetingKicker": "Upcoming Shura Meetings",
+        "scheduledMeetingsCount": "{count} Scheduled Meeting(s)",
+        "meetingsLiquidityMeta": "Reserve {amount} · {members} members"
       }
     },
     "sheets": {

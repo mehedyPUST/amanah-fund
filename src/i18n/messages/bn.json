@@ -1488,7 +1488,10 @@
         "shuraBallotsOpen": "শূরা গোপন কোরাম ভোট উন্মুক্ত",
         "activeBallotsCount": "{count}টি চলমান ভোট",
         "ballotsBreakdown": "{loans}টি কর্জে হাসানা · {polls}টি সিদ্ধান্ত · ৭৫% কোরাম",
-        "liquidityStatsMeta": "{borrowers} জন ঋণগ্রহীতা · {members} জন সদস্য"
+        "liquidityStatsMeta": "{borrowers} জন ঋণগ্রহীতা · {members} জন সদস্য",
+        "upcomingMeetingKicker": "আসন্ন শূরা ও সদস্য সভা",
+        "scheduledMeetingsCount": "{count}টি নির্ধারিত সভা",
+        "meetingsLiquidityMeta": "তহবিল {amount} · {members} জন সদস্য"
       }
     },
     "sheets": {
