@@ -249,13 +249,15 @@ export function Navbar() {
     try {
       setMobileBrowseMode(false);
       await logout();
+    } catch {
+      // Always continue redirecting home even if teardown reported an error
+    } finally {
       setMobileOpen(false);
       if (typeof window !== 'undefined') {
         window.location.replace('/');
       } else {
         router.replace('/');
       }
-    } finally {
       setSigningOut(false);
     }
   }

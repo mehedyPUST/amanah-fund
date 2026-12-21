@@ -891,6 +891,7 @@ export function DashboardShell() {
   }, [incomingP2pAckItems.length]);
   const autoSyncBusyRef = useRef(false);
   const signingOutRef = useRef(false);
+  const [signingOut, setSigningOut] = useState(false);
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const soundEnabledRef = useRef(false);
   soundEnabledRef.current = Boolean(user?.notificationPreferences?.soundEnabled);
@@ -2247,14 +2248,24 @@ export function DashboardShell() {
     if (signingOutRef.current) return;
     triggerHaptic('warning');
     signingOutRef.current = true;
+    setSigningOut(true);
     drawerHistoryPushedRef.current = false;
     setMobileNavOpen(false);
     setMobileBrowseMode(false);
-    await logout();
-    if (typeof window !== 'undefined') {
-      window.location.replace('/');
-    } else {
-      router.replace('/');
+    try {
+      await logout();
+    } catch {
+      // Always continue redirecting home even if teardown reported a client error
+    } finally {
+      if (typeof window !== 'undefined') {
+        window.location.replace('/');
+      } else {
+        router.replace('/');
+      }
+      window.setTimeout(() => {
+        signingOutRef.current = false;
+        setSigningOut(false);
+      }, 1500);
     }
   }
 
@@ -3295,9 +3306,10 @@ export function DashboardShell() {
             <button
               type="button"
               onClick={() => void handleSignOut()}
+              disabled={signingOut}
               title={sidebarCollapsed ? tNav('signOut') : undefined}
               aria-label={sidebarCollapsed ? tNav('signOut') : undefined}
-              className="w-full h-9 px-3 rounded-xl border border-red-200/90 dark:border-red-900/70 bg-red-50/75 dark:bg-red-950/30 text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-600 hover:text-white hover:border-red-600 dark:hover:bg-red-600 dark:hover:text-white transition-colors duration-200 flex items-center justify-start gap-2.5 overflow-hidden cursor-pointer whitespace-nowrap"
+              className="w-full h-9 px-3 rounded-xl border border-red-200/90 dark:border-red-900/70 bg-red-50/75 dark:bg-red-950/30 text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-600 hover:text-white hover:border-red-600 dark:hover:bg-red-600 dark:hover:text-white disabled:opacity-60 transition-colors duration-200 flex items-center justify-start gap-2.5 overflow-hidden cursor-pointer whitespace-nowrap"
             >
               <span className="w-7 h-7 flex items-center justify-center shrink-0">
                 <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -3310,7 +3322,7 @@ export function DashboardShell() {
                     : 'opacity-100 translate-x-0 delay-75'
                 }`}
               >
-                {tNav('signOut')}
+                {signingOut ? tNav('signingOut') : tNav('signOut')}
               </span>
             </button>
           </div>
@@ -3486,10 +3498,11 @@ export function DashboardShell() {
                 <button
                   type="button"
                   onClick={() => void handleSignOut()}
-                  className="w-full min-h-[40px] py-2 px-2.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white transition-colors text-[13.5px] font-medium flex items-center justify-start gap-2 cursor-pointer whitespace-nowrap"
+                  disabled={signingOut}
+                  className="w-full min-h-[40px] py-2 px-2.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white disabled:opacity-60 transition-colors text-[13.5px] font-medium flex items-center justify-start gap-2 cursor-pointer whitespace-nowrap"
                 >
                   <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{tNav('signOut')}</span>
+                  <span className="truncate">{signingOut ? tNav('signingOut') : tNav('signOut')}</span>
                 </button>
                 <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-[#163948] flex items-center gap-1.5">
                   <LanguageSwitcher variant="compact" className="h-9 px-2.5 text-[12.5px] gap-1.5" />

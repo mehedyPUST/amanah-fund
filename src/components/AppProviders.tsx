@@ -575,6 +575,24 @@ export function AppProviders({
 
   useEffect(() => {
     if (loggedOutClientSideRef.current) return;
+    if (typeof window !== 'undefined') {
+      try {
+        const hasLogoutMarker = Boolean(window.localStorage.getItem(LOGOUT_MARKER_STORAGE_KEY));
+        const hasSessionToken = Boolean(window.localStorage.getItem(SESSION_TOKEN_STORAGE_KEY));
+        if (hasLogoutMarker && !hasSessionToken) {
+          clearClientSessionToken();
+          setUserState(null);
+          setAuthChecking(false);
+          queryClient.setQueryData(queryKeys.auth.me(), null);
+          if (initialUser) {
+            void api.logout().catch(() => undefined);
+          }
+          return;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
     if (initialUser) {
       const existingMe = queryClient.getQueryData<{ user?: PublicUser }>(queryKeys.auth.me());
       const hydratedUser =
@@ -669,15 +687,24 @@ export function AppProviders({
   const logout = useCallback(async () => {
     const tokenSnapshot = getClientSessionToken();
     const cachedFcmToken = getCachedFcmToken();
+
+    // Immediately wipe local credentials & notify other tabs so reloads/back navigation
+    // can never resurrect the signed-out session while network requests finish.
+    clearClientSessionToken();
     clearLocalSessionState();
-    try {
-      await queryClient.cancelQueries();
-    } catch {
-      // ignore cancellation errors
-    }
+    broadcastAuthEvent('logout');
+    void queryClient.cancelQueries().catch(() => undefined);
+
+    const tasks: Array<Promise<unknown>> = [
+      api.logout(tokenSnapshot).catch(() => undefined),
+      disconnectGoogleWorkspace()
+        .then((info) => setWorkspace(info))
+        .catch(() => undefined),
+      clearCachedHtmlPages().catch(() => undefined),
+    ];
 
     if (cachedFcmToken && tokenSnapshot) {
-      await Promise.race([
+      tasks.push(
         fetch('/api/notifications/push/subscribe', {
           method: 'DELETE',
           credentials: 'include',
@@ -687,37 +714,19 @@ export function AppProviders({
             'X-Amanah-Session': tokenSnapshot,
           },
           body: JSON.stringify({ token: cachedFcmToken }),
-        }).catch(() => undefined),
-        new Promise<void>((resolve) => {
-          window.setTimeout(resolve, 600);
-        }),
-      ]);
+        }).catch(() => undefined)
+      );
     }
 
-    try {
-      await api.logout(tokenSnapshot);
-    } catch {
-      // Even if offline, proceed with local teardown below
-    } finally {
-      clearClientSessionToken();
-      broadcastAuthEvent('logout');
+    await Promise.race([
+      Promise.allSettled(tasks),
+      new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 3500);
+      }),
+    ]);
 
-      // Best-effort cleanup of Firebase/Google Workspace auth and cached HTML pages
-      // with a tight timeout so sign-out stays responsive even on poor networks.
-      await Promise.race([
-        Promise.allSettled([
-          disconnectGoogleWorkspace()
-            .then((info) => setWorkspace(info))
-            .catch(() => undefined),
-          clearCachedHtmlPages(),
-        ]),
-        new Promise<void>((resolve) => {
-          window.setTimeout(resolve, 1200);
-        }),
-      ]);
-
-      clearPrivateQueryCaches();
-    }
+    clearClientSessionToken();
+    clearPrivateQueryCaches();
   }, [
     clearLocalSessionState,
     queryClient,

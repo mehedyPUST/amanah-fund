@@ -1091,12 +1091,17 @@ export const api = {
   logout: async (explicitToken?: string | null) => {
     const tokenToRevoke = explicitToken ?? getClientSessionToken();
     try {
-      return await apiRequest<{ ok: boolean }>('/api/auth/logout', {
-        method: 'POST',
-        keepalive: true,
-        headers: tokenToRevoke ? { 'X-Amanah-Session': tokenToRevoke } : undefined,
-        body: JSON.stringify(tokenToRevoke ? { sessionToken: tokenToRevoke } : {}),
-      });
+      return await apiRequest<{ ok: boolean }>(
+        '/api/auth/logout',
+        {
+          method: 'POST',
+          keepalive: true,
+          headers: tokenToRevoke ? { 'X-Amanah-Session': tokenToRevoke } : undefined,
+          body: JSON.stringify(tokenToRevoke ? { sessionToken: tokenToRevoke } : {}),
+        },
+        false,
+        4_000
+      );
     } finally {
       clearClientSessionToken();
     }
