@@ -446,6 +446,62 @@ export function normalizeVaultState(state: VaultState): VaultState {
     : [];
   state.meetings = Array.isArray(state.meetings)
     ? state.meetings
+        .filter((raw): raw is CoopMeeting => Boolean(raw && typeof raw === 'object'))
+        .map((m) => {
+          const toIso = (val: unknown): string | undefined => {
+            if (val instanceof Date && Number.isFinite(val.getTime())) return val.toISOString();
+            if (typeof val === 'string' && val.trim()) return val.trim();
+            return undefined;
+          };
+          const rawStatus =
+            typeof m.status === 'string' ? m.status.trim().toLowerCase() : 'scheduled';
+          const normalizedStatus: CoopMeeting['status'] =
+            rawStatus === 'completed' || rawStatus === 'cancelled' ? rawStatus : 'scheduled';
+          const scheduledFor = toIso(m.scheduledFor) || toIso(m.createdAt) || new Date().toISOString();
+          const createdAt = toIso(m.createdAt) || scheduledFor;
+          const completedAt = toIso(m.completedAt);
+          const minutesRecordedAt = toIso(m.minutesRecordedAt);
+          const normalizedMinutesEntries = Array.isArray(m.minutesEntries)
+            ? m.minutesEntries
+                .filter((entry) => Boolean(entry && typeof entry === 'object'))
+                .map((entry) => ({
+                  ...entry,
+                  id: String(entry.id || `min-${Date.now()}`),
+                  authorId: String(entry.authorId || ''),
+                  authorName: String(entry.authorName || 'Member'),
+                  minutes: String(entry.minutes || ''),
+                  recordedAt: toIso(entry.recordedAt) || createdAt,
+                  ...(toIso(entry.updatedAt) ? { updatedAt: toIso(entry.updatedAt) } : {}),
+                }))
+            : [];
+          const platformLink =
+            typeof m.platformLink === 'string' && m.platformLink.trim()
+              ? m.platformLink.trim()
+              : undefined;
+          const locationOrLink =
+            typeof m.locationOrLink === 'string' && m.locationOrLink.trim()
+              ? m.locationOrLink.trim()
+              : platformLink || '';
+          return {
+            ...m,
+            id: String(m.id || `mtg-${Date.now()}`),
+            title: String(m.title || 'Untitled Meeting'),
+            agenda: typeof m.agenda === 'string' ? m.agenda : '',
+            scheduledFor,
+            createdAt,
+            ...(completedAt ? { completedAt } : {}),
+            ...(minutesRecordedAt ? { minutesRecordedAt } : {}),
+            locationOrLink,
+            ...(platformLink ? { platformLink } : {}),
+            status: normalizedStatus,
+            createdById: String(m.createdById || ''),
+            createdByName: String(m.createdByName || 'Governance'),
+            rsvps: Array.isArray(m.rsvps) ? m.rsvps : [],
+            minutesEntries: normalizedMinutesEntries,
+            attendedMemberIds: Array.isArray(m.attendedMemberIds) ? m.attendedMemberIds : [],
+            ...(Array.isArray(m.audienceMemberIds) ? { audienceMemberIds: m.audienceMemberIds } : {}),
+          };
+        })
     : [];
   state.notices = Array.isArray(state.notices)
     ? state.notices

@@ -70,6 +70,7 @@ import {
   isLoanOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
+import { canUserViewMeeting } from '../utils/meetings.ts';
 import { countPendingP2pInstallmentAcks } from '../utils/p2pAckItems.ts';
 import { getStorageEngine, type StoredUser, type VaultState } from './db.ts';
 import {
@@ -874,9 +875,7 @@ export function buildDashboardOverview(
   const openDecisionPollsCount = (state.decisionPolls || []).filter(
     (p) => p.status === 'open' && canUserViewPoll(p, state, currentUser)
   ).length;
-  const upcomingMeetingsCount = (state.meetings || []).filter(
-    (m) => m.status === 'scheduled' && m.scheduledFor >= now.toISOString()
-  ).length;
+  const nowMs = now.getTime();
 
   const unreadNotificationsCount = state.emailNotifications.filter(
     (n) => !n.readByRecipient && isNotificationForUser(n, currentUser)
@@ -960,6 +959,16 @@ export function buildDashboardOverview(
     });
 
   const rawCommitteeAccess = getMemberCommitteeAccess(state, currentUser.id);
+  const upcomingMeetingsCount = (state.meetings || []).filter((m) => {
+    if (m.status !== 'scheduled') return false;
+    const ms = Date.parse(String(m.scheduledFor || ''));
+    if (Number.isFinite(ms) && ms < nowMs) return false;
+    return canUserViewMeeting(m, currentUser.id, {
+      isAdmin: currentUser.role === 'admin',
+      isShuraMember: rawCommitteeAccess.isShuraMember,
+      isAccountsMember: rawCommitteeAccess.isAccountsMember,
+    });
+  }).length;
   const availableSessionRoles = resolveAvailableSessionRoles(currentUser, rawCommitteeAccess);
   const activeSessionRole = resolveEffectiveActiveSessionRole(
     availableSessionRoles,

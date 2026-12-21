@@ -163,7 +163,7 @@ export function getMeetingMinutesEntries(
 ): MeetingMinutesEntry[] {
   if (Array.isArray(meeting.minutesEntries) && meeting.minutesEntries.length > 0) {
     return [...meeting.minutesEntries].sort((a, b) =>
-      a.recordedAt.localeCompare(b.recordedAt)
+      String(a.recordedAt || '').localeCompare(String(b.recordedAt || ''))
     );
   }
   if (meeting.minutes && meeting.minutes.trim()) {

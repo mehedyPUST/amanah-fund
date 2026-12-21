@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertCircle,
   Ban,
+  BellRing,
   CalendarClock,
   Calculator,
   Check,
@@ -19,7 +21,9 @@ import {
   Loader2,
   MapPin,
   PenLine,
+  Pencil,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Trash2,
   Upload,
@@ -66,6 +70,10 @@ interface CommunityMeetingsPanelProps {
   isShuraMember?: boolean;
   isAccountsMember?: boolean;
   directory: DirectoryMember[];
+  initialMeetings?: CoopMeeting[];
+  initialLoading?: boolean;
+  initialError?: string | null;
+  onRefreshMeetings?: () => void;
   onViewMemberProfile?: (memberId: string) => void;
 }
 
@@ -174,6 +182,18 @@ function parseLocalDateTimeInput(value: string): Date | null {
   return Number.isFinite(parsed.getTime()) ? parsed : null;
 }
 
+function normalizeMeetingStatus(status: unknown): CoopMeeting['status'] {
+  const s = typeof status === 'string' ? status.trim().toLowerCase() : 'scheduled';
+  if (s === 'completed' || s === 'cancelled') return s;
+  return 'scheduled';
+}
+
+function getMeetingTimestampMs(val: unknown): number {
+  if (val instanceof Date && Number.isFinite(val.getTime())) return val.getTime();
+  const ms = Date.parse(String(val ?? ''));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 const MAX_AGENDA_PDF_BYTES = 10 * 1024 * 1024;
 
 function buildMinutesPlainText(meeting: CoopMeeting): string {
@@ -246,6 +266,10 @@ export function CommunityMeetingsPanel({
   isShuraMember = false,
   isAccountsMember = false,
   directory,
+  initialMeetings,
+  initialLoading,
+  initialError,
+  onRefreshMeetings,
   onViewMemberProfile,
 }: CommunityMeetingsPanelProps) {
   const locale = useLocale();
@@ -267,12 +291,27 @@ export function CommunityMeetingsPanel({
   const defaultAudience = getDefaultMeetingAudience(meetingRoleFlags);
   const canSchedule = allowedAudiences.length > 0;
 
-  const [meetings, setMeetings] = useState<CoopMeeting[]>([]);
-  const [loading, setLoading] = useState(true);
+  const hasExternalMeetings = initialMeetings !== undefined;
+  const [meetings, setMeetings] = useState<CoopMeeting[]>(() =>
+    Array.isArray(initialMeetings) ? initialMeetings : []
+  );
+  const [loading, setLoading] = useState<boolean>(() =>
+    hasExternalMeetings
+      ? Boolean(initialLoading) && (!Array.isArray(initialMeetings) || initialMeetings.length === 0)
+      : true
+  );
+  const [loadError, setLoadError] = useState<string | null>(initialError || null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [activeTab, setActiveTab] = useState<'upcoming' | 'history'>('upcoming');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [schedulerOpen, setSchedulerOpen] = useState(false);
+  const [editingMeeting, setEditingMeeting] = useState<CoopMeeting | null>(null);
+  const [resendNotificationOnEdit, setResendNotificationOnEdit] = useState(true);
+  const [clearExistingAgendaPdf, setClearExistingAgendaPdf] = useState(false);
+  const [cancelTargetMeeting, setCancelTargetMeeting] = useState<CoopMeeting | null>(null);
+  const [notifyOnCancel, setNotifyOnCancel] = useState(true);
+  const [deleteTargetMeeting, setDeleteTargetMeeting] = useState<CoopMeeting | null>(null);
+  const [deletingMeetingId, setDeletingMeetingId] = useState<string | null>(null);
   const [portalMounted, setPortalMounted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
@@ -302,17 +341,36 @@ export function CommunityMeetingsPanel({
     setPortalMounted(true);
   }, []);
 
-  useBodyScrollLock(schedulerOpen && canSchedule);
+  const anyModalOpen =
+    (schedulerOpen && (canSchedule || Boolean(editingMeeting))) ||
+    Boolean(cancelTargetMeeting) ||
+    Boolean(deleteTargetMeeting);
+  useBodyScrollLock(anyModalOpen);
 
   useEffect(() => {
-    if (!schedulerOpen || !canSchedule || !modalTokenRef.current) return;
+    if (!anyModalOpen || !modalTokenRef.current) return;
     const token = modalTokenRef.current;
     const unregister = registerTopModal(token);
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isTopModal(token) && !submitting) {
-        e.preventDefault();
-        e.stopPropagation();
-        setSchedulerOpen(false);
+      if (e.key === 'Escape' && isTopModal(token)) {
+        if (deleteTargetMeeting && !deletingMeetingId) {
+          e.preventDefault();
+          e.stopPropagation();
+          setDeleteTargetMeeting(null);
+          return;
+        }
+        if (cancelTargetMeeting && !statusBusyId) {
+          e.preventDefault();
+          e.stopPropagation();
+          setCancelTargetMeeting(null);
+          return;
+        }
+        if (schedulerOpen && !submitting) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSchedulerOpen(false);
+          setEditingMeeting(null);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
@@ -320,7 +378,7 @@ export function CommunityMeetingsPanel({
       unregister();
       window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [schedulerOpen, canSchedule, submitting]);
+  }, [anyModalOpen, schedulerOpen, submitting, cancelTargetMeeting, statusBusyId, deleteTargetMeeting, deletingMeetingId]);
 
   // Scheduler form
   const [title, setTitle] = useState('');
@@ -345,19 +403,43 @@ export function CommunityMeetingsPanel({
     }
   }, [allowedAudiences, audienceMode, defaultAudience]);
 
-  const loadMeetings = useCallback(async () => {
-    try {
-      const res = await api.getMeetings();
-      setMeetings(res.meetings || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
+  useEffect(() => {
+    if (!hasExternalMeetings) return;
+    if (Array.isArray(initialMeetings)) {
+      setMeetings(initialMeetings);
+    }
+    if (!initialLoading) {
       setLoading(false);
     }
-  }, []);
+    if (initialError !== undefined) {
+      setLoadError(initialError || null);
+    }
+  }, [hasExternalMeetings, initialMeetings, initialLoading, initialError]);
+
+  const loadMeetings = useCallback(
+    async (options?: { showSpinner?: boolean }) => {
+      if (options?.showSpinner) setLoading(true);
+      try {
+        const res = await api.getMeetings();
+        setMeetings(Array.isArray(res.meetings) ? res.meetings : []);
+        setLoadError(null);
+        onRefreshMeetings?.();
+      } catch (err) {
+        console.error(err);
+        setLoadError(
+          err instanceof Error ? err.message : 'Failed to load scheduled meetings.'
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [onRefreshMeetings]
+  );
 
   useEffect(() => {
-    void loadMeetings();
+    if (!hasExternalMeetings) {
+      void loadMeetings();
+    }
     const handleRefresh = () => {
       void loadMeetings();
     };
@@ -370,7 +452,7 @@ export function CommunityMeetingsPanel({
       window.removeEventListener('amanah:refresh', handleRefresh);
       unsubscribe();
     };
-  }, [loadMeetings]);
+  }, [hasExternalMeetings, loadMeetings]);
 
   useEffect(() => {
     const t = window.setInterval(() => setNowTick(Date.now()), 1000);
@@ -380,25 +462,34 @@ export function CommunityMeetingsPanel({
   const upcoming = useMemo(
     () =>
       [...meetings]
-        .filter((m) => m.status === 'scheduled')
-        .sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor)),
+        .filter((m) => normalizeMeetingStatus(m.status) === 'scheduled')
+        .sort((a, b) => {
+          const diff = getMeetingTimestampMs(a.scheduledFor) - getMeetingTimestampMs(b.scheduledFor);
+          if (diff !== 0) return diff;
+          return String(a.scheduledFor || '').localeCompare(String(b.scheduledFor || ''));
+        }),
     [meetings]
   );
 
   const history = useMemo(
     () =>
       [...meetings]
-        .filter((m) => m.status === 'completed' || m.status === 'cancelled')
+        .filter((m) => {
+          const status = normalizeMeetingStatus(m.status);
+          return status === 'completed' || status === 'cancelled';
+        })
         .sort((a, b) => {
-          const aTime = a.completedAt || a.scheduledFor;
-          const bTime = b.completedAt || b.scheduledFor;
-          return bTime.localeCompare(aTime);
+          const aTime = a.completedAt || a.scheduledFor || '';
+          const bTime = b.completedAt || b.scheduledFor || '';
+          const diff = getMeetingTimestampMs(bTime) - getMeetingTimestampMs(aTime);
+          if (diff !== 0) return diff;
+          return String(bTime).localeCompare(String(aTime));
         }),
     [meetings]
   );
 
   const completedCount = useMemo(
-    () => meetings.filter((m) => m.status === 'completed').length,
+    () => meetings.filter((m) => normalizeMeetingStatus(m.status) === 'completed').length,
     [meetings]
   );
   const minutesCount = useMemo(
@@ -406,7 +497,7 @@ export function CommunityMeetingsPanel({
     [meetings]
   );
   const cancelledCount = useMemo(
-    () => meetings.filter((m) => m.status === 'cancelled').length,
+    () => meetings.filter((m) => normalizeMeetingStatus(m.status) === 'cancelled').length,
     [meetings]
   );
 
@@ -599,11 +690,43 @@ export function CommunityMeetingsPanel({
     setPlatformLink('');
     setAudienceMode(defaultAudience);
     setMinutesAssigneeId('');
+    setEditingMeeting(null);
+    setResendNotificationOnEdit(true);
+    setClearExistingAgendaPdf(false);
+  }
+
+  function openEditMeetingModal(meeting: CoopMeeting) {
+    setEditingMeeting(meeting);
+    setTitle(meeting.title || '');
+    setAgenda(meeting.agenda || '');
+    setAgendaPdfUrl(meeting.agendaPdfUrl || '');
+    setAgendaPdfName(meeting.agendaPdfName || '');
+    setAgendaPdfFileId(meeting.agendaPdfFileId || '');
+    setAgendaPdfProvider('');
+    setAgendaPdfError(null);
+    setClearExistingAgendaPdf(false);
+    const parsedDate = meeting.scheduledFor ? new Date(meeting.scheduledFor) : null;
+    if (parsedDate && Number.isFinite(parsedDate.getTime())) {
+      setWhen(toLocalInputValue(parsedDate));
+    } else {
+      const def = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      def.setMinutes(0, 0, 0);
+      setWhen(toLocalInputValue(def));
+    }
+    setPlatform(meeting.platform || 'Zoom');
+    setPlatformLink(meeting.platformLink || meeting.locationOrLink || '');
+    const currentAud = meeting.audience || defaultAudience;
+    setAudienceMode(
+      allowedAudiences.includes(currentAud) ? currentAud : defaultAudience
+    );
+    setMinutesAssigneeId(meeting.minutesAssigneeId || '');
+    setResendNotificationOnEdit(true);
+    setSchedulerOpen(true);
   }
 
   async function handleSchedule(e: FormEvent) {
     e.preventDefault();
-    if (!canSchedule || uploadingAgendaPdf) return;
+    if ((!canSchedule && !editingMeeting) || uploadingAgendaPdf) return;
     const trimmedTitle = title.trim();
     const trimmedAgenda = agenda.trim();
     const trimmedWhen = when.trim();
@@ -627,6 +750,43 @@ export function CommunityMeetingsPanel({
     setSubmitting(true);
     try {
       const isoWhen = parsedWhen.toISOString();
+      if (editingMeeting) {
+        const res = await api.updateMeeting(editingMeeting.id, {
+          title: trimmedTitle,
+          agenda: trimmedAgenda,
+          ...(clearExistingAgendaPdf && !agendaPdfUrl
+            ? { clearAgendaPdf: true }
+            : agendaPdfUrl
+              ? {
+                  agendaPdfUrl,
+                  agendaPdfName: agendaPdfName || 'meeting-agenda.pdf',
+                  ...(agendaPdfFileId ? { agendaPdfFileId } : {}),
+                }
+              : {}),
+          scheduledFor: isoWhen,
+          platform: platform.trim(),
+          platformLink: trimmedLink,
+          locationOrLink: trimmedLink,
+          audience: audienceMode,
+          minutesAssigneeId: minutesAssigneeId || null,
+          notifyMembers: resendNotificationOnEdit,
+        });
+        toast.success(
+          isBn ? 'মিটিং আপডেট হয়েছে' : 'Meeting updated',
+          resendNotificationOnEdit
+            ? isBn
+              ? `${res.notifiedCount ?? 0} জন সদস্যকে পুনরায় নোটিফিকেশন পাঠানো হয়েছে।`
+              : `Updated schedule saved and ${res.notifiedCount ?? 0} member(s) were notified.`
+            : isBn
+              ? 'পরিবর্তনসমূহ সংরক্ষিত হয়েছে।'
+              : 'Changes saved without resending notifications.'
+        );
+        resetForm();
+        setSchedulerOpen(false);
+        await loadMeetings();
+        return;
+      }
+
       await api.createMeeting({
         title: trimmedTitle,
         agenda: trimmedAgenda,
@@ -651,7 +811,7 @@ export function CommunityMeetingsPanel({
       await loadMeetings();
     } catch (err) {
       toast.error(
-        'Could not schedule',
+        editingMeeting ? 'Could not update meeting' : 'Could not schedule',
         err instanceof Error ? err.message : 'Please try again.'
       );
     } finally {
@@ -717,19 +877,34 @@ export function CommunityMeetingsPanel({
     }
   }
 
-  async function handleUpdateStatus(meeting: CoopMeeting, status: CoopMeeting['status']) {
+  async function handleUpdateStatus(
+    meeting: CoopMeeting,
+    status: CoopMeeting['status'],
+    notifyMembers = false
+  ) {
     setStatusBusyId(meeting.id);
     try {
-      await api.updateMeetingStatus(meeting.id, status);
+      const res = await api.updateMeetingStatus(meeting.id, status, { notifyMembers });
       toast.success(
-        status === 'cancelled' ? 'Meeting cancelled' : 'Status updated',
         status === 'cancelled'
-          ? 'Moved to meeting history.'
+          ? isBn
+            ? 'মিটিং বাতিল করা হয়েছে'
+            : 'Meeting cancelled'
+          : isBn
+            ? 'স্ট্যাটাস আপডেট হয়েছে'
+            : 'Status updated',
+        status === 'cancelled'
+          ? notifyMembers
+            ? isBn
+              ? `ইতিহাসে সরানো হয়েছে এবং ${res.notifiedCount ?? 0} জন সদস্যকে জানানো হয়েছে।`
+              : `Moved to meeting history and notified ${res.notifiedCount ?? 0} member(s).`
+            : 'Moved to meeting history.'
           : `Meeting marked as ${status}.`
       );
       if (status !== 'scheduled') {
         setActiveTab('history');
       }
+      setCancelTargetMeeting(null);
       await loadMeetings();
     } catch (err) {
       toast.error(
@@ -738,6 +913,29 @@ export function CommunityMeetingsPanel({
       );
     } finally {
       setStatusBusyId(null);
+    }
+  }
+
+  async function handleConfirmDeleteMeeting() {
+    if (!deleteTargetMeeting) return;
+    setDeletingMeetingId(deleteTargetMeeting.id);
+    try {
+      await api.deleteMeeting(deleteTargetMeeting.id);
+      toast.success(
+        isBn ? 'মিটিং মুছে ফেলা হয়েছে' : 'Meeting deleted',
+        isBn
+          ? 'মিটিংটি স্থায়ীভাবে তালিকা থেকে সরানো হয়েছে।'
+          : 'The meeting has been permanently removed.'
+      );
+      setDeleteTargetMeeting(null);
+      await loadMeetings();
+    } catch (err) {
+      toast.error(
+        isBn ? 'মুছে ফেলা যায়নি' : 'Delete failed',
+        err instanceof Error ? err.message : 'Please try again.'
+      );
+    } finally {
+      setDeletingMeetingId(null);
     }
   }
 
@@ -895,7 +1093,10 @@ export function CommunityMeetingsPanel({
           <button
             type="button"
             onClick={() => {
-              if (!when) {
+              if (editingMeeting) {
+                resetForm();
+              }
+              if (!when || editingMeeting) {
                 const def = new Date(Date.now() + 24 * 60 * 60 * 1000);
                 def.setMinutes(0, 0, 0);
                 setWhen(toLocalInputValue(def));
@@ -995,6 +1196,22 @@ export function CommunityMeetingsPanel({
       </div>
 
       {/* Meetings Feed / Archive */}
+      {loadError && meetings.length > 0 && (
+        <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {loadError}
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadMeetings()}
+            className="inline-flex items-center gap-1 font-semibold text-amber-900 dark:text-amber-200 hover:underline cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            {isBn ? 'আবার চেষ্টা করুন' : 'Retry'}
+          </button>
+        </div>
+      )}
       {loading ? (
         <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-950/80 p-5 flex items-center gap-3 text-[13px] text-slate-500 dark:text-slate-400">
           <Loader2
@@ -1002,6 +1219,26 @@ export function CommunityMeetingsPanel({
             aria-hidden="true"
           />
           Loading cooperative meetings…
+        </div>
+      ) : loadError && meetings.length === 0 ? (
+        <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/75 dark:bg-rose-950/25 px-5 py-8 text-center space-y-3">
+          <div className="w-11 h-11 rounded-xl bg-rose-100 dark:bg-rose-950/60 border border-rose-200/80 dark:border-rose-800 inline-flex items-center justify-center mx-auto">
+            <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+          </div>
+          <p className="font-display text-[15px] font-semibold text-slate-900 dark:text-white">
+            {isBn ? 'মিটিং লোড করা যায়নি' : 'Could not load meetings'}
+          </p>
+          <p className="text-[13px] text-slate-600 dark:text-slate-300 max-w-sm mx-auto leading-relaxed">
+            {loadError}
+          </p>
+          <button
+            type="button"
+            onClick={() => void loadMeetings({ showSpinner: true })}
+            className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            {isBn ? 'আবার চেষ্টা করুন' : 'Retry'}
+          </button>
         </div>
       ) : visibleList.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white/75 dark:bg-slate-950/55 px-5 py-10 text-center space-y-2">
@@ -1040,9 +1277,11 @@ export function CommunityMeetingsPanel({
                 </div>
                 <div className="space-y-3.5">
                   {group.items.map((meeting) => {
-            const link = meeting.platformLink || meeting.locationOrLink;
-            const myRsvp = (meeting.rsvps || []).find((r) => r.memberId === user.id);
-            const rsvpCounts = (meeting.rsvps || []).reduce(
+            const meetingStatus = normalizeMeetingStatus(meeting.status);
+            const link = String(meeting.platformLink || meeting.locationOrLink || '').trim();
+            const safeRsvps = Array.isArray(meeting.rsvps) ? meeting.rsvps : [];
+            const myRsvp = safeRsvps.find((r) => r.memberId === user.id);
+            const rsvpCounts = safeRsvps.reduce(
               (acc, r) => {
                 acc[r.decision] = (acc[r.decision] || 0) + 1;
                 return acc;
@@ -1057,15 +1296,17 @@ export function CommunityMeetingsPanel({
             );
             const meetingInPerson = (meeting.platform || '').toLowerCase() === 'in person';
             const isHttpLink =
-              /^https?:\/\//i.test(link) || (!meetingInPerson && /^[\w-]+\.[\w.-]+/.test(link));
-            const canEditMinutes = canWriteMeetingMinutes(meeting);
+              Boolean(link) &&
+              (/^https?:\/\//i.test(link) || (!meetingInPerson && /^[\w-]+\.[\w.-]+/.test(link)));
+            const canEditMinutes = canWriteMeetingMinutes({ ...meeting, status: meetingStatus });
             const canFinalizeMinutes = canFinalizeMeetingMinutes(meeting);
-            const canAssignTaker = isSchedulerOrAdmin(meeting);
+            const canManageMeeting = isSchedulerOrAdmin(meeting);
+            const canAssignTaker = canManageMeeting;
             const minutesEntries = getMeetingMinutesEntries(meeting);
             const myMinutesEntry = minutesEntries.find((e) => e.authorId === user.id);
             const hasMinutes = minutesEntries.length > 0;
             const userAttended = hasUserAttendedMeeting(meeting, user.id);
-            const hasExplicitScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(link);
+            const hasExplicitScheme = Boolean(link) && /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(link);
             const safeLinkHref = hasExplicitScheme
               ? toSafeHref(link, { allowRelative: false })
               : isHttpLink
@@ -1078,25 +1319,25 @@ export function CommunityMeetingsPanel({
             const isEditingThisMinutes = editingMinutesId === meeting.id;
 
             const statusBadgeClass =
-              meeting.status === 'completed'
+              meetingStatus === 'completed'
                 ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border-teal-200/80 dark:border-teal-800'
-                : meeting.status === 'cancelled'
+                : meetingStatus === 'cancelled'
                   ? 'bg-slate-100 text-slate-600 dark:bg-slate-900 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                   : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800';
 
             const statusLabel =
-              meeting.status === 'scheduled'
+              meetingStatus === 'scheduled'
                 ? 'Upcoming'
-                : meeting.status === 'completed'
+                : meetingStatus === 'completed'
                   ? 'Completed'
                   : 'Cancelled';
 
             const meetingCardSurface =
-              meeting.status === 'scheduled'
+              meetingStatus === 'scheduled'
                 ? countdownBar.isImminent && !countdownBar.isPast
                   ? 'amanah-card-amber'
                   : 'amanah-card-emerald'
-                : meeting.status === 'completed'
+                : meetingStatus === 'completed'
                   ? 'amanah-card-teal'
                   : 'amanah-card-slate';
 
@@ -1106,12 +1347,19 @@ export function CommunityMeetingsPanel({
                 className={`${meetingCardSurface} rounded-2xl border overflow-hidden transition-all`}
               >
                 {/* Collapsed Card Header (Click to Expand / Collapse Details) */}
-                <button
-                  type="button"
+                <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => toggleCardExpanded(meeting.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      toggleCardExpanded(meeting.id);
+                    }
+                  }}
                   aria-expanded={isExpanded}
                   aria-controls={`meeting-details-${meeting.id}`}
-                  className="w-full text-left p-4 sm:p-5 space-y-3 hover:bg-white/40 dark:hover:bg-slate-900/40 transition-colors cursor-pointer"
+                  className="block w-full text-left p-4 sm:p-5 space-y-3 hover:bg-white/40 dark:hover:bg-slate-900/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/50"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1.5">
@@ -1195,7 +1443,7 @@ export function CommunityMeetingsPanel({
                   </div>
 
                   {/* Upcoming Meetings: Countdown Bar + Date & Time directly below the bar */}
-                  {meeting.status === 'scheduled' ? (
+                  {meetingStatus === 'scheduled' ? (
                     <div className="rounded-xl border border-slate-200/85 dark:border-slate-800 bg-white/85 dark:bg-slate-900/55 px-3.5 py-2.5 space-y-2">
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
@@ -1253,8 +1501,8 @@ export function CommunityMeetingsPanel({
                           <span>{formatDateTime(meeting.scheduledFor)}</span>
                         </span>
                         <span className="text-slate-500 dark:text-slate-400">
-                          {(meeting.rsvps || []).length} RSVP
-                          {(meeting.rsvps || []).length === 1 ? '' : 's'}
+                          {safeRsvps.length} RSVP
+                          {safeRsvps.length === 1 ? '' : 's'}
                           {rsvpCounts.will_join ? ` · ${rsvpCounts.will_join} joining` : ''}
                         </span>
                       </div>
@@ -1269,12 +1517,12 @@ export function CommunityMeetingsPanel({
                         <span>{formatDateTime(meeting.scheduledFor)}</span>
                       </span>
                       <span className="text-slate-500 dark:text-slate-400">
-                        {(meeting.rsvps || []).length} RSVP
-                        {(meeting.rsvps || []).length === 1 ? '' : 's'}
+                        {safeRsvps.length} RSVP
+                        {safeRsvps.length === 1 ? '' : 's'}
                       </span>
                     </div>
                   )}
-                </button>
+                </div>
 
                 {/* Expanded Meeting Details & Inline Minutes */}
                 <AnimatePresence initial={false}>
@@ -1607,7 +1855,7 @@ export function CommunityMeetingsPanel({
                                   <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-2 text-xs">
                                     <div className="flex items-center gap-2 min-w-0">
                                       <span className="w-6 h-6 rounded-full bg-teal-100 dark:bg-teal-950/80 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300 font-bold text-[11px] inline-flex items-center justify-center shrink-0">
-                                        {entry.authorName.trim().slice(0, 1).toUpperCase() || idx + 1}
+                                        {String(entry.authorName || '').trim().slice(0, 1).toUpperCase() || idx + 1}
                                       </span>
                                       <span className="font-semibold text-slate-900 dark:text-white truncate">
                                         {entry.authorName}
@@ -1832,7 +2080,7 @@ export function CommunityMeetingsPanel({
                               })}
                             </div>
                             <textarea
-                              value={rsvpNote[meeting.id] || myRsvp?.note || ''}
+                              value={rsvpNote[meeting.id] ?? myRsvp?.note ?? ''}
                               onChange={(e) =>
                                 setRsvpNote((prev) => ({ ...prev, [meeting.id]: e.target.value }))
                               }
@@ -1844,62 +2092,84 @@ export function CommunityMeetingsPanel({
                         )}
 
                         {/* Scheduler / Admin / Assigned Minutes Taker Actions */}
-                        {(canAssignTaker || (meeting.status === 'scheduled' && canEditMinutes)) &&
-                          meeting.status !== 'cancelled' && (
-                            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                              {canAssignTaker ? (
-                                <div className="flex flex-wrap items-center gap-2 min-w-0">
-                                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 inline-flex items-center gap-1.5 shrink-0">
-                                    <UserCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                                    Minutes taker
-                                  </span>
-                                  <select
-                                    aria-label="Assign member to record meeting minutes"
-                                    disabled={assignBusyId === meeting.id}
-                                    value={meeting.minutesAssigneeId || ''}
-                                    onChange={(e) => void handleAssignMinutesTaker(meeting, e.target.value)}
-                                    className="min-h-[36px] max-w-[14rem] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900 px-2.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60"
-                                  >
-                                    <option value="">Host / Admin only</option>
-                                    {directory.map((m) => (
-                                      <option key={m.id} value={m.id}>
-                                        {m.name} ({m.memberCode})
-                                      </option>
-                                    ))}
-                                  </select>
-                                </div>
-                              ) : (
-                                <div />
-                              )}
+                        {(canManageMeeting || (meetingStatus === 'scheduled' && canEditMinutes)) && (
+                          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                            {canAssignTaker && meetingStatus !== 'cancelled' ? (
+                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 inline-flex items-center gap-1.5 shrink-0">
+                                  <UserCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                                  Minutes taker
+                                </span>
+                                <select
+                                  aria-label="Assign member to record meeting minutes"
+                                  disabled={assignBusyId === meeting.id}
+                                  value={meeting.minutesAssigneeId || ''}
+                                  onChange={(e) => void handleAssignMinutesTaker(meeting, e.target.value)}
+                                  className="min-h-[36px] max-w-[14rem] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900 px-2.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60"
+                                >
+                                  <option value="">Host / Admin only</option>
+                                  {directory.map((m) => (
+                                    <option key={m.id} value={m.id}>
+                                      {m.name} ({m.memberCode})
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            ) : (
+                              <div />
+                            )}
 
-                              {meeting.status === 'scheduled' && canEditMinutes && (
-                                <div className="flex flex-wrap items-center gap-2">
-                                  {canAssignTaker && (
-                                    <button
-                                      type="button"
-                                      disabled={statusBusyId === meeting.id}
-                                      onClick={() => void handleUpdateStatus(meeting, 'cancelled')}
-                                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 dark:hover:bg-rose-950/30 dark:hover:text-rose-300 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-60"
-                                    >
-                                      <Ban className="w-3.5 h-3.5" aria-hidden="true" />
-                                      Cancel Meeting
-                                    </button>
-                                  )}
-                                  {!isEditingThisMinutes && (
-                                    <button
-                                      type="button"
-                                      disabled={statusBusyId === meeting.id}
-                                      onClick={() => startEditingMinutes(meeting)}
-                                      className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
-                                    >
-                                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                                      Complete &amp; Record Minutes
-                                    </button>
-                                  )}
-                                </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {canManageMeeting && (
+                                <button
+                                  type="button"
+                                  disabled={statusBusyId === meeting.id || deletingMeetingId === meeting.id}
+                                  onClick={() => openEditMeetingModal(meeting)}
+                                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-800 dark:hover:bg-emerald-950/30 dark:hover:text-emerald-300 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer disabled:opacity-60"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                                  {isBn ? 'এডিট' : 'Edit'}
+                                </button>
+                              )}
+                              {canManageMeeting && meetingStatus === 'scheduled' && (
+                                <button
+                                  type="button"
+                                  disabled={statusBusyId === meeting.id || deletingMeetingId === meeting.id}
+                                  onClick={() => {
+                                    setNotifyOnCancel(true);
+                                    setCancelTargetMeeting(meeting);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-800 dark:hover:bg-amber-950/30 dark:hover:text-amber-300 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-60"
+                                >
+                                  <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                                  {isBn ? 'বাতিল' : 'Cancel'}
+                                </button>
+                              )}
+                              {canManageMeeting && (
+                                <button
+                                  type="button"
+                                  disabled={statusBusyId === meeting.id || deletingMeetingId === meeting.id}
+                                  onClick={() => setDeleteTargetMeeting(meeting)}
+                                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl border border-rose-200/90 dark:border-rose-900/70 bg-white dark:bg-slate-950 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30 dark:hover:text-rose-300 text-xs font-semibold text-rose-600 dark:text-rose-400 transition-colors cursor-pointer disabled:opacity-60"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  {isBn ? 'ডিলিট' : 'Delete'}
+                                </button>
+                              )}
+                              {meetingStatus === 'scheduled' && canEditMinutes && !isEditingThisMinutes && (
+                                <button
+                                  type="button"
+                                  disabled={statusBusyId === meeting.id}
+                                  onClick={() => startEditingMinutes(meeting)}
+                                  className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                                >
+                                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                                  Complete &amp; Record Minutes
+                                </button>
                               )}
                             </div>
-                          )}
+                          </div>
+                        )}
                       </div>
                     </motion.div>
                   )}
@@ -1918,7 +2188,7 @@ export function CommunityMeetingsPanel({
       {portalMounted &&
         createPortal(
           <AnimatePresence>
-            {schedulerOpen && canSchedule && (
+            {schedulerOpen && (canSchedule || Boolean(editingMeeting)) && (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -1927,7 +2197,12 @@ export function CommunityMeetingsPanel({
                 aria-modal="true"
                 aria-labelledby="schedule-meeting-title"
                 className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center pt-[env(safe-area-inset-top)] px-0 pb-0 sm:p-4 bg-slate-950/55 backdrop-blur-[2px]"
-                onClick={() => !submitting && setSchedulerOpen(false)}
+                onClick={() => {
+                  if (!submitting) {
+                    setSchedulerOpen(false);
+                    setEditingMeeting(null);
+                  }
+                }}
               >
                 <motion.div
                   initial={{ y: 24, opacity: 0 }}
@@ -1951,16 +2226,31 @@ export function CommunityMeetingsPanel({
                           id="schedule-meeting-title"
                           className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-snug"
                         >
-                          Schedule Cooperative Meeting
+                          {editingMeeting
+                            ? isBn
+                              ? 'মিটিং সম্পাদনা করুন'
+                              : 'Edit Meeting'
+                            : isBn
+                              ? 'নতুন মিটিং শিডিউল করুন'
+                              : 'Schedule Cooperative Meeting'}
                         </h3>
                         <p className="text-[13px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
-                          Notifications are sent only to the audience you choose.
+                          {editingMeeting
+                            ? isBn
+                              ? 'সময়, লিংক বা এজেন্ডা পরিবর্তন করে চাইলে সদস্যদের আবার নোটিফিকেশন পাঠান।'
+                              : 'Update details and optionally resend notifications to invited members.'
+                            : 'Notifications are sent only to the audience you choose.'}
                         </p>
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => !submitting && setSchedulerOpen(false)}
+                      onClick={() => {
+                        if (!submitting) {
+                          setSchedulerOpen(false);
+                          setEditingMeeting(null);
+                        }
+                      }}
                       className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-50 dark:hover:text-slate-200 dark:hover:bg-slate-900 transition-colors cursor-pointer"
                       aria-label="Close scheduler"
                     >
@@ -2064,7 +2354,12 @@ export function CommunityMeetingsPanel({
                               )}
                               <button
                                 type="button"
-                                onClick={handleClearAgendaPdf}
+                                onClick={() => {
+                                  handleClearAgendaPdf();
+                                  if (editingMeeting?.agendaPdfUrl) {
+                                    setClearExistingAgendaPdf(true);
+                                  }
+                                }}
                                 disabled={submitting}
                                 aria-label={isBn ? 'এজেন্ডা PDF সরান' : 'Remove agenda PDF'}
                                 className="h-8 w-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-500 hover:text-rose-600 hover:border-rose-200 dark:hover:text-rose-400 inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
@@ -2236,6 +2531,32 @@ export function CommunityMeetingsPanel({
                         ))}
                       </select>
                     </div>
+                    {/* Section 5: Resend Notification Option (Edit Mode) */}
+                    {editingMeeting && (
+                      <div className="pt-5 border-t border-slate-100 dark:border-slate-800">
+                        <label className="flex items-start gap-3 rounded-xl border border-emerald-200/85 dark:border-emerald-900/60 bg-emerald-50/55 dark:bg-emerald-950/25 px-4 py-3 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={resendNotificationOnEdit}
+                            onChange={(e) => setResendNotificationOnEdit(e.target.checked)}
+                            className="w-4 h-4 mt-0.5 rounded border-slate-300 text-emerald-700 focus:ring-emerald-500 shrink-0"
+                          />
+                          <span className="text-[13px] leading-snug">
+                            <span className="font-semibold text-emerald-900 dark:text-emerald-200 inline-flex items-center gap-1.5">
+                              <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+                              {isBn
+                                ? 'আমন্ত্রিত সদস্যদের পুনরায় নোটিফিকেশন পাঠান'
+                                : 'Resend notification to invited members'}
+                            </span>
+                            <span className="block text-slate-600 dark:text-slate-400 mt-0.5">
+                              {isBn
+                                ? 'নতুন সময়, লিংক বা পরিবর্তনগুলোর কথা জানিয়ে সদস্যদের আবার ইন-অ্যাপ ও ইমেইল নোটিস পাঠানো হবে।'
+                                : 'Send an updated schedule notice (in-app & email) to the selected audience.'}
+                            </span>
+                          </span>
+                        </label>
+                      </div>
+                    )}
                   </form>
 
                   {/* Pinned Modal Footer */}
@@ -2243,7 +2564,10 @@ export function CommunityMeetingsPanel({
                     <button
                       type="button"
                       disabled={submitting}
-                      onClick={() => setSchedulerOpen(false)}
+                      onClick={() => {
+                        setSchedulerOpen(false);
+                        setEditingMeeting(null);
+                      }}
                       className="min-h-[42px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 text-[13.5px] font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                     >
                       Cancel
@@ -2263,9 +2587,181 @@ export function CommunityMeetingsPanel({
                         ? isBn
                           ? 'PDF আপলোড হচ্ছে…'
                           : 'Uploading PDF…'
-                        : isBn
-                          ? 'মিটিং প্রকাশ করুন'
-                          : 'Publish Meeting'}
+                        : editingMeeting
+                          ? isBn
+                            ? 'পরিবর্তন সংরক্ষণ করুন'
+                            : 'Save Changes'
+                          : isBn
+                            ? 'মিটিং প্রকাশ করুন'
+                            : 'Publish Meeting'}
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
+
+      {/* Cancel Meeting Confirmation Modal */}
+      {portalMounted &&
+        createPortal(
+          <AnimatePresence>
+            {cancelTargetMeeting && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="cancel-meeting-title"
+                className="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
+                onClick={() => !statusBusyId && setCancelTargetMeeting(null)}
+              >
+                <motion.div
+                  initial={{ scale: 0.96, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.96, opacity: 0 }}
+                  transition={{ duration: 0.16 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl p-5 sm:p-6 space-y-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800 flex items-center justify-center shrink-0">
+                      <Ban className="w-5 h-5 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3
+                        id="cancel-meeting-title"
+                        className="font-display text-base font-bold text-slate-900 dark:text-white"
+                      >
+                        {isBn ? 'মিটিং বাতিল করবেন?' : 'Cancel Meeting?'}
+                      </h3>
+                      <p className="text-[13px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                        {isBn
+                          ? `"${cancelTargetMeeting.title}" বাতিল হয়ে মিটিং ইতিহাসে চলে যাবে।`
+                          : `"${cancelTargetMeeting.title}" will be moved to Meeting History as cancelled.`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="flex items-start gap-3 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/55 dark:bg-amber-950/25 px-3.5 py-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={notifyOnCancel}
+                      onChange={(e) => setNotifyOnCancel(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 shrink-0"
+                    />
+                    <span className="text-[13px] leading-snug">
+                      <span className="font-semibold text-amber-900 dark:text-amber-200 inline-flex items-center gap-1.5">
+                        <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+                        {isBn
+                          ? 'সদস্যদের বাতিলের নোটিফিকেশন পাঠান'
+                          : 'Notify invited members about cancellation'}
+                      </span>
+                      <span className="block text-slate-600 dark:text-slate-400 mt-0.5">
+                        {isBn
+                          ? 'নির্বাচিত অডিয়েন্সের সবাইকে বাতিলের আপডেট পাঠানো হবে।'
+                          : 'Sends a cancellation notice (in-app & email) to the meeting audience.'}
+                      </span>
+                    </span>
+                  </label>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={Boolean(statusBusyId)}
+                      onClick={() => setCancelTargetMeeting(null)}
+                      className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+                    >
+                      {isBn ? 'ফিরে যান' : 'Keep Meeting'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(statusBusyId)}
+                      onClick={() =>
+                        void handleUpdateStatus(cancelTargetMeeting, 'cancelled', notifyOnCancel)
+                      }
+                      className="min-h-[40px] px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      {statusBusyId ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      {isBn ? 'মিটিং বাতিল করুন' : 'Confirm Cancel'}
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
+
+      {/* Delete Meeting Confirmation Modal */}
+      {portalMounted &&
+        createPortal(
+          <AnimatePresence>
+            {deleteTargetMeeting && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="delete-meeting-title"
+                className="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
+                onClick={() => !deletingMeetingId && setDeleteTargetMeeting(null)}
+              >
+                <motion.div
+                  initial={{ scale: 0.96, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.96, opacity: 0 }}
+                  transition={{ duration: 0.16 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl p-5 sm:p-6 space-y-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200/80 dark:border-rose-800 flex items-center justify-center shrink-0">
+                      <Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3
+                        id="delete-meeting-title"
+                        className="font-display text-base font-bold text-slate-900 dark:text-white"
+                      >
+                        {isBn ? 'মিটিং স্থায়ীভাবে ডিলিট করবেন?' : 'Delete Meeting Permanently?'}
+                      </h3>
+                      <p className="text-[13px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                        {isBn
+                          ? `"${deleteTargetMeeting.title}" এবং এর সকল RSVP ও মিনিটস স্থায়ীভাবে মুছে ফেলা হবে। এই কাজটি ফেরানো যাবে না।`
+                          : `"${deleteTargetMeeting.title}" along with its RSVPs and minutes will be permanently deleted. This action cannot be undone.`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={Boolean(deletingMeetingId)}
+                      onClick={() => setDeleteTargetMeeting(null)}
+                      className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+                    >
+                      {isBn ? 'বাতিল' : 'Cancel'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(deletingMeetingId)}
+                      onClick={() => void handleConfirmDeleteMeeting()}
+                      className="min-h-[40px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      {deletingMeetingId ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      {isBn ? 'স্থায়ীভাবে ডিলিট করুন' : 'Delete Meeting'}
                     </button>
                   </div>
                 </motion.div>

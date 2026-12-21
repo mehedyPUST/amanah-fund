@@ -18316,9 +18316,18 @@ apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) =
       isShuraMember: access.isShuraMember,
       isAccountsMember: access.isAccountsMember,
     };
+    const toSortKey = (val: unknown): number => {
+      if (val instanceof Date && Number.isFinite(val.getTime())) return val.getTime();
+      const parsed = Date.parse(String(val ?? ''));
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
     const meetings = [...(state.meetings || [])]
       .filter((m) => canUserViewMeeting(m, viewer.id, viewFlags))
-      .sort((a, b) => (b.scheduledFor || '').localeCompare(a.scheduledFor || ''));
+      .sort((a, b) => {
+        const diff = toSortKey(b.scheduledFor) - toSortKey(a.scheduledFor);
+        if (diff !== 0) return diff;
+        return String(b.scheduledFor || '').localeCompare(String(a.scheduledFor || ''));
+      });
     res.json({ meetings });
   } catch (err) {
     console.error('Load meetings error:', err);
@@ -18679,38 +18688,493 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
 });
 
 apiRouter.patch(
+  '/meetings/:id',
+  requireAuth,
+  requireGovernanceAccess,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const viewer = req.authUser!;
+      const notifyMembers = Boolean(req.body?.notifyMembers);
+
+      const stateForAuth = await loadVaultState();
+      const effectiveAccess = getEffectiveMemberCommitteeAccess(stateForAuth, viewer);
+      const roleFlags = {
+        isAdmin: viewer.role === 'admin',
+        isShuraMember: effectiveAccess.isShuraMember,
+        isAccountsMember: effectiveAccess.isAccountsMember,
+      };
+
+      const rawTitle = req.body?.title !== undefined ? String(req.body.title).trim().slice(0, 160) : undefined;
+      const rawAgenda = req.body?.agenda !== undefined ? String(req.body.agenda).trim().slice(0, 4000) : undefined;
+      const rawScheduledFor =
+        req.body?.scheduledFor !== undefined ? String(req.body.scheduledFor).trim() : undefined;
+      const rawPlatform =
+        req.body?.platform !== undefined ? stripCrlf(req.body.platform, 80) : undefined;
+      const hasPlatformLink =
+        req.body?.platformLink !== undefined || req.body?.locationOrLink !== undefined;
+      const rawPlatformLink = hasPlatformLink
+        ? stripCrlf(req.body?.platformLink ?? req.body?.locationOrLink, 480)
+        : undefined;
+
+      if (rawTitle !== undefined && !rawTitle) {
+        res.status(400).json({ error: 'Meeting title cannot be empty.' });
+        return;
+      }
+      if (rawPlatformLink !== undefined) {
+        if (!rawPlatformLink) {
+          res.status(400).json({ error: 'Meeting link or venue cannot be empty.' });
+          return;
+        }
+        if (/^(javascript|data|vbscript|file):/i.test(rawPlatformLink)) {
+          res.status(400).json({ error: 'Meeting link uses an unsupported URL scheme.' });
+          return;
+        }
+      }
+
+      let normalizedScheduledFor: string | undefined;
+      if (rawScheduledFor !== undefined) {
+        const parsedMs = Date.parse(rawScheduledFor);
+        if (!rawScheduledFor || Number.isNaN(parsedMs)) {
+          res.status(400).json({ error: 'Meeting date/time is invalid.' });
+          return;
+        }
+        normalizedScheduledFor = new Date(parsedMs).toISOString();
+      }
+
+      const validAudiences: readonly MeetingAudience[] = [
+        'all_members',
+        'shura_committee',
+        'accounts_committee',
+        'accounts_and_shura',
+      ];
+      const rawAudience =
+        typeof req.body?.audience === 'string' && req.body.audience.trim()
+          ? req.body.audience.trim()
+          : undefined;
+      if (rawAudience !== undefined) {
+        if (!validAudiences.includes(rawAudience as MeetingAudience)) {
+          res.status(400).json({ error: 'Invalid meeting audience.' });
+          return;
+        }
+        if (!roleFlags.isAdmin && !isMeetingAudienceAllowed(rawAudience as MeetingAudience, roleFlags)) {
+          res.status(403).json({
+            error: 'You do not have permission to mention this meeting audience.',
+          });
+          return;
+        }
+      }
+
+      const clearAgendaPdf = Boolean(req.body?.clearAgendaPdf);
+      const rawAgendaPdfUrl =
+        req.body?.agendaPdfUrl !== undefined ? String(req.body.agendaPdfUrl || '').trim() : undefined;
+      const rawAgendaPdfName =
+        req.body?.agendaPdfName !== undefined ? String(req.body.agendaPdfName || '').trim() : undefined;
+      const rawAgendaPdfFileId =
+        req.body?.agendaPdfFileId !== undefined
+          ? stripCrlf(req.body.agendaPdfFileId || '', 120)
+          : undefined;
+
+      let nextAgendaPdfUrl: string | undefined;
+      let nextAgendaPdfName: string | undefined;
+      let nextAgendaPdfFileId: string | undefined;
+      if (!clearAgendaPdf && rawAgendaPdfUrl) {
+        const imagekitCfg = getImageKitConfig();
+        const isTrustedImageKit = isImageKitUrl(rawAgendaPdfUrl, imagekitCfg?.urlEndpoint);
+        const isTrustedLocalPdf = /^\/api\/uploads\/[a-zA-Z0-9._-]+\.pdf$/i.test(rawAgendaPdfUrl);
+        if (!isSafeUploadedUrl(rawAgendaPdfUrl) || (!isTrustedImageKit && !isTrustedLocalPdf)) {
+          res.status(400).json({
+            error: 'Agenda PDF URL must come from ImageKit.io or cooperative storage.',
+          });
+          return;
+        }
+        const safeUrlBasename = path.basename(rawAgendaPdfUrl.split('?')[0]);
+        const safeDisplayName = path
+          .basename(stripCrlf(rawAgendaPdfName || safeUrlBasename || 'meeting-agenda.pdf', 180))
+          .replace(/[<>:"/\\|?*]/g, '_')
+          .trim();
+        if (!/\.pdf$/i.test(safeUrlBasename) && !/\.pdf$/i.test(safeDisplayName)) {
+          res.status(400).json({ error: 'Agenda attachment must be a PDF document.' });
+          return;
+        }
+        nextAgendaPdfUrl = rawAgendaPdfUrl;
+        nextAgendaPdfName = safeDisplayName || 'meeting-agenda.pdf';
+        if (rawAgendaPdfFileId) nextAgendaPdfFileId = rawAgendaPdfFileId;
+      }
+
+      const hasAssigneeField = req.body?.minutesAssigneeId !== undefined;
+      const rawMinutesAssigneeId =
+        hasAssigneeField && typeof req.body?.minutesAssigneeId === 'string'
+          ? req.body.minutesAssigneeId.trim()
+          : '';
+
+      let found = false;
+      let forbidden = false;
+      let updated: CoopMeeting | null = null;
+      let notifiedCount = 0;
+
+      await updateVaultState((draft) => {
+        draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
+        const target = draft.meetings.find((m) => m.id === id);
+        if (!target) return draft;
+        found = true;
+
+        const isAdminActor = viewer.role === 'admin';
+        const isScheduler = target.createdById === viewer.id;
+        if (!isAdminActor && !isScheduler) {
+          forbidden = true;
+          return draft;
+        }
+
+        if (rawTitle !== undefined) target.title = rawTitle;
+        if (rawAgenda !== undefined) target.agenda = rawAgenda || 'Regular cooperative treasury & member review session.';
+        if (normalizedScheduledFor !== undefined) target.scheduledFor = normalizedScheduledFor;
+        if (rawPlatform !== undefined) {
+          if (rawPlatform) target.platform = rawPlatform;
+          else delete target.platform;
+        }
+        if (rawPlatformLink !== undefined) {
+          target.platformLink = rawPlatformLink;
+          target.locationOrLink = rawPlatformLink;
+        }
+        if (rawAudience !== undefined) {
+          target.audience = rawAudience as MeetingAudience;
+          delete target.audienceMemberIds;
+        }
+        if (clearAgendaPdf) {
+          delete target.agendaPdfUrl;
+          delete target.agendaPdfName;
+          delete target.agendaPdfFileId;
+        } else if (nextAgendaPdfUrl) {
+          target.agendaPdfUrl = nextAgendaPdfUrl;
+          target.agendaPdfName = nextAgendaPdfName;
+          if (nextAgendaPdfFileId) target.agendaPdfFileId = nextAgendaPdfFileId;
+          else delete target.agendaPdfFileId;
+        }
+        if (hasAssigneeField) {
+          if (!rawMinutesAssigneeId) {
+            delete target.minutesAssigneeId;
+            delete target.minutesAssigneeName;
+          } else {
+            const assignee = (draft.users || []).find(
+              (u) => u.id === rawMinutesAssigneeId && u.status === 'active'
+            );
+            if (assignee) {
+              target.minutesAssigneeId = assignee.id;
+              target.minutesAssigneeName = assignee.name;
+            }
+          }
+        }
+
+        const effectiveAudience = target.audience || 'all_members';
+        const audienceLabel =
+          effectiveAudience === 'shura_committee'
+            ? 'Shura Committee'
+            : effectiveAudience === 'accounts_committee'
+              ? 'Accounts Committee'
+              : effectiveAudience === 'accounts_and_shura'
+                ? 'Accounts & Shura Committees'
+                : effectiveAudience === 'selected_members'
+                  ? 'Selected Members'
+                  : 'Cooperative';
+
+        if (notifyMembers) {
+          const access = getMemberCommitteeAccess(draft, viewer.id);
+          const activeUsers = (draft.users || []).filter((u) => u.status === 'active');
+          const selectedIds = Array.isArray(target.audienceMemberIds) ? target.audienceMemberIds : [];
+          let recipients = activeUsers;
+          if (effectiveAudience === 'selected_members' && selectedIds.length > 0) {
+            recipients = activeUsers.filter(
+              (u) => u.id === viewer.id || u.id === target.createdById || selectedIds.includes(u.id)
+            );
+          } else if (effectiveAudience === 'shura_committee') {
+            recipients = activeUsers.filter(
+              (u) =>
+                u.id === viewer.id ||
+                u.id === target.createdById ||
+                access.shuraMembers.some((seat) => seat.memberId === u.id)
+            );
+          } else if (effectiveAudience === 'accounts_committee') {
+            recipients = activeUsers.filter(
+              (u) =>
+                u.id === viewer.id ||
+                u.id === target.createdById ||
+                access.accountsMembers.some((seat) => seat.memberId === u.id)
+            );
+          } else if (effectiveAudience === 'accounts_and_shura') {
+            recipients = activeUsers.filter(
+              (u) =>
+                u.id === viewer.id ||
+                u.id === target.createdById ||
+                access.accountsMembers.some((seat) => seat.memberId === u.id) ||
+                access.shuraMembers.some((seat) => seat.memberId === u.id)
+            );
+          }
+          const whereLabel = [target.platform, target.platformLink || target.locationOrLink]
+            .filter(Boolean)
+            .join(' · ');
+          const agendaPdfLine = target.agendaPdfUrl
+            ? `\nAgenda PDF: ${target.agendaPdfUrl}`
+            : '';
+          recipients.forEach((member) => {
+            queueEmailNotification(draft, {
+              type: 'meeting_scheduled',
+              recipientEmail: member.email,
+              recipientName: member.name,
+              recipientUserId: member.id,
+              subject: `Meeting updated: ${target.title}`,
+              body: `Assalamu Alaikum ${member.name},\n\n${viewer.name} updated the scheduled meeting for ${audienceLabel}.\n\nTitle: ${target.title}\nWhen: ${target.scheduledFor}\nPlatform: ${whereLabel}\nAgenda: ${target.agenda}${agendaPdfLine}\n\nPlease open Meetings to review the updated schedule and confirm your RSVP.`,
+              relatedId: target.id,
+            });
+          });
+          notifiedCount = recipients.length;
+        }
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'MEETING_UPDATED',
+          resourceType: 'notification',
+          resourceId: target.id,
+          summary: `${viewer.name} updated meeting "${target.title}"${notifyMembers ? ` and resent notifications (${notifiedCount})` : ''}`,
+          payload: {
+            meetingId: target.id,
+            title: target.title,
+            scheduledFor: target.scheduledFor,
+            audience: effectiveAudience,
+            notifyMembers,
+            notifiedCount,
+          },
+        });
+
+        updated = target;
+        return draft;
+      });
+
+      if (!found) {
+        res.status(404).json({ error: 'Meeting not found.' });
+        return;
+      }
+      if (forbidden) {
+        res.status(403).json({ error: 'Only the meeting scheduler or an admin can edit this meeting.' });
+        return;
+      }
+
+      broadcastRealtimeEvent('meeting:updated', {
+        meetingId: id,
+        status: (updated as CoopMeeting | null)?.status,
+      });
+      if (notifyMembers && notifiedCount > 0) {
+        broadcastRealtimeEvent('notification:created', {
+          type: 'meeting_scheduled',
+          audience: (updated as CoopMeeting | null)?.audience,
+          senderId: viewer.id,
+        });
+      }
+      res.json({ meeting: updated, notifiedCount });
+    } catch (err) {
+      console.error('Update meeting error:', err);
+      res.status(500).json({ error: 'Failed to update meeting.' });
+    }
+  }
+);
+
+apiRouter.delete(
+  '/meetings/:id',
+  requireAuth,
+  requireGovernanceAccess,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const viewer = req.authUser!;
+      let found = false;
+      let forbidden = false;
+
+      await updateVaultState((draft) => {
+        draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
+        const idx = draft.meetings.findIndex((m) => m.id === id);
+        if (idx < 0) return draft;
+        found = true;
+
+        const target = draft.meetings[idx];
+        const isAdminActor = viewer.role === 'admin';
+        const isScheduler = target.createdById === viewer.id;
+        if (!isAdminActor && !isScheduler) {
+          forbidden = true;
+          return draft;
+        }
+
+        draft.meetings.splice(idx, 1);
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'MEETING_DELETED',
+          resourceType: 'notification',
+          resourceId: target.id,
+          summary: `${viewer.name} deleted meeting "${target.title}"`,
+          payload: {
+            meetingId: target.id,
+            title: target.title,
+            scheduledFor: target.scheduledFor,
+            status: target.status,
+          },
+        });
+        return draft;
+      });
+
+      if (!found) {
+        res.status(404).json({ error: 'Meeting not found.' });
+        return;
+      }
+      if (forbidden) {
+        res.status(403).json({ error: 'Only the meeting scheduler or an admin can delete this meeting.' });
+        return;
+      }
+
+      broadcastRealtimeEvent('meeting:updated', { meetingId: id, deleted: true });
+      res.json({ ok: true, deletedId: id });
+    } catch (err) {
+      console.error('Delete meeting error:', err);
+      res.status(500).json({ error: 'Failed to delete meeting.' });
+    }
+  }
+);
+
+apiRouter.patch(
   '/meetings/:id/status',
   requireAuth,
   requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
+      const viewer = req.authUser!;
       const status = req.body?.status;
+      const notifyMembers = Boolean(req.body?.notifyMembers);
       if (!['scheduled', 'completed', 'cancelled'].includes(status)) {
         res.status(400).json({ error: 'Invalid meeting status.' });
         return;
       }
 
+      let found = false;
+      let forbidden = false;
       let updated: CoopMeeting | null = null;
+      let notifiedCount = 0;
+
       await updateVaultState((draft) => {
         draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
         const target = draft.meetings.find((m) => m.id === id);
         if (!target) return draft;
+        found = true;
+
+        const isAdminActor = viewer.role === 'admin';
+        const isScheduler = target.createdById === viewer.id;
+        if (!isAdminActor && !isScheduler) {
+          forbidden = true;
+          return draft;
+        }
+
         target.status = status;
         if (status === 'completed' && !target.completedAt) {
           target.completedAt = new Date().toISOString();
         }
+        if (status === 'scheduled') {
+          delete target.completedAt;
+        }
+
+        if (notifyMembers) {
+          const access = getMemberCommitteeAccess(draft, viewer.id);
+          const activeUsers = (draft.users || []).filter((u) => u.status === 'active');
+          const effectiveAudience = target.audience || 'all_members';
+          const selectedIds = Array.isArray(target.audienceMemberIds) ? target.audienceMemberIds : [];
+          let recipients = activeUsers;
+          if (effectiveAudience === 'selected_members' && selectedIds.length > 0) {
+            recipients = activeUsers.filter(
+              (u) => u.id === viewer.id || u.id === target.createdById || selectedIds.includes(u.id)
+            );
+          } else if (effectiveAudience === 'shura_committee') {
+            recipients = activeUsers.filter(
+              (u) =>
+                u.id === viewer.id ||
+                u.id === target.createdById ||
+                access.shuraMembers.some((seat) => seat.memberId === u.id)
+            );
+          } else if (effectiveAudience === 'accounts_committee') {
+            recipients = activeUsers.filter(
+              (u) =>
+                u.id === viewer.id ||
+                u.id === target.createdById ||
+                access.accountsMembers.some((seat) => seat.memberId === u.id)
+            );
+          } else if (effectiveAudience === 'accounts_and_shura') {
+            recipients = activeUsers.filter(
+              (u) =>
+                u.id === viewer.id ||
+                u.id === target.createdById ||
+                access.accountsMembers.some((seat) => seat.memberId === u.id) ||
+                access.shuraMembers.some((seat) => seat.memberId === u.id)
+            );
+          }
+
+          const whereLabel = [target.platform, target.platformLink || target.locationOrLink]
+            .filter(Boolean)
+            .join(' · ');
+          const subject =
+            status === 'cancelled'
+              ? `Meeting cancelled: ${target.title}`
+              : status === 'completed'
+                ? `Meeting completed: ${target.title}`
+                : `Meeting rescheduled / reopened: ${target.title}`;
+          const messageBody = (memberName: string) =>
+            status === 'cancelled'
+              ? `Assalamu Alaikum ${memberName},\n\n${viewer.name} cancelled the following scheduled meeting.\n\nTitle: ${target.title}\nOriginal Time: ${target.scheduledFor}\nPlatform: ${whereLabel}\n\nPlease check Meetings for any future updates.`
+              : `Assalamu Alaikum ${memberName},\n\n${viewer.name} updated the status of "${target.title}" to ${status}.\n\nWhen: ${target.scheduledFor}\nPlatform: ${whereLabel}\n\nPlease open Meetings for details.`;
+
+          recipients.forEach((member) => {
+            queueEmailNotification(draft, {
+              type: 'meeting_scheduled',
+              recipientEmail: member.email,
+              recipientName: member.name,
+              recipientUserId: member.id,
+              subject,
+              body: messageBody(member.name),
+              relatedId: target.id,
+            });
+          });
+          notifiedCount = recipients.length;
+        }
+
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: status === 'cancelled' ? 'MEETING_CANCELLED' : 'MEETING_STATUS_UPDATED',
+          resourceType: 'notification',
+          resourceId: target.id,
+          summary: `${viewer.name} marked meeting "${target.title}" as ${status}${notifyMembers ? ` and notified ${notifiedCount} member(s)` : ''}`,
+          payload: { meetingId: target.id, status, notifyMembers, notifiedCount },
+        });
+
         updated = target;
         return draft;
       });
 
-      if (!updated) {
+      if (!found) {
         res.status(404).json({ error: 'Meeting not found.' });
+        return;
+      }
+      if (forbidden) {
+        res.status(403).json({
+          error: 'Only the meeting scheduler or an admin can update meeting status.',
+        });
         return;
       }
 
       broadcastRealtimeEvent('meeting:updated', { meetingId: id, status });
-      res.json({ meeting: updated });
+      if (notifyMembers && notifiedCount > 0) {
+        broadcastRealtimeEvent('notification:created', {
+          type: 'meeting_scheduled',
+          audience: (updated as CoopMeeting | null)?.audience,
+          senderId: viewer.id,
+        });
+      }
+      res.json({ meeting: updated, notifiedCount });
     } catch (err) {
       console.error('Update meeting status error:', err);
       res.status(500).json({ error: 'Failed to update meeting status.' });

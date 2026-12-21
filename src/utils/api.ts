@@ -2003,6 +2003,32 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  updateMeeting: (
+    id: string,
+    payload: {
+      title?: string;
+      agenda?: string;
+      agendaPdfUrl?: string;
+      agendaPdfName?: string;
+      agendaPdfFileId?: string;
+      clearAgendaPdf?: boolean;
+      scheduledFor?: string;
+      locationOrLink?: string;
+      platform?: string;
+      platformLink?: string;
+      audience?: CoopMeeting['audience'];
+      minutesAssigneeId?: string | null;
+      notifyMembers?: boolean;
+    }
+  ) =>
+    apiRequest<{ meeting: CoopMeeting; notifiedCount?: number }>(`/api/meetings/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteMeeting: (id: string) =>
+    apiRequest<{ ok: boolean; deletedId: string }>(`/api/meetings/${id}`, {
+      method: 'DELETE',
+    }),
   rsvpMeeting: (
     id: string,
     payload: { decision: import('../types/coop.ts').MeetingRsvpDecision; note?: string }
@@ -2011,10 +2037,17 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  updateMeetingStatus: (id: string, status: CoopMeeting['status']) =>
-    apiRequest<{ meeting: CoopMeeting }>(`/api/meetings/${id}/status`, {
+  updateMeetingStatus: (
+    id: string,
+    status: CoopMeeting['status'],
+    options?: { notifyMembers?: boolean }
+  ) =>
+    apiRequest<{ meeting: CoopMeeting; notifiedCount?: number }>(`/api/meetings/${id}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({
+        status,
+        ...(options?.notifyMembers !== undefined ? { notifyMembers: options.notifyMembers } : {}),
+      }),
     }),
   saveMeetingMinutes: (
     id: string,

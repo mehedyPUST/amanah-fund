@@ -733,7 +733,9 @@ export function DashboardShell() {
     queryFn: () => api.getMeetings(),
     enabled: workspaceEnabled,
     refetchInterval:
-      activeSection === 'committee-desk' || activeSection === 'notifications'
+      activeSection === 'meetings' ||
+      activeSection === 'committee-desk' ||
+      activeSection === 'notifications'
         ? passivePollMs
         : false,
     refetchIntervalInBackground: false,
@@ -4003,6 +4005,20 @@ export function DashboardShell() {
                     user={user}
                     isShuraMember={isShuraMember}
                     isAccountsMember={isAccountsMember}
+                    meetings={meetings}
+                    loading={meetingsLoading}
+                    error={
+                      meetingsQuery.isError
+                        ? meetingsQuery.error instanceof Error
+                          ? meetingsQuery.error.message
+                          : 'Failed to load scheduled meetings.'
+                        : null
+                    }
+                    onRefreshMeetings={() => {
+                      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.meetings() });
+                      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
+                      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.notifications() });
+                    }}
                     onViewMemberProfile={handleViewMemberProfile}
                   />
                 </section>
