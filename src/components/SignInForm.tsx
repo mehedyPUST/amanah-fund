@@ -16,7 +16,6 @@ import {
   KeyRound,
   Lock,
   Mail,
-  ShieldCheck,
   Smartphone,
   UserPlus,
   X,
@@ -27,6 +26,10 @@ import { translateRoleLabel } from '../i18n/messages.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
 import type { PublicUser, SessionRole } from '../types/coop.ts';
 import { api } from '../utils/api.ts';
+import {
+  getDhakaMultiCalendarDate,
+  type MultiCalendarDate,
+} from '../utils/calendarDates.ts';
 import {
   signInWithGoogleForMemberLogin,
   signOutFirebaseAuthOnly,
@@ -108,6 +111,25 @@ export function SignInForm() {
   const [error, setError] = useState<string | null>(null);
   const redirectingRef = useRef(false);
   const redirectCleanupRef = useRef<(() => void) | null>(null);
+  const [todayCalendar, setTodayCalendar] = useState<MultiCalendarDate | null>(null);
+
+  useEffect(() => {
+    const syncCalendar = () => {
+      setTodayCalendar(getDhakaMultiCalendarDate(new Date(), locale));
+    };
+    syncCalendar();
+    const timer = window.setInterval(syncCalendar, 60_000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncCalendar();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [locale]);
 
   useEffect(() => {
     return () => {
@@ -572,10 +594,11 @@ export function SignInForm() {
           </div>
         </div>
         <div className="hidden lg:grid grid-cols-12 gap-6 items-stretch bg-white/92 dark:bg-[#001E2B]/94 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] rounded-2xl p-6 sm:p-8 shadow-[0_8px_28px_-14px_rgba(15,23,42,0.1)]">
-          <div className="lg:col-span-6 space-y-4">
-            <Skeleton width={200} height={14} />
-            <Skeleton width="75%" height={34} />
-            <Skeleton width="90%" height={16} count={2} />
+          <div className="lg:col-span-6 flex flex-col items-center justify-center text-center space-y-4 py-6">
+            <Skeleton width={64} height={64} borderRadius={16} />
+            <Skeleton width={190} height={14} />
+            <Skeleton width="70%" height={34} />
+            <Skeleton width="82%" height={16} count={2} />
           </div>
           <div className="lg:col-span-6 space-y-4">
             <Skeleton height={44} borderRadius={12} />
@@ -971,54 +994,50 @@ export function SignInForm() {
         transition={{ duration: 0.2 }}
         className="hidden lg:grid amanah-card-emerald backdrop-blur-xl border rounded-2xl p-6 sm:p-9 grid-cols-12 gap-8 lg:gap-12 items-center"
       >
-        {/* Left Institutional Context Column */}
-        <div className="lg:col-span-6 space-y-6 animate__animated animate__fadeIn">
-          <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <AmanahLogo size="md" decorative className="shadow-sm" />
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-[#00ED64]">
-                <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>
-                  {activationChallenge
-                    ? tAuth('signInPage.badgeActivation')
-                    : tAuth('signInPage.badge')}
-                </span>
-              </div>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
+        {/* Left Welcome Column */}
+        <div className="lg:col-span-6 flex flex-col items-center justify-center text-center py-6 px-4 space-y-5 animate__animated animate__fadeIn">
+          <AmanahLogo
+            size="lg"
+            decorative
+            className="shadow-md shadow-emerald-900/15"
+          />
+
+          <div className="space-y-2.5 max-w-md">
+            <p className="text-[13px] font-medium tracking-wide text-emerald-700 dark:text-[#00ED64]">
+              {activationChallenge
+                ? tAuth('signInPage.badgeActivation')
+                : tAuth('signInPage.badge')}
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
               {activationChallenge
                 ? tAuth('signInPage.headingActivation')
                 : tAuth('signInPage.heading')}
             </h1>
-            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-lg">
-              {activationChallenge
-                ? tAuth('signInPage.subtitleActivation')
-                : tAuth('signInPage.subtitle')}
-            </p>
           </div>
 
-          <dl className="divide-y divide-slate-200/80 dark:divide-[#163948] border-t border-b border-slate-200/80 dark:border-[#163948] text-[13px]">
-            <div className="py-3 flex items-center justify-between gap-4">
-              <dt className="text-slate-600 dark:text-slate-300">{tAuth('signInPage.sessionSecurity')}</dt>
-              <dd className="font-mono font-medium text-slate-900 dark:text-slate-100">
-                {tAuth('signInPage.sessionSecurityVal')}
-              </dd>
-            </div>
-            <div className="py-3 flex items-center justify-between gap-4">
-              <dt className="text-slate-600 dark:text-slate-300">{tAuth('signInPage.fieldCustody')}</dt>
-              <dd className="font-mono font-medium text-slate-900 dark:text-slate-100">
-                {tAuth('signInPage.fieldCustodyVal')}
-              </dd>
-            </div>
-            <div className="py-3 flex items-center justify-between gap-4">
-              <dt className="text-slate-600 dark:text-slate-300">{tAuth('signInPage.eligibilityGate')}</dt>
-              <dd className="font-medium text-emerald-700 dark:text-emerald-400">
-                {activationChallenge
-                  ? tAuth('signInPage.eligibilityGateActivationVal')
-                  : tAuth('signInPage.eligibilityGateVal')}
-              </dd>
-            </div>
-          </dl>
+          <div
+            className="w-12 h-px bg-emerald-600/35 dark:bg-emerald-400/35"
+            aria-hidden="true"
+          />
+
+          <p className="text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-md text-balance">
+            {activationChallenge
+              ? tAuth('signInPage.subtitleActivation')
+              : tAuth('signInPage.subtitle')}
+          </p>
+
+          <div className="pt-4 mt-1 border-t border-slate-200/80 dark:border-[#163948] w-full max-w-sm space-y-1 min-h-[58px]">
+            {todayCalendar ? (
+              <>
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 tabular-nums">
+                  {todayCalendar.headline}
+                </p>
+                <p className="text-[13px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  {todayCalendar.secondaryLine}
+                </p>
+              </>
+            ) : null}
+          </div>
         </div>
 
         {/* Right Sign-In / Activation Column */}

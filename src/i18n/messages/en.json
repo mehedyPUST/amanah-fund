@@ -853,11 +853,11 @@
       "signInFailed": "Sign-in failed. Please check your credentials."
     },
     "signInPage": {
-      "badge": "Encrypted Dashboard · HttpOnly JWT",
-      "badgeActivation": "Final Activation · Two-Code Agreement",
-      "heading": "Sign in to the Amanah Dashboard",
+      "badge": "Assalamu Alaikum",
+      "badgeActivation": "Final Activation · Welcome",
+      "heading": "Welcome to Amanah",
       "headingActivation": "Activate Your Amanah Membership",
-      "subtitle": "Access your personal equity ledger, monthly savings receipts, Qard Hasan status, and anonymized governance ballots.",
+      "subtitle": "View your personal ledger, monthly savings receipts, Qard Hasan updates, and private governance ballots—all in one clear, trusted place.",
       "subtitleActivation": "Your application has been approved by an administrator. Verify both your official Member ID and your unique 6-digit Activation OTP to finalize your membership agreement.",
       "sessionSecurity": "Session Security",
       "sessionSecurityVal": "HttpOnly Cookie · 2FA TOTP Ready",
