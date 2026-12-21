@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CommitteeDeskTab } from '../src/components/CommitteeDeskView.tsx';
+import type { CommitteeDeskTab } from '../src/components/governance/CommitteeDeskView.tsx';
 import { buildDashboardOverview } from '../src/server/cooperativeService.ts';
 import type { DatabaseState } from '../src/server/database.ts';
 import type {

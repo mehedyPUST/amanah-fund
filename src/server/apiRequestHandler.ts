@@ -13,10 +13,17 @@ function getExpressApp(): express.Express {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use((_req, res, nextFn) => {
+  app.use((req, res, nextFn) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader('X-Download-Options', 'noopen');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '');
+    if (req.secure || forwardedProto.split(',').some((p) => p.trim().toLowerCase() === 'https')) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     nextFn();
   });
   app.use('/api', express.json({ limit: '16mb' }), cookieParser(), apiRouter);

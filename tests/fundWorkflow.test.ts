@@ -495,12 +495,13 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     expect(plan.monthlyRemainingCapacity).toBe(20000);
     expect(plan.queuedApprovedDemand).toBe(35000);
     expect(plan.shortfallAmount).toBe(15000);
-    expect(plan.priorityQueue[0]).toMatchObject({
+    expect(plan.priorityQueue).toBeDefined();
+    expect(plan.priorityQueue?.[0]).toMatchObject({
       loanId: 'loan-p2p-target',
       urgencyLevel: 'emergency',
       recommendedAction: 'allocate_this_month',
     });
-    expect(plan.priorityQueue[1]).toMatchObject({
+    expect(plan.priorityQueue?.[1]).toMatchObject({
       loanId: 'loan-low-priority',
       urgencyLevel: 'normal',
       recommendedAction: 'defer_next_month',

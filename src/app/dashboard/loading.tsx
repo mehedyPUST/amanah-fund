@@ -1,6 +1,6 @@
 import Skeleton from 'react-loading-skeleton';
-import { AmanahLogo } from '../../components/AmanahLogo.tsx';
-import { MobileDashboardShellSkeleton } from '../../components/DashboardSkeletons.tsx';
+import { AmanahLogo } from '../../components/layout/AmanahLogo.tsx';
+import { MobileDashboardShellSkeleton } from '../../components/layout/DashboardSkeletons.tsx';
 
 export default function DashboardLoading() {
   return (

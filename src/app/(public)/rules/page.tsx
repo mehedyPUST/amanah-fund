@@ -1,9 +1,9 @@
 import { HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
-import { FaqSection } from '../../../components/FaqSection.tsx';
-import { HowItWorks } from '../../../components/HowItWorks.tsx';
-import { Rules } from '../../../components/Rules.tsx';
-import { RulesMobileActionStrip } from '../../../components/RulesMobileActionStrip.tsx';
+import { FaqSection } from '../../../components/public/FaqSection.tsx';
+import { HowItWorks } from '../../../components/public/HowItWorks.tsx';
+import { Rules } from '../../../components/public/Rules.tsx';
+import { RulesMobileActionStrip } from '../../../components/public/RulesMobileActionStrip.tsx';
 import { prefetchRulesPageState } from '../../../server/serverSideData.ts';
 
 export const dynamic = 'force-dynamic';

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { AgreementVerificationCard } from '../../../components/AgreementVerificationCard.tsx';
+import { AgreementVerificationCard } from '../../../components/public/AgreementVerificationCard.tsx';
 import { getPublicAgreementVerification } from '../../../server/serverSideData.ts';
 
 export const dynamic = 'force-dynamic';

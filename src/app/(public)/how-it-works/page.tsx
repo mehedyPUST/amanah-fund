@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { FaqSection } from '../../../components/FaqSection.tsx';
-import { HowItWorks } from '../../../components/HowItWorks.tsx';
+import { FaqSection } from '../../../components/public/FaqSection.tsx';
+import { HowItWorks } from '../../../components/public/HowItWorks.tsx';
 
 export const metadata: Metadata = {
   title: 'How It Works — Amanah',

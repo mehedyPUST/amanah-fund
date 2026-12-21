@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { About } from '../../../components/About.tsx';
+import { About } from '../../../components/public/About.tsx';
 
 export const metadata: Metadata = {
   title: 'About & Governance Charter — Amanah',

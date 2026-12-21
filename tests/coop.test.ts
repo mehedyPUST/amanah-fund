@@ -1785,6 +1785,7 @@ describe('Mobile Device Registration & 4-Digit PIN Login', () => {
       expect(activated.user.encryptedActivationOtp).toBeUndefined();
       expect(decryptActivationOtpForEmailDelivery(activated.user)).toBeNull();
       expect(activated.user.activationMeta?.agreementAcceptedAt).toBe('2026-11-17T09:15:00.000Z');
+      expect(activated.user.encryptedRegistrationDetails).toBeDefined();
       const decryptedReg = decryptSensitiveObject<{
         digitalAgreement?: {
           agreementId: string;
@@ -1793,7 +1794,7 @@ describe('Mobile Device Registration & 4-Digit PIN Login', () => {
           signedAt: string;
           activatedAt?: string;
         };
-      }>(activated.user.encryptedRegistrationDetails);
+      }>(activated.user.encryptedRegistrationDetails!);
       expect(decryptedReg?.digitalAgreement?.agreementId).toMatch(/^AGR-\d{8}-[A-F0-9]{8}$/);
       expect(decryptedReg?.digitalAgreement?.sha256Hash).toMatch(/^[a-f0-9]{64}$/);
       expect(decryptedReg?.digitalAgreement?.storageFormat).toBe('encrypted_json');
@@ -2506,16 +2507,22 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
     expect(await verifySessionTokenToUser(legacyToken)).toBeNull();
 
     // requireAuth middleware must respond 401 when a signed-out token is replayed
-    let statusCode = 0;
-    let bodyPayload: Record<string, unknown> | null = null;
-    let nextCalled = false;
+    const capture: {
+      statusCode: number;
+      bodyPayload: Record<string, unknown> | null;
+      nextCalled: boolean;
+    } = {
+      statusCode: 0,
+      bodyPayload: null,
+      nextCalled: false,
+    };
     const replayRes = {
       status(code: number) {
-        statusCode = code;
+        capture.statusCode = code;
         return this;
       },
       json(payload: Record<string, unknown>) {
-        bodyPayload = payload;
+        capture.bodyPayload = payload;
         return this;
       },
     };
@@ -2530,12 +2537,12 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
     };
 
     await requireAuth(replayReq as never, replayRes as never, () => {
-      nextCalled = true;
+      capture.nextCalled = true;
     });
 
-    expect(nextCalled).toBe(false);
-    expect(statusCode).toBe(401);
-    expect(bodyPayload?.error).toMatch(/expired or invalid/i);
+    expect(capture.nextCalled).toBe(false);
+    expect(capture.statusCode).toBe(401);
+    expect(capture.bodyPayload?.error).toMatch(/expired or invalid/i);
   });
 });
 

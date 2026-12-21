@@ -601,22 +601,28 @@
       "expiresAt": "2026-12-28T20:07:39.000Z"
     },
     {
-      "id": "sha:dfe8824ddea7125d069c1c5660d87fe6a8c59d46",
-      "userId": "u-2",
-      "revokedAt": "2026-12-21T20:07:39.463Z",
-      "expiresAt": "2026-12-21T20:09:39.000Z"
-    },
-    {
       "id": "jti:16084d79-0f24-409c-8d66-0210ebef34de",
       "userId": "u-2",
       "revokedAt": "2026-12-21T20:08:26.611Z",
       "expiresAt": "2026-12-28T20:08:26.000Z"
     },
     {
-      "id": "sha:b68a8d1f94f0ba64e860e0c3d70e131f7eef4f86",
+      "id": "jti:503e0002-1576-42fc-b3f8-9b2fbf52a828",
       "userId": "u-2",
-      "revokedAt": "2026-12-21T20:08:26.611Z",
-      "expiresAt": "2026-12-21T20:10:26.000Z"
+      "revokedAt": "2026-12-21T20:27:25.411Z",
+      "expiresAt": "2026-12-28T20:27:25.000Z"
+    },
+    {
+      "id": "jti:8b894251-e19f-43be-9b36-b10da2f4c12e",
+      "userId": "u-2",
+      "revokedAt": "2026-12-21T20:32:38.908Z",
+      "expiresAt": "2026-12-28T20:32:38.000Z"
+    },
+    {
+      "id": "sha:caa9f9161bddf6e84a3d3b7ab6fe836f5274cef7",
+      "userId": "u-2",
+      "revokedAt": "2026-12-21T20:32:38.908Z",
+      "expiresAt": "2026-12-21T20:34:38.000Z"
     }
   ],
   "fcmTokens": [],

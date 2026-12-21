@@ -1,4 +1,4 @@
-import type { CommitteeDeskTab } from '../components/CommitteeDeskView.tsx';
+import type { CommitteeDeskTab } from '../components/governance/CommitteeDeskView.tsx';
 import type { AppLocale } from '../i18n/config.ts';
 import { getMessagesForLocale } from '../i18n/messages.ts';
 import type {

@@ -16,6 +16,9 @@ async function startServer() {
   let readyError: Error | null = null;
   let isReady = false;
   let mountedApiRouter: express.Router | null = null;
+  let overdueTimer: ReturnType<typeof setInterval> | null = null;
+  let initialEmailRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  let emailQueueTimer: ReturnType<typeof setInterval> | null = null;
 
   const readyPromise = Promise.all([
     nextApp.prepare(),
@@ -37,7 +40,7 @@ async function startServer() {
         console.warn('[Scheduler] Initial 30-min meeting reminder check failed:', err);
       });
 
-      const overdueTimer = setInterval(() => {
+      overdueTimer = setInterval(() => {
         routesMod.syncOverdueInstallments().catch((err) => {
           console.warn('[Scheduler] Periodic overdue scan error:', err);
         });
@@ -47,14 +50,14 @@ async function startServer() {
       }, 15 * 60 * 1000);
       overdueTimer.unref();
 
-      const initialEmailRetryTimer = setTimeout(() => {
+      initialEmailRetryTimer = setTimeout(() => {
         emailMod.processDueEmailQueue().catch((err) => {
           console.warn('[EmailQueue] Startup retry sweep error:', err);
         });
       }, 15 * 1000);
       initialEmailRetryTimer.unref();
 
-      const emailQueueTimer = setInterval(() => {
+      emailQueueTimer = setInterval(() => {
         emailMod.processDueEmailQueue().catch((err) => {
           console.warn('[EmailQueue] Periodic retry sweep error:', err);
         });
@@ -128,11 +131,8 @@ async function startServer() {
           err.name === 'MongoServerSelectionError' ||
           err.message?.includes('buffering timed out'))
       ) {
-        console.warn('[AI Studio] Database offline — returning fallback response');
-        if (req.method === 'GET') {
-          return res.json(req.path.endsWith('s') || req.path.endsWith('s/') ? [] : {});
-        }
-        return res.status(503).json({ error: 'Service temporarily unavailable (database offline)' });
+        console.warn('[Server] Database offline — returning 503 response');
+        return res.status(503).json({ error: 'Service temporarily unavailable (database offline).' });
       }
       if (req.path.startsWith('/api') || req.originalUrl?.startsWith('/api')) {
         console.error('[Server] Unhandled /api error:', err);
@@ -158,11 +158,32 @@ async function startServer() {
     return handle(req, res);
   });
 
-  app.listen(port, '0.0.0.0', () => {
+  const httpServer = app.listen(port, '0.0.0.0', () => {
     console.log(
       `Amanah Co-op Treasury (Next.js + Express) listening on http://0.0.0.0:${port} (Local: http://localhost:${port}) [${dev ? 'dev' : 'prod'}]`
     );
   });
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[Server] Received ${signal} — draining connections and shutting down cleanly.`);
+    if (overdueTimer) clearInterval(overdueTimer);
+    if (initialEmailRetryTimer) clearTimeout(initialEmailRetryTimer);
+    if (emailQueueTimer) clearInterval(emailQueueTimer);
+    const forceExit = setTimeout(() => {
+      console.warn('[Server] Graceful shutdown timed out — exiting forcefully.');
+      process.exit(1);
+    }, 10_000);
+    forceExit.unref();
+    httpServer.close(() => {
+      clearTimeout(forceExit);
+      process.exit(0);
+    });
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

@@ -86,6 +86,8 @@ const nextConfig: NextConfig = {
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
       { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
+      { key: 'X-Download-Options', value: 'noopen' },
+      { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
     ];
     const noStoreHeaders = [
       { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, private' },

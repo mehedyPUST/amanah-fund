@@ -1,4 +1,4 @@
-import type { CommitteeDeskTab } from '../components/CommitteeDeskView.tsx';
+import type { CommitteeDeskTab } from '../components/governance/CommitteeDeskView.tsx';
 import type {
   Contribution,
   DashboardOverview,

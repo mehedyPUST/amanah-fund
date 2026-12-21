@@ -205,7 +205,7 @@ export async function verifyGoogleFirebaseIdToken(
   }
 
   if (isPushServerConfigured() && !deps.fetchCerts) {
-    let adminApp = null;
+    let adminApp: ReturnType<typeof getOrCreateFcmAdminApp> = null;
     try {
       adminApp = getOrCreateFcmAdminApp();
     } catch (initErr) {
@@ -213,20 +213,18 @@ export async function verifyGoogleFirebaseIdToken(
       adminApp = null;
     }
     if (adminApp) {
-      let getAuthFn: ((app?: typeof adminApp) => { verifyIdToken: (t: string, r?: boolean) => Promise<unknown> }) | null = null;
+      let authMod: typeof import('firebase-admin/auth') | null = null;
       try {
-        const authMod = await import('firebase-admin/auth');
-        getAuthFn = authMod.getAuth as typeof getAuthFn;
+        authMod = await import('firebase-admin/auth');
       } catch (importErr) {
         console.warn('[GoogleAuth] firebase-admin/auth import failed, falling back to Google certs:', importErr);
-        getAuthFn = null;
+        authMod = null;
       }
-      if (getAuthFn) {
+      if (authMod) {
         try {
-          const decoded = (await getAuthFn(adminApp).verifyIdToken(
-            cleanToken,
-            true
-          )) as RawFirebaseIdTokenPayload;
+          const decoded = (await authMod
+            .getAuth(adminApp)
+            .verifyIdToken(cleanToken, true)) as RawFirebaseIdTokenPayload;
           return extractAndValidateGoogleClaims(decoded);
         } catch (err) {
           if (err instanceof GoogleIdTokenError) throw err;

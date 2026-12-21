@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
-import { AmanahLoadingLogo } from '../components/AmanahLogo.tsx';
-import { useCoopSession } from '../components/AppProviders.tsx';
+import { AmanahLoadingLogo } from '../components/layout/AmanahLogo.tsx';
+import { useCoopSession } from '../components/layout/AppProviders.tsx';
 
 export default function AppLoading() {
   const tCommon = useTranslations('Common');

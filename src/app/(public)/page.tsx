@@ -1,10 +1,10 @@
 import { HydrationBoundary } from '@tanstack/react-query';
-import { FaqSection } from '../../components/FaqSection.tsx';
-import { Hero, HeroLifecycle } from '../../components/Hero.tsx';
-import { HomeHighlights } from '../../components/HomeHighlights.tsx';
-import { HomeNoticeBoardSection } from '../../components/HomeNoticeBoardSection.tsx';
-import { HowItWorks } from '../../components/HowItWorks.tsx';
-import { MembershipChecklistSection } from '../../components/MembershipChecklistSection.tsx';
+import { FaqSection } from '../../components/public/FaqSection.tsx';
+import { Hero, HeroLifecycle } from '../../components/public/Hero.tsx';
+import { HomeHighlights } from '../../components/public/HomeHighlights.tsx';
+import { HomeNoticeBoardSection } from '../../components/public/HomeNoticeBoardSection.tsx';
+import { HowItWorks } from '../../components/public/HowItWorks.tsx';
+import { MembershipChecklistSection } from '../../components/public/MembershipChecklistSection.tsx';
 import { loadFundConfigOnly } from '../../server/database.ts';
 import { prefetchHomePageState } from '../../server/serverSideData.ts';
 
