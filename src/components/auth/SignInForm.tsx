@@ -55,6 +55,7 @@ import { ActionModal } from '../forms/ActionModal.tsx';
 import { AmanahLogo } from '../layout/AmanahLogo.tsx';
 import { useCoopSession } from '../layout/AppProviders.tsx';
 import { LoginSuccessModal } from './LoginSuccessModal.tsx';
+import { LoginUtilityBar } from './LoginUtilityBar.tsx';
 import { MobilePinLoginPanel } from './MobilePinLoginPanel.tsx';
 
 interface ActivationChallengeState {
@@ -582,7 +583,7 @@ export function SignInForm() {
 
   if (authChecking || (user && !noticeModal?.redirectHomeOnClose)) {
     return (
-      <div className="py-4 sm:py-8">
+      <div className="w-full py-2 sm:py-4">
         <div className="lg:hidden w-full max-w-sm mx-auto rounded-3xl bg-white/95 dark:bg-[#001E2B]/96 border border-slate-200/80 dark:border-[#163948] overflow-hidden shadow-[0_16px_44px_-16px_rgba(15,23,42,0.14)]">
           <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 classic:bg-none classic:bg-[#f85606] px-5 py-4">
             <Skeleton width={160} height={22} baseColor="rgba(255,255,255,0.2)" highlightColor="rgba(255,255,255,0.35)" />
@@ -611,7 +612,7 @@ export function SignInForm() {
   }
 
   return (
-    <div className="py-2 sm:py-6 lg:py-8 text-slate-900 dark:text-slate-100">
+    <div className="w-full py-2 sm:py-4 text-slate-900 dark:text-slate-100">
       {/* Mobile-Only Sign In Card */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -981,58 +982,64 @@ export function SignInForm() {
         className="hidden lg:grid amanah-card-emerald backdrop-blur-xl border rounded-2xl p-6 sm:p-9 grid-cols-12 gap-8 lg:gap-12 items-center"
       >
         {/* Left Welcome Column */}
-        <div className="lg:col-span-6 flex flex-col items-center justify-center text-center py-6 px-4 space-y-5 animate__animated animate__fadeIn">
-          <AmanahLogo
-            size="lg"
-            decorative
-            className="shadow-md shadow-emerald-900/15"
-          />
+        <div className="lg:col-span-6 self-stretch flex flex-col items-center justify-between text-center pt-6 pb-1 px-4 animate__animated animate__fadeIn">
+          <div className="my-auto flex flex-col items-center space-y-5">
+            <AmanahLogo
+              size="lg"
+              decorative
+              className="shadow-md shadow-emerald-900/15"
+            />
 
-          <div className="space-y-2.5 max-w-md">
-            <p className="text-[13px] font-medium tracking-wide text-emerald-700 dark:text-[#00ED64]">
+            <div className="space-y-2.5 max-w-md">
+              <p className="text-[13px] font-medium tracking-wide text-emerald-700 dark:text-[#00ED64]">
+                {activationChallenge
+                  ? tAuth('signInPage.badgeActivation')
+                  : tAuth('signInPage.badge')}
+              </p>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
+                {activationChallenge
+                  ? tAuth('signInPage.headingActivation')
+                  : tAuth('signInPage.heading')}
+              </h1>
+            </div>
+
+            <div
+              className="w-12 h-px bg-emerald-600/35 dark:bg-emerald-400/35"
+              aria-hidden="true"
+            />
+
+            <p className="text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-md text-balance">
               {activationChallenge
-                ? tAuth('signInPage.badgeActivation')
-                : tAuth('signInPage.badge')}
+                ? tAuth('signInPage.subtitleActivation')
+                : tAuth('signInPage.subtitle')}
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
-              {activationChallenge
-                ? tAuth('signInPage.headingActivation')
-                : tAuth('signInPage.heading')}
-            </h1>
+
+            <div className="pt-4 mt-1 border-t border-slate-200/80 dark:border-[#163948] w-full max-w-sm flex flex-col items-center space-y-2.5 min-h-[104px]">
+              {todayCalendar ? (
+                <>
+                  <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white border-b-2 border-emerald-600/75 dark:border-[#00ED64]/75 pb-0.5 px-2">
+                    {todayCalendar.todayLabel}
+                  </h2>
+                  <div className="space-y-0.5 text-center tabular-nums">
+                    <p className="text-[15px] font-semibold text-slate-800 dark:text-slate-100">
+                      {todayCalendar.headline}
+                    </p>
+                    {todayCalendar.hijri ? (
+                      <p className="text-[13px] font-medium text-emerald-700 dark:text-[#00ED64]">
+                        {todayCalendar.hijri}
+                      </p>
+                    ) : null}
+                    <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                      {todayCalendar.bangla}
+                    </p>
+                  </div>
+                </>
+              ) : null}
+            </div>
           </div>
 
-          <div
-            className="w-12 h-px bg-emerald-600/35 dark:bg-emerald-400/35"
-            aria-hidden="true"
-          />
-
-          <p className="text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-md text-balance">
-            {activationChallenge
-              ? tAuth('signInPage.subtitleActivation')
-              : tAuth('signInPage.subtitle')}
-          </p>
-
-          <div className="pt-4 mt-1 border-t border-slate-200/80 dark:border-[#163948] w-full max-w-sm flex flex-col items-center space-y-2.5 min-h-[104px]">
-            {todayCalendar ? (
-              <>
-                <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white border-b-2 border-emerald-600/75 dark:border-[#00ED64]/75 pb-0.5 px-2">
-                  {todayCalendar.todayLabel}
-                </h2>
-                <div className="space-y-0.5 text-center tabular-nums">
-                  <p className="text-[15px] font-semibold text-slate-800 dark:text-slate-100">
-                    {todayCalendar.headline}
-                  </p>
-                  {todayCalendar.hijri ? (
-                    <p className="text-[13px] font-medium text-emerald-700 dark:text-[#00ED64]">
-                      {todayCalendar.hijri}
-                    </p>
-                  ) : null}
-                  <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                    {todayCalendar.bangla}
-                  </p>
-                </div>
-              </>
-            ) : null}
+          <div className="pt-5">
+            <LoginUtilityBar embedded />
           </div>
         </div>
 
