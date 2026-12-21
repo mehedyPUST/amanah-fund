@@ -146,6 +146,82 @@ function formatCountdown(targetIso: string, nowMs: number): string {
   return `${mins}m ${secs}s`;
 }
 
+function MeetingLiveCountdown({
+  scheduledFor,
+  createdAt,
+  title,
+}: {
+  scheduledFor: string;
+  createdAt?: string;
+  title: string;
+}) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const targetMs = new Date(scheduledFor).getTime();
+    if (!Number.isFinite(targetMs)) return;
+    const diff = targetMs - Date.now();
+    if (diff <= 0) return;
+    // Tick every 60s when >1 day away (seconds aren't shown), every 1s inside 24h
+    const intervalMs = diff > 86_400_000 ? 60_000 : 1000;
+    const id = window.setInterval(() => setNowMs(Date.now()), intervalMs);
+    return () => window.clearInterval(id);
+  }, [scheduledFor]);
+
+  const countdown = formatCountdown(scheduledFor, nowMs);
+  const countdownBar = computeCountdownBar(scheduledFor, createdAt, nowMs);
+
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
+          <Clock
+            className={`w-3.5 h-3.5 ${
+              countdownBar.isPast
+                ? 'text-slate-500 dark:text-slate-400'
+                : countdownBar.isImminent
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-emerald-600 dark:text-emerald-400'
+            }`}
+            aria-hidden="true"
+          />
+          <span>{countdownBar.isPast ? 'Schedule time reached' : 'Countdown'}</span>
+        </span>
+        <span
+          className={`font-mono tabular-nums text-[13px] font-bold ${
+            countdownBar.isPast
+              ? 'text-slate-600 dark:text-slate-300'
+              : countdownBar.isImminent
+                ? 'text-amber-700 dark:text-amber-300'
+                : 'text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
+          {countdown}
+        </span>
+      </div>
+
+      <div
+        role="progressbar"
+        aria-valuenow={countdownBar.pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`Time progress toward ${title}`}
+        className="h-2 w-full rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden"
+      >
+        <div
+          className={`h-full rounded-full transition-all duration-500 ${
+            countdownBar.isPast
+              ? 'bg-slate-400 dark:bg-slate-600'
+              : countdownBar.isImminent
+                ? 'bg-gradient-to-r from-amber-500 to-orange-500'
+                : 'bg-gradient-to-r from-emerald-500 to-teal-500'
+          }`}
+          style={{ width: `${countdownBar.pct}%` }}
+        />
+      </div>
+    </>
+  );
+}
+
 function computeCountdownBar(
   scheduledIso: string,
   createdIso: string | undefined,
@@ -470,7 +546,7 @@ export function CommunityMeetingsPanel({
   }, [hasExternalMeetings, loadMeetings]);
 
   useEffect(() => {
-    const t = window.setInterval(() => setNowTick(Date.now()), 1000);
+    const t = window.setInterval(() => setNowTick(Date.now()), 60_000);
     return () => window.clearInterval(t);
   }, []);
 
@@ -1318,7 +1394,6 @@ export function CommunityMeetingsPanel({
               },
               {} as Partial<Record<MeetingRsvpDecision, number>>
             );
-            const countdown = formatCountdown(meeting.scheduledFor, nowTick);
             const countdownBar = computeCountdownBar(
               meeting.scheduledFor,
               meeting.createdAt,
@@ -1506,52 +1581,11 @@ export function CommunityMeetingsPanel({
                   {/* Upcoming Meetings: Countdown Bar + Date & Time directly below the bar */}
                   {meetingStatus === 'scheduled' ? (
                     <div className="rounded-xl border border-slate-200/85 dark:border-slate-800 bg-white/85 dark:bg-slate-900/55 px-3.5 py-2.5 space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
-                          <Clock
-                            className={`w-3.5 h-3.5 ${
-                              countdownBar.isPast
-                                ? 'text-slate-500 dark:text-slate-400'
-                                : countdownBar.isImminent
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-emerald-600 dark:text-emerald-400'
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <span>{countdownBar.isPast ? 'Schedule time reached' : 'Countdown'}</span>
-                        </span>
-                        <span
-                          className={`font-mono tabular-nums text-[13px] font-bold ${
-                            countdownBar.isPast
-                              ? 'text-slate-600 dark:text-slate-300'
-                              : countdownBar.isImminent
-                                ? 'text-amber-700 dark:text-amber-300'
-                                : 'text-emerald-700 dark:text-emerald-300'
-                          }`}
-                        >
-                          {countdown}
-                        </span>
-                      </div>
-
-                      <div
-                        role="progressbar"
-                        aria-valuenow={countdownBar.pct}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={`Time progress toward ${meeting.title}`}
-                        className="h-2 w-full rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden"
-                      >
-                        <div
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            countdownBar.isPast
-                              ? 'bg-slate-400 dark:bg-slate-600'
-                              : countdownBar.isImminent
-                                ? 'bg-gradient-to-r from-amber-500 to-orange-500'
-                                : 'bg-gradient-to-r from-emerald-500 to-teal-500'
-                          }`}
-                          style={{ width: `${countdownBar.pct}%` }}
-                        />
-                      </div>
+                      <MeetingLiveCountdown
+                        scheduledFor={meeting.scheduledFor}
+                        createdAt={meeting.createdAt}
+                        title={meeting.title}
+                      />
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                         <span className="inline-flex items-center gap-1.5 font-medium">

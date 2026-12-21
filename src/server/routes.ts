@@ -800,9 +800,16 @@ export async function runMeetingReminderSweep(
   return meetingReminderSweepInFlight;
 }
 
-function maybeTriggerMeetingReminderSweep(): void {
+function maybeTriggerMeetingReminderSweep(loadedState?: { meetings?: CoopMeeting[] }): void {
   const now = Date.now();
   if (now - lastMeetingReminderCheckMs < 30 * 1000) return;
+  if (
+    loadedState &&
+    !(loadedState.meetings || []).some((m) => isMeetingDueFor30MinReminder(m, now))
+  ) {
+    lastMeetingReminderCheckMs = now;
+    return;
+  }
   lastMeetingReminderCheckMs = now;
   void runMeetingReminderSweep(now).catch((err) => {
     console.warn('[MeetingReminder] Non-blocking sweep failed:', err);
@@ -18248,8 +18255,8 @@ apiRouter.post(
 
 apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    maybeTriggerMeetingReminderSweep();
     const state = await loadVaultState();
+    maybeTriggerMeetingReminderSweep(state);
     const viewer = req.authUser!;
     const access = getMemberCommitteeAccess(state, viewer.id);
     const viewFlags = {

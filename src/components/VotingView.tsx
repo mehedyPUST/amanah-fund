@@ -127,27 +127,42 @@ export function VotingView({
     | null
   >(null);
   const [modalBusy, setModalBusy] = useState(false);
-  /** Tick every second so deadline countdowns stay live (hydrated post-mount to avoid SSR mismatch) */
+  /** Check deadline threshold every 30s; live second-by-second countdown is isolated inside VoteDeadlineCountdown */
   const [nowTick, setNowTick] = useState<number>(0);
   useEffect(() => {
     setNowTick(Date.now());
-    const t = window.setInterval(() => setNowTick(Date.now()), 1000);
+    const t = window.setInterval(() => setNowTick(Date.now()), 30_000);
     return () => window.clearInterval(t);
   }, []);
 
-  function formatCountdown(deadlineIso: string | undefined): string {
-    if (!deadlineIso) return t('noDeadline');
-    if (!nowTick) return t('loading');
-    const ms = new Date(deadlineIso).getTime() - nowTick;
-    if (ms <= 0) return t('deadlinePassed');
+  function VoteDeadlineCountdown({ deadlineIso }: { deadlineIso?: string }) {
+    const [tick, setTick] = useState<number>(0);
+    useEffect(() => {
+      if (!deadlineIso) return;
+      const targetMs = new Date(deadlineIso).getTime();
+      if (!Number.isFinite(targetMs)) return;
+      setTick(Date.now());
+      if (targetMs <= Date.now()) return;
+      const id = window.setInterval(() => {
+        const now = Date.now();
+        setTick(now);
+        if (now >= targetMs) window.clearInterval(id);
+      }, 1000);
+      return () => window.clearInterval(id);
+    }, [deadlineIso]);
+
+    if (!deadlineIso) return <>{t('noDeadline')}</>;
+    if (!tick) return <>{t('loading')}</>;
+    const ms = new Date(deadlineIso).getTime() - tick;
+    if (ms <= 0) return <>{t('deadlinePassed')}</>;
     const totalSec = Math.floor(ms / 1000);
     const d = Math.floor(totalSec / 86400);
     const h = Math.floor((totalSec % 86400) / 3600);
     const m = Math.floor((totalSec % 3600) / 60);
     const s = totalSec % 60;
-    if (d > 0) return t('countdownDHMS', { d, h, m, s });
-    if (h > 0) return t('countdownHMS', { h, m, s });
-    return t('countdownMS', { m, s });
+    if (d > 0) return <>{t('countdownDHMS', { d, h, m, s })}</>;
+    if (h > 0) return <>{t('countdownHMS', { h, m, s })}</>;
+    return <>{t('countdownMS', { m, s })}</>;
   }
 
   // Create decision poll drawer state (Manager/Admin)
@@ -1114,7 +1129,7 @@ export function VotingView({
                                     : 'text-slate-900 dark:text-white'
                                 }`}
                               >
-                                {formatCountdown(loan.voteDeadlineAt)}
+                                <VoteDeadlineCountdown deadlineIso={loan.voteDeadlineAt} />
                               </span>
                             </div>
                           )}
