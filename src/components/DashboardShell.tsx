@@ -3152,17 +3152,6 @@ export function DashboardShell() {
             <span>{tNav('home')}</span>
           </Link>
 
-          {grantedRoles.length > 1 && (
-            <DashboardRoleSwitcher
-              activeRole={activeSessionRole}
-              roles={grantedRoles}
-              switching={switchingRole}
-              onSwitchRole={handleSwitchSessionRole}
-              compact
-              className="hidden lg:block"
-            />
-          )}
-
           <LanguageSwitcher
             variant="segmented"
             layoutId="dash-header-lang-pill"
@@ -3201,11 +3190,6 @@ export function DashboardShell() {
           </div>
 
           <PWAUpdateButton compact className="hidden lg:inline-flex" />
-
-          <ThemeSwitcher
-            variant="icon"
-            className="w-9 h-9 sm:w-10 sm:h-10 lg:w-9 lg:h-9"
-          />
 
           <button
             type="button"
