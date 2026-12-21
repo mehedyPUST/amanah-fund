@@ -747,6 +747,11 @@ export function MyAmanahView({
             config={overview?.config || null}
             user={user}
             loading={contributionsLoading}
+            summaryLoading={loading}
+            poolApprovedTotal={overview?.treasury.totalContributionsPool}
+            poolApprovedCount={overview?.treasury.approvedContributionsCount}
+            ownApprovedTotalFromServer={overview?.personal.totalContributed}
+            ownApprovedCountFromServer={overview?.personal.approvedContributionsCount}
             initialBillingMonth={initialBillingMonth}
             initialP2pRequest={contribP2pRequest}
             initialOpenCentralRequest={contribCentralRequest}

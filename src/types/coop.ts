@@ -1490,6 +1490,7 @@ export interface DashboardOverview {
   daysUntilMaturity: number;
   treasury: {
     totalContributionsPool: number;
+    approvedContributionsCount?: number;
     amanahHeight: number;
     currentBalance: number;
     quardHasanTotalCurrent: number;

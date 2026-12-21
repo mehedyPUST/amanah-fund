@@ -1011,6 +1011,7 @@ export function buildDashboardOverview(
     daysUntilMaturity,
     treasury: {
       totalContributionsPool,
+      approvedContributionsCount: approvedContributions.length,
       amanahHeight,
       currentBalance: centralBalance,
       quardHasanTotalCurrent,

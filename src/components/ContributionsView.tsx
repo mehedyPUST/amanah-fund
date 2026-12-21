@@ -94,6 +94,11 @@ interface ContributionsViewProps {
   config: FundConfig | null;
   user: PublicUser;
   loading: boolean;
+  summaryLoading?: boolean;
+  poolApprovedTotal?: number;
+  poolApprovedCount?: number;
+  ownApprovedTotalFromServer?: number;
+  ownApprovedCountFromServer?: number;
   initialBillingMonth?: string | null;
   initialP2pRequest?: { assignmentId: string; key: number } | null;
   initialOpenCentralRequest?: { billingMonth?: string; key: number } | null;
@@ -111,6 +116,11 @@ export function ContributionsView({
   config,
   user,
   loading,
+  summaryLoading = false,
+  poolApprovedTotal,
+  poolApprovedCount,
+  ownApprovedTotalFromServer,
+  ownApprovedCountFromServer,
   initialBillingMonth,
   initialP2pRequest = null,
   initialOpenCentralRequest = null,
@@ -887,22 +897,48 @@ export function ContributionsView({
     [scopedContributions, user.id]
   );
 
-  const ownApprovedTotal = round2(
-    myContributions
-      .filter((c) => c.status === 'approved')
-      .reduce((sum, c) => sum + c.amount, 0)
+  const ownApprovedContributions = useMemo(
+    () => myContributions.filter((c) => c.status === 'approved'),
+    [myContributions]
   );
+  const ownApprovedTotal = round2(
+    ownApprovedContributions.reduce((sum, c) => sum + c.amount, 0)
+  );
+  const ownApprovedCount = ownApprovedContributions.length;
   const ownActiveCount = myContributions.filter(
     (c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack'
   ).length;
   const ownDeniedCount = myContributions.filter((c) => c.status === 'rejected').length;
 
-  const othersApprovedTotal = round2(
-    otherContributions
-      .filter((c) => c.status === 'approved')
-      .reduce((sum, c) => sum + c.amount, 0)
+  const fallbackOthersApproved = useMemo(
+    () => otherContributions.filter((c) => c.status === 'approved'),
+    [otherContributions]
   );
-  const othersApprovedCount = otherContributions.filter((c) => c.status === 'approved').length;
+  const hasServerPoolTotal =
+    typeof poolApprovedTotal === 'number' && Number.isFinite(poolApprovedTotal);
+  const hasServerPoolCount =
+    typeof poolApprovedCount === 'number' && Number.isFinite(poolApprovedCount);
+  const hasServerOwnTotal =
+    typeof ownApprovedTotalFromServer === 'number' && Number.isFinite(ownApprovedTotalFromServer);
+  const hasServerOwnCount =
+    typeof ownApprovedCountFromServer === 'number' && Number.isFinite(ownApprovedCountFromServer);
+
+  const othersApprovedTotal = hasServerPoolTotal
+    ? isAdmin
+      ? round2(Math.max(0, poolApprovedTotal))
+      : round2(
+          Math.max(0, poolApprovedTotal - (hasServerOwnTotal ? ownApprovedTotalFromServer : ownApprovedTotal))
+        )
+    : round2(fallbackOthersApproved.reduce((sum, c) => sum + c.amount, 0));
+  const othersApprovedCount = hasServerPoolCount
+    ? isAdmin
+      ? Math.max(0, poolApprovedCount)
+      : Math.max(
+          0,
+          poolApprovedCount - (hasServerOwnCount ? ownApprovedCountFromServer : ownApprovedCount)
+        )
+    : fallbackOthersApproved.length;
+  const othersSummaryLoading = loading || (summaryLoading && !hasServerPoolTotal);
 
   const myIncomingP2p = useMemo(() => {
     const raw = scopedContributions.filter(
@@ -1006,7 +1042,7 @@ export function ContributionsView({
           <div className="text-xs sm:text-[13px] font-medium text-teal-700 dark:text-teal-400">
             {isAdmin ? t('allMembersApprovedPool') : t('otherMembersSummary')}
           </div>
-          {loading ? (
+          {othersSummaryLoading ? (
             <div className="mt-1.5 space-y-1.5">
               <Skeleton width="68%" height={22} />
               <Skeleton width="72%" height={12} />
