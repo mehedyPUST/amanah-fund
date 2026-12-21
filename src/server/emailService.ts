@@ -561,7 +561,13 @@ export async function sendTempPasswordEmail(options: {
   templateOverrides?: EmailTemplateCollection;
 }): Promise<EmailSendResult> {
   const payload = buildTempPasswordEmailPayload(options);
-  return sendEmail({ to: options.to, ...payload, category: 'password_reset' });
+  return sendEmail({
+    to: options.to,
+    ...payload,
+    category: 'password_reset',
+    skipQueue: true,
+    bypassAuthCooldown: true,
+  });
 }
 
 export function buildPasswordResetAdminAlertEmailPayload(options: {
@@ -619,6 +625,72 @@ export function buildPasswordResetAdminAlertEmailPayload(options: {
   </div>`;
 
   return { subject, text, html };
+}
+
+export function buildPasswordResetOtpEmailPayload(options: {
+  memberName: string;
+  memberCode: string;
+  otp: string;
+  expiresMinutes: number;
+  fundName: string;
+}): { subject: string; text: string; html: string } {
+  const safeFundName = options.fundName || 'Amanah Cooperative Treasury';
+  const subject = `[${safeFundName}] Password Reset OTP: ${options.otp}`;
+  const headerTop = '#047857';
+  const headerBottom = darkenHexColor(headerTop);
+
+  const text = [
+    `Assalamu Alaikum ${options.memberName},`,
+    '',
+    `We received a request to reset the password for your account (${options.memberCode}).`,
+    `Your 6-digit verification code (OTP) is: ${options.otp}`,
+    '',
+    `This code expires in ${options.expiresMinutes} minutes and can only be used once.`,
+    'If you did not request a password reset, you can safely ignore this email — your password will remain unchanged.',
+    '',
+    'Never share this OTP with anyone, including administrators.',
+    '',
+    `${safeFundName}`,
+  ].join('\n');
+
+  const html = `
+  <div style="font-family:'Manrope','Anek Bangla',sans-serif;max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
+      <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(safeFundName)}</div>
+      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Password Reset Verification Code (OTP)</h2>
+    </div>
+    <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">Assalamu Alaikum ${escapeHtml(options.memberName)},</p>
+      <p style="margin:0 0 16px;">We received a request to reset the password for your approved account (<strong>${escapeHtml(options.memberCode)}</strong>). Use the one-time verification code below to set a new password immediately — no admin approval is required.</p>
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:16px 20px;margin-bottom:16px;text-align:center;">
+        <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.08em;font-weight:600;">6-Digit Verification Code</div>
+        <div style="font-family:'Manrope','Anek Bangla',monospace;font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;color:#064e3b;margin-top:6px;letter-spacing:0.22em;">${escapeHtml(options.otp)}</div>
+        <div style="font-size:12px;color:#15803d;margin-top:8px;">Expires in ${options.expiresMinutes} minutes &bull; Single use only</div>
+      </div>
+      <p style="margin:0 0 10px;font-size:13px;color:#475569;">If you did not request this reset, you can safely ignore this email. Your existing password will remain unchanged.</p>
+      <p style="margin:0;font-size:12px;color:#991b1b;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;"><strong>Security Notice:</strong> Never share this OTP code with anyone, including administrators.</p>
+    </div>
+  </div>`;
+
+  return { subject, text, html };
+}
+
+export async function sendPasswordResetOtpEmail(options: {
+  to: string;
+  memberName: string;
+  memberCode: string;
+  otp: string;
+  expiresMinutes: number;
+  fundName: string;
+}): Promise<EmailSendResult> {
+  const payload = buildPasswordResetOtpEmailPayload(options);
+  return sendEmail({
+    to: options.to,
+    ...payload,
+    category: 'password_reset',
+    skipQueue: true,
+    bypassAuthCooldown: true,
+  });
 }
 
 export async function sendPasswordResetAdminAlertEmail(options: {

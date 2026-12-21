@@ -575,10 +575,25 @@ export const api = {
         method: 'DELETE',
       }
     ),
-  forgotPassword: (email: string, reason?: string) =>
-    apiRequest<{ ok: boolean; message: string; adminCount: number }>('/api/auth/forgot-password', {
+  forgotPassword: (email: string) =>
+    apiRequest<{
+      ok: boolean;
+      step: 'otp_sent';
+      message: string;
+      expiresMinutes?: number;
+      cooldownSeconds?: number;
+    }>('/api/auth/forgot-password', {
       method: 'POST',
-      body: JSON.stringify({ email, reason }),
+      body: JSON.stringify({ email }),
+    }),
+  resetPasswordWithOtp: (payload: {
+    email: string;
+    otp: string;
+    newPassword: string;
+  }) =>
+    apiRequest<{ ok: boolean; message: string }>('/api/auth/reset-password-otp', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
   getBootstrapStatus: () =>
     apiRequest<{

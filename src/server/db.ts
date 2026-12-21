@@ -90,6 +90,16 @@ export interface StoredUser {
   encryptedRegistrationDetails?: EncryptedEnvelope;
   encryptedActivationOtp?: EncryptedEnvelope;
   activationMeta?: StoredMemberActivationMeta;
+  passwordResetOtp?: StoredPasswordResetOtp;
+}
+
+export interface StoredPasswordResetOtp {
+  otpHash: string;
+  salt: string;
+  issuedAt: string;
+  expiresAt: string;
+  failedAttempts: number;
+  lastFailedAt?: string;
 }
 
 export interface RevokedTokenRecord {

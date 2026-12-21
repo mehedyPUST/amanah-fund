@@ -254,6 +254,15 @@ export function OverviewView({
     : [];
 
   const pendingGuarantorLoansCount = loans.filter((l) => l.status === 'pending_guarantor').length;
+  const pendingAccountsDecisionCount = loans.filter(
+    (l) => l.status === 'pending_accounts_decision'
+  ).length;
+  const readyForDisbursementCount = loans.filter(
+    (l) => l.status === 'approved_pending_disbursement'
+  ).length;
+  const payoutBreakdownMatches =
+    pendingAccountsDecisionCount + readyForDisbursementCount === treasury.pendingDisbursementsCount &&
+    (pendingAccountsDecisionCount > 0 || readyForDisbursementCount > 0);
   const pendingLoanReviewTotal =
     treasury.pendingLoansReviewCount + treasury.pendingShuraReviewCount;
   const totalQueueCount =
@@ -401,26 +410,37 @@ export function OverviewView({
     });
   }
 
-  const queueRows: Array<{
+  interface QueueRowItem {
     id: string;
+    step?: number;
     label: string;
+    owner: string;
     hint: string;
     count: number;
-    tone: 'amber' | 'emerald' | 'teal' | 'slate';
+    tone: 'amber' | 'emerald' | 'teal';
     Icon: typeof Clock;
+    isMyAction: boolean;
     onClick: () => void;
-  }> = [
+  }
+
+  const qardPipelineRows: QueueRowItem[] = [
     {
       id: 'loan-reviews',
-      label: t('sheets.pendingLoanReviews'),
+      step: 1,
+      label: tOv('queueShuraReviewTitle'),
+      owner: tOv('queueShuraReviewOwner'),
       hint: canDeskQard
         ? pendingGuarantorLoansCount > 0
-          ? tOv('initiateBallotPlus', { count: pendingGuarantorLoansCount })
-          : tOv('initiateBallotShort')
-        : tOv('inspectQardQueue'),
+          ? tOv('queueShuraReviewDeskHintPlus', { count: pendingGuarantorLoansCount })
+          : tOv('queueShuraReviewDeskHint', { desk: activeDeskLabel })
+        : tOv('queueShuraReviewViewHint'),
       count: pendingLoanReviewTotal,
       tone: 'amber',
       Icon: Clock,
+      isMyAction:
+        isAdmin ||
+        isShuraMember ||
+        (treasury.pendingLoansReviewCount > 0 && isAccountsMember),
       onClick: () =>
         canDeskQard && onOpenManagerDeskTab
           ? onOpenManagerDeskTab('qard-hasan')
@@ -428,22 +448,55 @@ export function OverviewView({
     },
     {
       id: 'votes',
-      label: t('sheets.openTwoThirdsBallots'),
-      hint: tOv('castAnonymizedVote'),
+      step: 2,
+      label: tOv('queueBallotTitle'),
+      owner: tOv('queueBallotOwner'),
+      hint: tOv('queueBallotHint'),
       count: treasury.pendingVotesCount,
       tone: 'amber',
       Icon: Vote,
+      isMyAction: !isAdmin,
       onClick: () => onNavigate('voting'),
     },
     {
+      id: 'disbursements',
+      step: 3,
+      label: tOv('queuePayoutTitle'),
+      owner: tOv('queuePayoutOwner'),
+      hint: payoutBreakdownMatches
+        ? tOv('queuePayoutBreakdownHint', {
+            decision: pendingAccountsDecisionCount,
+            payout: readyForDisbursementCount,
+          })
+        : canDeskQard
+          ? tOv('queuePayoutDeskHint', { desk: activeDeskLabel })
+          : tOv('queuePayoutViewHint'),
+      count: treasury.pendingDisbursementsCount,
+      tone: 'teal',
+      Icon: ShieldCheck,
+      isMyAction: isAdmin || isAccountsMember,
+      onClick: () => {
+        if (canDeskQard && onOpenManagerDeskTab) {
+          onOpenManagerDeskTab('qard-hasan');
+        } else {
+          onNavigate(canDeskQard ? 'committee-desk' : 'qard-hasan');
+        }
+      },
+    },
+  ];
+
+  const paymentVerificationRows: QueueRowItem[] = [
+    {
       id: 'deposits',
-      label: t('sheets.pendingDeposits'),
+      label: tOv('queueSavingsTitle'),
+      owner: tOv('queueSavingsOwner'),
       hint: canDeskContributions
-        ? tOv('reviewInDeskArrow', { desk: activeDeskLabel })
-        : tOv('viewSubStatusArrow'),
+        ? tOv('queueSavingsDeskHint', { desk: activeDeskLabel })
+        : tOv('queueSavingsViewHint'),
       count: treasury.pendingContributionsCount,
       tone: 'emerald',
       Icon: Wallet,
+      isMyAction: canDeskContributions,
       onClick: () => {
         if (canDeskContributions && onOpenManagerDeskTab) {
           onOpenManagerDeskTab('contributions');
@@ -459,31 +512,16 @@ export function OverviewView({
       },
     },
     {
-      id: 'disbursements',
-      label: t('sheets.awaitingDisbursement'),
-      hint: canDeskQard
-        ? tOv('confirmPayoutArrow', { desk: activeDeskLabel })
-        : tOv('multiSigReleaseArrow'),
-      count: treasury.pendingDisbursementsCount,
-      tone: 'teal',
-      Icon: ShieldCheck,
-      onClick: () => {
-        if (canDeskQard && onOpenManagerDeskTab) {
-          onOpenManagerDeskTab('qard-hasan');
-        } else {
-          onNavigate(canDeskQard ? 'committee-desk' : 'qard-hasan');
-        }
-      },
-    },
-    {
       id: 'repayments',
-      label: t('sheets.pendingRepayments'),
+      label: tOv('queueInstallmentsTitle'),
+      owner: tOv('queueInstallmentsOwner'),
       hint: canDeskInstallments
-        ? tOv('verifyInstallmentsArrow', { desk: activeDeskLabel })
-        : tOv('inspectReceiptsArrow'),
+        ? tOv('queueInstallmentsDeskHint', { desk: activeDeskLabel })
+        : tOv('queueInstallmentsViewHint'),
       count: treasury.pendingRepaymentsCount,
       tone: 'teal',
       Icon: CheckCircle2,
+      isMyAction: canDeskInstallments,
       onClick: () => {
         if (canDeskInstallments && onOpenManagerDeskTab) {
           onOpenManagerDeskTab('installments');
@@ -1107,75 +1145,203 @@ export function OverviewView({
       {/* TIER 5A: Operational Queues (7) + Role Context Panel (5) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
         <section className={`xl:col-span-7 ${SURFACE_CLASS} overflow-hidden flex flex-col`}>
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-[#163948] flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                {tOv('activeGovernanceQueues')}
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-[#163948] flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white leading-snug">
+                {tOv('workflowQueuesTitle')}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {t('sheets.queuesSubtitle')}
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                {tOv('workflowQueuesSubtitle')}
               </p>
             </div>
             <span
-              className={`font-mono text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 ${
+              role="status"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 ${
                 totalQueueCount > 0
-                  ? 'text-amber-700 dark:text-amber-400'
-                  : 'text-emerald-700 dark:text-emerald-400'
+                  ? 'border-amber-200/90 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                  : 'border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/80 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300'
               }`}
             >
-              {totalQueueCount > 0
-                ? tOv('totalActiveQueueItems', { count: totalQueueCount })
-                : tOv('allQueuesClear')}
+              {totalQueueCount > 0 ? (
+                <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span>
+                {totalQueueCount > 0
+                  ? tOv('totalActiveQueueItems', { count: totalQueueCount })
+                  : tOv('allQueuesClear')}
+              </span>
             </span>
           </div>
 
-          <div className="divide-y divide-slate-100 dark:divide-[#163948] flex-1">
-            {queueRows.map((row) => {
-              const Icon = row.Icon;
-              const isHot = row.count > 0;
-              const countClass = !isHot
-                ? 'text-slate-400 dark:text-slate-500'
-                : row.tone === 'amber'
-                  ? 'text-amber-700 dark:text-amber-400'
+          <div className="flex-1 flex flex-col">
+            {/* Group 1: Qard Hasan Multi-Stage Approval Pipeline */}
+            <div className="px-5 pt-3.5 pb-1.5 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-[#02232D]/55 border-b border-slate-100 dark:border-[#163948]">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                {tOv('queueGroupQardPipeline')}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {deferredLoansCount > 0 && (
+                  <span className="text-xs font-medium text-amber-700 dark:text-amber-400 tabular-nums">
+                    {tOv('queueDeferredBadge', { count: deferredLoansCount })}
+                  </span>
+                )}
+                <span className="font-mono text-[11px] font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                  {tOv('queueStepRange')}
+                </span>
+              </div>
+            </div>
+
+            <div className="divide-y divide-slate-100 dark:divide-[#163948]">
+              {qardPipelineRows.map((row) => {
+                const Icon = row.Icon;
+                const isHot = row.count > 0;
+                const countClass = !isHot
+                  ? 'text-slate-400 dark:text-slate-600'
+                  : row.tone === 'amber'
+                    ? 'text-amber-700 dark:text-amber-400'
+                    : 'text-teal-700 dark:text-teal-400';
+
+                return (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={row.onClick}
+                    className={`w-full px-5 py-3.5 flex items-center justify-between gap-3.5 text-left transition-colors cursor-pointer ${
+                      isHot
+                        ? row.tone === 'amber'
+                          ? 'bg-amber-50/35 dark:bg-amber-950/15 hover:bg-amber-50/70 dark:hover:bg-amber-950/25'
+                          : 'bg-teal-50/35 dark:bg-teal-950/15 hover:bg-teal-50/70 dark:hover:bg-teal-950/25'
+                        : 'hover:bg-slate-50/80 dark:hover:bg-[#042634]/70'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`relative w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                          isHot
+                            ? row.tone === 'amber'
+                              ? 'bg-amber-100/80 dark:bg-amber-950/60 border-amber-300/80 dark:border-amber-700/70 text-amber-800 dark:text-amber-300'
+                              : 'bg-teal-100/80 dark:bg-teal-950/60 border-teal-300/80 dark:border-teal-700/70 text-teal-800 dark:text-teal-300'
+                            : 'bg-slate-50 dark:bg-[#02232D] border-slate-200/80 dark:border-[#163948] text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" aria-hidden="true" />
+                        {typeof row.step === 'number' && (
+                          <span
+                            aria-hidden="true"
+                            className={`absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-white dark:ring-[#001E2B] ${
+                              isHot
+                                ? row.tone === 'amber'
+                                  ? 'bg-amber-600 text-white'
+                                  : 'bg-teal-600 text-white'
+                                : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            {row.step}
+                          </span>
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="text-[13.5px] font-semibold text-slate-900 dark:text-white leading-snug">
+                            {row.label}
+                          </span>
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                            · {row.owner}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          {row.hint}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {isHot && row.isMyAction && (
+                        <span className="hidden sm:inline text-xs font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
+                          {tOv('queueYourAction')}
+                        </span>
+                      )}
+                      <span className={`font-mono text-lg font-bold tabular-nums min-w-[1.25rem] text-right ${countClass}`}>
+                        {row.count}
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Group 2: Monthly Payment & Receipt Verification */}
+            <div className="px-5 pt-3.5 pb-1.5 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-[#02232D]/55 border-y border-slate-100 dark:border-[#163948]">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                {tOv('queueGroupPaymentChecks')}
+              </span>
+              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                {tOv('queueSavingsOwner')}
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-100 dark:divide-[#163948] flex-1">
+              {paymentVerificationRows.map((row) => {
+                const Icon = row.Icon;
+                const isHot = row.count > 0;
+                const countClass = !isHot
+                  ? 'text-slate-400 dark:text-slate-600'
                   : row.tone === 'emerald'
                     ? 'text-emerald-700 dark:text-[#00ED64]'
                     : 'text-teal-700 dark:text-teal-400';
 
-              return (
-                <button
-                  key={row.id}
-                  type="button"
-                  onClick={row.onClick}
-                  className="w-full px-5 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-slate-50/80 dark:hover:bg-[#042634]/70 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
-                        isHot
-                          ? 'bg-emerald-50/80 dark:bg-[#023430] border-emerald-200/80 dark:border-[#0B5340] text-emerald-700 dark:text-[#00ED64]'
-                          : 'bg-slate-50 dark:bg-[#02232D] border-slate-200/75 dark:border-[#163948] text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
-                        {row.label}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        {row.hint.replace(/\s*→\s*$/, '')}
+                return (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={row.onClick}
+                    className={`w-full px-5 py-3.5 flex items-center justify-between gap-3.5 text-left transition-colors cursor-pointer ${
+                      isHot
+                        ? 'bg-emerald-50/35 dark:bg-[#023430]/35 hover:bg-emerald-50/70 dark:hover:bg-[#023430]/55'
+                        : 'hover:bg-slate-50/80 dark:hover:bg-[#042634]/70'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                          isHot
+                            ? 'bg-emerald-100/80 dark:bg-[#023430] border-emerald-300/80 dark:border-[#0B5340] text-emerald-800 dark:text-[#00ED64]'
+                            : 'bg-slate-50 dark:bg-[#02232D] border-slate-200/80 dark:border-[#163948] text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="text-[13.5px] font-semibold text-slate-900 dark:text-white leading-snug">
+                            {row.label}
+                          </span>
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                            · {row.owner}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          {row.hint}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className={`font-mono text-lg font-bold tabular-nums ${countClass}`}>
-                      {row.count}
-                    </span>
-                    <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500" aria-hidden="true" />
-                  </div>
-                </button>
-              );
-            })}
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {isHot && row.isMyAction && (
+                        <span className="hidden sm:inline text-xs font-semibold text-emerald-700 dark:text-[#00ED64] whitespace-nowrap">
+                          {tOv('queueYourAction')}
+                        </span>
+                      )}
+                      <span className={`font-mono text-lg font-bold tabular-nums min-w-[1.25rem] text-right ${countClass}`}>
+                        {row.count}
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
 

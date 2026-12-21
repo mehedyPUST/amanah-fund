@@ -45,7 +45,6 @@ import type {
   MonthlyPaymentOrderBatch,
   NoticePriority,
   NotificationPreferences,
-  PasswordResetRequest,
   P2pAssigneePaymentDetails,
   P2pAssigneeResponseStatus,
   P2pAssignmentPaymentType,
@@ -246,7 +245,7 @@ import {
   sendMemberCodeUpdatedEmail,
   sendMembershipActivatedConfirmationEmail,
   sendMonthlyPdfSummaryEmail,
-  sendPasswordResetAdminAlertEmail,
+  sendPasswordResetOtpEmail,
   sendRegistrationApprovedEmail,
   sendRegistrationPendingAdminEmail,
   sendTempPasswordEmail,
@@ -588,6 +587,20 @@ const authRateLimiter = createRateLimiter({
   maxRequests: 30,
   keyPrefix: 'auth',
   message: 'Too many authentication attempts. Please wait a few minutes and try again.',
+});
+
+const passwordResetRequestLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 6,
+  keyPrefix: 'pwd-reset-req',
+  message: 'Too many password reset requests. Please wait a few minutes and try again.',
+});
+
+const passwordResetVerifyLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 10,
+  keyPrefix: 'pwd-reset-verify',
+  message: 'Too many OTP verification attempts. Please wait a few minutes and try again.',
 });
 
 const uploadRateLimiter = createRateLimiter({
@@ -958,114 +971,322 @@ apiRouter.post('/auth/activate-membership', authRateLimiter, async (req, res) =>
   }
 });
 
-apiRouter.post('/auth/forgot-password', authRateLimiter, async (req, res) => {
+const PASSWORD_RESET_OTP_EXPIRES_MINUTES = 15;
+const PASSWORD_RESET_OTP_COOLDOWN_SECONDS = 60;
+const PASSWORD_RESET_OTP_MAX_ATTEMPTS = 5;
+
+function hashPasswordResetOtp(otp: string, salt: string): string {
+  return crypto.scryptSync(otp, salt, 32).toString('hex');
+}
+
+function verifyPasswordResetOtpHash(otp: string, salt: string, expectedHashHex: string): boolean {
+  if (!salt || !expectedHashHex) return false;
+  const actualBuf = Buffer.from(hashPasswordResetOtp(otp, salt), 'hex');
+  const expectedBuf = Buffer.from(expectedHashHex, 'hex');
+  if (actualBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
+apiRouter.post('/auth/forgot-password', passwordResetRequestLimiter, async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
-    const reason = String(req.body?.reason || '').trim().slice(0, 400);
 
     if (!email || !isValidEmailSyntax(email)) {
       res.status(400).json({ error: 'Please enter a valid registered email address.' });
       return;
     }
 
-    let matchedUser: StoredUser | null = null;
-    let adminRecipients: string[] = [];
-    let fundName = 'Amanah Cooperative Treasury';
-    let emailTemplates: EmailTemplateCollection | undefined;
+    if (!isSmtpConfigured()) {
+      res.status(503).json({
+        error:
+          'Instant email OTP delivery is temporarily unavailable because email service (SMTP) is not configured. Please contact an administrator.',
+      });
+      return;
+    }
+
+    const uniformMessage =
+      'If your email matches an approved member account, a 6-digit verification code (OTP) has been sent to your inbox. Please check your inbox and spam folder.';
+
+    let dispatchTarget: {
+      userId: string;
+      email: string;
+      name: string;
+      memberCode: string;
+      otp: string;
+      fundName: string;
+    } | null = null;
+    let shouldSend = false;
 
     await updateVaultState((draft) => {
-      draft.passwordResetRequests = Array.isArray(draft.passwordResetRequests)
-        ? draft.passwordResetRequests
-        : [];
-      fundName = draft.fundConfig.fundName;
-      emailTemplates = draft.fundConfig.emailTemplates;
       const target = draft.users.find((u) => u.email.toLowerCase() === email);
-      if (!target) return draft;
-      matchedUser = target;
+      if (!target || target.status !== 'active') return draft;
 
-      const existingPending = draft.passwordResetRequests.find(
-        (r) => r.userId === target.id && r.status === 'pending'
-      );
-      const now = new Date().toISOString();
-      if (existingPending) {
-        existingPending.requestedAt = now;
-        if (reason) existingPending.reason = reason;
-      } else {
-        const reqEntry: PasswordResetRequest = {
-          id: `pwr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          userId: target.id,
-          memberName: target.name,
-          memberCode: target.memberCode,
-          email: target.email,
-          reason: reason || undefined,
-          status: 'pending',
-          requestedAt: now,
-        };
-        draft.passwordResetRequests.unshift(reqEntry);
+      const nowMs = Date.now();
+      const existing = target.passwordResetOtp;
+      if (existing?.issuedAt) {
+        const issuedMs = Date.parse(existing.issuedAt);
+        if (
+          Number.isFinite(issuedMs) &&
+          nowMs - issuedMs < PASSWORD_RESET_OTP_COOLDOWN_SECONDS * 1000
+        ) {
+          return draft;
+        }
       }
 
-      const activeAdmins = draft.users.filter(
-        (u) => userHasRole(u, 'admin') && u.status === 'active'
-      );
-      adminRecipients = activeAdmins.map((a) => a.email).filter(Boolean);
-      activeAdmins.forEach((admin) => {
-        queueEmailNotification(draft, {
-          type: 'cooperative_notice',
-          recipientEmail: admin.email,
-          recipientName: admin.name,
-          recipientUserId: admin.id,
-          subject: `Password Reset Request: ${target.name} (${target.memberCode})`,
-          body: `${target.name} (${target.memberCode}, ${target.email}) requested a forgotten-password reset.${
-            reason ? ` Note: "${reason}".` : ''
-          } Open Member Registry to reset and email a temporary password.`,
-          relatedId: target.id,
-        });
-      });
+      const otp = String(crypto.randomInt(100000, 1000000));
+      const salt = crypto.randomBytes(16).toString('hex');
+      const otpHash = hashPasswordResetOtp(otp, salt);
+      const issuedAt = new Date(nowMs).toISOString();
+      const expiresAt = new Date(
+        nowMs + PASSWORD_RESET_OTP_EXPIRES_MINUTES * 60 * 1000
+      ).toISOString();
 
-      appendAuditLog(draft, {
-        actor: sanitizeUser(target),
-        action: 'PASSWORD_RESET_REQUESTED',
-        resourceType: 'auth',
-        resourceId: target.id,
-        summary: `${target.name} (${target.memberCode}) submitted a forgotten-password reset request to administrators`,
-        payload: {
-          email: target.email,
-          hasNote: Boolean(reason),
-        },
-      });
+      target.passwordResetOtp = {
+        otpHash,
+        salt,
+        issuedAt,
+        expiresAt,
+        failedAttempts: 0,
+      };
+
+      shouldSend = true;
+      dispatchTarget = {
+        userId: target.id,
+        email: target.email,
+        name: target.name,
+        memberCode: target.memberCode,
+        otp,
+        fundName: draft.fundConfig.fundName,
+      };
       return draft;
     });
 
-    if (matchedUser) {
-      const target = matchedUser as StoredUser;
-      broadcastRealtimeEvent('notification:created', { type: 'system_announcement' });
-      broadcastRealtimeEvent('members:updated', { userId: target.id });
-      broadcastRealtimeEvent('audit:updated', {
-        action: 'PASSWORD_RESET_REQUESTED',
-        resourceType: 'auth',
-        resourceId: target.id,
+    if (shouldSend && dispatchTarget) {
+      const info = dispatchTarget as {
+        userId: string;
+        email: string;
+        name: string;
+        memberCode: string;
+        otp: string;
+        fundName: string;
+      };
+      const emailResult = await sendPasswordResetOtpEmail({
+        to: info.email,
+        memberName: info.name,
+        memberCode: info.memberCode,
+        otp: info.otp,
+        expiresMinutes: PASSWORD_RESET_OTP_EXPIRES_MINUTES,
+        fundName: info.fundName,
       });
-      void sendPasswordResetAdminAlertEmail({
-        adminEmails: adminRecipients,
-        memberName: target.name,
-        memberCode: target.memberCode,
-        memberEmail: target.email,
-        reason: reason || undefined,
-        fundName,
-        templateOverrides: emailTemplates,
-      }).catch((err) => {
-        console.warn('[EmailService] Admin alert dispatch error:', err);
+
+      if (!emailResult.sent) {
+        await updateVaultState((draft) => {
+          const target = draft.users.find((u) => u.id === info.userId);
+          if (target) {
+            delete target.passwordResetOtp;
+          }
+          return draft;
+        });
+        console.warn('[PasswordResetOTP] Instant email dispatch failed:', emailResult.reason);
+        res.status(502).json({
+          error:
+            'Could not send the OTP email right now. Please try again shortly or contact an administrator.',
+        });
+        return;
+      }
+
+      await updateVaultState((draft) => {
+        const target = draft.users.find((u) => u.id === info.userId);
+        if (!target) return draft;
+        appendAuditLog(draft, {
+          actor: sanitizeUser(target),
+          action: 'PASSWORD_RESET_OTP_SENT',
+          resourceType: 'auth',
+          resourceId: target.id,
+          summary: `Instant password-reset OTP emailed to ${target.name} (${target.memberCode})`,
+          payload: {
+            email: target.email,
+            expiresMinutes: PASSWORD_RESET_OTP_EXPIRES_MINUTES,
+          },
+        });
+        return draft;
+      });
+      broadcastRealtimeEvent('audit:updated', {
+        action: 'PASSWORD_RESET_OTP_SENT',
+        resourceType: 'auth',
+        resourceId: info.userId,
       });
     }
 
     res.json({
       ok: true,
-      message:
-        'If your email matches a registered member account, your password reset request has been forwarded to an administrator. You will receive a temporary password via email once approved.',
+      step: 'otp_sent',
+      message: uniformMessage,
+      expiresMinutes: PASSWORD_RESET_OTP_EXPIRES_MINUTES,
+      cooldownSeconds: PASSWORD_RESET_OTP_COOLDOWN_SECONDS,
     });
   } catch (err) {
-    console.error('Forgot password request error:', err);
-    res.status(500).json({ error: 'Failed to submit password reset request.' });
+    console.error('Forgot password OTP request error:', err);
+    res.status(500).json({ error: 'Failed to send password reset OTP.' });
+  }
+});
+
+apiRouter.post('/auth/reset-password-otp', passwordResetVerifyLimiter, async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const otp = String(req.body?.otp || '').replace(/\D/g, '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+
+    if (!email || !isValidEmailSyntax(email)) {
+      res.status(400).json({ error: 'Please enter a valid registered email address.' });
+      return;
+    }
+    if (!/^\d{6}$/.test(otp)) {
+      res.status(400).json({ error: 'Please enter the 6-digit verification code sent to your email.' });
+      return;
+    }
+    if (newPassword.length < 6) {
+      res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+      return;
+    }
+
+    let failureStatus: number | null = null;
+    let failureMessage: string | null = null;
+    let resetUserSummary: {
+      id: string;
+      email: string;
+      name: string;
+      memberCode: string;
+      fundName: string;
+    } | null = null;
+
+    await updateVaultState((draft) => {
+      const target = draft.users.find((u) => u.email.toLowerCase() === email);
+      if (!target || target.status !== 'active' || !target.passwordResetOtp) {
+        failureStatus = 400;
+        failureMessage = 'Invalid or expired verification code. Please request a new OTP.';
+        return draft;
+      }
+
+      const challenge = target.passwordResetOtp;
+      const nowMs = Date.now();
+      const expiresMs = Date.parse(challenge.expiresAt);
+      if (!Number.isFinite(expiresMs) || nowMs > expiresMs) {
+        delete target.passwordResetOtp;
+        failureStatus = 400;
+        failureMessage = 'This OTP has expired. Please request a new verification code.';
+        return draft;
+      }
+
+      if (challenge.failedAttempts >= PASSWORD_RESET_OTP_MAX_ATTEMPTS) {
+        delete target.passwordResetOtp;
+        failureStatus = 429;
+        failureMessage = 'Too many incorrect OTP attempts. Please request a new code.';
+        return draft;
+      }
+
+      const matches = verifyPasswordResetOtpHash(otp, challenge.salt, challenge.otpHash);
+      if (!matches) {
+        challenge.failedAttempts = (challenge.failedAttempts || 0) + 1;
+        challenge.lastFailedAt = new Date(nowMs).toISOString();
+        if (challenge.failedAttempts >= PASSWORD_RESET_OTP_MAX_ATTEMPTS) {
+          delete target.passwordResetOtp;
+          failureStatus = 429;
+          failureMessage = 'Too many incorrect OTP attempts. Please request a new code.';
+        } else {
+          failureStatus = 400;
+          failureMessage = 'Invalid or expired verification code. Please check the 6-digit code and try again.';
+        }
+        return draft;
+      }
+
+      target.passwordHash = bcrypt.hashSync(newPassword, 10);
+      target.authProvider =
+        target.authProvider === 'google' || target.authProvider === 'both' ? 'both' : 'password';
+      target.tokenVersion = (target.tokenVersion || 0) + 1;
+      delete target.passwordResetOtp;
+
+      const nowIso = new Date(nowMs).toISOString();
+      draft.passwordResetRequests = Array.isArray(draft.passwordResetRequests)
+        ? draft.passwordResetRequests
+        : [];
+      draft.passwordResetRequests.forEach((r) => {
+        if (r.userId === target.id && r.status === 'pending') {
+          r.status = 'completed';
+          r.resolvedAt = nowIso;
+          r.resolvedByName = 'Self-Service Email OTP';
+          r.emailSent = true;
+        }
+      });
+
+      queueEmailNotification(draft, {
+        type: 'cooperative_notice',
+        recipientEmail: target.email,
+        recipientName: target.name,
+        recipientUserId: target.id,
+        subject: `Password Updated (${target.memberCode})`,
+        body: 'Your account password was successfully reset via email OTP verification. All previous active sessions were signed out for your security. If you did not perform this change, please contact an administrator immediately.',
+        relatedId: target.id,
+      });
+
+      appendAuditLog(draft, {
+        actor: sanitizeUser(target),
+        action: 'PASSWORD_RESET_OTP_COMPLETED',
+        resourceType: 'auth',
+        resourceId: target.id,
+        summary: `${target.name} (${target.memberCode}) reset password via self-service email OTP`,
+        payload: {
+          email: target.email,
+          method: 'self_service_email_otp',
+        },
+      });
+
+      resetUserSummary = {
+        id: target.id,
+        email: target.email,
+        name: target.name,
+        memberCode: target.memberCode,
+        fundName: draft.fundConfig.fundName,
+      };
+      return draft;
+    });
+
+    if (failureStatus && failureMessage) {
+      res.status(failureStatus).json({ error: failureMessage });
+      return;
+    }
+
+    if (resetUserSummary) {
+      const info = resetUserSummary as {
+        id: string;
+        email: string;
+        name: string;
+        memberCode: string;
+        fundName: string;
+      };
+      broadcastRealtimeEvent('members:updated', { userId: info.id });
+      broadcastRealtimeEvent('audit:updated', {
+        action: 'PASSWORD_RESET_OTP_COMPLETED',
+        resourceType: 'auth',
+        resourceId: info.id,
+      });
+      void sendEmail({
+        to: info.email,
+        subject: `[${info.fundName}] Password Changed Successfully`,
+        text: `Assalamu Alaikum ${info.name},\n\nYour password for account (${info.memberCode}) was successfully updated using email OTP verification. Previous sessions have been signed out for security.\n\nIf you did not perform this action, please contact an administrator immediately.`,
+        category: 'password_reset',
+      }).catch((err) => {
+        console.warn('[EmailService] Password change confirmation email error:', err);
+      });
+    }
+
+    res.json({
+      ok: true,
+      message: 'Your password has been updated. You can now sign in with your new password.',
+    });
+  } catch (err) {
+    console.error('Reset password OTP error:', err);
+    res.status(500).json({ error: 'Failed to reset password.' });
   }
 });
 
@@ -13641,6 +13862,9 @@ apiRouter.patch(
         }
         if (newPassword && newPassword.length >= 6) {
           user.passwordHash = bcrypt.hashSync(newPassword, 10);
+          user.authProvider =
+            user.authProvider === 'google' || user.authProvider === 'both' ? 'both' : 'password';
+          delete user.passwordResetOtp;
           changes.password = { from: '[redacted]', to: '[updated]' };
           shouldInvalidateSessions = true;
         }
@@ -14134,6 +14358,34 @@ apiRouter.patch(
   }
 );
 
+const ADMIN_TEMP_PW_EMAIL_TIMEOUT_MS = 10_000;
+
+function generateStrongTempPassword(): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%*?';
+  const all = upper + lower + digits + symbols;
+  const pick = (charset: string) => charset[crypto.randomInt(0, charset.length)];
+  const chars = [
+    pick(upper),
+    pick(lower),
+    pick(digits),
+    pick(symbols),
+    pick(all),
+    pick(all),
+    pick(all),
+    pick(all),
+  ];
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(0, i + 1);
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+  return `Amn-${chars.join('')}`;
+}
+
 apiRouter.post(
   '/admin/members/:id/reset-password',
   requireAuth,
@@ -14149,9 +14401,7 @@ apiRouter.post(
         return;
       }
 
-      const generatedTemp =
-        customTemp ||
-        `Amn-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+      const generatedTemp = customTemp || generateStrongTempPassword();
       const hashed = bcrypt.hashSync(generatedTemp, 10);
 
       let targetUser: StoredUser | null = null;
@@ -14168,8 +14418,10 @@ apiRouter.post(
         if (!user) return draft;
         targetUser = user;
         user.passwordHash = hashed;
-        user.authProvider = 'password';
+        user.authProvider =
+          user.authProvider === 'google' || user.authProvider === 'both' ? 'both' : 'password';
         user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+        delete user.passwordResetOtp;
         return draft;
       });
 
@@ -14179,15 +14431,34 @@ apiRouter.post(
       }
 
       const resolvedUser = targetUser as StoredUser;
-      const emailResult = await sendTempPasswordEmail({
-        to: resolvedUser.email,
-        memberName: resolvedUser.name,
-        memberCode: resolvedUser.memberCode,
-        tempPassword: generatedTemp,
-        adminName: viewer.name,
-        fundName,
-        templateOverrides: emailTemplates,
-      });
+      let emailTimeoutId: ReturnType<typeof setTimeout> | undefined;
+      let emailResult: { sent: boolean; messageId?: string; reason?: string };
+      try {
+        emailResult = await Promise.race([
+          sendTempPasswordEmail({
+            to: resolvedUser.email,
+            memberName: resolvedUser.name,
+            memberCode: resolvedUser.memberCode,
+            tempPassword: generatedTemp,
+            adminName: viewer.name,
+            fundName,
+            templateOverrides: emailTemplates,
+          }),
+          new Promise<{ sent: boolean; reason: string }>((resolve) => {
+            emailTimeoutId = setTimeout(
+              () => resolve({ sent: false, reason: 'SMTP_TIMEOUT' }),
+              ADMIN_TEMP_PW_EMAIL_TIMEOUT_MS
+            );
+          }),
+        ]);
+      } catch (err) {
+        emailResult = {
+          sent: false,
+          reason: err instanceof Error ? err.message : 'SMTP_SEND_FAILED',
+        };
+      } finally {
+        if (emailTimeoutId) clearTimeout(emailTimeoutId);
+      }
 
       const nextState = await updateVaultState((draft) => {
         draft.passwordResetRequests = Array.isArray(draft.passwordResetRequests)

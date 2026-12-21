@@ -92,8 +92,14 @@ export function SignInForm() {
   const [activationError, setActivationError] = useState<string | null>(null);
 
   const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'email' | 'otp'>('email');
   const [forgotEmail, setForgotEmail] = useState('');
-  const [forgotReason, setForgotReason] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
+  const [forgotShowPassword, setForgotShowPassword] = useState(false);
+  const [forgotResendCooldown, setForgotResendCooldown] = useState(0);
+  const [forgotInfo, setForgotInfo] = useState<string | null>(null);
   const [forgotSubmitting, setForgotSubmitting] = useState(false);
   const [forgotError, setForgotError] = useState<string | null>(null);
   const [portalMounted, setPortalMounted] = useState(false);
@@ -105,6 +111,14 @@ export function SignInForm() {
   useEffect(() => {
     setPortalMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!forgotOpen || forgotResendCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setForgotResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [forgotOpen, forgotResendCooldown]);
 
   useBodyScrollLock(forgotOpen);
 
@@ -363,10 +377,33 @@ export function SignInForm() {
   }
 
   function handleOpenForgotModal() {
+    setForgotStep('email');
     setForgotEmail(email.trim());
-    setForgotReason('');
+    setForgotOtp('');
+    setForgotNewPassword('');
+    setForgotConfirmPassword('');
+    setForgotShowPassword(false);
+    setForgotResendCooldown(0);
+    setForgotInfo(null);
     setForgotError(null);
     setForgotOpen(true);
+  }
+
+  async function requestForgotOtp(targetEmail: string) {
+    setForgotSubmitting(true);
+    setForgotError(null);
+    try {
+      const res = await api.forgotPassword(targetEmail);
+      setForgotStep('otp');
+      setForgotInfo(res.message || tAuth('forgot.otpSentNotice'));
+      setForgotResendCooldown(res.cooldownSeconds || 60);
+    } catch (err) {
+      setForgotError(
+        err instanceof Error ? err.message : tAuth('forgot.invalidEmail')
+      );
+    } finally {
+      setForgotSubmitting(false);
+    }
   }
 
   async function handleForgotSubmit(e: FormEvent) {
@@ -377,25 +414,63 @@ export function SignInForm() {
       setForgotError(tAuth('forgot.invalidEmail'));
       return;
     }
+    await requestForgotOtp(trimmedEmail);
+  }
+
+  async function handleForgotResend() {
+    if (forgotResendCooldown > 0 || forgotSubmitting) return;
+    const trimmedEmail = forgotEmail.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      setForgotStep('email');
+      setForgotError(tAuth('forgot.invalidEmail'));
+      return;
+    }
+    await requestForgotOtp(trimmedEmail);
+  }
+
+  async function handleForgotResetSubmit(e: FormEvent) {
+    e.preventDefault();
+    setForgotError(null);
+    const trimmedEmail = forgotEmail.trim();
+    const cleanedOtp = forgotOtp.replace(/\D/g, '').trim();
+
+    if (!/^\d{6}$/.test(cleanedOtp)) {
+      setForgotError(tAuth('forgot.invalidOtp'));
+      return;
+    }
+    if (forgotNewPassword.length < 6) {
+      setForgotError(tAuth('forgot.passwordTooShort'));
+      return;
+    }
+    if (forgotNewPassword !== forgotConfirmPassword) {
+      setForgotError(tAuth('forgot.passwordMismatch'));
+      return;
+    }
 
     setForgotSubmitting(true);
     try {
-      const res = await api.forgotPassword(trimmedEmail, forgotReason.trim() || undefined);
+      const res = await api.resetPasswordWithOtp({
+        email: trimmedEmail,
+        otp: cleanedOtp,
+        newPassword: forgotNewPassword,
+      });
       setForgotOpen(false);
+      setEmail(trimmedEmail);
+      setPassword('');
       setNoticeModal({
         tone: 'emerald',
         title: tAuth('forgot.sentTitle'),
         description: res.message || tAuth('forgot.sentDesc'),
         details: [
           { label: tAuth('forgot.registeredEmail'), value: trimmedEmail },
-          { label: tAuth('activation.accountStatus'), value: tAuth('forgot.statusPending') },
+          { label: tAuth('activation.accountStatus'), value: tAuth('forgot.statusResetDone') },
         ],
         confirmLabel: tCommon('okGotIt'),
         redirectHomeOnClose: false,
       });
     } catch (err) {
       setForgotError(
-        err instanceof Error ? err.message : tAuth('forgot.invalidEmail')
+        err instanceof Error ? err.message : tAuth('forgot.invalidOtp')
       );
     } finally {
       setForgotSubmitting(false);
@@ -1186,7 +1261,9 @@ export function SignInForm() {
                           {tAuth('forgot.title')}
                         </h2>
                         <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          {tAuth('forgot.subtitle')}
+                          {forgotStep === 'email'
+                            ? tAuth('forgot.subtitle')
+                            : tAuth('forgot.otpSubtitle', { email: forgotEmail.trim() })}
                         </p>
                       </div>
                     </div>
@@ -1209,61 +1286,175 @@ export function SignInForm() {
                     </div>
                   )}
 
-                  <form onSubmit={handleForgotSubmit} className="space-y-3.5 text-[13px]">
-                    <div>
-                      <label
-                        htmlFor="forgot-email"
-                        className="block font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-                      >
-                        {tAuth('forgot.registeredEmail')} <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        id="forgot-email"
-                        type="email"
-                        required
-                        value={forgotEmail}
-                        onChange={(e) => setForgotEmail(e.target.value)}
-                        placeholder={tAuth('emailPlaceholder')}
-                        className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                      />
-                    </div>
+                  {forgotStep === 'email' ? (
+                    <form onSubmit={handleForgotSubmit} className="space-y-3.5 text-[13px]">
+                      <div>
+                        <label
+                          htmlFor="forgot-email"
+                          className="block font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                        >
+                          {tAuth('forgot.registeredEmail')} <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          id="forgot-email"
+                          type="email"
+                          required
+                          autoFocus
+                          value={forgotEmail}
+                          onChange={(e) => setForgotEmail(e.target.value)}
+                          placeholder={tAuth('emailPlaceholder')}
+                          className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                        />
+                      </div>
 
-                    <div>
-                      <label
-                        htmlFor="forgot-reason"
-                        className="block font-medium text-slate-700 dark:text-slate-300 mb-1"
-                      >
-                        {tAuth('forgot.reasonLabel')}
-                      </label>
-                      <textarea
-                        id="forgot-reason"
-                        rows={2}
-                        maxLength={400}
-                        value={forgotReason}
-                        onChange={(e) => setForgotReason(e.target.value)}
-                        placeholder={tAuth('forgot.reasonPlaceholder')}
-                        className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
-                      />
-                    </div>
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <button
+                          type="button"
+                          disabled={forgotSubmitting}
+                          onClick={() => setForgotOpen(false)}
+                          className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50 transition-colors"
+                        >
+                          {tCommon('cancel')}
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={forgotSubmitting}
+                          className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all cursor-pointer"
+                        >
+                          {forgotSubmitting ? tAuth('forgot.submitting') : tAuth('forgot.submit')}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleForgotResetSubmit} className="space-y-3.5 text-[13px]">
+                      {forgotInfo && (
+                        <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/35 text-[12.5px] text-emerald-800 dark:text-emerald-200 leading-relaxed">
+                          {forgotInfo}
+                        </div>
+                      )}
 
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                      <button
-                        type="button"
-                        disabled={forgotSubmitting}
-                        onClick={() => setForgotOpen(false)}
-                        className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50 transition-colors"
-                      >
-                        {tCommon('cancel')}
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={forgotSubmitting}
-                        className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all cursor-pointer"
-                      >
-                        {forgotSubmitting ? tAuth('forgot.submitting') : tAuth('forgot.submit')}
-                      </button>
-                    </div>
-                  </form>
+                      <div>
+                        <label
+                          htmlFor="forgot-otp"
+                          className="block font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                        >
+                          {tAuth('forgot.otpLabel')} <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          id="forgot-otp"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          required
+                          autoFocus
+                          value={forgotOtp}
+                          onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          placeholder={tAuth('forgot.otpPlaceholder')}
+                          className="w-full px-3.5 py-2.5 text-center tracking-[0.25em] font-semibold tabular-nums text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 placeholder:tracking-normal placeholder:font-normal placeholder:text-sm dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="forgot-new-password"
+                          className="block font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                        >
+                          {tAuth('forgot.newPasswordLabel')} <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="forgot-new-password"
+                            type={forgotShowPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            minLength={6}
+                            required
+                            value={forgotNewPassword}
+                            onChange={(e) => setForgotNewPassword(e.target.value)}
+                            placeholder={tAuth('forgot.newPasswordPlaceholder')}
+                            className="w-full pl-3.5 pr-10 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setForgotShowPassword((prev) => !prev)}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+                            aria-label={forgotShowPassword ? 'Hide password' : 'Show password'}
+                          >
+                            {forgotShowPassword ? (
+                              <EyeOff className="w-4 h-4" />
+                            ) : (
+                              <Eye className="w-4 h-4" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="forgot-confirm-password"
+                          className="block font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                        >
+                          {tAuth('forgot.confirmPasswordLabel')} <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          id="forgot-confirm-password"
+                          type={forgotShowPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          minLength={6}
+                          required
+                          value={forgotConfirmPassword}
+                          onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                          placeholder={tAuth('forgot.confirmPasswordPlaceholder')}
+                          className="w-full px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 text-[12px] pt-1">
+                        <button
+                          type="button"
+                          disabled={forgotSubmitting}
+                          onClick={() => {
+                            setForgotStep('email');
+                            setForgotError(null);
+                            setForgotInfo(null);
+                          }}
+                          className="font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer disabled:opacity-50"
+                        >
+                          {tAuth('forgot.changeEmail')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={forgotSubmitting || forgotResendCooldown > 0}
+                          onClick={handleForgotResend}
+                          className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer disabled:opacity-50 disabled:no-underline"
+                        >
+                          {forgotResendCooldown > 0
+                            ? tAuth('forgot.resendIn', { seconds: forgotResendCooldown })
+                            : tAuth('forgot.resendOtp')}
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <button
+                          type="button"
+                          disabled={forgotSubmitting}
+                          onClick={() => setForgotOpen(false)}
+                          className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50 transition-colors"
+                        >
+                          {tCommon('cancel')}
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={forgotSubmitting}
+                          className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold shadow-xs shadow-emerald-900/15 active:scale-[0.98] transition-all cursor-pointer"
+                        >
+                          {forgotSubmitting
+                            ? tAuth('forgot.resetting')
+                            : tAuth('forgot.verifyAndReset')}
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </motion.div>
               </motion.div>
             )}
