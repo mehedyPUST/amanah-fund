@@ -415,6 +415,7 @@ export type UploadDocumentCategory =
   | 'nominee-identity-back'
   | 'contribution-receipt'
   | 'loan-repayment-slip'
+  | 'meeting-agenda'
   | 'document';
 
 export interface ConstitutionDocumentInfo {
@@ -1170,6 +1171,9 @@ export interface CoopMeeting {
   id: string;
   title: string;
   agenda: string;
+  agendaPdfUrl?: string;
+  agendaPdfName?: string;
+  agendaPdfFileId?: string;
   scheduledFor: string;
   /** @deprecated Prefer platform + platformLink; kept for older records */
   locationOrLink: string;

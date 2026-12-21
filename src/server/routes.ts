@@ -1402,6 +1402,7 @@ const ALLOWED_UPLOAD_CATEGORIES = new Set<UploadDocumentCategory>([
   'nominee-identity-back',
   'contribution-receipt',
   'loan-repayment-slip',
+  'meeting-agenda',
   'document',
 ]);
 
@@ -1527,6 +1528,10 @@ function collectVaultMediaUrls(state: VaultState): {
     }
   }
 
+  for (const m of state.meetings || []) {
+    add(m.agendaPdfUrl);
+  }
+
   return { rawUrls: Array.from(rawSet), normalizedKeys: keySet };
 }
 
@@ -1629,6 +1634,23 @@ async function handleFileUpload(req: AuthenticatedRequest, res: Response) {
       return;
     }
 
+    if (category === 'meeting-agenda') {
+      if (!optionalUser) {
+        res.status(401).json({
+          error: 'Authentication required to upload a meeting agenda PDF.',
+        });
+        return;
+      }
+      const stateForUpload = await loadVaultState();
+      if (!hasGovernanceCommitteeAccess(stateForUpload, optionalUser)) {
+        res.status(403).json({
+          error:
+            'Only admin, Shura members, and Accounts Committee members can upload a meeting agenda PDF.',
+        });
+        return;
+      }
+    }
+
     const effectiveCategory: UploadDocumentCategory = category || 'document';
     if (!optionalUser && !PUBLIC_SIGNUP_UPLOAD_CATEGORIES.has(effectiveCategory)) {
       res.status(401).json({
@@ -1654,6 +1676,13 @@ async function handleFileUpload(req: AuthenticatedRequest, res: Response) {
     } catch (validationErr) {
       res.status(400).json({
         error: validationErr instanceof Error ? validationErr.message : 'Invalid upload payload.',
+      });
+      return;
+    }
+
+    if (category === 'meeting-agenda' && !decoded.isPdf) {
+      res.status(400).json({
+        error: 'Meeting agenda attachment must be a valid PDF document (max 10 MB).',
       });
       return;
     }
@@ -1760,6 +1789,22 @@ apiRouter.post('/upload/imagekit-auth', uploadRateLimiter, async (req: Authentic
       });
       return;
     }
+    if (category === 'meeting-agenda') {
+      if (!optionalUser) {
+        res.status(401).json({
+          error: 'Authentication required to upload a meeting agenda PDF.',
+        });
+        return;
+      }
+      const stateForUpload = await loadVaultState();
+      if (!hasGovernanceCommitteeAccess(stateForUpload, optionalUser)) {
+        res.status(403).json({
+          error:
+            'Only admin, Shura members, and Accounts Committee members can upload a meeting agenda PDF.',
+        });
+        return;
+      }
+    }
     if (!optionalUser && !PUBLIC_SIGNUP_UPLOAD_CATEGORIES.has(category)) {
       res.status(401).json({
         error: 'Authentication required to upload this document category.',
@@ -1800,6 +1845,13 @@ apiRouter.post('/upload/imagekit-auth', uploadRateLimiter, async (req: Authentic
               ? 'gif'
               : 'jpg');
     const isPdf = ext === 'pdf';
+
+    if (category === 'meeting-agenda' && !isPdf) {
+      res.status(400).json({
+        error: 'Meeting agenda attachment must be a valid PDF document (max 10 MB).',
+      });
+      return;
+    }
 
     if (IDENTITY_DOC_CATEGORIES.has(category) && !['png', 'jpg', 'webp'].includes(ext)) {
       res.status(400).json({
@@ -18266,7 +18318,7 @@ apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) =
     };
     const meetings = [...(state.meetings || [])]
       .filter((m) => canUserViewMeeting(m, viewer.id, viewFlags))
-      .sort((a, b) => b.scheduledFor.localeCompare(a.scheduledFor));
+      .sort((a, b) => (b.scheduledFor || '').localeCompare(a.scheduledFor || ''));
     res.json({ meetings });
   } catch (err) {
     console.error('Load meetings error:', err);
@@ -18341,6 +18393,10 @@ apiRouter.post(
         return;
       }
 
+      if (/^(javascript|data|vbscript|file):/i.test(locationOrLink)) {
+        res.status(400).json({ error: 'Meeting link uses an unsupported URL scheme.' });
+        return;
+      }
       if (!title || !scheduledFor || !locationOrLink) {
         res.status(400).json({
           error:
@@ -18348,9 +18404,46 @@ apiRouter.post(
         });
         return;
       }
-      if (Number.isNaN(Date.parse(scheduledFor))) {
+      const parsedScheduledMs = Date.parse(scheduledFor);
+      if (Number.isNaN(parsedScheduledMs)) {
         res.status(400).json({ error: 'Meeting date/time is invalid.' });
         return;
+      }
+      const normalizedScheduledFor = new Date(parsedScheduledMs).toISOString();
+
+      const rawAgendaPdfUrl = String(req.body?.agendaPdfUrl || '').trim();
+      const rawAgendaPdfName = String(req.body?.agendaPdfName || '').trim();
+      const rawAgendaPdfFileId = stripCrlf(req.body?.agendaPdfFileId || '', 120);
+      let agendaPdfUrl: string | undefined;
+      let agendaPdfName: string | undefined;
+      let agendaPdfFileId: string | undefined;
+
+      if (rawAgendaPdfUrl) {
+        const imagekitCfg = getImageKitConfig();
+        const isTrustedImageKit = isImageKitUrl(rawAgendaPdfUrl, imagekitCfg?.urlEndpoint);
+        const isTrustedLocalPdf = /^\/api\/uploads\/[a-zA-Z0-9._-]+\.pdf$/i.test(rawAgendaPdfUrl);
+        if (!isSafeUploadedUrl(rawAgendaPdfUrl) || (!isTrustedImageKit && !isTrustedLocalPdf)) {
+          res.status(400).json({
+            error: 'Agenda PDF URL must come from ImageKit.io or cooperative storage.',
+          });
+          return;
+        }
+        const safeUrlBasename = path.basename(rawAgendaPdfUrl.split('?')[0]);
+        const safeDisplayName = path
+          .basename(stripCrlf(rawAgendaPdfName || safeUrlBasename || 'meeting-agenda.pdf', 180))
+          .replace(/[<>:"/\\|?*]/g, '_')
+          .trim();
+        if (!/\.pdf$/i.test(safeUrlBasename) && !/\.pdf$/i.test(safeDisplayName)) {
+          res.status(400).json({
+            error: 'Agenda attachment must be a PDF document.',
+          });
+          return;
+        }
+        agendaPdfUrl = rawAgendaPdfUrl;
+        agendaPdfName = safeDisplayName || 'meeting-agenda.pdf';
+        if (rawAgendaPdfFileId) {
+          agendaPdfFileId = rawAgendaPdfFileId;
+        }
       }
 
       const rawMinutesAssigneeId =
@@ -18362,7 +18455,10 @@ apiRouter.post(
         id: `mtg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title,
         agenda: agenda || 'Regular cooperative treasury & member review session.',
-        scheduledFor,
+        ...(agendaPdfUrl ? { agendaPdfUrl } : {}),
+        ...(agendaPdfName ? { agendaPdfName } : {}),
+        ...(agendaPdfFileId ? { agendaPdfFileId } : {}),
+        scheduledFor: normalizedScheduledFor,
         locationOrLink,
         ...(platform ? { platform } : {}),
         ...(platformLink ? { platformLink } : {}),
@@ -18422,8 +18518,11 @@ apiRouter.post(
           );
         }
 
-        const whenLabel = scheduledFor;
+        const whenLabel = normalizedScheduledFor;
         const whereLabel = [platform, platformLink || locationOrLink].filter(Boolean).join(' · ');
+        const agendaPdfLine = meeting.agendaPdfUrl
+          ? `\nAgenda PDF: ${meeting.agendaPdfUrl}`
+          : '';
         recipients.forEach((member) => {
           queueEmailNotification(draft, {
             type: 'meeting_scheduled',
@@ -18431,7 +18530,7 @@ apiRouter.post(
             recipientName: member.name,
             recipientUserId: member.id,
             subject: `Meeting scheduled: ${title}`,
-            body: `Assalamu Alaikum ${member.name},\n\n${viewer.name} scheduled a meeting for ${audienceLabel}.\n\nTitle: ${title}\nWhen: ${whenLabel}\nPlatform: ${whereLabel}\nAgenda: ${meeting.agenda}\n\nPlease open Meetings to RSVP (InshaAllah join, busy, reschedule request, or other).`,
+            body: `Assalamu Alaikum ${member.name},\n\n${viewer.name} scheduled a meeting for ${audienceLabel}.\n\nTitle: ${title}\nWhen: ${whenLabel}\nPlatform: ${whereLabel}\nAgenda: ${meeting.agenda}${agendaPdfLine}\n\nPlease open Meetings to RSVP (InshaAllah join, busy, reschedule request, or other).`,
             relatedId: meeting.id,
           });
         });
@@ -18441,22 +18540,31 @@ apiRouter.post(
           action: 'MEETING_SCHEDULED',
           resourceType: 'notification',
           resourceId: meeting.id,
-          summary: `${viewer.name} scheduled ${audienceLabel.toLowerCase()} meeting "${title}" for ${scheduledFor}`,
+          summary: `${viewer.name} scheduled ${audienceLabel.toLowerCase()} meeting "${title}" for ${normalizedScheduledFor}`,
           payload: {
             meetingId: meeting.id,
             title,
-            scheduledFor,
+            scheduledFor: normalizedScheduledFor,
             platform,
             platformLink: platformLink || locationOrLink,
             audience,
+            agendaPdfName: meeting.agendaPdfName || undefined,
             recipientCount: recipients.length,
           },
         });
         return draft;
       });
 
-      broadcastRealtimeEvent('meeting:updated', { meetingId: meeting.id, audience });
-      broadcastRealtimeEvent('notification:created', { type: 'meeting_scheduled', audience });
+      broadcastRealtimeEvent('meeting:scheduled', {
+        meetingId: meeting.id,
+        audience,
+        senderId: viewer.id,
+      });
+      broadcastRealtimeEvent('notification:created', {
+        type: 'meeting_scheduled',
+        audience,
+        senderId: viewer.id,
+      });
       res.status(201).json({ meeting });
     } catch (err) {
       console.error('Schedule meeting error:', err);

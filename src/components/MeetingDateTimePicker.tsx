@@ -300,8 +300,8 @@ export function MeetingDateTimePicker({
 
   return (
     <div ref={containerRef} className="relative">
-      {/* Hidden input keeps native form validity intact */}
-      <input type="hidden" name="scheduledFor" value={value} required />
+      {/* Hidden input keeps form serialization intact; validated explicitly on submit */}
+      <input type="hidden" name="scheduledFor" value={value} />
 
       <button
         id={id}

@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ClipboardCopy,
   Clock,
+  ExternalLink,
   FileText,
   History,
   Link2,
@@ -20,6 +21,8 @@ import {
   PenLine,
   Plus,
   ShieldCheck,
+  Trash2,
+  Upload,
   UserCheck,
   Users,
   Video,
@@ -45,6 +48,7 @@ import {
   hasUserAttendedMeeting,
 } from '../utils/meetings.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalLock.ts';
+import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { MeetingDateTimePicker } from './MeetingDateTimePicker.tsx';
 import { useToast } from './ToastProvider.tsx';
@@ -150,6 +154,28 @@ function toLocalInputValue(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function parseLocalDateTimeInput(value: string): Date | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(trimmed);
+  if (match) {
+    const d = new Date(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3]),
+      Number(match[4]),
+      Number(match[5]),
+      Number(match[6] || 0),
+      0
+    );
+    return Number.isFinite(d.getTime()) ? d : null;
+  }
+  const parsed = new Date(trimmed);
+  return Number.isFinite(parsed.getTime()) ? parsed : null;
+}
+
+const MAX_AGENDA_PDF_BYTES = 10 * 1024 * 1024;
+
 function buildMinutesPlainText(meeting: CoopMeeting): string {
   const lines: string[] = [
     `AMANAH COOPERATIVE — OFFICIAL MEETING MINUTES`,
@@ -163,6 +189,9 @@ function buildMinutesPlainText(meeting: CoopMeeting): string {
   }
   if (meeting.agenda) {
     lines.push('', `AGENDA`, meeting.agenda);
+  }
+  if (meeting.agendaPdfUrl) {
+    lines.push(`Agenda PDF: ${meeting.agendaPdfUrl}`);
   }
   const entries = getMeetingMinutesEntries(meeting);
   if (entries.length > 0) {
@@ -296,6 +325,13 @@ export function CommunityMeetingsPanel({
   // Scheduler form
   const [title, setTitle] = useState('');
   const [agenda, setAgenda] = useState('');
+  const [agendaPdfUrl, setAgendaPdfUrl] = useState('');
+  const [agendaPdfName, setAgendaPdfName] = useState('');
+  const [agendaPdfFileId, setAgendaPdfFileId] = useState('');
+  const [agendaPdfProvider, setAgendaPdfProvider] = useState('');
+  const [uploadingAgendaPdf, setUploadingAgendaPdf] = useState(false);
+  const [agendaPdfError, setAgendaPdfError] = useState<string | null>(null);
+  const agendaFileInputRef = useRef<HTMLInputElement | null>(null);
   const [when, setWhen] = useState('');
   const [platform, setPlatform] = useState<string>('Zoom');
   const [platformLink, setPlatformLink] = useState('');
@@ -326,7 +362,14 @@ export function CommunityMeetingsPanel({
       void loadMeetings();
     };
     window.addEventListener('amanah:refresh', handleRefresh);
-    return () => window.removeEventListener('amanah:refresh', handleRefresh);
+    const unsubscribe = subscribeRealtimeEvents({
+      'meeting:scheduled': handleRefresh,
+      'meeting:updated': handleRefresh,
+    });
+    return () => {
+      window.removeEventListener('amanah:refresh', handleRefresh);
+      unsubscribe();
+    };
   }, [loadMeetings]);
 
   useEffect(() => {
@@ -473,9 +516,84 @@ export function CommunityMeetingsPanel({
     setEditingMinutesId(null);
   }
 
+  function handleClearAgendaPdf() {
+    setAgendaPdfUrl('');
+    setAgendaPdfName('');
+    setAgendaPdfFileId('');
+    setAgendaPdfProvider('');
+    setAgendaPdfError(null);
+    if (agendaFileInputRef.current) {
+      agendaFileInputRef.current.value = '';
+    }
+  }
+
+  async function handleAgendaPdfSelect(file: File | null) {
+    if (!file) return;
+    setAgendaPdfError(null);
+    const isPdf =
+      file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+    if (!isPdf) {
+      const msg = isBn
+        ? 'শুধুমাত্র PDF ফাইল আপলোড করা যাবে।'
+        : 'Only PDF files are supported for meeting agenda attachments.';
+      setAgendaPdfError(msg);
+      if (agendaFileInputRef.current) agendaFileInputRef.current.value = '';
+      return;
+    }
+    if (file.size === 0 || file.size > MAX_AGENDA_PDF_BYTES) {
+      const msg = isBn
+        ? 'PDF ফাইলের আকার ১০ MB এর কম হতে হবে।'
+        : 'Agenda PDF must be smaller than 10 MB.';
+      setAgendaPdfError(msg);
+      if (agendaFileInputRef.current) agendaFileInputRef.current.value = '';
+      return;
+    }
+
+    setUploadingAgendaPdf(true);
+    try {
+      const uploaded = await api.uploadFile(file, {
+        name: file.name,
+        category: 'meeting-agenda',
+        subject: title.trim() || 'meeting-agenda',
+      });
+      if (!uploaded?.url) {
+        throw new Error('Upload succeeded without returning a file URL.');
+      }
+      setAgendaPdfUrl(uploaded.url);
+      setAgendaPdfName(file.name || uploaded.filename || 'meeting-agenda.pdf');
+      setAgendaPdfFileId(uploaded.fileId || '');
+      setAgendaPdfProvider(uploaded.provider || '');
+      toast.success(
+        isBn ? 'এজেন্ডা PDF আপলোড হয়েছে' : 'Agenda PDF uploaded',
+        uploaded.provider === 'imagekit'
+          ? isBn
+            ? 'ফাইলটি ImageKit-এ সংরক্ষিত হয়েছে।'
+            : 'Saved to ImageKit CDN and ready to attach.'
+          : isBn
+            ? 'ফাইলটি মিটিংয়ে যুক্ত করার জন্য প্রস্তুত।'
+            : 'Ready to attach to this meeting.'
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : isBn
+            ? 'PDF আপলোড করা যায়নি।'
+            : 'Failed to upload agenda PDF.';
+      setAgendaPdfError(msg);
+      toast.error(isBn ? 'আপলোড ব্যর্থ হয়েছে' : 'Upload failed', msg);
+    } finally {
+      setUploadingAgendaPdf(false);
+      if (agendaFileInputRef.current) {
+        agendaFileInputRef.current.value = '';
+      }
+    }
+  }
+
   function resetForm() {
     setTitle('');
     setAgenda('');
+    handleClearAgendaPdf();
     setWhen('');
     setPlatform('Zoom');
     setPlatformLink('');
@@ -485,7 +603,7 @@ export function CommunityMeetingsPanel({
 
   async function handleSchedule(e: FormEvent) {
     e.preventDefault();
-    if (!canSchedule) return;
+    if (!canSchedule || uploadingAgendaPdf) return;
     const trimmedTitle = title.trim();
     const trimmedAgenda = agenda.trim();
     const trimmedWhen = when.trim();
@@ -495,12 +613,30 @@ export function CommunityMeetingsPanel({
       return;
     }
 
+    const parsedWhen = parseLocalDateTimeInput(trimmedWhen);
+    if (!parsedWhen) {
+      toast.error('Invalid date/time', 'Please select a valid meeting date and time.');
+      return;
+    }
+
+    if (/^(javascript|data|vbscript|file):/i.test(trimmedLink)) {
+      toast.error('Invalid link', 'Please enter a valid meeting link or location.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const isoWhen = new Date(trimmedWhen).toISOString();
+      const isoWhen = parsedWhen.toISOString();
       await api.createMeeting({
         title: trimmedTitle,
         agenda: trimmedAgenda,
+        ...(agendaPdfUrl
+          ? {
+              agendaPdfUrl,
+              agendaPdfName: agendaPdfName || 'meeting-agenda.pdf',
+              ...(agendaPdfFileId ? { agendaPdfFileId } : {}),
+            }
+          : {}),
         scheduledFor: isoWhen,
         platform: platform.trim(),
         platformLink: trimmedLink,
@@ -929,7 +1065,15 @@ export function CommunityMeetingsPanel({
             const myMinutesEntry = minutesEntries.find((e) => e.authorId === user.id);
             const hasMinutes = minutesEntries.length > 0;
             const userAttended = hasUserAttendedMeeting(meeting, user.id);
-            const safeLinkHref = toSafeHref(link.startsWith('http') ? link : `https://${link}`);
+            const hasExplicitScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(link);
+            const safeLinkHref = hasExplicitScheme
+              ? toSafeHref(link, { allowRelative: false })
+              : isHttpLink
+                ? toSafeHref(`https://${link}`, { allowRelative: false })
+                : undefined;
+            const safeAgendaPdfHref = meeting.agendaPdfUrl
+              ? toSafeHref(meeting.agendaPdfUrl)
+              : undefined;
             const isExpanded = Boolean(expandedIds[meeting.id]);
             const isEditingThisMinutes = editingMinutesId === meeting.id;
 
@@ -990,6 +1134,12 @@ export function CommunityMeetingsPanel({
                           >
                             <FileText className="w-3 h-3" aria-hidden="true" />
                             {hasMinutes ? 'Minutes Saved' : 'Minutes Pending'}
+                          </span>
+                        )}
+                        {safeAgendaPdfHref && (
+                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md border inline-flex items-center gap-1 bg-teal-50 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300 border-teal-200/80 dark:border-teal-800">
+                            <FileText className="w-3 h-3" aria-hidden="true" />
+                            {isBn ? 'এজেন্ডা PDF' : 'Agenda PDF'}
                           </span>
                         )}
                       </div>
@@ -1159,15 +1309,31 @@ export function CommunityMeetingsPanel({
                           <span>{formatDateTime(meeting.scheduledFor)}</span>
                         </div>
 
-                        {/* Agenda */}
-                        {meeting.agenda && (
-                          <div className="rounded-xl bg-slate-50/90 dark:bg-[#00151F]/65 border border-emerald-200/80 dark:border-[#163948] px-4 py-3 space-y-1">
+                        {/* Agenda & Optional Agenda PDF */}
+                        {(meeting.agenda || safeAgendaPdfHref) && (
+                          <div className="rounded-xl bg-slate-50/90 dark:bg-[#00151F]/65 border border-emerald-200/80 dark:border-[#163948] px-4 py-3 space-y-2.5">
                             <div className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
                               Agenda
                             </div>
-                            <p className="text-[13.5px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                              {meeting.agenda}
-                            </p>
+                            {meeting.agenda && (
+                              <p className="text-[13.5px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                                {meeting.agenda}
+                              </p>
+                            )}
+                            {safeAgendaPdfHref && (
+                              <a
+                                href={safeAgendaPdfHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-2 min-h-[38px] max-w-full px-3.5 py-2 rounded-lg border border-teal-200 dark:border-teal-800/80 bg-white dark:bg-slate-950/80 text-teal-800 dark:text-teal-300 hover:bg-teal-50/70 dark:hover:bg-teal-950/40 text-xs font-semibold transition-colors"
+                              >
+                                <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                <span className="truncate">
+                                  {meeting.agendaPdfName || (isBn ? 'এজেন্ডা PDF দেখুন' : 'View Agenda PDF')}
+                                </span>
+                                <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
+                              </a>
+                            )}
                           </div>
                         )}
 
@@ -1842,6 +2008,103 @@ export function CommunityMeetingsPanel({
                           className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/75 dark:bg-slate-900 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
                         />
                       </label>
+
+                      {/* Optional Agenda PDF Attachment (ImageKit) */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+                            {isBn ? 'এজেন্ডা PDF সংযুক্তি' : 'Agenda PDF Attachment'}{' '}
+                            <span className="font-normal text-slate-400 dark:text-slate-500">
+                              ({isBn ? 'ঐচ্ছিক · সর্বোচ্চ ১০ MB' : 'optional · max 10 MB'})
+                            </span>
+                          </span>
+                        </div>
+                        <input
+                          ref={agendaFileInputRef}
+                          type="file"
+                          accept=".pdf,application/pdf"
+                          disabled={uploadingAgendaPdf || submitting}
+                          onChange={(e) => void handleAgendaPdfSelect(e.target.files?.[0] || null)}
+                          className="sr-only"
+                          id="meeting-agenda-pdf-input"
+                        />
+                        {agendaPdfUrl ? (
+                          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200/90 dark:border-emerald-800/80 bg-emerald-50/60 dark:bg-emerald-950/35 px-3.5 py-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <FileText
+                                className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 truncate">
+                                  {agendaPdfName || 'meeting-agenda.pdf'}
+                                </p>
+                                <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+                                  {agendaPdfProvider === 'imagekit'
+                                    ? isBn
+                                      ? 'ImageKit CDN-এ আপলোড সম্পন্ন'
+                                      : 'Uploaded to ImageKit CDN'
+                                    : isBn
+                                      ? 'আপলোড সম্পন্ন'
+                                      : 'Uploaded & ready'}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {toSafeHref(agendaPdfUrl) && (
+                                <a
+                                  href={toSafeHref(agendaPdfUrl)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-950 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 transition-colors"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                                  {isBn ? 'দেখুন' : 'View'}
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={handleClearAgendaPdf}
+                                disabled={submitting}
+                                aria-label={isBn ? 'এজেন্ডা PDF সরান' : 'Remove agenda PDF'}
+                                className="h-8 w-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-500 hover:text-rose-600 hover:border-rose-200 dark:hover:text-rose-400 inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <label
+                            htmlFor="meeting-agenda-pdf-input"
+                            className={`flex items-center justify-center gap-2.5 min-h-[46px] px-4 py-2.5 rounded-xl border border-dashed transition-colors ${
+                              uploadingAgendaPdf || submitting
+                                ? 'border-emerald-300 bg-emerald-50/40 dark:border-emerald-800 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300 cursor-wait'
+                                : 'border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/60 hover:border-emerald-400 hover:bg-emerald-50/40 dark:hover:border-emerald-700 text-slate-600 dark:text-slate-300 cursor-pointer'
+                            }`}
+                          >
+                            {uploadingAgendaPdf ? (
+                              <>
+                                <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                                <span className="text-xs font-semibold">
+                                  {isBn ? 'ImageKit-এ PDF আপলোড হচ্ছে…' : 'Uploading PDF to ImageKit…'}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <Upload className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                                <span className="text-xs font-semibold">
+                                  {isBn ? 'এজেন্ডা PDF নির্বাচন করুন' : 'Attach Agenda PDF'}
+                                </span>
+                              </>
+                            )}
+                          </label>
+                        )}
+                        {agendaPdfError && (
+                          <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                            {agendaPdfError}
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     {/* Section 2: Date, Time & Location */}
@@ -1988,15 +2251,21 @@ export function CommunityMeetingsPanel({
                     <button
                       type="submit"
                       form="schedule-meeting-form"
-                      disabled={submitting}
+                      disabled={submitting || uploadingAgendaPdf}
                       className="min-h-[42px] px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13.5px] font-semibold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
                     >
-                      {submitting ? (
+                      {submitting || uploadingAgendaPdf ? (
                         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                       ) : (
                         <CalendarClock className="w-4 h-4" aria-hidden="true" />
                       )}
-                      Publish Meeting
+                      {uploadingAgendaPdf
+                        ? isBn
+                          ? 'PDF আপলোড হচ্ছে…'
+                          : 'Uploading PDF…'
+                        : isBn
+                          ? 'মিটিং প্রকাশ করুন'
+                          : 'Publish Meeting'}
                     </button>
                   </div>
                 </motion.div>

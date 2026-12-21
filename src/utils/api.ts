@@ -1989,6 +1989,9 @@ export const api = {
   createMeeting: (payload: {
     title: string;
     agenda?: string;
+    agendaPdfUrl?: string;
+    agendaPdfName?: string;
+    agendaPdfFileId?: string;
     scheduledFor: string;
     locationOrLink?: string;
     platform?: string;
