@@ -6529,6 +6529,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
     });
 
     let createdLoan: LoanRequest | null = null;
+    let shuraReviewEmails: TransactionEmailSummaryInput[] = [];
     let authFailure: { status: number; code: string; message: string } | null = null;
     let currency: FundConfig['currency'] = 'BDT';
 
@@ -6675,15 +6676,22 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       createdLoan = draftLoan;
       draft.loans.unshift(createdLoan);
 
-      // Route to all Shura Committee members' dashboards & push notifications
+      // Route to all active Shura Committee members' dashboards, push notifications & emails
+      const seenShuraIds = new Set<string>();
       const shuraRecipients = shuraAssignedMembers
         .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
-        .filter((u): u is StoredUser => Boolean(u));
+        .filter((u): u is StoredUser => {
+          if (!u || u.id === viewer.id || seenShuraIds.has(u.id)) return false;
+          seenShuraIds.add(u.id);
+          return true;
+        });
 
       const fallbackReviewers =
         shuraRecipients.length > 0
           ? shuraRecipients
-          : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'admin'));
+          : draft.users.filter(
+              (u) => u.status === 'active' && u.id !== viewer.id && userHasRole(u, 'admin')
+            );
 
       fallbackReviewers.forEach((shuraUser) => {
         queueEmailNotification(draft, {
@@ -6696,6 +6704,28 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
           relatedId: id,
         });
       });
+
+      shuraReviewEmails = fallbackReviewers
+        .filter((u) => Boolean(u.email))
+        .map((shuraUser) => ({
+          to: shuraUser.email,
+          recipientName: shuraUser.name,
+          fundName: draft.fundConfig.fundName,
+          currency,
+          eventTitle: `Shura Verification Needed: ${applicationId}`,
+          transactionType: 'Qard Hasan Shura Review',
+          referenceId: applicationId,
+          amount,
+          statusLabel: `Pending Shura Review (0/${shuraRequiredSignatures})`,
+          summaryText: `${viewer.name} (${viewer.memberCode}) submitted a signed Qard Hasan application (${applicationId}) for ${amount} ${currency} across ${installmentMonths} monthly installments. Please review and sign or decline in Shura Desk.`,
+          details: [
+            { label: 'Application ID', value: applicationId },
+            { label: 'Applicant', value: `${viewer.name} (${viewer.memberCode})` },
+            { label: 'Installments', value: `${installmentMonths} months` },
+            { label: 'Urgency', value: urgencyLevel.toUpperCase() },
+          ],
+          timestampIso: requestedAt,
+        }));
 
       appendAuditLog(draft, {
         actor: viewer,
@@ -6730,6 +6760,9 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
     const finalCreatedLoan = createdLoan as LoanRequest;
     {
       const borrower = latestState.users.find((u) => u.id === viewer.id);
+      if (shuraReviewEmails.length > 0) {
+        dispatchTransactionEmails(shuraReviewEmails);
+      }
       if (borrower?.email) {
         dispatchTransactionEmails([
           {
@@ -7339,6 +7372,7 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
     }
 
     let updatedLoan: LoanRequest | null = null;
+    let shuraResubmitEmails: TransactionEmailSummaryInput[] = [];
     let authFailure: { status: number; code: string; message: string } | null = null;
 
     const latestState = await updateVaultState((draft) => {
@@ -7466,13 +7500,20 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
         nowIso,
       });
 
+      const seenShuraIds = new Set<string>();
       const shuraRecipients = shuraAssignedMembers
         .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
-        .filter((u): u is StoredUser => Boolean(u));
+        .filter((u): u is StoredUser => {
+          if (!u || u.id === viewer.id || seenShuraIds.has(u.id)) return false;
+          seenShuraIds.add(u.id);
+          return true;
+        });
       const fallbackReviewers =
         shuraRecipients.length > 0
           ? shuraRecipients
-          : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'admin'));
+          : draft.users.filter(
+              (u) => u.status === 'active' && u.id !== viewer.id && userHasRole(u, 'admin')
+            );
 
       fallbackReviewers.forEach((shuraUser) => {
         queueEmailNotification(draft, {
@@ -7485,6 +7526,28 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
           relatedId: loan.id,
         });
       });
+
+      shuraResubmitEmails = fallbackReviewers
+        .filter((u) => Boolean(u.email))
+        .map((shuraUser) => ({
+          to: shuraUser.email,
+          recipientName: shuraUser.name,
+          fundName: draft.fundConfig.fundName,
+          currency: draft.fundConfig.currency,
+          eventTitle: `Qard Hasan Re-submitted for Shura Review (Round ${nextRound})`,
+          transactionType: 'Qard Hasan Shura Review',
+          referenceId: appId,
+          amount,
+          statusLabel: `Pending Shura Review (0/${shuraRequiredSignatures})`,
+          summaryText: `${viewer.name} (${viewer.memberCode}) revised and re-submitted Qard Hasan application ${appId} (${amount} ${draft.fundConfig.currency}).${resubmissionNote ? ` Applicant note: "${resubmissionNote}".` : ''} Please review in Shura Desk.`,
+          details: [
+            { label: 'Application ID', value: appId },
+            { label: 'Applicant', value: `${viewer.name} (${viewer.memberCode})` },
+            { label: 'Review Round', value: `Round ${nextRound}` },
+            { label: 'Installments', value: `${installmentMonths} months` },
+          ],
+          timestampIso: nowIso,
+        }));
 
       appendAuditLog(draft, {
         actor: viewer,
@@ -7514,6 +7577,10 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
     if (!updatedLoan) {
       res.status(404).json({ error: 'Loan application not found.' });
       return;
+    }
+
+    if (shuraResubmitEmails.length > 0) {
+      dispatchTransactionEmails(shuraResubmitEmails);
     }
 
     const finalLoan = updatedLoan as LoanRequest;
@@ -7665,13 +7732,20 @@ apiRouter.post('/loans/:id/appeal', requireAuth, async (req: AuthenticatedReques
         nowIso,
       });
 
+      const seenShuraIds = new Set<string>();
       const shuraRecipients = shuraAssignedMembers
         .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
-        .filter((u): u is StoredUser => Boolean(u));
+        .filter((u): u is StoredUser => {
+          if (!u || u.id === viewer.id || seenShuraIds.has(u.id)) return false;
+          seenShuraIds.add(u.id);
+          return true;
+        });
       const fallbackReviewers =
         shuraRecipients.length > 0
           ? shuraRecipients
-          : draft.users.filter((u) => u.status === 'active' && userHasRole(u, 'admin'));
+          : draft.users.filter(
+              (u) => u.status === 'active' && u.id !== viewer.id && userHasRole(u, 'admin')
+            );
 
       fallbackReviewers.forEach((shuraUser) => {
         queueEmailNotification(draft, {
@@ -8890,6 +8964,7 @@ apiRouter.post(
         : null;
 
       let returnedLoans: LoanRequest[] = [];
+      let shuraReturnEmails: TransactionEmailSummaryInput[] = [];
       let collectionGoal = 0;
       let totalDemand = 0;
       let monthKey = '';
@@ -8945,9 +9020,14 @@ apiRouter.post(
         }
 
         const access = getMemberCommitteeAccess(draft, '');
+        const seenShuraIds = new Set<string>();
         const shuraUsers = access.shuraMembers
           .map((seat) => draft.users.find((u) => u.id === seat.memberId && u.status === 'active'))
-          .filter((u): u is StoredUser => Boolean(u));
+          .filter((u): u is StoredUser => {
+            if (!u || seenShuraIds.has(u.id)) return false;
+            seenShuraIds.add(u.id);
+            return true;
+          });
         const appIds = returnedLoans.map((l) => l.applicationId || l.id).join(', ');
         for (const shuraUser of shuraUsers) {
           queueEmailNotification(draft, {
@@ -8960,6 +9040,26 @@ apiRouter.post(
             relatedId: returnedLoans[0].id,
           });
         }
+        shuraReturnEmails = shuraUsers
+          .filter((u) => Boolean(u.email))
+          .map((shuraUser) => ({
+            to: shuraUser.email,
+            recipientName: shuraUser.name,
+            fundName: draft.fundConfig.fundName,
+            currency: draft.fundConfig.currency,
+            eventTitle: `Priority Re-Order Requested (${returnedLoans.length})`,
+            transactionType: 'Qard Hasan Priority Review',
+            referenceId: appIds,
+            amount: totalDemand,
+            statusLabel: 'Returned to Shura Desk',
+            summaryText: `Accounts Committee member ${viewer.name} returned ${returnedLoans.length} approved Qard Hasan application(s) (${appIds}) for priority re-ordering. Reason: "${reason}".`,
+            details: [
+              { label: 'Applications', value: appIds },
+              { label: 'Collection Goal', value: `${collectionGoal} ${draft.fundConfig.currency}` },
+              { label: 'Total Demand', value: `${totalDemand} ${draft.fundConfig.currency}` },
+            ],
+            timestampIso: nowIso,
+          }));
 
         appendAuditLog(draft, {
           actor: viewer,
@@ -8978,6 +9078,10 @@ apiRouter.post(
 
         return draft;
       });
+
+      if (shuraReturnEmails.length > 0) {
+        dispatchTransactionEmails(shuraReturnEmails);
+      }
 
       broadcastRealtimeEvent('loan:reviewed', {
         decision: 'returned_to_shura',
