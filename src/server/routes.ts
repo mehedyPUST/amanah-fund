@@ -890,10 +890,7 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
       return;
     }
     if (!user.passwordHash) {
-      res.status(401).json({
-        error:
-          'Password credentials are not configured for this account. Use "Forgot Password" to request a temporary password from an administrator.',
-      });
+      res.status(401).json({ error: 'Invalid email or password.' });
       return;
     }
     if (!passwordMatched) {
@@ -1234,12 +1231,9 @@ apiRouter.post('/auth/forgot-password', passwordResetRequestLimiter, async (req,
       return;
     }
 
-    if (!isSmtpConfigured()) {
-      res.status(503).json({
-        error:
-          'Instant email OTP delivery is temporarily unavailable because email service (SMTP) is not configured. Please contact an administrator.',
-      });
-      return;
+    const smtpReady = isSmtpConfigured();
+    if (!smtpReady) {
+      console.warn('[PasswordResetOTP] SMTP is not configured; skipping outbound OTP dispatch while returning uniform response.');
     }
 
     const uniformMessage =
@@ -1256,6 +1250,7 @@ apiRouter.post('/auth/forgot-password', passwordResetRequestLimiter, async (req,
     let shouldSend = false;
 
     await updateDatabaseState((draft) => {
+      if (!smtpReady) return draft;
       const target = draft.users.find((u) => u.email.toLowerCase() === email);
       if (!target || target.status !== 'active') return draft;
 
@@ -1326,34 +1321,30 @@ apiRouter.post('/auth/forgot-password', passwordResetRequestLimiter, async (req,
           return draft;
         });
         console.warn('[PasswordResetOTP] Instant email dispatch failed:', emailResult.reason);
-        res.status(502).json({
-          error:
-            'Could not send the OTP email right now. Please try again shortly or contact an administrator.',
-        });
-        return;
-      }
+      } else {
 
-      await updateDatabaseState((draft) => {
-        const target = draft.users.find((u) => u.id === info.userId);
-        if (!target) return draft;
-        appendAuditLog(draft, {
-          actor: sanitizeUser(target),
+        await updateDatabaseState((draft) => {
+          const target = draft.users.find((u) => u.id === info.userId);
+          if (!target) return draft;
+          appendAuditLog(draft, {
+            actor: sanitizeUser(target),
+            action: 'PASSWORD_RESET_OTP_SENT',
+            resourceType: 'auth',
+            resourceId: target.id,
+            summary: `Instant password-reset OTP emailed to ${target.name} (${target.memberCode})`,
+            payload: {
+              email: target.email,
+              expiresMinutes: PASSWORD_RESET_OTP_EXPIRES_MINUTES,
+            },
+          });
+          return draft;
+        });
+        broadcastRealtimeEvent('audit:updated', {
           action: 'PASSWORD_RESET_OTP_SENT',
           resourceType: 'auth',
-          resourceId: target.id,
-          summary: `Instant password-reset OTP emailed to ${target.name} (${target.memberCode})`,
-          payload: {
-            email: target.email,
-            expiresMinutes: PASSWORD_RESET_OTP_EXPIRES_MINUTES,
-          },
+          resourceId: info.userId,
         });
-        return draft;
-      });
-      broadcastRealtimeEvent('audit:updated', {
-        action: 'PASSWORD_RESET_OTP_SENT',
-        resourceType: 'auth',
-        resourceId: info.userId,
-      });
+      }
     }
 
     res.json({
@@ -1412,7 +1403,7 @@ apiRouter.post('/auth/reset-password-otp', passwordResetVerifyLimiter, async (re
       if (!Number.isFinite(expiresMs) || nowMs > expiresMs) {
         delete target.passwordResetOtp;
         failureStatus = 400;
-        failureMessage = 'This OTP has expired. Please request a new verification code.';
+        failureMessage = 'Invalid or expired verification code. Please request a new OTP.';
         return draft;
       }
 
@@ -15152,14 +15143,24 @@ apiRouter.patch(
         return;
       }
       if (
-        body.voteThresholdNumerator !== undefined &&
-        body.voteThresholdDenominator !== undefined &&
-        voteThresholdNumerator > voteThresholdDenominator
+        body.voteThresholdNumerator !== undefined ||
+        body.voteThresholdDenominator !== undefined
       ) {
-        res
-          .status(400)
-          .json({ error: 'Vote quorum numerator cannot exceed the denominator.' });
-        return;
+        const currentCfg = await loadFundConfigOnly();
+        const effectiveNumerator =
+          body.voteThresholdNumerator !== undefined
+            ? voteThresholdNumerator
+            : currentCfg.voteThresholdNumerator;
+        const effectiveDenominator =
+          body.voteThresholdDenominator !== undefined
+            ? voteThresholdDenominator
+            : currentCfg.voteThresholdDenominator;
+        if (effectiveNumerator > effectiveDenominator) {
+          res
+            .status(400)
+            .json({ error: 'Vote quorum numerator cannot exceed the denominator.' });
+          return;
+        }
       }
 
       const nextState = await updateDatabaseState((draft) => {

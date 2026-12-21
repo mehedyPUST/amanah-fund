@@ -1575,13 +1575,20 @@ export async function updateDatabaseState(
   const next = await result;
 
   if (runtime.notificationsCommitHook && addedNotifications.length > 0) {
+    let hookTimeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
         runtime.notificationsCommitHook(addedNotifications, structuredClone(next)),
-        new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+        new Promise<void>((resolve) => {
+          hookTimeoutId = setTimeout(resolve, 2500);
+        }),
       ]);
     } catch (err) {
       console.warn('[FCM] Post-commit notification push hook failed:', err);
+    } finally {
+      if (hookTimeoutId !== undefined) {
+        clearTimeout(hookTimeoutId);
+      }
     }
   }
 

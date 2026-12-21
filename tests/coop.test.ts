@@ -316,8 +316,8 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
   it('computes 2/3 supermajority quorum strictly from active members', () => {
     const state = makeBaseState();
     const { activeVoters, requiredApprovals } = computeRequiredApprovals(state);
-    expect(activeVoters).toBe(3); // excludes pending_approval u-pending
-    expect(requiredApprovals).toBe(2); // ceil(3 * 2 / 3) = 2
+    expect(activeVoters).toBe(2); // excludes admin-only u-1 and pending_approval u-pending
+    expect(requiredApprovals).toBe(2); // ceil(2 * 2 / 3) = 2
   });
 
   it('computes Central Fund Balance and Personal Profit Distribution accurately', () => {
@@ -1022,7 +1022,7 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     expect(summary.monthKey).toBe(monthKey);
     expect(summary.amanahHeight).toBe(15000);
     expect(summary.monthContributionsCollected).toBe(15000);
-    expect(summary.clearedMembersCount).toBe(2);
+    expect(summary.clearedMembersCount).toBe(1); // u-2 cleared; u-1 is admin-only and u-3 has not paid
 
     const { buffer, filename } = generateMonthlyFundSummaryPdfBuffer(state, monthKey);
     expect(filename).toBe(`amanah-monthly-summary-${monthKey}.pdf`);
@@ -1034,8 +1034,10 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     expect(getPreviousMonthKey(new Date('2027-03-15T12:00:00.000Z'))).toBe('2027-02');
 
     expect(isMonthlyPdfScheduleDue(new Date('2027-03-01T00:00:00.000Z'))).toBe(false);
-    expect(isMonthlyPdfScheduleDue(new Date('2027-03-14T23:59:59.000Z'))).toBe(false);
-    expect(isMonthlyPdfScheduleDue(new Date('2027-03-15T00:00:00.000Z'))).toBe(true);
+    // 2027-03-14T17:59:59Z === 2027-03-14 23:59:59 +06:00 (Asia/Dhaka)
+    expect(isMonthlyPdfScheduleDue(new Date('2027-03-14T17:59:59.000Z'))).toBe(false);
+    // 2027-03-14T18:00:00Z === 2027-03-15 00:00:00 +06:00 (Asia/Dhaka)
+    expect(isMonthlyPdfScheduleDue(new Date('2027-03-14T18:00:00.000Z'))).toBe(true);
     expect(isMonthlyPdfScheduleDue(new Date('2027-03-20T12:00:00.000Z'))).toBe(true);
   });
 
