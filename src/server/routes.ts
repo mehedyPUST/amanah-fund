@@ -6226,7 +6226,11 @@ apiRouter.patch(
         if (idx === -1) return draft;
 
         const target = draft.contributions[idx];
-        if (target.userId === viewer.id) {
+        const effectiveAccess = getEffectiveMemberCommitteeAccess(draft, viewer);
+        const isSmsReceiverVerifier =
+          effectiveAccess.hasDesignatedSmsReceiver && effectiveAccess.isSmsReceiver;
+        const isSelfReview = target.userId === viewer.id;
+        if (isSelfReview && !isSmsReceiverVerifier) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
         if (target.settlementChannel === 'p2p') {
@@ -6236,8 +6240,7 @@ apiRouter.patch(
           throw new Error('ALREADY_REVIEWED');
         }
 
-        const access = getMemberCommitteeAccess(draft, viewer.id);
-        const verifierRoleLabel = access.hasDesignatedSmsReceiver
+        const verifierRoleLabel = effectiveAccess.hasDesignatedSmsReceiver
           ? 'Bank Account Holder (SMS Receiver)'
           : 'Accounts Committee';
 
@@ -6246,7 +6249,10 @@ apiRouter.patch(
         target.reviewedBy = viewer.id;
         target.reviewerName = viewer.name;
         target.reviewNote =
-          reviewNote || `Confirmed against Central Account Bank/MFS SMS statement by ${verifierRoleLabel}.`;
+          reviewNote ||
+          (isSelfReview && isSmsReceiverVerifier
+            ? `Self-confirmed against Central Account Bank/MFS SMS statement by ${verifierRoleLabel}.`
+            : `Confirmed against Central Account Bank/MFS SMS statement by ${verifierRoleLabel}.`);
 
         updated = target;
 
@@ -6288,6 +6294,7 @@ apiRouter.patch(
             settlementChannel: target.settlementChannel || 'central_account',
             decision,
             verifierRole: verifierRoleLabel,
+            smsReceiverSelfVerified: isSelfReview && isSmsReceiverVerifier ? true : undefined,
             reviewNote: target.reviewNote,
           },
         });
@@ -11597,7 +11604,11 @@ apiRouter.patch(
         const loan = draft.loans.find((l) => l.id === id);
         if (!loan) return draft;
 
-        if (loan.borrowerId === viewer.id) {
+        const effectiveAccess = getEffectiveMemberCommitteeAccess(draft, viewer);
+        const isSmsReceiverVerifier =
+          effectiveAccess.hasDesignatedSmsReceiver && effectiveAccess.isSmsReceiver;
+        const isSelfReview = loan.borrowerId === viewer.id;
+        if (isSelfReview && !isSmsReceiverVerifier) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
         const inst = loan.installments.find((i) => i.installmentNumber === num);
@@ -11607,8 +11618,7 @@ apiRouter.patch(
 
         const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
         const hasSubs = subs.length > 0;
-        const access = getMemberCommitteeAccess(draft, viewer.id);
-        const verifierRoleLabel = access.hasDesignatedSmsReceiver
+        const verifierRoleLabel = effectiveAccess.hasDesignatedSmsReceiver
           ? 'Bank Account Holder (SMS Receiver)'
           : 'Accounts Committee';
         const nowIso = new Date().toISOString();
@@ -11820,6 +11830,7 @@ apiRouter.patch(
             amount: verifiedAmount,
             approved: approve,
             verifierRole: verifierRoleLabel,
+            smsReceiverSelfVerified: isSelfReview && isSmsReceiverVerifier ? true : undefined,
             reviewNote: reviewNote || undefined,
             remainingBalance: loan.remainingBalance,
             loanStatus: loan.status,

@@ -169,6 +169,7 @@ export function CommitteeDeskView({
   const canConfirmCentral = hasDesignatedSmsReceiver
     ? Boolean(isSmsReceiver)
     : isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
+  const canVerifyOwnAsSmsReceiver = hasDesignatedSmsReceiver && Boolean(isSmsReceiver);
   const canActAsAccountsCommittee =
     isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
   const canCreatePoll = user.role !== 'admin' && isShuraMember;
@@ -2269,7 +2270,7 @@ export function CommitteeDeskView({
                         <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
                           {centralVerifierOnlyNote}
                         </span>
-                      ) : user.role === 'admin' || c.userId !== user.id ? (
+                      ) : user.role === 'admin' || canVerifyOwnAsSmsReceiver || c.userId !== user.id ? (
                         <>
                           <button
                             type="button"
@@ -4446,7 +4447,7 @@ export function CommitteeDeskView({
                         <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
                           {centralVerifierOnlyNote}
                         </span>
-                      ) : user.role === 'admin' || loan.borrowerId !== user.id ? (
+                      ) : user.role === 'admin' || canVerifyOwnAsSmsReceiver || loan.borrowerId !== user.id ? (
                         <>
                           <button
                             type="button"

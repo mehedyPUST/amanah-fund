@@ -131,6 +131,7 @@ export function ContributionsView({
   const canConfirmCentral = hasDesignatedSmsReceiver
     ? isSmsReceiver
     : isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
+  const canVerifyOwnAsSmsReceiver = hasDesignatedSmsReceiver && isSmsReceiver;
   const isReviewer = canConfirmCentral || isAccountsMember || user.role === 'admin';
 
   const currentMonth = getDhakaCurrentYearMonth().monthKey;
@@ -1381,7 +1382,7 @@ export function ContributionsView({
                     canConfirmCentral &&
                     item.status === 'pending' &&
                     item.settlementChannel !== 'p2p' &&
-                    (isAdmin || item.userId !== user.id);
+                    (isAdmin || canVerifyOwnAsSmsReceiver || item.userId !== user.id);
                   const canAckP2pRow =
                     item.status === 'awaiting_recipient_ack' &&
                     item.p2pRecipientUserId === user.id;
@@ -1693,7 +1694,8 @@ export function ContributionsView({
                                 {isReviewer &&
                                   item.status === 'pending' &&
                                   item.settlementChannel !== 'p2p' &&
-                                  (canConfirmCentral && (isAdmin || item.userId !== user.id) ? (
+                                  (canConfirmCentral &&
+                                  (isAdmin || canVerifyOwnAsSmsReceiver || item.userId !== user.id) ? (
                                     <>
                                       <button
                                         type="button"

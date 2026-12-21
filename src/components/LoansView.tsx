@@ -154,6 +154,7 @@ export function LoansView({
   const canVerifyCentralInstallments = hasDesignatedSmsReceiver
     ? isSmsReceiver
     : canActAsAccounts;
+  const canVerifyOwnAsSmsReceiver = hasDesignatedSmsReceiver && isSmsReceiver;
 
   const [modal, setModal] = useState<LoanActionModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
@@ -4011,7 +4012,7 @@ export function LoansView({
                         canVerifyCentralInstallments &&
                         (Boolean(centralVerifySub) ||
                           (inst.status === 'pending_verification' && inst.settlementChannel !== 'p2p')) &&
-                        (isAdmin || activeSelectedLoan.borrowerId !== user.id);
+                        (isAdmin || canVerifyOwnAsSmsReceiver || activeSelectedLoan.borrowerId !== user.id);
                       const canAckP2pInst =
                         Boolean(p2pAckSub) ||
                         (inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id);
@@ -4212,7 +4213,7 @@ export function LoansView({
                             canVerifyCentralInstallments &&
                             (Boolean(centralVerifySub) ||
                               (inst.status === 'pending_verification' && inst.settlementChannel !== 'p2p')) &&
-                            (isAdmin || activeSelectedLoan.borrowerId !== user.id);
+                            (isAdmin || canVerifyOwnAsSmsReceiver || activeSelectedLoan.borrowerId !== user.id);
                           const canAckP2pInst =
                             Boolean(p2pAckSub) ||
                             (inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id);

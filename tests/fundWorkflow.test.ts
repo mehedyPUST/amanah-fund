@@ -778,6 +778,40 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     );
     expect(approvedInstVerify.status).toBe(200);
 
+    // 2b. Special rule: Designated SMS Receiver CAN approve their own Central Account deposit
+    const selfContribRes = await fetch(`${baseUrl}/api/contributions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-amanah-session': receiverToken,
+      },
+      body: JSON.stringify({
+        billingMonth: monthKey,
+        amount: 4000,
+        channel: 'bank',
+        providerName: 'Islami Bank Bangladesh PLC',
+        senderAccount: '55667788',
+        referenceId: 'CENTRAL-SMS-SELF-1',
+        settlementChannel: 'central_account',
+      }),
+    });
+    expect(selfContribRes.status).toBe(201);
+    const selfContrib = (await selfContribRes.json()).contribution;
+
+    const selfApproveRes = await fetch(`${baseUrl}/api/contributions/${selfContrib.id}/review`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': receiverToken },
+      body: JSON.stringify({ decision: 'approved' }),
+    });
+    expect(selfApproveRes.status).toBe(200);
+    const selfApprovedBody = await selfApproveRes.json();
+    expect(selfApprovedBody.contribution.status).toBe('approved');
+    expect(selfApprovedBody.contribution.reviewNote).toContain('Self-confirmed');
+    const selfAuditEntry = mockState.auditLogs.find(
+      (a) => a.action === 'CONTRIBUTION_APPROVED' && a.resourceId === selfContrib.id
+    );
+    expect(selfAuditEntry).toBeDefined();
+
     // 3. Submit a fresh Qard Hasan application -> enters pending_shura_review, increments treasury.pendingShuraReviewCount, and Shura can sign
     mockState.contributions.push({
       id: 'c-amina-savings',
