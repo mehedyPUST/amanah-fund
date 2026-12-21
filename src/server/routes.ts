@@ -18539,6 +18539,8 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
     }
 
     let updated: import('../types/coop.ts').CoopMeeting | null = null;
+    let createdRequest: import('../types/coop.ts').MeetingRescheduleRequest | null = null;
+    const schedulerEmails: Array<{ to: string; subject: string; text: string }> = [];
 
     await updateVaultState((draft) => {
       draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
@@ -18558,28 +18560,101 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
         throw new Error('MEETING_FORBIDDEN');
       }
 
+      const nowIso = new Date().toISOString();
       const entry = {
         memberId: viewer.id,
         memberName: viewer.name,
         memberCode: viewer.memberCode || '',
         decision,
         ...(note ? { note } : {}),
-        respondedAt: new Date().toISOString(),
+        respondedAt: nowIso,
       };
       const existing = Array.isArray(meeting.rsvps) ? meeting.rsvps : [];
       const idxExisting = existing.findIndex((r) => r.memberId === viewer.id);
       if (idxExisting >= 0) existing[idxExisting] = entry;
       else existing.push(entry);
       meeting.rsvps = existing;
+
+      if (decision === 'request_reschedule') {
+        const requests = Array.isArray(meeting.rescheduleRequests)
+          ? meeting.rescheduleRequests
+          : [];
+        const existingPending = requests.find(
+          (r) => r.requesterId === viewer.id && r.status === 'pending'
+        );
+        if (existingPending) {
+          existingPending.reason = note;
+          existingPending.originalScheduledFor = meeting.scheduledFor;
+          existingPending.requestedAt = nowIso;
+          createdRequest = existingPending;
+        } else {
+          const newReq: import('../types/coop.ts').MeetingRescheduleRequest = {
+            id: `rsch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            meetingId: meeting.id,
+            requesterId: viewer.id,
+            requesterName: viewer.name,
+            requesterCode: viewer.memberCode || '',
+            reason: note,
+            originalScheduledFor: meeting.scheduledFor,
+            status: 'pending',
+            requestedAt: nowIso,
+          };
+          requests.unshift(newReq);
+          createdRequest = newReq;
+        }
+        meeting.rescheduleRequests = requests;
+
+        // Immediately notify the meeting scheduler (fallback to active admins if missing/inactive)
+        const activeUsers = (draft.users || []).filter((u) => u.status === 'active');
+        const scheduler = activeUsers.find((u) => u.id === meeting.createdById);
+        const recipients = scheduler
+          ? [scheduler]
+          : activeUsers.filter((u) => u.role === 'admin');
+        const fundName = draft.fundConfig?.fundName || 'Amanah Cooperative';
+        const subject = `Reschedule request: ${meeting.title}`;
+
+        for (const recipient of recipients) {
+          const bodyText =
+            `Assalamu Alaikum ${recipient.name},\n\n` +
+            `${viewer.name} (${viewer.memberCode || 'Member'}) requested to reschedule your meeting.\n\n` +
+            `Meeting: ${meeting.title}\n` +
+            `Current Time: ${meeting.scheduledFor}\n` +
+            `Note: ${note}\n\n` +
+            `Please open your Committee Desk or Meetings page to reschedule or mark "Sorry, it's not possible".`;
+
+          queueEmailNotification(draft, {
+            type: 'meeting_scheduled',
+            recipientEmail: recipient.email,
+            recipientName: recipient.name,
+            recipientUserId: recipient.id,
+            subject,
+            body: bodyText,
+            relatedId: meeting.id,
+          });
+          if (recipient.email) {
+            schedulerEmails.push({
+              to: recipient.email,
+              subject: `[${fundName}] ${subject}`,
+              text: bodyText,
+            });
+          }
+        }
+      }
+
       updated = meeting;
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: 'MEETING_RSVP',
+        action: decision === 'request_reschedule' ? 'MEETING_RESCHEDULE_REQUESTED' : 'MEETING_RSVP',
         resourceType: 'notification',
         resourceId: meeting.id,
         summary: `${viewer.name} RSVP'd "${decision}" for meeting "${meeting.title}"`,
-        payload: { meetingId: meeting.id, decision, note: note || undefined },
+        payload: {
+          meetingId: meeting.id,
+          decision,
+          note: note || undefined,
+          ...(createdRequest ? { rescheduleRequestId: createdRequest.id } : {}),
+        },
       });
       return draft;
     });
@@ -18589,8 +18664,31 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
       return;
     }
 
-    broadcastRealtimeEvent('meeting:updated', { meetingId: id });
-    res.json({ meeting: updated });
+    broadcastRealtimeEvent('meeting:updated', {
+      meetingId: id,
+      ...(createdRequest ? { rescheduleRequested: true } : {}),
+    });
+    if (schedulerEmails.length > 0) {
+      broadcastRealtimeEvent('notification:created', {
+        type: 'meeting_scheduled',
+        rescheduleRequest: true,
+        senderId: viewer.id,
+      });
+      void Promise.allSettled(
+        schedulerEmails.map((email) =>
+          sendEmail({
+            to: email.to,
+            subject: email.subject,
+            text: email.text,
+            category: 'general',
+          })
+        )
+      ).catch((err) => {
+        console.warn('[MeetingReschedule] Scheduler email dispatch error:', err);
+      });
+    }
+
+    res.json({ meeting: updated, rescheduleRequest: createdRequest });
   } catch (err) {
     if (err instanceof Error && err.message === 'MEETING_NOT_OPEN') {
       res.status(409).json({ error: 'This meeting is no longer open for RSVPs.' });
@@ -18604,6 +18702,248 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
     res.status(500).json({ error: 'Failed to record meeting RSVP.' });
   }
 });
+
+apiRouter.post(
+  '/meetings/:id/reschedule-requests/:requestId/respond',
+  requireAuth,
+  requireGovernanceAccess,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id, requestId } = req.params;
+      const viewer = req.authUser!;
+      const rawAction = String(req.body?.action || '').trim();
+      const action = rawAction === 'reschedule' || rawAction === 'decline' ? rawAction : null;
+      const resolutionNote = String(req.body?.resolutionNote || '').trim().slice(0, 500);
+      const rawNewScheduledFor = String(req.body?.newScheduledFor || '').trim();
+
+      if (!action) {
+        res.status(400).json({ error: 'Action must be "reschedule" or "decline".' });
+        return;
+      }
+
+      let normalizedNewScheduledFor: string | undefined;
+      if (action === 'reschedule') {
+        const parsedMs = Date.parse(rawNewScheduledFor);
+        if (!rawNewScheduledFor || Number.isNaN(parsedMs)) {
+          res.status(400).json({ error: 'Please provide a valid new date and time.' });
+          return;
+        }
+        normalizedNewScheduledFor = new Date(parsedMs).toISOString();
+      }
+
+      let foundMeeting = false;
+      let foundRequest = false;
+      let forbidden = false;
+      let updatedMeeting: CoopMeeting | null = null;
+      let updatedRequest: import('../types/coop.ts').MeetingRescheduleRequest | null = null;
+      let notifiedCount = 0;
+      const outgoingEmails: Array<{ to: string; subject: string; text: string }> = [];
+
+      await updateVaultState((draft) => {
+        draft.meetings = Array.isArray(draft.meetings) ? draft.meetings : [];
+        const meeting = draft.meetings.find((m) => m.id === id);
+        if (!meeting) return draft;
+        foundMeeting = true;
+
+        const isAdminActor = viewer.role === 'admin';
+        const isScheduler = meeting.createdById === viewer.id;
+        if (!isAdminActor && !isScheduler) {
+          forbidden = true;
+          return draft;
+        }
+
+        const requests = Array.isArray(meeting.rescheduleRequests)
+          ? meeting.rescheduleRequests
+          : [];
+        const targetReq = requests.find((r) => r.id === requestId);
+        if (!targetReq) return draft;
+        foundRequest = true;
+
+        const nowIso = new Date().toISOString();
+        const fundName = draft.fundConfig?.fundName || 'Amanah Cooperative';
+
+        if (action === 'reschedule' && normalizedNewScheduledFor) {
+          const previousScheduledFor = meeting.scheduledFor;
+          meeting.scheduledFor = normalizedNewScheduledFor;
+          if (normalizedNewScheduledFor !== previousScheduledFor) {
+            delete meeting.reminder30SentAt;
+            delete meeting.reminder30ForScheduledFor;
+          }
+
+          const finalNote =
+            resolutionNote ||
+            `Rescheduled in response to ${targetReq.requesterName}'s request.`;
+          for (const r of requests) {
+            if (r.id === targetReq.id || r.status === 'pending') {
+              r.status = 'rescheduled';
+              r.resolvedAt = nowIso;
+              r.resolvedById = viewer.id;
+              r.resolvedByName = viewer.name;
+              r.newScheduledFor = normalizedNewScheduledFor;
+              r.resolutionNote =
+                r.id === targetReq.id
+                  ? finalNote
+                  : `Meeting rescheduled to ${normalizedNewScheduledFor}.`;
+            }
+          }
+          meeting.rescheduleRequests = requests;
+          updatedRequest = targetReq;
+
+          const recipients = resolveMeetingRecipients(draft, meeting, viewer.id);
+          const whereLabel = [meeting.platform, meeting.platformLink || meeting.locationOrLink]
+            .filter(Boolean)
+            .join(' · ');
+          const subject = `Meeting rescheduled: ${meeting.title}`;
+          for (const member of recipients) {
+            const bodyText =
+              `Assalamu Alaikum ${member.name},\n\n` +
+              `${viewer.name} rescheduled "${meeting.title}".\n\n` +
+              `New Time: ${normalizedNewScheduledFor}\n` +
+              `Platform: ${whereLabel}\n` +
+              (resolutionNote ? `Host Note: ${resolutionNote}\n` : '') +
+              `\nPlease open Meetings to review the updated schedule and confirm your RSVP.`;
+
+            queueEmailNotification(draft, {
+              type: 'meeting_scheduled',
+              recipientEmail: member.email,
+              recipientName: member.name,
+              recipientUserId: member.id,
+              subject,
+              body: bodyText,
+              relatedId: meeting.id,
+            });
+            if (member.email) {
+              outgoingEmails.push({
+                to: member.email,
+                subject: `[${fundName}] ${subject}`,
+                text: bodyText,
+              });
+            }
+          }
+          notifiedCount = recipients.length;
+
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'MEETING_RESCHEDULE_APPROVED',
+            resourceType: 'notification',
+            resourceId: meeting.id,
+            summary: `${viewer.name} rescheduled "${meeting.title}" to ${normalizedNewScheduledFor} (request by ${targetReq.requesterName})`,
+            payload: {
+              meetingId: meeting.id,
+              requestId: targetReq.id,
+              previousScheduledFor,
+              newScheduledFor: normalizedNewScheduledFor,
+              resolutionNote: resolutionNote || undefined,
+              notifiedCount,
+            },
+          });
+        } else {
+          const finalNote =
+            resolutionNote || "Sorry, it's not possible to reschedule this meeting.";
+          targetReq.status = 'declined';
+          targetReq.resolvedAt = nowIso;
+          targetReq.resolvedById = viewer.id;
+          targetReq.resolvedByName = viewer.name;
+          targetReq.resolutionNote = finalNote;
+          meeting.rescheduleRequests = requests;
+          updatedRequest = targetReq;
+
+          const requester = (draft.users || []).find(
+            (u) => u.id === targetReq.requesterId && u.status === 'active'
+          );
+          if (requester) {
+            const subject = `Reschedule update: ${meeting.title}`;
+            const bodyText =
+              `Assalamu Alaikum ${requester.name},\n\n` +
+              `Regarding your reschedule request for "${meeting.title}" (${meeting.scheduledFor}):\n\n` +
+              `Host Response: ${finalNote}\n\n` +
+              `Please open Meetings for full schedule details.`;
+
+            queueEmailNotification(draft, {
+              type: 'meeting_scheduled',
+              recipientEmail: requester.email,
+              recipientName: requester.name,
+              recipientUserId: requester.id,
+              subject,
+              body: bodyText,
+              relatedId: meeting.id,
+            });
+            if (requester.email) {
+              outgoingEmails.push({
+                to: requester.email,
+                subject: `[${fundName}] ${subject}`,
+                text: bodyText,
+              });
+            }
+            notifiedCount = 1;
+          }
+
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'MEETING_RESCHEDULE_DECLINED',
+            resourceType: 'notification',
+            resourceId: meeting.id,
+            summary: `${viewer.name} declined reschedule request by ${targetReq.requesterName} for "${meeting.title}"`,
+            payload: {
+              meetingId: meeting.id,
+              requestId: targetReq.id,
+              resolutionNote: finalNote,
+            },
+          });
+        }
+
+        updatedMeeting = meeting;
+        return draft;
+      });
+
+      if (!foundMeeting) {
+        res.status(404).json({ error: 'Meeting not found.' });
+        return;
+      }
+      if (forbidden) {
+        res.status(403).json({
+          error: 'Only the meeting scheduler or an admin can respond to reschedule requests.',
+        });
+        return;
+      }
+      if (!foundRequest) {
+        res.status(404).json({ error: 'Reschedule request not found.' });
+        return;
+      }
+
+      broadcastRealtimeEvent('meeting:updated', { meetingId: id });
+      if (notifiedCount > 0) {
+        broadcastRealtimeEvent('notification:created', {
+          type: 'meeting_scheduled',
+          senderId: viewer.id,
+        });
+      }
+      if (outgoingEmails.length > 0) {
+        void Promise.allSettled(
+          outgoingEmails.map((email) =>
+            sendEmail({
+              to: email.to,
+              subject: email.subject,
+              text: email.text,
+              category: 'general',
+            })
+          )
+        ).catch((err) => {
+          console.warn('[MeetingReschedule] Response email dispatch error:', err);
+        });
+      }
+
+      res.json({
+        meeting: updatedMeeting,
+        request: updatedRequest,
+        notifiedCount,
+      });
+    } catch (err) {
+      console.error('Respond meeting reschedule error:', err);
+      res.status(500).json({ error: 'Failed to respond to reschedule request.' });
+    }
+  }
+);
 
 apiRouter.patch(
   '/meetings/:id',

@@ -484,6 +484,33 @@ export function normalizeVaultState(state: VaultState): VaultState {
             typeof m.locationOrLink === 'string' && m.locationOrLink.trim()
               ? m.locationOrLink.trim()
               : platformLink || '';
+          const normalizedRescheduleRequests = Array.isArray(m.rescheduleRequests)
+            ? m.rescheduleRequests
+                .filter((reqItem) => Boolean(reqItem && typeof reqItem === 'object'))
+                .map((reqItem) => {
+                  const rs = String(reqItem.status || 'pending').trim().toLowerCase();
+                  const status: import('../types/coop.ts').MeetingRescheduleRequestStatus =
+                    rs === 'rescheduled' || rs === 'declined' ? rs : 'pending';
+                  const resolvedAt = toIso(reqItem.resolvedAt);
+                  const newScheduledFor = toIso(reqItem.newScheduledFor);
+                  return {
+                    id: String(reqItem.id || `rsch-${Date.now()}`),
+                    meetingId: String(reqItem.meetingId || m.id || ''),
+                    requesterId: String(reqItem.requesterId || ''),
+                    requesterName: String(reqItem.requesterName || 'Member'),
+                    requesterCode: String(reqItem.requesterCode || ''),
+                    reason: String(reqItem.reason || ''),
+                    originalScheduledFor: toIso(reqItem.originalScheduledFor) || scheduledFor,
+                    status,
+                    requestedAt: toIso(reqItem.requestedAt) || createdAt,
+                    ...(resolvedAt ? { resolvedAt } : {}),
+                    ...(reqItem.resolvedById ? { resolvedById: String(reqItem.resolvedById) } : {}),
+                    ...(reqItem.resolvedByName ? { resolvedByName: String(reqItem.resolvedByName) } : {}),
+                    ...(reqItem.resolutionNote ? { resolutionNote: String(reqItem.resolutionNote) } : {}),
+                    ...(newScheduledFor ? { newScheduledFor } : {}),
+                  };
+                })
+            : [];
           return {
             ...m,
             id: String(m.id || `mtg-${Date.now()}`),
@@ -501,6 +528,7 @@ export function normalizeVaultState(state: VaultState): VaultState {
             createdById: String(m.createdById || ''),
             createdByName: String(m.createdByName || 'Governance'),
             rsvps: Array.isArray(m.rsvps) ? m.rsvps : [],
+            rescheduleRequests: normalizedRescheduleRequests,
             minutesEntries: normalizedMinutesEntries,
             attendedMemberIds: Array.isArray(m.attendedMemberIds) ? m.attendedMemberIds : [],
             ...(Array.isArray(m.audienceMemberIds) ? { audienceMemberIds: m.audienceMemberIds } : {}),

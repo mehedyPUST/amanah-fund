@@ -2027,7 +2027,27 @@ export const api = {
     id: string,
     payload: { decision: import('../types/coop.ts').MeetingRsvpDecision; note?: string }
   ) =>
-    apiRequest<{ meeting: CoopMeeting }>(`/api/meetings/${id}/rsvp`, {
+    apiRequest<{
+      meeting: CoopMeeting;
+      rescheduleRequest?: import('../types/coop.ts').MeetingRescheduleRequest | null;
+    }>(`/api/meetings/${id}/rsvp`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  respondMeetingRescheduleRequest: (
+    meetingId: string,
+    requestId: string,
+    payload: {
+      action: 'reschedule' | 'decline';
+      newScheduledFor?: string;
+      resolutionNote?: string;
+    }
+  ) =>
+    apiRequest<{
+      meeting: CoopMeeting;
+      request: import('../types/coop.ts').MeetingRescheduleRequest;
+      notifiedCount: number;
+    }>(`/api/meetings/${meetingId}/reschedule-requests/${requestId}/respond`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

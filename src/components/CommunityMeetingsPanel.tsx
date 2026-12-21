@@ -26,7 +26,9 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   Trash2,
+  Undo2,
   Upload,
   UserCheck,
   Users,
@@ -56,6 +58,10 @@ import { isTopModal, registerTopModal, useBodyScrollLock } from '../utils/modalL
 import { subscribeRealtimeEvents } from '../utils/realtimeClient.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { MeetingDateTimePicker } from './MeetingDateTimePicker.tsx';
+import {
+  MeetingRescheduleRespondModal,
+  type RescheduleRespondTarget,
+} from './MeetingRescheduleRespondModal.tsx';
 import { useToast } from './ToastProvider.tsx';
 
 interface DirectoryMember {
@@ -408,6 +414,13 @@ export function CommunityMeetingsPanel({
   const [rsvpNote, setRsvpNote] = useState<Record<string, string>>({});
   const [rsvpDraftDecision, setRsvpDraftDecision] = useState<Record<string, MeetingRsvpDecision>>({});
   const rsvpNoteRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  const [rescheduleConfirmTarget, setRescheduleConfirmTarget] = useState<{
+    meeting: CoopMeeting;
+    note: string;
+  } | null>(null);
+  const [rescheduleConfirmBusy, setRescheduleConfirmBusy] = useState(false);
+  const [rescheduleRespondTarget, setRescheduleRespondTarget] =
+    useState<RescheduleRespondTarget | null>(null);
 
   // Inline minutes editor state (saved per-author inside the meeting card)
   const [editingMinutesId, setEditingMinutesId] = useState<string | null>(null);
@@ -435,7 +448,8 @@ export function CommunityMeetingsPanel({
   const anyModalOpen =
     (schedulerOpen && (canSchedule || Boolean(editingMeeting))) ||
     Boolean(cancelTargetMeeting) ||
-    Boolean(deleteTargetMeeting);
+    Boolean(deleteTargetMeeting) ||
+    Boolean(rescheduleConfirmTarget);
   useBodyScrollLock(anyModalOpen);
 
   useEffect(() => {
@@ -444,6 +458,12 @@ export function CommunityMeetingsPanel({
     const unregister = registerTopModal(token);
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isTopModal(token)) {
+        if (rescheduleConfirmTarget && !rescheduleConfirmBusy) {
+          e.preventDefault();
+          e.stopPropagation();
+          setRescheduleConfirmTarget(null);
+          return;
+        }
         if (deleteTargetMeeting && !deletingMeetingId) {
           e.preventDefault();
           e.stopPropagation();
@@ -469,11 +489,13 @@ export function CommunityMeetingsPanel({
       unregister();
       window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [anyModalOpen, schedulerOpen, submitting, cancelTargetMeeting, statusBusyId, deleteTargetMeeting, deletingMeetingId]);
+  }, [anyModalOpen, schedulerOpen, submitting, cancelTargetMeeting, statusBusyId, deleteTargetMeeting, deletingMeetingId, rescheduleConfirmTarget, rescheduleConfirmBusy]);
 
   // Scheduler form
   const [title, setTitle] = useState('');
   const [agenda, setAgenda] = useState('');
+  const [rewritingAgenda, setRewritingAgenda] = useState(false);
+  const [previousAgenda, setPreviousAgenda] = useState<string | null>(null);
   const [agendaPdfUrl, setAgendaPdfUrl] = useState('');
   const [agendaPdfName, setAgendaPdfName] = useState('');
   const [agendaPdfFileId, setAgendaPdfFileId] = useState('');
@@ -775,6 +797,8 @@ export function CommunityMeetingsPanel({
   function resetForm() {
     setTitle('');
     setAgenda('');
+    setPreviousAgenda(null);
+    setRewritingAgenda(false);
     handleClearAgendaPdf();
     setWhen('');
     setPlatform('Zoom');
@@ -790,6 +814,8 @@ export function CommunityMeetingsPanel({
     setEditingMeeting(meeting);
     setTitle(meeting.title || '');
     setAgenda(meeting.agenda || '');
+    setPreviousAgenda(null);
+    setRewritingAgenda(false);
     setAgendaPdfUrl(meeting.agendaPdfUrl || '');
     setAgendaPdfName(meeting.agendaPdfName || '');
     setAgendaPdfFileId(meeting.agendaPdfFileId || '');
@@ -815,9 +841,60 @@ export function CommunityMeetingsPanel({
     setSchedulerOpen(true);
   }
 
+  async function handlePolishAgendaWithAi() {
+    if (rewritingAgenda || submitting) return;
+    const trimmedAgenda = agenda.trim();
+    if (!trimmedAgenda) {
+      toast.error(
+        isBn ? 'আগে এজেন্ডা লিখুন' : 'Write your agenda first',
+        isBn
+          ? 'AI দিয়ে সাজানোর আগে মিটিং এজেন্ডা বক্সে কিছু লিখুন।'
+          : 'Enter a draft meeting agenda before polishing it with AI.'
+      );
+      return;
+    }
+
+    setRewritingAgenda(true);
+    try {
+      const res = await api.rewriteWithAi({
+        context: 'meeting_schedule',
+        title: title.trim() || undefined,
+        text: trimmedAgenda,
+        tone: 'clear',
+      });
+      const polished = res.result?.rewrittenText?.trim();
+      if (!polished) {
+        throw new Error(
+          isBn ? 'AI থেকে কোনো পরিমার্জিত লেখা পাওয়া যায়নি।' : 'AI returned an empty agenda.'
+        );
+      }
+      if (polished !== agenda) {
+        setPreviousAgenda(agenda);
+        setAgenda(polished);
+      }
+      toast.success(
+        isBn ? 'এজেন্ডা পরিমার্জিত হয়েছে' : 'Agenda polished',
+        isBn
+          ? 'Groq AI দিয়ে এজেন্ডা গুছিয়ে দেওয়া হয়েছে। চাইলে আগের লেখায় ফিরে যেতে পারেন।'
+          : 'Polished using Groq AI. Click Undo anytime to restore your draft.'
+      );
+    } catch (err) {
+      toast.error(
+        isBn ? 'AI পলিশ করা যায়নি' : 'AI polish unavailable',
+        err instanceof Error
+          ? err.message
+          : isBn
+            ? 'এই মুহূর্তে Groq AI ব্যবহার করা যাচ্ছে না। অনুগ্রহ করে পরে আবার চেষ্টা করুন।'
+            : 'Could not polish the agenda right now. Please try again.'
+      );
+    } finally {
+      setRewritingAgenda(false);
+    }
+  }
+
   async function handleSchedule(e: FormEvent) {
     e.preventDefault();
-    if ((!canSchedule && !editingMeeting) || uploadingAgendaPdf) return;
+    if ((!canSchedule && !editingMeeting) || uploadingAgendaPdf || rewritingAgenda) return;
     const trimmedTitle = title.trim();
     const trimmedAgenda = agenda.trim();
     const trimmedWhen = when.trim();
@@ -1074,6 +1151,52 @@ export function CommunityMeetingsPanel({
       toast.error('RSVP failed', err instanceof Error ? err.message : 'Please try again.');
     } finally {
       setRsvpBusyId(null);
+    }
+  }
+
+  async function handleConfirmRescheduleRequest() {
+    if (!rescheduleConfirmTarget) return;
+    const trimmed = rescheduleConfirmTarget.note.trim();
+    if (!trimmed) {
+      toast.error(
+        isBn ? 'সংক্ষিপ্ত বার্তা প্রয়োজন' : 'Detailed note required',
+        isBn
+          ? 'অনুগ্রহ করে কেন সময় পরিবর্তন প্রয়োজন তা লিখুন।'
+          : 'Please explain why you need a different time before confirming.'
+      );
+      return;
+    }
+    setRescheduleConfirmBusy(true);
+    try {
+      await api.rsvpMeeting(rescheduleConfirmTarget.meeting.id, {
+        decision: 'request_reschedule',
+        note: trimmed,
+      });
+      setRsvpNote((prev) => ({
+        ...prev,
+        [rescheduleConfirmTarget.meeting.id]: trimmed,
+      }));
+      setRsvpDraftDecision((prev) => {
+        if (!(rescheduleConfirmTarget.meeting.id in prev)) return prev;
+        const next = { ...prev };
+        delete next[rescheduleConfirmTarget.meeting.id];
+        return next;
+      });
+      setRescheduleConfirmTarget(null);
+      toast.success(
+        isBn ? 'অনুরোধ পাঠানো হয়েছে' : 'Reschedule request sent',
+        isBn
+          ? 'মিটিংয়ের আয়োজককে জানানো হয়েছে এবং ডেস্কে অনুরোধটি তৈরি হয়েছে।'
+          : 'The meeting host has been notified and a desk request was created.'
+      );
+      await loadMeetings();
+    } catch (err) {
+      toast.error(
+        isBn ? 'অনুরোধ পাঠানো যায়নি' : 'Request failed',
+        err instanceof Error ? err.message : 'Please try again.'
+      );
+    } finally {
+      setRescheduleConfirmBusy(false);
     }
   }
 
@@ -2207,15 +2330,24 @@ export function CommunityMeetingsPanel({
                                         checked={active}
                                         disabled={isBusy}
                                         onChange={() => {
+                                          if (opt.id === 'request_reschedule') {
+                                            const existingNote = (
+                                              rsvpNote[meeting.id] ??
+                                              myRsvp?.note ??
+                                              ''
+                                            ).trim();
+                                            setRescheduleConfirmTarget({
+                                              meeting,
+                                              note: existingNote,
+                                            });
+                                            return;
+                                          }
                                           setRsvpDraftDecision((prev) => ({
                                             ...prev,
                                             [meeting.id]: opt.id,
                                           }));
                                           const noteText = (rsvpNote[meeting.id] ?? myRsvp?.note ?? '').trim();
-                                          if (
-                                            (opt.id === 'request_reschedule' || opt.id === 'other') &&
-                                            !noteText
-                                          ) {
+                                          if (opt.id === 'other' && !noteText) {
                                             setTimeout(() => {
                                               rsvpNoteRefs.current[meeting.id]?.focus();
                                             }, 0);
@@ -2272,9 +2404,16 @@ export function CommunityMeetingsPanel({
                                     <button
                                       type="button"
                                       disabled={isBusy}
-                                      onClick={() =>
-                                        void submitRsvp(meeting.id, selectedDecision, myRsvp?.note)
-                                      }
+                                      onClick={() => {
+                                        if (selectedDecision === 'request_reschedule') {
+                                          setRescheduleConfirmTarget({
+                                            meeting,
+                                            note: currentNote,
+                                          });
+                                          return;
+                                        }
+                                        void submitRsvp(meeting.id, selectedDecision, myRsvp?.note);
+                                      }}
                                       className="inline-flex items-center gap-1.5 min-h-[36px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
                                     >
                                       {isBusy ? (
@@ -2282,14 +2421,147 @@ export function CommunityMeetingsPanel({
                                       ) : (
                                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
                                       )}
-                                      {isBn ? 'উত্তর সেভ করুন' : 'Save Response'}
+                                      {selectedDecision === 'request_reschedule'
+                                        ? isBn
+                                          ? 'অনুরোধ নিশ্চিত করুন'
+                                          : 'Confirm Request'
+                                        : isBn
+                                          ? 'উত্তর সেভ করুন'
+                                          : 'Save Response'}
                                     </button>
                                   </div>
                                 )}
                               </div>
+
+                              {/* Requester's own reschedule request status */}
+                              {(() => {
+                                const myReq = (meeting.rescheduleRequests || []).find(
+                                  (r) => r.requesterId === user.id
+                                );
+                                if (!myReq || canManageMeeting) return null;
+                                const tone =
+                                  myReq.status === 'pending'
+                                    ? 'border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200'
+                                    : myReq.status === 'rescheduled'
+                                      ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/30 dark:text-emerald-200'
+                                      : 'border-rose-200 bg-rose-50/70 text-rose-900 dark:border-rose-800/70 dark:bg-rose-950/30 dark:text-rose-200';
+                                return (
+                                  <div className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-1 ${tone}`}>
+                                    <div className="font-semibold">
+                                      {myReq.status === 'pending'
+                                        ? isBn
+                                          ? 'আপনার সময় পরিবর্তনের অনুরোধ পর্যালোচনায় আছে'
+                                          : 'Reschedule request pending host review'
+                                        : myReq.status === 'rescheduled'
+                                          ? isBn
+                                            ? 'আপনার অনুরোধ অনুযায়ী মিটিংয়ের সময় পরিবর্তন করা হয়েছে'
+                                            : 'Meeting rescheduled in response to your request'
+                                          : isBn
+                                            ? 'দুঃখিত, সময় পরিবর্তন সম্ভব নয়'
+                                            : "Host response: Sorry, it's not possible"}
+                                    </div>
+                                    {myReq.resolutionNote && (
+                                      <p className="opacity-90 leading-relaxed">{myReq.resolutionNote}</p>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           );
                         })()}
+
+                        {/* Scheduler / Admin: Reschedule Requests Panel */}
+                        {canManageMeeting && (meeting.rescheduleRequests || []).length > 0 && (
+                          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-amber-800 dark:text-amber-300 inline-flex items-center gap-1.5">
+                                <CalendarClock className="w-3.5 h-3.5" aria-hidden="true" />
+                                {isBn ? 'সময় পরিবর্তনের অনুরোধসমূহ' : 'Reschedule Requests'}
+                              </span>
+                              <span className="text-[11px] font-semibold tabular-nums text-amber-800 dark:text-amber-300">
+                                {(meeting.rescheduleRequests || []).filter((r) => r.status === 'pending').length}{' '}
+                                {isBn ? 'টি অপেক্ষমাণ' : 'pending'}
+                              </span>
+                            </div>
+                            <div className="space-y-2">
+                              {(meeting.rescheduleRequests || []).map((reqItem) => (
+                                <div
+                                  key={reqItem.id}
+                                  className="rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/45 dark:bg-amber-950/20 px-3.5 py-3 text-xs space-y-2"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="font-semibold text-slate-900 dark:text-white">
+                                      {reqItem.requesterName}
+                                      {reqItem.requesterCode ? ` (${reqItem.requesterCode})` : ''}
+                                    </span>
+                                    <span
+                                      className={`font-semibold px-2 py-0.5 rounded-md border text-[11px] ${
+                                        reqItem.status === 'pending'
+                                          ? 'border-amber-300 bg-amber-100/80 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
+                                          : reqItem.status === 'rescheduled'
+                                            ? 'border-emerald-300 bg-emerald-100/80 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                                            : 'border-rose-300 bg-rose-100/80 text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200'
+                                      }`}
+                                    >
+                                      {reqItem.status === 'pending'
+                                        ? isBn
+                                          ? 'অপেক্ষমাণ'
+                                          : 'Pending'
+                                        : reqItem.status === 'rescheduled'
+                                          ? isBn
+                                            ? 'সময় পরিবর্তিত'
+                                            : 'Rescheduled'
+                                          : isBn
+                                            ? 'সম্ভব নয়'
+                                            : 'Not possible'}
+                                    </span>
+                                  </div>
+                                  <p className="text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                                    {reqItem.reason}
+                                  </p>
+                                  {reqItem.status === 'pending' ? (
+                                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setRescheduleRespondTarget({
+                                            meeting,
+                                            request: reqItem,
+                                            mode: 'reschedule',
+                                          })
+                                        }
+                                        className="min-h-[34px] px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                                      >
+                                        <CalendarClock className="w-3.5 h-3.5" aria-hidden="true" />
+                                        {isBn ? 'সময় পরিবর্তন করুন' : 'Reschedule'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setRescheduleRespondTarget({
+                                            meeting,
+                                            request: reqItem,
+                                            mode: 'decline',
+                                          })
+                                        }
+                                        className="min-h-[34px] px-3 rounded-lg border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-950 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                                      >
+                                        <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                                        {isBn ? 'দুঃখিত, সম্ভব নয়' : "Sorry, it's not possible"}
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    reqItem.resolutionNote && (
+                                      <p className="text-[11px] text-slate-600 dark:text-slate-400 italic">
+                                        {reqItem.resolutionNote}
+                                      </p>
+                                    )
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
 
                         {/* Scheduler / Admin / Assigned Minutes Taker Actions */}
                         {(canManageMeeting || (meetingStatus === 'scheduled' && canEditMinutes)) && (
@@ -2483,21 +2755,74 @@ export function CommunityMeetingsPanel({
                         />
                       </label>
 
-                      <label className="block space-y-1.5">
-                        <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-                          Agenda{' '}
-                          <span className="font-normal text-slate-400 dark:text-slate-500">
-                            (optional)
-                          </span>
-                        </span>
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label
+                            htmlFor="meeting-agenda-input"
+                            className="text-[13px] font-semibold text-slate-800 dark:text-slate-200"
+                          >
+                            {isBn ? 'এজেন্ডা' : 'Agenda'}{' '}
+                            <span className="font-normal text-slate-400 dark:text-slate-500">
+                              ({isBn ? 'ঐচ্ছিক' : 'optional'})
+                            </span>
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            {previousAgenda !== null && (
+                              <button
+                                type="button"
+                                disabled={submitting || rewritingAgenda}
+                                onClick={() => {
+                                  setAgenda(previousAgenda);
+                                  setPreviousAgenda(null);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11.5px] font-medium text-slate-600 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <Undo2 className="w-3 h-3" aria-hidden="true" />
+                                <span>{isBn ? 'আগের লেখা' : 'Undo'}</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={submitting || rewritingAgenda || !agenda.trim()}
+                              onClick={() => void handlePolishAgendaWithAi()}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-teal-200 dark:border-teal-800/70 bg-teal-50/70 dark:bg-teal-950/30 hover:bg-teal-100/70 dark:hover:bg-teal-900/40 text-[11.5px] font-semibold text-teal-700 dark:text-teal-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                              title={
+                                isBn
+                                  ? 'Groq AI দিয়ে এজেন্ডা গুছিয়ে লিখুন'
+                                  : 'Polish your draft agenda using Groq AI'
+                              }
+                            >
+                              {rewritingAgenda ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                              )}
+                              <span>
+                                {rewritingAgenda
+                                  ? isBn
+                                    ? 'সাজানো হচ্ছে…'
+                                    : 'Polishing…'
+                                  : isBn
+                                    ? 'AI দিয়ে সুন্দর করুন'
+                                    : 'Polish with AI'}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
                         <textarea
+                          id="meeting-agenda-input"
                           value={agenda}
                           onChange={(e) => setAgenda(e.target.value)}
-                          rows={3}
-                          placeholder="Outline the key topics, decisions, or updates to cover…"
-                          className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/75 dark:bg-slate-900 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
+                          disabled={submitting || rewritingAgenda}
+                          rows={4}
+                          placeholder={
+                            isBn
+                              ? 'মিটিংয়ের মূল আলোচ্য বিষয়, সিদ্ধান্ত বা আপডেট লিখুন…'
+                              : 'Outline the key topics, decisions, or updates to cover…'
+                          }
+                          className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/75 dark:bg-slate-900 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors disabled:opacity-60"
                         />
-                      </label>
+                      </div>
 
                       {/* Optional Agenda PDF Attachment (ImageKit) */}
                       <div className="space-y-2">
@@ -2775,7 +3100,7 @@ export function CommunityMeetingsPanel({
                     <button
                       type="submit"
                       form="schedule-meeting-form"
-                      disabled={submitting || uploadingAgendaPdf}
+                      disabled={submitting || uploadingAgendaPdf || rewritingAgenda}
                       className="min-h-[42px] px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13.5px] font-semibold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
                     >
                       {submitting || uploadingAgendaPdf ? (
@@ -2970,6 +3295,119 @@ export function CommunityMeetingsPanel({
           </AnimatePresence>,
           document.body
         )}
+
+      {/* Confirm Reschedule Request Modal */}
+      {portalMounted &&
+        createPortal(
+          <AnimatePresence>
+            {rescheduleConfirmTarget && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="confirm-reschedule-title"
+                className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
+                onClick={() => !rescheduleConfirmBusy && setRescheduleConfirmTarget(null)}
+              >
+                <motion.div
+                  initial={{ scale: 0.96, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.96, opacity: 0 }}
+                  transition={{ duration: 0.16 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl p-5 sm:p-6 space-y-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800 flex items-center justify-center shrink-0">
+                      <CalendarClock className="w-5 h-5 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3
+                        id="confirm-reschedule-title"
+                        className="font-display text-base font-bold text-slate-900 dark:text-white"
+                      >
+                        {isBn ? 'সময় পরিবর্তনের অনুরোধ নিশ্চিত করুন' : 'Confirm Reschedule Request'}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                        {rescheduleConfirmTarget.meeting.title} ·{' '}
+                        {formatDateTime(rescheduleConfirmTarget.meeting.scheduledFor)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {isBn
+                      ? 'নিশ্চিত করলে মিটিংয়ের আয়োজকের কাছে সাথে সাথে নোটিফিকেশন যাবে এবং তার ডেস্কে একটি অনুরোধ তৈরি হবে।'
+                      : 'Confirming will immediately notify the meeting host and create a request on their desk so they can reschedule or let you know if it is not possible.'}
+                  </p>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="confirm-reschedule-note"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      {isBn ? 'বিস্তারিত কারণ / সুবিধাজনক সময়' : 'Detailed note / preferred time'}
+                    </label>
+                    <textarea
+                      id="confirm-reschedule-note"
+                      rows={4}
+                      maxLength={500}
+                      autoFocus
+                      disabled={rescheduleConfirmBusy}
+                      value={rescheduleConfirmTarget.note}
+                      onChange={(e) =>
+                        setRescheduleConfirmTarget((prev) =>
+                          prev ? { ...prev, note: e.target.value } : null
+                        )
+                      }
+                      placeholder={
+                        isBn
+                          ? 'কেন সময় পরিবর্তন প্রয়োজন এবং আপনার জন্য কোন সময়টি সুবিধাজনক হবে তা লিখুন…'
+                          : 'Explain why you need a different time and suggest a time that works for you…'
+                      }
+                      className="w-full text-[13.5px] leading-relaxed rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900 px-3.5 py-2.5 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+                    />
+                    <div className="text-right text-[11px] text-slate-400 tabular-nums">
+                      {rescheduleConfirmTarget.note.length}/500
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={rescheduleConfirmBusy}
+                      onClick={() => setRescheduleConfirmTarget(null)}
+                      className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer disabled:opacity-50"
+                    >
+                      {isBn ? 'বাতিল' : 'Cancel'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={rescheduleConfirmBusy || !rescheduleConfirmTarget.note.trim()}
+                      onClick={() => void handleConfirmRescheduleRequest()}
+                      className="min-h-[40px] px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      {rescheduleConfirmBusy && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      )}
+                      {isBn ? 'অনুরোধ নিশ্চিত করুন' : 'Confirm Request'}
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
+
+      <MeetingRescheduleRespondModal
+        target={rescheduleRespondTarget}
+        isBn={isBn}
+        onClose={() => setRescheduleRespondTarget(null)}
+        onResolved={loadMeetings}
+      />
 
     </div>
   );

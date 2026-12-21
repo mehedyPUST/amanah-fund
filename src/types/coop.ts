@@ -1149,6 +1149,28 @@ export interface MeetingMinutesEntry {
   updatedAt?: string;
 }
 
+export type MeetingRescheduleRequestStatus =
+  | 'pending'
+  | 'rescheduled'
+  | 'declined';
+
+export interface MeetingRescheduleRequest {
+  id: string;
+  meetingId: string;
+  requesterId: string;
+  requesterName: string;
+  requesterCode: string;
+  reason: string;
+  originalScheduledFor: string;
+  status: MeetingRescheduleRequestStatus;
+  requestedAt: string;
+  resolvedAt?: string;
+  resolvedById?: string;
+  resolvedByName?: string;
+  resolutionNote?: string;
+  newScheduledFor?: string;
+}
+
 export interface CoopMeeting {
   id: string;
   title: string;
@@ -1183,6 +1205,8 @@ export interface CoopMeeting {
   createdByName: string;
   createdAt: string;
   rsvps?: MeetingRsvp[];
+  /** Reschedule requests raised by invited members via RSVP */
+  rescheduleRequests?: MeetingRescheduleRequest[];
   /** ISO timestamp when the automatic 30-minute pre-meeting reminder was sent */
   reminder30SentAt?: string;
   /** Exact scheduledFor ISO value that reminder30SentAt covers; cleared on reschedule */

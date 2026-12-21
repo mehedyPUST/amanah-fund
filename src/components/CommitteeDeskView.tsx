@@ -61,8 +61,12 @@ import { computeTargetLoanP2pFundingSummary } from '../utils/p2pDues.ts';
 import { formatProfileChangeEntries } from '../utils/profileChanges.ts';
 import { getAllowedCommitteeDeskTabs } from '../utils/navigation.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from './ActionModal.tsx';
+import {
+  MeetingRescheduleRespondModal,
+  type RescheduleRespondTarget,
+} from './MeetingRescheduleRespondModal.tsx';
 import { CollectionGoalChart } from './CollectionGoalChart.tsx';
 import { HisabDeskDuesPanel, type HisabSubTab } from './HisabDeskDuesPanel.tsx';
 import { ProfileChangeDiffPreview } from './ProfileChangeDiffPreview.tsx';
@@ -185,6 +189,10 @@ export function CommitteeDeskView({
   const roleLabel = (role: string) => (tRoles.has(role) ? tRoles(role) : role);
   const statusLabel = (status: string) =>
     tStatuses.has(status) ? tStatuses(status) : status.replace(/_/g, ' ');
+  const locale = useLocale();
+  const isBn = locale === 'bn';
+  const [rescheduleRespondTarget, setRescheduleRespondTarget] =
+    useState<RescheduleRespondTarget | null>(null);
   const [activeTab, setActiveTab] = useState<CommitteeDeskTab>(
     requestedTab?.tab || 'contributions'
   );
@@ -832,8 +840,29 @@ export function CommitteeDeskView({
         : isAccountsMember
           ? pendingReviewLoans.length + pendingDisbursementLoans.length + votingLoans.length
           : 0;
+  const pendingRescheduleRequests = useMemo(() => {
+    const items: Array<{
+      meeting: CoopMeeting;
+      request: NonNullable<CoopMeeting['rescheduleRequests']>[number];
+    }> = [];
+    for (const meeting of meetings) {
+      if (meeting.status !== 'scheduled') continue;
+      if (user.role !== 'admin' && meeting.createdById !== user.id) continue;
+      for (const reqItem of meeting.rescheduleRequests || []) {
+        if (reqItem.status === 'pending') {
+          items.push({ meeting, request: reqItem });
+        }
+      }
+    }
+    return items.sort(
+      (a, b) => Date.parse(b.request.requestedAt) - Date.parse(a.request.requestedAt)
+    );
+  }, [meetings, user.id, user.role]);
   const ballotsCount = votingLoans.length + openPolls.length + openProjects.length;
-  const meetingsProfilesCount = scheduledMeetings.length + pendingProfileRequests.length;
+  const meetingsProfilesCount =
+    scheduledMeetings.length +
+    pendingProfileRequests.length +
+    pendingRescheduleRequests.length;
 
   useEffect(() => {
     if (loading || hasUserSelectedTabRef.current) return;
@@ -4711,6 +4740,82 @@ export function CommitteeDeskView({
             )}
           </section>
 
+          {/* Meeting Reschedule Requests Queue (Scheduler / Admin) */}
+          {pendingRescheduleRequests.length > 0 && (
+            <section className="xl:col-span-12 amanah-card-amber border border-amber-200/85 dark:border-amber-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-medium text-amber-800 dark:text-amber-300">
+                    <CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{isBn ? 'মিটিং সময় পরিবর্তনের অনুরোধ' : 'Meeting Reschedule Requests'}</span>
+                  </div>
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-0.5">
+                    {isBn
+                      ? `${pendingRescheduleRequests.length} টি অপেক্ষমাণ অনুরোধ`
+                      : `${pendingRescheduleRequests.length} Pending Request${pendingRescheduleRequests.length === 1 ? '' : 's'}`}
+                  </h3>
+                </div>
+              </div>
+              <div className="-mx-4 sm:-mx-5 border-t border-amber-200/60 dark:border-amber-900/60 divide-y divide-amber-200/60 dark:divide-amber-900/60 text-xs">
+                {pendingRescheduleRequests.map(({ meeting, request }) => (
+                  <div key={request.id} className="px-4 py-4 sm:px-5 space-y-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 dark:text-white">
+                          {meeting.title}
+                        </div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                          {isBn ? 'আবেদনকারী:' : 'Requested by:'}{' '}
+                          <span className="font-medium text-slate-800 dark:text-slate-200">
+                            {request.requesterName}
+                            {request.requesterCode ? ` (${request.requesterCode})` : ''}
+                          </span>{' '}
+                          · {formatDateTime(meeting.scheduledFor)}
+                        </div>
+                      </div>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        {formatDateTime(request.requestedAt)}
+                      </span>
+                    </div>
+                    <p className="text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap rounded-xl bg-white/75 dark:bg-slate-900/60 border border-amber-200/70 dark:border-amber-900/50 px-3 py-2">
+                      {request.reason}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRescheduleRespondTarget({
+                            meeting,
+                            request,
+                            mode: 'reschedule',
+                          })
+                        }
+                        className="min-h-[36px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{isBn ? 'সময় পরিবর্তন করুন' : 'Reschedule'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRescheduleRespondTarget({
+                            meeting,
+                            request,
+                            mode: 'decline',
+                          })
+                        }
+                        className="min-h-[36px] px-3.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-950 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{isBn ? 'দুঃখিত, সম্ভব নয়' : "Sorry, it's not possible"}</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {user.role === 'admin' && (
             <section className="xl:col-span-6 amanah-card-amber border border-amber-200/85 dark:border-amber-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
               <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
@@ -4906,6 +5011,17 @@ export function CommitteeDeskView({
         loan={dossierLoan}
         fundName={config?.fundName}
         onClose={() => setDossierLoan(null)}
+      />
+
+      <MeetingRescheduleRespondModal
+        target={rescheduleRespondTarget}
+        isBn={isBn}
+        onClose={() => setRescheduleRespondTarget(null)}
+        onResolved={async () => {
+          await queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.meetings() });
+          await queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.notifications() });
+          onRefresh();
+        }}
       />
     </motion.div>
   );
