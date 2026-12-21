@@ -27,7 +27,7 @@ import {
   formatCentralAccountSummary,
   isCentralAccountConfigured,
 } from '../utils/centralAccount.ts';
-import { formatBillingMonth, formatMoney, round2 } from '../utils/format.ts';
+import { formatMoney, round2 } from '../utils/format.ts';
 import { StatusText } from './StatusText.tsx';
 import { MemberOutstandingSheet } from './MemberOutstandingSheet.tsx';
 
@@ -114,34 +114,6 @@ export function HisabDeskDuesPanel({
       ),
     [eligibleTargets]
   );
-
-  const totals = useMemo(() => {
-    let totalMonthDue = 0;
-    let totalAssignedOpen = 0;
-    let totalDefaultCentral = 0;
-    let assignedMemberCount = 0;
-    for (const m of payerDuesList) {
-      totalMonthDue = round2(totalMonthDue + (m.relevantMonthTotalDueBeforeP2p || 0));
-      const committed = round2(
-        (m.totalOpenP2pAssignedAmount || 0) + (m.totalInFlightP2pSubmittedAmount || 0)
-      );
-      totalAssignedOpen = round2(totalAssignedOpen + committed);
-      totalDefaultCentral = round2(totalDefaultCentral + (m.remainingAssignableTotalDue || 0));
-      if (committed > 0 || (m.openCommitments && m.openCommitments.length > 0)) {
-        assignedMemberCount += 1;
-      }
-    }
-    const allocatedBase = round2(totalAssignedOpen + totalDefaultCentral);
-    const assignedSharePct =
-      allocatedBase > 0 ? Math.min(100, Math.round((totalAssignedOpen / allocatedBase) * 100)) : 0;
-    return {
-      totalMonthDue,
-      totalAssignedOpen,
-      totalDefaultCentral,
-      assignedMemberCount,
-      assignedSharePct,
-    };
-  }, [payerDuesList]);
 
   const filteredMembers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -381,21 +353,10 @@ export function HisabDeskDuesPanel({
   return (
     <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
       {/* Unified Header Row */}
-      <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-0.5 min-w-0">
-          <h3 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">
-            {th('heading')}
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            {formatBillingMonth(relevantMonth)}
-            <span className="mx-1.5 text-slate-300 dark:text-slate-700" aria-hidden="true">
-              ·
-            </span>
-            <span className="font-sans">
-              {payerDuesList.length} / {eligibleTargets.length}
-            </span>
-          </p>
-        </div>
+      <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h3 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate min-w-0">
+          {th('heading')}
+        </h3>
 
         <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0 self-start sm:self-center">
           <span className="whitespace-nowrap">{th('monthLabel')}</span>
@@ -459,75 +420,6 @@ export function HisabDeskDuesPanel({
           </div>
         </div>
       )}
-
-      {/* Unified 4-Column Hairline KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 border-b border-slate-200/80 dark:border-slate-800 divide-y lg:divide-y-0 divide-slate-200/80 dark:divide-slate-800">
-        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-r border-slate-200/80 dark:border-slate-800">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {th('kpiTotalDue')}
-          </div>
-          <div className="mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
-            {loadingDues ? <Skeleton width={88} height={24} /> : formatMoney(totals.totalMonthDue, ccy)}
-          </div>
-          <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-            {formatBillingMonth(relevantMonth)}
-          </div>
-        </div>
-
-        <div className="px-4 py-3.5 sm:px-6 sm:py-4 lg:border-r border-slate-200/80 dark:border-slate-800">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {th('kpiAssignedP2p')}
-          </div>
-          <div className="mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-sky-700 dark:text-sky-400 tracking-tight">
-            {loadingDues ? <Skeleton width={88} height={24} /> : formatMoney(totals.totalAssignedOpen, ccy)}
-          </div>
-          <div className="mt-1.5 flex items-center gap-2">
-            <div className="h-1 flex-1 rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden">
-              <div
-                className="h-full bg-sky-600 dark:bg-sky-500 rounded-full transition-all duration-300"
-                style={{ width: `${totals.assignedSharePct}%` }}
-              />
-            </div>
-            <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
-              {totals.assignedMemberCount}/{payerDuesList.length}
-            </span>
-          </div>
-        </div>
-
-        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-r border-slate-200/80 dark:border-slate-800">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {th('kpiDefaultCentral')}
-          </div>
-          <div className="mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 tracking-tight">
-            {loadingDues ? <Skeleton width={88} height={24} /> : formatMoney(totals.totalDefaultCentral, ccy)}
-          </div>
-          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">
-            {th('defaultCentralLabel')}
-          </div>
-        </div>
-
-        <div className="px-4 py-3.5 sm:px-6 sm:py-4">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {th('kpiP2pCoverage')}
-          </div>
-          <div
-            className={`mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums tracking-tight ${
-              eligibleTargets.length > 0 && completedLoansCount === eligibleTargets.length
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-slate-900 dark:text-white'
-            }`}
-          >
-            {eligibleTargets.length === 0
-              ? '0 / 0'
-              : `${completedLoansCount} / ${eligibleTargets.length}`}
-          </div>
-          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">
-            {eligibleTargets.length > 0 && completedLoansCount === eligibleTargets.length
-              ? th('p2pAssignCompleteLabel')
-              : th('kpiP2pCoverageSub')}
-          </div>
-        </div>
-      </div>
 
       {/* Sub-Tab Underline Bar */}
       <div
