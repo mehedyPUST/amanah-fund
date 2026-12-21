@@ -249,12 +249,21 @@ export interface PreApprovedPhoneRecord {
   joinedAt?: string;
 }
 
+export interface MemberPushNotificationStatus {
+  enabled: boolean;
+  deviceCount: number;
+  platforms: FcmPushPlatform[];
+  lastUpdatedAt?: string;
+  lastSuccessAt?: string;
+}
+
 export interface MemberSummary extends PublicUser {
   totalContributed: number;
   approvedContributionsCount: number;
   activeLoanBalance: number;
   hasActiveLoan: boolean;
   activationCredentials?: MemberActivationAdminView;
+  pushNotifications?: MemberPushNotificationStatus;
 }
 
 export interface ActiveMemberDirectoryItem {

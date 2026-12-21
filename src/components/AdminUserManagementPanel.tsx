@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  BellOff,
+  BellRing,
   CheckCircle2,
   Eye,
   KeyRound,
@@ -107,6 +109,7 @@ export function AdminUserManagementPanel({
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | UserStatus>('all');
+  const [pushFilter, setPushFilter] = useState<'all' | 'on' | 'off'>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [modal, setModal] = useState<UserMgmtModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
@@ -223,22 +226,45 @@ export function AdminUserManagementPanel({
   });
 
   const stats = useMemo(() => {
+    const activeMembers = members.filter((m) => m.status === 'active');
     return {
       total: members.length,
-      active: members.filter((m) => m.status === 'active').length,
+      active: activeMembers.length,
       pending: members.filter(
         (m) => m.status === 'pending_approval' || m.status === 'pending_activation'
       ).length,
       suspended: members.filter((m) => m.status === 'suspended').length,
       staff: members.filter((m) => userHasRole(m, 'admin')).length,
+      pushEnabled: members.filter((m) => Boolean(m.pushNotifications?.enabled)).length,
+      activePushEnabled: activeMembers.filter((m) => Boolean(m.pushNotifications?.enabled)).length,
     };
   }, [members]);
+
+  const formatPushTooltip = useCallback(
+    (m: MemberSummary) => {
+      const push = m.pushNotifications;
+      if (!push?.enabled) return t('pushNotEnabledTip');
+      const parts: string[] = [t('pushDevicesCount', { count: push.deviceCount })];
+      if (push.platforms.length > 0) {
+        parts.push(push.platforms.map((p) => p.toUpperCase()).join(', '));
+      }
+      if (push.lastSuccessAt) {
+        parts.push(t('pushLastDelivered', { date: formatDateTime(push.lastSuccessAt) }));
+      } else if (push.lastUpdatedAt) {
+        parts.push(t('pushLastRegistered', { date: formatDateTime(push.lastUpdatedAt) }));
+      }
+      return parts.join(' · ');
+    },
+    [t]
+  );
 
   const filteredMembers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return members.filter((m) => {
       if (roleFilter !== 'all' && !userHasRole(m, roleFilter)) return false;
       if (statusFilter !== 'all' && m.status !== statusFilter) return false;
+      if (pushFilter === 'on' && !m.pushNotifications?.enabled) return false;
+      if (pushFilter === 'off' && m.pushNotifications?.enabled) return false;
       if (!q) return true;
       return (
         m.name.toLowerCase().includes(q) ||
@@ -247,7 +273,7 @@ export function AdminUserManagementPanel({
         (m.registrationDetails?.mobile || m.phoneMasked || '').toLowerCase().includes(q)
       );
     });
-  }, [members, search, roleFilter, statusFilter]);
+  }, [members, search, roleFilter, statusFilter, pushFilter]);
 
   function openEditModal(member: MemberSummary) {
     setEditingMember(member);
@@ -877,7 +903,7 @@ export function AdminUserManagementPanel({
       )}
 
       {/* Summary Counts Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-4 py-3 sm:py-3.5 border-y border-slate-100 dark:border-slate-800 text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4 py-3 sm:py-3.5 border-y border-slate-100 dark:border-slate-800 text-xs">
         <div>
           <div className="text-slate-500 dark:text-slate-400">{t('statTotal')}</div>
           <div className="mt-1 text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
@@ -902,12 +928,39 @@ export function AdminUserManagementPanel({
             {loading ? <Skeleton width={36} /> : stats.suspended}
           </div>
         </div>
-        <div className="col-span-2 sm:col-span-1">
+        <div>
           <div className="text-slate-500 dark:text-slate-400">{t('statStaff')}</div>
           <div className="mt-1 text-base font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
             {loading ? <Skeleton width={36} /> : stats.staff}
           </div>
         </div>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setPushFilter((prev) => (prev === 'on' ? 'all' : 'on'))}
+            className={`text-left rounded-lg transition-colors cursor-pointer ${
+              pushFilter === 'on'
+                ? 'ring-1 ring-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-950/30 -m-1.5 p-1.5'
+                : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 -m-1.5 p-1.5'
+            }`}
+          >
+            <div className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+              <BellRing className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>{t('statPushEnabled')}</span>
+            </div>
+            <div className="mt-1 text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+              {loading ? <Skeleton width={36} /> : stats.pushEnabled}
+            </div>
+            {!loading && stats.active > 0 && (
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                {t('statPushOfActive', {
+                  enabled: stats.activePushEnabled,
+                  total: stats.active,
+                })}
+              </div>
+            )}
+          </button>
+        )}
       </div>
 
       {/* Search & Filter Bar */}
@@ -958,6 +1011,19 @@ export function AdminUserManagementPanel({
             <option value="admin">{tRoles('admin')}</option>
             <option value="member">{tRoles('member')}</option>
           </select>
+
+          {isAdmin && (
+            <select
+              aria-label={t('filterPushAria')}
+              value={pushFilter}
+              onChange={(e) => setPushFilter(e.target.value as 'all' | 'on' | 'off')}
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3 py-1.5 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition-colors"
+            >
+              <option value="all">{t('filterAllPush')}</option>
+              <option value="on">{t('filterPushOn')}</option>
+              <option value="off">{t('filterPushOff')}</option>
+            </select>
+          )}
         </div>
 
         <div className="relative w-full sm:w-64">
@@ -1042,6 +1108,30 @@ export function AdminUserManagementPanel({
 
                 {isAdmin && (
                   <div className="space-y-2 pt-0.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-slate-500 dark:text-slate-400">
+                        {t('colPush')}
+                      </span>
+                      {m.pushNotifications?.enabled ? (
+                        <span
+                          title={formatPushTooltip(m)}
+                          className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400"
+                        >
+                          <BellRing className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>
+                            {t('pushOn')} · {t('pushDevicesCount', { count: m.pushNotifications.deviceCount })}
+                          </span>
+                        </span>
+                      ) : (
+                        <span
+                          title={formatPushTooltip(m)}
+                          className="inline-flex items-center gap-1 font-medium text-slate-400 dark:text-slate-500"
+                        >
+                          <BellOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{t('pushOff')}</span>
+                        </span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                         {t('assignedRoles')}
@@ -1184,6 +1274,7 @@ export function AdminUserManagementPanel({
               <tr className="border-b border-emerald-200/70 dark:border-emerald-800/55 bg-slate-50/90 dark:bg-slate-950/75 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <th className="py-2.5 px-4">{t('colUser')}</th>
                 <th className="py-2.5 px-4">{t('colRole')}</th>
+                {isAdmin && <th className="py-2.5 px-4">{t('colPush')}</th>}
                 <th className="py-2.5 px-4">{t('colStatus')}</th>
                 {isAdmin && <th className="py-2.5 px-4 text-right">{t('colManageActions')}</th>}
               </tr>
@@ -1244,6 +1335,36 @@ export function AdminUserManagementPanel({
                         </span>
                       )}
                     </td>
+
+                    {isAdmin && (
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {m.pushNotifications?.enabled ? (
+                          <div
+                            title={formatPushTooltip(m)}
+                            className="inline-flex flex-col gap-0.5"
+                          >
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                              <BellRing className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>{t('pushOn')}</span>
+                            </span>
+                            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                              {t('pushDevicesCount', { count: m.pushNotifications.deviceCount })}
+                              {m.pushNotifications.platforms.length > 0
+                                ? ` · ${m.pushNotifications.platforms.map((p) => p.toUpperCase()).join(', ')}`
+                                : ''}
+                            </span>
+                          </div>
+                        ) : (
+                          <span
+                            title={formatPushTooltip(m)}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 dark:text-slate-500"
+                          >
+                            <BellOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{t('pushOff')}</span>
+                          </span>
+                        )}
+                      </td>
+                    )}
 
                     <td className="py-3 px-4">
                       <StatusText status={m.status} />

@@ -15,12 +15,15 @@ import {
   DecisionPoll,
   EligibilityCheck,
   EmailNotification,
+  type FcmDeviceTokenRecord,
+  type FcmPushPlatform,
   HalalProject,
   LeaderboardEntry,
   LoanRequest,
   LoanSensitiveDetails,
   MemberActivationAdminView,
   MemberPublicProfile,
+  type MemberPushNotificationStatus,
   MemberSummary,
   MonthClearanceEntry,
   MonthlyCashflowPoint,
@@ -1528,6 +1531,15 @@ export function buildMemberSummaries(
   includeRegistrationDetails = false
 ): MemberSummary[] {
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
+  const fcmTokensByUserId = includeRegistrationDetails
+    ? (state.fcmTokens || []).reduce((map, rec) => {
+        if (!rec?.userId || !rec?.token) return map;
+        const list = map.get(rec.userId);
+        if (list) list.push(rec);
+        else map.set(rec.userId, [rec]);
+        return map;
+      }, new Map<string, FcmDeviceTokenRecord[]>())
+    : null;
   return state.users.map((u) => {
     const approvedContribs = state.contributions.filter(
       (c) =>
@@ -1583,6 +1595,30 @@ export function buildMemberSummaries(
       };
     }
 
+    let pushNotifications: MemberPushNotificationStatus | undefined;
+    if (fcmTokensByUserId) {
+      const userTokens = fcmTokensByUserId.get(u.id) || [];
+      const platformSet = new Set<FcmPushPlatform>();
+      let lastUpdatedAt: string | undefined;
+      let lastSuccessAt: string | undefined;
+      for (const rec of userTokens) {
+        if (rec.platform) platformSet.add(rec.platform);
+        if (rec.updatedAt && (!lastUpdatedAt || rec.updatedAt > lastUpdatedAt)) {
+          lastUpdatedAt = rec.updatedAt;
+        }
+        if (rec.lastSuccessAt && (!lastSuccessAt || rec.lastSuccessAt > lastSuccessAt)) {
+          lastSuccessAt = rec.lastSuccessAt;
+        }
+      }
+      pushNotifications = {
+        enabled: userTokens.length > 0,
+        deviceCount: userTokens.length,
+        platforms: Array.from(platformSet),
+        lastUpdatedAt,
+        lastSuccessAt,
+      };
+    }
+
     return {
       id: u.id,
       name: u.name,
@@ -1596,6 +1632,7 @@ export function buildMemberSummaries(
       photoUrl: u.photoUrl,
       registrationDetails,
       activationCredentials,
+      pushNotifications,
       totalContributed,
       approvedContributionsCount: approvedContribs.length,
       activeLoanBalance,
