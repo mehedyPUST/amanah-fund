@@ -129,9 +129,9 @@ export interface DashboardRoleAccess {
 }
 
 export const ALL_COMMITTEE_DESK_TABS: readonly CommitteeDeskTab[] = [
+  'p2p-routing',
   'contributions',
   'qard-hasan',
-  'p2p-routing',
   'installments',
   'ballots',
   'meetings-profiles',

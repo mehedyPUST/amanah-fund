@@ -198,7 +198,7 @@ export function CommitteeDeskView({
   const [rescheduleRespondTarget, setRescheduleRespondTarget] =
     useState<RescheduleRespondTarget | null>(null);
   const [activeTab, setActiveTab] = useState<CommitteeDeskTab>(
-    requestedTab?.tab || 'contributions'
+    requestedTab?.tab || 'p2p-routing'
   );
   const hasUserSelectedTabRef = useRef(Boolean(requestedTab));
   const [contribSearch, setContribSearch] = useState('');
@@ -883,7 +883,10 @@ export function CommitteeDeskView({
       }
       return;
     }
-    if (user.activeSessionRole === 'accounts_committee' && canActAsAccountsCommittee) {
+    if (
+      (user.activeSessionRole === 'accounts_committee' && canActAsAccountsCommittee) ||
+      (canActAsAccountsCommittee && !isShuraMember)
+    ) {
       setActiveTab('p2p-routing');
       return;
     }
@@ -895,8 +898,6 @@ export function CommitteeDeskView({
       setActiveTab('qard-hasan');
     } else if (pendingInstallments.length > 0 && (canConfirmCentral || user.role === 'admin')) {
       setActiveTab('installments');
-    } else if (canActAsAccountsCommittee && !isShuraMember) {
-      setActiveTab('p2p-routing');
     } else if (ballotsCount > 0) {
       setActiveTab('ballots');
     } else if (meetingsProfilesCount > 0) {
@@ -1743,6 +1744,17 @@ export function CommitteeDeskView({
     hoverClass: string;
   }> = [
     {
+      id: 'p2p-routing',
+      label: t('tabs.p2pRouting'),
+      count: activeP2pAssignmentsCount,
+      Icon: ArrowRightLeft,
+      activeClass: 'border-sky-500 dark:border-sky-500/80 bg-sky-50/85 dark:bg-sky-950/40 shadow-xs',
+      idleClass: 'amanah-card-sky border-sky-200/85 dark:border-sky-800/60',
+      activeTextClass: 'text-sky-800 dark:text-sky-300',
+      activeIconClass: 'text-sky-600 dark:text-sky-400',
+      hoverClass: 'hover:border-sky-400 dark:hover:border-sky-700',
+    },
+    {
       id: 'contributions',
       label: t('tabs.contributions'),
       count: pendingContributions.length,
@@ -1763,17 +1775,6 @@ export function CommitteeDeskView({
       activeTextClass: 'text-teal-800 dark:text-teal-300',
       activeIconClass: 'text-teal-600 dark:text-teal-400',
       hoverClass: 'hover:border-teal-400 dark:hover:border-teal-700',
-    },
-    {
-      id: 'p2p-routing',
-      label: t('tabs.p2pRouting'),
-      count: activeP2pAssignmentsCount,
-      Icon: ArrowRightLeft,
-      activeClass: 'border-sky-500 dark:border-sky-500/80 bg-sky-50/85 dark:bg-sky-950/40 shadow-xs',
-      idleClass: 'amanah-card-sky border-sky-200/85 dark:border-sky-800/60',
-      activeTextClass: 'text-sky-800 dark:text-sky-300',
-      activeIconClass: 'text-sky-600 dark:text-sky-400',
-      hoverClass: 'hover:border-sky-400 dark:hover:border-sky-700',
     },
     {
       id: 'installments',

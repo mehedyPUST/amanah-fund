@@ -3052,7 +3052,7 @@
       "repayments": "Repayments",
       "installments": "Installments",
       "disbursements": "Disbursements",
-      "p2pRouting": "Hisab Desk",
+      "p2pRouting": "Accounts Desk",
       "projects": "Halal Ventures",
       "polls": "Polls & Meetings",
       "ballots": "Votes & Reveals",
@@ -3434,7 +3434,7 @@
     "p2pRemainderRoutingHint": "Unassigned remainder ({amount}) can be assigned to another borrower or paid by the member directly to the Central Account.",
     "p2pPaidCancelLockedBadge": "Paid · Cancel Locked",
     "hisabDesk": {
-      "eyebrow": "Accounts Committee · Hisab Desk",
+      "eyebrow": "Accounts Committee · Accounts Desk",
       "heading": "Member Dues & Payment Instructions",
       "description": "Every member defaults to Central Account unless assigned (full or partial) to a Qard Hasan application.",
       "subTabDues": "All Members & Dues",
