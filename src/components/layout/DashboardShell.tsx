@@ -3160,6 +3160,11 @@ export function DashboardShell() {
 
           <PwaUpdateButton compact className="hidden lg:inline-flex" />
 
+          <ThemeSwitcher
+            variant="icon"
+            className="sm:w-10 sm:h-10 lg:w-9 lg:h-9"
+          />
+
           <button
             type="button"
             onClick={() => {
