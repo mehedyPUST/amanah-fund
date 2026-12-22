@@ -499,6 +499,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     const expectedShuraSections: readonly DashboardSectionId[] = [
       'fund-overview',
       'balance-sheet',
+      'statistics',
       'voting',
       'meetings',
       'committee-desk',
@@ -507,6 +508,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     const expectedAccountsSections: readonly DashboardSectionId[] = [
       'fund-overview',
       'balance-sheet',
+      'statistics',
       'meetings',
       'committee-desk',
       'notifications',
@@ -515,6 +517,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     const expectedBankHolderSections: readonly DashboardSectionId[] = [
       'fund-overview',
       'balance-sheet',
+      'statistics',
       'meetings',
       'committee-desk',
       'notifications',
@@ -540,6 +543,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     ).toEqual([
       'Overview',
       'Balance Sheet',
+      'Analytics',
       'Poll',
       'Meetings',
       'Shura Desk',
@@ -553,6 +557,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     ).toEqual([
       'Overview',
       'Balance Sheet',
+      'Analytics',
       'Meetings',
       'Accounts Desk',
       'Notifications',
@@ -565,6 +570,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     ).toEqual([
       'Overview',
       'Balance Sheet',
+      'Analytics',
       'Meetings',
       'Bank Desk',
       'Notifications',
@@ -574,6 +580,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
   it('resolves aliases and reports exact allowed roles for cross-role access denial', () => {
     expect(resolveSectionAlias('manager-desk', { isAdmin: false })).toBe('committee-desk');
     expect(resolveSectionAlias('monthly-sheet', { isAdmin: false })).toBe('balance-sheet');
+    expect(resolveSectionAlias('analytics', { isAdmin: false })).toBe('statistics');
     expect(resolveSectionAlias('payment-orders', { isAdmin: false })).toBe('monthly-payment-orders');
     expect(resolveSectionAlias('monthly-payment-order', { isAdmin: false })).toBe('monthly-payment-orders');
     expect(resolveSectionAlias('system-audit-logs', { isAdmin: true })).toBe('site-activity');

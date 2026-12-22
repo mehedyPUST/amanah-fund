@@ -154,6 +154,7 @@ const MEMBER_NAV_ITEMS: NavItemConfig[] = [
   { id: 'fund-overview', label: 'Overview', Icon: LayoutDashboard, group: 'moneyTreasury', iconColor: 'emerald' },
   { id: 'my-amanah', label: 'My Amanah', Icon: Wallet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
+  { id: 'statistics', label: 'Analytics', Icon: ChartColumn, group: 'moneyTreasury', iconColor: 'emerald' },
   { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'meetings', label: 'Meetings', Icon: CalendarClock, group: 'cooperativeShura', iconColor: 'teal' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
@@ -169,6 +170,7 @@ const COMMITTEE_NAV_ITEMS: NavItemConfig[] = [
 const ADMIN_PRIMARY_ITEMS: NavItemConfig[] = [
   { id: 'fund-overview', label: 'Overview', Icon: LayoutDashboard, group: 'moneyTreasury', iconColor: 'emerald' },
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
+  { id: 'statistics', label: 'Analytics', Icon: ChartColumn, group: 'moneyTreasury', iconColor: 'emerald' },
   { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
   { id: 'meetings', label: 'Meetings', Icon: CalendarClock, group: 'cooperativeShura', iconColor: 'teal' },
   { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
@@ -418,7 +420,6 @@ export function DashboardShell() {
     tab: DirectoryTab;
     key: number;
   } | null>(null);
-  const [overviewTab, setOverviewTab] = useState<'overview' | 'analytics'>('overview');
   const [managerDeskTabRequest, setManagerDeskTabRequest] = useState<{
     tab: CommitteeDeskTab;
     key: number;
@@ -1300,12 +1301,6 @@ export function DashboardShell() {
           : sectionId === 'members'
             ? 'members'
             : null;
-      const requestedOverviewTab: 'overview' | 'analytics' | null =
-        sectionId === 'statistics'
-          ? 'analytics'
-          : sectionId === 'fund-overview'
-            ? 'overview'
-            : null;
 
       if (!canActiveRoleOpenSection(sectionId, roleAccess)) {
         openAccessDeniedModal(sectionId, {
@@ -1320,9 +1315,7 @@ export function DashboardShell() {
           ? 'balance-sheet'
           : requestedDirectoryTab
             ? 'members'
-            : requestedOverviewTab
-              ? 'fund-overview'
-              : sectionId;
+            : sectionId;
       const targetId = visibleNav.some((item) => item.id === mappedSectionId)
         ? mappedSectionId
         : 'fund-overview';
@@ -1339,9 +1332,6 @@ export function DashboardShell() {
       }
       if (targetId === 'members' && requestedDirectoryTab) {
         setDirectoryTabRequest({ tab: requestedDirectoryTab, key: Date.now() });
-      }
-      if (targetId === 'fund-overview' && requestedOverviewTab) {
-        setOverviewTab(requestedOverviewTab);
       }
       if (!preserveBillingMonth || requestedAmanahTab !== 'contributions') {
         setPreselectedBillingMonth(null);
@@ -1370,9 +1360,7 @@ export function DashboardShell() {
                     requestedDirectoryTab &&
                     requestedDirectoryTab !== 'members'
                   ? requestedDirectoryTab
-                  : targetId === 'fund-overview' && requestedOverviewTab === 'analytics'
-                    ? 'analytics'
-                    : null;
+                  : null;
         const alreadyOnTarget =
           url.searchParams.get('page') === pageParam &&
           (url.searchParams.get('tab') || null) === expectedTabParam &&
@@ -1638,21 +1626,12 @@ export function DashboardShell() {
                     : rawNormalizedSection === 'members'
                       ? 'members'
                       : null;
-              const nextOverviewTab: 'overview' | 'analytics' | null =
-                rawNormalizedSection === 'statistics' ||
-                (rawNormalizedSection === 'fund-overview' && rawTab === 'analytics')
-                  ? 'analytics'
-                  : rawNormalizedSection === 'fund-overview'
-                    ? 'overview'
-                    : null;
               const mappedNextSection: DashboardSectionId =
                 nextLedgerTab
                   ? 'balance-sheet'
                   : nextDirectoryTab
                     ? 'members'
-                    : nextOverviewTab
-                      ? 'fund-overview'
-                      : rawNormalizedSection;
+                    : rawNormalizedSection;
               const targetSection: DashboardSectionId =
                 mappedNextSection === 'member-profile' && requestedMemberId
                   ? 'member-profile'
@@ -1673,9 +1652,7 @@ export function DashboardShell() {
                         nextDirectoryTab &&
                         nextDirectoryTab !== 'members'
                       ? nextDirectoryTab
-                      : targetSection === 'fund-overview' && nextOverviewTab === 'analytics'
-                        ? 'analytics'
-                        : null);
+                      : null);
 
               const canonicalPageParam =
                 targetSection === 'committee-desk'
@@ -1720,9 +1697,6 @@ export function DashboardShell() {
                   ? { tab: nextDirectoryTab, key: Date.now() }
                   : null
               );
-              if (targetSection === 'fund-overview' && nextOverviewTab) {
-                setOverviewTab(nextOverviewTab);
-              }
               if (
                 normalizedForNextRole.settingsTab === 'email' &&
                 targetSection === 'site-settings'
@@ -1890,22 +1864,11 @@ export function DashboardShell() {
               ? 'committees'
               : 'members'
             : null;
-      const urlOverviewTab: 'overview' | 'analytics' | null =
-        normalizedTarget.section === 'statistics'
-          ? 'analytics'
-          : normalizedTarget.section === 'fund-overview'
-            ? rawTab === 'analytics'
-              ? 'analytics'
-              : 'overview'
-            : null;
-
       const mappedCandidate: DashboardSectionId = urlLedgerTab
         ? 'balance-sheet'
         : urlDirectoryTab
           ? 'members'
-          : urlOverviewTab
-            ? 'fund-overview'
-            : normalizedTarget.section;
+          : normalizedTarget.section;
 
       const valid: DashboardSectionId =
         mappedCandidate !== 'member-profile' &&
@@ -1930,9 +1893,7 @@ export function DashboardShell() {
               ? urlLedgerTab
               : valid === 'members' && urlDirectoryTab && urlDirectoryTab !== 'members'
                 ? urlDirectoryTab
-                : valid === 'fund-overview' && urlOverviewTab === 'analytics'
-                  ? 'analytics'
-                  : null;
+                : null;
 
       const canonicalPageSlug =
         valid === 'committee-desk'
@@ -1948,7 +1909,7 @@ export function DashboardShell() {
         (valid === 'committee-desk' && rawTab && !keepDeskTabParam) ||
         (valid === 'balance-sheet' && rawTab && rawTab !== canonicalSubTab) ||
         (valid === 'members' && rawTab && rawTab !== canonicalSubTab) ||
-        (valid === 'fund-overview' && rawTab && rawTab !== canonicalSubTab)
+        (valid === 'statistics' && rawTab)
       ) {
         const canonicalUrl = new URL(window.location.href);
         canonicalUrl.searchParams.set('page', canonicalPageSlug);
@@ -1980,9 +1941,6 @@ export function DashboardShell() {
       }
       if (valid === 'members' && urlDirectoryTab) {
         setDirectoryTabRequest({ tab: urlDirectoryTab, key: Date.now() });
-      }
-      if (valid === 'fund-overview' && urlOverviewTab) {
-        setOverviewTab(urlOverviewTab);
       }
       if (keepDeskTabParam && requestedDeskTab) {
         setManagerDeskTabRequest({ tab: requestedDeskTab, key: Date.now() });
@@ -2063,7 +2021,6 @@ export function DashboardShell() {
         ) {
           setNavDirection(-1);
           setActiveSection('fund-overview');
-          setOverviewTab('overview');
           if (typeof window !== 'undefined') {
             const url = new URL(window.location.href);
             url.searchParams.set('page', 'fund-overview');
@@ -2138,9 +2095,7 @@ export function DashboardShell() {
               ? 'balance-sheet'
               : target.targetSection === 'committees'
                 ? 'members'
-                : target.targetSection === 'statistics'
-                  ? 'fund-overview'
-                  : target.targetSection;
+                : target.targetSection;
         const nextMyAmanahTab: MyAmanahTab | null =
           effectiveTarget === 'my-amanah'
             ? target.myAmanahTab ??
@@ -2158,15 +2113,13 @@ export function DashboardShell() {
               : null;
         const nextDirectoryTab: DirectoryTab | null =
           target.targetSection === 'committees' ? 'committees' : null;
-        const nextOverviewTab: 'overview' | 'analytics' | null =
-          target.targetSection === 'statistics' ? 'analytics' : null;
         const nextDeskTab: CommitteeDeskTab | null =
           effectiveTarget === 'committee-desk' && target.deskTab ? target.deskTab : null;
         const expectedTabParam =
           nextDeskTab ??
           (nextMyAmanahTab && nextMyAmanahTab !== 'payment-assignment'
             ? nextMyAmanahTab
-            : nextLedgerTab ?? nextDirectoryTab ?? nextOverviewTab);
+            : nextLedgerTab ?? nextDirectoryTab);
 
         const effectivePageParam =
           effectiveTarget === 'committee-desk'
@@ -2200,9 +2153,6 @@ export function DashboardShell() {
         setDirectoryTabRequest(
           nextDirectoryTab ? { tab: nextDirectoryTab, key: Date.now() } : null
         );
-        if (nextOverviewTab) {
-          setOverviewTab(nextOverviewTab);
-        }
         setNavDirection(resolveNavDirection(activeSectionRef.current, effectiveTarget));
         setActiveSection(effectiveTarget);
         setMobileNavOpen(false);
@@ -2935,6 +2885,14 @@ export function DashboardShell() {
             active: activeSection === 'balance-sheet',
             onClick: () => navigateToPage('balance-sheet', true),
           },
+          {
+            id: 'statistics',
+            label: tNav('statistics'),
+            Icon: ChartColumn,
+            iconColor: 'emerald' as NavIconColor,
+            active: activeSection === 'statistics',
+            onClick: () => navigateToPage('statistics', true),
+          },
         ]
       : [
           {
@@ -2961,6 +2919,14 @@ export function DashboardShell() {
             iconColor: 'teal' as NavIconColor,
             active: activeSection === 'balance-sheet',
             onClick: () => navigateToPage('balance-sheet', true),
+          },
+          {
+            id: 'statistics',
+            label: tNav('statistics'),
+            Icon: ChartColumn,
+            iconColor: 'emerald' as NavIconColor,
+            active: activeSection === 'statistics',
+            onClick: () => navigateToPage('statistics', true),
           },
         ];
 
@@ -3751,155 +3717,73 @@ export function DashboardShell() {
             >
               {activeSection === 'fund-overview' && (
                 <section id="fund-overview" className="space-y-4">
-                  <div
-                    role="tablist"
-                    aria-label={tNav('overviewTabs.tablistAria')}
-                    className="flex items-center sm:inline-flex gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#01141C]/90 border border-slate-200/80 dark:border-[#123342]/90 w-full sm:w-auto"
-                  >
-                    {(
-                      [
-                        {
-                          id: 'overview' as const,
-                          label: tNav('overviewTabs.overview'),
-                          Icon: LayoutDashboard,
-                        },
-                        {
-                          id: 'analytics' as const,
-                          label: tNav('overviewTabs.analytics'),
-                          Icon: ChartColumn,
-                        },
-                      ] as const
-                    ).map((tab) => {
-                      const Icon = tab.Icon;
-                      const active = overviewTab === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          role="tab"
-                          id={`fund-overview-tab-${tab.id}`}
-                          aria-selected={active}
-                          aria-controls={`fund-overview-panel-${tab.id}`}
-                          onClick={() => {
-                            setOverviewTab(tab.id);
-                            if (typeof window !== 'undefined') {
-                              const url = new URL(window.location.href);
-                              url.searchParams.set('page', 'fund-overview');
-                              if (tab.id === 'analytics') {
-                                url.searchParams.set('tab', 'analytics');
-                              } else {
-                                url.searchParams.delete('tab');
-                              }
-                              window.history.replaceState(
-                                { page: 'fund-overview', tab: tab.id === 'analytics' ? 'analytics' : null },
-                                '',
-                                url
-                              );
-                            }
-                          }}
-                          className={`relative flex-1 sm:flex-initial min-h-[38px] sm:min-h-[32px] px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                            active
-                              ? 'text-slate-900 dark:text-white font-semibold'
-                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                          }`}
-                        >
-                          {active && (
-                            <motion.span
-                              layoutId="fund-overview-subtab-pill"
-                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                              className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <Icon
-                            className={`relative z-10 w-3.5 h-3.5 shrink-0 ${
-                              active ? 'text-emerald-600 dark:text-[#00ED64]' : ''
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <span className="relative z-10 truncate">{tab.label}</span>
-                        </button>
-                      );
-                    })}
+                  <div className="lg:hidden">
+                    <MobileDashboardHome
+                      overview={overview}
+                      contributions={contributions}
+                      loans={loans}
+                      user={user}
+                      activeSessionRole={activeSessionRole}
+                      availableSessionRoles={grantedRoles}
+                      switchingRole={switchingRole}
+                      onSwitchRole={handleSwitchSessionRole}
+                      loading={overviewLoading}
+                      overviewError={overviewQuery.isError && !overview}
+                      overviewErrorMessage={
+                        overviewQuery.error instanceof Error ? overviewQuery.error.message : undefined
+                      }
+                      onRetryOverview={() => void refreshWorkspace(false)}
+                      activityLoading={contributionsLoading || loansLoading}
+                      pendingBadgeCount={pendingBadgeCount}
+                      hasUnreadPriorityNotification={hasUnreadPriorityNotification}
+                      onNavigate={(sec) => navigateToPage(sec, false)}
+                      onOpenManagerDeskTab={openManagerDeskTab}
+                      onOpenLoanModal={() => void openLoanRequestModal()}
+                      onViewMemberProfile={handleViewMemberProfile}
+                      onOpenP2pAckWindow={handleOpenP2pAckWindow}
+                      onRefresh={handleRefreshWithAutoSync}
+                    />
                   </div>
+                  <div className="hidden lg:block space-y-4">
+                    <OverviewView
+                      overview={overview}
+                      contributions={contributions}
+                      loans={loans}
+                      user={user}
+                      loading={overviewLoading}
+                      overviewError={overviewQuery.isError && !overview}
+                      overviewErrorMessage={
+                        overviewQuery.error instanceof Error ? overviewQuery.error.message : undefined
+                      }
+                      onRetryOverview={() => void refreshWorkspace(false)}
+                      onNavigate={(sec) => navigateToPage(sec, false)}
+                      onOpenManagerDeskTab={openManagerDeskTab}
+                      onOpenMonthlyRateSettings={() => {
+                        setSettingsTabRequest({
+                          tab: 'policy',
+                          focus: 'monthly-contribution',
+                          key: Date.now(),
+                        });
+                        navigateToPage('site-settings', false);
+                      }}
+                      onViewMemberProfile={handleViewMemberProfile}
+                      onOpenP2pAckWindow={handleOpenP2pAckWindow}
+                    />
+                  </div>
+                </section>
+              )}
 
-                  {overviewTab === 'overview' ? (
-                    <div
-                      role="tabpanel"
-                      id="fund-overview-panel-overview"
-                      aria-labelledby="fund-overview-tab-overview"
-                    >
-                      <div className="lg:hidden">
-                        <MobileDashboardHome
-                          overview={overview}
-                          contributions={contributions}
-                          loans={loans}
-                          user={user}
-                          activeSessionRole={activeSessionRole}
-                          availableSessionRoles={grantedRoles}
-                          switchingRole={switchingRole}
-                          onSwitchRole={handleSwitchSessionRole}
-                          loading={overviewLoading}
-                          overviewError={overviewQuery.isError && !overview}
-                          overviewErrorMessage={
-                            overviewQuery.error instanceof Error ? overviewQuery.error.message : undefined
-                          }
-                          onRetryOverview={() => void refreshWorkspace(false)}
-                          activityLoading={contributionsLoading || loansLoading}
-                          pendingBadgeCount={pendingBadgeCount}
-                          hasUnreadPriorityNotification={hasUnreadPriorityNotification}
-                          onNavigate={(sec) => navigateToPage(sec, false)}
-                          onOpenManagerDeskTab={openManagerDeskTab}
-                          onOpenLoanModal={() => void openLoanRequestModal()}
-                          onViewMemberProfile={handleViewMemberProfile}
-                          onOpenP2pAckWindow={handleOpenP2pAckWindow}
-                          onRefresh={handleRefreshWithAutoSync}
-                        />
-                      </div>
-                      <div className="hidden lg:block space-y-4">
-                        <OverviewView
-                          overview={overview}
-                          contributions={contributions}
-                          loans={loans}
-                          user={user}
-                          loading={overviewLoading}
-                          overviewError={overviewQuery.isError && !overview}
-                          overviewErrorMessage={
-                            overviewQuery.error instanceof Error ? overviewQuery.error.message : undefined
-                          }
-                          onRetryOverview={() => void refreshWorkspace(false)}
-                          onNavigate={(sec) => navigateToPage(sec, false)}
-                          onOpenManagerDeskTab={openManagerDeskTab}
-                          onOpenMonthlyRateSettings={() => {
-                            setSettingsTabRequest({
-                              tab: 'policy',
-                              focus: 'monthly-contribution',
-                              key: Date.now(),
-                            });
-                            navigateToPage('site-settings', false);
-                          }}
-                          onViewMemberProfile={handleViewMemberProfile}
-                          onOpenP2pAckWindow={handleOpenP2pAckWindow}
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      role="tabpanel"
-                      id="fund-overview-panel-analytics"
-                      aria-labelledby="fund-overview-tab-analytics"
-                    >
-                      <StatisticsView
-                        overview={overview}
-                        contributions={contributions}
-                        loans={loans}
-                        user={user}
-                        loading={overviewLoading || contributionsLoading || loansLoading}
-                        onNavigate={(sec) => navigateToPage(sec, false)}
-                        onViewMemberProfile={handleViewMemberProfile}
-                      />
-                    </div>
-                  )}
+              {activeSection === 'statistics' && (
+                <section id="statistics" className="space-y-4">
+                  <StatisticsView
+                    overview={overview}
+                    contributions={contributions}
+                    loans={loans}
+                    user={user}
+                    loading={overviewLoading || contributionsLoading || loansLoading}
+                    onNavigate={(sec) => navigateToPage(sec, false)}
+                    onViewMemberProfile={handleViewMemberProfile}
+                  />
                 </section>
               )}
 

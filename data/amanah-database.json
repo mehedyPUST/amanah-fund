@@ -617,6 +617,18 @@
       "userId": "u-2",
       "revokedAt": "2026-12-21T20:32:38.908Z",
       "expiresAt": "2026-12-28T20:32:38.000Z"
+    },
+    {
+      "id": "jti:61acaef1-e966-489f-a56b-1dca3ec19251",
+      "userId": "u-2",
+      "revokedAt": "2026-12-22T00:22:16.696Z",
+      "expiresAt": "2026-12-29T00:22:16.000Z"
+    },
+    {
+      "id": "sha:f89e2100e1b329c74fc0a579e4a911182c64eb69",
+      "userId": "u-2",
+      "revokedAt": "2026-12-22T00:22:16.696Z",
+      "expiresAt": "2026-12-22T00:24:16.000Z"
     }
   ],
   "fcmTokens": [],

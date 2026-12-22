@@ -342,26 +342,29 @@ export function normalizeRequestedDashboardSection(
   const aliased =
     rawRequested === 'monthly-sheet'
       ? 'balance-sheet'
-      : rawRequested === 'payment-orders' || rawRequested === 'monthly-payment-order'
-        ? 'monthly-payment-orders'
-        : rawRequested === 'system-audit-logs'
-        ? 'site-activity'
-        : rawRequested === 'email-queue'
-          ? 'site-settings'
-          : rawRequested === 'manager-desk' || resolveCommitteeDeskSlugToRole(rawRequested) !== null
-            ? 'committee-desk'
-            : rawRequested === 'ballot'
-              ? 'voting'
-              : rawRequested === 'notification'
-                ? 'notifications'
-                : !access.isAdmin &&
-                    (rawRequested === 'monthly-contribution' ||
-                      rawRequested === 'qard-hasan' ||
-                      rawRequested === 'quard-hasan')
-                  ? 'my-amanah'
-                  : rawRequested === 'quard-hasan'
-                    ? 'qard-hasan'
-                    : rawRequested;
+      : rawRequested === 'analytics' ||
+          (rawRequested === 'fund-overview' && rawTab === 'analytics')
+        ? 'statistics'
+        : rawRequested === 'payment-orders' || rawRequested === 'monthly-payment-order'
+          ? 'monthly-payment-orders'
+          : rawRequested === 'system-audit-logs'
+          ? 'site-activity'
+          : rawRequested === 'email-queue'
+            ? 'site-settings'
+            : rawRequested === 'manager-desk' || resolveCommitteeDeskSlugToRole(rawRequested) !== null
+              ? 'committee-desk'
+              : rawRequested === 'ballot'
+                ? 'voting'
+                : rawRequested === 'notification'
+                  ? 'notifications'
+                  : !access.isAdmin &&
+                      (rawRequested === 'monthly-contribution' ||
+                        rawRequested === 'qard-hasan' ||
+                        rawRequested === 'quard-hasan')
+                    ? 'my-amanah'
+                    : rawRequested === 'quard-hasan'
+                      ? 'qard-hasan'
+                      : rawRequested;
 
   const myAmanahTab: MyAmanahRequestedTab | null =
     !access.isAdmin && rawRequested === 'monthly-contribution'
@@ -408,6 +411,7 @@ export function normalizeRequestedDashboardSection(
 export const SHURA_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
   'balance-sheet',
+  'statistics',
   'voting',
   'meetings',
   'committee-desk',
@@ -417,6 +421,7 @@ export const SHURA_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
 export const ACCOUNTS_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
   'balance-sheet',
+  'statistics',
   'meetings',
   'committee-desk',
   'notifications',
@@ -425,6 +430,7 @@ export const ACCOUNTS_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
 export const BANK_HOLDER_SIDEBAR_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
   'balance-sheet',
+  'statistics',
   'meetings',
   'committee-desk',
   'notifications',
@@ -516,26 +522,28 @@ export function resolveSectionAlias(
   const aliased =
     rawRequested === 'monthly-sheet'
       ? 'balance-sheet'
-      : rawRequested === 'payment-orders' || rawRequested === 'monthly-payment-order'
-        ? 'monthly-payment-orders'
-        : rawRequested === 'system-audit-logs'
-        ? 'site-activity'
-        : rawRequested === 'email-queue'
-          ? 'site-settings'
-          : rawRequested === 'manager-desk' || resolveCommitteeDeskSlugToRole(rawRequested) !== null
-            ? 'committee-desk'
-            : rawRequested === 'ballot'
-              ? 'voting'
-              : rawRequested === 'notification'
-                ? 'notifications'
-                : !access.isAdmin &&
-                    (rawRequested === 'monthly-contribution' ||
-                      rawRequested === 'qard-hasan' ||
-                      rawRequested === 'quard-hasan')
-                  ? 'my-amanah'
-                  : rawRequested === 'quard-hasan'
-                    ? 'qard-hasan'
-                    : rawRequested;
+      : rawRequested === 'analytics'
+        ? 'statistics'
+        : rawRequested === 'payment-orders' || rawRequested === 'monthly-payment-order'
+          ? 'monthly-payment-orders'
+          : rawRequested === 'system-audit-logs'
+          ? 'site-activity'
+          : rawRequested === 'email-queue'
+            ? 'site-settings'
+            : rawRequested === 'manager-desk' || resolveCommitteeDeskSlugToRole(rawRequested) !== null
+              ? 'committee-desk'
+              : rawRequested === 'ballot'
+                ? 'voting'
+                : rawRequested === 'notification'
+                  ? 'notifications'
+                  : !access.isAdmin &&
+                      (rawRequested === 'monthly-contribution' ||
+                        rawRequested === 'qard-hasan' ||
+                        rawRequested === 'quard-hasan')
+                    ? 'my-amanah'
+                    : rawRequested === 'quard-hasan'
+                      ? 'qard-hasan'
+                      : rawRequested;
 
   return KNOWN_DASHBOARD_SECTIONS.has(aliased as DashboardSectionId)
     ? (aliased as DashboardSectionId)
