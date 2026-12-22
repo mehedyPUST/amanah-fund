@@ -19,6 +19,7 @@ import { registerNotificationAndPushRoutes } from './routes/notificationsAndPush
 import { registerIntegrationRoutes } from './routes/integrations.ts';
 import { registerPollsAndMeetingsRoutes } from './routes/pollsAndMeetings.ts';
 import { registerNoticesAndFaqsRoutes } from './routes/noticesAndFaqs.ts';
+import { registerCronRoutes } from './routes/cron.ts';
 import {
   registerReportsAndBackupRoutes,
   runMonthlyPdfSummaryJobIfDue,
@@ -34,6 +35,9 @@ apiRouter.use((_req, res, next) => {
   res.setHeader('Expires', '0');
   next();
 });
+
+// Mount secret-authenticated cron route before browser CSRF middleware
+registerCronRoutes(apiRouter);
 
 apiRouter.use(enforceCsrfProtection);
 

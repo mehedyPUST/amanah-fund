@@ -47,6 +47,9 @@ async function startServer() {
         routesMod.runMonthlyPdfSummaryJobIfDue().catch((err) => {
           console.warn('[Scheduler] Periodic monthly PDF email error:', err);
         });
+        emailMod.processDueEmailQueue().catch((err) => {
+          console.warn('[EmailQueue] Periodic retry sweep error:', err);
+        });
       }, 15 * 60 * 1000);
       overdueTimer.unref();
 
@@ -58,9 +61,6 @@ async function startServer() {
       initialEmailRetryTimer.unref();
 
       emailQueueTimer = setInterval(() => {
-        emailMod.processDueEmailQueue().catch((err) => {
-          console.warn('[EmailQueue] Periodic retry sweep error:', err);
-        });
         routesMod.runMeetingReminderSweep().catch((err) => {
           console.warn('[Scheduler] Periodic 30-min meeting reminder sweep error:', err);
         });

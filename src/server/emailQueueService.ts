@@ -22,11 +22,11 @@ let queueWorkerRunning = false;
 
 export function computeRetryBackoffMs(attempts: number): number {
   const safeAttempt = Math.max(1, Math.floor(attempts));
-  if (safeAttempt === 1) return 60_000; // 1 min
-  if (safeAttempt === 2) return 3 * 60_000; // 3 min
-  if (safeAttempt === 3) return 10 * 60_000; // 10 min
-  if (safeAttempt === 4) return 30 * 60_000; // 30 min
-  return 60 * 60_000; // 60 min fallback
+  if (safeAttempt === 1) return 15 * 60_000; // 15 min
+  if (safeAttempt === 2) return 60 * 60_000; // 1 hour
+  if (safeAttempt === 3) return 3 * 60 * 60_000; // 3 hours
+  if (safeAttempt === 4) return 6 * 60 * 60_000; // 6 hours
+  return 12 * 60 * 60_000; // 12 hours fallback
 }
 
 export function computeEmailQueueStats(items: EmailQueueItem[] = []): EmailQueueStats {
