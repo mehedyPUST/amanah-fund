@@ -111,7 +111,7 @@ export function LanguageSwitcher({
                   className={`absolute inset-0 rounded-lg shadow-xs ${
                     surface === 'inverted'
                       ? 'bg-white'
-                      : 'bg-gradient-to-r from-emerald-600 to-teal-600 classic:from-[#F85606] classic:to-[#D94400] border border-emerald-500/70 classic:border-[#ff702e]/60'
+                      : 'bg-gradient-to-r from-emerald-600 to-emerald-700 classic:from-[#F85606] classic:to-[#D94400] border border-emerald-500/70 classic:border-[#ff702e]/60'
                   }`}
                   aria-hidden="true"
                 />

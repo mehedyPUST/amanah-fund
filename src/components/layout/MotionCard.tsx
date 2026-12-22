@@ -17,11 +17,11 @@ const HUE_DEEP_OVERLAY: Record<CardHue, string> = {
   emerald: 'bg-gradient-to-br from-emerald-500/[0.06] via-emerald-500/[0.02] to-transparent dark:from-[#00ED64]/[0.08] dark:to-transparent',
   teal: 'bg-gradient-to-br from-teal-500/[0.06] via-teal-500/[0.02] to-transparent dark:from-teal-400/[0.08] dark:to-transparent',
   amber: 'bg-gradient-to-br from-amber-500/[0.06] via-amber-500/[0.02] to-transparent dark:from-amber-400/[0.08] dark:to-transparent',
-  sky: 'bg-gradient-to-br from-blue-500/[0.06] via-sky-500/[0.02] to-transparent dark:from-blue-400/[0.08] dark:to-transparent',
+  sky: 'bg-gradient-to-br from-sky-500/[0.06] via-sky-400/[0.02] to-transparent dark:from-sky-400/[0.08] dark:to-transparent',
   rose: 'bg-gradient-to-br from-rose-500/[0.06] via-rose-500/[0.02] to-transparent dark:from-rose-400/[0.08] dark:to-transparent',
   violet: 'bg-gradient-to-br from-purple-500/[0.06] via-purple-500/[0.02] to-transparent dark:from-purple-400/[0.08] dark:to-transparent',
   'deep-emerald': 'bg-gradient-to-br from-emerald-600/[0.07] via-emerald-500/[0.025] to-transparent dark:from-[#00ED64]/[0.10] dark:to-transparent',
-  slate: 'bg-gradient-to-br from-emerald-500/[0.03] via-slate-500/[0.015] to-transparent dark:from-[#00ED64]/[0.04] dark:to-transparent',
+  slate: 'bg-gradient-to-br from-slate-500/[0.04] via-slate-400/[0.015] to-transparent dark:from-slate-400/[0.05] dark:to-transparent',
 };
 
 const HUE_SURFACE_CLASS: Record<CardHue, string> = {

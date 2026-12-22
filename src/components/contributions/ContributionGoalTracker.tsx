@@ -521,7 +521,7 @@ export function ContributionGoalTracker({
             initial={{ scaleX: 0 }}
             animate={{ scaleX: 1 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="h-full bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-400"
+            className="h-full bg-gradient-to-r from-emerald-700 via-emerald-500 to-emerald-400"
             style={{ width: `${trackerData.approvedPct}%`, originX: 0 }}
           />
           {trackerData.pendingPct > 0 && (

@@ -51,7 +51,7 @@ export function Footer() {
       className={`${isLoginPage ? 'hidden lg:block ' : ''}w-full bg-white/95 dark:bg-[#001E2B]/94 classic:bg-white backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] classic:border-[#e5e7eb] rounded-2xl shadow-[0_2px_10px_-6px_rgba(15,23,42,0.06)] dark:shadow-[0_6px_22px_-12px_rgba(0,10,15,0.58)] overflow-hidden`}
     >
       <div
-        className="h-px w-full bg-gradient-to-r from-emerald-600/65 via-teal-500/40 to-transparent dark:from-[#00ED64]/55 dark:via-[#13AA52]/30 dark:to-transparent"
+        className="h-px w-full bg-gradient-to-r from-emerald-700/65 via-emerald-500/40 to-transparent dark:from-[#00ED64]/55 dark:via-[#13AA52]/30 dark:to-transparent"
         aria-hidden="true"
       />
 

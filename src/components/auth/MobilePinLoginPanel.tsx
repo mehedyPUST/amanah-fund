@@ -213,7 +213,7 @@ export function MobilePinLoginPanel({
                 className="w-10 h-10 rounded-xl object-cover border border-emerald-200 dark:border-emerald-800 shrink-0"
               />
             ) : (
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 text-white text-xs font-bold flex items-center justify-center shrink-0">
                 {initials || 'AM'}
               </div>
             )}

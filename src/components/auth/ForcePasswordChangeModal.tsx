@@ -159,7 +159,7 @@ export function ForcePasswordChangeModal({
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="relative w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#001E2B] shadow-2xl"
           >
-            <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 via-emerald-600 to-teal-500" />
+            <div className="h-1.5 w-full bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600" />
 
             <div className="p-5 sm:p-6">
               <div className="flex items-start gap-3">

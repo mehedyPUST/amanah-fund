@@ -1614,12 +1614,12 @@ export function BalanceSheetView({
       aria-label="Current month balance sheet summary"
       className="balance-sheet-printable grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3"
     >
-      <div className="bg-white/95 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-800/85 ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
+      <div className="amanah-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
-          <span className="text-xs sm:text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate">
+          <span className="text-xs sm:text-[13px] font-semibold text-sky-800 dark:text-sky-200 truncate">
             Prev. Opening Savings
           </span>
-          <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-200/75 dark:bg-slate-800 text-slate-700 dark:text-slate-300 inline-flex items-center justify-center shrink-0">
+          <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 inline-flex items-center justify-center shrink-0">
             <Landmark className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
           </span>
         </div>
@@ -1651,7 +1651,7 @@ export function BalanceSheetView({
             aria-hidden="true"
           >
             <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-300"
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-700 transition-all duration-300"
               style={{ width: `${collectionRatePct}%` }}
             />
           </div>

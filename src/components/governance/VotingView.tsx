@@ -882,7 +882,7 @@ export function VotingView({
             <button
               type="button"
               onClick={() => setShowCreatePoll((v) => !v)}
-              className="w-full sm:w-auto justify-center min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-800 hover:to-teal-800 dark:from-emerald-600 dark:to-teal-600 dark:hover:from-emerald-500 dark:hover:to-teal-500 text-white text-xs font-medium shadow-sm shadow-emerald-700/25 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
+              className="w-full sm:w-auto justify-center min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-800 hover:from-emerald-700 hover:to-emerald-900 dark:from-emerald-600 dark:to-emerald-700 dark:hover:from-emerald-500 dark:hover:to-emerald-600 text-white text-xs font-medium shadow-sm shadow-emerald-700/25 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
             >
               {showCreatePoll ? (
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1507,7 +1507,7 @@ export function VotingView({
                                         initial={{ scaleX: 0 }}
                                         animate={{ scaleX: 1 }}
                                         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                                        className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-teal-500"
+                                        className="h-full rounded-full bg-gradient-to-r from-emerald-700 to-emerald-500"
                                         style={{ width: `${progressPct}%`, originX: 0 }}
                                       />
                                     </div>
@@ -1945,7 +1945,7 @@ export function VotingView({
                                           initial={{ scaleX: 0 }}
                                           animate={{ scaleX: 1 }}
                                           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                                          className="h-full rounded-full bg-gradient-to-r from-violet-600 to-indigo-500"
+                                          className="h-full rounded-full bg-gradient-to-r from-violet-700 to-violet-500"
                                           style={{ width: `${pct}%`, originX: 0 }}
                                         />
                                       </div>
@@ -2035,7 +2035,7 @@ export function VotingView({
                                         type="button"
                                         disabled={!canVoteThisPoll || busyId === `poll-${poll.id}`}
                                         onClick={() => void handlePollVote(poll.id)}
-                                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-xl bg-gradient-to-r from-violet-700 to-indigo-600 hover:from-violet-800 hover:to-indigo-700 dark:from-violet-600 dark:to-indigo-500 text-white text-xs font-medium shadow-sm shadow-violet-700/20 cursor-pointer disabled:opacity-50 whitespace-nowrap transition-all active:scale-[0.98]"
+                                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-violet-800 hover:from-violet-700 hover:to-violet-900 dark:from-violet-500 dark:to-violet-700 text-white text-xs font-medium shadow-sm shadow-violet-700/20 cursor-pointer disabled:opacity-50 whitespace-nowrap transition-all active:scale-[0.98]"
                                       >
                                         {isOpenBallot ? t('submitOpenVote') : t('submitSecretVote')}
                                       </button>
@@ -2257,7 +2257,7 @@ export function VotingView({
                                           initial={{ scaleX: 0 }}
                                           animate={{ scaleX: 1 }}
                                           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                                          className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500"
+                                          className="h-full rounded-full bg-gradient-to-r from-teal-700 to-teal-500"
                                           style={{ width: `${progressPct}%`, originX: 0 }}
                                         />
                                       </div>

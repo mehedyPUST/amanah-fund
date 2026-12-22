@@ -585,7 +585,7 @@ export function SignInForm() {
     return (
       <div className="w-full py-2 sm:py-4">
         <div className="lg:hidden w-full max-w-sm mx-auto rounded-3xl bg-white/95 dark:bg-[#001E2B]/96 border border-slate-200/80 dark:border-[#163948] overflow-hidden shadow-[0_16px_44px_-16px_rgba(15,23,42,0.14)]">
-          <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 classic:bg-none classic:bg-[#f85606] px-5 py-4">
+          <div className="bg-gradient-to-br from-emerald-700 via-emerald-800 to-emerald-900 classic:bg-none classic:bg-[#f85606] px-5 py-4">
             <Skeleton width={160} height={22} baseColor="rgba(255,255,255,0.2)" highlightColor="rgba(255,255,255,0.35)" />
           </div>
           <div className="p-5 space-y-4">
@@ -621,7 +621,7 @@ export function SignInForm() {
         className="lg:hidden w-full max-w-sm mx-auto rounded-3xl bg-white/96 dark:bg-[#001E2B]/96 backdrop-blur-xl border border-slate-200/85 dark:border-[#163948] shadow-[0_16px_44px_-16px_rgba(15,23,42,0.14)] dark:shadow-[0_20px_50px_-16px_rgba(0,10,15,0.65)] overflow-hidden"
       >
         {/* Brand Header */}
-        <div className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-800 classic:bg-none classic:bg-[#f85606] text-white px-4 sm:px-5 py-3.5 sm:py-4">
+        <div className="bg-gradient-to-br from-emerald-700 via-emerald-800 to-emerald-900 classic:bg-none classic:bg-[#f85606] text-white px-4 sm:px-5 py-3.5 sm:py-4">
           <div className="min-w-0">
             <h1 className="font-display text-base sm:text-lg font-bold tracking-tight truncate">
               {tCommon('brandName')}

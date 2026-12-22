@@ -1164,7 +1164,7 @@ export function MobileDashboardHome({
               </div>
               <div className="h-1 w-full rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 dark:from-[#00ED64] dark:to-[#13AA52]"
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-700 dark:from-[#00ED64] dark:to-[#13AA52]"
                   style={{ width: `${thisMonthContribPct}%` }}
                 />
               </div>
@@ -1400,7 +1400,7 @@ export function MobileDashboardHome({
             </div>
             <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full"
+                className="h-full bg-gradient-to-r from-emerald-500 to-emerald-700 rounded-full"
                 style={{ width: `${thisMonthContribPct}%` }}
               />
             </div>
@@ -1459,7 +1459,7 @@ export function MobileDashboardHome({
             </div>
             <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full"
+                className="h-full bg-gradient-to-r from-emerald-500 to-emerald-700 rounded-full"
                 style={{ width: `${thisMonthClearancePct}%` }}
               />
             </div>

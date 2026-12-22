@@ -281,9 +281,9 @@ export function AdminPasswordResetModal({
               className={`h-1.5 w-full ${
                 result
                   ? result.emailSent
-                    ? 'bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-500'
-                    : 'bg-gradient-to-r from-amber-400 via-amber-500 to-emerald-500'
-                  : 'bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500'
+                    ? 'bg-gradient-to-r from-emerald-500 via-emerald-600 to-emerald-700'
+                    : 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600'
+                  : 'bg-gradient-to-r from-emerald-700 via-emerald-600 to-emerald-500'
               }`}
             />
 

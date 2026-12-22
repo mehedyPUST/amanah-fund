@@ -218,8 +218,8 @@ function MeetingLiveCountdown({
             countdownBar.isPast
               ? 'bg-slate-400 dark:bg-slate-600'
               : countdownBar.isImminent
-                ? 'bg-gradient-to-r from-amber-500 to-orange-500'
-                : 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                ? 'bg-gradient-to-r from-amber-400 to-amber-600'
+                : 'bg-gradient-to-r from-emerald-500 to-emerald-700'
           }`}
           style={{ width: `${countdownBar.pct}%` }}
         />
@@ -1450,7 +1450,7 @@ export function CommunityMeetingsPanel({
           Loading cooperative meetings…
         </div>
       ) : loadError && meetings.length === 0 ? (
-        <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/75 dark:bg-rose-950/25 px-5 py-8 text-center space-y-3">
+        <div className="amanah-card-rose rounded-2xl border px-5 py-8 text-center space-y-3">
           <div className="w-11 h-11 rounded-xl bg-rose-100 dark:bg-rose-950/60 border border-rose-200/80 dark:border-rose-800 inline-flex items-center justify-center mx-auto">
             <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
           </div>

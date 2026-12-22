@@ -93,11 +93,11 @@ const CHEVRON_CLASS: Record<BannerHue, string> = {
 
 const CORNER_GLOW_CLASS: Record<BannerHue, string> = {
   emerald:
-    'from-emerald-400/14 via-teal-400/6 to-transparent dark:from-emerald-500/14 dark:via-teal-500/6 classic:hidden',
-  teal: 'from-teal-400/14 via-emerald-400/6 to-transparent dark:from-teal-500/14 dark:via-emerald-500/6 classic:hidden',
+    'from-emerald-500/14 via-emerald-400/6 to-transparent dark:from-emerald-500/14 dark:via-emerald-400/6 classic:hidden',
+  teal: 'from-teal-500/14 via-teal-400/6 to-transparent dark:from-teal-500/14 dark:via-teal-400/6 classic:hidden',
   amber:
-    'from-amber-400/14 via-orange-400/6 to-transparent dark:from-amber-500/14 dark:via-orange-500/6 classic:hidden',
-  sky: 'from-sky-400/14 via-teal-400/6 to-transparent dark:from-sky-500/14 dark:via-teal-500/6 classic:hidden',
+    'from-amber-500/14 via-amber-400/6 to-transparent dark:from-amber-500/14 dark:via-amber-400/6 classic:hidden',
+  sky: 'from-sky-500/14 via-sky-400/6 to-transparent dark:from-sky-500/14 dark:via-sky-400/6 classic:hidden',
 };
 
 const ICON_BOX_EMERALD =

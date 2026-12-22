@@ -161,7 +161,7 @@ export function ActionModal({
     emerald: {
       ring: 'ring-emerald-100 dark:ring-emerald-950/50',
       glow: 'from-emerald-400/25 via-emerald-500/10 to-transparent',
-      bar: 'from-emerald-500 via-emerald-600 to-teal-500',
+      bar: 'from-emerald-400 via-emerald-600 to-emerald-700',
       iconBg: 'bg-emerald-600',
       iconRing: 'ring-emerald-100 dark:ring-emerald-900/40',
       softBg: 'bg-emerald-50 dark:bg-emerald-950/40',
@@ -172,7 +172,7 @@ export function ActionModal({
     teal: {
       ring: 'ring-teal-100 dark:ring-teal-950/50',
       glow: 'from-teal-400/25 via-teal-500/10 to-transparent',
-      bar: 'from-teal-500 via-teal-600 to-emerald-500',
+      bar: 'from-teal-400 via-teal-600 to-teal-700',
       iconBg: 'bg-teal-600',
       iconRing: 'ring-teal-100 dark:ring-teal-900/40',
       softBg: 'bg-teal-50 dark:bg-teal-950/40',
@@ -183,7 +183,7 @@ export function ActionModal({
     red: {
       ring: 'ring-rose-100 dark:ring-rose-950/40',
       glow: 'from-rose-400/20 via-rose-500/8 to-transparent',
-      bar: 'from-rose-500 via-rose-600 to-red-500',
+      bar: 'from-rose-400 via-rose-600 to-rose-700',
       iconBg: 'bg-rose-50 dark:bg-rose-950/40',
       iconRing: 'ring-rose-100 dark:ring-rose-900/40',
       softBg: 'bg-rose-50 dark:bg-rose-950/30',
@@ -194,7 +194,7 @@ export function ActionModal({
     amber: {
       ring: 'ring-amber-100 dark:ring-amber-950/40',
       glow: 'from-amber-400/20 via-amber-500/8 to-transparent',
-      bar: 'from-amber-400 via-amber-500 to-orange-500',
+      bar: 'from-amber-400 via-amber-500 to-amber-600',
       iconBg: 'bg-amber-50 dark:bg-amber-950/40',
       iconRing: 'ring-amber-100 dark:ring-amber-900/40',
       softBg: 'bg-amber-50 dark:bg-amber-950/30',
@@ -205,7 +205,7 @@ export function ActionModal({
     indigo: {
       ring: 'ring-teal-100 dark:ring-teal-950/40',
       glow: 'from-teal-400/20 via-teal-500/8 to-transparent',
-      bar: 'from-teal-500 via-emerald-600 to-emerald-500',
+      bar: 'from-teal-400 via-teal-600 to-teal-700',
       iconBg: 'bg-teal-50 dark:bg-teal-950/40',
       iconRing: 'ring-teal-100 dark:ring-teal-900/40',
       softBg: 'bg-teal-50 dark:bg-teal-950/30',

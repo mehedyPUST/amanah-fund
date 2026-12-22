@@ -1107,7 +1107,7 @@ export function ContributionsView({
       </section>
 
       {myIncomingP2p.length > 0 && (
-        <section className="rounded-2xl border border-sky-200/85 dark:border-sky-900/60 bg-sky-50/75 dark:bg-sky-950/30 p-4 sm:p-5 space-y-3 shadow-xs">
+        <section className="amanah-card-sky rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm sm:text-base font-semibold text-sky-950 dark:text-sky-100">
@@ -1173,7 +1173,7 @@ export function ContributionsView({
       )}
 
       {!isAdmin && myAssignedP2pContributions.length > 0 && (
-        <section className="rounded-2xl border border-emerald-200/90 dark:border-emerald-900/60 bg-emerald-50/75 dark:bg-emerald-950/25 p-4 sm:p-5 space-y-3 shadow-xs">
+        <section className="amanah-card-emerald rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm sm:text-base font-semibold text-emerald-950 dark:text-emerald-100 inline-flex items-center gap-2">

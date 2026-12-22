@@ -200,7 +200,7 @@ export function Hero({
           <div className="lg:col-span-5 flex animate__animated animate__fadeIn animate__faster">
             <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:h-full min-h-[240px] sm:min-h-[290px] lg:min-h-[340px] rounded-xl overflow-hidden border border-slate-200/85 dark:border-[#163948] bg-slate-100 dark:bg-[#00151F] shadow-[0_10px_28px_-16px_rgba(15,23,42,0.18)]">
               {heroImgFailed ? (
-                <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-950/10 via-slate-100 to-teal-950/10 dark:from-emerald-950/40 dark:via-[#02232D] dark:to-[#00151F] flex flex-col items-center justify-center text-center gap-3">
+                <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-100/70 via-emerald-50/70 to-emerald-200/45 dark:from-emerald-950/55 dark:via-[#02232D] dark:to-[#00151F] flex flex-col items-center justify-center text-center gap-3">
                   <AmanahLogo size="lg" decorative className="shadow-md" />
                   <div className="text-sm font-semibold text-slate-900 dark:text-white">
                     {tHero('fallbackTitle')}
@@ -286,7 +286,7 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
         <div className="lg:col-span-5 flex">
           <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-full min-h-[220px] sm:min-h-[250px] rounded-xl overflow-hidden border border-slate-200/85 dark:border-[#163948] bg-slate-100 dark:bg-[#00151F] shadow-xs">
             {lifecycleImgFailed ? (
-              <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-500/10 via-slate-100 to-transparent dark:via-[#02232D] flex flex-col items-center justify-center text-center gap-2">
+              <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-500/12 via-emerald-50/70 to-transparent dark:from-emerald-950/45 dark:via-[#02232D] dark:to-transparent flex flex-col items-center justify-center text-center gap-2">
                 <HandCoins className="w-9 h-9 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                 <div className="text-sm font-semibold text-slate-900 dark:text-white">
                   {tLife('fallbackTitle')}

@@ -66,7 +66,7 @@ export function AmanahLoadingLogo({
     <div className={`relative inline-flex items-center justify-center ${className}`}>
       <span
         aria-hidden="true"
-        className={`absolute ${frame.glow} bg-gradient-to-tr from-emerald-500/14 via-teal-500/10 to-emerald-400/14 dark:from-emerald-400/16 dark:via-teal-400/10 dark:to-[#00ED64]/16 blur-xl pointer-events-none`}
+        className={`absolute ${frame.glow} bg-gradient-to-tr from-emerald-600/14 via-emerald-500/10 to-emerald-400/14 dark:from-emerald-500/16 dark:via-emerald-400/10 dark:to-[#00ED64]/16 blur-xl pointer-events-none`}
       />
       <div
         className={`relative inline-flex items-center justify-center overflow-hidden bg-emerald-600/12 dark:bg-emerald-400/14 ring-1 ring-emerald-700/12 dark:ring-white/12 shadow-[0_18px_38px_-18px_rgba(4,120,87,0.42)] dark:shadow-[0_18px_40px_-16px_rgba(0,0,0,0.65)] ${frame.outer}`}

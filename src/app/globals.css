@@ -320,12 +320,12 @@ html.classic {
 }
 
 .amanah-ambient-canvas {
-  background-color: #e6eef4;
+  background-color: #ebf3f0;
   background-image:
-    radial-gradient(1100px 640px at 8% -4%, rgba(16, 185, 129, 0.16), transparent 56%),
-    radial-gradient(920px 540px at 94% 4%, rgba(14, 165, 233, 0.13), transparent 54%),
-    radial-gradient(840px 520px at 50% 98%, rgba(20, 184, 166, 0.11), transparent 58%),
-    linear-gradient(180deg, #eff5f9 0%, #e6eef4 48%, #e2f1ec 100%);
+    radial-gradient(1100px 640px at 8% -4%, rgba(16, 185, 129, 0.14), transparent 56%),
+    radial-gradient(920px 540px at 94% 4%, rgba(5, 150, 105, 0.09), transparent 54%),
+    radial-gradient(840px 520px at 50% 98%, rgba(110, 231, 183, 0.12), transparent 58%),
+    linear-gradient(180deg, #f3faf7 0%, #ebf4f0 48%, #e2f1eb 100%);
 }
 
 html.classic .amanah-ambient-canvas {
@@ -340,9 +340,9 @@ html.classic .amanah-ambient-canvas {
 html.dark .amanah-ambient-canvas {
   background-color: #001118;
   background-image:
-    radial-gradient(1080px 640px at 8% -6%, rgba(0, 237, 100, 0.1), transparent 56%),
+    radial-gradient(1080px 640px at 8% -6%, rgba(0, 237, 100, 0.09), transparent 56%),
     radial-gradient(900px 560px at 92% 6%, rgba(0, 104, 74, 0.16), transparent 54%),
-    radial-gradient(760px 440px at 50% 96%, rgba(56, 189, 248, 0.05), transparent 58%),
+    radial-gradient(760px 440px at 50% 96%, rgba(19, 170, 82, 0.06), transparent 58%),
     linear-gradient(180deg, #001118 0%, #001e2b 54%, #00151f 100%);
 }
 
@@ -610,6 +610,20 @@ html.dark .amanah-ambient-canvas {
   [data-surface='app'] &:hover {
     border-color: rgba(37, 99, 235, 0.54);
   }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(224, 236, 254, 0.85) 0%, rgba(242, 247, 255, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(37, 99, 235, 0.28);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(37, 99, 235, 0.14);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(37, 99, 235, 0.52);
+  }
   html.dark [data-surface='app'] & {
     background-image: linear-gradient(145deg, rgba(37, 99, 235, 0.18) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
     border-color: rgba(96, 165, 250, 0.24);
@@ -655,6 +669,20 @@ html.dark .amanah-ambient-canvas {
   }
   [data-surface='app'] &:hover {
     border-color: rgba(124, 58, 237, 0.54);
+  }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(239, 236, 254, 0.85) 0%, rgba(247, 245, 255, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(124, 58, 237, 0.28);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(124, 58, 237, 0.14);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(124, 58, 237, 0.52);
   }
   html.dark [data-surface='app'] & {
     background-image: linear-gradient(145deg, rgba(124, 58, 237, 0.18) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);

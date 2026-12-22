@@ -452,7 +452,7 @@ export function Navbar() {
                       className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-500/30 shrink-0"
                     />
                   ) : (
-                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600 classic:from-[#F85606] classic:via-[#FF702E] classic:to-[#C43C00] text-white text-xs font-semibold flex items-center justify-center shrink-0">
+                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-emerald-800 classic:from-[#F85606] classic:via-[#FF702E] classic:to-[#C43C00] text-white text-xs font-semibold flex items-center justify-center shrink-0">
                       {(user.name || 'AM')
                         .split(/\s+/)
                         .filter(Boolean)

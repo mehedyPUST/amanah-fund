@@ -1299,7 +1299,7 @@ export function buildMemberCodeUpdatedEmailPayload(options: {
 
   const html = `
   <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:linear-gradient(135deg,#0f766e,#065f46);padding:20px 24px;color:#ffffff;">
+    <div style="background:linear-gradient(135deg,#059669,#065f46);padding:20px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(safeFundName)}</div>
       <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Member Account ID Updated</h2>
     </div>

@@ -59,7 +59,7 @@ export function P2pRecipientAckDashboardCard({
   return (
     <section
       aria-label={t('cardTitle', { count: effectiveCount })}
-      className={`border border-sky-200/90 dark:border-sky-800/70 bg-gradient-to-br from-sky-50/95 via-white/95 to-emerald-50/75 dark:from-sky-950/55 dark:via-[#02232D] dark:to-emerald-950/35 backdrop-blur-md ring-1 ring-inset ring-white/80 dark:ring-white/5 shadow-sm ${
+      className={`border border-sky-200/90 dark:border-sky-800/70 bg-gradient-to-br from-sky-100/70 via-sky-50/60 to-white/95 dark:from-sky-950/55 dark:via-[#02232D] dark:to-sky-950/25 backdrop-blur-md ring-1 ring-inset ring-white/80 dark:ring-white/5 shadow-sm ${
         compact ? 'rounded-2xl p-3.5 space-y-3' : 'rounded-xl sm:rounded-2xl p-4 sm:p-5 space-y-3.5'
       }`}
     >
@@ -362,7 +362,7 @@ export function P2pRecipientAckModal({
       }}
     >
       <div className="w-full sm:max-w-2xl max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-0.5rem))] flex flex-col rounded-t-2xl sm:rounded-2xl border border-sky-200/90 dark:border-sky-800/70 bg-white dark:bg-[#021923] shadow-2xl overflow-hidden">
-        <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-sky-50/90 via-white to-emerald-50/70 dark:from-sky-950/50 dark:via-[#021923] dark:to-emerald-950/30 shrink-0">
+        <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-sky-100/65 via-sky-50/50 to-white dark:from-sky-950/50 dark:via-[#021923] dark:to-sky-950/20 shrink-0">
           <div className="flex items-start gap-2.5 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-sky-700 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
               <ArrowRightLeft className="w-4 h-4" aria-hidden="true" />
