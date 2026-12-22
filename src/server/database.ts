@@ -236,8 +236,8 @@ const IS_SERVERLESS =
   process.env.VERCEL === '1' || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
 const DATABASE_RETRY_COOLDOWN_MS = 15_000;
 const DATABASE_WRITE_RETRY_COOLDOWN_MS = 1_500;
-const DATABASE_STATE_CACHE_TTL_MS = IS_SERVERLESS ? 0 : 5_000;
-const PUBLIC_SLICE_CACHE_TTL_MS = IS_SERVERLESS ? 0 : 15_000;
+const DATABASE_STATE_CACHE_TTL_MS = IS_SERVERLESS ? 3_000 : 5_000;
+const PUBLIC_SLICE_CACHE_TTL_MS = IS_SERVERLESS ? 10_000 : 15_000;
 const SCHEMA_INIT_VERSION = 3;
 
 const globalForDatabase = globalThis as typeof globalThis & {
@@ -295,12 +295,6 @@ function invalidateReadCaches(): void {
 }
 
 function hydrateReadCachesFromState(state: DatabaseState): void {
-  if (IS_SERVERLESS) {
-    // Serverless multi-instance deployments must not retain cross-request read caches
-    // because another function instance may mutate MongoDB between requests.
-    invalidateReadCaches();
-    return;
-  }
   const now = Date.now();
   runtime.databaseStateCache = structuredClone(state);
   runtime.databaseStateCacheExpiresAt = now + DATABASE_STATE_CACHE_TTL_MS;
@@ -873,7 +867,7 @@ function readLocalDatabase(): DatabaseState {
   const { changed } = purgeOrphanRecords(parsed);
   runtime.cachedLocalDatabaseState = normalizeDatabaseState(parsed);
   if (changed) {
-    fs.writeFileSync(LOCAL_DATABASE_FILE, JSON.stringify(runtime.cachedLocalDatabaseState, null, 2), 'utf8');
+    fs.writeFileSync(LOCAL_DATABASE_FILE, JSON.stringify(runtime.cachedLocalDatabaseState), 'utf8');
     try {
       currentMtimeMs = fs.statSync(LOCAL_DATABASE_FILE).mtimeMs;
     } catch {
@@ -889,7 +883,7 @@ function writeLocalDatabase(state: DatabaseState): void {
   if (!fs.existsSync(LOCAL_DATABASE_DIR)) {
     fs.mkdirSync(LOCAL_DATABASE_DIR, { recursive: true });
   }
-  fs.writeFileSync(LOCAL_DATABASE_FILE, JSON.stringify(state, null, 2), 'utf8');
+  fs.writeFileSync(LOCAL_DATABASE_FILE, JSON.stringify(state), 'utf8');
   try {
     runtime.localDatabaseMtimeMs = fs.statSync(LOCAL_DATABASE_FILE).mtimeMs;
   } catch {
@@ -936,8 +930,9 @@ export async function initializeDatabase(options?: {
           serverSelectionTimeoutMS: 10_000,
           connectTimeoutMS: 10_000,
           socketTimeoutMS: 20_000,
-          maxPoolSize: 5,
-          minPoolSize: 0,
+          maxPoolSize: IS_SERVERLESS ? 5 : 10,
+          minPoolSize: IS_SERVERLESS ? 0 : 1,
+          maxIdleTimeMS: 60_000,
         });
         await pendingClient.connect();
         pendingClient.on('topologyClosed', () => {
@@ -1187,14 +1182,13 @@ async function fetchDatabaseStateFromMongo(database: Db): Promise<DatabaseState>
   });
 }
 
-export async function loadDatabaseState(options?: { bypassCache?: boolean }): Promise<DatabaseState> {
-  const bypass = IS_SERVERLESS || Boolean(options?.bypassCache);
+async function loadDatabaseStateRaw(options?: { bypassCache?: boolean }): Promise<DatabaseState> {
+  const bypass = Boolean(options?.bypassCache);
   if (!bypass && runtime.databaseStateCache && Date.now() < runtime.databaseStateCacheExpiresAt) {
-    return structuredClone(runtime.databaseStateCache);
+    return runtime.databaseStateCache;
   }
   if (!bypass && runtime.databaseLoadPromise) {
-    const shared = await runtime.databaseLoadPromise;
-    return structuredClone(shared);
+    return runtime.databaseLoadPromise;
   }
 
   const loadPromise = (async () => {
@@ -1213,7 +1207,11 @@ export async function loadDatabaseState(options?: { bypassCache?: boolean }): Pr
   if (!bypass) {
     runtime.databaseLoadPromise = loadPromise;
   }
-  const fresh = await loadPromise;
+  return loadPromise;
+}
+
+export async function loadDatabaseState(options?: { bypassCache?: boolean }): Promise<DatabaseState> {
+  const fresh = await loadDatabaseStateRaw(options);
   return structuredClone(fresh);
 }
 
@@ -1222,7 +1220,7 @@ export async function findActiveUserByIds(ids: string[]): Promise<StoredUser | n
   if (ids.length === 0) return null;
 
   const now = Date.now();
-  if (!IS_SERVERLESS && runtime.databaseStateCache && now < runtime.databaseStateCacheExpiresAt) {
+  if (runtime.databaseStateCache && now < runtime.databaseStateCacheExpiresAt) {
     for (const id of ids) {
       const found = runtime.databaseStateCache.users.find((u) => u.id === id && u.status === 'active');
       if (found) return structuredClone(found);
@@ -1230,21 +1228,19 @@ export async function findActiveUserByIds(ids: string[]): Promise<StoredUser | n
     return null;
   }
 
-  if (!IS_SERVERLESS) {
-    // Check per-user short-TTL cache before hitting MongoDB
-    let allCached = true;
-    for (const id of ids) {
-      const cached = runtime.userCache.get(id);
-      if (!cached || now >= cached.expiresAt) {
-        allCached = false;
-        break;
-      }
-      if (cached.value && cached.value.status === 'active') {
-        return structuredClone(cached.value);
-      }
+  // Check per-user short-TTL cache before hitting MongoDB
+  let allCached = true;
+  for (const id of ids) {
+    const cached = runtime.userCache.get(id);
+    if (!cached || now >= cached.expiresAt) {
+      allCached = false;
+      break;
     }
-    if (allCached) return null;
+    if (cached.value && cached.value.status === 'active') {
+      return structuredClone(cached.value);
+    }
   }
+  if (allCached) return null;
 
   const res = await executeWithDatabaseRecovery((database) =>
     database
@@ -1263,11 +1259,9 @@ export async function findActiveUserByIds(ids: string[]): Promise<StoredUser | n
   }
 
   const byId = new Map(res.value.map((u) => [u.id, u]));
-  if (!IS_SERVERLESS) {
-    const expiresAt = Date.now() + DATABASE_STATE_CACHE_TTL_MS;
-    for (const id of ids) {
-      runtime.userCache.set(id, { value: byId.get(id) ?? null, expiresAt });
-    }
+  const expiresAt = Date.now() + DATABASE_STATE_CACHE_TTL_MS;
+  for (const id of ids) {
+    runtime.userCache.set(id, { value: byId.get(id) ?? null, expiresAt });
   }
   for (const id of ids) {
     const found = byId.get(id);
@@ -1279,7 +1273,7 @@ export async function findActiveUserByIds(ids: string[]): Promise<StoredUser | n
 /** Lightweight single-collection loader for fundConfig / constitution metadata. */
 export async function loadFundConfigOnly(): Promise<FundConfig> {
   const now = Date.now();
-  if (!IS_SERVERLESS && runtime.fundConfigCache && now < runtime.fundConfigCache.expiresAt) {
+  if (runtime.fundConfigCache && now < runtime.fundConfigCache.expiresAt) {
     return structuredClone(runtime.fundConfigCache.value);
   }
   const res = await executeWithDatabaseRecovery((database) =>
@@ -1289,7 +1283,7 @@ export async function loadFundConfigOnly(): Promise<FundConfig> {
     return readLocalDatabase().fundConfig;
   }
   const cfg = res.value || createEmptyDatabaseState().fundConfig;
-  if (!IS_SERVERLESS) {
+  if (!runtime.fundConfigCache || now >= runtime.fundConfigCache.expiresAt) {
     runtime.fundConfigCache = {
       value: structuredClone(cfg),
       expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
@@ -1301,7 +1295,7 @@ export async function loadFundConfigOnly(): Promise<FundConfig> {
 /** Lightweight single-collection loader for FAQs. */
 export async function loadFaqsOnly(): Promise<FaqItem[]> {
   const now = Date.now();
-  if (!IS_SERVERLESS && runtime.faqsCache && now < runtime.faqsCache.expiresAt) {
+  if (runtime.faqsCache && now < runtime.faqsCache.expiresAt) {
     return structuredClone(runtime.faqsCache.value);
   }
   const res = await executeWithDatabaseRecovery((database) =>
@@ -1316,19 +1310,17 @@ export async function loadFaqsOnly(): Promise<FaqItem[]> {
     return sortFaqItems(Array.isArray(state.faqs) ? state.faqs : []);
   }
   const sorted = sortFaqItems(res.value);
-  if (!IS_SERVERLESS) {
-    runtime.faqsCache = {
-      value: structuredClone(sorted),
-      expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
-    };
-  }
+  runtime.faqsCache = {
+    value: structuredClone(sorted),
+    expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
+  };
   return structuredClone(sorted);
 }
 
 /** Lightweight single-collection loader for pre-approved mobile whitelist. */
 export async function loadPreApprovedPhonesOnly(): Promise<PreApprovedPhoneRecord[]> {
   const now = Date.now();
-  if (!IS_SERVERLESS && runtime.preApprovedPhonesCache && now < runtime.preApprovedPhonesCache.expiresAt) {
+  if (runtime.preApprovedPhonesCache && now < runtime.preApprovedPhonesCache.expiresAt) {
     return structuredClone(runtime.preApprovedPhonesCache.value);
   }
   const res = await executeWithDatabaseRecovery((database) =>
@@ -1341,19 +1333,17 @@ export async function loadPreApprovedPhonesOnly(): Promise<PreApprovedPhoneRecor
   if (!res.usedPrimaryDatabase) {
     return readLocalDatabase().preApprovedPhones || [];
   }
-  if (!IS_SERVERLESS) {
-    runtime.preApprovedPhonesCache = {
-      value: structuredClone(res.value),
-      expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
-    };
-  }
+  runtime.preApprovedPhonesCache = {
+    value: structuredClone(res.value),
+    expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
+  };
   return structuredClone(res.value);
 }
 
 /** Lightweight single-collection loader for cooperative notices. */
 export async function loadNoticesOnly(): Promise<CoopNotice[]> {
   const now = Date.now();
-  if (!IS_SERVERLESS && runtime.noticesCache && now < runtime.noticesCache.expiresAt) {
+  if (runtime.noticesCache && now < runtime.noticesCache.expiresAt) {
     return structuredClone(runtime.noticesCache.value);
   }
   const res = await executeWithDatabaseRecovery((database) =>
@@ -1366,19 +1356,17 @@ export async function loadNoticesOnly(): Promise<CoopNotice[]> {
   if (!res.usedPrimaryDatabase) {
     return readLocalDatabase().notices || [];
   }
-  if (!IS_SERVERLESS) {
-    runtime.noticesCache = {
-      value: structuredClone(res.value),
-      expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
-    };
-  }
+  runtime.noticesCache = {
+    value: structuredClone(res.value),
+    expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
+  };
   return structuredClone(res.value);
 }
 
 /** Lightweight single-collection loader for login/signup bootstrap & reference lists. */
 export async function loadUserBootstrapSummary(): Promise<UserBootstrapSummary> {
   const now = Date.now();
-  if (!IS_SERVERLESS && runtime.bootstrapSummaryCache && now < runtime.bootstrapSummaryCache.expiresAt) {
+  if (runtime.bootstrapSummaryCache && now < runtime.bootstrapSummaryCache.expiresAt) {
     return structuredClone(runtime.bootstrapSummaryCache.value);
   }
   const res = await executeWithDatabaseRecovery((database) =>
@@ -1402,13 +1390,43 @@ export async function loadUserBootstrapSummary(): Promise<UserBootstrapSummary> 
     activeMembersCount: active.length,
     activeReferences: active.map((u) => ({ name: u.name, memberCode: u.memberCode })),
   };
-  if (!IS_SERVERLESS) {
-    runtime.bootstrapSummaryCache = {
-      value: structuredClone(summary),
-      expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
-    };
-  }
+  runtime.bootstrapSummaryCache = {
+    value: structuredClone(summary),
+    expiresAt: Date.now() + PUBLIC_SLICE_CACHE_TTL_MS,
+  };
   return structuredClone(summary);
+}
+
+function areJsonValuesEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
+    return Number.isNaN(a) && Number.isNaN(b);
+  }
+  if (a instanceof Date && b instanceof Date) {
+    return a.getTime() === b.getTime();
+  }
+  const isArrA = Array.isArray(a);
+  if (isArrA !== Array.isArray(b)) return false;
+  if (isArrA) {
+    const arrA = a as unknown[];
+    const arrB = b as unknown[];
+    if (arrA.length !== arrB.length) return false;
+    for (let i = 0; i < arrA.length; i += 1) {
+      if (!areJsonValuesEqual(arrA[i], arrB[i])) return false;
+    }
+    return true;
+  }
+  const objA = a as Record<string, unknown>;
+  const objB = b as Record<string, unknown>;
+  const keysA = Object.keys(objA);
+  const keysB = Object.keys(objB);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i += 1) {
+    const key = keysA[i];
+    if (!Object.prototype.hasOwnProperty.call(objB, key)) return false;
+    if (!areJsonValuesEqual(objA[key], objB[key])) return false;
+  }
+  return true;
 }
 
 async function syncCollectionById<T extends { id: string }>(
@@ -1417,12 +1435,28 @@ async function syncCollectionById<T extends { id: string }>(
   prevItems: T[],
   nextItems: T[]
 ): Promise<void> {
+  if (prevItems.length === 0 && nextItems.length === 0) return;
   const collection = targetDatabase.collection<T>(collectionName);
-  const prevMap = new Map(prevItems.map((item) => [item.id, JSON.stringify(item)]));
-  const nextIds = new Set(nextItems.map((item) => item.id));
+  const prevMap = new Map<string, T>();
+  for (let i = 0; i < prevItems.length; i += 1) {
+    prevMap.set(prevItems[i].id, prevItems[i]);
+  }
+  const nextIds = new Set<string>();
+  const changedOrNew: T[] = [];
+  for (let i = 0; i < nextItems.length; i += 1) {
+    const item = nextItems[i];
+    nextIds.add(item.id);
+    const prev = prevMap.get(item.id);
+    if (!prev || !areJsonValuesEqual(prev, item)) {
+      changedOrNew.push(item);
+    }
+  }
 
-  const removedIds = prevItems.filter((item) => !nextIds.has(item.id)).map((item) => item.id);
-  const changedOrNew = nextItems.filter((item) => prevMap.get(item.id) !== JSON.stringify(item));
+  const removedIds: string[] = [];
+  for (let i = 0; i < prevItems.length; i += 1) {
+    const id = prevItems[i].id;
+    if (!nextIds.has(id)) removedIds.push(id);
+  }
 
   if (removedIds.length > 0) {
     await collection.deleteMany({ id: { $in: removedIds } } as never);
@@ -1446,7 +1480,7 @@ async function persistDatabaseCollectionsToMongo(
   current: DatabaseState,
   next: DatabaseState
 ): Promise<void> {
-  const configChanged = JSON.stringify(current.fundConfig) !== JSON.stringify(next.fundConfig);
+  const configChanged = !areJsonValuesEqual(current.fundConfig, next.fundConfig);
   await Promise.all([
     syncCollectionById(database, DATABASE_COLLECTIONS.users, current.users, next.users),
     configChanged
@@ -1529,7 +1563,7 @@ export async function updateDatabaseState(
 ): Promise<DatabaseState> {
   let addedNotifications: EmailNotification[] = [];
   const run = async (): Promise<DatabaseState> => {
-    let current = await loadDatabaseState({ bypassCache: true });
+    let current = await loadDatabaseStateRaw({ bypassCache: true });
     let next = await mutator(structuredClone(current));
 
     const parsedUri = parseMongoConnectionUri(process.env.MONGODB_URI);

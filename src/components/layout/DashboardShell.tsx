@@ -662,14 +662,14 @@ export function DashboardShell() {
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStreamStatus>('connecting');
   const serverlessPollingMode =
     realtimeStatus === 'disabled' || realtimeStatus === 'reconnecting';
-  const activeSectionPollMs = serverlessPollingMode ? 30_000 : 120_000;
-  const passivePollMs = serverlessPollingMode ? 45_000 : 180_000;
+  const activeSectionPollMs = serverlessPollingMode ? 45_000 : 120_000;
+  const passivePollMs = serverlessPollingMode ? 90_000 : 180_000;
 
   const overviewQuery = useQuery({
     queryKey: queryKeys.dashboard.overview(),
     queryFn: () => api.getDashboard(),
     enabled: workspaceEnabled,
-    refetchInterval: serverlessPollingMode ? 30_000 : 120_000,
+    refetchInterval: serverlessPollingMode ? 45_000 : 120_000,
     refetchIntervalInBackground: false,
   });
   const contributionsQuery = useQuery({
@@ -721,8 +721,8 @@ export function DashboardShell() {
     refetchInterval:
       activeSection === 'notifications'
         ? serverlessPollingMode
-          ? 25_000
-          : 60_000
+          ? 45_000
+          : 90_000
         : passivePollMs,
     refetchIntervalInBackground: false,
   });
@@ -1079,7 +1079,7 @@ export function DashboardShell() {
       }
       const awayMs = hiddenSince !== null ? Date.now() - hiddenSince : 0;
       hiddenSince = null;
-      if (awayMs >= 15_000) {
+      if (awayMs >= 45_000) {
         handleSyncAll();
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('amanah:refresh'));

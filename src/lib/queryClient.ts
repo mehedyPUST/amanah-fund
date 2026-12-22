@@ -4,10 +4,11 @@ export function makeQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        // Keep data reasonably fresh while automatically syncing when returning focus or after short navigation.
-        staleTime: 15_000,
+        // Keep data fresh via realtime events, mutations, and DashboardShell's visibility sync
+        // without triggering duplicate window-focus refetch storms across all mounted queries.
+        staleTime: 45_000,
         gcTime: 5 * 60_000,
-        refetchOnWindowFocus: true,
+        refetchOnWindowFocus: false,
         refetchOnReconnect: true,
         refetchIntervalInBackground: false,
         retry: (failureCount, error) => {

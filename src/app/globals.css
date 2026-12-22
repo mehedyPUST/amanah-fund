@@ -1498,3 +1498,27 @@ html.dark .scrollbar-subtle::-webkit-scrollbar-thumb:active {
     border-color: #cbd5e1 !important;
   }
 }
+
+/* Performance: opaque tinted cards do not benefit from heavy GPU backdrop-blur layers */
+.amanah-card-emerald,
+.amanah-card-sky,
+.amanah-card-teal,
+.amanah-card-amber,
+.amanah-card-indigo,
+.amanah-card-rose,
+.amanah-card-slate {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Performance: cap heavy backdrop-blur radii on mobile/tablet GPUs to keep scrolling smooth */
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  .backdrop-blur-xl,
+  .backdrop-blur-2xl,
+  .backdrop-blur-3xl {
+    --tw-backdrop-blur: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+}
+

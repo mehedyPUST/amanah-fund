@@ -996,11 +996,33 @@ export async function assertStepUpTotp(req: AuthenticatedRequest, res: Response)
   }
 }
 
+let lastCleanOverdueCheckAtMs = 0;
+const OVERDUE_CHECK_COOLDOWN_MS = 60_000;
+
+function hasPendingOverdueInstallments(state: DatabaseState, referenceDate = new Date()): boolean {
+  const todayYmd = getDhakaTodayYmd(referenceDate);
+  for (let i = 0; i < state.loans.length; i += 1) {
+    const loan = state.loans[i];
+    if (loan.status !== 'active') continue;
+    for (let j = 0; j < loan.installments.length; j += 1) {
+      const inst = loan.installments[j];
+      if (inst.status === 'scheduled' && inst.dueDate < todayYmd) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export async function loadAndSyncOverdueState(): Promise<DatabaseState> {
   const state = await loadDatabaseState();
+  const now = Date.now();
+  if (now - lastCleanOverdueCheckAtMs < OVERDUE_CHECK_COOLDOWN_MS) {
+    return state;
+  }
   try {
-    const preview = applyOverdueChecksToState(structuredClone(state));
-    if (!preview.changed) {
+    if (!hasPendingOverdueInstallments(state)) {
+      lastCleanOverdueCheckAtMs = now;
       return state;
     }
 
@@ -1010,6 +1032,7 @@ export async function loadAndSyncOverdueState(): Promise<DatabaseState> {
       newlyOverdue = res.newlyOverdue;
       return draft;
     });
+    lastCleanOverdueCheckAtMs = Date.now();
 
     if (newlyOverdue.length > 0) {
       broadcastRealtimeEvent('repayment:overdue', { count: newlyOverdue.length });
@@ -1024,8 +1047,10 @@ export async function loadAndSyncOverdueState(): Promise<DatabaseState> {
 
 export async function syncOverdueInstallments(): Promise<number> {
   const state = await loadDatabaseState();
-  const preview = applyOverdueChecksToState(structuredClone(state));
-  if (!preview.changed) return 0;
+  if (!hasPendingOverdueInstallments(state)) {
+    lastCleanOverdueCheckAtMs = Date.now();
+    return 0;
+  }
 
   let newlyOverdue: Array<{ loanId: string; borrowerId: string; installmentNumber: number }> = [];
   await updateDatabaseState((draft) => {
@@ -1033,6 +1058,7 @@ export async function syncOverdueInstallments(): Promise<number> {
     newlyOverdue = res.newlyOverdue;
     return draft;
   });
+  lastCleanOverdueCheckAtMs = Date.now();
 
   if (newlyOverdue.length > 0) {
     broadcastRealtimeEvent('repayment:overdue', { count: newlyOverdue.length });

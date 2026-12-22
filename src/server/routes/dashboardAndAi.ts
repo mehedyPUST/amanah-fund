@@ -6,6 +6,7 @@ import {
   hasGovernanceCommitteeAccess,
   loadAndSyncOverdueState,
   loadDatabaseState,
+  loadFundConfigOnly,
   requireAuth,
   rewriteCooperativeText,
   verifyPaymentReceiptImage,
@@ -30,10 +31,10 @@ apiRouter.post(
         res.status(400).json({ error: 'Receipt image payload is required.' });
         return;
       }
-      const state = await loadDatabaseState();
+      const fundConfig = await loadFundConfigOnly();
       const result = await verifyPaymentReceiptImage({
         imageBase64,
-        currency: state.fundConfig.currency,
+        currency: fundConfig.currency,
       });
       res.json({ extraction: result });
     } catch (err) {
