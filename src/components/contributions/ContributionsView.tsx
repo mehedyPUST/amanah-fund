@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRightLeft,
-  Building2,
   Check,
   Copy,
   ExternalLink,

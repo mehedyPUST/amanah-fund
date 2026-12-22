@@ -77,7 +77,6 @@ function formatTenure(
 
 export function MemberPublicProfileView({
   memberId,
-  currentUser,
   onBack,
   onOpenOwnProfile,
 }: MemberPublicProfileViewProps) {
@@ -200,7 +199,6 @@ export function MemberPublicProfileView({
 
   const { about, fundSummary } = profile;
   const ccy = fundSummary.currency;
-  const isAdmin = currentUser.role === 'admin';
   const showFund = activeTab === 'all' || activeTab === 'fund';
   const showAbout = activeTab === 'all' || activeTab === 'about';
 

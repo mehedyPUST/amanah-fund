@@ -58,7 +58,6 @@ import type {
   PreApprovedPhoneRecord,
   ProfileChangePayload,
   ProfileChangeRequest,
-  PublicAgreementVerification,
   PublicUser,
   PushNotificationStatusResponse,
   PushTestResponse,

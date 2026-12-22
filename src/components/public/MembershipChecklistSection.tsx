@@ -32,10 +32,8 @@ interface ChecklistSectionItem {
 }
 
 export function MembershipChecklistSection({
-  embedded = true,
   variant = 'home',
 }: {
-  embedded?: boolean;
   variant?: 'home' | 'compact';
 }) {
   const { user } = useCoopSession();

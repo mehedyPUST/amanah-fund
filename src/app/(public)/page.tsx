@@ -49,7 +49,7 @@ export default async function HomePage() {
         </section>
 
         <section id="application-checklist" className="scroll-mt-2">
-          <MembershipChecklistSection embedded />
+          <MembershipChecklistSection />
         </section>
 
         <FaqSection embedded />

@@ -91,7 +91,6 @@ import type {
   P2pPaymentAssignment,
   ProfileChangeRequest,
   SessionRole,
-  UserRole,
 } from '../../types/cooperative.ts';
 import { formatDateTime, formatMoney } from '../../utils/format.ts';
 import { getWorkspaceToken } from '../../utils/googleWorkspace.ts';

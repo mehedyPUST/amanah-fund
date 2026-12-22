@@ -169,7 +169,6 @@ export function CommitteeDeskView({
   const tVoting = useTranslations('Voting');
   const tCommon = useTranslations('Common');
   const tRoles = useTranslations('Common.roles');
-  const tStatuses = useTranslations('Status');
   const tP2pResp = useTranslations('Notifications.p2pResponse');
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -191,8 +190,6 @@ export function CommitteeDeskView({
       : t('smsReceiverOnlyFallbackNote')
     : t('accountsOnlyNote');
   const roleLabel = (role: string) => (tRoles.has(role) ? tRoles(role) : role);
-  const statusLabel = (status: string) =>
-    tStatuses.has(status) ? tStatuses(status) : status.replace(/_/g, ' ');
   const locale = useLocale();
   const isBn = locale === 'bn';
   const [rescheduleRespondTarget, setRescheduleRespondTarget] =

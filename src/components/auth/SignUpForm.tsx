@@ -622,7 +622,6 @@ export function SignUpForm() {
   );
   const section2CardReady = section2CardIssues.length === 0;
   const section1Ready = step1Validation.valid;
-  const section2Ready = step2Validation.valid;
   const section3Ready = step3Validation.valid;
   const section4Ready = step4Validation.valid;
   const section5Ready = step5Validation.valid;

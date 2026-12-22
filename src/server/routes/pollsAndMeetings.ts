@@ -40,7 +40,6 @@ import {
   type MeetingMinutesEntry,
   type PollAudience,
   type PollBallotMode,
-  type Response,
 } from './shared.ts';
 
 export function registerPollsAndMeetingsRoutes(apiRouter: Router): void {

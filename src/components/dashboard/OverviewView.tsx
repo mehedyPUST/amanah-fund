@@ -13,7 +13,6 @@ import {
   MailWarning,
   RefreshCw,
   ShieldCheck,
-  UserCheck,
   Users,
   Vote,
   Wallet,

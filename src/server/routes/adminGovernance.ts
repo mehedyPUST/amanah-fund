@@ -96,7 +96,6 @@ import {
   type AuthenticatedRequest,
   type CentralAccountConfig,
   type CommitteeKey,
-  type Contribution,
   type ContributionRateReviewDecision,
   type ContributionRateReviewRecord,
   type EmailTemplateCollection,

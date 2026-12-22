@@ -55,7 +55,6 @@ import {
   AlertNoticeIcon,
   ClockQueueIcon,
   ContributionIcon,
-  MemberRegistryIcon,
   MembersIcon,
   MonthlyPulseIcon,
   QardHasanIcon,
@@ -64,7 +63,6 @@ import {
   type TileIconComponent,
 } from '../dashboard/MobileTileIcons.tsx';
 import { StatusText } from './StatusText.tsx';
-import { useToast } from './ToastProvider.tsx';
 
 interface DashboardIconTile {
   id: string;
@@ -362,7 +360,6 @@ export function MobileDashboardHome({
 }: MobileDashboardHomeProps) {
   const router = useRouter();
   const { switchSessionRole } = useCoopSession();
-  const toast = useToast();
   const locale = useLocale() as AppLocale;
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('Navigation');

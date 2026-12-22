@@ -22,7 +22,6 @@ import {
   Sparkles,
   ThumbsDown,
   ThumbsUp,
-  UserCheck,
   Wallet,
   X,
   XCircle,
