@@ -302,6 +302,7 @@ export function NotificationsView({
 
   const [notifications, setNotifications] = useState<EmailNotification[]>([]);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [roleScope, setRoleScope] = useState<NotificationRoleScope>(roleAccess.activeSessionRole);
@@ -911,7 +912,395 @@ export function NotificationsView({
     unreadVisibleGroups.length > 0 &&
     readVisibleGroups.length > 0;
 
-  const renderNotificationRow = (group: NotificationGroup) => {
+  const activeDesktopGroup = useMemo(
+    () =>
+      visibleGroups.find((g) => g.id === selectedGroupId) ??
+      visibleGroups[0] ??
+      null,
+    [visibleGroups, selectedGroupId]
+  );
+
+  const renderRoleBadge = (item: EmailNotification) => {
+    if (!isMultiRoleUser || effectiveRoleScope !== 'all_my_roles') return null;
+    const targetRole = resolvePrimaryNotificationRoleForUser(
+      item,
+      user,
+      availableRoles,
+      roleAccess.activeSessionRole
+    );
+    if (!targetRole) return null;
+    return (
+      <>
+        <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+          ·
+        </span>
+        <span className="font-medium text-teal-700 dark:text-teal-400">
+          {translateRoleLabel(targetRole, locale)}
+        </span>
+      </>
+    );
+  };
+
+  const renderActionButtons = (
+    group: NotificationGroup,
+    layout: 'inline' | 'pane' = 'inline'
+  ) => {
+    const item = group.primary;
+    const canOpenMeeting = group.type === 'meeting_scheduled' && Boolean(onNavigate);
+    const subjLower = group.title.toLowerCase();
+    const targetRoleForAction: SessionRole =
+      (effectiveRoleScope !== 'all_my_roles'
+        ? effectiveRoleScope
+        : resolvePrimaryNotificationRoleForUser(
+            item,
+            user,
+            availableRoles,
+            roleAccess.activeSessionRole
+          )) || roleAccess.activeSessionRole;
+    const actionRoleAccess = resolveRoleAccessForSessionRole(targetRoleForAction, {
+      isSmsReceiver,
+      availableSessionRoles: availableRoles,
+    });
+    const actionCanDeskQard = canAccessCommitteeDeskTab('qard-hasan', actionRoleAccess);
+    const actionCanDeskContributions = canAccessCommitteeDeskTab(
+      'contributions',
+      actionRoleAccess
+    );
+    const actionCanAccessMemberQard = canAccessDashboardSection(
+      'qard-hasan',
+      actionRoleAccess
+    );
+    const actionCanAccessVoting = canAccessDashboardSection('voting', actionRoleAccess);
+    const deskLabel = getDeskLabel(
+      actionRoleAccess.baseRole,
+      locale,
+      actionRoleAccess.activeSessionRole
+    );
+
+    const primaryCta = (() => {
+      if (canOpenMeeting) {
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              if (group.viewerUnreadIds.length > 0) {
+                void handleMarkGroupRead(group.viewerUnreadIds);
+              }
+              void runWithNotificationRole(targetRoleForAction, () =>
+                onNavigate?.('meetings')
+              );
+            }}
+            className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+          >
+            <span>{t('openMeetings')}</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        );
+      }
+      if (
+        actionCanDeskQard &&
+        group.type === 'loan_vote_requested' &&
+        (subjLower.includes('initiate vote') || subjLower.includes('ready to initiate')) &&
+        onOpenManagerDeskTab
+      ) {
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              if (group.viewerUnreadIds.length > 0) {
+                void handleMarkGroupRead(group.viewerUnreadIds);
+              }
+              void runWithNotificationRole(targetRoleForAction, () =>
+                onOpenManagerDeskTab('qard-hasan')
+              );
+            }}
+            className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+          >
+            <span>{t('reviewInDesk', { desk: deskLabel })}</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        );
+      }
+      if (
+        actionCanDeskContributions &&
+        group.type === 'contribution_placed_manager' &&
+        onOpenManagerDeskTab
+      ) {
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              if (group.viewerUnreadIds.length > 0) {
+                void handleMarkGroupRead(group.viewerUnreadIds);
+              }
+              void runWithNotificationRole(targetRoleForAction, () =>
+                onOpenManagerDeskTab('contributions')
+              );
+            }}
+            className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+          >
+            <span>{t('openDesk', { desk: deskLabel })}</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        );
+      }
+      if (
+        (group.type === 'loan_vote_requested' || group.type === 'decision_vote_requested') &&
+        actionCanAccessVoting &&
+        onNavigate
+      ) {
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              if (group.viewerUnreadIds.length > 0) {
+                void handleMarkGroupRead(group.viewerUnreadIds);
+              }
+              void runWithNotificationRole(targetRoleForAction, () => onNavigate('voting'));
+            }}
+            className="px-4 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50"
+          >
+            <span>{t('openVoting')}</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        );
+      }
+      if (
+        group.type === 'p2p_assignment_reassignment_needed' &&
+        canAccessCommitteeDeskTab('p2p-routing', actionRoleAccess) &&
+        onOpenManagerDeskTab
+      ) {
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              if (group.viewerUnreadIds.length > 0) {
+                void handleMarkGroupRead(group.viewerUnreadIds);
+              }
+              void runWithNotificationRole(targetRoleForAction, () =>
+                onOpenManagerDeskTab('p2p-routing')
+              );
+            }}
+            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60"
+          >
+            <span>{tNotif('p2pResponse.assignAnotherBtn')}</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        );
+      }
+      if (
+        (group.type === 'loan_shura_review_requested' ||
+          group.type === 'loan_shura_declined' ||
+          group.type === 'loan_shura_all_signed' ||
+          group.type === 'loan_accounts_handover' ||
+          group.type === 'loan_disbursed_active' ||
+          group.type === 'loan_approved_confirmation' ||
+          group.type === 'loan_rejected_notice' ||
+          group.type === 'loan_repayment_notice' ||
+          group.type === 'loan_repayment_rejected' ||
+          group.type === 'p2p_assignment_payment_details') &&
+        actionCanAccessMemberQard &&
+        onNavigate
+      ) {
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              if (group.viewerUnreadIds.length > 0) {
+                void handleMarkGroupRead(group.viewerUnreadIds);
+              }
+              void runWithNotificationRole(targetRoleForAction, () =>
+                onNavigate('qard-hasan')
+              );
+            }}
+            className="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
+          >
+            <span>{t('openQardHasan')}</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        );
+      }
+      return null;
+    })();
+
+    return (
+      <div
+        className={
+          layout === 'pane'
+            ? 'flex flex-wrap items-center gap-2.5'
+            : 'flex flex-wrap items-center gap-2 w-full shrink-0 [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:justify-center [&>button]:min-h-[44px] sm:[&>button]:min-h-0'
+        }
+      >
+        {primaryCta}
+        {group.viewerUnreadIds.length > 0 && (
+          <button
+            type="button"
+            onClick={() => void handleMarkGroupRead(group.viewerUnreadIds)}
+            className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#001E2B] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#082B39] inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
+          >
+            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t('markRead')}</span>
+          </button>
+        )}
+        {isStaff && group.queuedIds.length > 0 && workspace.connected && (
+          <button
+            type="button"
+            onClick={() => requestGmailSend(group.queuedIds.slice(0, 15))}
+            className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+          >
+            <Send className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>
+              {group.queuedIds.length > 1
+                ? t('sendGmailBatch', {
+                    count: Math.min(group.queuedIds.length, 15),
+                  })
+                : t('sendGmail')}
+            </span>
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const renderSupplementalPanels = (group: NotificationGroup, isDesktopPane = false) => {
+    const item = group.primary;
+    const matchedAssignment = item.relatedId
+      ? p2pAssignmentById.get(item.relatedId)
+      : undefined;
+
+    const p2pPanel = (() => {
+      if (
+        group.type === 'p2p_payment_assigned' &&
+        matchedAssignment &&
+        matchedAssignment.payerUserId === user.id
+      ) {
+        const pendingSiblings = matchedAssignment.batchGroupId
+          ? p2pAssignments.filter(
+              (a) =>
+                a.batchGroupId === matchedAssignment.batchGroupId &&
+                a.payerUserId === user.id &&
+                a.status === 'assigned'
+            )
+          : [matchedAssignment];
+        const siblingTotal = pendingSiblings.reduce(
+          (sum, a) => sum + (a.assignedAmount || 0),
+          0
+        );
+        return (
+          <P2pAssignmentResponsePanel
+            assignment={matchedAssignment}
+            currency={overviewCurrency}
+            batchSiblingCount={pendingSiblings.length}
+            batchTotalAmount={siblingTotal}
+            onSubmitted={async () => {
+              await loadNotifications();
+              await onRefresh();
+            }}
+          />
+        );
+      }
+      if (
+        group.type === 'p2p_assignment_payment_details' &&
+        matchedAssignment?.assigneePaymentDetails
+      ) {
+        const d = matchedAssignment.assigneePaymentDetails;
+        return (
+          <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/55 dark:bg-emerald-950/25 p-3.5 space-y-2 text-xs">
+            <div className="font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums">
+              {tNotif('p2pResponse.sharedDetailsTitle')} ·{' '}
+              {formatMoney(matchedAssignment.assignedAmount, overviewCurrency)}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-slate-700 dark:text-slate-200">
+              <div>
+                <span className="text-slate-500 dark:text-slate-400">
+                  {tNotif('p2pResponse.channelShort')}:{' '}
+                </span>
+                <span className="font-medium uppercase">{d.channel}</span> ·{' '}
+                <span className="font-medium">{d.providerName}</span>
+              </div>
+              <div className="font-mono tabular-nums">
+                <span className="text-slate-500 dark:text-slate-400 font-sans">
+                  {tNotif('p2pResponse.accountShort')}:{' '}
+                </span>
+                {d.senderAccount}
+              </div>
+              {d.referenceId && (
+                <div className="font-mono tabular-nums">
+                  <span className="text-slate-500 dark:text-slate-400 font-sans">
+                    {tNotif('p2pResponse.refShort')}:{' '}
+                  </span>
+                  {d.referenceId}
+                </div>
+              )}
+              {d.plannedDate && (
+                <div className="font-mono tabular-nums">
+                  <span className="text-slate-500 dark:text-slate-400 font-sans">
+                    {tNotif('p2pResponse.plannedDateShort')}:{' '}
+                  </span>
+                  {d.plannedDate}
+                </div>
+              )}
+              {d.note && (
+                <div className="sm:col-span-2 text-slate-600 dark:text-slate-300">{d.note}</div>
+              )}
+            </div>
+          </div>
+        );
+      }
+      return null;
+    })();
+
+    const recipientsBlock =
+      group.isBroadcast && isStaff ? (
+        <div className="pt-2 space-y-2">
+          <div className="text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+            {t('recipientsBreakdown', { count: group.items.length })}
+          </div>
+          <div
+            className={`border border-slate-200/75 dark:border-[#163948] rounded-xl bg-white/80 dark:bg-[#001E2B]/70 divide-y divide-slate-100 dark:divide-[#163948]/70 overflow-y-auto scrollbar-subtle ${
+              isDesktopPane ? 'max-h-56' : 'max-h-44'
+            }`}
+          >
+            {group.items.map((rec) => (
+              <div
+                key={rec.id}
+                className="px-3.5 py-2 flex items-center justify-between gap-3 text-xs min-w-0"
+              >
+                <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                  {rec.recipientName || rec.recipientEmail}
+                </span>
+                <span className="font-mono tabular-nums shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span
+                    className={
+                      rec.deliveryStatus === 'sent_via_gmail'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-400'
+                    }
+                  >
+                    {rec.deliveryStatus === 'sent_via_gmail'
+                      ? t('statusSent')
+                      : t('statusQueued')}
+                  </span>
+                  {' · '}
+                  {rec.readByRecipient ? t('statusRead') : t('statusUnread')}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null;
+
+    if (!p2pPanel && !recipientsBlock) return null;
+    return (
+      <div className="space-y-3">
+        {p2pPanel}
+        {recipientsBlock}
+      </div>
+    );
+  };
+
+  /* Mobile inline accordion row (< lg) */
+  const renderMobileNotificationRow = (group: NotificationGroup) => {
     const item = group.primary;
     const isExpanded = Boolean(expandedIds[group.id]);
     const isUnread = group.isUnread;
@@ -924,9 +1313,7 @@ export function NotificationsView({
         ? 'bg-red-50/40 dark:bg-red-950/15'
         : isUnread
           ? 'bg-emerald-50/35 dark:bg-emerald-950/15'
-          : 'bg-white dark:bg-slate-900/90';
-
-    const canOpenMeeting = group.type === 'meeting_scheduled' && Boolean(onNavigate);
+          : 'bg-transparent';
 
     return (
       <div key={group.id} className={`transition-colors ${rowBgClass}`}>
@@ -952,10 +1339,9 @@ export function NotificationsView({
           className={`group/notif w-full px-3.5 py-3.5 sm:px-5 sm:py-4 flex items-start gap-3 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/50 ${
             isPriorityAlert && isUnread
               ? 'hover:bg-red-50/75 dark:hover:bg-red-950/25'
-              : 'hover:bg-slate-50/90 dark:hover:bg-slate-800/60'
+              : 'hover:bg-slate-50/90 dark:hover:bg-[#082B39]/60'
           }`}
         >
-          {/* Category Icon Tile */}
           <div
             className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${visual.tileClass}`}
             aria-hidden="true"
@@ -963,7 +1349,6 @@ export function NotificationsView({
             <CategoryIcon className="w-4 h-4" />
           </div>
 
-          {/* Main Content */}
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -985,48 +1370,26 @@ export function NotificationsView({
                 </h3>
               </div>
 
-              {/* Timestamp + quick read + expand chevron */}
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="hidden sm:inline font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                  {formatDateTime(group.createdAt)}
-                </span>
-                {group.viewerUnreadIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleMarkGroupRead(group.viewerUnreadIds);
-                    }}
-                    title={t('markRead')}
-                    aria-label={t('markRead')}
-                    className="hidden sm:inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
-                  >
-                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                )}
-                <ChevronDown
-                  aria-hidden="true"
-                  className={`w-4 h-4 transition-transform duration-200 ${
-                    isExpanded
-                      ? 'rotate-180 text-emerald-600 dark:text-emerald-400'
-                      : 'text-slate-400 dark:text-slate-500 group-hover/notif:text-slate-600 dark:group-hover/notif:text-slate-300'
-                  }`}
-                />
-              </div>
+              <ChevronDown
+                aria-hidden="true"
+                className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                  isExpanded
+                    ? 'rotate-180 text-emerald-600 dark:text-emerald-400'
+                    : 'text-slate-400 dark:text-slate-500'
+                }`}
+              />
             </div>
 
             {!isExpanded && group.body && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 max-w-3xl">
+              <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
                 {group.body}
               </p>
             )}
 
-            {/* Unboxed Metadata Line */}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
               <span className={`font-medium ${visual.labelClass}`}>
                 {getTypeLabel(group.type)}
               </span>
-
               {isUnread && (
                 <>
                   <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
@@ -1043,29 +1406,7 @@ export function NotificationsView({
                   </span>
                 </>
               )}
-
-              {isMultiRoleUser &&
-                effectiveRoleScope === 'all_my_roles' &&
-                (() => {
-                  const targetRole = resolvePrimaryNotificationRoleForUser(
-                    item,
-                    user,
-                    availableRoles,
-                    roleAccess.activeSessionRole
-                  );
-                  if (!targetRole) return null;
-                  return (
-                    <>
-                      <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                        ·
-                      </span>
-                      <span className="font-medium text-teal-700 dark:text-teal-400">
-                        {translateRoleLabel(targetRole, locale)}
-                      </span>
-                    </>
-                  );
-                })()}
-
+              {renderRoleBadge(item)}
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                 ·
               </span>
@@ -1076,12 +1417,11 @@ export function NotificationsView({
                     <span>{t('broadcastToCount', { count: group.items.length })}</span>
                   </>
                 ) : (
-                  <span className="truncate max-w-[260px] sm:max-w-none">
+                  <span className="truncate max-w-[220px]">
                     {item.recipientName || item.recipientEmail}
                   </span>
                 )}
               </span>
-
               {group.queuedIds.length > 0 && isStaff && (
                 <>
                   <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
@@ -1092,21 +1432,16 @@ export function NotificationsView({
                   </span>
                 </>
               )}
-
-              <span
-                aria-hidden="true"
-                className="sm:hidden text-slate-300 dark:text-slate-700"
-              >
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                 ·
               </span>
-              <span className="sm:hidden font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
                 {formatDateTime(group.createdAt)}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Expanded Details */}
         <AnimatePresence initial={false}>
           {isExpanded && (
             <motion.div
@@ -1116,371 +1451,322 @@ export function NotificationsView({
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className="px-3.5 pb-4 pt-3 sm:pl-[4.25rem] sm:pr-5 sm:pb-5 flex flex-col lg:flex-row lg:items-start justify-between gap-4 border-t border-slate-100 dark:border-slate-800/80">
-                <div className="space-y-3 min-w-0 flex-1">
-                  <p className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed max-w-3xl whitespace-pre-line">
-                    {group.body}
-                  </p>
+              <div className="px-3.5 pb-4 pt-3 sm:px-5 sm:pb-5 space-y-3.5 border-t border-slate-100 dark:border-[#163948]/80">
+                <p className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                  {group.body}
+                </p>
 
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                    {!group.isBroadcast && (
-                      <>
-                        <span className="break-all">
-                          {t('toPrefix', { name: item.recipientName, email: item.recipientEmail })}
-                        </span>
-                        <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                          ·
-                        </span>
-                      </>
-                    )}
-                    <span>
-                      {t('deliveryPrefix')}{' '}
-                      {group.isBroadcast
-                        ? t('broadcastDeliverySummary', {
-                            sent: group.sentItems.length,
-                            queued: group.queuedIds.length,
-                            read: group.readCount,
-                            total: group.items.length,
-                          })
-                        : item.deliveryStatus === 'sent_via_gmail'
-                          ? t('sentViaGmailAt', { date: formatDateTime(item.sentAt) })
-                          : t('queuedOutbox')}
-                    </span>
-                  </div>
-
-                  {(() => {
-                    const matchedAssignment = item.relatedId
-                      ? p2pAssignmentById.get(item.relatedId)
-                      : undefined;
-                    if (
-                      group.type === 'p2p_payment_assigned' &&
-                      matchedAssignment &&
-                      matchedAssignment.payerUserId === user.id
-                    ) {
-                      const pendingSiblings = matchedAssignment.batchGroupId
-                        ? p2pAssignments.filter(
-                            (a) =>
-                              a.batchGroupId === matchedAssignment.batchGroupId &&
-                              a.payerUserId === user.id &&
-                              a.status === 'assigned'
-                          )
-                        : [matchedAssignment];
-                      const siblingTotal = pendingSiblings.reduce(
-                        (sum, a) => sum + (a.assignedAmount || 0),
-                        0
-                      );
-                      return (
-                        <P2pAssignmentResponsePanel
-                          assignment={matchedAssignment}
-                          currency={overviewCurrency}
-                          batchSiblingCount={pendingSiblings.length}
-                          batchTotalAmount={siblingTotal}
-                          onSubmitted={async () => {
-                            await loadNotifications();
-                            await onRefresh();
-                          }}
-                        />
-                      );
-                    }
-                    if (
-                      group.type === 'p2p_assignment_payment_details' &&
-                      matchedAssignment?.assigneePaymentDetails
-                    ) {
-                      const d = matchedAssignment.assigneePaymentDetails;
-                      return (
-                        <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/55 dark:bg-emerald-950/25 p-3 space-y-1.5 text-xs">
-                          <div className="font-semibold text-emerald-800 dark:text-emerald-300">
-                            {tNotif('p2pResponse.sharedDetailsTitle')} ·{' '}
-                            {formatMoney(matchedAssignment.assignedAmount, overviewCurrency)}
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-slate-700 dark:text-slate-200">
-                            <div>
-                              <span className="text-slate-500 dark:text-slate-400">
-                                {tNotif('p2pResponse.channelShort')}:{' '}
-                              </span>
-                              <span className="font-medium uppercase">{d.channel}</span> ·{' '}
-                              <span className="font-medium">{d.providerName}</span>
-                            </div>
-                            <div className="font-mono">
-                              <span className="text-slate-500 dark:text-slate-400 font-sans">
-                                {tNotif('p2pResponse.accountShort')}:{' '}
-                              </span>
-                              {d.senderAccount}
-                            </div>
-                            {d.referenceId && (
-                              <div className="font-mono">
-                                <span className="text-slate-500 dark:text-slate-400 font-sans">
-                                  {tNotif('p2pResponse.refShort')}:{' '}
-                                </span>
-                                {d.referenceId}
-                              </div>
-                            )}
-                            {d.plannedDate && (
-                              <div className="font-mono">
-                                <span className="text-slate-500 dark:text-slate-400 font-sans">
-                                  {tNotif('p2pResponse.plannedDateShort')}:{' '}
-                                </span>
-                                {d.plannedDate}
-                              </div>
-                            )}
-                            {d.note && (
-                              <div className="sm:col-span-2 text-slate-600 dark:text-slate-300">
-                                {d.note}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    }
-                    return null;
-                  })()}
-
-                  {group.isBroadcast && isStaff && (
-                    <div className="pt-1 space-y-1.5">
-                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        {t('recipientsBreakdown', { count: group.items.length })}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto scrollbar-subtle pr-1">
-                        {group.items.map((rec) => (
-                          <div
-                            key={rec.id}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/60 dark:border-slate-800/70 flex items-center justify-between gap-2 text-xs min-w-0"
-                          >
-                            <span className="truncate font-medium text-slate-700 dark:text-slate-200">
-                              {rec.recipientName || rec.recipientEmail}
-                            </span>
-                            <span className="font-mono shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
-                              {rec.deliveryStatus === 'sent_via_gmail'
-                                ? t('statusSent')
-                                : t('statusQueued')}{' '}
-                              · {rec.readByRecipient ? t('statusRead') : t('statusUnread')}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0 [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:justify-center [&>button]:min-h-[44px] sm:[&>button]:min-h-0">
-                  {(() => {
-                    const subjLower = group.title.toLowerCase();
-                    const targetRoleForAction: SessionRole =
-                      (effectiveRoleScope !== 'all_my_roles'
-                        ? effectiveRoleScope
-                        : resolvePrimaryNotificationRoleForUser(
-                            item,
-                            user,
-                            availableRoles,
-                            roleAccess.activeSessionRole
-                          )) || roleAccess.activeSessionRole;
-                    const actionRoleAccess = resolveRoleAccessForSessionRole(
-                      targetRoleForAction,
-                      { isSmsReceiver, availableSessionRoles: availableRoles }
-                    );
-                    const actionCanDeskQard = canAccessCommitteeDeskTab(
-                      'qard-hasan',
-                      actionRoleAccess
-                    );
-                    const actionCanDeskContributions = canAccessCommitteeDeskTab(
-                      'contributions',
-                      actionRoleAccess
-                    );
-                    const actionCanAccessMemberQard = canAccessDashboardSection(
-                      'qard-hasan',
-                      actionRoleAccess
-                    );
-                    const actionCanAccessVoting = canAccessDashboardSection(
-                      'voting',
-                      actionRoleAccess
-                    );
-                    const deskLabel = getDeskLabel(
-                      actionRoleAccess.baseRole,
-                      locale,
-                      actionRoleAccess.activeSessionRole
-                    );
-
-                    if (canOpenMeeting) {
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (group.viewerUnreadIds.length > 0) {
-                              void handleMarkGroupRead(group.viewerUnreadIds);
-                            }
-                            void runWithNotificationRole(targetRoleForAction, () =>
-                              onNavigate?.('meetings')
-                            );
-                          }}
-                          className="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          <span>{t('openMeetings')}</span>
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      );
-                    }
-                    if (
-                      actionCanDeskQard &&
-                      group.type === 'loan_vote_requested' &&
-                      (subjLower.includes('initiate vote') ||
-                        subjLower.includes('ready to initiate')) &&
-                      onOpenManagerDeskTab
-                    ) {
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (group.viewerUnreadIds.length > 0) {
-                              void handleMarkGroupRead(group.viewerUnreadIds);
-                            }
-                            void runWithNotificationRole(targetRoleForAction, () =>
-                              onOpenManagerDeskTab('qard-hasan')
-                            );
-                          }}
-                          className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          <span>{t('reviewInDesk', { desk: deskLabel })}</span>
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      );
-                    }
-                    if (
-                      actionCanDeskContributions &&
-                      group.type === 'contribution_placed_manager' &&
-                      onOpenManagerDeskTab
-                    ) {
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (group.viewerUnreadIds.length > 0) {
-                              void handleMarkGroupRead(group.viewerUnreadIds);
-                            }
-                            void runWithNotificationRole(targetRoleForAction, () =>
-                              onOpenManagerDeskTab('contributions')
-                            );
-                          }}
-                          className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          <span>{t('openDesk', { desk: deskLabel })}</span>
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      );
-                    }
-                    if (
-                      (group.type === 'loan_vote_requested' ||
-                        group.type === 'decision_vote_requested') &&
-                      actionCanAccessVoting &&
-                      onNavigate
-                    ) {
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (group.viewerUnreadIds.length > 0) {
-                              void handleMarkGroupRead(group.viewerUnreadIds);
-                            }
-                            void runWithNotificationRole(targetRoleForAction, () =>
-                              onNavigate('voting')
-                            );
-                          }}
-                          className="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          <span>{t('openVoting')}</span>
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      );
-                    }
-                    if (
-                      group.type === 'p2p_assignment_reassignment_needed' &&
-                      canAccessCommitteeDeskTab('p2p-routing', actionRoleAccess) &&
-                      onOpenManagerDeskTab
-                    ) {
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (group.viewerUnreadIds.length > 0) {
-                              void handleMarkGroupRead(group.viewerUnreadIds);
-                            }
-                            void runWithNotificationRole(targetRoleForAction, () =>
-                              onOpenManagerDeskTab('p2p-routing')
-                            );
-                          }}
-                          className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          <span>{tNotif('p2pResponse.assignAnotherBtn')}</span>
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      );
-                    }
-                    if (
-                      (group.type === 'loan_shura_review_requested' ||
-                        group.type === 'loan_shura_declined' ||
-                        group.type === 'loan_shura_all_signed' ||
-                        group.type === 'loan_accounts_handover' ||
-                        group.type === 'loan_disbursed_active' ||
-                        group.type === 'loan_approved_confirmation' ||
-                        group.type === 'loan_rejected_notice' ||
-                        group.type === 'loan_repayment_notice' ||
-                        group.type === 'loan_repayment_rejected' ||
-                        group.type === 'p2p_assignment_payment_details') &&
-                      actionCanAccessMemberQard &&
-                      onNavigate
-                    ) {
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (group.viewerUnreadIds.length > 0) {
-                              void handleMarkGroupRead(group.viewerUnreadIds);
-                            }
-                            void runWithNotificationRole(targetRoleForAction, () =>
-                              onNavigate('qard-hasan')
-                            );
-                          }}
-                          className="px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          <span>{t('openQardHasan')}</span>
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      );
-                    }
-                    return null;
-                  })()}
-                  {group.viewerUnreadIds.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void handleMarkGroupRead(group.viewerUnreadIds)}
-                      className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                    >
-                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t('markRead')}</span>
-                    </button>
-                  )}
-                  {isStaff && group.queuedIds.length > 0 && workspace.connected && (
-                    <button
-                      type="button"
-                      onClick={() => requestGmailSend(group.queuedIds.slice(0, 15))}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                    >
-                      <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>
-                        {group.queuedIds.length > 1
-                          ? t('sendGmailBatch', {
-                              count: Math.min(group.queuedIds.length, 15),
-                            })
-                          : t('sendGmail')}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  {!group.isBroadcast && (
+                    <>
+                      <span className="break-all">
+                        {t('toPrefix', { name: item.recipientName, email: item.recipientEmail })}
                       </span>
-                    </button>
+                      <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                        ·
+                      </span>
+                    </>
                   )}
+                  <span>
+                    {t('deliveryPrefix')}{' '}
+                    {group.isBroadcast
+                      ? t('broadcastDeliverySummary', {
+                          sent: group.sentItems.length,
+                          queued: group.queuedIds.length,
+                          read: group.readCount,
+                          total: group.items.length,
+                        })
+                      : item.deliveryStatus === 'sent_via_gmail'
+                        ? t('sentViaGmailAt', { date: formatDateTime(item.sentAt) })
+                        : t('queuedOutbox')}
+                  </span>
                 </div>
+
+                {renderSupplementalPanels(group, false)}
+                {renderActionButtons(group, 'inline')}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
+    );
+  };
+
+  /* Desktop master-list row (lg+) */
+  const renderDesktopListRow = (group: NotificationGroup) => {
+    const item = group.primary;
+    const isSelected = activeDesktopGroup?.id === group.id;
+    const isUnread = group.isUnread;
+    const isPriorityAlert = isMeetingOrNoticeBoardNotification(item);
+    const visual = getCategoryVisual(group.type, isUnread, isPriorityAlert);
+    const CategoryIcon = visual.Icon;
+
+    const rowStateClass = isSelected
+      ? 'bg-emerald-50/85 dark:bg-[#082B39]'
+      : isUnread && isPriorityAlert
+        ? 'bg-red-50/35 dark:bg-red-950/15 hover:bg-red-50/70 dark:hover:bg-red-950/25'
+        : isUnread
+          ? 'bg-emerald-50/25 dark:bg-emerald-950/10 hover:bg-slate-50/90 dark:hover:bg-[#04232E]'
+          : 'bg-transparent hover:bg-slate-50/90 dark:hover:bg-[#04232E]';
+
+    return (
+      <div
+        key={group.id}
+        role="button"
+        tabIndex={0}
+        aria-pressed={isSelected}
+        onClick={() => setSelectedGroupId(group.id)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setSelectedGroupId(group.id);
+          }
+        }}
+        className={`group/row w-full px-4 py-3.5 flex items-start gap-3 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/50 ${rowStateClass}`}
+      >
+        <div
+          className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${visual.tileClass}`}
+          aria-hidden="true"
+        >
+          <CategoryIcon className="w-4 h-4" />
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              {isUnread &&
+                (isPriorityAlert ? (
+                  <NotificationBlinkMarker
+                    variant="red"
+                    size="sm"
+                    label="Unread meeting or notice board notification"
+                  />
+                ) : (
+                  <span
+                    className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-[#00ED64] shrink-0"
+                    aria-hidden="true"
+                  />
+                ))}
+              <h3
+                className={`text-[13px] leading-snug line-clamp-1 ${
+                  isUnread
+                    ? 'font-semibold text-slate-900 dark:text-white'
+                    : isSelected
+                      ? 'font-semibold text-slate-900 dark:text-slate-100'
+                      : 'font-medium text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {group.title}
+              </h3>
+            </div>
+
+            <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0 mt-0.5">
+              {formatDateTime(group.createdAt)}
+            </span>
+          </div>
+
+          {group.body && (
+            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+              {group.body}
+            </p>
+          )}
+
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <div className="flex items-center gap-x-1.5 text-[11px] min-w-0 truncate">
+              <span className={`font-medium truncate ${visual.labelClass}`}>
+                {getTypeLabel(group.type)}
+              </span>
+              {group.isBroadcast && (
+                <>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                    ·
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 shrink-0 tabular-nums">
+                    <Users className="w-3 h-3" aria-hidden="true" />
+                    {group.items.length}
+                  </span>
+                </>
+              )}
+              {group.queuedIds.length > 0 && isStaff && (
+                <>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                    ·
+                  </span>
+                  <span className="font-medium text-amber-700 dark:text-amber-400 shrink-0">
+                    {t('statusQueued')}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {group.viewerUnreadIds.length > 0 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void handleMarkGroupRead(group.viewerUnreadIds);
+                }}
+                title={t('markRead')}
+                aria-label={t('markRead')}
+                className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 inline-flex items-center justify-center w-6 h-6 rounded-md text-slate-400 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:bg-emerald-100/70 dark:hover:bg-emerald-950/60 transition-all cursor-pointer shrink-0"
+              >
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  /* Desktop right reading pane (lg+) */
+  const renderDesktopReadingPane = () => {
+    if (!activeDesktopGroup) {
+      return (
+        <div className="h-full flex flex-col items-center justify-center text-center p-10 space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-[#082B39] text-slate-400 dark:text-slate-500 flex items-center justify-center">
+            <Inbox className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+              {t('selectNotificationTitle')}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs">
+              {t('selectNotificationDesc')}
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    const group = activeDesktopGroup;
+    const item = group.primary;
+    const isUnread = group.isUnread;
+    const isPriorityAlert = isMeetingOrNoticeBoardNotification(item);
+    const visual = getCategoryVisual(group.type, isUnread, isPriorityAlert);
+    const CategoryIcon = visual.Icon;
+
+    return (
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.article
+          key={group.id}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+          className="flex flex-col h-full min-h-[480px]"
+        >
+          {/* Reading Content */}
+          <div className="flex-1 p-6 xl:p-8 space-y-5 overflow-y-auto scrollbar-subtle">
+            <div className="max-w-2xl xl:max-w-3xl space-y-5">
+              {/* Reading Header */}
+              <div className="flex items-start gap-4">
+                <div
+                  className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 mt-0.5 ${visual.tileClass}`}
+                  aria-hidden="true"
+                >
+                  <CategoryIcon className="w-5 h-5" />
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                    <span className={`font-semibold ${visual.labelClass}`}>
+                      {getTypeLabel(group.type)}
+                    </span>
+                    {isUnread && (
+                      <>
+                        <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                          ·
+                        </span>
+                        <span
+                          className={`font-semibold ${
+                            isPriorityAlert
+                              ? 'text-red-600 dark:text-red-400'
+                              : 'text-emerald-700 dark:text-[#00ED64]'
+                          }`}
+                        >
+                          {tNotif('bell.newLabel')}
+                        </span>
+                      </>
+                    )}
+                    {renderRoleBadge(item)}
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                      ·
+                    </span>
+                    <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      {formatDateTime(group.createdAt)}
+                    </span>
+                  </div>
+
+                  <h3 className="font-display text-lg xl:text-[21px] font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
+                    {group.title}
+                  </h3>
+                </div>
+              </div>
+
+              {/* Quiet Recipient & Delivery Metadata Strip */}
+              <div className="py-3 border-y border-slate-200/75 dark:border-[#163948] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+                <div className="inline-flex items-center gap-1.5 min-w-0">
+                  {group.isBroadcast ? (
+                    <>
+                      <Users className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
+                      <span className="font-medium tabular-nums">
+                        {t('broadcastToCount', { count: group.items.length })}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="break-all">
+                      {t('toPrefix', {
+                        name: item.recipientName,
+                        email: item.recipientEmail,
+                      })}
+                    </span>
+                  )}
+                </div>
+
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 hidden sm:inline">
+                  ·
+                </span>
+
+                <div className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                  {t('deliveryPrefix')}{' '}
+                  <span
+                    className={
+                      group.queuedIds.length > 0 && isStaff
+                        ? 'text-amber-700 dark:text-amber-400 font-medium'
+                        : 'text-emerald-700 dark:text-emerald-400 font-medium'
+                    }
+                  >
+                    {group.isBroadcast
+                      ? t('broadcastDeliverySummary', {
+                          sent: group.sentItems.length,
+                          queued: group.queuedIds.length,
+                          read: group.readCount,
+                          total: group.items.length,
+                        })
+                      : item.deliveryStatus === 'sent_via_gmail'
+                        ? t('sentViaGmailAt', { date: formatDateTime(item.sentAt) })
+                        : t('queuedOutbox')}
+                  </span>
+                </div>
+              </div>
+
+              {/* Message Body */}
+              <div className="text-[14px] text-slate-700 dark:text-slate-200 leading-[1.75] whitespace-pre-line">
+                {group.body}
+              </div>
+
+              {/* P2P / Broadcast Recipients */}
+              {renderSupplementalPanels(group, true)}
+            </div>
+          </div>
+
+          {/* Sticky Bottom Action Bar */}
+          <div className="px-6 xl:px-8 py-4 border-t border-slate-200/75 dark:border-[#163948] bg-white/75 dark:bg-[#001E2B]/80 backdrop-blur-sm flex items-center justify-between gap-3">
+            {renderActionButtons(group, 'pane')}
+          </div>
+        </motion.article>
+      </AnimatePresence>
     );
   };
 
@@ -1498,7 +1784,7 @@ export function NotificationsView({
             <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{t('eyebrow')}</span>
           </div>
-          <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+          <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
             {t('heading')}
           </h2>
           {/* Unboxed inline summary strip */}
@@ -1506,7 +1792,7 @@ export function NotificationsView({
             <span
               className={
                 unreadGroupsCount > 0
-                  ? 'font-semibold text-emerald-700 dark:text-emerald-400'
+                  ? 'font-semibold text-emerald-700 dark:text-[#00ED64]'
                   : undefined
               }
             >
@@ -1535,16 +1821,19 @@ export function NotificationsView({
           </div>
         </div>
 
-        {/* Utility Actions */}
+        {/* Focused Header Utility Actions (staff manual Gmail tools live cleanly in the inbox footer) */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {unreadViewerIds.length > 0 && (
             <button
               type="button"
               disabled={markingAllRead}
               onClick={() => void handleMarkAllRead()}
-              className="min-h-[40px] sm:h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-emerald-300 dark:hover:border-emerald-700 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[40px] sm:h-9 px-3.5 rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#02232d] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-emerald-300 dark:hover:border-emerald-700 hover:bg-emerald-50/50 dark:hover:bg-[#082B39] disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
             >
-              <CheckCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <CheckCheck
+                className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00ED64] shrink-0"
+                aria-hidden="true"
+              />
               <span>{t('markAllRead')}</span>
             </button>
           )}
@@ -1556,10 +1845,10 @@ export function NotificationsView({
               onClick={() =>
                 pushReady ? void handleSendTestPush() : void handleEnablePushAlerts(false)
               }
-              className={`min-h-[40px] sm:h-9 px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
+              className={`min-h-[40px] sm:h-9 px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${
                 pushReady
-                  ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/60'
-                  : 'border-amber-300 dark:border-amber-800 bg-amber-50/85 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 hover:bg-amber-100/85 dark:hover:bg-amber-950/60'
+                  ? 'border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/80 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/55'
+                  : 'border-amber-300 dark:border-amber-800 bg-amber-50/85 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 hover:bg-amber-100/85 dark:hover:bg-amber-950/55'
               }`}
             >
               <BellRing className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1578,10 +1867,10 @@ export function NotificationsView({
             onClick={() => setShowSettings((prev) => !prev)}
             aria-expanded={showSettings}
             aria-controls="notification-settings-panel"
-            className={`min-h-[40px] sm:h-9 px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`min-h-[40px] sm:h-9 px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50 ${
               showSettings
                 ? 'border-teal-400 dark:border-teal-600 bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200'
-                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-300 dark:hover:border-teal-700 hover:bg-teal-50/40 dark:hover:bg-teal-950/25'
+                : 'border-slate-200 dark:border-[#163948] bg-white dark:bg-[#02232d] text-slate-700 dark:text-slate-200 hover:border-teal-300 dark:hover:border-teal-700 hover:bg-teal-50/40 dark:hover:bg-[#082B39]'
             }`}
           >
             <SlidersHorizontal
@@ -1596,20 +1885,10 @@ export function NotificationsView({
               aria-hidden="true"
             />
           </button>
-
-          {isStaff && (
-            <GoogleSignInButton
-              compact
-              workspace={workspace}
-              connecting={connectingGoogle}
-              onConnect={() => void onConnectGoogle()}
-              onDisconnect={() => void onDisconnectGoogle()}
-            />
-          )}
         </div>
       </header>
 
-      {/* Collapsible Settings & Push Device Panel */}
+      {/* Collapsible Settings & Push Device Panel — 2-Column on Desktop */}
       <AnimatePresence initial={false}>
         {showSettings && (
           <motion.section
@@ -1618,120 +1897,125 @@ export function NotificationsView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="bg-white/95 dark:bg-slate-900/95 border border-slate-200/85 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4"
+            className="amanah-card-slate border rounded-2xl p-4 sm:p-6"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
-                <Volume2 className="w-4 h-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />
-                <span>{t('prefsHeading')}</span>
-              </div>
-              {savingPrefs && (
-                <span className="text-xs font-mono text-teal-600 dark:text-teal-400">
-                  {t('saving')}
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-              {(
-                [
-                  { key: 'pushAlerts', label: t('prefPushAlerts') },
-                  { key: 'inAppAlerts', label: t('prefInAppAlerts') },
-                  { key: 'soundEnabled', label: t('prefSoundEnabled') },
-                  { key: 'emailBallots', label: t('prefEmailBallots') },
-                  { key: 'emailRepayments', label: t('prefEmailRepayments') },
-                ] as const
-              ).map((item) => (
-                <label
-                  key={item.key}
-                  className="min-h-[44px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200/75 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/50 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:border-teal-300 dark:hover:border-teal-800 transition-colors"
-                >
-                  <span className="font-medium truncate">{item.label}</span>
-                  <input
-                    type="checkbox"
-                    checked={
-                      item.key === 'pushAlerts'
-                        ? prefs.pushAlerts !== false
-                        : Boolean(prefs[item.key])
-                    }
-                    onChange={() => void handleTogglePreference(item.key)}
-                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600 shrink-0"
-                  />
-                </label>
-              ))}
-            </div>
-
-            {/* Firebase Cloud Messaging Device & Push Controls */}
-            <div className="pt-3.5 border-t border-slate-200/75 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5 text-xs min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-900/60 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
-                  <Smartphone className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <div className="space-y-0.5 min-w-0">
-                  <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span>{t('push.cardTitle')}</span>
-                    <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="font-mono tabular-nums text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                      {t('push.devicesRegistered', { count: pushStatus?.devicesCount || 0 })}
-                    </span>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+              {/* Alert Preferences */}
+              <div className="lg:col-span-6 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
+                    <Volume2 className="w-4 h-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                    <span>{t('prefsHeading')}</span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
-                    {pushCaps.isIosSafariNeedsInstall
-                      ? t('push.iosInstallRequired')
-                      : !pushCaps.supported
-                        ? t('push.browserUnsupported')
-                        : pushCaps.permission === 'denied'
-                          ? t('push.permissionDenied')
-                          : pushStatus && !pushStatus.configuredClient
-                            ? t('push.vapidMissing')
-                            : pushStatus && !pushStatus.configuredServer
-                              ? t('push.serverCredsMissing')
-                              : t('push.cardDesc')}
-                  </p>
+                  {savingPrefs && (
+                    <span className="text-xs font-mono text-teal-600 dark:text-teal-400">
+                      {t('saving')}
+                    </span>
+                  )}
+                </div>
+
+                <div className="divide-y divide-slate-100 dark:divide-[#163948] border-y border-slate-100 dark:border-[#163948]">
+                  {(
+                    [
+                      { key: 'pushAlerts', label: t('prefPushAlerts') },
+                      { key: 'inAppAlerts', label: t('prefInAppAlerts') },
+                      { key: 'soundEnabled', label: t('prefSoundEnabled') },
+                      { key: 'emailBallots', label: t('prefEmailBallots') },
+                      { key: 'emailRepayments', label: t('prefEmailRepayments') },
+                    ] as const
+                  ).map((item) => (
+                    <label
+                      key={item.key}
+                      className="min-h-[44px] flex items-center justify-between gap-3 py-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer hover:text-slate-900 dark:hover:text-white transition-colors"
+                    >
+                      <span className="font-medium">{item.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={
+                          item.key === 'pushAlerts'
+                            ? prefs.pushAlerts !== false
+                            : Boolean(prefs[item.key])
+                        }
+                        onChange={() => void handleTogglePreference(item.key)}
+                        className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 dark:bg-[#001E2B] text-emerald-600 focus:ring-emerald-600 shrink-0 cursor-pointer"
+                      />
+                    </label>
+                  ))}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  disabled={pushBusy || !pushCaps.supported}
-                  onClick={() => void handleEnablePushAlerts(false)}
-                  className="min-h-[40px] sm:h-9 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{pushBusy ? t('push.working') : t('push.syncDeviceBtn')}</span>
-                </button>
-                {(pushStatus?.devicesCount || 0) > 0 && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={pushTestBusy}
-                      onClick={() => void handleSendTestPush()}
-                      className="min-h-[40px] sm:h-9 px-3 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                    >
-                      <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{pushTestBusy ? t('push.working') : t('push.testPushBtn')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pushBusy}
-                      onClick={() => void handleDisablePushOnDevice()}
-                      className="min-h-[40px] sm:h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                    >
-                      <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t('push.removeDeviceBtn')}</span>
-                    </button>
-                  </>
-                )}
+              {/* Firebase Cloud Messaging Device & Push Controls */}
+              <div className="lg:col-span-6 lg:border-l lg:border-slate-200/75 dark:lg:border-[#163948] lg:pl-8 flex flex-col justify-between gap-4">
+                <div className="flex items-start gap-3 text-xs min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-900/60 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
+                    <Smartphone className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1 min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span>{t('push.cardTitle')}</span>
+                      <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="font-mono tabular-nums text-xs font-medium text-emerald-700 dark:text-[#00ED64]">
+                        {t('push.devicesRegistered', { count: pushStatus?.devicesCount || 0 })}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-lg">
+                      {pushCaps.isIosSafariNeedsInstall
+                        ? t('push.iosInstallRequired')
+                        : !pushCaps.supported
+                          ? t('push.browserUnsupported')
+                          : pushCaps.permission === 'denied'
+                            ? t('push.permissionDenied')
+                            : pushStatus && !pushStatus.configuredClient
+                              ? t('push.vapidMissing')
+                              : pushStatus && !pushStatus.configuredServer
+                                ? t('push.serverCredsMissing')
+                                : t('push.cardDesc')}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={pushBusy || !pushCaps.supported}
+                    onClick={() => void handleEnablePushAlerts(false)}
+                    className="min-h-[40px] sm:h-9 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{pushBusy ? t('push.working') : t('push.syncDeviceBtn')}</span>
+                  </button>
+                  {(pushStatus?.devicesCount || 0) > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={pushTestBusy}
+                        onClick={() => void handleSendTestPush()}
+                        className="min-h-[40px] sm:h-9 px-3.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                      >
+                        <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{pushTestBusy ? t('push.working') : t('push.testPushBtn')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pushBusy}
+                        onClick={() => void handleDisablePushOnDevice()}
+                        className="min-h-[40px] sm:h-9 px-3.5 rounded-xl border border-slate-200 dark:border-[#163948] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#082B39] disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                      >
+                        <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t('push.removeDeviceBtn')}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           </motion.section>
         )}
       </AnimatePresence>
 
-      {/* Upcoming Meetings — Rendered with Meetings Page Card Design */}
+      {/* Upcoming Meetings — Full-width single card or balanced 2-column grid */}
       {filteredUpcomingMeetings.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 px-0.5">
@@ -1745,14 +2029,18 @@ export function NotificationsView({
               <button
                 type="button"
                 onClick={() => onNavigate('meetings')}
-                className="text-xs font-semibold text-teal-700 dark:text-teal-300 hover:text-emerald-700 dark:hover:text-emerald-200 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                className="text-xs font-semibold text-teal-700 dark:text-teal-300 hover:text-emerald-700 dark:hover:text-[#00ED64] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>{t('viewAllMeetings')}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <div
+            className={`grid grid-cols-1 gap-3.5 ${
+              filteredUpcomingMeetings.length >= 2 ? 'lg:grid-cols-2' : ''
+            }`}
+          >
             {filteredUpcomingMeetings.map((m) => {
               const hasUnreadMeetingAlert =
                 notifications.some(
@@ -1794,15 +2082,18 @@ export function NotificationsView({
         </section>
       )}
 
-      {/* Unified Search, Role Scope, Status & Topic Toolbar */}
-      <section className="bg-white/95 dark:bg-slate-900/95 border border-slate-200/85 dark:border-slate-800 rounded-2xl overflow-hidden">
+      {/* Unified Single-Elevation Inbox Workspace (Master-Detail Split on lg+, Accordion on < lg) */}
+      <section
+        aria-label={t('eyebrow')}
+        className="amanah-card-slate border rounded-2xl overflow-hidden"
+      >
         {/* Optional Multi-Role Scope Strip */}
         {isMultiRoleUser && (
-          <div className="px-3.5 pt-3 pb-2.5 sm:px-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+          <div className="px-3.5 pt-3 pb-2.5 sm:px-5 border-b border-slate-100 dark:border-[#163948]/80 flex items-center justify-between gap-2">
             <div
               role="tablist"
               aria-label={t('roleFilterAria')}
-              className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth items-center gap-1 p-0.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 w-full sm:w-fit max-w-full"
+              className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth items-center gap-1 p-0.5 rounded-xl bg-slate-100/90 dark:bg-[#01141C] w-full sm:w-fit max-w-full"
             >
               {availableRoles.map((roleOpt) => {
                 const active = effectiveRoleScope === roleOpt;
@@ -1837,7 +2128,7 @@ export function NotificationsView({
                           className={`font-mono tabular-nums text-[11px] font-semibold ${
                             active
                               ? 'text-teal-50'
-                              : 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-emerald-700 dark:text-[#00ED64]'
                           }`}
                         >
                           {unread}
@@ -1875,7 +2166,7 @@ export function NotificationsView({
                       className={`font-mono tabular-nums text-[11px] font-semibold ${
                         effectiveRoleScope === 'all_my_roles'
                           ? 'text-teal-50'
-                          : 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-emerald-700 dark:text-[#00ED64]'
                       }`}
                     >
                       {roleUnreadCounts.all_my_roles}
@@ -1887,10 +2178,9 @@ export function NotificationsView({
           </div>
         )}
 
-        {/* Search + Status Filter + Staff Dispatch Actions */}
-        <div className="p-3.5 sm:px-4 sm:py-3 flex flex-col gap-3">
+        {/* Toolbar: Search + Status Filter + Topic Underline Tabs */}
+        <div className="px-3.5 pt-3.5 pb-0 sm:px-5 sm:pt-4 border-b border-slate-200/80 dark:border-[#163948] space-y-3">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-            {/* Search Input */}
             <div className="relative flex-1 min-w-0 lg:max-w-sm">
               <Search
                 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -1902,23 +2192,22 @@ export function NotificationsView({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('searchPlaceholder')}
                 aria-label={t('searchPlaceholder')}
-                className="w-full h-10 sm:h-9 pl-9 pr-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/75 dark:bg-slate-950/60 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                className="w-full h-10 sm:h-9 pl-9 pr-9 rounded-xl border border-slate-200 dark:border-[#163948] bg-slate-50/75 dark:bg-[#01141C] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label={t('clearSearch')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md inline-flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md inline-flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-[#082B39] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-2">
-              {/* Status Segmented Filter */}
-              <div className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth items-center gap-1 p-0.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 w-full sm:w-fit max-w-full">
+            <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth items-center gap-1 p-0.5 rounded-xl bg-slate-100/90 dark:bg-[#01141C] w-full sm:w-fit max-w-full">
                 {(
                   [
                     { id: 'all', label: t('filterAll', { count: groupedNotifications.length }) },
@@ -1955,40 +2244,21 @@ export function NotificationsView({
                 })}
               </div>
 
-              {isStaff && (
-                <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={generatingReminders}
-                    onClick={handleGenerateReminders}
-                    title={t('triggerRemindersBtn')}
-                    className="h-10 sm:h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-800 dark:text-slate-200 hover:border-amber-300 dark:hover:border-amber-700 hover:bg-amber-50/50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
-                  >
-                    <Bell className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
-                    <span className="truncate">
-                      {generatingReminders ? t('generatingReminders') : t('triggerRemindersBtn')}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={!workspace.connected || queuedItems.length === 0 || sendingGmail}
-                    onClick={() => requestGmailSend(undefined)}
-                    title={t('sendQueuedGmail', { count: Math.min(queuedItems.length, 15) })}
-                    className="h-10 sm:h-9 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0 whitespace-nowrap"
-                  >
-                    <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">
-                      {t('sendQueuedGmail', { count: Math.min(queuedItems.length, 15) })}
-                    </span>
-                  </button>
-                </div>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#082B39] transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t('clearFilters')}</span>
+                </button>
               )}
             </div>
           </div>
 
           {/* Horizontal Underline Topic Tabs */}
-          <div className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth items-center gap-4 sm:gap-5 border-t border-slate-100 dark:border-slate-800/80 pt-2.5 -mb-1">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar scroll-smooth items-center gap-5 pt-0.5">
             {(
               [
                 { id: 'all', label: t('topicAll') },
@@ -2008,9 +2278,9 @@ export function NotificationsView({
                     setCategoryFilter(cat.id);
                     scrollFilterButtonWithNeighbors(e.currentTarget);
                   }}
-                  className={`relative pb-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`relative pb-2.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     active
-                      ? 'text-emerald-700 dark:text-emerald-400'
+                      ? 'text-emerald-700 dark:text-[#00ED64]'
                       : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -2019,7 +2289,7 @@ export function NotificationsView({
                     <motion.span
                       layoutId="notif-topic-underline"
                       transition={{ type: 'spring', stiffness: 400, damping: 34 }}
-                      className="absolute left-0 right-0 bottom-0 h-0.5 rounded-full bg-emerald-600 dark:bg-emerald-400"
+                      className="absolute left-0 right-0 bottom-0 h-0.5 rounded-full bg-emerald-600 dark:bg-[#00ED64]"
                     />
                   )}
                 </button>
@@ -2027,25 +2297,35 @@ export function NotificationsView({
             })}
           </div>
         </div>
-      </section>
 
-      {/* Notification Inbox List (single elevated container with hairline dividers) */}
-      <section aria-label={t('eyebrow')}>
+        {/* Inbox Body */}
         {loading ? (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="p-4 sm:px-5 flex items-start gap-3">
-                <Skeleton width={36} height={36} borderRadius={12} />
-                <div className="flex-1 space-y-2 min-w-0">
-                  <Skeleton width="52%" height={15} />
-                  <Skeleton width="82%" height={12} />
-                  <Skeleton width={210} height={11} />
+          <div className="grid grid-cols-1 lg:grid-cols-12 lg:min-h-[420px]">
+            <div className="lg:col-span-5 xl:col-span-4 divide-y divide-slate-100 dark:divide-[#163948]/80 lg:border-r lg:border-slate-200/80 dark:lg:border-[#163948]">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="p-4 flex items-start gap-3">
+                  <Skeleton width={36} height={36} borderRadius={12} />
+                  <div className="flex-1 space-y-2 min-w-0">
+                    <Skeleton width="62%" height={14} />
+                    <Skeleton width="88%" height={11} />
+                    <Skeleton width={140} height={10} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden lg:block lg:col-span-7 xl:col-span-8 p-8 space-y-5 bg-slate-50/45 dark:bg-[#01141C]/50">
+              <div className="flex items-start gap-4">
+                <Skeleton width={44} height={44} borderRadius={16} />
+                <div className="flex-1 space-y-2">
+                  <Skeleton width={180} height={12} />
+                  <Skeleton width="70%" height={22} />
                 </div>
               </div>
-            ))}
+              <Skeleton width="100%" height={14} count={4} />
+            </div>
           </div>
         ) : loadError ? (
-          <div className="bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900/60 rounded-2xl p-8 text-center space-y-3">
+          <div className="p-10 text-center space-y-3">
             <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
               <AlertCircle className="w-5 h-5" aria-hidden="true" />
             </div>
@@ -2067,15 +2347,13 @@ export function NotificationsView({
             </button>
           </div>
         ) : visibleGroups.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800 rounded-2xl p-10 text-center space-y-3">
-            <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mx-auto">
+          <div className="p-12 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-[#082B39] text-slate-400 dark:text-slate-500 flex items-center justify-center mx-auto">
               <Inbox className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                {hasActiveFilters
-                  ? t('emptySearchTitle')
-                  : t('emptyCaughtUpTitle')}
+                {hasActiveFilters ? t('emptySearchTitle') : t('emptyCaughtUpTitle')}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
                 {hasActiveFilters ? t('emptyFiltered') : t('emptyCaughtUpDesc')}
@@ -2085,40 +2363,138 @@ export function NotificationsView({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#001E2B] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#082B39] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t('clearFilters')}</span>
               </button>
             )}
           </div>
-        ) : shouldSplitUnreadSections ? (
-          <div className="space-y-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800 rounded-2xl overflow-hidden">
-              <div className="px-4 py-2.5 sm:px-5 border-b border-slate-100 dark:border-slate-800/80 bg-emerald-50/40 dark:bg-emerald-950/20 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums">
-                  {t('sectionUnread', { count: unreadVisibleGroups.length })}
-                </span>
+        ) : (
+          <>
+            {/* Desktop Two-Pane Split Inbox (lg+) */}
+            <div className="hidden lg:grid lg:grid-cols-12 h-[min(68vh,740px)] min-h-[500px]">
+              {/* Left Scrollable List */}
+              <div className="lg:col-span-5 xl:col-span-4 border-r border-slate-200/80 dark:border-[#163948] overflow-y-auto scrollbar-subtle">
+                {shouldSplitUnreadSections ? (
+                  <>
+                    <div className="sticky top-0 z-10 px-4 py-2 border-b border-slate-200/70 dark:border-[#163948] bg-emerald-50/90 dark:bg-[#062925]/95 backdrop-blur-sm">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800 dark:text-[#00ED64] tabular-nums">
+                        {t('sectionUnread', { count: unreadVisibleGroups.length })}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-100 dark:divide-[#163948]/70">
+                      {unreadVisibleGroups.map(renderDesktopListRow)}
+                    </div>
+
+                    <div className="sticky top-0 z-10 px-4 py-2 border-y border-slate-200/70 dark:border-[#163948] bg-slate-50/95 dark:bg-[#01141C]/95 backdrop-blur-sm">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400 tabular-nums">
+                        {t('sectionEarlier', { count: readVisibleGroups.length })}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-100 dark:divide-[#163948]/70">
+                      {readVisibleGroups.map(renderDesktopListRow)}
+                    </div>
+                  </>
+                ) : (
+                  <div className="divide-y divide-slate-100 dark:divide-[#163948]/70">
+                    {visibleGroups.map(renderDesktopListRow)}
+                  </div>
+                )}
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {unreadVisibleGroups.map(renderNotificationRow)}
+
+              {/* Right Spacious Reading Pane */}
+              <div className="lg:col-span-7 xl:col-span-8 min-w-0 bg-slate-50/45 dark:bg-[#01141C]/50 overflow-hidden">
+                {renderDesktopReadingPane()}
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800 rounded-2xl overflow-hidden">
-              <div className="px-4 py-2.5 sm:px-5 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-950/40 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 tabular-nums">
-                  {t('sectionEarlier', { count: readVisibleGroups.length })}
-                </span>
-              </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {readVisibleGroups.map(renderNotificationRow)}
-              </div>
+            {/* Mobile Inline Accordion List (< lg) */}
+            <div className="lg:hidden">
+              {shouldSplitUnreadSections ? (
+                <>
+                  <div className="px-4 py-2.5 border-b border-slate-100 dark:border-[#163948]/80 bg-emerald-50/40 dark:bg-[#062925]/60">
+                    <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums">
+                      {t('sectionUnread', { count: unreadVisibleGroups.length })}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-slate-100 dark:divide-[#163948]/80">
+                    {unreadVisibleGroups.map(renderMobileNotificationRow)}
+                  </div>
+
+                  <div className="px-4 py-2.5 border-y border-slate-100 dark:border-[#163948]/80 bg-slate-50/80 dark:bg-[#01141C]/60">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 tabular-nums">
+                      {t('sectionEarlier', { count: readVisibleGroups.length })}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-slate-100 dark:divide-[#163948]/80">
+                    {readVisibleGroups.map(renderMobileNotificationRow)}
+                  </div>
+                </>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-[#163948]/80">
+                  {visibleGroups.map(renderMobileNotificationRow)}
+                </div>
+              )}
             </div>
-          </div>
-        ) : (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800 rounded-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80">
-            {visibleGroups.map(renderNotificationRow)}
+          </>
+        )}
+
+        {/* Quiet Staff Manual Email Dispatch Footer Bar */}
+        {isStaff && (
+          <div className="px-4 py-3 sm:px-5 border-t border-slate-200/80 dark:border-[#163948] bg-slate-50/75 dark:bg-[#01141C]/75 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <Mail className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                {t('staffDispatchLabel')}
+              </span>
+              {queuedItems.length > 0 && (
+                <>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                    ·
+                  </span>
+                  <span className="font-mono tabular-nums text-amber-700 dark:text-amber-400">
+                    {t('summaryQueued', { count: queuedGroupsCount })}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={generatingReminders}
+                onClick={handleGenerateReminders}
+                title={t('triggerRemindersBtn')}
+                className="min-h-[38px] sm:h-8 px-3 rounded-lg border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#02232d] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-300 dark:hover:border-amber-700 hover:bg-amber-50/50 dark:hover:bg-[#082B39] disabled:opacity-50 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Bell className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+                <span>
+                  {generatingReminders ? t('generatingReminders') : t('triggerRemindersBtn')}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!workspace.connected || queuedItems.length === 0 || sendingGmail}
+                onClick={() => requestGmailSend(undefined)}
+                title={t('sendQueuedGmail', { count: Math.min(queuedItems.length, 15) })}
+                className="min-h-[38px] sm:h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {t('sendQueuedGmail', { count: Math.min(queuedItems.length, 15) })}
+                </span>
+              </button>
+
+              <GoogleSignInButton
+                compact
+                workspace={workspace}
+                connecting={connectingGoogle}
+                onConnect={() => void onConnectGoogle()}
+                onDisconnect={() => void onDisconnectGoogle()}
+              />
+            </div>
           </div>
         )}
       </section>
