@@ -23,12 +23,14 @@ import {
 import { useTranslations } from 'next-intl';
 import type {
   FundConfig,
+  MemberPrimaryBankInfo,
   P2pPaymentAssignment,
   P2pTargetLoanOption,
   PublicUser,
   ReceiptAiExtraction,
   SettlementChannel,
 } from '../../types/cooperative.ts';
+import { api } from '../../utils/api.ts';
 import { isCentralAccountConfigured } from '../../utils/centralAccount.ts';
 import {
   BANK_PROVIDERS,
@@ -154,6 +156,23 @@ async function copyTextSafely(value: string): Promise<boolean> {
   }
 }
 
+function matchBankProviderOption(rawBank: string): string {
+  const needle = rawBank.trim().toLowerCase();
+  if (!needle) return BANK_PROVIDERS[0];
+  const exact = BANK_PROVIDERS.find((p) => p.toLowerCase() === needle);
+  if (exact) return exact;
+  const partial = BANK_PROVIDERS.find(
+    (p) => p.toLowerCase().includes(needle) || needle.includes(p.toLowerCase())
+  );
+  return partial || rawBank.trim();
+}
+
+function maskPreviewAccount(value: string): string {
+  const clean = value.trim();
+  if (clean.length <= 4) return clean;
+  return `••••${clean.slice(-4)}`;
+}
+
 export function SubmitCapitalDepositModal({
   open,
   onClose,
@@ -222,6 +241,11 @@ export function SubmitCapitalDepositModal({
 
   const [mounted, setMounted] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [fetchedBankInfo, setFetchedBankInfo] = useState<MemberPrimaryBankInfo | null>(
+    () => user.registrationDetails?.primaryBankInfo || null
+  );
+  const [loadingBankInfo, setLoadingBankInfo] = useState(false);
+  const [useDefaultBank, setUseDefaultBank] = useState(false);
   const modalTokenRef = useRef<symbol | null>(null);
   if (!modalTokenRef.current) {
     modalTokenRef.current = Symbol('SubmitCapitalDepositModal');
@@ -230,6 +254,62 @@ export function SubmitCapitalDepositModal({
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!open) {
+      setUseDefaultBank(false);
+      return;
+    }
+    if (user.registrationDetails?.primaryBankInfo) {
+      setFetchedBankInfo(user.registrationDetails.primaryBankInfo);
+      return;
+    }
+    if (user.role === 'admin' || user.status !== 'active') return;
+    let cancelled = false;
+    setLoadingBankInfo(true);
+    api
+      .getProfile()
+      .then((res) => {
+        if (!cancelled) {
+          setFetchedBankInfo(res.user.registrationDetails?.primaryBankInfo || null);
+        }
+      })
+      .catch(() => {
+        // Silent fallback: member can still fill bank fields manually.
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingBankInfo(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, user.id, user.role, user.status, user.registrationDetails?.primaryBankInfo]);
+
+  const defaultBankInfo = useMemo<MemberPrimaryBankInfo | null>(() => {
+    const raw = user.registrationDetails?.primaryBankInfo ?? fetchedBankInfo;
+    if (!raw || (!raw.bankName?.trim() && !raw.accountNo?.trim())) return null;
+    return {
+      bankName: (raw.bankName || '').trim(),
+      branchName: (raw.branchName || '').trim(),
+      accountName: (raw.accountName || '').trim(),
+      accountNo: (raw.accountNo || '').trim(),
+    };
+  }, [user.registrationDetails?.primaryBankInfo, fetchedBankInfo]);
+
+  function handleToggleDefaultBank(checked: boolean) {
+    setUseDefaultBank(checked);
+    if (checked && defaultBankInfo) {
+      if (defaultBankInfo.bankName) {
+        onProviderNameChange(matchBankProviderOption(defaultBankInfo.bankName));
+      }
+      onSenderAccountHolderChange(defaultBankInfo.accountName || user.name || '');
+      onSenderAccountChange(defaultBankInfo.accountNo || '');
+    } else if (!checked) {
+      onProviderNameChange(BANK_PROVIDERS[0]);
+      onSenderAccountHolderChange('');
+      onSenderAccountChange('');
+    }
+  }
 
   useBodyScrollLock(open);
 
@@ -1233,6 +1313,53 @@ export function SubmitCapitalDepositModal({
                         <span>{tm('bankTransferSectionTitle')}</span>
                       </div>
 
+                      {/* From My Default Bank Toggle */}
+                      {loadingBankInfo ? (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {tm('defaultBankLoadingHint')}
+                        </p>
+                      ) : defaultBankInfo ? (
+                        <label
+                          htmlFor="capital-deposit-use-default-bank"
+                          className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+                            useDefaultBank
+                              ? 'border-emerald-500/70 dark:border-emerald-500/60 bg-emerald-50/70 dark:bg-emerald-950/30'
+                              : 'border-slate-200 dark:border-[#163948] bg-white/80 dark:bg-[#01131B] hover:border-emerald-400/70'
+                          }`}
+                        >
+                          <input
+                            id="capital-deposit-use-default-bank"
+                            type="checkbox"
+                            checked={useDefaultBank}
+                            onChange={(e) => handleToggleDefaultBank(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-[#163948] dark:bg-[#01131B] text-emerald-700 focus:ring-emerald-600 cursor-pointer shrink-0"
+                          />
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <span className="block text-xs font-semibold text-slate-900 dark:text-white">
+                              {tm('useDefaultBankLabel')}
+                            </span>
+                            <span className="block text-[11px] text-slate-600 dark:text-slate-300 break-words">
+                              {tm('useDefaultBankHint', {
+                                bank: defaultBankInfo.bankName || '—',
+                                holder: defaultBankInfo.accountName || user.name || '—',
+                                account: defaultBankInfo.accountNo
+                                  ? maskPreviewAccount(defaultBankInfo.accountNo)
+                                  : '—',
+                              })}
+                            </span>
+                            {!useDefaultBank && (
+                              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                                {tm('useDefaultBankManualHint')}
+                              </span>
+                            )}
+                          </div>
+                        </label>
+                      ) : (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 rounded-xl border border-dashed border-slate-200 dark:border-[#163948] bg-white/60 dark:bg-[#01131B]/60 px-3 py-2">
+                          {tm('noDefaultBankSavedHint')}
+                        </p>
+                      )}
+
                       {/* Bank Name (Sent From) */}
                       <div>
                         <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
@@ -1241,7 +1368,10 @@ export function SubmitCapitalDepositModal({
                         <ProviderSelect
                           options={BANK_PROVIDERS}
                           value={providerName}
-                          onChange={onProviderNameChange}
+                          onChange={(next) => {
+                            if (useDefaultBank) setUseDefaultBank(false);
+                            onProviderNameChange(next);
+                          }}
                           placeholder={t('searchAllBdBanks', { count: BANK_PROVIDERS.length })}
                         />
                       </div>
@@ -1260,7 +1390,10 @@ export function SubmitCapitalDepositModal({
                             type="text"
                             required
                             value={senderAccountHolder}
-                            onChange={(e) => onSenderAccountHolderChange(e.target.value)}
+                            onChange={(e) => {
+                              if (useDefaultBank) setUseDefaultBank(false);
+                              onSenderAccountHolderChange(e.target.value);
+                            }}
                             placeholder={t('accountHolderPlaceholder')}
                             className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] text-slate-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                           />
@@ -1279,7 +1412,10 @@ export function SubmitCapitalDepositModal({
                             type="text"
                             required
                             value={senderAccount}
-                            onChange={(e) => onSenderAccountChange(e.target.value)}
+                            onChange={(e) => {
+                              if (useDefaultBank) setUseDefaultBank(false);
+                              onSenderAccountChange(e.target.value);
+                            }}
                             placeholder="2050-XXXX-XXXX"
                             className="w-full min-h-[42px] px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] text-slate-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                           />
