@@ -269,7 +269,7 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
     expect(resolveProjectStartMonth({ projectStartDate: '2026-04-15' })).toBe('2026-04');
 
     expect(computeEffectiveMemberStartMonth('2026-01-05T00:00:00Z', '2026-03')).toBe('2026-03');
-    expect(computeEffectiveMemberStartMonth('2026-05-10T00:00:00Z', '2026-03')).toBe('2026-05');
+    expect(computeEffectiveMemberStartMonth('2026-05-10T00:00:00Z', '2026-03')).toBe('2026-03');
 
     expect(
       isContributionOnOrAfterProjectStart(
@@ -309,9 +309,9 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
     expect(janTariqBoard?.totalContributed).toBe(20000);
     expect(janTariqBoard?.consistencyScore).toBe(100);
     expect(janTariqBoard?.currentStreakMonths).toBe(4);
-    // Expected due pool: mem-1 (Jan..Apr = 4 * 5000 = 20000) + mem-2 (Feb..Apr = 3 * 5000 = 15000) = 35000
-    expect(janOverview.treasury.thisMonthDueTarget).toBe(35000);
-    expect(janOverview.treasury.thisMonthDueRemaining).toBe(10000);
+    // Expected due pool: both mem-1 and mem-2 start at projectStartDate (Jan..Apr = 2 * 4 * 5000 = 40000)
+    expect(janOverview.treasury.thisMonthDueTarget).toBe(40000);
+    expect(janOverview.treasury.thisMonthDueRemaining).toBe(15000);
 
     // Move projectStartDate to 2026-03-01: excludes Jan & Feb contributions (10,000) and Feb loan (4,000 + its repayments)
     const marState = buildFixtureState('2026-03-01');

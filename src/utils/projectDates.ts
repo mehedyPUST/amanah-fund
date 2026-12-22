@@ -28,19 +28,16 @@ export function resolveProjectStartMonth(
 }
 
 /**
- * Computes the effective YYYY-MM billing start month for a member:
- * never earlier than the cooperative's official projectStartDate.
+ * Returns the effective YYYY-MM billing start month for a member.
+ * By cooperative policy, every member's accounting starts from the
+ * admin-configured projectStartDate regardless of when they joined.
  */
 export function computeEffectiveMemberStartMonth(
-  joinedAt: string | undefined,
+  _joinedAt: string | undefined,
   projectStartYm: string,
-  fallbackYm?: string
+  _fallbackYm?: string
 ): string {
-  const rawJoined =
-    joinedAt && /^\d{4}-\d{2}/.test(joinedAt)
-      ? joinedAt.slice(0, 7)
-      : fallbackYm || projectStartYm;
-  return rawJoined > projectStartYm ? rawJoined : projectStartYm;
+  return projectStartYm;
 }
 
 export function getContributionMonthKey(

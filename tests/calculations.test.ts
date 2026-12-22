@@ -905,7 +905,7 @@ describe('Calculation fixes & financial precision', () => {
     expect(febSummary.monthDueRemaining).toBe(0);
   });
 
-  it('computeAnnualContributionGoalSummary excludes pre-project-start and pre-join months from yearly goal and current month due target', () => {
+  it('computeAnnualContributionGoalSummary excludes pre-project-start months and anchors all members to projectStartDate', () => {
     const state = makeCalculationState();
     state.fundConfig.monthlyContributionAmount = 3000;
     state.fundConfig.monthlyContributionSchedule = [
@@ -934,7 +934,7 @@ describe('Calculation fixes & financial precision', () => {
     expect(preStartSummary.elapsedMonths).toBe(0);
     expect(preStartSummary.monthlyBuckets.every((b) => b.targetAmount === 0 && !b.isActiveMonth)).toBe(true);
 
-    // Case 2: Project starts Jan 2026, member joins Dec 2026 -> only Dec 2026 (3000) counts, not Jan-Nov 5000
+    // Case 2: Project starts Jan 2026, member joins Dec 2026 -> full project year (11 * 5000 + 3000 = 58000) still applies
     state.fundConfig.projectStartDate = '2026-01-01';
     const lateJoinSummary = computeAnnualContributionGoalSummary({
       user: { id: 'u-m2', joinedAt: '2026-12-15T00:00:00.000Z' },
@@ -945,15 +945,15 @@ describe('Calculation fixes & financial precision', () => {
       currentMonthIndex: 11,
       nowBillingMonth: '2026-12',
     });
-    expect(lateJoinSummary.defaultYearlyGoal).toBe(3000);
-    expect(lateJoinSummary.yearlyGoal).toBe(3000);
-    expect(lateJoinSummary.activeMonthsCount).toBe(1);
-    expect(lateJoinSummary.monthlyPaceTarget).toBe(3000);
+    expect(lateJoinSummary.defaultYearlyGoal).toBe(58000);
+    expect(lateJoinSummary.yearlyGoal).toBe(58000);
+    expect(lateJoinSummary.activeMonthsCount).toBe(12);
+    expect(lateJoinSummary.monthlyPaceTarget).toBeCloseTo(58000 / 12, 2);
     expect(lateJoinSummary.currentMonthTarget).toBe(3000);
     expect(lateJoinSummary.isCurrentMonthBeforeStart).toBe(false);
-    expect(lateJoinSummary.elapsedMonths).toBe(1);
-    expect(lateJoinSummary.expectedToDate).toBe(3000);
-    expect(lateJoinSummary.monthlyBuckets.slice(0, 11).every((b) => b.targetAmount === 0)).toBe(true);
+    expect(lateJoinSummary.elapsedMonths).toBe(12);
+    expect(lateJoinSummary.expectedToDate).toBe(58000);
+    expect(lateJoinSummary.monthlyBuckets.slice(0, 11).every((b) => b.targetAmount === 5000)).toBe(true);
     expect(lateJoinSummary.monthlyBuckets[11].targetAmount).toBe(3000);
 
     // Case 3: Full-year member since Jan 2026 with tiered schedule (11 * 5000 + 3000 = 58000)
@@ -1252,7 +1252,7 @@ describe('Calculation fixes & financial precision', () => {
     const janLateJoiner = janSheet.rows.find((r) => r.userId === 'u-m2');
     expect(janDual?.thisMonth.repaidAmount).toBe(2000);
     expect(janDual?.dueHasanaAmount).toBe(8000);
-    expect(janLateJoiner?.contributionStatus).toBe('paid');
+    expect(janLateJoiner?.contributionStatus).toBe('due');
   });
 
   it('skips already-settled months in FIFO allocation and sums custom annual goal buckets exactly', () => {
