@@ -94,7 +94,7 @@ function VoteDeadlineCountdown({ deadlineIso }: CountdownProps) {
 }
 
 const SURFACE_CARD =
-  'bg-white dark:bg-[#021923] border border-slate-200/85 dark:border-[#123342]/90 rounded-2xl';
+  'amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl transition-all duration-200';
 const INPUT_BASE =
   'w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-[13px] rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600/60 transition-colors';
 
@@ -854,24 +854,26 @@ export function VotingView({
       className="space-y-5"
     >
       {/* Unified Header + Executive Governance KPI Strip */}
-      <section className={`${SURFACE_CARD} overflow-hidden`}>
+      <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 rounded-2xl overflow-hidden transition-all duration-200">
         <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                 {roleContextLabel}
               </span>
               {isAdmin && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>{t('adminAuditBannerTitle')}</span>
+                  <span className="text-sky-700 dark:text-sky-400 font-medium">
+                    {t('adminAuditBannerTitle')}
+                  </span>
                 </>
               )}
             </div>
             <h2 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white text-balance">
               {t('mainHeading')}
             </h2>
-            <p className="text-[13px] text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
+            <p className="text-[13px] text-slate-600 dark:text-slate-300/90 max-w-2xl leading-relaxed">
               {t('mainSubtitle')}
             </p>
           </div>
@@ -880,7 +882,7 @@ export function VotingView({
             <button
               type="button"
               onClick={() => setShowCreatePoll((v) => !v)}
-              className="w-full sm:w-auto justify-center min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition-colors active:scale-[0.98]"
+              className="w-full sm:w-auto justify-center min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-800 hover:to-teal-800 dark:from-emerald-600 dark:to-teal-600 dark:hover:from-emerald-500 dark:hover:to-teal-500 text-white text-xs font-medium shadow-sm shadow-emerald-700/25 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
             >
               {showCreatePoll ? (
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -892,49 +894,54 @@ export function VotingView({
           )}
         </div>
 
-        {/* Hairline-divided 4-column KPI strip (no nested cards) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-slate-200/80 dark:border-[#123342]/80">
+        {/* Hairline-divided 4-column semantic KPI strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-emerald-200/70 dark:border-emerald-900/50 bg-white/60 dark:bg-[#01141C]/45">
           {[
             {
               label: t('kpiOpenBallots'),
               value: totalOpenCount,
-              highlight: false,
+              valueClass: 'text-sky-700 dark:text-sky-300',
+              labelClass: 'text-sky-800/80 dark:text-sky-300/80',
             },
             {
               label: isAdmin ? t('kpiAwaitingReveal') : t('kpiActionNeeded'),
               value: actionNeededCount,
-              highlight: actionNeededCount > 0,
+              valueClass:
+                actionNeededCount > 0
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-slate-700 dark:text-slate-300',
+              labelClass: 'text-amber-800/80 dark:text-amber-300/80',
             },
             {
               label: t('kpiVotesCast'),
               value: totalVotesCastOpen,
-              highlight: false,
+              valueClass: 'text-violet-700 dark:text-violet-300',
+              labelClass: 'text-violet-800/80 dark:text-violet-300/80',
             },
             {
               label: t('kpiCompleted'),
               value: totalCompletedCount,
-              highlight: false,
+              valueClass: 'text-emerald-700 dark:text-emerald-400',
+              labelClass: 'text-emerald-800/80 dark:text-emerald-300/80',
             },
           ].map((stat, idx) => (
             <div
               key={stat.label}
               className={`px-5 py-3.5 ${
-                idx % 2 === 1 ? 'border-l border-slate-200/80 dark:border-[#123342]/80' : ''
+                idx % 2 === 1
+                  ? 'border-l border-emerald-200/60 dark:border-[#123342]/80'
+                  : ''
               } ${
                 idx >= 2
-                  ? 'border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-[#123342]/80'
+                  ? 'border-t lg:border-t-0 lg:border-l border-emerald-200/60 dark:border-[#123342]/80'
                   : ''
               }`}
             >
-              <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              <div className={`text-xs font-medium truncate ${stat.labelClass}`}>
                 {stat.label}
               </div>
               <div
-                className={`mt-1 text-2xl font-semibold font-mono tabular-nums tracking-tight ${
-                  stat.highlight
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-slate-900 dark:text-white'
-                }`}
+                className={`mt-1 text-2xl font-semibold font-mono tabular-nums tracking-tight ${stat.valueClass}`}
               >
                 {loading ? '—' : stat.value}
               </div>
@@ -1131,11 +1138,11 @@ export function VotingView({
       {isAdmin && (
         <div
           role="note"
-          className="px-4 py-3 rounded-xl border border-slate-200/85 dark:border-[#123342]/90 bg-slate-50/90 dark:bg-[#01141C]/80 text-xs text-slate-700 dark:text-slate-300 flex items-center gap-2.5"
+          className="amanah-card-sky backdrop-blur-xl px-4 py-3 rounded-xl border text-xs text-sky-900 dark:text-sky-100 flex items-center gap-2.5"
         >
-          <Lock className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+          <Lock className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" aria-hidden="true" />
           <span>
-            <strong className="text-slate-900 dark:text-white">{t('adminAuditBannerTitle')}</strong>{' '}
+            <strong className="font-semibold">{t('adminAuditBannerTitle')}</strong>{' '}
             {t('adminAuditBannerDesc')}
           </span>
         </div>
@@ -1144,9 +1151,9 @@ export function VotingView({
       {!isVerifiedMember && !isAdmin && (
         <div
           role="alert"
-          className="px-4 py-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2.5"
+          className="amanah-card-amber backdrop-blur-xl px-4 py-3 rounded-xl border text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2.5"
         >
-          <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <ShieldAlert className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" aria-hidden="true" />
           <span>
             {t('restrictedAccountPrefix')}{' '}
             <strong>
@@ -1166,7 +1173,7 @@ export function VotingView({
           <div
             role="tablist"
             aria-label={t('mainHeading')}
-            className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#01141C] border border-slate-200/80 dark:border-[#123342]"
+            className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-100/95 dark:bg-[#01141C] border border-slate-200/80 dark:border-[#123342]"
           >
             {statusTabs.map((tab) => {
               const active = statusView === tab.id;
@@ -1179,7 +1186,7 @@ export function VotingView({
                   onClick={() => setStatusView(tab.id)}
                   className={`relative px-3 py-1.5 min-h-[36px] sm:min-h-[32px] text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     active
-                      ? 'text-slate-900 dark:text-white'
+                      ? 'text-emerald-800 dark:text-emerald-300'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -1187,7 +1194,7 @@ export function VotingView({
                     <motion.span
                       layoutId="voting-status-tab"
                       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs"
+                      className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
                     />
                   )}
                   <span className="relative z-10">{tab.label}</span>
@@ -1197,9 +1204,25 @@ export function VotingView({
           </div>
 
           {/* Category Filter Segmented Control */}
-          <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#01141C] border border-slate-200/80 dark:border-[#123342]">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-xl bg-slate-100/95 dark:bg-[#01141C] border border-slate-200/80 dark:border-[#123342]">
             {categoryTabs.map((tab) => {
               const active = categoryFilter === tab.id;
+              const activeTextClass =
+                tab.id === 'loans'
+                  ? 'text-amber-700 dark:text-amber-300'
+                  : tab.id === 'polls'
+                    ? 'text-violet-700 dark:text-violet-300'
+                    : tab.id === 'investments'
+                      ? 'text-teal-700 dark:text-teal-300'
+                      : 'text-emerald-800 dark:text-emerald-300';
+              const activeRingClass =
+                tab.id === 'loans'
+                  ? 'ring-amber-500/30'
+                  : tab.id === 'polls'
+                    ? 'ring-violet-500/30'
+                    : tab.id === 'investments'
+                      ? 'ring-teal-500/30'
+                      : 'ring-emerald-500/25';
               return (
                 <button
                   key={tab.id}
@@ -1207,7 +1230,7 @@ export function VotingView({
                   onClick={() => setCategoryFilter(tab.id)}
                   className={`relative px-3 py-1.5 min-h-[36px] sm:min-h-[32px] text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     active
-                      ? 'text-emerald-800 dark:text-emerald-300'
+                      ? activeTextClass
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -1215,7 +1238,7 @@ export function VotingView({
                     <motion.span
                       layoutId="voting-category-tab"
                       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs"
+                      className={`absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ${activeRingClass}`}
                     />
                   )}
                   <span className="relative z-10">{tab.label}</span>
@@ -1312,11 +1335,11 @@ export function VotingView({
               {/* Section 1: Qard Hasan Loan Ballots (Shura & Admin) */}
               {showLoans && (statusView === 'active' || filteredOpenLoans.length > 0) && (
                 <section className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-[#123342]/80 pb-2">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  <div className="flex items-center justify-between border-b border-amber-200/70 dark:border-amber-900/40 pb-2">
+                    <h3 className="text-sm font-semibold text-amber-800 dark:text-amber-300">
                       {t('loanVotingHeading')}
                     </h3>
-                    <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                    <span className="text-xs text-amber-700/80 dark:text-amber-300/80 font-mono tabular-nums font-medium">
                       {t('activeCount', { count: filteredOpenLoans.length })}
                     </span>
                   </div>
@@ -1356,7 +1379,16 @@ export function VotingView({
                           loan.status === 'pending_vote' && !isRevealed && !deadlinePassed;
 
                         return (
-                          <article key={loan.id} className={`${SURFACE_CARD} p-5 sm:p-6 space-y-5`}>
+                          <article
+                            key={loan.id}
+                            className={`${
+                              votingOpen
+                                ? 'amanah-card-amber'
+                                : isRevealed || loan.status === 'approved_pending_disbursement'
+                                  ? 'amanah-card-emerald'
+                                  : 'amanah-card-slate'
+                            } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-5 transition-all duration-200`}
+                          >
                             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_312px] gap-6 items-start">
                               {/* Left: Proposal Brief */}
                               <div className="space-y-3 min-w-0">
@@ -1475,7 +1507,7 @@ export function VotingView({
                                         initial={{ scaleX: 0 }}
                                         animate={{ scaleX: 1 }}
                                         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                                        className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500"
+                                        className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-teal-500"
                                         style={{ width: `${progressPct}%`, originX: 0 }}
                                       />
                                     </div>
@@ -1751,11 +1783,11 @@ export function VotingView({
               {/* Section 2: General & Policy Decision Polls */}
               {showPolls && (statusView === 'active' || filteredOpenPolls.length > 0) && (
                 <section className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-[#123342]/80 pb-2">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  <div className="flex items-center justify-between border-b border-violet-200/70 dark:border-violet-900/40 pb-2">
+                    <h3 className="text-sm font-semibold text-violet-800 dark:text-violet-300">
                       {t('decisionPollsHeading')}
                     </h3>
-                    <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                    <span className="text-xs text-violet-700/80 dark:text-violet-300/80 font-mono tabular-nums font-medium">
                       {t('ongoingCount', { count: filteredOpenPolls.length })}
                     </span>
                   </div>
@@ -1781,12 +1813,15 @@ export function VotingView({
                         const ledgerExpanded = Boolean(expandedAdminLedgers[poll.id]);
 
                         return (
-                          <article key={poll.id} className={`${SURFACE_CARD} p-5 sm:p-6 space-y-5`}>
+                          <article
+                            key={poll.id}
+                            className="amanah-card-violet backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-5 transition-all duration-200"
+                          >
                             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_312px] gap-6 items-start">
                               {/* Left: Poll Context */}
                               <div className="space-y-2.5 min-w-0">
                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                                  <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                  <span className="font-semibold text-violet-700 dark:text-violet-400">
                                     {formatCategory(poll.category)}
                                   </span>
                                   <span aria-hidden="true">·</span>
@@ -1910,7 +1945,7 @@ export function VotingView({
                                           initial={{ scaleX: 0 }}
                                           animate={{ scaleX: 1 }}
                                           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                                          className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500"
+                                          className="h-full rounded-full bg-gradient-to-r from-violet-600 to-indigo-500"
                                           style={{ width: `${pct}%`, originX: 0 }}
                                         />
                                       </div>
@@ -1963,15 +1998,15 @@ export function VotingView({
                                             }
                                             className={`min-h-[44px] px-3.5 py-2.5 rounded-xl border text-xs font-medium text-left flex items-center gap-2.5 cursor-pointer transition-colors disabled:opacity-50 ${
                                               selected
-                                                ? 'border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
-                                                : 'border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#052735]'
+                                                ? 'border-violet-600 bg-violet-100/80 dark:bg-violet-950/50 text-violet-950 dark:text-violet-100'
+                                                : 'border-slate-200/90 dark:border-[#163948] bg-white/90 dark:bg-[#01131B] text-slate-700 dark:text-slate-300 hover:bg-violet-50/70 dark:hover:bg-[#052735]'
                                             }`}
                                           >
                                             <span
                                               aria-hidden="true"
                                               className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
                                                 selected
-                                                  ? 'border-emerald-700 bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 text-white'
+                                                  ? 'border-violet-700 bg-violet-700 dark:border-violet-500 dark:bg-violet-500 text-white'
                                                   : 'border-slate-300 dark:border-slate-600'
                                               }`}
                                             >
@@ -2000,7 +2035,7 @@ export function VotingView({
                                         type="button"
                                         disabled={!canVoteThisPoll || busyId === `poll-${poll.id}`}
                                         onClick={() => void handlePollVote(poll.id)}
-                                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors active:scale-[0.98]"
+                                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-xl bg-gradient-to-r from-violet-700 to-indigo-600 hover:from-violet-800 hover:to-indigo-700 dark:from-violet-600 dark:to-indigo-500 text-white text-xs font-medium shadow-sm shadow-violet-700/20 cursor-pointer disabled:opacity-50 whitespace-nowrap transition-all active:scale-[0.98]"
                                       >
                                         {isOpenBallot ? t('submitOpenVote') : t('submitSecretVote')}
                                       </button>
@@ -2103,11 +2138,11 @@ export function VotingView({
               {showInvestments &&
                 (statusView === 'active' || filteredOpenProjects.length > 0) && (
                   <section className="space-y-3">
-                    <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-[#123342]/80 pb-2">
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    <div className="flex items-center justify-between border-b border-teal-200/70 dark:border-teal-900/40 pb-2">
+                      <h3 className="text-sm font-semibold text-teal-800 dark:text-teal-300">
                         {t('investmentsHeading')}
                       </h3>
-                      <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                      <span className="text-xs text-teal-700/80 dark:text-teal-300/80 font-mono tabular-nums font-medium">
                         {t('openForVoteCount', { count: filteredOpenProjects.length })}
                       </span>
                     </div>
@@ -2145,12 +2180,12 @@ export function VotingView({
                           return (
                             <article
                               key={proj.id}
-                              className={`${SURFACE_CARD} p-5 sm:p-6 space-y-5`}
+                              className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-5 transition-all duration-200"
                             >
                               <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_312px] gap-6 items-start">
                                 <div className="space-y-3 min-w-0">
                                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                                    <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                    <span className="font-semibold text-teal-700 dark:text-teal-400">
                                       {proj.shariahStructure}
                                     </span>
                                     <span aria-hidden="true">·</span>
@@ -2222,7 +2257,7 @@ export function VotingView({
                                           initial={{ scaleX: 0 }}
                                           animate={{ scaleX: 1 }}
                                           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                                          className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500"
+                                          className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500"
                                           style={{ width: `${progressPct}%`, originX: 0 }}
                                         />
                                       </div>
@@ -2404,7 +2439,7 @@ export function VotingView({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200/80 dark:border-[#123342]/80 text-slate-500 dark:text-slate-400 font-medium bg-slate-50/70 dark:bg-[#01141C]/60">
+                  <tr className="border-b border-slate-200/80 dark:border-[#123342]/80 text-slate-600 dark:text-slate-300 font-medium bg-emerald-50/55 dark:bg-[#01141C]/80">
                     <th className="py-2.5 px-5 whitespace-nowrap">{t('archiveColType')}</th>
                     <th className="py-2.5 px-4">{t('archiveColProposal')}</th>
                     <th className="py-2.5 px-4 text-right whitespace-nowrap">
@@ -2423,9 +2458,9 @@ export function VotingView({
                       return (
                         <tr
                           key={poll.id}
-                          className="hover:bg-slate-50/70 dark:hover:bg-[#052735]/40 transition-colors"
+                          className="hover:bg-violet-50/40 dark:hover:bg-[#052735]/40 transition-colors"
                         >
-                          <td className="py-3 px-5 whitespace-nowrap font-medium text-emerald-700 dark:text-emerald-400">
+                          <td className="py-3 px-5 whitespace-nowrap font-semibold text-violet-700 dark:text-violet-400">
                             {t('outcomeDecisionPoll')}
                           </td>
                           <td className="py-3 px-4 min-w-[200px]">
@@ -2458,9 +2493,9 @@ export function VotingView({
                       return (
                         <tr
                           key={proj.id}
-                          className="hover:bg-slate-50/70 dark:hover:bg-[#052735]/40 transition-colors"
+                          className="hover:bg-teal-50/40 dark:hover:bg-[#052735]/40 transition-colors"
                         >
-                          <td className="py-3 px-5 whitespace-nowrap font-medium text-emerald-700 dark:text-emerald-400">
+                          <td className="py-3 px-5 whitespace-nowrap font-semibold text-teal-700 dark:text-teal-400">
                             {t('outcomePlacement')}
                           </td>
                           <td className="py-3 px-4 min-w-[200px]">
@@ -2497,9 +2532,9 @@ export function VotingView({
                       return (
                         <tr
                           key={loan.id}
-                          className="hover:bg-slate-50/70 dark:hover:bg-[#052735]/40 transition-colors"
+                          className="hover:bg-amber-50/40 dark:hover:bg-[#052735]/40 transition-colors"
                         >
-                          <td className="py-3 px-5 whitespace-nowrap font-mono font-medium text-slate-700 dark:text-slate-300">
+                          <td className="py-3 px-5 whitespace-nowrap font-mono font-semibold text-amber-700 dark:text-amber-400">
                             {loan.applicationId || loan.id}
                           </td>
                           <td className="py-3 px-4 min-w-[200px]">
