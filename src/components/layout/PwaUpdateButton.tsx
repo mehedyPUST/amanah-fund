@@ -164,6 +164,8 @@ export function PwaUpdateButton({
 
   const hasCustomDisplay = /\b(hidden|flex|inline-flex|block|inline-block|grid)\b/.test(className);
 
+  const iconOnly = compact && !fullWidth;
+
   return (
     <div
       className={`relative ${fullWidth ? 'w-full' : hasCustomDisplay ? '' : 'inline-flex'} ${className}`}
@@ -173,22 +175,28 @@ export function PwaUpdateButton({
         type="button"
         onClick={() => void handlePrimaryClick()}
         disabled={checkingUpdate || applyingUpdate}
-        title={updateAvailable ? tPwa('updateReadyMessage') : tPwa('autoCheckDesc')}
+        title={
+          updateAvailable
+            ? tPwa('updateReadyMessage')
+            : `${tPwa('updateApp')} — ${tPwa('autoCheckDesc')}`
+        }
         aria-label={tPwa('updateApp')}
         aria-expanded={panelOpen}
         className={`relative inline-flex items-center ${
-          align === 'start'
-            ? fullWidth && compact
-              ? 'justify-start gap-1.5'
-              : 'justify-start gap-2'
-            : 'justify-center gap-1.5'
+          iconOnly
+            ? 'justify-center w-9 h-9 rounded-xl'
+            : align === 'start'
+              ? fullWidth && compact
+                ? 'justify-start gap-1.5'
+                : 'justify-start gap-2'
+              : 'justify-center gap-1.5'
         } border font-medium transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-70 ${
-          fullWidth
-            ? compact
-              ? 'w-full min-h-[34px] py-1.5 px-2 rounded-xl text-xs'
-              : 'w-full min-h-[40px] py-2 px-2.5 rounded-xl text-[13.5px]'
-            : compact
-              ? 'h-9 px-2.5 rounded-xl text-xs'
+          iconOnly
+            ? ''
+            : fullWidth
+              ? compact
+                ? 'w-full min-h-[34px] py-1.5 px-2 rounded-xl text-xs'
+                : 'w-full min-h-[40px] py-2 px-2.5 rounded-xl text-[13.5px]'
               : 'h-9 px-3 rounded-xl text-xs'
         } ${
           updateAvailable
@@ -198,25 +206,31 @@ export function PwaUpdateButton({
       >
         {applyingUpdate || checkingUpdate ? (
           <Loader2
-            className={`${fullWidth && !compact ? 'w-4 h-4' : 'w-3.5 h-3.5'} animate-spin shrink-0`}
+            className={`${iconOnly || (fullWidth && !compact) ? 'w-4 h-4' : 'w-3.5 h-3.5'} animate-spin shrink-0`}
             aria-hidden="true"
           />
         ) : (
           <ArrowUpCircle
-            className={`${fullWidth && !compact ? 'w-4 h-4' : 'w-3.5 h-3.5'} shrink-0`}
+            className={`${iconOnly || (fullWidth && !compact) ? 'w-4 h-4' : 'w-3.5 h-3.5'} shrink-0`}
             aria-hidden="true"
           />
         )}
-        <span className={compact && !fullWidth ? 'hidden sm:inline' : 'truncate'}>
-          {applyingUpdate
-            ? tPwa('updating')
-            : checkingUpdate
-              ? tPwa('checking')
-              : tPwa('updateApp')}
-        </span>
+        {!iconOnly && (
+          <span className="truncate">
+            {applyingUpdate
+              ? tPwa('updating')
+              : checkingUpdate
+                ? tPwa('checking')
+                : tPwa('updateApp')}
+          </span>
+        )}
         {updateAvailable && !applyingUpdate && (
           <span
-            className="w-2 h-2 rounded-full bg-[#00ED64] ring-2 ring-[#00ED64]/35 shrink-0"
+            className={
+              iconOnly
+                ? 'absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#00ED64] ring-2 ring-[#00ED64]/40 shrink-0'
+                : 'w-2 h-2 rounded-full bg-[#00ED64] ring-2 ring-[#00ED64]/35 shrink-0'
+            }
             aria-hidden="true"
           />
         )}

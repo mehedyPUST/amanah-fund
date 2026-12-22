@@ -637,6 +637,79 @@ describe('Calculation fixes & financial precision', () => {
     expect(overviewM2After.personal.nextContributionDeadline).toBe('2026-05-15');
   });
 
+  it('uses each billing month own due day (Nov -> Nov 10, Dec -> Dec 10) instead of shifting Nov to Dec 10', () => {
+    const state = makeCalculationState();
+    state.fundConfig.projectStartDate = '2026-11-01';
+    state.fundConfig.maturityDate = '2027-12-31';
+    state.fundConfig.monthlyDueDay = 10;
+
+    const refDate = new Date('2026-12-22T06:00:00.000Z');
+    const member = toPublic(state.users[2]);
+
+    // Case 1: Both Nov & Dec unpaid -> earliest unpaid is Nov (deadline Nov 10, not Dec 10)
+    const bothUnpaid = buildDashboardOverview(state, member, refDate);
+    expect(bothUnpaid.personal.nextContributionDeadline).toBe('2026-11-10');
+
+    // Case 2: Nov unpaid, Dec paid -> earliest unpaid is still Nov (Nov 10, not Dec 10 or Jan 10)
+    state.contributions.push({
+      id: 'c-dec-only',
+      userId: member.id,
+      memberName: member.name,
+      memberCode: member.memberCode,
+      billingMonth: '2026-12',
+      amount: 5000,
+      channel: 'bank',
+      providerName: 'Islami Bank',
+      maskedReference: '••12',
+      encryptedDetails: encryptSensitiveObject({ referenceId: 'DEC12', senderAccount: '2' }),
+      status: 'approved',
+      submittedAt: '2026-12-05T00:00:00.000Z',
+      entryHash: 'hd12',
+    });
+    const novUnpaidDecPaid = buildDashboardOverview(state, member, refDate);
+    expect(novUnpaidDecPaid.personal.nextContributionDeadline).toBe('2026-11-10');
+
+    // Case 3: Nov paid, Dec unpaid -> Dec deadline is Dec 10
+    state.contributions = [
+      {
+        id: 'c-nov-only',
+        userId: member.id,
+        memberName: member.name,
+        memberCode: member.memberCode,
+        billingMonth: '2026-11',
+        amount: 5000,
+        channel: 'bank',
+        providerName: 'Islami Bank',
+        maskedReference: '••11',
+        encryptedDetails: encryptSensitiveObject({ referenceId: 'NOV11', senderAccount: '2' }),
+        status: 'approved',
+        submittedAt: '2026-11-05T00:00:00.000Z',
+        entryHash: 'hn11',
+      },
+    ];
+    const novPaidDecUnpaid = buildDashboardOverview(state, member, refDate);
+    expect(novPaidDecUnpaid.personal.nextContributionDeadline).toBe('2026-12-10');
+
+    // Case 4: Both Nov & Dec paid -> next deadline is Jan 10
+    state.contributions.push({
+      id: 'c-dec-too',
+      userId: member.id,
+      memberName: member.name,
+      memberCode: member.memberCode,
+      billingMonth: '2026-12',
+      amount: 5000,
+      channel: 'bank',
+      providerName: 'Islami Bank',
+      maskedReference: '••13',
+      encryptedDetails: encryptSensitiveObject({ referenceId: 'DEC13', senderAccount: '2' }),
+      status: 'approved',
+      submittedAt: '2026-12-06T00:00:00.000Z',
+      entryHash: 'hd13',
+    });
+    const bothPaid = buildDashboardOverview(state, member, refDate);
+    expect(bothPaid.personal.nextContributionDeadline).toBe('2027-01-10');
+  });
+
   it('buildMonthlySheetData aggregates multiple loans, zeroes pre-start targets, and preserves float precision', () => {
     const state = makeCalculationState();
     state.fundConfig.projectStartDate = '2026-03-01';

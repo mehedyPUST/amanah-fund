@@ -781,12 +781,10 @@ export function buildDashboardOverview(
     currentMonthTarget > 0 &&
     currentMonthSubmittedTotal >= currentMonthTarget;
   const configuredMonthlyDueDay = state.fundConfig.monthlyDueDay ?? 10;
-  const nextContributionDeadline = hasCurrentMonthApprovedOrPending
-    ? getMonthDueDate(dhakaYear, dhakaMonth, configuredMonthlyDueDay)
-    : getMonthDueDate(dhakaYear, dhakaMonth - 1, configuredMonthlyDueDay);
 
   let dueContributionMonths = 0;
   let dueContributionAmount = 0;
+  let earliestUnpaidSubmittedMonth: string | null = null;
   if (!isAdminOnlyUser(currentUser)) {
     const effectiveStartYm = computeEffectiveMemberStartMonth(
       currentUser.joinedAt,
@@ -797,7 +795,7 @@ export function buildDashboardOverview(
       effectiveStartYm <= currentMonthKey
         ? listBillingMonthsBetween(effectiveStartYm, currentMonthKey)
         : [];
-    months.forEach((ym) => {
+    for (const ym of months) {
       const monthTarget = round2(
         resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate)
       );
@@ -810,7 +808,38 @@ export function buildDashboardOverview(
         dueContributionMonths += 1;
         dueContributionAmount = round2(dueContributionAmount + round2(monthTarget - paidForMonth));
       }
-    });
+      if (!earliestUnpaidSubmittedMonth && monthTarget > 0) {
+        const submittedForMonth = round2(
+          personalContribs
+            .filter(
+              (c) =>
+                c.billingMonth === ym &&
+                (c.status === 'approved' ||
+                  c.status === 'pending' ||
+                  c.status === 'awaiting_recipient_ack')
+            )
+            .reduce((s, c) => s + c.amount, 0)
+        );
+        if (submittedForMonth < monthTarget) {
+          earliestUnpaidSubmittedMonth = ym;
+        }
+      }
+    }
+  }
+
+  // Each billing month's last payment date is the dueDay of THAT same month
+  // (e.g. Nov -> Nov 10, Dec -> Dec 10). Never map Nov's due date to Dec 10.
+  let nextContributionDeadline: string;
+  if (earliestUnpaidSubmittedMonth) {
+    const [uy, um] = earliestUnpaidSubmittedMonth.split('-').map(Number);
+    nextContributionDeadline = getMonthDueDate(uy, um - 1, configuredMonthlyDueDay);
+  } else if (!isProjectMonthActive && /^\d{4}-\d{2}$/.test(projectStartYm)) {
+    const [py, pm] = projectStartYm.split('-').map(Number);
+    nextContributionDeadline = getMonthDueDate(py, pm - 1, configuredMonthlyDueDay);
+  } else {
+    nextContributionDeadline = hasCurrentMonthApprovedOrPending
+      ? getMonthDueDate(dhakaYear, dhakaMonth, configuredMonthlyDueDay)
+      : getMonthDueDate(dhakaYear, dhakaMonth - 1, configuredMonthlyDueDay);
   }
 
   const personalLoans = projectLoans.filter((l) => l.borrowerId === currentUser.id);

@@ -155,11 +155,9 @@ export function LoansView({
     ? isSmsReceiver
     : canActAsAccounts;
   const canVerifyOwnAsSmsReceiver = hasDesignatedSmsReceiver && isSmsReceiver;
-  const centralVerifierLabel = hasDesignatedSmsReceiver
-    ? smsReceiverMemberName
-      ? tDepositModal('verifierSmsReceiver', { name: smsReceiverMemberName })
-      : tDepositModal('verifierSmsReceiverGeneric')
-    : tDepositModal('verifierAccountsCommittee');
+  const centralVerifierLabel = smsReceiverMemberName
+    ? tDepositModal('verifierSmsReceiver', { name: smsReceiverMemberName })
+    : tDepositModal('verifierSmsReceiverGeneric');
 
   const [modal, setModal] = useState<LoanActionModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);

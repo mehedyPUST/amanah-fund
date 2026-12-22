@@ -141,11 +141,9 @@ export function ContributionsView({
     ? isSmsReceiver
     : isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
   const canVerifyOwnAsSmsReceiver = hasDesignatedSmsReceiver && isSmsReceiver;
-  const centralVerifierLabel = hasDesignatedSmsReceiver
-    ? smsReceiverMemberName
-      ? t('depositModal.verifierSmsReceiver', { name: smsReceiverMemberName })
-      : t('depositModal.verifierSmsReceiverGeneric')
-    : t('depositModal.verifierAccountsCommittee');
+  const centralVerifierLabel = smsReceiverMemberName
+    ? t('depositModal.verifierSmsReceiver', { name: smsReceiverMemberName })
+    : t('depositModal.verifierSmsReceiverGeneric');
   const isReviewer = canConfirmCentral || isAccountsMember || user.role === 'admin';
 
   const currentMonth = getDhakaCurrentYearMonth().monthKey;

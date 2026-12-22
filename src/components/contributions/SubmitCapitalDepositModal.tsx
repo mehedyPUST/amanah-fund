@@ -161,7 +161,7 @@ export function SubmitCapitalDepositModal({
   config,
   modalBusy,
   prefillBanner,
-  hasDesignatedSmsReceiver,
+  hasDesignatedSmsReceiver: _hasDesignatedSmsReceiver,
   smsReceiverMemberName,
   billingMonth,
   maxBillingMonth,
@@ -294,13 +294,10 @@ export function SubmitCapitalDepositModal({
     if (settlementChannel === 'p2p') {
       return tm('verifierRecipientBorrower');
     }
-    if (hasDesignatedSmsReceiver) {
-      return smsReceiverMemberName
-        ? tm('verifierSmsReceiver', { name: smsReceiverMemberName })
-        : tm('verifierSmsReceiverGeneric');
-    }
-    return tm('verifierAccountsCommittee');
-  }, [settlementChannel, hasDesignatedSmsReceiver, smsReceiverMemberName, tm]);
+    return smsReceiverMemberName
+      ? tm('verifierSmsReceiver', { name: smsReceiverMemberName })
+      : tm('verifierSmsReceiverGeneric');
+  }, [settlementChannel, smsReceiverMemberName, tm]);
 
   const destinationSummary = useMemo(() => {
     if (settlementChannel === 'p2p') {
