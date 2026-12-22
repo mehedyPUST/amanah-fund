@@ -49,15 +49,19 @@ import { formatDateTime } from '../../utils/format.ts';
 import {
   canUserFinalizeMeetingMinutes,
   canUserWriteMeetingMinutes,
+  computeMeetingCountdownBar,
   getAllowedMeetingAudiences,
   getDefaultMeetingAudience,
   getMeetingMinutesEntries,
+  getMeetingTimestampMs,
   hasUserAttendedMeeting,
+  normalizeMeetingStatus,
 } from '../../utils/meetings.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
 import { subscribeRealtimeEvents } from '../../utils/realtimeClient.ts';
 import { toSafeHref } from '../../utils/safeUrl.ts';
 import { MeetingDateTimePicker } from './MeetingDateTimePicker.tsx';
+import { MeetingLiveCountdown } from './MeetingLiveCountdown.tsx';
 import {
   MeetingRescheduleRespondModal,
   type RescheduleRespondTarget,
@@ -137,121 +141,6 @@ const RSVP_OPTIONS: Array<{
   },
 ];
 
-function formatCountdown(targetIso: string, nowMs: number): string {
-  const target = new Date(targetIso).getTime();
-  if (!Number.isFinite(target)) return '—';
-  const diff = target - nowMs;
-  if (diff <= 0) return 'Started / past';
-  const totalSec = Math.floor(diff / 1000);
-  const days = Math.floor(totalSec / 86400);
-  const hours = Math.floor((totalSec % 86400) / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  if (days > 0) return `${days}d ${hours}h ${mins}m`;
-  if (hours > 0) return `${hours}h ${mins}m ${secs}s`;
-  return `${mins}m ${secs}s`;
-}
-
-function MeetingLiveCountdown({
-  scheduledFor,
-  createdAt,
-  title,
-}: {
-  scheduledFor: string;
-  createdAt?: string;
-  title: string;
-}) {
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const targetMs = new Date(scheduledFor).getTime();
-    if (!Number.isFinite(targetMs)) return;
-    const diff = targetMs - Date.now();
-    if (diff <= 0) return;
-    // Tick every 60s when >1 day away (seconds aren't shown), every 1s inside 24h
-    const intervalMs = diff > 86_400_000 ? 60_000 : 1000;
-    const id = window.setInterval(() => setNowMs(Date.now()), intervalMs);
-    return () => window.clearInterval(id);
-  }, [scheduledFor]);
-
-  const countdown = formatCountdown(scheduledFor, nowMs);
-  const countdownBar = computeCountdownBar(scheduledFor, createdAt, nowMs);
-
-  return (
-    <>
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
-          <Clock
-            className={`w-3.5 h-3.5 ${
-              countdownBar.isPast
-                ? 'text-slate-500 dark:text-slate-400'
-                : countdownBar.isImminent
-                  ? 'text-amber-600 dark:text-amber-400'
-                  : 'text-emerald-600 dark:text-emerald-400'
-            }`}
-            aria-hidden="true"
-          />
-          <span>{countdownBar.isPast ? 'Schedule time reached' : 'Countdown'}</span>
-        </span>
-        <span
-          className={`font-mono tabular-nums text-[13px] font-bold ${
-            countdownBar.isPast
-              ? 'text-slate-600 dark:text-slate-300'
-              : countdownBar.isImminent
-                ? 'text-amber-700 dark:text-amber-300'
-                : 'text-emerald-700 dark:text-emerald-300'
-          }`}
-        >
-          {countdown}
-        </span>
-      </div>
-
-      <div
-        role="progressbar"
-        aria-valuenow={countdownBar.pct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label={`Time progress toward ${title}`}
-        className="h-2 w-full rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden"
-      >
-        <div
-          className={`h-full rounded-full transition-all duration-500 ${
-            countdownBar.isPast
-              ? 'bg-slate-400 dark:bg-slate-600'
-              : countdownBar.isImminent
-                ? 'bg-gradient-to-r from-amber-400 to-amber-600'
-                : 'bg-gradient-to-r from-emerald-500 to-emerald-700'
-          }`}
-          style={{ width: `${countdownBar.pct}%` }}
-        />
-      </div>
-    </>
-  );
-}
-
-function computeCountdownBar(
-  scheduledIso: string,
-  createdIso: string | undefined,
-  nowMs: number
-): { pct: number; isImminent: boolean; isPast: boolean } {
-  const targetMs = new Date(scheduledIso).getTime();
-  if (!Number.isFinite(targetMs)) {
-    return { pct: 0, isImminent: false, isPast: false };
-  }
-  const diff = targetMs - nowMs;
-  if (diff <= 0) {
-    return { pct: 100, isImminent: false, isPast: true };
-  }
-  const createdMs = createdIso ? new Date(createdIso).getTime() : NaN;
-  const fallbackStart = targetMs - 7 * 24 * 60 * 60 * 1000;
-  const windowStart =
-    Number.isFinite(createdMs) && createdMs < targetMs - 60_000 ? createdMs : fallbackStart;
-  const totalSpan = Math.max(60_000, targetMs - windowStart);
-  const elapsed = Math.max(0, nowMs - windowStart);
-  const pct = Math.max(6, Math.min(99, Math.round((elapsed / totalSpan) * 100)));
-  const isImminent = diff <= 24 * 60 * 60 * 1000;
-  return { pct, isImminent, isPast: false };
-}
-
 function toLocalInputValue(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -275,18 +164,6 @@ function parseLocalDateTimeInput(value: string): Date | null {
   }
   const parsed = new Date(trimmed);
   return Number.isFinite(parsed.getTime()) ? parsed : null;
-}
-
-function normalizeMeetingStatus(status: unknown): CoopMeeting['status'] {
-  const s = typeof status === 'string' ? status.trim().toLowerCase() : 'scheduled';
-  if (s === 'completed' || s === 'cancelled') return s;
-  return 'scheduled';
-}
-
-function getMeetingTimestampMs(val: unknown): number {
-  if (val instanceof Date && Number.isFinite(val.getTime())) return val.getTime();
-  const ms = Date.parse(String(val ?? ''));
-  return Number.isFinite(ms) ? ms : 0;
 }
 
 const MAX_AGENDA_PDF_BYTES = 10 * 1024 * 1024;
@@ -1517,7 +1394,7 @@ export function CommunityMeetingsPanel({
               },
               {} as Partial<Record<MeetingRsvpDecision, number>>
             );
-            const countdownBar = computeCountdownBar(
+            const countdownBar = computeMeetingCountdownBar(
               meeting.scheduledFor,
               meeting.createdAt,
               nowTick

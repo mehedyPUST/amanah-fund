@@ -234,3 +234,59 @@ export function getMeetingAudienceLabelText(
       return 'All Active Members';
   }
 }
+
+export function normalizeMeetingStatus(status: unknown): CoopMeeting['status'] {
+  const s = typeof status === 'string' ? status.trim().toLowerCase() : 'scheduled';
+  if (s === 'completed' || s === 'cancelled') return s;
+  return 'scheduled';
+}
+
+export function getMeetingTimestampMs(val: unknown): number {
+  if (val instanceof Date && Number.isFinite(val.getTime())) return val.getTime();
+  const ms = Date.parse(String(val ?? ''));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+export function formatMeetingCountdown(
+  targetIso: string,
+  nowMs: number,
+  pastLabel = 'Started / past'
+): string {
+  const target = new Date(targetIso).getTime();
+  if (!Number.isFinite(target)) return '—';
+  const diff = target - nowMs;
+  if (diff <= 0) return pastLabel;
+  const totalSec = Math.floor(diff / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (days > 0) return `${days}d ${hours}h ${mins}m`;
+  if (hours > 0) return `${hours}h ${mins}m ${secs}s`;
+  return `${mins}m ${secs}s`;
+}
+
+export function computeMeetingCountdownBar(
+  scheduledIso: string,
+  createdIso: string | undefined,
+  nowMs: number
+): { pct: number; isImminent: boolean; isPast: boolean } {
+  const targetMs = new Date(scheduledIso).getTime();
+  if (!Number.isFinite(targetMs)) {
+    return { pct: 0, isImminent: false, isPast: false };
+  }
+  const diff = targetMs - nowMs;
+  if (diff <= 0) {
+    return { pct: 100, isImminent: false, isPast: true };
+  }
+  const createdMs = createdIso ? new Date(createdIso).getTime() : NaN;
+  const fallbackStart = targetMs - 7 * 24 * 60 * 60 * 1000;
+  const windowStart =
+    Number.isFinite(createdMs) && createdMs < targetMs - 60_000 ? createdMs : fallbackStart;
+  const totalSpan = Math.max(60_000, targetMs - windowStart);
+  const elapsed = Math.max(0, nowMs - windowStart);
+  const pct = Math.max(6, Math.min(99, Math.round((elapsed / totalSpan) * 100)));
+  const isImminent = diff <= 24 * 60 * 60 * 1000;
+  return { pct, isImminent, isPast: false };
+}
+
