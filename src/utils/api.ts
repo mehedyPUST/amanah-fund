@@ -1731,13 +1731,30 @@ export const api = {
     }
     return res;
   },
-  declinePendingMember: (id: string) =>
-    apiRequest<{ members: MemberSummary[] }>(`/api/admin/members/${id}`, {
-      method: 'DELETE',
+  requestDeleteMemberOtp: (id: string) =>
+    apiRequest<{
+      ok: boolean;
+      maskedEmail: string;
+      expiresMinutes: number;
+      cooldownSeconds: number;
+    }>(`/api/admin/members/${id}/delete-otp`, {
+      method: 'POST',
     }),
-  deleteMember: (id: string) =>
+  declinePendingMember: (id: string, emailOtp: string) =>
     apiRequest<{ members: MemberSummary[] }>(`/api/admin/members/${id}`, {
       method: 'DELETE',
+      headers: {
+        'X-Delete-Member-Otp': emailOtp.trim(),
+      },
+      body: JSON.stringify({ emailOtp: emailOtp.trim() }),
+    }),
+  deleteMember: (id: string, emailOtp: string) =>
+    apiRequest<{ members: MemberSummary[] }>(`/api/admin/members/${id}`, {
+      method: 'DELETE',
+      headers: {
+        'X-Delete-Member-Otp': emailOtp.trim(),
+      },
+      body: JSON.stringify({ emailOtp: emailOtp.trim() }),
     }),
   updateConfig: (
     payload: Omit<Partial<FundConfig>, 'emailTemplates' | 'mobileMemberOverviewIcons' | 'centralAccount'> & {

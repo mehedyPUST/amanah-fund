@@ -30,6 +30,10 @@ import { formatDateTime, isPdfFileUrl } from '../../utils/format.ts';
 import { toSafeHref } from '../../utils/safeUrl.ts';
 
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
+import {
+  AdminDeleteMemberOtpModal,
+  type DeleteMemberOtpTarget,
+} from '../admin/AdminDeleteMemberOtpModal.tsx';
 import { NomineeDetailsList } from './NomineeDetailsList.tsx';
 import { useToast } from '../layout/ToastProvider.tsx';
 
@@ -84,6 +88,10 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [modal, setModal] = useState<RegModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
+  const [deleteTargetMeta, setDeleteTargetMeta] = useState<{
+    target: DeleteMemberOtpTarget;
+    isAwaitingActivation: boolean;
+  } | null>(null);
 
   async function handleDownloadApplicantPdf(applicant: MemberSummary) {
     if (!applicant.registrationDetails || downloadingPdfId) return;
@@ -269,33 +277,24 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
   function confirmReject(member: MemberSummary) {
     const reg = member.registrationDetails;
     const isAwaitingActivation = member.status === 'pending_activation';
-    setModal({
-      mode: 'confirm',
-      tone: 'red',
-      title: isAwaitingActivation
-        ? t('cancelUnactivatedTitle', { name: member.name })
-        : t('rejectAppTitle', { name: member.name }),
-      description: isAwaitingActivation ? t('cancelUnactivatedDesc') : t('rejectAppDesc'),
-      details: [
-        { label: t('applicant'), value: `${member.name} (${member.memberCode})` },
-        { label: t('email'), value: member.email },
-        ...(reg?.nid ? [{ label: t('nid'), value: reg.nid }] : []),
-      ],
-      confirmLabel: isAwaitingActivation ? t('removeUnactivatedBtn') : t('rejectAppBtn'),
-      run: async () => {
-        setBusyAction({ id: member.id, type: 'reject' });
-        try {
-          await api.declinePendingMember(member.id);
-          setRegistrations((prev) => prev.filter((item) => item.id !== member.id));
-          setModal(null);
-          await onRefresh();
-          toast.warning(
-            isAwaitingActivation ? t('unactivatedRemovedTitle') : t('regRejectedTitle'),
-            t('removedAccountDesc', { name: member.name, code: member.memberCode })
-          );
-        } finally {
-          setBusyAction(null);
-        }
+    setDeleteTargetMeta({
+      isAwaitingActivation,
+      target: {
+        id: member.id,
+        name: member.name,
+        memberCode: member.memberCode,
+        email: member.email,
+        isPending: true,
+        title: isAwaitingActivation
+          ? t('cancelUnactivatedTitle', { name: member.name })
+          : t('rejectAppTitle', { name: member.name }),
+        description: isAwaitingActivation ? t('cancelUnactivatedDesc') : t('rejectAppDesc'),
+        details: [
+          { label: t('applicant'), value: `${member.name} (${member.memberCode})` },
+          { label: t('email'), value: member.email },
+          ...(reg?.nid ? [{ label: t('nid'), value: reg.nid }] : []),
+        ],
+        confirmLabel: isAwaitingActivation ? t('removeUnactivatedBtn') : t('rejectAppBtn'),
       },
     });
   }
@@ -1214,6 +1213,20 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
         onConfirm={modal?.mode === 'confirm' ? runConfirmedModal : undefined}
         onClose={() => {
           if (!modalBusy) setModal(null);
+        }}
+      />
+      <AdminDeleteMemberOtpModal
+        target={deleteTargetMeta?.target || null}
+        adminEmail={user.email}
+        onClose={() => setDeleteTargetMeta(null)}
+        onDeleted={async (_nextMembers, target) => {
+          const isAwaiting = deleteTargetMeta?.isAwaitingActivation ?? false;
+          setRegistrations((prev) => prev.filter((item) => item.id !== target.id));
+          await onRefresh();
+          toast.warning(
+            isAwaiting ? t('unactivatedRemovedTitle') : t('regRejectedTitle'),
+            t('removedAccountDesc', { name: target.name, code: target.memberCode })
+          );
         }}
       />
     </motion.div>

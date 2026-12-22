@@ -91,10 +91,21 @@ export interface StoredUser {
   encryptedActivationOtp?: EncryptedEnvelope;
   activationMeta?: StoredMemberActivationMeta;
   passwordResetOtp?: StoredPasswordResetOtp;
+  deleteMemberOtp?: StoredAdminDeleteMemberOtp;
   mustChangePassword?: boolean;
 }
 
 export interface StoredPasswordResetOtp {
+  otpHash: string;
+  salt: string;
+  issuedAt: string;
+  expiresAt: string;
+  failedAttempts: number;
+  lastFailedAt?: string;
+}
+
+export interface StoredAdminDeleteMemberOtp {
+  targetUserId: string;
   otpHash: string;
   salt: string;
   issuedAt: string;

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import express from 'express';
 import http from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -452,15 +453,72 @@ describe('Pre-approved mobile API routes (/api/auth/check-preapproved-mobile & /
     });
     expect(dupUnlistedRes.status).toBe(409);
 
-    // 10. Deleting the joined member frees the pre-approved number slot cleanly
-    const delJoinedMemberRes = await fetch(
-      `${baseUrl}/api/admin/members/${encodeURIComponent(preApprovedBody.user.id)}`,
+    // 10. Deleting the joined member requires admin email OTP verification and frees the slot cleanly
+    const targetId = preApprovedBody.user.id;
+    const unverifiedDelRes = await fetch(
+      `${baseUrl}/api/admin/members/${encodeURIComponent(targetId)}`,
       {
         method: 'DELETE',
         headers: { 'X-Amanah-Session': adminToken },
       }
     );
+    expect(unverifiedDelRes.status).toBe(403);
+    expect((await unverifiedDelRes.json()).code).toBe('EMAIL_OTP_REQUIRED');
+
+    const deleteOtp = '482913';
+    const otpSalt = crypto.randomBytes(16).toString('hex');
+    await updateDatabaseState((draft) => {
+      const adminRecord = draft.users.find((u) => u.id === 'test-adm-phone');
+      if (adminRecord) {
+        adminRecord.deleteMemberOtp = {
+          targetUserId: targetId,
+          otpHash: crypto.scryptSync(deleteOtp, otpSalt, 32).toString('hex'),
+          salt: otpSalt,
+          issuedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+          failedAttempts: 0,
+        };
+      }
+      return draft;
+    });
+
+    const wrongOtpDelRes = await fetch(
+      `${baseUrl}/api/admin/members/${encodeURIComponent(targetId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          'X-Amanah-Session': adminToken,
+          'X-Delete-Member-Otp': '000000',
+        },
+      }
+    );
+    expect(wrongOtpDelRes.status).toBe(403);
+    expect((await wrongOtpDelRes.json()).code).toBe('EMAIL_OTP_INVALID');
+
+    const delJoinedMemberRes = await fetch(
+      `${baseUrl}/api/admin/members/${encodeURIComponent(targetId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          'X-Amanah-Session': adminToken,
+          'X-Delete-Member-Otp': deleteOtp,
+        },
+      }
+    );
     expect(delJoinedMemberRes.status).toBe(200);
+
+    // Replaying the consumed OTP is rejected
+    const replayDelRes = await fetch(
+      `${baseUrl}/api/admin/members/${encodeURIComponent(targetId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          'X-Amanah-Session': adminToken,
+          'X-Delete-Member-Otp': deleteOtp,
+        },
+      }
+    );
+    expect(replayDelRes.status).toBe(404);
 
     const listAfterDeleteRes = await fetch(`${baseUrl}/api/admin/preapproved-phones`, {
       headers: { 'X-Amanah-Session': adminToken },

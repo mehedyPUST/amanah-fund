@@ -36,6 +36,10 @@ import {
   AdminPasswordResetModal,
   type AdminPasswordResetTarget,
 } from '../auth/AdminPasswordResetModal.tsx';
+import {
+  AdminDeleteMemberOtpModal,
+  type DeleteMemberOtpTarget,
+} from './AdminDeleteMemberOtpModal.tsx';
 import { StatusText } from '../layout/StatusText.tsx';
 
 interface AdminUserManagementPanelProps {
@@ -114,6 +118,7 @@ export function AdminUserManagementPanel({
   const [modal, setModal] = useState<UserMgmtModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
   const [resetTarget, setResetTarget] = useState<AdminPasswordResetTarget | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteMemberOtpTarget | null>(null);
   const [resetRequests, setResetRequests] = useState<PasswordResetRequest[]>([]);
 
   const loadResetRequests = useCallback(async () => {
@@ -521,9 +526,11 @@ export function AdminUserManagementPanel({
   }
 
   function requestDeleteUser(member: MemberSummary) {
-    setModal({
-      mode: 'confirm',
-      tone: 'red',
+    setDeleteTarget({
+      id: member.id,
+      name: member.name,
+      memberCode: member.memberCode,
+      email: member.email,
       title: t('deleteTitle'),
       description: t('deleteDesc'),
       details: [
@@ -532,29 +539,6 @@ export function AdminUserManagementPanel({
         { label: t('assignedRoles'), value: rolesLabel(normalizeUserRoles(member.role, member.roles)) },
       ],
       confirmLabel: t('deleteConfirmBtn'),
-      run: async () => {
-        setBusyId(member.id);
-        try {
-          const res = await api.deleteMember(member.id);
-          onMembersUpdated(res.members);
-          await onRefreshAll();
-          setModal({
-            mode: 'notice',
-            tone: 'emerald',
-            title: t('userRemovedTitle'),
-            description: t('userRemovedDesc', { name: member.name, code: member.memberCode }),
-          });
-        } catch (err) {
-          setModal({
-            mode: 'notice',
-            tone: 'red',
-            title: t('deleteFailedTitle'),
-            description: err instanceof Error ? err.message : t('deleteFailedDesc'),
-          });
-        } finally {
-          setBusyId(null);
-        }
-      },
     });
   }
 
@@ -2063,6 +2047,21 @@ export function AdminUserManagementPanel({
         onClose={() => setResetTarget(null)}
         onCompleted={async () => {
           await Promise.all([loadResetRequests(), onRefreshAll()]);
+        }}
+      />
+      <AdminDeleteMemberOtpModal
+        target={deleteTarget}
+        adminEmail={currentUser.email}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={async (nextMembers, target) => {
+          onMembersUpdated(nextMembers);
+          await onRefreshAll();
+          setModal({
+            mode: 'notice',
+            tone: 'emerald',
+            title: t('userRemovedTitle'),
+            description: t('userRemovedDesc', { name: target.name, code: target.memberCode }),
+          });
         }}
       />
     </section>

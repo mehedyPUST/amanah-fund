@@ -1,6 +1,8 @@
 import type { Router } from 'express';
 import {
   DEFAULT_PROJECT_START_DATE,
+  adminDeleteOtpRequestLimiter,
+  adminDeleteVerifyLimiter,
   adminPasswordResetLimiter,
   appendAuditLog,
   applyMonthlyContributionRateChange,
@@ -78,6 +80,7 @@ import {
   sanitizeMobileMemberOverviewIcons,
   sanitizeQueueItemForMonitor,
   sanitizeRoleArray,
+  sendAdminDeleteMemberOtpEmail,
   sendEmail,
   sendMemberActivationCodesEmail,
   sendMemberCodeUpdatedEmail,
@@ -1717,10 +1720,230 @@ apiRouter.patch(
   }
 );
 
+const DELETE_MEMBER_OTP_EXPIRES_MINUTES = 10;
+const DELETE_MEMBER_OTP_COOLDOWN_SECONDS = 45;
+const DELETE_MEMBER_OTP_MAX_ATTEMPTS = 5;
+
+function hashDeleteMemberOtp(otp: string, salt: string): string {
+  return crypto.scryptSync(otp, salt, 32).toString('hex');
+}
+
+function verifyDeleteMemberOtpHash(otp: string, salt: string, expectedHashHex: string): boolean {
+  if (!salt || !expectedHashHex) return false;
+  const actualBuf = Buffer.from(hashDeleteMemberOtp(otp, salt), 'hex');
+  const expectedBuf = Buffer.from(expectedHashHex, 'hex');
+  if (actualBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
+function maskAdminEmail(email: string): string {
+  const [local, domain] = String(email || '').trim().split('@');
+  if (!local || !domain) return '***';
+  if (local.length <= 2) return `${local[0] || '*'}*@${domain}`;
+  return `${local.slice(0, 2)}${'*'.repeat(Math.min(Math.max(local.length - 3, 2), 6))}${local.slice(-1)}@${domain}`;
+}
+
+apiRouter.post(
+  '/admin/members/:id/delete-otp',
+  requireAuth,
+  requireRole(['admin']),
+  adminDeleteOtpRequestLimiter,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const id = String(req.params.id || '');
+      const viewer = req.authUser!;
+      if (id === viewer.id) {
+        res.status(400).json({ error: 'Administrators cannot delete their own active account.' });
+        return;
+      }
+
+      if (!isSmtpConfigured()) {
+        res.status(503).json({
+          error:
+            'Email delivery (SMTP) is not configured on the server. Configure SMTP before removing user accounts.',
+          code: 'SMTP_NOT_CONFIGURED',
+        });
+        return;
+      }
+
+      let failure: { status: number; error: string; code: string } | null = null;
+      let dispatch: {
+        adminEmail: string;
+        adminName: string;
+        targetName: string;
+        targetMemberCode: string;
+        targetEmail: string;
+        otp: string;
+        fundName: string;
+      } | null = null;
+
+      await updateDatabaseState((draft) => {
+        const target = draft.users.find((u) => u.id === id);
+        if (!target) {
+          failure = {
+            status: 404,
+            error: 'User account not found.',
+            code: 'NOT_FOUND',
+          };
+          return draft;
+        }
+
+        const hasActiveLoan = draft.loans.some(
+          (l) =>
+            l.borrowerId === target.id &&
+            (l.status === 'active' || l.status === 'approved_pending_disbursement')
+        );
+        if (hasActiveLoan) {
+          failure = {
+            status: 400,
+            error:
+              'Cannot delete a user who has an active or disbursement-approved Qard Hasan loan. Suspend the account instead.',
+            code: 'USER_HAS_ACTIVE_LOAN',
+          };
+          return draft;
+        }
+
+        const adminRecord = draft.users.find((u) => u.id === viewer.id);
+        if (!adminRecord || !adminRecord.email || !isValidEmailSyntax(adminRecord.email)) {
+          failure = {
+            status: 400,
+            error: 'Your administrator account does not have a valid registered email address.',
+            code: 'ADMIN_EMAIL_MISSING',
+          };
+          return draft;
+        }
+
+        const nowMs = Date.now();
+        const existing = adminRecord.deleteMemberOtp;
+        if (existing?.issuedAt) {
+          const issuedMs = Date.parse(existing.issuedAt);
+          const elapsedSec = Math.floor((nowMs - issuedMs) / 1000);
+          if (
+            Number.isFinite(issuedMs) &&
+            existing.targetUserId === id &&
+            elapsedSec >= 0 &&
+            elapsedSec < DELETE_MEMBER_OTP_COOLDOWN_SECONDS
+          ) {
+            const waitSec = DELETE_MEMBER_OTP_COOLDOWN_SECONDS - elapsedSec;
+            failure = {
+              status: 429,
+              error: `Please wait ${waitSec} seconds before requesting another verification code.`,
+              code: 'OTP_COOLDOWN',
+            };
+            return draft;
+          }
+        }
+
+        const otp = String(crypto.randomInt(100000, 1000000));
+        const salt = crypto.randomBytes(16).toString('hex');
+        adminRecord.deleteMemberOtp = {
+          targetUserId: target.id,
+          otpHash: hashDeleteMemberOtp(otp, salt),
+          salt,
+          issuedAt: new Date(nowMs).toISOString(),
+          expiresAt: new Date(nowMs + DELETE_MEMBER_OTP_EXPIRES_MINUTES * 60 * 1000).toISOString(),
+          failedAttempts: 0,
+        };
+
+        dispatch = {
+          adminEmail: adminRecord.email,
+          adminName: adminRecord.name,
+          targetName: target.name,
+          targetMemberCode: target.memberCode,
+          targetEmail: target.email,
+          otp,
+          fundName: draft.fundConfig.fundName,
+        };
+        return draft;
+      });
+
+      if (failure || !dispatch) {
+        const errInfo = (failure ?? {
+          status: 404,
+          error: 'User account not found.',
+          code: 'NOT_FOUND',
+        }) as { status: number; error: string; code: string };
+        res.status(errInfo.status).json({ error: errInfo.error, code: errInfo.code });
+        return;
+      }
+
+      const sendPayload = dispatch as {
+        adminEmail: string;
+        adminName: string;
+        targetName: string;
+        targetMemberCode: string;
+        targetEmail: string;
+        otp: string;
+        fundName: string;
+      };
+      const emailResult = await sendAdminDeleteMemberOtpEmail({
+        to: sendPayload.adminEmail,
+        adminName: sendPayload.adminName,
+        targetName: sendPayload.targetName,
+        targetMemberCode: sendPayload.targetMemberCode,
+        targetEmail: sendPayload.targetEmail,
+        otp: sendPayload.otp,
+        expiresMinutes: DELETE_MEMBER_OTP_EXPIRES_MINUTES,
+        fundName: sendPayload.fundName,
+      });
+
+      if (!emailResult.sent) {
+        await updateDatabaseState((draft) => {
+          const adminRecord = draft.users.find((u) => u.id === viewer.id);
+          if (adminRecord?.deleteMemberOtp?.targetUserId === id) {
+            delete adminRecord.deleteMemberOtp;
+          }
+          return draft;
+        });
+        console.warn('[AdminDeleteMemberOTP] Email dispatch failed:', emailResult.reason);
+        res.status(502).json({
+          error:
+            'Could not deliver the verification code to your email. Please check SMTP settings and try again.',
+          code: 'OTP_EMAIL_FAILED',
+        });
+        return;
+      }
+
+      await updateDatabaseState((draft) => {
+        appendAuditLog(draft, {
+          actor: viewer,
+          action: 'MEMBER_DELETE_OTP_SENT',
+          resourceType: 'auth',
+          resourceId: id,
+          summary: `${viewer.name} requested an email OTP to remove user ${sendPayload.targetName} (${sendPayload.targetMemberCode})`,
+          payload: {
+            targetUserId: id,
+            targetEmail: sendPayload.targetEmail,
+            adminEmail: maskAdminEmail(sendPayload.adminEmail),
+            expiresMinutes: DELETE_MEMBER_OTP_EXPIRES_MINUTES,
+          },
+        });
+        return draft;
+      });
+      broadcastRealtimeEvent('audit:updated', {
+        action: 'MEMBER_DELETE_OTP_SENT',
+        resourceType: 'auth',
+        resourceId: id,
+      });
+
+      res.json({
+        ok: true,
+        maskedEmail: maskAdminEmail(sendPayload.adminEmail),
+        expiresMinutes: DELETE_MEMBER_OTP_EXPIRES_MINUTES,
+        cooldownSeconds: DELETE_MEMBER_OTP_COOLDOWN_SECONDS,
+      });
+    } catch (err) {
+      console.error('Send delete member OTP error:', err);
+      res.status(500).json({ error: 'Failed to send verification code.' });
+    }
+  }
+);
+
 apiRouter.delete(
   '/admin/members/:id',
   requireAuth,
   requireRole(['admin']),
+  adminDeleteVerifyLimiter,
   async (req: AuthenticatedRequest, res) => {
     try {
       if (!(await assertStepUpTotp(req, res))) return;
@@ -1731,10 +1954,27 @@ apiRouter.delete(
         return;
       }
 
+      const headerOtp = req.headers['x-delete-member-otp'];
+      const emailOtp = String(
+        (Array.isArray(headerOtp) ? headerOtp[0] : headerOtp) || req.body?.emailOtp || ''
+      ).trim();
+
+      if (!/^\d{6}$/.test(emailOtp)) {
+        res.status(403).json({
+          error:
+            'Please verify your identity with the 6-digit code sent to your administrator email before removing a user.',
+          code: 'EMAIL_OTP_REQUIRED',
+        });
+        return;
+      }
+
       let removedName = '';
       let wasPending = false;
       let clearedPreApproved = false;
+      let otpFailure: { status: number; error: string; code: string } | null = null;
+      let auditOtpFailure = false;
       const removedMediaUrls: string[] = [];
+
       const nextState = await updateDatabaseState((draft) => {
         const idx = draft.users.findIndex((u) => u.id === id);
         if (idx === -1) return draft;
@@ -1748,6 +1988,75 @@ apiRouter.delete(
         if (hasActiveLoan) {
           throw new Error('USER_HAS_ACTIVE_LOAN');
         }
+
+        const adminRecord = draft.users.find((u) => u.id === viewer.id);
+        const challenge = adminRecord?.deleteMemberOtp;
+        if (!adminRecord || !challenge || challenge.targetUserId !== target.id) {
+          otpFailure = {
+            status: 403,
+            error:
+              'No active verification code found for removing this user. Please request a new code sent to your email.',
+            code: 'EMAIL_OTP_REQUIRED',
+          };
+          return draft;
+        }
+
+        const expiresMs = Date.parse(challenge.expiresAt);
+        if (!Number.isFinite(expiresMs) || Date.now() > expiresMs) {
+          delete adminRecord.deleteMemberOtp;
+          otpFailure = {
+            status: 403,
+            error: 'This verification code has expired. Please request a new code.',
+            code: 'EMAIL_OTP_EXPIRED',
+          };
+          auditOtpFailure = true;
+          return draft;
+        }
+
+        if (challenge.failedAttempts >= DELETE_MEMBER_OTP_MAX_ATTEMPTS) {
+          delete adminRecord.deleteMemberOtp;
+          otpFailure = {
+            status: 403,
+            error: 'Too many invalid attempts. Please request a new verification code.',
+            code: 'EMAIL_OTP_LOCKED',
+          };
+          auditOtpFailure = true;
+          return draft;
+        }
+
+        const matches = verifyDeleteMemberOtpHash(emailOtp, challenge.salt, challenge.otpHash);
+        if (!matches) {
+          challenge.failedAttempts += 1;
+          challenge.lastFailedAt = new Date().toISOString();
+          const remaining = Math.max(0, DELETE_MEMBER_OTP_MAX_ATTEMPTS - challenge.failedAttempts);
+          if (remaining === 0) {
+            delete adminRecord.deleteMemberOtp;
+            otpFailure = {
+              status: 403,
+              error: 'Too many invalid attempts. Please request a new verification code.',
+              code: 'EMAIL_OTP_LOCKED',
+            };
+          } else {
+            otpFailure = {
+              status: 403,
+              error: `Invalid verification code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`,
+              code: 'EMAIL_OTP_INVALID',
+            };
+          }
+          auditOtpFailure = true;
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: 'MEMBER_DELETE_OTP_FAILED',
+            resourceType: 'auth',
+            resourceId: id,
+            summary: `${viewer.name} entered an invalid email OTP while attempting to remove ${target.name} (${target.memberCode})`,
+            payload: { targetUserId: id, remainingAttempts: remaining },
+          });
+          return draft;
+        }
+
+        // Single-use consumption inside the same atomic state update as user deletion
+        delete adminRecord.deleteMemberOtp;
 
         if (target.encryptedRegistrationDetails) {
           try {
@@ -1792,12 +2101,25 @@ apiRouter.delete(
           resourceType: 'auth',
           resourceId: id,
           summary: wasPending
-            ? `${viewer.name} declined pending registration for ${removedName}`
-            : `${viewer.name} removed user account ${removedName}`,
-          payload: { targetUserId: id, email: target.email },
+            ? `${viewer.name} declined pending registration for ${removedName} (verified via email OTP)`
+            : `${viewer.name} removed user account ${removedName} (verified via email OTP)`,
+          payload: { targetUserId: id, email: target.email, emailOtpVerified: true },
         });
         return draft;
       });
+
+      if (otpFailure) {
+        const failure = otpFailure as { status: number; error: string; code: string };
+        if (auditOtpFailure) {
+          broadcastRealtimeEvent('audit:updated', {
+            action: 'MEMBER_DELETE_OTP_FAILED',
+            resourceType: 'auth',
+            resourceId: id,
+          });
+        }
+        res.status(failure.status).json({ error: failure.error, code: failure.code });
+        return;
+      }
 
       if (!removedName) {
         res.status(404).json({ error: 'User account not found.' });
@@ -1824,7 +2146,8 @@ apiRouter.delete(
     } catch (err) {
       if (err instanceof Error && err.message === 'USER_HAS_ACTIVE_LOAN') {
         res.status(400).json({
-          error: 'Cannot delete a user who has an active or disbursement-approved Qard Hasan loan. Suspend the account instead.',
+          error:
+            'Cannot delete a user who has an active or disbursement-approved Qard Hasan loan. Suspend the account instead.',
         });
         return;
       }

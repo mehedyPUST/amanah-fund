@@ -36,6 +36,10 @@ import { toSafeHref } from '../../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
 import { AdminMemberSheetTable } from '../admin/AdminMemberSheetTable.tsx';
 import { AdminUserManagementPanel } from '../admin/AdminUserManagementPanel.tsx';
+import {
+  AdminDeleteMemberOtpModal,
+  type DeleteMemberOtpTarget,
+} from '../admin/AdminDeleteMemberOtpModal.tsx';
 import { NomineeDetailsList } from './NomineeDetailsList.tsx';
 import { PendingRegistrationsView } from './PendingRegistrationsView.tsx';
 import { PreApprovedPhonesPanel } from './PreApprovedPhonesPanel.tsx';
@@ -102,6 +106,7 @@ export function MemberRegistrySection({
   const isAdmin = user.role === 'admin';
 
   const [activeTab, setActiveTab] = useState<'manage' | 'sheet'>('manage');
+  const [declineTarget, setDeclineTarget] = useState<DeleteMemberOtpTarget | null>(null);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -340,9 +345,12 @@ export function MemberRegistrySection({
   }
 
   function confirmDeclinePendingMember(member: MemberSummary) {
-    setModal({
-      mode: 'confirm',
-      tone: 'red',
+    setDeclineTarget({
+      id: member.id,
+      name: member.name,
+      memberCode: member.memberCode,
+      email: member.email,
+      isPending: true,
       title: t('declineTitle', { name: member.name }),
       description: t('declineDesc'),
       details: [
@@ -350,17 +358,6 @@ export function MemberRegistrySection({
         { label: t('detailEmail'), value: member.email },
       ],
       confirmLabel: t('declineConfirmBtn'),
-      run: async () => {
-        const res = await api.declinePendingMember(member.id);
-        setMembers(res.members);
-        setInspectingMember((prev) => (prev?.id === member.id ? null : prev));
-        await Promise.all([onRefresh(), loadMembers()]);
-        showNotice(
-          'amber',
-          t('declinedNoticeTitle'),
-          t('declinedNoticeDesc', { name: member.name, code: member.memberCode })
-        );
-      },
     });
   }
 
@@ -1182,6 +1179,21 @@ export function MemberRegistrySection({
         onConfirm={modal?.mode === 'confirm' ? runConfirmedModal : undefined}
         onClose={() => {
           if (!modalBusy) setModal(null);
+        }}
+      />
+      <AdminDeleteMemberOtpModal
+        target={declineTarget}
+        adminEmail={user.email}
+        onClose={() => setDeclineTarget(null)}
+        onDeleted={async (nextMembers, target) => {
+          setMembers(nextMembers);
+          setInspectingMember((prev) => (prev?.id === target.id ? null : prev));
+          await Promise.all([onRefresh(), loadMembers()]);
+          showNotice(
+            'amber',
+            t('declinedNoticeTitle'),
+            t('declinedNoticeDesc', { name: target.name, code: target.memberCode })
+          );
         }}
       />
     </motion.div>

@@ -244,6 +244,7 @@ import {
   sendMemberCodeUpdatedEmail,
   sendMembershipActivatedConfirmationEmail,
   sendMonthlyPdfSummaryEmail,
+  sendAdminDeleteMemberOtpEmail,
   sendPasswordResetOtpEmail,
   sendRegistrationApprovedEmail,
   sendRegistrationPendingAdminEmail,
@@ -507,6 +508,7 @@ export {
   sendMemberCodeUpdatedEmail,
   sendMembershipActivatedConfirmationEmail,
   sendMonthlyPdfSummaryEmail,
+  sendAdminDeleteMemberOtpEmail,
   sendPasswordResetOtpEmail,
   sendRegistrationApprovedEmail,
   sendRegistrationPendingAdminEmail,
@@ -907,6 +909,20 @@ export const adminPasswordResetLimiter = createRateLimiter({
   maxRequests: 20,
   keyPrefix: 'admin-pwd-reset',
   message: 'Too many admin password reset actions. Please wait a few minutes and try again.',
+});
+
+export const adminDeleteOtpRequestLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 8,
+  keyPrefix: 'admin-del-otp-req',
+  message: 'Too many verification code requests. Please wait a few minutes and try again.',
+});
+
+export const adminDeleteVerifyLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 15,
+  keyPrefix: 'admin-del-otp-verify',
+  message: 'Too many account removal verification attempts. Please wait a few minutes and try again.',
 });
 
 export const uploadRateLimiter = createRateLimiter({
