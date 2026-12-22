@@ -6,6 +6,7 @@ import {
   FileText,
   MapPin,
   Phone,
+  Users,
   Video,
 } from 'lucide-react';
 import type { CoopMeeting } from '../../types/cooperative.ts';
@@ -20,6 +21,7 @@ interface UpcomingMeetingNotificationCardProps {
   nowMs: number;
   hasUnreadAlert?: boolean;
   onOpen: (meeting: CoopMeeting) => void;
+  onViewRsvps?: (meeting: CoopMeeting) => void;
   labels: {
     upcomingStatus: string;
     agendaPdf: string;
@@ -39,6 +41,7 @@ export function UpcomingMeetingNotificationCard({
   nowMs,
   hasUnreadAlert = false,
   onOpen,
+  onViewRsvps,
   labels,
 }: UpcomingMeetingNotificationCardProps) {
   const countdownBar = computeMeetingCountdownBar(
@@ -186,10 +189,32 @@ export function UpcomingMeetingNotificationCard({
               />
               <span>{formatDateTime(meeting.scheduledFor)}</span>
             </span>
-            <span className="text-slate-500 dark:text-slate-400">
-              {labels.rsvpSummary(safeRsvps.length)}
-              {joiningCount > 0 ? ` · ${labels.joiningSummary(joiningCount)}` : ''}
-            </span>
+            {onViewRsvps ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onViewRsvps(meeting);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.stopPropagation();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 font-medium text-teal-700 dark:text-teal-300 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:underline underline-offset-2 rounded-md px-1.5 py-0.5 -mx-1.5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
+              >
+                <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {labels.rsvpSummary(safeRsvps.length)}
+                  {joiningCount > 0 ? ` · ${labels.joiningSummary(joiningCount)}` : ''}
+                </span>
+              </button>
+            ) : (
+              <span className="text-slate-500 dark:text-slate-400">
+                {labels.rsvpSummary(safeRsvps.length)}
+                {joiningCount > 0 ? ` · ${labels.joiningSummary(joiningCount)}` : ''}
+              </span>
+            )}
           </div>
         </div>
 

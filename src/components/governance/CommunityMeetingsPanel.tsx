@@ -62,10 +62,8 @@ import { subscribeRealtimeEvents } from '../../utils/realtimeClient.ts';
 import { toSafeHref } from '../../utils/safeUrl.ts';
 import { MeetingDateTimePicker } from './MeetingDateTimePicker.tsx';
 import { MeetingLiveCountdown } from './MeetingLiveCountdown.tsx';
-import {
-  MeetingRescheduleRespondModal,
-  type RescheduleRespondTarget,
-} from './MeetingRescheduleRespondModal.tsx';
+import { MeetingRescheduleRespondModal, type RescheduleRespondTarget } from './MeetingRescheduleRespondModal.tsx';
+import { MeetingRsvpsModal } from './MeetingRsvpsModal.tsx';
 import { useToast } from '../layout/ToastProvider.tsx';
 
 interface DirectoryMember {
@@ -298,6 +296,7 @@ export function CommunityMeetingsPanel({
   const [rescheduleConfirmBusy, setRescheduleConfirmBusy] = useState(false);
   const [rescheduleRespondTarget, setRescheduleRespondTarget] =
     useState<RescheduleRespondTarget | null>(null);
+  const [rsvpModalMeetingId, setRsvpModalMeetingId] = useState<string | null>(null);
 
   // Inline minutes editor state (saved per-author inside the meeting card)
   const [editingMinutesId, setEditingMinutesId] = useState<string | null>(null);
@@ -1595,11 +1594,27 @@ export function CommunityMeetingsPanel({
                           />
                           <span>{formatDateTime(meeting.scheduledFor)}</span>
                         </span>
-                        <span className="text-slate-500 dark:text-slate-400">
-                          {safeRsvps.length} RSVP
-                          {safeRsvps.length === 1 ? '' : 's'}
-                          {rsvpCounts.will_join ? ` · ${rsvpCounts.will_join} joining` : ''}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setRsvpModalMeetingId(meeting.id);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+                          }}
+                          aria-label={
+                            isBn ? 'কে কোন RSVP দিয়েছেন দেখুন' : 'View who marked which RSVP'
+                          }
+                          className="inline-flex items-center gap-1.5 font-medium text-teal-700 dark:text-teal-300 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:underline underline-offset-2 rounded-md px-1.5 py-0.5 -mx-1.5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
+                        >
+                          <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>
+                            {safeRsvps.length} RSVP
+                            {safeRsvps.length === 1 ? '' : 's'}
+                            {rsvpCounts.will_join ? ` · ${rsvpCounts.will_join} joining` : ''}
+                          </span>
+                        </button>
                       </div>
                     </div>
                   ) : (
@@ -1611,10 +1626,26 @@ export function CommunityMeetingsPanel({
                         />
                         <span>{formatDateTime(meeting.scheduledFor)}</span>
                       </span>
-                      <span className="text-slate-500 dark:text-slate-400">
-                        {safeRsvps.length} RSVP
-                        {safeRsvps.length === 1 ? '' : 's'}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRsvpModalMeetingId(meeting.id);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+                        }}
+                        aria-label={
+                          isBn ? 'কে কোন RSVP দিয়েছেন দেখুন' : 'View who marked which RSVP'
+                        }
+                        className="inline-flex items-center gap-1.5 font-medium text-teal-700 dark:text-teal-300 hover:text-emerald-700 dark:hover:text-[#00ED64] hover:underline underline-offset-2 rounded-md px-1.5 py-0.5 -mx-1.5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
+                      >
+                        <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          {safeRsvps.length} RSVP
+                          {safeRsvps.length === 1 ? '' : 's'}
+                        </span>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1737,12 +1768,21 @@ export function CommunityMeetingsPanel({
                                 <span className="truncate">{link}</span>
                               </span>
                             ))}
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 font-medium text-slate-600 dark:text-slate-300 tabular-nums">
+                          <button
+                            type="button"
+                            onClick={() => setRsvpModalMeetingId(meeting.id)}
+                            aria-label={
+                              isBn ? 'কে কোন RSVP দিয়েছেন দেখুন' : 'View who marked which RSVP'
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-950/70 font-medium text-teal-700 dark:text-teal-300 hover:border-emerald-300 dark:hover:border-emerald-700 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 tabular-nums cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
+                          >
                             <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            {(meeting.rsvps || []).length} RSVP
-                            {(meeting.rsvps || []).length === 1 ? '' : 's'}
-                            {rsvpCounts.will_join ? ` · ${rsvpCounts.will_join} joining` : ''}
-                          </span>
+                            <span>
+                              {(meeting.rsvps || []).length} RSVP
+                              {(meeting.rsvps || []).length === 1 ? '' : 's'}
+                              {rsvpCounts.will_join ? ` · ${rsvpCounts.will_join} joining` : ''}
+                            </span>
+                          </button>
                           {meeting.minutesAssigneeName && (
                             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200 dark:border-sky-900/60 bg-sky-50/75 dark:bg-sky-950/35 font-medium text-sky-800 dark:text-sky-300">
                               <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -3284,6 +3324,19 @@ export function CommunityMeetingsPanel({
         isBn={isBn}
         onClose={() => setRescheduleRespondTarget(null)}
         onResolved={loadMeetings}
+      />
+
+      <MeetingRsvpsModal
+        meeting={
+          rsvpModalMeetingId
+            ? meetings.find((m) => m.id === rsvpModalMeetingId) ?? null
+            : null
+        }
+        currentUserId={user.id}
+        directory={directory}
+        isBn={isBn}
+        onClose={() => setRsvpModalMeetingId(null)}
+        onViewMemberProfile={onViewMemberProfile}
       />
 
     </div>

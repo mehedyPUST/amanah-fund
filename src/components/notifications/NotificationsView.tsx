@@ -87,6 +87,7 @@ import {
   type NotificationRoleScope,
 } from '../../utils/notificationRoles.ts';
 import { useToast } from '../layout/ToastProvider.tsx';
+import { MeetingRsvpsModal } from '../governance/MeetingRsvpsModal.tsx';
 import { UpcomingMeetingNotificationCard } from './UpcomingMeetingNotificationCard.tsx';
 
 interface NotificationsViewProps {
@@ -314,6 +315,7 @@ export function NotificationsView({
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [savingPrefs, setSavingPrefs] = useState(false);
+  const [rsvpModalMeetingId, setRsvpModalMeetingId] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [prefs, setPrefs] = useState<NotificationPreferences>(
     user.notificationPreferences || DEFAULT_PREFS
@@ -2063,6 +2065,7 @@ export function NotificationsView({
                   nowMs={nowTick}
                   hasUnreadAlert={hasUnreadMeetingAlert}
                   onOpen={handleOpenMeetingCard}
+                  onViewRsvps={(targetMeeting) => setRsvpModalMeetingId(targetMeeting.id)}
                   labels={{
                     upcomingStatus: t('meetingUpcomingStatus'),
                     agendaPdf: t('meetingAgendaPdf'),
@@ -2523,6 +2526,17 @@ export function NotificationsView({
         onClose={() => {
           if (!modalBusy && !sendingGmail && !generatingReminders) setModal(null);
         }}
+      />
+
+      <MeetingRsvpsModal
+        meeting={
+          rsvpModalMeetingId
+            ? meetings.find((m) => m.id === rsvpModalMeetingId) ?? null
+            : null
+        }
+        currentUserId={user.id}
+        isBn={locale === 'bn'}
+        onClose={() => setRsvpModalMeetingId(null)}
       />
     </motion.div>
   );
