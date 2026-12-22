@@ -1223,6 +1223,7 @@ export const api = {
     providerName: string;
     referenceId: string;
     senderAccount: string;
+    senderAccountHolder?: string;
     notes?: string;
     receiptPhotoUrl?: string;
     receiptAiSummary?: string;

@@ -1148,6 +1148,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
     const providerName = String(req.body?.providerName || '').trim();
     const referenceId = String(req.body?.referenceId || '').trim();
     const senderAccount = String(req.body?.senderAccount || '').trim();
+    const senderAccountHolder = String(req.body?.senderAccountHolder || '').trim().slice(0, 120);
     const notes = String(req.body?.notes || '').trim();
     const receiptPhotoUrl = String(req.body?.receiptPhotoUrl || '').trim();
     const receiptAiSummary = String(req.body?.receiptAiSummary || '').trim();
@@ -1324,6 +1325,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
         const encryptedDetails = encryptSensitiveObject({
           referenceId,
           senderAccount,
+          ...(senderAccountHolder ? { senderAccountHolder } : {}),
           notes:
             notes ||
             (monthAllocations.length > 1

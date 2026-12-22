@@ -144,6 +144,7 @@ export function LoansView({
   const t = useTranslations('Loans');
   const tCommon = useTranslations('Common');
   const tP2pResp = useTranslations('Notifications.p2pResponse');
+  const tDepositModal = useTranslations('Contributions.depositModal');
   const toast = useToast();
   const queryClient = useQueryClient();
   const ccy = config?.currency || 'BDT';
@@ -154,6 +155,11 @@ export function LoansView({
     ? isSmsReceiver
     : canActAsAccounts;
   const canVerifyOwnAsSmsReceiver = hasDesignatedSmsReceiver && isSmsReceiver;
+  const centralVerifierLabel = hasDesignatedSmsReceiver
+    ? smsReceiverMemberName
+      ? tDepositModal('verifierSmsReceiver', { name: smsReceiverMemberName })
+      : tDepositModal('verifierSmsReceiverGeneric')
+    : tDepositModal('verifierAccountsCommittee');
 
   const [modal, setModal] = useState<LoanActionModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
@@ -651,7 +657,7 @@ export function LoansView({
       description:
         repaySettlementChannel === 'p2p' && p2pRecipientNameLabel
           ? t('confirmP2pRepaymentDesc', { name: p2pRecipientNameLabel })
-          : t('confirmRepaymentDesc'),
+          : t('confirmRepaymentDesc', { verifier: centralVerifierLabel }),
       details: [
         { label: t('detailLoanId'), value: target.loanId },
         {
@@ -723,7 +729,9 @@ export function LoansView({
         ]);
         toast.success(
           t('repaymentSubmittedTitle'),
-          wasP2p ? t('p2pRepaymentSubmittedDesc') : t('repaymentSubmittedDesc')
+          wasP2p
+            ? t('p2pRepaymentSubmittedDesc')
+            : t('repaymentSubmittedDesc', { verifier: centralVerifierLabel })
         );
       },
     });

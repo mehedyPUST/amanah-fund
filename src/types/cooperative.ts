@@ -448,6 +448,7 @@ export interface ReceiptAiExtraction {
 export interface ContributionSensitiveDetails {
   referenceId: string;
   senderAccount: string;
+  senderAccountHolder?: string;
   notes?: string;
 }
 

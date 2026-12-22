@@ -141,6 +141,11 @@ export function ContributionsView({
     ? isSmsReceiver
     : isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
   const canVerifyOwnAsSmsReceiver = hasDesignatedSmsReceiver && isSmsReceiver;
+  const centralVerifierLabel = hasDesignatedSmsReceiver
+    ? smsReceiverMemberName
+      ? t('depositModal.verifierSmsReceiver', { name: smsReceiverMemberName })
+      : t('depositModal.verifierSmsReceiverGeneric')
+    : t('depositModal.verifierAccountsCommittee');
   const isReviewer = canConfirmCentral || isAccountsMember || user.role === 'admin';
 
   const currentMonth = getDhakaCurrentYearMonth().monthKey;
@@ -215,14 +220,15 @@ export function ContributionsView({
     [allP2pAssignments, user.id]
   );
 
-  const [channel, setChannel] = useState<'bank' | 'mfs'>('mfs');
-  const [providerName, setProviderName] = useState<string>(MFS_PROVIDERS[0]);
+  const [channel, setChannel] = useState<'bank' | 'mfs'>('bank');
+  const [providerName, setProviderName] = useState<string>(BANK_PROVIDERS[0]);
   const [settlementChannel, setSettlementChannel] = useState<SettlementChannel>('central_account');
   const [p2pTargetLoanId, setP2pTargetLoanId] = useState('');
   const [activeP2pAssignmentId, setActiveP2pAssignmentId] = useState<string | null>(null);
   const [copiedAccountKey, setCopiedAccountKey] = useState<string | null>(null);
   const [p2pTargets, setP2pTargets] = useState<P2pTargetLoanOption[]>([]);
   const [loadingP2pTargets, setLoadingP2pTargets] = useState(false);
+  const [senderAccountHolder, setSenderAccountHolder] = useState('');
   const [senderAccount, setSenderAccount] = useState('');
   const [referenceId, setReferenceId] = useState('');
   const [notes, setNotes] = useState('');
@@ -434,6 +440,8 @@ export function ContributionsView({
     }
     setActiveP2pAssignmentId(null);
     setSettlementChannel('central_account');
+    setChannel('bank');
+    setProviderName(BANK_PROVIDERS[0]);
     amountEditedRef.current = false;
     setAmountEdited(false);
     setPrefillBanner(null);
@@ -626,6 +634,14 @@ export function ContributionsView({
         return;
       }
     }
+    if (channel === 'bank' && !senderAccountHolder.trim()) {
+      showNotice(
+        'red',
+        t('missingAccountHolderTitle'),
+        t('missingAccountHolderDesc')
+      );
+      return;
+    }
     if (!senderAccount.trim() || !referenceId.trim()) {
       showNotice(
         'red',
@@ -681,7 +697,7 @@ export function ContributionsView({
           ? t('confirmP2pDepositDesc', {
               name: p2pRecipientNameLabel,
             })
-          : t('confirmDepositDesc'),
+          : t('confirmDepositDesc', { verifier: centralVerifierLabel }),
       details: [
         { label: t('detailBillingMonths'), value: monthsLabel },
         { label: t('detailTotalDeposit'), value: formatMoney(numericAmount, ccy) },
@@ -693,6 +709,9 @@ export function ContributionsView({
               : t('settlementCentralLabel'),
         },
         { label: t('detailChannelProvider'), value: `${channel.toUpperCase()} · ${providerName}` },
+        ...(channel === 'bank' && senderAccountHolder.trim()
+          ? [{ label: t('detailAccountHolder'), value: senderAccountHolder.trim() }]
+          : []),
         { label: t('detailSenderAccount'), value: senderAccount.trim() },
         { label: t('detailTxNumber'), value: referenceId.trim() },
       ],
@@ -707,6 +726,10 @@ export function ContributionsView({
           channel,
           providerName,
           senderAccount: senderAccount.trim(),
+          senderAccountHolder:
+            channel === 'bank' && senderAccountHolder.trim()
+              ? senderAccountHolder.trim()
+              : undefined,
           referenceId: referenceId.trim(),
           notes: notes.trim(),
           receiptPhotoUrl: receiptPhotoUrl || undefined,
@@ -716,9 +739,12 @@ export function ContributionsView({
           p2pAssignmentId:
             wasP2p && activeP2pAssignmentId ? activeP2pAssignmentId : undefined,
         });
+        setSenderAccountHolder('');
         setSenderAccount('');
         setReferenceId('');
         setNotes('');
+        setChannel('bank');
+        setProviderName(BANK_PROVIDERS[0]);
         setReceiptPhotoUrl('');
         setReceiptAiResult(null);
         setReceiptNotice(null);
@@ -740,7 +766,9 @@ export function ContributionsView({
           countMonths > 1
             ? t('advanceSubmittedTitle', { count: countMonths })
             : t('submittedTitle'),
-          wasP2p ? t('p2pSubmittedDesc') : t('submittedDesc')
+          wasP2p
+            ? t('p2pSubmittedDesc')
+            : t('submittedDesc', { verifier: centralVerifierLabel })
         );
       },
     });
@@ -880,6 +908,7 @@ export function ContributionsView({
     setAmount(String(item.amount));
     setChannel(item.channel);
     setProviderName(item.providerName);
+    setSenderAccountHolder(item.decryptedDetails?.senderAccountHolder || '');
     setNotes(
       item.decryptedDetails?.notes ||
         t('resubmitNote', { month: formatBillingMonth(item.billingMonth) })
@@ -1598,6 +1627,12 @@ export function ContributionsView({
                                   <span className="text-slate-500 dark:text-slate-400">Tx#: </span>
                                   <span className="text-slate-900 dark:text-white">{item.decryptedDetails.referenceId}</span>
                                 </div>
+                                {item.decryptedDetails.senderAccountHolder && (
+                                  <div>
+                                    <span className="text-slate-500 dark:text-slate-400">{t('detailAccountHolder')}: </span>
+                                    <span className="text-slate-900 dark:text-white font-sans">{item.decryptedDetails.senderAccountHolder}</span>
+                                  </div>
+                                )}
                                 <div>
                                   <span className="text-slate-500 dark:text-slate-400">{t('detailSenderAccount')}: </span>
                                   <span className="text-slate-900 dark:text-white">{item.decryptedDetails.senderAccount}</span>
@@ -1819,7 +1854,15 @@ export function ContributionsView({
                                   </div>
 
                                   {item.decryptedDetails ? (
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 font-mono">
+                                    <div className={`grid grid-cols-1 ${item.decryptedDetails.senderAccountHolder ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'} gap-3 pt-1 font-mono`}>
+                                      {item.decryptedDetails.senderAccountHolder && (
+                                        <div>
+                                          <span className="text-slate-500 dark:text-slate-400 block">{t('detailAccountHolder')}</span>
+                                          <span className="text-slate-900 dark:text-white font-sans">
+                                            {item.decryptedDetails.senderAccountHolder}
+                                          </span>
+                                        </div>
+                                      )}
                                       <div>
                                         <span className="text-slate-500 dark:text-slate-400 block">{t('detailTxNumber')}</span>
                                         <span className="text-slate-900 dark:text-white">
@@ -2002,6 +2045,8 @@ export function ContributionsView({
           }}
           providerName={providerName}
           onProviderNameChange={setProviderName}
+          senderAccountHolder={senderAccountHolder}
+          onSenderAccountHolderChange={setSenderAccountHolder}
           senderAccount={senderAccount}
           onSenderAccountChange={setSenderAccount}
           referenceId={referenceId}
