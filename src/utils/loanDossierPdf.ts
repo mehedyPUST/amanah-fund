@@ -18,12 +18,11 @@ export interface ShuraSeatMatrixRow {
   review?: ShuraCommitteeReviewEntry;
 }
 
-export function buildOfficialShuraSeatRows(
+export function isShuraMatrixConfidential(
   docData: SignedLoanApplicationDocument,
   loan?: LoanRequest | null
-): ShuraSeatMatrixRow[] {
+): boolean {
   const round = docData.shuraReviewRound || loan?.shuraReviewRound || 1;
-  const requiredSeats = Math.max(5, docData.shuraRequiredSignatures || 5);
   const effectiveStatus = loan?.status || docData.status;
   const allReviews =
     docData.shuraReviews && docData.shuraReviews.length > 0
@@ -48,6 +47,28 @@ export function buildOfficialShuraSeatRows(
       'active',
       'repaid',
     ].includes(effectiveStatus);
+
+  return !isFinalApproved;
+}
+
+export function buildOfficialShuraSeatRows(
+  docData: SignedLoanApplicationDocument,
+  loan?: LoanRequest | null
+): ShuraSeatMatrixRow[] {
+  const round = docData.shuraReviewRound || loan?.shuraReviewRound || 1;
+  const requiredSeats = Math.max(5, docData.shuraRequiredSignatures || 5);
+  const effectiveStatus = loan?.status || docData.status;
+  const allReviews =
+    docData.shuraReviews && docData.shuraReviews.length > 0
+      ? docData.shuraReviews
+      : loan?.shuraReviews || [];
+  const roundReviews = allReviews.filter((r) => (r.round || 1) === round);
+  const hasDecline =
+    effectiveStatus === 'shura_declined' ||
+    Boolean(docData.shuraDeclineSummary) ||
+    Boolean(loan?.shuraDeclineSummary) ||
+    roundReviews.some((r) => r.decision === 'decline');
+  const isFinalApproved = !isShuraMatrixConfidential(docData, loan);
 
   // Confidential ballot mode: never pair real Shura member names/codes with pending or declined seats.
   if (!isFinalApproved) {
@@ -817,131 +838,252 @@ export async function buildLoanSignedDossierPdf(params: {
   y += sigBoxH + 4;
 
   // =========================================================================
-  // SECTION 04: SHURA COMMITTEE 5-OF-5 VERIFICATION MATRIX
+  // SECTION 04: SHURA COMMITTEE VERIFICATION
   // =========================================================================
-  drawSectionBar(
-    '04',
-    `SHURA COMMITTEE 5-OF-5 SIGNATURES MATRIX (ROUND ${round} · ${approveCount}/${requiredSigs} SIGNED)`
+  const isConfidentialBallot = isShuraMatrixConfidential(docData, loan);
+  const allDocReviews =
+    docData.shuraReviews && docData.shuraReviews.length > 0
+      ? docData.shuraReviews
+      : loan?.shuraReviews || [];
+  const roundDocReviews = allDocReviews.filter((r) => (r.round || 1) === round);
+  const declineReason =
+    docData.shuraDeclineSummary?.reason ||
+    loan?.shuraDeclineSummary?.reason ||
+    roundDocReviews.find((r) => r.decision === 'decline' && r.reason)?.reason;
+  const totalVotesCast = Math.min(
+    requiredSigs,
+    new Set(roundDocReviews.map((r) => r.memberId)).size
   );
 
-  const seatRows = buildOfficialShuraSeatRows(docData, loan);
-  const shuraCols = [12, 46, 30, 58, 38]; // sum = 184mm
-  const drawShuraTableHeader = () => {
-    ensureSpace(14);
-    pdf.setFillColor(241, 245, 249);
-    pdf.setDrawColor(203, 213, 225);
-    pdf.setLineWidth(0.25);
-    pdf.rect(margin, y, contentWidth, 6.4, 'FD');
-    const headers = ['SEAT', 'SHURA MEMBER', 'STATUS', 'TIMESTAMP & REMARK', 'SIGNATURE HASH'];
-    let hx = margin;
-    headers.forEach((h, i) => {
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(6.4);
-      pdf.setTextColor(51, 65, 85);
-      pdf.text(h, hx + 2, y + 4.3);
-      if (i > 0) {
-        pdf.line(hx, y, hx, y + 6.4);
-      }
-      hx += shuraCols[i];
-    });
-    y += 6.4;
-  };
+  if (isConfidentialBallot) {
+    drawSectionBar(
+      '04',
+      isDeclined
+        ? `SHURA COMMITTEE VERIFICATION (ROUND ${round} · CONFIDENTIAL BALLOT)`
+        : `SHURA COMMITTEE VERIFICATION (ROUND ${round} · ${approveCount}/${requiredSigs} SIGNED)`
+    );
 
-  drawShuraTableHeader();
-  for (const row of seatRows) {
-    const remarkText = row.review
-      ? `${row.review.reviewedAt ? formatDateTime(row.review.reviewedAt) : 'Confidential vote recorded'}${row.review.reason ? ` · "${row.review.reason}"` : ''}`
-      : row.status === 'vacant'
-        ? 'Committee seat vacant'
-        : isDeclined
-          ? 'Halted after Shura decline'
-          : 'Awaiting signature';
-
-    const rH = row.review?.reason && row.review.reason.length > 36 ? 12.5 : 9.4;
-    if (y + rH > bottomLimit) {
-      pdf.addPage();
-      y = 14;
-      drawShuraTableHeader();
-    }
-
-    if (row.status === 'decline') {
+    const boxH = isDeclined ? (declineReason ? 28 : 21) : 23;
+    ensureSpace(boxH + 4);
+    if (isDeclined) {
       pdf.setFillColor(254, 242, 242);
-    } else if (row.status === 'approve') {
-      pdf.setFillColor(240, 253, 244);
+      pdf.setDrawColor(252, 165, 165);
     } else {
-      pdf.setFillColor(255, 255, 255);
+      pdf.setFillColor(248, 250, 252);
+      pdf.setDrawColor(203, 213, 225);
     }
-    pdf.setDrawColor(203, 213, 225);
-    pdf.setLineWidth(0.25);
-    pdf.rect(margin, y, contentWidth, rH, 'FD');
+    pdf.setLineWidth(0.3);
+    pdf.roundedRect(margin, y, contentWidth, boxH, 1.2, 1.2, 'FD');
 
-    let rx = margin;
-    for (let i = 1; i < shuraCols.length; i += 1) {
-      rx += shuraCols[i - 1];
-      pdf.line(rx, y, rx, y + rH);
+    if (isDeclined) {
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(8.2);
+      pdf.setTextColor(185, 28, 28);
+      pdf.text('DECLINED — CONFIDENTIAL OBJECTION RECORDED', margin + 4, y + 6.5);
+
+      pdf.setFont('courier', 'bold');
+      pdf.setFontSize(8.2);
+      pdf.setTextColor(51, 65, 85);
+      pdf.text(`Votes: ${totalVotesCast} / ${requiredSigs}`, pageWidth - margin - 4, y + 6.5, {
+        align: 'right',
+      });
+
+      let noteY = y + 12.2;
+      if (declineReason) {
+        drawSafeText(pdf, margin + 4, noteY, `Reason: "${declineReason}"`, {
+          fontSize: 7.4,
+          color: [127, 29, 29],
+          maxWidthMm: contentWidth - 8,
+        });
+        noteY += 6.5;
+      }
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(6.8);
+      pdf.setTextColor(100, 116, 139);
+      pdf.text(
+        'Voter identities, seat numbers, and voting order remain permanently sealed.',
+        margin + 4,
+        noteY
+      );
+    } else {
+      const remainingSigs = Math.max(0, requiredSigs - approveCount);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(6.6);
+      pdf.setTextColor(100, 116, 139);
+      pdf.text('SIGNED PROGRESS', margin + 4, y + 5.6);
+
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(11);
+      pdf.setTextColor(6, 95, 70);
+      pdf.text(`${approveCount} / ${requiredSigs} signed`, margin + 4, y + 11.2);
+
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(7.4);
+      pdf.setTextColor(71, 85, 105);
+      pdf.text(
+        `${remainingSigs} remaining`,
+        pageWidth - margin - 4,
+        y + 10.6,
+        { align: 'right' }
+      );
+
+      // Pure count-based progress bar (no seat numbers or labels)
+      const barY = y + 13.6;
+      const barGap = 2;
+      const segW = (contentWidth - 8 - barGap * (requiredSigs - 1)) / requiredSigs;
+      for (let i = 0; i < requiredSigs; i += 1) {
+        const sx = margin + 4 + i * (segW + barGap);
+        if (i < approveCount) {
+          pdf.setFillColor(5, 150, 105);
+          pdf.setDrawColor(5, 150, 105);
+        } else {
+          pdf.setFillColor(226, 232, 240);
+          pdf.setDrawColor(203, 213, 225);
+        }
+        pdf.setLineWidth(0.2);
+        pdf.roundedRect(sx, barY, segW, 2.6, 0.7, 0.7, 'FD');
+      }
+
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(6.6);
+      pdf.setTextColor(100, 116, 139);
+      pdf.text(
+        `Individual Shura member identities, seat order, and timestamps remain sealed until unanimous ${requiredSigs}-of-${requiredSigs} approval.`,
+        margin + 4,
+        y + 20.2
+      );
     }
 
-    let colX = margin;
-    // Seat #
-    pdf.setFont('courier', 'bold');
-    pdf.setFontSize(7.5);
-    pdf.setTextColor(51, 65, 85);
-    pdf.text(`#${row.seatNumber}`, colX + 2.5, y + 5.6);
-    colX += shuraCols[0];
-
-    // Member
-    drawSafeText(
-      pdf,
-      colX + 2,
-      y + 4.3,
-      `${row.memberName}${row.memberCode !== '—' ? ` (${row.memberCode})` : ''}`,
-      { fontSize: 7.5, bold: row.status !== 'vacant', maxWidthMm: shuraCols[1] - 4 }
-    );
-    colX += shuraCols[1];
-
-    // Status
-    const statusLabel =
-      row.status === 'approve'
-        ? 'SIGNED'
-        : row.status === 'decline'
-          ? 'DECLINED'
-          : row.status === 'vacant'
-            ? 'VACANT'
-            : 'PENDING';
-    const stColor: [number, number, number] =
-      row.status === 'approve'
-        ? [6, 95, 70]
-        : row.status === 'decline'
-          ? [185, 28, 28]
-          : [100, 116, 139];
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(7.2);
-    pdf.setTextColor(stColor[0], stColor[1], stColor[2]);
-    pdf.text(statusLabel, colX + 2, y + 5.6);
-    colX += shuraCols[2];
-
-    // Timestamp & Remark
-    drawSafeText(pdf, colX + 2, y + 4.2, remarkText, {
-      fontSize: 6.9,
-      color: row.status === 'decline' ? [153, 27, 27] : [51, 65, 85],
-      maxWidthMm: shuraCols[3] - 4,
-    });
-    colX += shuraCols[3];
-
-    // Hash
-    pdf.setFont('courier', 'normal');
-    pdf.setFontSize(6.4);
-    pdf.setTextColor(71, 85, 105);
-    pdf.text(
-      row.review?.signatureHash ? `${row.review.signatureHash.slice(0, 18)}…` : '—',
-      colX + 2,
-      y + 5.5,
-      { maxWidth: shuraCols[4] - 4 }
+    y += boxH + 4;
+  } else {
+    drawSectionBar(
+      '04',
+      `SHURA COMMITTEE 5-OF-5 SIGNATURES MATRIX (ROUND ${round} · ${approveCount}/${requiredSigs} SIGNED)`
     );
 
-    y += rH;
+    const seatRows = buildOfficialShuraSeatRows(docData, loan);
+    const shuraCols = [12, 46, 30, 58, 38]; // sum = 184mm
+    const drawShuraTableHeader = () => {
+      ensureSpace(14);
+      pdf.setFillColor(241, 245, 249);
+      pdf.setDrawColor(203, 213, 225);
+      pdf.setLineWidth(0.25);
+      pdf.rect(margin, y, contentWidth, 6.4, 'FD');
+      const headers = ['SEAT', 'SHURA MEMBER', 'STATUS', 'TIMESTAMP & REMARK', 'SIGNATURE HASH'];
+      let hx = margin;
+      headers.forEach((h, i) => {
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(6.4);
+        pdf.setTextColor(51, 65, 85);
+        pdf.text(h, hx + 2, y + 4.3);
+        if (i > 0) {
+          pdf.line(hx, y, hx, y + 6.4);
+        }
+        hx += shuraCols[i];
+      });
+      y += 6.4;
+    };
+
+    drawShuraTableHeader();
+    for (const row of seatRows) {
+      const remarkText = row.review
+        ? `${row.review.reviewedAt ? formatDateTime(row.review.reviewedAt) : 'Confidential vote recorded'}${row.review.reason ? ` · "${row.review.reason}"` : ''}`
+        : row.status === 'vacant'
+          ? 'Committee seat vacant'
+          : isDeclined
+            ? 'Halted after Shura decline'
+            : 'Awaiting signature';
+
+      const rH = row.review?.reason && row.review.reason.length > 36 ? 12.5 : 9.4;
+      if (y + rH > bottomLimit) {
+        pdf.addPage();
+        y = 14;
+        drawShuraTableHeader();
+      }
+
+      if (row.status === 'decline') {
+        pdf.setFillColor(254, 242, 242);
+      } else if (row.status === 'approve') {
+        pdf.setFillColor(240, 253, 244);
+      } else {
+        pdf.setFillColor(255, 255, 255);
+      }
+      pdf.setDrawColor(203, 213, 225);
+      pdf.setLineWidth(0.25);
+      pdf.rect(margin, y, contentWidth, rH, 'FD');
+
+      let rx = margin;
+      for (let i = 1; i < shuraCols.length; i += 1) {
+        rx += shuraCols[i - 1];
+        pdf.line(rx, y, rx, y + rH);
+      }
+
+      let colX = margin;
+      // Seat #
+      pdf.setFont('courier', 'bold');
+      pdf.setFontSize(7.5);
+      pdf.setTextColor(51, 65, 85);
+      pdf.text(`#${row.seatNumber}`, colX + 2.5, y + 5.6);
+      colX += shuraCols[0];
+
+      // Member
+      drawSafeText(
+        pdf,
+        colX + 2,
+        y + 4.3,
+        `${row.memberName}${row.memberCode !== '—' ? ` (${row.memberCode})` : ''}`,
+        { fontSize: 7.5, bold: row.status !== 'vacant', maxWidthMm: shuraCols[1] - 4 }
+      );
+      colX += shuraCols[1];
+
+      // Status
+      const statusLabel =
+        row.status === 'approve'
+          ? 'SIGNED'
+          : row.status === 'decline'
+            ? 'DECLINED'
+            : row.status === 'vacant'
+              ? 'VACANT'
+              : 'PENDING';
+      const stColor: [number, number, number] =
+        row.status === 'approve'
+          ? [6, 95, 70]
+          : row.status === 'decline'
+            ? [185, 28, 28]
+            : [100, 116, 139];
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(7.2);
+      pdf.setTextColor(stColor[0], stColor[1], stColor[2]);
+      pdf.text(statusLabel, colX + 2, y + 5.6);
+      colX += shuraCols[2];
+
+      // Timestamp & Remark
+      drawSafeText(pdf, colX + 2, y + 4.2, remarkText, {
+        fontSize: 6.9,
+        color: row.status === 'decline' ? [153, 27, 27] : [51, 65, 85],
+        maxWidthMm: shuraCols[3] - 4,
+      });
+      colX += shuraCols[3];
+
+      // Hash
+      pdf.setFont('courier', 'normal');
+      pdf.setFontSize(6.4);
+      pdf.setTextColor(71, 85, 105);
+      pdf.text(
+        row.review?.signatureHash && row.review.signatureHash !== 'sealed'
+          ? `${row.review.signatureHash.slice(0, 18)}…`
+          : row.review
+            ? 'SEALED'
+            : '—',
+        colX + 2,
+        y + 5.5,
+        { maxWidth: shuraCols[4] - 4 }
+      );
+
+      y += rH;
+    }
+    y += 4;
   }
-  y += 4;
 
   // =========================================================================
   // SECTION 05: ACCOUNTS COMMITTEE DECISION & DISBURSEMENT RECORD

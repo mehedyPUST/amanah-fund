@@ -9,7 +9,10 @@ import type {
 } from '../../types/cooperative.ts';
 import { generateAgreementQrDataUrl } from '../../utils/agreementQr.ts';
 import { formatDateOnly, formatDateTime, formatMoney } from '../../utils/format.ts';
-import { buildOfficialShuraSeatRows } from '../../utils/loanDossierPdf.ts';
+import {
+  buildOfficialShuraSeatRows,
+  isShuraMatrixConfidential,
+} from '../../utils/loanDossierPdf.ts';
 import { AmanahLogo } from '../layout/AmanahLogo.tsx';
 
 export interface LoanApplicationPaperPreviewProps {
@@ -124,9 +127,37 @@ export function LoanApplicationPaperPreview({
       docData.status === 'active' ||
       docData.status === 'repaid');
 
-  const seatRows = useMemo(
-    () => buildOfficialShuraSeatRows(docData, loan),
+  const isConfidentialBallot = useMemo(
+    () => isShuraMatrixConfidential(docData, loan),
     [docData, loan]
+  );
+
+  const roundReviews = useMemo(() => {
+    const allReviews =
+      docData.shuraReviews && docData.shuraReviews.length > 0
+        ? docData.shuraReviews
+        : loan?.shuraReviews || [];
+    return allReviews.filter((r) => (r.round || 1) === round);
+  }, [docData.shuraReviews, loan?.shuraReviews, round]);
+
+  const totalVotesCast = useMemo(
+    () => Math.min(requiredSigs, new Set(roundReviews.map((r) => r.memberId)).size),
+    [requiredSigs, roundReviews]
+  );
+
+  const hasSelfVote = useMemo(
+    () => roundReviews.some((r) => r.isSelf),
+    [roundReviews]
+  );
+
+  const declineReason =
+    docData.shuraDeclineSummary?.reason ||
+    loan?.shuraDeclineSummary?.reason ||
+    roundReviews.find((r) => r.decision === 'decline' && r.reason)?.reason;
+
+  const seatRows = useMemo(
+    () => (isConfidentialBallot ? [] : buildOfficialShuraSeatRows(docData, loan)),
+    [docData, isConfidentialBallot, loan]
   );
 
   const installmentsList: Array<
@@ -387,114 +418,195 @@ export function LoanApplicationPaperPreview({
           </div>
         </div>
 
-        {/* SECTION 04: SHURA COMMITTEE 5-OF-5 VERIFICATION MATRIX */}
+        {/* SECTION 04: SHURA COMMITTEE VERIFICATION */}
         <div className="space-y-2">
           <SectionBar
             num="04"
-            title={`SHURA COMMITTEE 5-OF-5 SIGNATURES MATRIX (ROUND ${round} · ${approveCount}/${requiredSigs} SIGNED)`}
+            title={
+              isConfidentialBallot
+                ? isDeclined
+                  ? `SHURA COMMITTEE VERIFICATION (ROUND ${round} · CONFIDENTIAL BALLOT)`
+                  : `SHURA COMMITTEE VERIFICATION (ROUND ${round} · ${approveCount}/${requiredSigs} SIGNED)`
+                : `SHURA COMMITTEE 5-OF-5 SIGNATURES MATRIX (ROUND ${round} · ${approveCount}/${requiredSigs} SIGNED)`
+            }
           />
-          <div className="overflow-x-auto rounded border border-slate-300">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-100 border-b border-slate-300 text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                  <th className="py-2 px-2.5 border-r border-slate-200 w-14">Seat</th>
-                  <th className="py-2 px-2.5 border-r border-slate-200">Shura Member</th>
-                  <th className="py-2 px-2.5 border-r border-slate-200 w-28">Decision</th>
-                  <th className="py-2 px-2.5 border-r border-slate-200">Timestamp &amp; Remark</th>
-                  <th className="py-2 px-2.5 w-36">Signature Hash</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {seatRows.map((row) => {
-                  const rowBg =
-                    row.status === 'decline'
-                      ? 'bg-rose-50/80'
-                      : row.status === 'approve'
-                        ? 'bg-emerald-50/55'
-                        : 'bg-white';
-                  const statusLabel =
-                    row.status === 'approve'
-                      ? 'SIGNED'
-                      : row.status === 'decline'
-                        ? 'DECLINED'
-                        : row.status === 'vacant'
-                          ? 'VACANT'
-                          : 'PENDING';
+          {isConfidentialBallot ? (
+            isDeclined ? (
+              <div className="rounded border border-rose-200 bg-rose-50/70 px-4 py-3.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-rose-800">
+                    <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Declined — Confidential Objection Recorded</span>
+                  </span>
+                  <span className="font-mono text-xs font-bold text-slate-700 tabular-nums">
+                    Votes: {totalVotesCast} / {requiredSigs}
+                  </span>
+                </div>
+                {declineReason && (
+                  <p className="text-xs text-rose-900">
+                    Reason: “{declineReason}”
+                  </p>
+                )}
+                <p className="text-[11px] text-slate-600">
+                  Voter identities, seat numbers, and voting order remain permanently sealed.
+                </p>
+              </div>
+            ) : (
+              <div className="rounded border border-slate-300 bg-slate-50/70 px-4 py-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Signed Progress
+                    </div>
+                    <div className="text-lg font-bold text-emerald-800 tabular-nums leading-tight">
+                      {approveCount} / {requiredSigs} signed
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Remaining
+                    </div>
+                    <div className="text-sm font-semibold text-slate-700 tabular-nums">
+                      {Math.max(0, requiredSigs - approveCount)}
+                    </div>
+                  </div>
+                </div>
+                <div
+                  className="grid gap-1.5"
+                  style={{ gridTemplateColumns: `repeat(${requiredSigs}, minmax(0, 1fr))` }}
+                  role="progressbar"
+                  aria-valuenow={approveCount}
+                  aria-valuemin={0}
+                  aria-valuemax={requiredSigs}
+                  aria-label={`${approveCount} of ${requiredSigs} Shura signatures recorded`}
+                >
+                  {Array.from({ length: requiredSigs }).map((_, idx) => (
+                    <span
+                      key={`shura-progress-seg-${idx}`}
+                      className={`h-2 rounded-sm border ${
+                        idx < approveCount
+                          ? 'bg-emerald-600 border-emerald-600'
+                          : 'bg-slate-200 border-slate-300'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                  <span>
+                    Individual Shura member identities, seat order, and timestamps remain sealed until unanimous {requiredSigs}-of-{requiredSigs} approval.
+                  </span>
+                  {hasSelfVote && (
+                    <span className="font-medium text-emerald-800">
+                      Your confidential vote is recorded.
+                    </span>
+                  )}
+                </div>
+              </div>
+            )
+          ) : (
+            <div className="overflow-x-auto rounded border border-slate-300">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-100 border-b border-slate-300 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                    <th className="py-2 px-2.5 border-r border-slate-200 w-14">Seat</th>
+                    <th className="py-2 px-2.5 border-r border-slate-200">Shura Member</th>
+                    <th className="py-2 px-2.5 border-r border-slate-200 w-28">Decision</th>
+                    <th className="py-2 px-2.5 border-r border-slate-200">Timestamp &amp; Remark</th>
+                    <th className="py-2 px-2.5 w-36">Signature Hash</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {seatRows.map((row) => {
+                    const rowBg =
+                      row.status === 'decline'
+                        ? 'bg-rose-50/80'
+                        : row.status === 'approve'
+                          ? 'bg-emerald-50/55'
+                          : 'bg-white';
+                    const statusLabel =
+                      row.status === 'approve'
+                        ? 'SIGNED'
+                        : row.status === 'decline'
+                          ? 'DECLINED'
+                          : row.status === 'vacant'
+                            ? 'VACANT'
+                            : 'PENDING';
 
-                  return (
-                    <tr key={`shura-seat-${row.seatNumber}-${row.memberId || 'vacant'}`} className={rowBg}>
-                      <td className="py-2 px-2.5 border-r border-slate-200 font-mono font-bold text-slate-700 tabular-nums">
-                        #{row.seatNumber}
-                      </td>
-                      <td className="py-2 px-2.5 border-r border-slate-200 font-medium text-slate-900">
-                        <div>{row.memberName}</div>
-                        {row.memberCode !== '—' && (
-                          <div className="text-[11px] font-mono text-slate-500">
-                            {row.memberCode}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-2 px-2.5 border-r border-slate-200">
-                        <span
-                          className={`inline-flex items-center gap-1 font-bold text-[11px] uppercase tracking-wide ${
-                            row.status === 'approve'
-                              ? 'text-emerald-800'
-                              : row.status === 'decline'
-                                ? 'text-rose-700'
-                                : 'text-slate-500'
-                          }`}
-                        >
-                          {row.status === 'approve' ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          ) : row.status === 'decline' ? (
-                            <XCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          ) : (
-                            <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          )}
-                          <span>{statusLabel}</span>
-                        </span>
-                      </td>
-                      <td className="py-2 px-2.5 border-r border-slate-200 text-[11px] text-slate-700">
-                        {row.review ? (
-                          <div className="space-y-0.5">
-                            <div className="font-mono text-slate-600 tabular-nums">
-                              {row.review.reviewedAt
-                                ? formatDateTime(row.review.reviewedAt)
-                                : 'Confidential vote recorded'}
+                    return (
+                      <tr key={`shura-seat-${row.seatNumber}-${row.memberId || 'vacant'}`} className={rowBg}>
+                        <td className="py-2 px-2.5 border-r border-slate-200 font-mono font-bold text-slate-700 tabular-nums">
+                          #{row.seatNumber}
+                        </td>
+                        <td className="py-2 px-2.5 border-r border-slate-200 font-medium text-slate-900">
+                          <div>{row.memberName}</div>
+                          {row.memberCode !== '—' && (
+                            <div className="text-[11px] font-mono text-slate-500">
+                              {row.memberCode}
                             </div>
-                            {row.review.reason && (
-                              <div
-                                className={
-                                  row.status === 'decline'
-                                    ? 'font-semibold text-rose-800'
-                                    : 'text-slate-700'
-                                }
-                              >
-                                “{row.review.reason}”
-                              </div>
+                          )}
+                        </td>
+                        <td className="py-2 px-2.5 border-r border-slate-200">
+                          <span
+                            className={`inline-flex items-center gap-1 font-bold text-[11px] uppercase tracking-wide ${
+                              row.status === 'approve'
+                                ? 'text-emerald-800'
+                                : row.status === 'decline'
+                                  ? 'text-rose-700'
+                                  : 'text-slate-500'
+                            }`}
+                          >
+                            {row.status === 'approve' ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            ) : row.status === 'decline' ? (
+                              <XCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            ) : (
+                              <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             )}
-                          </div>
-                        ) : row.status === 'vacant' ? (
-                          <span className="text-slate-400">Committee seat vacant</span>
-                        ) : isDeclined ? (
-                          <span className="text-slate-500">Halted after Shura decline</span>
-                        ) : (
-                          <span className="text-slate-500">Awaiting signature</span>
-                        )}
-                      </td>
-                      <td className="py-2 px-2.5 font-mono text-[11px] text-slate-600 tabular-nums">
-                        {row.review?.signatureHash && row.review.signatureHash !== 'sealed'
-                          ? `${row.review.signatureHash.slice(0, 16)}…`
-                          : row.review
-                            ? 'SEALED'
-                            : '—'}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            <span>{statusLabel}</span>
+                          </span>
+                        </td>
+                        <td className="py-2 px-2.5 border-r border-slate-200 text-[11px] text-slate-700">
+                          {row.review ? (
+                            <div className="space-y-0.5">
+                              <div className="font-mono text-slate-600 tabular-nums">
+                                {row.review.reviewedAt
+                                  ? formatDateTime(row.review.reviewedAt)
+                                  : 'Confidential vote recorded'}
+                              </div>
+                              {row.review.reason && (
+                                <div
+                                  className={
+                                    row.status === 'decline'
+                                      ? 'font-semibold text-rose-800'
+                                      : 'text-slate-700'
+                                  }
+                                >
+                                  “{row.review.reason}”
+                                </div>
+                              )}
+                            </div>
+                          ) : row.status === 'vacant' ? (
+                            <span className="text-slate-400">Committee seat vacant</span>
+                          ) : isDeclined ? (
+                            <span className="text-slate-500">Halted after Shura decline</span>
+                          ) : (
+                            <span className="text-slate-500">Awaiting signature</span>
+                          )}
+                        </td>
+                        <td className="py-2 px-2.5 font-mono text-[11px] text-slate-600 tabular-nums">
+                          {row.review?.signatureHash && row.review.signatureHash !== 'sealed'
+                            ? `${row.review.signatureHash.slice(0, 16)}…`
+                            : row.review
+                              ? 'SEALED'
+                              : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         {/* SECTION 05: ACCOUNTS COMMITTEE ALLOCATION & DISBURSEMENT */}
