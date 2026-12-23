@@ -2836,7 +2836,7 @@
     "decline": "Decline",
     "loanVotingHeading": "Qard Hasan Approval Voting",
     "activeCount": "{count} active",
-    "emptyLoans": "No Qard Hasan proposals are currently open for voting or awaiting disbursement.",
+    "emptyLoans": "No Qard Hasan proposals are currently open for voting.",
     "requestedAt": "Requested {date}",
     "deadlinePassedBadge": "Deadline Passed",
     "pollOngoingBadge": "Poll Ongoing",

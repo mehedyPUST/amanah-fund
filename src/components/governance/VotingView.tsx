@@ -102,7 +102,6 @@ export function VotingView({
   loans,
   projects,
   polls = [],
-  availableLiquidity,
   config,
   user,
   loading,
@@ -621,54 +620,6 @@ export function VotingView({
     });
   }
 
-  function handleDisburse(loanId: string) {
-    const loan = loans.find((l) => l.id === loanId);
-    setModal({
-      mode: 'confirm',
-      tone: 'emerald',
-      title: t('disburseTitle'),
-      description: t('disburseDesc'),
-      details: [
-        { label: t('detailLoanId'), value: loanId },
-        ...(loan
-          ? [
-              { label: t('detailBorrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-              { label: t('detailPrincipal'), value: formatMoney(loan.amount, ccy) },
-            ]
-          : []),
-      ],
-      confirmLabel: t('confirmDisburseBtn'),
-      inputLabel: t('disburseTxLabel'),
-      inputPlaceholder: t('disburseTxPlaceholder'),
-      inputRequired: false,
-      run: async (txInput) => {
-        setBusyId(loanId);
-        try {
-          await api.disburseLoan(
-            loanId,
-            txInput.trim() ? { transactionNumber: txInput.trim() } : undefined
-          );
-          await onRefresh();
-          setModal({
-            mode: 'notice',
-            tone: 'emerald',
-            title: t('disbursedTitle'),
-            description: t('disbursedDesc', { loanId }),
-          });
-        } catch (err) {
-          setModal({
-            mode: 'notice',
-            tone: 'red',
-            title: t('disburseFailedTitle'),
-            description: err instanceof Error ? err.message : t('disburseFailedDesc'),
-          });
-        } finally {
-          setBusyId(null);
-        }
-      },
-    });
-  }
-
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const {
@@ -695,9 +646,7 @@ export function VotingView({
     };
 
     const openLoansRaw = canSeeLoanSection
-      ? loans.filter(
-          (l) => l.status === 'pending_vote' || l.status === 'approved_pending_disbursement'
-        )
+      ? loans.filter((l) => l.status === 'pending_vote')
       : [];
     const openPollsRaw = polls.filter((p) => p.status === 'open');
     const openProjectsRaw = projects.filter((p) => p.votingStatus === 'open');
@@ -1384,7 +1333,7 @@ export function VotingView({
                             className={`${
                               votingOpen
                                 ? 'amanah-card-amber'
-                                : isRevealed || loan.status === 'approved_pending_disbursement'
+                                : isRevealed
                                   ? 'amanah-card-emerald'
                                   : 'amanah-card-slate'
                             } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-5 transition-all duration-200`}
@@ -1735,43 +1684,6 @@ export function VotingView({
                                 </div>
                               )}
 
-                            {/* Disbursement Footer */}
-                            {loan.status === 'approved_pending_disbursement' && (
-                              <div className="pt-4 border-t border-slate-100 dark:border-[#123342]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1.5">
-                                  <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                                  <span>
-                                    {t('approvedForDisbursementMsg', {
-                                      approve: approveCount,
-                                      total: loan.totalEligibleVoters,
-                                      amount: formatMoney(loan.amount, ccy),
-                                      name: loan.borrowerName,
-                                    })}
-                                  </span>
-                                </div>
-                                {isStaff &&
-                                  (isAdmin || loan.borrowerId !== user.id ? (
-                                    <button
-                                      type="button"
-                                      disabled={
-                                        busyId === loan.id ||
-                                        (typeof availableLiquidity === 'number' &&
-                                          loan.amount > availableLiquidity)
-                                      }
-                                      onClick={() => handleDisburse(loan.id)}
-                                      className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
-                                    >
-                                      {busyId === loan.id
-                                        ? t('disbursing')
-                                        : t('confirmDeductFromFund')}
-                                    </button>
-                                  ) : (
-                                    <span className="text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap">
-                                      {t('peerAdminDisburseRequired')}
-                                    </span>
-                                  ))}
-                              </div>
-                            )}
                           </article>
                         );
                       })}

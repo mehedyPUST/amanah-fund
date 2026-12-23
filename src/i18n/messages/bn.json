@@ -2836,7 +2836,7 @@
     "decline": "প্রত্যাখ্যান",
     "loanVotingHeading": "কর্জে হাসানা অনুমোদন ভোটিং",
     "activeCount": "{count}টি সক্রিয়",
-    "emptyLoans": "বর্তমানে কোনো কর্জে হাসানা প্রস্তাব ভোটের জন্য বা বিতরণের অপেক্ষায় নেই।",
+    "emptyLoans": "বর্তমানে কোনো কর্জে হাসানা প্রস্তাব ভোটের জন্য খোলা নেই।",
     "requestedAt": "আবেদনের সময় {date}",
     "deadlinePassedBadge": "সময়সীমা শেষ",
     "pollOngoingBadge": "ভোট চলছে",
