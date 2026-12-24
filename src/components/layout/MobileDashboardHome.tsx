@@ -1215,7 +1215,7 @@ export function MobileDashboardHome({
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate">
-                  {isAdmin ? tDash('mobile.governanceLedgerPages') : tDash('mobile.more')}
+                  {tDash('mobile.more')}
                 </span>
                 <span className="font-mono text-xs tabular-nums text-slate-400 dark:text-slate-500">
                   ({functionalPageTiles.length})

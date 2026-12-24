@@ -295,29 +295,27 @@ const ADMIN_VALID_IDS = new Set<MobileMemberTileId>(
 
 export const DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
-    // Row 1: Personal hub, contributions, Qard Hasan & live meetings
+    // Sidebar order (excluding current Overview): Money, Shura (Meetings before Polls), Account
     'my-amanah',
-    'pay-monthly-contribution',
-    'qard-hasan',
-    'meetings',
-    // Row 2: Loan request, polls, balance sheet & transactions
-    'request-loan',
-    'voting',
     'balance-sheet',
-    'transaction-history',
-  ],
-  more: [
-    // Analytics, directory, sheets & cooperative tools
     'statistics',
+    'meetings',
+    'voting',
     'members',
-    'committees',
-    'monthly-payment-orders',
-    'approval-queues',
-    'monthly-pulse',
-    'active-borrowers',
-    // Account, alerts & public portal reference
     'notifications',
     'my-profile',
+  ],
+  more: [
+    // All remaining permitted shortcuts & pages
+    'pay-monthly-contribution',
+    'qard-hasan',
+    'request-loan',
+    'transaction-history',
+    'monthly-payment-orders',
+    'committees',
+    'monthly-pulse',
+    'active-borrowers',
+    'approval-queues',
     'charter',
     'how-it-works',
     'about',
@@ -328,29 +326,28 @@ export const DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS: MobileMemberOverviewIconsConf
 
 export const DEFAULT_MOBILE_SHURA_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
-    // Row 1: Shura desk, loan reviews, member registry & meetings
-    'committee-desk',
-    'review-qard-hasan',
-    'member-registry',
-    'meetings',
-    // Row 2: Personal member actions & polls
+    // Sidebar order: Money, Shura (Meetings before Polls), Shura Desk + Registry, Account
     'my-amanah',
-    'pay-monthly-contribution',
-    'qard-hasan',
-    'voting',
-  ],
-  more: [
     'balance-sheet',
-    'approval-queues',
-    'request-loan',
-    'transaction-history',
     'statistics',
+    'meetings',
+    'voting',
     'members',
-    'monthly-payment-orders',
-    'monthly-pulse',
-    'active-borrowers',
+    'committee-desk',
+    'member-registry',
     'notifications',
     'my-profile',
+  ],
+  more: [
+    'pay-monthly-contribution',
+    'qard-hasan',
+    'request-loan',
+    'transaction-history',
+    'monthly-payment-orders',
+    'review-qard-hasan',
+    'approval-queues',
+    'monthly-pulse',
+    'active-borrowers',
     'charter',
     'how-it-works',
     'about',
@@ -361,31 +358,30 @@ export const DEFAULT_MOBILE_SHURA_OVERVIEW_ICONS: MobileMemberOverviewIconsConfi
 
 export const DEFAULT_MOBILE_ACCOUNTS_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
-    // Row 1: Accounts desk & verification queues
-    'committee-desk',
-    'verify-contributions',
-    'verify-installments',
-    'review-qard-hasan',
-    // Row 2: Monthly payment orders, registry, personal hub & meetings
-    'monthly-payment-orders',
-    'member-registry',
+    // Sidebar order: Money, Shura (Meetings before Polls), Accounts Desk + Registry, Account
     'my-amanah',
+    'balance-sheet',
+    'statistics',
     'meetings',
+    'voting',
+    'members',
+    'committee-desk',
+    'member-registry',
+    'notifications',
+    'my-profile',
   ],
   more: [
-    'voting',
-    'approval-queues',
     'pay-monthly-contribution',
     'qard-hasan',
     'request-loan',
-    'balance-sheet',
     'transaction-history',
-    'statistics',
-    'members',
+    'monthly-payment-orders',
+    'verify-contributions',
+    'verify-installments',
+    'review-qard-hasan',
+    'approval-queues',
     'monthly-pulse',
     'active-borrowers',
-    'notifications',
-    'my-profile',
     'charter',
     'how-it-works',
     'about',
@@ -396,29 +392,28 @@ export const DEFAULT_MOBILE_ACCOUNTS_OVERVIEW_ICONS: MobileMemberOverviewIconsCo
 
 export const DEFAULT_MOBILE_BANK_SMS_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
-    // Row 1: Bank desk, SMS-enabled verification & queues
+    // Sidebar order: Money, Shura (Meetings before Polls), Bank Desk, Account
+    'my-amanah',
+    'balance-sheet',
+    'statistics',
+    'meetings',
+    'voting',
+    'members',
     'committee-desk',
+    'notifications',
+    'my-profile',
+  ],
+  more: [
+    'pay-monthly-contribution',
+    'qard-hasan',
+    'request-loan',
+    'transaction-history',
+    'monthly-payment-orders',
     'verify-contributions',
     'verify-installments',
     'approval-queues',
-    // Row 2: Personal hub & live meetings
-    'my-amanah',
-    'pay-monthly-contribution',
-    'qard-hasan',
-    'meetings',
-  ],
-  more: [
-    'voting',
-    'request-loan',
-    'balance-sheet',
-    'transaction-history',
-    'statistics',
-    'monthly-payment-orders',
-    'members',
     'monthly-pulse',
     'active-borrowers',
-    'notifications',
-    'my-profile',
     'charter',
     'how-it-works',
     'about',
@@ -429,26 +424,25 @@ export const DEFAULT_MOBILE_BANK_SMS_OVERVIEW_ICONS: MobileMemberOverviewIconsCo
 
 export const DEFAULT_MOBILE_BANK_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
-    // Row 1: Bank custody desk & personal member hub
-    'committee-desk',
+    // Sidebar order: Money, Shura (Meetings before Polls), Bank Desk, Account
     'my-amanah',
-    'pay-monthly-contribution',
-    'qard-hasan',
-    // Row 2: Meetings, polls, balance sheet & transactions
+    'balance-sheet',
+    'statistics',
     'meetings',
     'voting',
-    'balance-sheet',
-    'transaction-history',
-  ],
-  more: [
-    'statistics',
-    'request-loan',
-    'monthly-payment-orders',
     'members',
-    'monthly-pulse',
-    'active-borrowers',
+    'committee-desk',
     'notifications',
     'my-profile',
+  ],
+  more: [
+    'pay-monthly-contribution',
+    'qard-hasan',
+    'request-loan',
+    'transaction-history',
+    'monthly-payment-orders',
+    'monthly-pulse',
+    'active-borrowers',
     'charter',
     'how-it-works',
     'about',
@@ -459,34 +453,33 @@ export const DEFAULT_MOBILE_BANK_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig
 
 export const DEFAULT_MOBILE_DUAL_ADMIN_MEMBER_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
-    // Row 1: Core admin & oversight tools
-    'committee-desk',
-    'member-registry',
-    'site-settings',
-    'site-activity',
-    // Row 2: Personal member actions & meetings
+    // Sidebar order: Money, Shura (Meetings before Polls), Admin Panel, Account
     'my-amanah',
-    'pay-monthly-contribution',
-    'qard-hasan',
+    'balance-sheet',
+    'statistics',
     'meetings',
+    'voting',
+    'members',
+    'committee-desk',
+    'site-settings',
+    'member-registry',
+    'site-activity',
+    'notifications',
+    'my-profile',
   ],
   more: [
-    'voting',
+    'pay-monthly-contribution',
+    'qard-hasan',
     'request-loan',
+    'transaction-history',
+    'monthly-payment-orders',
     'verify-contributions',
     'review-qard-hasan',
     'verify-installments',
     'approval-queues',
-    'balance-sheet',
-    'transaction-history',
-    'statistics',
-    'monthly-payment-orders',
-    'members',
     'committees',
     'monthly-pulse',
     'active-borrowers',
-    'notifications',
-    'my-profile',
     'charter',
     'how-it-works',
     'about',
@@ -497,30 +490,29 @@ export const DEFAULT_MOBILE_DUAL_ADMIN_MEMBER_OVERVIEW_ICONS: MobileMemberOvervi
 
 export const DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
-    // Row 1: Core admin & registry operations
-    'committee-desk',
-    'member-registry',
-    'site-settings',
-    'site-activity',
-    // Row 2: Queues, meetings, balance sheet & analytics
-    'approval-queues',
-    'meetings',
+    // Sidebar order: Money (no member-only My Amanah), Shura (Meetings before Polls), Admin Panel, Account
     'balance-sheet',
     'statistics',
+    'meetings',
+    'voting',
+    'members',
+    'committee-desk',
+    'site-settings',
+    'member-registry',
+    'site-activity',
+    'notifications',
+    'my-profile',
   ],
   more: [
-    'voting',
+    'transaction-history',
+    'monthly-payment-orders',
     'verify-contributions',
     'review-qard-hasan',
     'verify-installments',
-    'transaction-history',
-    'monthly-payment-orders',
-    'members',
+    'approval-queues',
     'committees',
     'monthly-pulse',
     'active-borrowers',
-    'notifications',
-    'my-profile',
     'charter',
     'how-it-works',
     'about',
@@ -742,10 +734,18 @@ export function resolveMemberMobileOverviewIcons(params: {
       ? DEFAULT_MOBILE_DUAL_ADMIN_MEMBER_OVERVIEW_ICONS
       : DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS;
     const base = sanitizedAdmin ?? defaultAdminConfig;
-    return {
-      services: [...base.services],
-      more: [...base.more],
-    };
+    const services = [...base.services];
+    const more = [...base.more];
+    if (!sanitizedAdmin) {
+      const present = new Set<MobileMemberTileId>([...services, ...more]);
+      for (const item of filterMobileTileCatalog(adminOptions)) {
+        if (!present.has(item.id)) {
+          present.add(item.id);
+          more.push(item.id);
+        }
+      }
+    }
+    return { services, more };
   }
 
   const accessOptions: MobileTileAccessOptions = {
@@ -799,6 +799,8 @@ export function resolveMemberMobileOverviewIcons(params: {
         })
       : null;
 
+  const usingDefaultLayout = !sanitizedUser && (hasSpecificCommitteeSeat || !sanitizedCoop);
+
   const base =
     sanitizedUser ??
     (hasCommitteeDetail && hasSpecificCommitteeSeat
@@ -826,6 +828,17 @@ export function resolveMemberMobileOverviewIcons(params: {
       if (!present.has(mgrId) && meta && isMobileTileAllowed(meta, accessOptions)) {
         present.add(mgrId);
         more.push(mgrId);
+      }
+    }
+  }
+
+  // On default layouts, include every remaining tile permitted for the user's access level in Other.
+  if (usingDefaultLayout) {
+    const present = new Set<MobileMemberTileId>([...services, ...more]);
+    for (const item of filterMobileTileCatalog(accessOptions)) {
+      if (!present.has(item.id)) {
+        present.add(item.id);
+        more.push(item.id);
       }
     }
   }

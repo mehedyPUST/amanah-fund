@@ -276,22 +276,165 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
     expect(enTabKeys).toEqual(['alerts', 'amanah', 'home', 'meetings', 'settings', 'sheet', 'users']);
   });
 
-  it('defines 7 distinct role default grids with 8 unique services, no duplicates, monthly-payment-orders, and Meetings before Polls', () => {
-    const allDefaults = [
-      DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS,
-      DEFAULT_MOBILE_SHURA_OVERVIEW_ICONS,
-      DEFAULT_MOBILE_ACCOUNTS_OVERVIEW_ICONS,
-      DEFAULT_MOBILE_BANK_SMS_OVERVIEW_ICONS,
-      DEFAULT_MOBILE_BANK_OVERVIEW_ICONS,
-      DEFAULT_MOBILE_DUAL_ADMIN_MEMBER_OVERVIEW_ICONS,
-      DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS,
+  it('aligns all 7 role default grids with the sidebar structure, includes every remaining allowed tile in Other, and keeps Meetings before Polls', () => {
+    const roleCases = [
+      {
+        cfg: DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS,
+        expectedServices: [
+          'my-amanah',
+          'balance-sheet',
+          'statistics',
+          'meetings',
+          'voting',
+          'members',
+          'notifications',
+          'my-profile',
+        ],
+        access: { allowManagerTiles: false, allowAdminTiles: false, hasMemberRole: true },
+      },
+      {
+        cfg: DEFAULT_MOBILE_SHURA_OVERVIEW_ICONS,
+        expectedServices: [
+          'my-amanah',
+          'balance-sheet',
+          'statistics',
+          'meetings',
+          'voting',
+          'members',
+          'committee-desk',
+          'member-registry',
+          'notifications',
+          'my-profile',
+        ],
+        access: {
+          allowManagerTiles: true,
+          allowAdminTiles: false,
+          hasMemberRole: true,
+          isGovernanceCommittee: true,
+          isAccountsMember: false,
+          isShuraMember: true,
+          isBankHolderMember: false,
+          isSmsReceiver: false,
+        },
+      },
+      {
+        cfg: DEFAULT_MOBILE_ACCOUNTS_OVERVIEW_ICONS,
+        expectedServices: [
+          'my-amanah',
+          'balance-sheet',
+          'statistics',
+          'meetings',
+          'voting',
+          'members',
+          'committee-desk',
+          'member-registry',
+          'notifications',
+          'my-profile',
+        ],
+        access: {
+          allowManagerTiles: true,
+          allowAdminTiles: false,
+          hasMemberRole: true,
+          isGovernanceCommittee: true,
+          isAccountsMember: true,
+          isShuraMember: false,
+          isBankHolderMember: false,
+          isSmsReceiver: false,
+        },
+      },
+      {
+        cfg: DEFAULT_MOBILE_BANK_SMS_OVERVIEW_ICONS,
+        expectedServices: [
+          'my-amanah',
+          'balance-sheet',
+          'statistics',
+          'meetings',
+          'voting',
+          'members',
+          'committee-desk',
+          'notifications',
+          'my-profile',
+        ],
+        access: {
+          allowManagerTiles: true,
+          allowAdminTiles: false,
+          hasMemberRole: true,
+          isGovernanceCommittee: false,
+          isAccountsMember: false,
+          isShuraMember: false,
+          isBankHolderMember: true,
+          isSmsReceiver: true,
+        },
+      },
+      {
+        cfg: DEFAULT_MOBILE_BANK_OVERVIEW_ICONS,
+        expectedServices: [
+          'my-amanah',
+          'balance-sheet',
+          'statistics',
+          'meetings',
+          'voting',
+          'members',
+          'committee-desk',
+          'notifications',
+          'my-profile',
+        ],
+        access: {
+          allowManagerTiles: true,
+          allowAdminTiles: false,
+          hasMemberRole: true,
+          isGovernanceCommittee: false,
+          isAccountsMember: false,
+          isShuraMember: false,
+          isBankHolderMember: true,
+          isSmsReceiver: false,
+        },
+      },
+      {
+        cfg: DEFAULT_MOBILE_DUAL_ADMIN_MEMBER_OVERVIEW_ICONS,
+        expectedServices: [
+          'my-amanah',
+          'balance-sheet',
+          'statistics',
+          'meetings',
+          'voting',
+          'members',
+          'committee-desk',
+          'site-settings',
+          'member-registry',
+          'site-activity',
+          'notifications',
+          'my-profile',
+        ],
+        access: { allowManagerTiles: true, allowAdminTiles: true, hasMemberRole: true },
+      },
+      {
+        cfg: DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS,
+        expectedServices: [
+          'balance-sheet',
+          'statistics',
+          'meetings',
+          'voting',
+          'members',
+          'committee-desk',
+          'site-settings',
+          'member-registry',
+          'site-activity',
+          'notifications',
+          'my-profile',
+        ],
+        access: { allowManagerTiles: true, allowAdminTiles: true, hasMemberRole: false },
+      },
     ];
 
-    for (const cfg of allDefaults) {
-      expect(cfg.services).toHaveLength(8);
+    for (const { cfg, expectedServices, access } of roleCases) {
+      expect(cfg.services).toEqual(expectedServices);
       const combined = [...cfg.services, ...cfg.more];
       expect(new Set(combined).size).toBe(combined.length);
       expect(combined).toContain('monthly-payment-orders');
+
+      const allowedIds = filterMobileTileCatalog(access).map((i) => i.id).sort();
+      expect([...combined].sort()).toEqual(allowedIds);
 
       const meetingsIdx = combined.indexOf('meetings');
       const votingIdx = combined.indexOf('voting');
@@ -300,16 +443,10 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
       expect(meetingsIdx).toBeLessThan(votingIdx);
     }
 
-    expect(
-      filterMobileTileCatalog({ allowManagerTiles: false, allowAdminTiles: false }).map(
-        (i) => i.id
-      )
-    ).toContain('monthly-payment-orders');
-    expect(
-      filterMobileTileCatalog({ allowManagerTiles: true, allowAdminTiles: true }).map(
-        (i) => i.id
-      )
-    ).toContain('monthly-payment-orders');
+    expect(bnMessages.Dashboard.mobile.more).toBe('অন্যান্য');
+    expect(bnMessages.Dashboard.mobile.governanceLedgerPages).toBe('অন্যান্য');
+    expect(enMessages.Dashboard.mobile.more).toBe('Other');
+    expect(enMessages.Dashboard.mobile.governanceLedgerPages).toBe('Other');
   });
 
   it('keeps memberOnly tiles for dual-role admin+member while stripping them for pure admin', () => {
@@ -322,9 +459,10 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
     });
     expect(dualResolved).toEqual(DEFAULT_MOBILE_DUAL_ADMIN_MEMBER_OVERVIEW_ICONS);
     expect(dualResolved.services).toContain('my-amanah');
-    expect(dualResolved.services).toContain('pay-monthly-contribution');
-    expect(dualResolved.services).toContain('qard-hasan');
     expect(dualResolved.services).toContain('site-settings');
+    expect(dualResolved.more).toContain('pay-monthly-contribution');
+    expect(dualResolved.more).toContain('qard-hasan');
+    expect(dualResolved.more).toContain('request-loan');
 
     const pureAdminResolved = resolveMemberMobileOverviewIcons({
       userIcons: null,
