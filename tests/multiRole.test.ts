@@ -177,12 +177,11 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     const pureAdminEligibility = evaluateLoanEligibility(state, pureAdmin.id, refDate, 'admin');
     expect(pureAdminEligibility.eligible).toBe(false);
 
-    // Dual-role user in admin session mode must switch to member mode to apply
-    const dualAsAdmin = evaluateLoanEligibility(state, dualUser.id, refDate, 'admin');
-    expect(dualAsAdmin.eligible).toBe(false);
-    expect(dualAsAdmin.reasons[0]).toContain('Switch to your Member session role');
+    // Dual-role admin+member user can apply directly without switching session roles
+    const dualWithAdminRole = evaluateLoanEligibility(state, dualUser.id, refDate, 'admin');
+    expect(dualWithAdminRole.eligible).toBe(true);
 
-    // Same user after switching session role to member passes role gate
+    // Same dual-role user passes role gate regardless of active session label
     const dualAsMember = evaluateLoanEligibility(state, dualUser.id, refDate, 'member');
     expect(dualAsMember.eligible).toBe(true);
   });
@@ -347,59 +346,24 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     expect(unlocked.isBankHolderMember).toBe(true);
     expect(unlocked.isSmsReceiver).toBe(true);
 
-    const asShura = getEffectiveMemberCommitteeAccess(state, {
-      id: multiSeatUser.id,
-      role: 'member',
-      activeSessionRole: 'shura_member',
-      sessionRoleLocked: true,
-    });
-    expect(asShura.isShuraMember).toBe(true);
-    expect(asShura.isAccountsMember).toBe(false);
-    expect(asShura.isBankHolderMember).toBe(false);
-    expect(asShura.isSmsReceiver).toBe(false);
-
-    const asAccounts = getEffectiveMemberCommitteeAccess(state, {
-      id: multiSeatUser.id,
-      role: 'member',
-      activeSessionRole: 'accounts_committee',
-      sessionRoleLocked: true,
-    });
-    expect(asAccounts.isShuraMember).toBe(false);
-    expect(asAccounts.isAccountsMember).toBe(true);
-    expect(asAccounts.isBankHolderMember).toBe(false);
-    expect(asAccounts.isSmsReceiver).toBe(false);
-
-    const asBankHolder = getEffectiveMemberCommitteeAccess(state, {
-      id: multiSeatUser.id,
-      role: 'member',
-      activeSessionRole: 'bank_holder',
-      sessionRoleLocked: true,
-    });
-    expect(asBankHolder.isShuraMember).toBe(false);
-    expect(asBankHolder.isAccountsMember).toBe(false);
-    expect(asBankHolder.isBankHolderMember).toBe(true);
-    expect(asBankHolder.isSmsReceiver).toBe(true);
-
-    const asGeneralMember = getEffectiveMemberCommitteeAccess(state, {
-      id: multiSeatUser.id,
-      role: 'member',
-      activeSessionRole: 'member',
-      sessionRoleLocked: true,
-    });
-    expect(asGeneralMember.isShuraMember).toBe(false);
-    expect(asGeneralMember.isAccountsMember).toBe(false);
-    expect(asGeneralMember.isBankHolderMember).toBe(false);
-    expect(asGeneralMember.isSmsReceiver).toBe(false);
-
-    const asAdmin = getEffectiveMemberCommitteeAccess(state, {
-      id: multiSeatUser.id,
-      role: 'admin',
-      activeSessionRole: 'admin',
-      sessionRoleLocked: true,
-    });
-    expect(asAdmin.isShuraMember).toBe(false);
-    expect(asAdmin.isAccountsMember).toBe(false);
-    expect(asAdmin.isBankHolderMember).toBe(false);
-    expect(asAdmin.isSmsReceiver).toBe(false);
+    // Under unified single-login multi-role access, committee flags always reflect live DB seats
+    for (const candidateRole of [
+      'shura_member',
+      'accounts_committee',
+      'bank_holder',
+      'member',
+      'admin',
+    ] as const) {
+      const effective = getEffectiveMemberCommitteeAccess(state, {
+        id: multiSeatUser.id,
+        role: candidateRole === 'admin' ? 'admin' : 'member',
+        activeSessionRole: candidateRole,
+        sessionRoleLocked: true,
+      });
+      expect(effective.isShuraMember).toBe(true);
+      expect(effective.isAccountsMember).toBe(true);
+      expect(effective.isBankHolderMember).toBe(true);
+      expect(effective.isSmsReceiver).toBe(true);
+    }
   });
 });

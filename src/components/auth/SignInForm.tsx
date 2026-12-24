@@ -254,29 +254,13 @@ export function SignInForm() {
         custom?.confirmLabel ||
         (isMobileViewport() ? tAuth('signInPage.homeLabel') : tAuth('signInPage.openDashboardNow')),
       redirectHomeOnClose: true,
-      availableRoles: roles,
-      initialRole: initialSessionRole,
     });
   }
 
   async function finalizeLoginNotice() {
     const modal = noticeModal;
     if (!modal) return;
-    if (
-      modal.availableRoles &&
-      modal.availableRoles.length > 1 &&
-      selectedLoginRole !== modal.initialRole
-    ) {
-      setRoleSwitchBusy(true);
-      try {
-        await switchSessionRole(selectedLoginRole);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : tCommon('roleSwitchFailed'));
-        setRoleSwitchBusy(false);
-        return;
-      }
-      setRoleSwitchBusy(false);
-    }
+    setRoleSwitchBusy(false);
 
     const shouldGoHome = Boolean(modal.redirectHomeOnClose);
     if (shouldGoHome) {
@@ -1616,15 +1600,8 @@ export function SignInForm() {
         memberCode={noticeModal?.memberCode}
         roleLabel={translateRoleLabel(selectedLoginRole, locale)}
         details={noticeModal?.details}
-        availableRoles={noticeModal?.availableRoles}
-        selectedRole={selectedLoginRole}
-        onSelectRole={setSelectedLoginRole}
         busy={roleSwitchBusy}
-        confirmLabel={
-          noticeModal?.availableRoles && noticeModal.availableRoles.length > 1
-            ? tAuth('continueAsRole', { role: translateRoleLabel(selectedLoginRole, locale) })
-            : noticeModal?.confirmLabel || tAuth('signInPage.openDashboardNow')
-        }
+        confirmLabel={noticeModal?.confirmLabel || tAuth('signInPage.openDashboardNow')}
         onConfirm={finalizeLoginNotice}
         onClose={() => {
           void finalizeLoginNotice();

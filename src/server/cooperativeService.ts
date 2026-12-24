@@ -271,7 +271,7 @@ export function evaluateLoanEligibility(
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const targetUser = state.users.find((u) => u.id === userId);
 
-  if (isAdminOnlyUser(targetUser) || activeSessionRole === 'admin') {
+  if (isAdminOnlyUser(targetUser)) {
     return {
       noActiveLoan: true,
       noOverdueInstallments: true,
@@ -279,9 +279,7 @@ export function evaluateLoanEligibility(
       beforeMaturityDate: true,
       eligible: false,
       reasons: [
-        activeSessionRole === 'admin' && !isAdminOnlyUser(targetUser)
-          ? 'Switch to your Member session role to check eligibility or borrow Qard Hasan — Administrator session views govern settings and audits only.'
-          : 'Administrator accounts govern site settings, member roles, and audits only — Admins do not contribute or borrow Qard Hasan.',
+        'Administrator accounts govern site settings, member roles, and audits only — Admins do not contribute or borrow Qard Hasan.',
       ],
     };
   }

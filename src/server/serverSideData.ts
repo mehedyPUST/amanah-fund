@@ -341,10 +341,10 @@ export async function prefetchDashboardPageState(): Promise<DehydratedState> {
     );
     const enrichedUser: PublicUser = {
       ...user,
-      role: user.sessionRoleLocked ? sessionRoleToBaseRole(activeSessionRole) : user.role,
+      role: user.roles?.includes('admin') ? 'admin' : user.role,
       activeSessionRole,
       availableSessionRoles,
-      ...(user.sessionRoleLocked ? { sessionRoleLocked: true } : {}),
+      sessionRoleLocked: false,
     };
     const bundle = buildDashboardBundleFromState(state, enrichedUser);
     const now = new Date();

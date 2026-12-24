@@ -269,7 +269,7 @@ apiRouter.post('/polls/:id/vote', requireAuth, async (req: AuthenticatedRequest,
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
-    if (viewer.role === 'admin') {
+    if (isAdminOnlyUser(viewer)) {
       res.status(403).json({
         error: 'Administrator accounts inspect audit ballots only and do not cast member votes.',
       });

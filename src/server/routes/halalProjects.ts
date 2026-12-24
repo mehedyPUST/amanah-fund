@@ -132,7 +132,7 @@ apiRouter.post('/halal-projects/:id/vote', requireAuth, async (req: Authenticate
     }
 
     const viewer = req.authUser!;
-    if (viewer.role === 'admin') {
+    if (isAdminOnlyUser(viewer)) {
       res.status(403).json({
         error: 'Administrator accounts inspect audit ballots only and do not cast member votes.',
       });

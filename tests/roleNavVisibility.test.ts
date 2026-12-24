@@ -232,21 +232,48 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       },
     ];
 
-    for (const c of cases) {
-      const user = createTestUser({
-        role: c.role === 'admin' ? 'admin' : 'member',
-        activeSessionRole: c.role,
-        sessionRoleLocked: true,
-      });
-      const access = resolveDashboardRoleAccess(user, personalEverySeat);
+    // Under unified single-login multi-role access, resolveDashboardRoleAccess exposes the union
+    // of the user's real DB roles and live committee seats regardless of sessionRoleLocked.
+    const fullUnionUser = createTestUser({
+      role: 'admin',
+      roles: ['admin', 'member'],
+      activeSessionRole: 'member',
+      sessionRoleLocked: true,
+    });
+    const fullUnionAccess = resolveDashboardRoleAccess(fullUnionUser, personalEverySeat);
+    expect(fullUnionAccess.isAdmin).toBe(true);
+    expect(fullUnionAccess.hasMemberRole).toBe(true);
+    expect(fullUnionAccess.isShuraMember).toBe(true);
+    expect(fullUnionAccess.isAccountsMember).toBe(true);
+    expect(fullUnionAccess.isBankHolderMember).toBe(true);
+    for (const sec of [
+      'fund-overview',
+      'my-amanah',
+      'committee-desk',
+      'member-registry',
+      'site-settings',
+      'site-activity',
+      'voting',
+    ] as const) {
+      expect(canAccessDashboardSection(sec, fullUnionAccess)).toBe(true);
+    }
 
-      expect(access.activeSessionRole).toBe(c.role);
-      for (const sec of c.expectedAllowed) {
-        expect(canAccessDashboardSection(sec, access)).toBe(true);
-      }
-      for (const sec of c.expectedDenied) {
-        expect(canAccessDashboardSection(sec, access)).toBe(false);
-      }
+    // Pure admin (no member role) stays restricted from member-only pages
+    const pureAdminAccess = resolveDashboardRoleAccess(
+      createTestUser({ role: 'admin', roles: ['admin'] }),
+      {}
+    );
+    expect(canAccessDashboardSection('my-amanah', pureAdminAccess)).toBe(false);
+    expect(canAccessDashboardSection('site-settings', pureAdminAccess)).toBe(true);
+
+    // Plain member stays strictly restricted from all committee & admin pages
+    const plainMemberAccess = resolveDashboardRoleAccess(
+      createTestUser({ role: 'member', roles: ['member'] }),
+      {}
+    );
+    expect(canAccessDashboardSection('my-amanah', plainMemberAccess)).toBe(true);
+    for (const sec of ['committee-desk', 'member-registry', 'site-settings', 'site-activity'] as const) {
+      expect(canAccessDashboardSection(sec, plainMemberAccess)).toBe(false);
     }
   });
 
@@ -600,15 +627,15 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     const adminAccess = resolveRoleAccessForSessionRole('admin');
 
     expect(canActiveRoleOpenSection('my-amanah', memberAccess)).toBe(true);
-    expect(canActiveRoleOpenSection('my-amanah', shuraAccess)).toBe(false);
-    expect(canActiveRoleOpenSection('my-amanah', accountsAccess)).toBe(false);
-    expect(canActiveRoleOpenSection('my-amanah', bankAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('my-amanah', shuraAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('my-amanah', accountsAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('my-amanah', bankAccess)).toBe(true);
     expect(canActiveRoleOpenSection('my-amanah', adminAccess)).toBe(false);
 
     expect(canActiveRoleOpenSection('voting', shuraAccess)).toBe(true);
-    expect(canActiveRoleOpenSection('voting', accountsAccess)).toBe(false);
-    expect(canActiveRoleOpenSection('voting', bankAccess)).toBe(false);
-    expect(canActiveRoleOpenSection('transaction-history', bankAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('voting', accountsAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('voting', bankAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('transaction-history', bankAccess)).toBe(true);
     expect(canActiveRoleOpenSection('transaction-history', accountsAccess)).toBe(true);
     expect(canActiveRoleOpenSection('site-settings', adminAccess)).toBe(true);
     expect(canActiveRoleOpenSection('site-settings', shuraAccess)).toBe(false);
@@ -616,15 +643,30 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
 
     expect(canActiveRoleOpenSection('committees', memberAccess)).toBe(true);
     expect(canActiveRoleOpenSection('committees', adminAccess)).toBe(true);
-    expect(canActiveRoleOpenSection('committees', shuraAccess)).toBe(false);
-    expect(canActiveRoleOpenSection('committees', accountsAccess)).toBe(false);
-    expect(canActiveRoleOpenSection('committees', bankAccess)).toBe(false);
-    expect(getAllowedSessionRolesForSection('committees')).toEqual(['admin', 'member']);
+    expect(canActiveRoleOpenSection('committees', shuraAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('committees', accountsAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('committees', bankAccess)).toBe(true);
+    expect(getAllowedSessionRolesForSection('committees')).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+      'bank_holder',
+      'member',
+    ]);
 
-    expect(getAllowedSessionRolesForSection('my-amanah')).toEqual(['member']);
+    expect(getAllowedSessionRolesForSection('my-amanah')).toEqual([
+      'shura_member',
+      'accounts_committee',
+      'bank_holder',
+      'member',
+    ]);
     expect(getAllowedSessionRolesForSection('site-settings')).toEqual(['admin']);
     expect(getAllowedSessionRolesForSection('site-activity')).toEqual(['admin']);
-    expect(getAllowedSessionRolesForSection('member-registry')).toEqual(['admin']);
+    expect(getAllowedSessionRolesForSection('member-registry')).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+    ]);
     expect(getAllowedSessionRolesForSection('committee-desk')).toEqual([
       'admin',
       'shura_member',
@@ -634,6 +676,8 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     expect(getAllowedSessionRolesForSection('voting')).toEqual([
       'admin',
       'shura_member',
+      'accounts_committee',
+      'bank_holder',
       'member',
     ]);
 

@@ -47,7 +47,6 @@ import { useCoopSession } from './AppProviders.tsx';
 import type { CommitteeDeskTab } from '../governance/CommitteeDeskView.tsx';
 import { MobileDashboardBanner } from './MobileDashboardBanner.tsx';
 import { P2pRecipientAckDashboardCard } from '../contributions/P2pRecipientAckWindow.tsx';
-import { DashboardRoleSwitcher } from '../auth/SessionRolePicker.tsx';
 import { MOBILE_MEMBER_TILE_ICONS } from '../dashboard/MobileOverviewIconCustomizer.tsx';
 import {
   AboutSecurityIcon,
@@ -498,20 +497,6 @@ export function MobileDashboardHome({
   if (!overview) {
     return (
       <div className="space-y-3.5">
-        {resolvedAvailableRoles.length > 1 && (
-          <div className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-2xl border border-emerald-200/80 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B]/92 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)]">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
-              {tCommon('activeRole')}
-            </span>
-            <DashboardRoleSwitcher
-              activeRole={resolvedActiveRole}
-              roles={resolvedAvailableRoles}
-              switching={switchingRole}
-              onSwitchRole={handleRoleSwitch}
-              compact
-            />
-          </div>
-        )}
         <div
           role="alert"
           className="rounded-2xl border border-amber-200/90 dark:border-amber-900/60 bg-white/95 dark:bg-[#001E2B]/95 p-5 text-center space-y-3.5 shadow-sm"
@@ -861,21 +846,6 @@ export function MobileDashboardHome({
         onOpenSheet={(sheet) => openSheetWithHaptic(sheet)}
         onNavigate={onNavigate}
       />
-
-      {resolvedAvailableRoles.length > 1 && (
-        <div className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-2xl border border-emerald-200/80 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B]/92 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)]">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
-            {tCommon('activeRole')}
-          </span>
-          <DashboardRoleSwitcher
-            activeRole={resolvedActiveRole}
-            roles={resolvedAvailableRoles}
-            switching={switchingRole}
-            onSwitchRole={handleRoleSwitch}
-            compact
-          />
-        </div>
-      )}
 
       {/* Personal Member Standing Quick Wallet Bar */}
       {!isAdmin && (

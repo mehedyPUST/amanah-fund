@@ -83,9 +83,10 @@ export function sanitizeUser(
   options?: SanitizeUserOptions
 ): PublicUser {
   const grantedRoles = normalizeUserRoles(user.role, user.roles);
-  const derivedBaseRole = options?.activeSessionRole
-    ? sessionRoleToBaseRole(options.activeSessionRole)
-    : activeRole;
+  const derivedBaseRole =
+    options?.sessionRoleLocked && options?.activeSessionRole
+      ? sessionRoleToBaseRole(options.activeSessionRole)
+      : activeRole ?? (grantedRoles.includes('admin') ? 'admin' : undefined);
   const effectiveRole = resolveEffectiveSessionRole(grantedRoles, derivedBaseRole, user.role);
   const safeSessionRole = options?.activeSessionRole
     ? options.activeSessionRole === 'admin' && effectiveRole !== 'admin'
@@ -105,7 +106,9 @@ export function sanitizeUser(
     roles: grantedRoles,
     ...(safeSessionRole ? { activeSessionRole: safeSessionRole } : {}),
     ...(availableSessionRoles && availableSessionRoles.length > 0 ? { availableSessionRoles } : {}),
-    ...(options?.sessionRoleLocked ? { sessionRoleLocked: true } : {}),
+    ...(typeof options?.sessionRoleLocked === 'boolean'
+      ? { sessionRoleLocked: options.sessionRoleLocked }
+      : {}),
     memberCode: user.memberCode,
     status: user.status,
     joinedAt: user.joinedAt,
@@ -500,13 +503,7 @@ export async function verifySessionTokensToUser(
     if (!user) return null;
     const matchedSession = findMatchingSessionForUser(validSessions, user);
     if (!matchedSession) return null;
-    return sanitizeUser(
-      user,
-      matchedSession.activeRole,
-      matchedSession.sessionRole
-        ? { activeSessionRole: matchedSession.sessionRole, sessionRoleLocked: true }
-        : undefined
-    );
+    return sanitizeUser(user);
   } catch {
     return null;
   }
@@ -557,13 +554,7 @@ export async function requireAuth(
     });
     return;
   }
-  req.authUser = sanitizeUser(
-    user,
-    matchedSession.activeRole,
-    matchedSession.sessionRole
-      ? { activeSessionRole: matchedSession.sessionRole, sessionRoleLocked: true }
-      : undefined
-  );
+  req.authUser = sanitizeUser(user);
 
   if (user.mustChangePassword) {
     const requestPath = String(req.originalUrl || req.path || '').split('?')[0];
@@ -591,7 +582,8 @@ export function requireRole(allowedRoles: UserRole[]) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (!allowedRoles.includes(req.authUser.role)) {
+    const userRoles = normalizeUserRoles(req.authUser.role, req.authUser.roles);
+    if (!allowedRoles.some((r) => userRoles.includes(r))) {
       res.status(403).json({
         error: `Access denied. Requires one of: ${allowedRoles.join(', ')}.`,
       });
@@ -615,13 +607,7 @@ export async function resolveOptionalAuthUser(
     if (!user) return null;
     const matchedSession = findMatchingSessionForUser(validSessions, user);
     if (!matchedSession) return null;
-    const sanitized = sanitizeUser(
-      user,
-      matchedSession.activeRole,
-      matchedSession.sessionRole
-        ? { activeSessionRole: matchedSession.sessionRole, sessionRoleLocked: true }
-        : undefined
-    );
+    const sanitized = sanitizeUser(user);
     req.authUser = sanitized;
     return sanitized;
   } catch {

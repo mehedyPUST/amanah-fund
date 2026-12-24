@@ -668,24 +668,19 @@ export function sanitizeUserWithSessionRoles(
 ): PublicUser {
   const rawAccess = getMemberCommitteeAccess(state, user.id);
   const availableSessionRoles = resolveAvailableSessionRoles(user, rawAccess);
-  const fallbackBaseRole = options?.activeBaseRole || user.role;
+  const grantedRoles = normalizeUserRoles(user.role, user.roles);
+  const effectiveBaseRole = grantedRoles.includes('admin')
+    ? 'admin'
+    : resolveEffectiveSessionRole(grantedRoles, options?.activeBaseRole ?? user.role, user.role);
   const resolvedSessionRole = resolveEffectiveActiveSessionRole(
     availableSessionRoles,
     options?.activeSessionRole,
-    fallbackBaseRole
+    effectiveBaseRole
   );
-  const effectiveBaseRole =
-    options?.activeSessionRole || options?.sessionRoleLocked
-      ? sessionRoleToBaseRole(resolvedSessionRole)
-      : resolveEffectiveSessionRole(
-          normalizeUserRoles(user.role, user.roles),
-          fallbackBaseRole,
-          user.role
-        );
   return sanitizeUser(user, effectiveBaseRole, {
     activeSessionRole: resolvedSessionRole,
     availableSessionRoles,
-    sessionRoleLocked: Boolean(options?.sessionRoleLocked),
+    sessionRoleLocked: false,
   });
 }
 

@@ -240,50 +240,7 @@ export function getEffectiveMemberCommitteeAccess(
   state: DatabaseState,
   viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>
 ): CommitteeAccessSummary {
-  const raw = getMemberCommitteeAccess(state, viewer.id);
-  if (!viewer.sessionRoleLocked || !viewer.activeSessionRole) {
-    return raw;
-  }
-
-  switch (viewer.activeSessionRole) {
-    case 'admin':
-      return {
-        ...raw,
-        isShuraMember: false,
-        isAccountsMember: false,
-        isBankHolderMember: false,
-        isSmsReceiver: false,
-      };
-    case 'shura_member':
-      return {
-        ...raw,
-        isAccountsMember: false,
-        isBankHolderMember: false,
-        isSmsReceiver: false,
-      };
-    case 'accounts_committee':
-      return {
-        ...raw,
-        isShuraMember: false,
-        isBankHolderMember: false,
-        isSmsReceiver: false,
-      };
-    case 'bank_holder':
-      return {
-        ...raw,
-        isShuraMember: false,
-        isAccountsMember: false,
-      };
-    case 'member':
-    default:
-      return {
-        ...raw,
-        isShuraMember: false,
-        isAccountsMember: false,
-        isBankHolderMember: false,
-        isSmsReceiver: false,
-      };
-  }
+  return getMemberCommitteeAccess(state, viewer.id);
 }
 
 export function canUserViewLoanDossier(

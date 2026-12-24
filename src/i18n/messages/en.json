@@ -229,6 +229,7 @@
     "governanceDesk": "Governance Desk",
     "memberRegistry": "Member Registry",
     "usersAndRoles": "Users & Roles",
+    "userManagement": "User Management",
     "siteSettings": "Site Settings",
     "emailQueue": "Email Queue",
     "siteActivity": "Site Activity",
@@ -259,6 +260,8 @@
       "shuraOperations": "Shura Operations",
       "accountsOperations": "Accounts Operations",
       "bankOperations": "Bank Operations",
+      "committeeDesks": "Committee Desks",
+      "adminPanel": "Admin Panel",
       "accountApp": "Account & App"
     }
   },
@@ -1317,13 +1320,14 @@
     "accessDenied": {
       "kicker": "Restricted Area",
       "title": "Access Denied",
-      "description": "You do not have permission to open \"{page}\" while signed in as {role}.",
-      "descriptionNoRole": "This page is not available for your current {role} role.",
+      "description": "You do not have permission to open \"{page}\" with your assigned roles.",
+      "descriptionNoRole": "This page is not available for your assigned roles.",
       "requestedPage": "Requested Page",
-      "currentRole": "Current Role",
-      "allowedRoles": "Allowed Roles",
-      "switchRoleHint": "Your account has access via another role. Switch to continue:",
-      "switchAndOpen": "Switch to {role} & Open",
+      "currentRole": "Assigned Roles",
+      "allowedRoles": "Required Roles",
+      "contactAdminHint": "If you need access to this area, ask a cooperative administrator to assign the required role or committee seat.",
+      "switchRoleHint": "Your account has access via another role.",
+      "switchAndOpen": "Open {role}",
       "stayHere": "Stay Here",
       "goToRoleDesk": "Go to {desk}",
       "goToDeskByRole": {

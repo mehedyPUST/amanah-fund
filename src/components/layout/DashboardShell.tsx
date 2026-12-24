@@ -71,7 +71,6 @@ import { PullToRefreshIndicator, usePullToRefresh } from './PullToRefresh.tsx';
 import { ActionModal } from '../forms/ActionModal.tsx';
 import { PwaUpdateButton } from './PwaUpdateButton.tsx';
 import { RequestQardHasanModal } from '../loans/RequestQardHasanModal.tsx';
-import { DashboardRoleSwitcher } from '../auth/SessionRolePicker.tsx';
 import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 import { StatisticsView } from '../dashboard/StatisticsView.tsx';
 import { useToast } from './ToastProvider.tsx';
@@ -108,25 +107,25 @@ import {
   canAccessDashboardSection,
   canActiveRoleOpenDeskSlug,
   canActiveRoleOpenSection,
+  getAllowedCommitteeDeskTabsForSlug,
   getAllowedSessionRolesForDeskSlug,
   getAllowedSessionRolesForDeskTab,
   getAllowedSessionRolesForSection,
+  getAssignedCommitteeDeskSlugs,
   getCommitteeDeskSlugLabel,
   getCommitteeDeskUrlSlug,
   getDashboardSectionLabel,
   getDeskLabel,
-  getRoleSidebarSections,
   normalizeRequestedDashboardSection,
   resolveCommitteeDeskSlugToRole,
   resolveDashboardRoleAccess,
-  resolveRoleAccessForSessionRole,
   resolveSectionAlias,
 } from '../../utils/navigation.ts';
-import { isSessionRole, sessionRoleToBaseRole } from '../../utils/roles.ts';
+import { sessionRoleToBaseRole } from '../../utils/roles.ts';
 import { collectIncomingP2pAckItems } from '../../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../../utils/projectDates.ts';
 import { subscribeRealtimeEvents, type RealtimeStreamStatus } from '../../utils/realtimeClient.ts';
-import { AccessDeniedModal } from '../auth/AccessDeniedModal.tsx';
+import { AccessDeniedView } from '../auth/AccessDeniedView.tsx';
 import { P2pRecipientAckModal } from '../contributions/P2pRecipientAckWindow.tsx';
 
 const EMPTY_CONTRIBUTIONS: Contribution[] = [];
@@ -139,54 +138,49 @@ const EMPTY_NOTIFICATIONS: EmailNotification[] = [];
 const EMPTY_P2P_ASSIGNMENTS: P2pPaymentAssignment[] = [];
 
 type NavIconColor = 'emerald' | 'teal' | 'amber' | 'sky' | 'violet' | 'rose' | 'slate';
-type NavGroupKey = 'moneyTreasury' | 'cooperativeShura' | 'manager' | 'admin' | 'accountApp';
+type NavGroupKey = 'moneyTreasury' | 'cooperativeShura' | 'committeeDesks' | 'adminPanel' | 'accountApp';
 
 interface NavItemConfig {
   id: DashboardSectionId;
+  key: string;
   label: string;
   Icon: typeof ChartColumn;
   group: NavGroupKey;
   iconColor: NavIconColor;
+  deskSlug?: CommitteeDeskUrlSlug;
 }
 
-const MEMBER_NAV_ITEMS: NavItemConfig[] = [
-  { id: 'fund-overview', label: 'Overview', Icon: LayoutDashboard, group: 'moneyTreasury', iconColor: 'emerald' },
-  { id: 'my-amanah', label: 'My Amanah', Icon: Wallet, group: 'moneyTreasury', iconColor: 'teal' },
-  { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
-  { id: 'statistics', label: 'Analytics', Icon: ChartColumn, group: 'moneyTreasury', iconColor: 'emerald' },
-  { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
-  { id: 'meetings', label: 'Meetings', Icon: CalendarClock, group: 'cooperativeShura', iconColor: 'teal' },
-  { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
-  { id: 'notifications', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
-  { id: 'my-profile', label: 'Profile', Icon: CircleUserRound, group: 'accountApp', iconColor: 'slate' },
+const MONEY_NAV_ITEMS: NavItemConfig[] = [
+  { id: 'fund-overview', key: 'fund-overview', label: 'Overview', Icon: LayoutDashboard, group: 'moneyTreasury', iconColor: 'emerald' },
+  { id: 'my-amanah', key: 'my-amanah', label: 'My Amanah', Icon: Wallet, group: 'moneyTreasury', iconColor: 'teal' },
+  { id: 'balance-sheet', key: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
+  { id: 'statistics', key: 'statistics', label: 'Analytics', Icon: ChartColumn, group: 'moneyTreasury', iconColor: 'emerald' },
 ];
 
-const COMMITTEE_NAV_ITEMS: NavItemConfig[] = [
-  { id: 'committee-desk', label: 'Accounts & Governance Desk', Icon: ClipboardCheck, group: 'manager', iconColor: 'amber' },
-  { id: 'member-registry', label: 'Member Registry', Icon: UserCheck, group: 'manager', iconColor: 'sky' },
+const SHURA_NAV_ITEMS: NavItemConfig[] = [
+  { id: 'voting', key: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
+  { id: 'meetings', key: 'meetings', label: 'Meetings', Icon: CalendarClock, group: 'cooperativeShura', iconColor: 'teal' },
+  { id: 'members', key: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
 ];
 
-const ADMIN_PRIMARY_ITEMS: NavItemConfig[] = [
-  { id: 'fund-overview', label: 'Overview', Icon: LayoutDashboard, group: 'moneyTreasury', iconColor: 'emerald' },
-  { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
-  { id: 'statistics', label: 'Analytics', Icon: ChartColumn, group: 'moneyTreasury', iconColor: 'emerald' },
-  { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
-  { id: 'meetings', label: 'Meetings', Icon: CalendarClock, group: 'cooperativeShura', iconColor: 'teal' },
-  { id: 'members', label: 'Members', Icon: UsersRound, group: 'cooperativeShura', iconColor: 'sky' },
-  { id: 'notifications', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
-  { id: 'my-profile', label: 'Profile', Icon: CircleUserRound, group: 'accountApp', iconColor: 'slate' },
+const ACCOUNT_NAV_ITEMS: NavItemConfig[] = [
+  { id: 'notifications', key: 'notifications', label: 'Notifications', Icon: BellRing, group: 'accountApp', iconColor: 'amber' },
+  { id: 'my-profile', key: 'my-profile', label: 'Profile', Icon: CircleUserRound, group: 'accountApp', iconColor: 'slate' },
 ];
 
-const ADMIN_NAV_ITEMS: NavItemConfig[] = [
-  { id: 'member-registry', label: 'Users & Roles', Icon: UserCog, group: 'admin', iconColor: 'sky' },
-  { id: 'committee-desk', label: 'Governance Desk', Icon: ShieldCheck, group: 'admin', iconColor: 'amber' },
-  { id: 'site-settings', label: 'Site Settings', Icon: Settings2, group: 'admin', iconColor: 'slate' },
-  { id: 'site-activity', label: 'Site Activity', Icon: Activity, group: 'admin', iconColor: 'rose' },
+const COMMITTEE_DESK_NAV_ITEMS: NavItemConfig[] = [
+  { id: 'committee-desk', key: 'desk:shura-desk', deskSlug: 'shura-desk', label: 'Shura Desk', Icon: ClipboardCheck, group: 'committeeDesks', iconColor: 'amber' },
+  { id: 'committee-desk', key: 'desk:accounts-desk', deskSlug: 'accounts-desk', label: 'Accounts Desk', Icon: ClipboardCheck, group: 'committeeDesks', iconColor: 'teal' },
+  { id: 'committee-desk', key: 'desk:bank-desk', deskSlug: 'bank-desk', label: 'Bank Desk', Icon: ShieldCheck, group: 'committeeDesks', iconColor: 'emerald' },
+  { id: 'member-registry', key: 'committee:member-registry', label: 'Member Registry', Icon: UserCheck, group: 'committeeDesks', iconColor: 'sky' },
 ];
 
-const NAV_ITEM_BY_ID: Partial<Record<DashboardSectionId, NavItemConfig>> = Object.fromEntries(
-  [...MEMBER_NAV_ITEMS, ...COMMITTEE_NAV_ITEMS].map((item) => [item.id, item])
-);
+const ADMIN_PANEL_NAV_ITEMS: NavItemConfig[] = [
+  { id: 'committee-desk', key: 'admin:governance-desk', deskSlug: 'governance-desk', label: 'Governance Desk', Icon: ShieldCheck, group: 'adminPanel', iconColor: 'amber' },
+  { id: 'site-settings', key: 'admin:site-settings', label: 'Site Settings', Icon: Settings2, group: 'adminPanel', iconColor: 'slate' },
+  { id: 'member-registry', key: 'admin:user-management', label: 'User Management', Icon: UserCog, group: 'adminPanel', iconColor: 'sky' },
+  { id: 'site-activity', key: 'admin:site-activity', label: 'Site Activity', Icon: Activity, group: 'adminPanel', iconColor: 'rose' },
+];
 
 const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> = {
   'fund-overview': 'emerald',
@@ -385,7 +379,6 @@ export function DashboardShell() {
     user,
     authChecking,
     refreshUser,
-    switchSessionRole,
     logout,
     locale,
     workspace,
@@ -395,12 +388,14 @@ export function DashboardShell() {
     handleConnectGoogle,
     handleDisconnectGoogle,
   } = useCoopSession();
-  const [switchingRole, setSwitchingRole] = useState(false);
 
   const [activeSection, setActiveSection] = useState<DashboardSectionId>('fund-overview');
+  const [activeDeskSlug, setActiveDeskSlug] = useState<CommitteeDeskUrlSlug | null>(null);
   const [navDirection, setNavDirection] = useState(0);
   const activeSectionRef = useRef<DashboardSectionId>('fund-overview');
   activeSectionRef.current = activeSection;
+  const activeDeskSlugRef = useRef<CommitteeDeskUrlSlug | null>(null);
+  activeDeskSlugRef.current = activeDeskSlug;
   const [notificationModalOpen, setNotificationModalOpen] = useState(false);
   const [viewingMemberId, setViewingMemberId] = useState<string | null>(null);
   const [profileReturnSection, setProfileReturnSection] =
@@ -435,7 +430,6 @@ export function DashboardShell() {
     myAmanahTab?: MyAmanahTab;
     targetLabel: string;
     allowedRoles: SessionRole[];
-    switchableRoles: SessionRole[];
   } | null>(null);
   const [portalMounted, setPortalMounted] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -444,7 +438,6 @@ export function DashboardShell() {
   const [failedDrawerPhotoUrl, setFailedDrawerPhotoUrl] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const drawerHistoryPushedRef = useRef(false);
-  const pushRoleSwitchInFlightRef = useRef(false);
   const drawerModalTokenRef = useRef<symbol | null>(null);
   if (!drawerModalTokenRef.current) {
     drawerModalTokenRef.current = Symbol('DashboardMobileDrawer');
@@ -784,6 +777,8 @@ export function DashboardShell() {
     availableSessionRoles: grantedRoles,
     activeSessionRole,
     isAdmin,
+    hasMemberRole,
+    isAdminOnly,
     isAccountsMember,
     isShuraMember,
     isBankHolderMember,
@@ -858,7 +853,7 @@ export function DashboardShell() {
   );
   const projectStartDate = resolveProjectStartDate(overview?.config);
   const incomingP2pAckItems = useMemo(() => {
-    if (!user || isAdmin || user.status !== 'active') return [];
+    if (!user || !hasMemberRole || user.status !== 'active') return [];
     return collectIncomingP2pAckItems({
       contributions,
       loans,
@@ -866,13 +861,13 @@ export function DashboardShell() {
       projectStartDate,
       p2pAssignments,
     });
-  }, [user, isAdmin, contributions, loans, projectStartDate, p2pAssignments]);
+  }, [user, hasMemberRole, contributions, loans, projectStartDate, p2pAssignments]);
   const hasUndismissedP2pAck = useMemo(
     () => incomingP2pAckItems.some((item) => !dismissedP2pAckKeySet.has(item.key)),
     [incomingP2pAckItems, dismissedP2pAckKeySet]
   );
   const p2pAckWindowVisible =
-    !isAdmin &&
+    hasMemberRole &&
     incomingP2pAckItems.length > 0 &&
     (p2pAckModalOpen || (hasUndismissedP2pAck && !loanModalOpen && !loanGateNotice));
   const handleOpenP2pAckWindow = useCallback((focusedKey?: string) => {
@@ -1154,26 +1149,36 @@ export function DashboardShell() {
     };
   }, [activeUserId, queryClient, refreshUser]);
 
-  const roleSidebarSections = useMemo(
-    () => getRoleSidebarSections(activeSessionRole),
-    [activeSessionRole]
-  );
+  const visibleCommitteeDeskItems = useMemo(() => {
+    return COMMITTEE_DESK_NAV_ITEMS.filter((item) => {
+      if (item.deskSlug === 'shura-desk') return isShuraMember;
+      if (item.deskSlug === 'accounts-desk') return isAccountsMember;
+      if (item.deskSlug === 'bank-desk') return isBankHolderMember;
+      if (item.id === 'member-registry') return !isAdmin && isGovernanceCommittee;
+      return false;
+    });
+  }, [isAdmin, isAccountsMember, isBankHolderMember, isGovernanceCommittee, isShuraMember]);
+
+  const visibleAdminPanelItems = useMemo(() => {
+    if (!isAdmin) return [];
+    return ADMIN_PANEL_NAV_ITEMS.filter((item) =>
+      item.id === 'committee-desk' ? true : canAccessDashboardSection(item.id, roleAccess)
+    );
+  }, [isAdmin, roleAccess]);
+
+  const visiblePrimaryNavItems = useMemo(() => {
+    return [...MONEY_NAV_ITEMS, ...SHURA_NAV_ITEMS, ...ACCOUNT_NAV_ITEMS].filter((item) =>
+      canAccessDashboardSection(item.id, roleAccess)
+    );
+  }, [roleAccess]);
 
   const visibleNav = useMemo(() => {
-    if (roleSidebarSections) {
-      return roleSidebarSections
-        .map((id) => NAV_ITEM_BY_ID[id])
-        .filter((item): item is NavItemConfig =>
-          Boolean(item && canAccessDashboardSection(item.id, roleAccess))
-        );
-    }
-    const rawItems = isAdmin
-      ? [...ADMIN_PRIMARY_ITEMS, ...ADMIN_NAV_ITEMS]
-      : isCommitteeMember
-        ? [...MEMBER_NAV_ITEMS, ...COMMITTEE_NAV_ITEMS]
-        : MEMBER_NAV_ITEMS;
-    return rawItems.filter((item) => canAccessDashboardSection(item.id, roleAccess));
-  }, [isAdmin, isCommitteeMember, roleAccess, roleSidebarSections]);
+    return [
+      ...visiblePrimaryNavItems,
+      ...visibleCommitteeDeskItems,
+      ...visibleAdminPanelItems,
+    ];
+  }, [visiblePrimaryNavItems, visibleCommitteeDeskItems, visibleAdminPanelItems]);
 
   const resolveNavDirection = useCallback(
     (fromId: DashboardSectionId, toId: DashboardSectionId): number => {
@@ -1183,11 +1188,7 @@ export function DashboardShell() {
 
       const mobileOrder: DashboardSectionId[] = [
         'fund-overview',
-        !isAdmin && !roleSidebarSections
-          ? 'my-amanah'
-          : activeSessionRole === 'bank_holder'
-            ? 'committee-desk'
-            : 'balance-sheet',
+        hasMemberRole ? 'my-amanah' : 'balance-sheet',
         'balance-sheet',
         'notifications',
       ];
@@ -1204,10 +1205,10 @@ export function DashboardShell() {
       }
       return 0;
     },
-    [activeSessionRole, isAdmin, roleSidebarSections, visibleNav]
+    [hasMemberRole, visibleNav]
   );
 
-  const openAccessDeniedModal = useCallback(
+  const openAccessDeniedView = useCallback(
     (
       targetSection: DashboardSectionId,
       options?: {
@@ -1234,9 +1235,6 @@ export function DashboardShell() {
           : isDeskTabDenied && deskTab
             ? getAllowedSessionRolesForDeskTab(deskTab)
             : getAllowedSessionRolesForSection(targetSection);
-      const switchableRoles = effectiveAllowedRoles.filter(
-        (role) => role !== activeSessionRole && grantedRoles.includes(role)
-      );
       const deskDisplayLabel = deskSlug
         ? getCommitteeDeskSlugLabel(deskSlug, locale)
         : canActiveRoleOpenSection('committee-desk', roleAccess)
@@ -1264,10 +1262,26 @@ export function DashboardShell() {
         myAmanahTab: options?.myAmanahTab,
         targetLabel,
         allowedRoles: effectiveAllowedRoles,
-        switchableRoles,
       });
     },
-    [activeSessionRole, grantedRoles, locale, roleAccess, tDash]
+    [activeSessionRole, locale, roleAccess, tDash]
+  );
+
+  const resolvePreferredDeskSlug = useCallback(
+    (deskTab?: CommitteeDeskTab): CommitteeDeskUrlSlug => {
+      if (deskTab) {
+        const assignedSlugs = getAssignedCommitteeDeskSlugs(roleAccess);
+        const matchingAssigned = assignedSlugs.find((slug) =>
+          getAllowedCommitteeDeskTabsForSlug(slug).includes(deskTab)
+        );
+        if (matchingAssigned) return matchingAssigned;
+        if (roleAccess.isAdmin) return 'governance-desk';
+      }
+      const assigned = getAssignedCommitteeDeskSlugs(roleAccess);
+      if (assigned.length > 0) return assigned[0];
+      return getCommitteeDeskUrlSlug(roleAccess.activeSessionRole, roleAccess.baseRole);
+    },
+    [roleAccess]
   );
 
   const navigateToPage = useCallback(
@@ -1276,14 +1290,15 @@ export function DashboardShell() {
       closeMobile = true,
       pushHistory = true,
       preserveBillingMonth = false,
-      deskTabOverride?: CommitteeDeskTab
+      deskTabOverride?: CommitteeDeskTab,
+      deskSlugOverride?: CommitteeDeskUrlSlug
     ) => {
       const requestedAmanahTab: MyAmanahTab | null =
-        !isAdmin && sectionId === 'monthly-contribution'
+        hasMemberRole && sectionId === 'monthly-contribution'
           ? 'contributions'
-          : !isAdmin && sectionId === 'qard-hasan'
+          : hasMemberRole && sectionId === 'qard-hasan'
             ? 'qard-hasan'
-            : !isAdmin && sectionId === 'my-amanah'
+            : hasMemberRole && sectionId === 'my-amanah'
               ? 'payment-assignment'
               : null;
       const requestedLedgerTab: FinancialLedgerTab | null =
@@ -1301,8 +1316,14 @@ export function DashboardShell() {
             ? 'members'
             : null;
 
-      if (!canActiveRoleOpenSection(sectionId, roleAccess)) {
-        openAccessDeniedModal(sectionId, {
+      if (
+        !canActiveRoleOpenSection(sectionId, roleAccess) ||
+        (sectionId === 'committee-desk' &&
+          deskSlugOverride &&
+          !canActiveRoleOpenDeskSlug(deskSlugOverride, roleAccess))
+      ) {
+        openAccessDeniedView(sectionId, {
+          deskSlug: sectionId === 'committee-desk' ? deskSlugOverride : undefined,
           myAmanahTab: requestedAmanahTab ?? undefined,
         });
         return;
@@ -1318,10 +1339,16 @@ export function DashboardShell() {
       const targetId = visibleNav.some((item) => item.id === mappedSectionId)
         ? mappedSectionId
         : 'fund-overview';
+      const resolvedDeskSlug: CommitteeDeskUrlSlug | null =
+        targetId === 'committee-desk'
+          ? deskSlugOverride ?? resolvePreferredDeskSlug(deskTabOverride)
+          : null;
 
       triggerHaptic('nav');
+      setAccessDeniedState(null);
       setNavDirection(resolveNavDirection(activeSectionRef.current, targetId));
       setActiveSection(targetId);
+      setActiveDeskSlug(resolvedDeskSlug);
       if (targetId === 'my-amanah' && requestedAmanahTab) {
         setMyAmanahTabRequest({ tab: requestedAmanahTab, key: Date.now() });
       }
@@ -1335,14 +1362,17 @@ export function DashboardShell() {
       if (!preserveBillingMonth || requestedAmanahTab !== 'contributions') {
         setPreselectedBillingMonth(null);
       }
+      if (targetId === 'committee-desk' && !deskTabOverride) {
+        setManagerDeskTabRequest(null);
+      }
       if (closeMobile) {
         setMobileNavOpen(false);
       }
       if (pushHistory && typeof window !== 'undefined') {
         const url = new URL(window.location.href);
         const pageParam =
-          targetId === 'committee-desk'
-            ? getCommitteeDeskUrlSlug(roleAccess.activeSessionRole, roleAccess.baseRole)
+          targetId === 'committee-desk' && resolvedDeskSlug
+            ? resolvedDeskSlug
             : targetId;
         const expectedTabParam =
           targetId === 'committee-desk' && deskTabOverride
@@ -1400,14 +1430,14 @@ export function DashboardShell() {
         mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [isAdmin, roleAccess, visibleNav, resolveNavDirection, openAccessDeniedModal]
+    [hasMemberRole, roleAccess, visibleNav, resolveNavDirection, resolvePreferredDeskSlug, openAccessDeniedView]
   );
 
   /** Gate the loan application modal on eligibility BEFORE open.
    *  Once open, the form submits without re-checking eligibility client-side. */
   const openLoanRequestModal = useCallback(async () => {
     if (loanGateChecking) return;
-    if (!user || user.role === 'admin') {
+    if (!user || isAdminOnly) {
       setLoanGateNotice({
         title: tDash('alerts.adminsCannotBorrow'),
         description: tDash('alerts.adminsCannotBorrowDesc'),
@@ -1484,7 +1514,7 @@ export function DashboardShell() {
     } finally {
       setLoanGateChecking(false);
     }
-  }, [loanGateChecking, user, overview, loans, tDash]);
+  }, [loanGateChecking, user, isAdminOnly, overview, loans, tDash]);
 
   const openManagerDeskTab = useCallback(
     (tab: CommitteeDeskTab) => {
@@ -1493,13 +1523,14 @@ export function DashboardShell() {
         !canActiveRoleOpenSection('committee-desk', roleAccess) ||
         !canAccessCommitteeDeskTab(tab, roleAccess)
       ) {
-        openAccessDeniedModal('committee-desk', { deskTab: tab });
+        openAccessDeniedView('committee-desk', { deskTab: tab });
         return;
       }
+      const targetSlug = resolvePreferredDeskSlug(tab);
       setManagerDeskTabRequest({ tab, key: Date.now() });
-      navigateToPage('committee-desk', true, true, false, tab);
+      navigateToPage('committee-desk', true, true, false, tab, targetSlug);
     },
-    [navigateToPage, openAccessDeniedModal, roleAccess]
+    [navigateToPage, openAccessDeniedView, resolvePreferredDeskSlug, roleAccess]
   );
 
   const handleViewMemberProfile = useCallback(
@@ -1556,176 +1587,11 @@ export function DashboardShell() {
       const requestedMemberId = params.get('memberId');
       const roleReady = !authChecking && !overviewLoading && Boolean(user);
 
-      // Avoid interrupting an active push-triggered role switch or flashing Access Denied
-      if (pushRoleSwitchInFlightRef.current) {
-        return;
-      }
-
-      // Handle explicit ?role= from push notifications safely (only against server-granted roles)
+      // Strip legacy ?role= query param cleanly without switching or locking session roles
       if (rawRequestedRole) {
-        if (!roleReady) {
-          return;
-        }
-        const stripRoleFromUrl = () => {
-          const nextUrl = new URL(window.location.href);
-          nextUrl.searchParams.delete('role');
-          window.history.replaceState(window.history.state, '', nextUrl);
-        };
-
-        if (
-          isSessionRole(rawRequestedRole) &&
-          grantedRoles.includes(rawRequestedRole) &&
-          rawRequestedRole !== activeSessionRole
-        ) {
-          pushRoleSwitchInFlightRef.current = true;
-          stripRoleFromUrl();
-          setSwitchingRole(true);
-          void (async () => {
-            try {
-              await switchSessionRole(rawRequestedRole);
-              const nextAccess = resolveRoleAccessForSessionRole(rawRequestedRole, {
-                isSmsReceiver: Boolean(overview?.personal.isSmsReceiver),
-                availableSessionRoles: grantedRoles,
-              });
-              const normalizedForNextRole = normalizeRequestedDashboardSection(
-                rawRequested,
-                rawTab,
-                nextAccess
-              );
-              const nextDeskTab =
-                normalizedForNextRole.section === 'committee-desk' &&
-                rawTab &&
-                ALL_COMMITTEE_DESK_TABS.includes(rawTab as CommitteeDeskTab) &&
-                canAccessCommitteeDeskTab(rawTab as CommitteeDeskTab, nextAccess)
-                  ? (rawTab as CommitteeDeskTab)
-                  : null;
-              const rawNormalizedSection = normalizedForNextRole.section;
-              const nextLedgerTab: FinancialLedgerTab | null =
-                rawNormalizedSection === 'transaction-history' &&
-                canActiveRoleOpenSection('transaction-history', nextAccess)
-                  ? 'transactions'
-                  : rawNormalizedSection === 'monthly-payment-orders'
-                    ? 'payment-orders'
-                    : rawNormalizedSection === 'balance-sheet' &&
-                        (rawTab === 'transactions' || rawTab === 'payment-orders') &&
-                        (rawTab !== 'transactions' ||
-                          canActiveRoleOpenSection('transaction-history', nextAccess))
-                      ? rawTab
-                      : rawNormalizedSection === 'balance-sheet'
-                        ? 'sheet'
-                        : null;
-              const nextDirectoryTab: DirectoryTab | null =
-                rawNormalizedSection === 'committees' &&
-                canAccessDashboardSection('committees', nextAccess)
-                  ? 'committees'
-                  : rawNormalizedSection === 'members' &&
-                      rawTab === 'committees' &&
-                      canAccessDashboardSection('committees', nextAccess)
-                    ? 'committees'
-                    : rawNormalizedSection === 'members'
-                      ? 'members'
-                      : null;
-              const mappedNextSection: DashboardSectionId =
-                nextLedgerTab
-                  ? 'balance-sheet'
-                  : nextDirectoryTab
-                    ? 'members'
-                    : rawNormalizedSection;
-              const targetSection: DashboardSectionId =
-                mappedNextSection === 'member-profile' && requestedMemberId
-                  ? 'member-profile'
-                  : canActiveRoleOpenSection(mappedNextSection, nextAccess)
-                    ? mappedNextSection
-                    : 'fund-overview';
-              const nextMyAmanahTab: MyAmanahTab | null =
-                targetSection === 'my-amanah' ? normalizedForNextRole.myAmanahTab : null;
-              const canonicalTab =
-                nextDeskTab ??
-                (nextMyAmanahTab && nextMyAmanahTab !== 'payment-assignment'
-                  ? nextMyAmanahTab
-                  : targetSection === 'balance-sheet' &&
-                      nextLedgerTab &&
-                      nextLedgerTab !== 'sheet'
-                    ? nextLedgerTab
-                    : targetSection === 'members' &&
-                        nextDirectoryTab &&
-                        nextDirectoryTab !== 'members'
-                      ? nextDirectoryTab
-                      : null);
-
-              const canonicalPageParam =
-                targetSection === 'committee-desk'
-                  ? getCommitteeDeskUrlSlug(nextAccess.activeSessionRole, nextAccess.baseRole)
-                  : targetSection;
-              const canonicalUrl = new URL(window.location.href);
-              canonicalUrl.searchParams.set('page', canonicalPageParam);
-              if (canonicalTab) {
-                canonicalUrl.searchParams.set('tab', canonicalTab);
-              } else {
-                canonicalUrl.searchParams.delete('tab');
-              }
-              if (targetSection === 'member-profile' && requestedMemberId) {
-                canonicalUrl.searchParams.set('memberId', requestedMemberId);
-              } else {
-                canonicalUrl.searchParams.delete('memberId');
-              }
-              canonicalUrl.searchParams.delete('role');
-              canonicalUrl.searchParams.delete('dm');
-              window.history.replaceState(
-                { page: canonicalPageParam, tab: canonicalTab },
-                '',
-                canonicalUrl
-              );
-
-              setAccessDeniedState(null);
-              setViewingMemberId(targetSection === 'member-profile' ? requestedMemberId : null);
-              setManagerDeskTabRequest(nextDeskTab ? { tab: nextDeskTab, key: Date.now() } : null);
-              setMyAmanahTabRequest(
-                nextMyAmanahTab ? { tab: nextMyAmanahTab, key: Date.now() } : null
-              );
-              setLedgerTabRequest(
-                targetSection === 'balance-sheet' && nextLedgerTab
-                  ? { tab: nextLedgerTab, key: Date.now() }
-                  : null
-              );
-              if (targetSection === 'balance-sheet' && nextLedgerTab) {
-                setActiveLedgerTab(nextLedgerTab);
-              }
-              setDirectoryTabRequest(
-                targetSection === 'members' && nextDirectoryTab
-                  ? { tab: nextDirectoryTab, key: Date.now() }
-                  : null
-              );
-              if (
-                normalizedForNextRole.settingsTab === 'email' &&
-                targetSection === 'site-settings'
-              ) {
-                setSettingsTabRequest({ tab: 'email', key: Date.now() });
-              }
-              if (targetSection !== 'my-amanah' || nextMyAmanahTab !== 'contributions') {
-                setPreselectedBillingMonth(null);
-              }
-              setNavDirection(resolveNavDirection(activeSectionRef.current, targetSection));
-              setActiveSection(targetSection);
-              setMobileNavOpen(false);
-              drawerHistoryPushedRef.current = false;
-              toast.success(
-                tCommon('roleSwitchedTo', {
-                  role: translateRoleLabel(rawRequestedRole, locale),
-                })
-              );
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : tCommon('roleSwitchFailed'));
-            } finally {
-              pushRoleSwitchInFlightRef.current = false;
-              setSwitchingRole(false);
-            }
-          })();
-          return;
-        }
-
-        // Role already active, invalid, or no longer granted — strip param and continue normal sync
-        stripRoleFromUrl();
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.delete('role');
+        window.history.replaceState(window.history.state, '', nextUrl);
       }
 
       const aliasedSection = resolveSectionAlias(rawRequested, roleAccess);
@@ -1733,10 +1599,7 @@ export function DashboardShell() {
         rawRequested && resolveCommitteeDeskSlugToRole(rawRequested) !== null
           ? (rawRequested as CommitteeDeskUrlSlug)
           : null;
-      const activeDeskSlug = getCommitteeDeskUrlSlug(
-        roleAccess.activeSessionRole,
-        roleAccess.baseRole
-      );
+      const defaultDeskSlug = resolvePreferredDeskSlug();
 
       // Defer access checks until session and committee overview finish loading so
       // committee members do not get a false Access Denied flash on hard reload.
@@ -1756,20 +1619,6 @@ export function DashboardShell() {
         (!canActiveRoleOpenSection(aliasedSection, roleAccess) ||
           (requestedDeskSlug && !canActiveRoleOpenDeskSlug(requestedDeskSlug, roleAccess)))
       ) {
-        const safeSection: DashboardSectionId = canActiveRoleOpenSection(
-          activeSectionRef.current,
-          roleAccess
-        )
-          ? activeSectionRef.current
-          : 'fund-overview';
-        const safePageParam = safeSection === 'committee-desk' ? activeDeskSlug : safeSection;
-        const canonicalUrl = new URL(window.location.href);
-        canonicalUrl.searchParams.set('page', safePageParam);
-        canonicalUrl.searchParams.delete('tab');
-        canonicalUrl.searchParams.delete('memberId');
-        canonicalUrl.searchParams.delete('dm');
-        window.history.replaceState({ page: safePageParam }, '', canonicalUrl);
-
         const deniedDeskTab =
           aliasedSection === 'committee-desk' &&
           rawTab &&
@@ -1789,8 +1638,8 @@ export function DashboardShell() {
                   : 'payment-assignment'
             : undefined;
 
-        setActiveSection(safeSection);
-        openAccessDeniedModal(aliasedSection, {
+        setViewingMemberId(null);
+        openAccessDeniedView(aliasedSection, {
           deskSlug: requestedDeskSlug ?? undefined,
           deskTab: deniedDeskTab,
           myAmanahTab: deniedAmanahTab,
@@ -1805,25 +1654,25 @@ export function DashboardShell() {
           ? (rawTab as CommitteeDeskTab)
           : null;
 
+      const resolvedDeskSlugForTab: CommitteeDeskUrlSlug | null =
+        aliasedSection === 'committee-desk'
+          ? requestedDeskSlug ?? resolvePreferredDeskSlug(requestedDeskTab ?? undefined)
+          : null;
+
+      const deskTabAllowedForSlug =
+        !requestedDeskTab ||
+        !resolvedDeskSlugForTab ||
+        getAllowedCommitteeDeskTabsForSlug(resolvedDeskSlugForTab).includes(requestedDeskTab);
+
       if (
         roleReady &&
         requestedDeskTab &&
-        !canAccessCommitteeDeskTab(requestedDeskTab, roleAccess)
+        (!canAccessCommitteeDeskTab(requestedDeskTab, roleAccess) || !deskTabAllowedForSlug)
       ) {
-        const resolvedDeskPage =
-          requestedDeskSlug && roleAccess.isAdmin ? requestedDeskSlug : activeDeskSlug;
-        const canonicalUrl = new URL(window.location.href);
-        canonicalUrl.searchParams.set('page', resolvedDeskPage);
-        canonicalUrl.searchParams.delete('tab');
-        canonicalUrl.searchParams.delete('memberId');
-        canonicalUrl.searchParams.delete('dm');
-        window.history.replaceState({ page: resolvedDeskPage }, '', canonicalUrl);
-
         setViewingMemberId(null);
-        setNavDirection(resolveNavDirection(activeSectionRef.current, 'committee-desk'));
-        setActiveSection('committee-desk');
-        openAccessDeniedModal('committee-desk', {
-          deskSlug: requestedDeskSlug ?? undefined,
+        setActiveDeskSlug(resolvedDeskSlugForTab);
+        openAccessDeniedView('committee-desk', {
+          deskSlug: requestedDeskSlug ?? resolvedDeskSlugForTab ?? undefined,
           deskTab: requestedDeskTab,
         });
         return;
@@ -1832,14 +1681,17 @@ export function DashboardShell() {
       const normalizedTarget = normalizeRequestedDashboardSection(rawRequested, rawTab, roleAccess);
 
       if (normalizedTarget.section === 'member-profile' && requestedMemberId) {
+        setAccessDeniedState(null);
         setNavDirection(resolveNavDirection(activeSectionRef.current, 'member-profile'));
         setViewingMemberId(requestedMemberId);
         setActiveSection('member-profile');
+        setActiveDeskSlug(null);
         setPreselectedBillingMonth(null);
         return;
       }
 
       setViewingMemberId(null);
+      setAccessDeniedState(null);
       const canOpenTransactions = canActiveRoleOpenSection('transaction-history', roleAccess);
       const canOpenCommittees = canAccessDashboardSection('committees', roleAccess);
 
@@ -1878,7 +1730,8 @@ export function DashboardShell() {
       const keepDeskTabParam = Boolean(
         valid === 'committee-desk' &&
           requestedDeskTab &&
-          canAccessCommitteeDeskTab(requestedDeskTab, roleAccess)
+          canAccessCommitteeDeskTab(requestedDeskTab, roleAccess) &&
+          deskTabAllowedForSlug
       );
 
       const canonicalSubTab: string | null =
@@ -1894,11 +1747,16 @@ export function DashboardShell() {
                 ? urlDirectoryTab
                 : null;
 
-      const canonicalPageSlug =
+      const canonicalDeskSlug: CommitteeDeskUrlSlug | null =
         valid === 'committee-desk'
-          ? requestedDeskSlug && roleAccess.isAdmin
+          ? requestedDeskSlug && canActiveRoleOpenDeskSlug(requestedDeskSlug, roleAccess)
             ? requestedDeskSlug
-            : activeDeskSlug
+            : resolvedDeskSlugForTab ?? defaultDeskSlug
+          : null;
+
+      const canonicalPageSlug =
+        valid === 'committee-desk' && canonicalDeskSlug
+          ? canonicalDeskSlug
           : valid;
 
       if (
@@ -1931,6 +1789,7 @@ export function DashboardShell() {
 
       setNavDirection(resolveNavDirection(activeSectionRef.current, valid));
       setActiveSection(valid);
+      setActiveDeskSlug(canonicalDeskSlug);
       if (valid === 'my-amanah' && normalizedTarget.myAmanahTab) {
         setMyAmanahTabRequest({ tab: normalizedTarget.myAmanahTab, key: Date.now() });
       }
@@ -1981,218 +1840,22 @@ export function DashboardShell() {
       window.removeEventListener('amanah:push-navigate', handlePushNavigate);
     };
   }, [
-    activeSessionRole,
-    grantedRoles,
-    locale,
-    overview?.personal.isSmsReceiver,
     roleAccess,
     visibleNav,
     resolveNavDirection,
+    resolvePreferredDeskSlug,
     authChecking,
     overviewLoading,
     user,
-    openAccessDeniedModal,
-    switchSessionRole,
-    tCommon,
-    toast,
+    openAccessDeniedView,
   ]);
 
-  const handleSwitchSessionRole = useCallback(
-    async (nextRole: SessionRole) => {
-      if (!user || nextRole === activeSessionRole || switchingRole) return;
-      setSwitchingRole(true);
-      try {
-        await switchSessionRole(nextRole);
-        setManagerDeskTabRequest(null);
-        setMyAmanahTabRequest(null);
-        setLedgerTabRequest(null);
-        setActiveLedgerTab('sheet');
-        setDirectoryTabRequest(null);
-        const nextAccess = resolveRoleAccessForSessionRole(nextRole, {
-          isSmsReceiver: Boolean(overview?.personal.isSmsReceiver),
-          availableSessionRoles: grantedRoles,
-        });
-        const nextSidebarSections = getRoleSidebarSections(nextRole);
-        if (
-          activeSectionRef.current !== 'member-profile' &&
-          (!canAccessDashboardSection(activeSectionRef.current, nextAccess) ||
-            (nextSidebarSections && !nextSidebarSections.includes(activeSectionRef.current)))
-        ) {
-          setNavDirection(-1);
-          setActiveSection('fund-overview');
-          if (typeof window !== 'undefined') {
-            const url = new URL(window.location.href);
-            url.searchParams.set('page', 'fund-overview');
-            url.searchParams.delete('tab');
-            url.searchParams.delete('memberId');
-            url.searchParams.delete('dm');
-            window.history.replaceState({ page: 'fund-overview' }, '', url);
-          }
-        } else if (
-          activeSectionRef.current === 'committee-desk' &&
-          typeof window !== 'undefined'
-        ) {
-          const nextDeskSlug = getCommitteeDeskUrlSlug(nextAccess.activeSessionRole, nextAccess.baseRole);
-          const url = new URL(window.location.href);
-          url.searchParams.set('page', nextDeskSlug);
-          url.searchParams.delete('tab');
-          url.searchParams.delete('memberId');
-          url.searchParams.delete('dm');
-          window.history.replaceState({ page: nextDeskSlug }, '', url);
-        } else if (
-          activeSectionRef.current === 'balance-sheet' &&
-          nextRole === 'bank_holder' &&
-          typeof window !== 'undefined'
-        ) {
-          const url = new URL(window.location.href);
-          if (url.searchParams.get('tab') === 'transactions') {
-            url.searchParams.delete('tab');
-            window.history.replaceState({ page: 'balance-sheet' }, '', url);
-          }
-        }
-        setMobileNavOpen(false);
-        if (drawerHistoryPushedRef.current && typeof window !== 'undefined') {
-          drawerHistoryPushedRef.current = false;
-          window.history.back();
-        }
-        toast.success(
-          tCommon('roleSwitchedTo', { role: translateRoleLabel(nextRole, locale) })
-        );
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : tCommon('roleSwitchFailed'));
-      } finally {
-        setSwitchingRole(false);
-      }
-    },
-    [
-      user,
-      activeSessionRole,
-      switchingRole,
-      switchSessionRole,
-      overview?.personal.isSmsReceiver,
-      grantedRoles,
-      toast,
-      tCommon,
-      locale,
-    ]
-  );
-
-  const handleSwitchRoleAndOpenTarget = useCallback(
-    async (nextRole: SessionRole) => {
-      const target = accessDeniedState;
-      if (!user || !target || switchingRole || nextRole === activeSessionRole) return;
-      setSwitchingRole(true);
-      try {
-        await switchSessionRole(nextRole);
-        const nextIsAdmin = sessionRoleToBaseRole(nextRole) === 'admin';
-        const effectiveTarget: DashboardSectionId =
-          !nextIsAdmin &&
-          (target.targetSection === 'monthly-contribution' || target.targetSection === 'qard-hasan')
-            ? 'my-amanah'
-            : target.targetSection === 'transaction-history' ||
-                target.targetSection === 'monthly-payment-orders'
-              ? 'balance-sheet'
-              : target.targetSection === 'committees'
-                ? 'members'
-                : target.targetSection;
-        const nextMyAmanahTab: MyAmanahTab | null =
-          effectiveTarget === 'my-amanah'
-            ? target.myAmanahTab ??
-              (target.targetSection === 'monthly-contribution'
-                ? 'contributions'
-                : target.targetSection === 'qard-hasan'
-                  ? 'qard-hasan'
-                  : 'payment-assignment')
-            : null;
-        const nextLedgerTab: FinancialLedgerTab | null =
-          target.targetSection === 'transaction-history'
-            ? 'transactions'
-            : target.targetSection === 'monthly-payment-orders'
-              ? 'payment-orders'
-              : null;
-        const nextDirectoryTab: DirectoryTab | null =
-          target.targetSection === 'committees' ? 'committees' : null;
-        const nextDeskTab: CommitteeDeskTab | null =
-          effectiveTarget === 'committee-desk' && target.deskTab ? target.deskTab : null;
-        const expectedTabParam =
-          nextDeskTab ??
-          (nextMyAmanahTab && nextMyAmanahTab !== 'payment-assignment'
-            ? nextMyAmanahTab
-            : nextLedgerTab ?? nextDirectoryTab);
-
-        const effectivePageParam =
-          effectiveTarget === 'committee-desk'
-            ? getCommitteeDeskUrlSlug(nextRole, sessionRoleToBaseRole(nextRole))
-            : effectiveTarget;
-        if (typeof window !== 'undefined') {
-          const url = new URL(window.location.href);
-          url.searchParams.set('page', effectivePageParam);
-          if (expectedTabParam) {
-            url.searchParams.set('tab', expectedTabParam);
-          } else {
-            url.searchParams.delete('tab');
-          }
-          url.searchParams.delete('memberId');
-          url.searchParams.delete('dm');
-          window.history.replaceState(
-            { page: effectivePageParam, tab: expectedTabParam },
-            '',
-            url
-          );
-        }
-
-        setAccessDeniedState(null);
-        setViewingMemberId(null);
-        setManagerDeskTabRequest(nextDeskTab ? { tab: nextDeskTab, key: Date.now() } : null);
-        setMyAmanahTabRequest(nextMyAmanahTab ? { tab: nextMyAmanahTab, key: Date.now() } : null);
-        setLedgerTabRequest(nextLedgerTab ? { tab: nextLedgerTab, key: Date.now() } : null);
-        if (nextLedgerTab) {
-          setActiveLedgerTab(nextLedgerTab);
-        }
-        setDirectoryTabRequest(
-          nextDirectoryTab ? { tab: nextDirectoryTab, key: Date.now() } : null
-        );
-        setNavDirection(resolveNavDirection(activeSectionRef.current, effectiveTarget));
-        setActiveSection(effectiveTarget);
-        setMobileNavOpen(false);
-        drawerHistoryPushedRef.current = false;
-        toast.success(
-          tCommon('roleSwitchedTo', { role: translateRoleLabel(nextRole, locale) })
-        );
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : tCommon('roleSwitchFailed'));
-      } finally {
-        setSwitchingRole(false);
-      }
-    },
-    [
-      accessDeniedState,
-      activeSessionRole,
-      locale,
-      resolveNavDirection,
-      switchingRole,
-      switchSessionRole,
-      tCommon,
-      toast,
-      user,
-    ]
-  );
-
-  const handleGoToActiveRoleDesk = useCallback(() => {
-    if (switchingRole) return;
+  const handleBackToOverview = useCallback(() => {
     setAccessDeniedState(null);
     setViewingMemberId(null);
     setManagerDeskTabRequest(null);
-    const deskSection: DashboardSectionId =
-      activeSessionRole === 'member'
-        ? canActiveRoleOpenSection('my-amanah', roleAccess)
-          ? 'my-amanah'
-          : 'fund-overview'
-        : canActiveRoleOpenSection('committee-desk', roleAccess)
-          ? 'committee-desk'
-          : 'fund-overview';
-    navigateToPage(deskSection, true, true);
-  }, [activeSessionRole, navigateToPage, roleAccess, switchingRole]);
+    navigateToPage('fund-overview', true, true);
+  }, [navigateToPage]);
 
   async function handleSignOut() {
     if (signingOutRef.current) return;
@@ -2392,7 +2055,10 @@ export function DashboardShell() {
     );
   }
 
-  const pendingBadgeCount = (sectionId: DashboardSectionId): number => {
+  const pendingBadgeCount = (
+    sectionId: DashboardSectionId,
+    deskSlug?: CommitteeDeskUrlSlug
+  ): number => {
     if (!overview) return 0;
     const openPlacementVotes = halalProjects.filter((p) => p.votingStatus === 'open').length;
     const openPollsCount = polls.filter((p) => p.status === 'open').length;
@@ -2408,7 +2074,29 @@ export function DashboardShell() {
       );
     }
     if (sectionId === 'committee-desk' && isStaff) {
-      if (isAdmin) {
+      if (deskSlug === 'shura-desk') {
+        return (
+          overview.treasury.pendingShuraReviewCount +
+          overview.treasury.pendingLoansReviewCount
+        );
+      }
+      if (deskSlug === 'accounts-desk') {
+        return (
+          overview.treasury.pendingLoansReviewCount +
+          overview.treasury.pendingDisbursementsCount +
+          (!hasDesignatedSmsReceiver
+            ? overview.treasury.pendingContributionsCount +
+              overview.treasury.pendingRepaymentsCount
+            : 0)
+        );
+      }
+      if (deskSlug === 'bank-desk') {
+        return (
+          overview.treasury.pendingContributionsCount +
+          overview.treasury.pendingRepaymentsCount
+        );
+      }
+      if (deskSlug === 'governance-desk' || (!deskSlug && isAdmin)) {
         return (
           overview.treasury.pendingContributionsCount +
           overview.treasury.pendingShuraReviewCount +
@@ -2442,7 +2130,7 @@ export function DashboardShell() {
       }
       return 0;
     }
-    if ((sectionId === 'monthly-contribution' || sectionId === 'my-amanah') && !isAdmin) {
+    if ((sectionId === 'monthly-contribution' || sectionId === 'my-amanah') && hasMemberRole) {
       const assignedP2pCount = p2pAssignments.filter(
         (a) => a.payerUserId === user?.id && a.status === 'assigned'
       ).length;
@@ -2465,19 +2153,39 @@ export function DashboardShell() {
     return 0;
   };
 
+  function getNavItemLabel(item: NavItemConfig): string {
+    if (item.id === 'committee-desk' && item.deskSlug) {
+      return getCommitteeDeskSlugLabel(item.deskSlug, locale);
+    }
+    if (item.id === 'member-registry') {
+      return item.group === 'adminPanel'
+        ? tNav('userManagement')
+        : tNav('memberRegistry');
+    }
+    return getDashboardSectionLabel(item.id, roleAccess.baseRole, locale, activeSessionRole);
+  }
+
+  function isNavItemActive(item: NavItemConfig): boolean {
+    if (accessDeniedState) return false;
+    if (item.id === 'committee-desk') {
+      return activeSection === 'committee-desk' && activeDeskSlug === item.deskSlug;
+    }
+    return activeSection === item.id;
+  }
+
   function renderNavButton(item: NavItemConfig, isMobile = false) {
     const Icon = item.Icon;
-    const active = activeSection === item.id;
-    const count = pendingBadgeCount(item.id);
+    const active = isNavItemActive(item);
+    const count = pendingBadgeCount(item.id, item.deskSlug);
     const toneStyle = SIDEBAR_TONE_STYLES[SECTION_TONE_MAP[item.id] || 'emerald'];
     const chipTone = NAV_ICON_CHIP_STYLES[item.iconColor || 'emerald'];
     const collapsed = !isMobile && sidebarCollapsed;
-    const label = getDashboardSectionLabel(item.id, roleAccess.baseRole, locale, activeSessionRole);
+    const label = getNavItemLabel(item);
     return (
       <button
-        key={item.id}
+        key={item.key}
         type="button"
-        onClick={() => navigateToPage(item.id, isMobile)}
+        onClick={() => navigateToPage(item.id, isMobile, true, false, undefined, item.deskSlug)}
         aria-current={active ? 'page' : undefined}
         title={collapsed ? label : undefined}
         aria-label={collapsed ? label : undefined}
@@ -2618,22 +2326,9 @@ export function DashboardShell() {
 
   function renderDashboardNavItems(isMobile = false) {
     const collapsed = !isMobile && sidebarCollapsed;
-    const managerGroupLabel =
-      activeSessionRole === 'shura_member'
-        ? tNav('groups.shuraOperations')
-        : activeSessionRole === 'accounts_committee'
-          ? tNav('groups.accountsOperations')
-          : activeSessionRole === 'bank_holder'
-            ? tNav('groups.bankOperations')
-            : tNav('groups.managerOperations');
-    const primaryItems = roleSidebarSections
-      ? visibleNav
-      : isAdmin
-        ? ADMIN_PRIMARY_ITEMS
-        : MEMBER_NAV_ITEMS;
-    const moneyItems = primaryItems.filter((item) => item.group === 'moneyTreasury');
-    const shuraItems = primaryItems.filter((item) => item.group === 'cooperativeShura');
-    const accountItems = primaryItems.filter((item) => item.group === 'accountApp');
+    const moneyItems = visiblePrimaryNavItems.filter((item) => item.group === 'moneyTreasury');
+    const shuraItems = visiblePrimaryNavItems.filter((item) => item.group === 'cooperativeShura');
+    const accountItems = visiblePrimaryNavItems.filter((item) => item.group === 'accountApp');
 
     const renderGroup = (
       groupTitle: string,
@@ -2673,25 +2368,14 @@ export function DashboardShell() {
       );
     };
 
-    const visibleCommitteeItems = roleSidebarSections
-      ? visibleNav.filter((item) => item.group === 'manager')
-      : COMMITTEE_NAV_ITEMS.filter((item) =>
-          canAccessDashboardSection(item.id, roleAccess)
-        );
-    const visibleAdminItems = roleSidebarSections
-      ? []
-      : ADMIN_NAV_ITEMS.filter((item) =>
-          canAccessDashboardSection(item.id, roleAccess)
-        );
-
     const sections: Array<{ title: string; items: NavItemConfig[] }> = [
       { title: tNav('groups.moneyTreasury'), items: moneyItems },
       { title: tNav('groups.cooperativeShura'), items: shuraItems },
-      ...(isCommitteeMember || roleSidebarSections
-        ? [{ title: managerGroupLabel, items: visibleCommitteeItems }]
+      ...(visibleCommitteeDeskItems.length > 0
+        ? [{ title: tNav('groups.committeeDesks'), items: visibleCommitteeDeskItems }]
         : []),
-      ...(isAdmin
-        ? [{ title: tNav('groups.administration'), items: visibleAdminItems }]
+      ...(visibleAdminPanelItems.length > 0
+        ? [{ title: tNav('groups.adminPanel'), items: visibleAdminPanelItems }]
         : []),
       { title: tNav('groups.accountApp'), items: accountItems },
     ].filter((section) => section.items.length > 0);
@@ -2801,235 +2485,69 @@ export function DashboardShell() {
   }
 
   function renderMobileDrawerNav() {
-    if (roleSidebarSections) {
-      const toDrawerItem = (item: NavItemConfig) => {
-        const count = pendingBadgeCount(item.id);
-        return {
-          id: item.id,
-          label: getDashboardSectionLabel(item.id, roleAccess.baseRole, locale, activeSessionRole),
-          Icon: item.Icon,
-          iconColor: item.iconColor,
-          badge: count,
-          blink:
-            item.id === 'notifications' && count > 0
-              ? hasUnreadPriorityNotification
-                ? ('red' as const)
-                : ('amber' as const)
-              : undefined,
-          active: activeSection === item.id,
-          accent: SECTION_TONE_MAP[item.id] || 'emerald',
-          onClick: () => navigateToPage(item.id, true),
-        };
-      };
-      const managerGroupLabel =
-        activeSessionRole === 'shura_member'
-          ? tNav('groups.shuraOperations')
-          : activeSessionRole === 'accounts_committee'
-            ? tNav('groups.accountsOperations')
-            : activeSessionRole === 'bank_holder'
-              ? tNav('groups.bankOperations')
-              : tNav('groups.managerOperations');
-      const sections = [
-        {
-          title: tNav('groups.moneyTreasury'),
-          items: visibleNav.filter((item) => item.group === 'moneyTreasury').map(toDrawerItem),
-        },
-        {
-          title: tNav('groups.cooperativeShura'),
-          items: visibleNav.filter((item) => item.group === 'cooperativeShura').map(toDrawerItem),
-        },
-        {
-          title: managerGroupLabel,
-          items: visibleNav.filter((item) => item.group === 'manager').map(toDrawerItem),
-        },
-        {
-          title: tNav('groups.accountApp'),
-          items: visibleNav.filter((item) => item.group === 'accountApp').map(toDrawerItem),
-        },
-      ].filter((section) => section.items.length > 0);
-
-      return (
-        <div className="space-y-2.5">
-          {sections.map((section, idx) => (
-            <div
-              key={section.title}
-              className={
-                idx > 0
-                  ? 'pt-2 border-t border-slate-200/80 dark:border-slate-800/80'
-                  : undefined
-              }
-            >
-              {renderMobileDrawerSection(section.title, section.items)}
-            </div>
-          ))}
-        </div>
-      );
-    }
-
-    const moneyItems = isAdmin
-      ? [
-          {
-            id: 'fund-overview',
-            label: tNav('overview'),
-            Icon: LayoutDashboard,
-            iconColor: 'emerald' as NavIconColor,
-            active: activeSection === 'fund-overview',
-            onClick: () => navigateToPage('fund-overview', true),
-          },
-          {
-            id: 'balance-sheet',
-            label: tNav('balanceSheet'),
-            Icon: FileSpreadsheet,
-            iconColor: 'teal' as NavIconColor,
-            active: activeSection === 'balance-sheet',
-            onClick: () => navigateToPage('balance-sheet', true),
-          },
-          {
-            id: 'statistics',
-            label: tNav('statistics'),
-            Icon: ChartColumn,
-            iconColor: 'emerald' as NavIconColor,
-            active: activeSection === 'statistics',
-            onClick: () => navigateToPage('statistics', true),
-          },
-        ]
-      : [
-          {
-            id: 'fund-overview',
-            label: tNav('overview'),
-            Icon: LayoutDashboard,
-            iconColor: 'emerald' as NavIconColor,
-            active: activeSection === 'fund-overview',
-            onClick: () => navigateToPage('fund-overview', true),
-          },
-          {
-            id: 'my-amanah',
-            label: tNav('myAmanah'),
-            Icon: Wallet,
-            iconColor: 'teal' as NavIconColor,
-            badge: pendingBadgeCount('my-amanah'),
-            active: activeSection === 'my-amanah',
-            onClick: () => navigateToPage('my-amanah', true),
-          },
-          {
-            id: 'balance-sheet',
-            label: tNav('balanceSheet'),
-            Icon: FileSpreadsheet,
-            iconColor: 'teal' as NavIconColor,
-            active: activeSection === 'balance-sheet',
-            onClick: () => navigateToPage('balance-sheet', true),
-          },
-          {
-            id: 'statistics',
-            label: tNav('statistics'),
-            Icon: ChartColumn,
-            iconColor: 'emerald' as NavIconColor,
-            active: activeSection === 'statistics',
-            onClick: () => navigateToPage('statistics', true),
-          },
-        ];
-
-    const cooperativeShuraItems = [
-      {
-        id: 'voting',
-        label: tNav('voting'),
-        Icon: Vote,
-        iconColor: 'amber' as NavIconColor,
-        badge: pendingBadgeCount('voting'),
-        active: activeSection === 'voting',
-        accent: 'amber' as const,
-        onClick: () => navigateToPage('voting', true),
-      },
-      {
-        id: 'meetings',
-        label: tNav('meetings'),
-        Icon: CalendarClock,
-        iconColor: 'teal' as NavIconColor,
-        active: activeSection === 'meetings',
-        onClick: () => navigateToPage('meetings', true),
-      },
-      {
-        id: 'members',
-        label: tNav('members'),
-        Icon: UsersRound,
-        iconColor: 'sky' as NavIconColor,
-        active: activeSection === 'members',
-        onClick: () => navigateToPage('members', true),
-      },
-    ];
-
-    const roleStaffItems = isAdmin
-      ? ADMIN_NAV_ITEMS.filter((item) => canAccessDashboardSection(item.id, roleAccess)).map(
-          (item) => ({
-            id: item.id,
-            label: getDashboardSectionLabel(item.id, roleAccess.baseRole, locale, activeSessionRole),
-            Icon: item.Icon,
-            iconColor: item.iconColor,
-            badge: pendingBadgeCount(item.id),
-            active: activeSection === item.id,
-            accent: SECTION_TONE_MAP[item.id] || 'emerald',
-            onClick: () => navigateToPage(item.id, true),
-          })
-        )
-      : isCommitteeMember
-        ? COMMITTEE_NAV_ITEMS.filter((item) => canAccessDashboardSection(item.id, roleAccess)).map(
-            (item) => ({
-              id: item.id,
-              label: getDashboardSectionLabel(item.id, roleAccess.baseRole, locale, activeSessionRole),
-              Icon: item.Icon,
-              iconColor: item.iconColor,
-              badge: pendingBadgeCount(item.id),
-              active: activeSection === item.id,
-              accent: SECTION_TONE_MAP[item.id] || 'amber',
-              onClick: () => navigateToPage(item.id, true),
-            })
-          )
-        : [];
-
-    const accountItems = [
-      {
-        id: 'notifications',
-        label: tNav('notifications'),
-        Icon: BellRing,
-        iconColor: 'amber' as NavIconColor,
-        badge: pendingBadgeCount('notifications'),
+    const toDrawerItem = (item: NavItemConfig) => {
+      const count = pendingBadgeCount(item.id, item.deskSlug);
+      return {
+        id: item.key,
+        label: getNavItemLabel(item),
+        Icon: item.Icon,
+        iconColor: item.iconColor,
+        badge: count,
         blink:
-          pendingBadgeCount('notifications') > 0
+          item.id === 'notifications' && count > 0
             ? hasUnreadPriorityNotification
               ? ('red' as const)
               : ('amber' as const)
             : undefined,
-        active: activeSection === 'notifications',
-        accent: 'amber' as const,
-        onClick: () => navigateToPage('notifications', true),
+        active: isNavItemActive(item),
+        accent: SECTION_TONE_MAP[item.id] || 'emerald',
+        onClick: () => navigateToPage(item.id, true, true, false, undefined, item.deskSlug),
+      };
+    };
+
+    const sections = [
+      {
+        title: tNav('groups.moneyTreasury'),
+        items: visiblePrimaryNavItems
+          .filter((item) => item.group === 'moneyTreasury')
+          .map(toDrawerItem),
       },
       {
-        id: 'my-profile',
-        label: tNav('profile'),
-        Icon: CircleUserRound,
-        iconColor: 'slate' as NavIconColor,
-        active: activeSection === 'my-profile',
-        onClick: () => navigateToPage('my-profile', true),
+        title: tNav('groups.cooperativeShura'),
+        items: visiblePrimaryNavItems
+          .filter((item) => item.group === 'cooperativeShura')
+          .map(toDrawerItem),
       },
-    ];
+      {
+        title: tNav('groups.committeeDesks'),
+        items: visibleCommitteeDeskItems.map(toDrawerItem),
+      },
+      {
+        title: tNav('groups.adminPanel'),
+        items: visibleAdminPanelItems.map(toDrawerItem),
+      },
+      {
+        title: tNav('groups.accountApp'),
+        items: visiblePrimaryNavItems
+          .filter((item) => item.group === 'accountApp')
+          .map(toDrawerItem),
+      },
+    ].filter((section) => section.items.length > 0);
 
     return (
       <div className="space-y-2.5">
-        {renderMobileDrawerSection(tNav('groups.moneyTreasury'), moneyItems)}
-        <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800/80">
-          {renderMobileDrawerSection(tNav('groups.cooperativeShura'), cooperativeShuraItems)}
-        </div>
-        {roleStaffItems.length > 0 && (
-          <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800/80">
-            {renderMobileDrawerSection(
-              isAdmin ? tNav('groups.administration') : tNav('groups.managerOperations'),
-              roleStaffItems
-            )}
+        {sections.map((section, idx) => (
+          <div
+            key={section.title}
+            className={
+              idx > 0
+                ? 'pt-2 border-t border-slate-200/80 dark:border-slate-800/80'
+                : undefined
+            }
+          >
+            {renderMobileDrawerSection(section.title, section.items)}
           </div>
-        )}
-        <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800/80">
-          {renderMobileDrawerSection(tNav('groups.accountApp'), accountItems)}
-        </div>
+        ))}
       </div>
     );
   }
@@ -3090,7 +2608,13 @@ export function DashboardShell() {
             <div className="relative overflow-hidden min-w-0">
               <AnimatePresence mode="wait" initial={false} custom={navDirection}>
                 <motion.h1
-                  key={activeSection}
+                  key={
+                    accessDeniedState
+                      ? `access-denied:${accessDeniedState.targetSection}`
+                      : activeSection === 'committee-desk' && activeDeskSlug
+                        ? `committee-desk:${activeDeskSlug}`
+                        : activeSection
+                  }
                   custom={navDirection}
                   variants={DASHBOARD_HEADER_TITLE_VARIANTS}
                   initial="enter"
@@ -3098,7 +2622,16 @@ export function DashboardShell() {
                   exit="exit"
                   className="font-display font-bold lg:font-semibold text-slate-900 dark:text-white truncate text-[15px] sm:text-base lg:text-sm tracking-tight"
                 >
-                  {getDashboardSectionLabel(activeSection, roleAccess.baseRole, locale, activeSessionRole)}
+                  {accessDeniedState
+                    ? tDash('accessDenied.title')
+                    : activeSection === 'committee-desk' && activeDeskSlug
+                      ? getCommitteeDeskSlugLabel(activeDeskSlug, locale)
+                      : getDashboardSectionLabel(
+                          activeSection,
+                          roleAccess.baseRole,
+                          locale,
+                          activeSessionRole
+                        )}
                 </motion.h1>
               </AnimatePresence>
             </div>
@@ -3236,21 +2769,11 @@ export function DashboardShell() {
                   )}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 truncate whitespace-nowrap">
-                  {translateRoleLabel(activeSessionRole, locale)} · <span className="font-mono">{user.memberCode}</span>
+                  {grantedRoles.map((role) => translateRoleLabel(role, locale)).join(' · ')} ·{' '}
+                  <span className="font-mono">{user.memberCode}</span>
                 </div>
               </div>
             </button>
-
-            {grantedRoles.length > 1 && (
-              <DashboardRoleSwitcher
-                activeRole={activeSessionRole}
-                roles={grantedRoles}
-                switching={switchingRole}
-                onSwitchRole={handleSwitchSessionRole}
-                fullWidth
-                collapsed={sidebarCollapsed}
-              />
-            )}
 
             {sidebarCollapsed ? (
               <div className="flex justify-center">
@@ -3391,7 +2914,9 @@ export function DashboardShell() {
                     {user.name}
                   </div>
                   <div className="mt-0.5 flex items-center gap-1 min-w-0 text-xs text-slate-600 dark:text-slate-400">
-                    <span className="truncate">{translateRoleLabel(activeSessionRole, locale)}</span>
+                    <span className="truncate">
+                      {grantedRoles.map((role) => translateRoleLabel(role, locale)).join(' · ')}
+                    </span>
                     {user.status === 'active' ? (
                       <BadgeCheck
                         className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
@@ -3412,18 +2937,6 @@ export function DashboardShell() {
                   aria-hidden="true"
                 />
               </button>
-
-              {grantedRoles.length > 1 && (
-                <div className="px-0.5 pt-0.5 pb-1 shrink-0">
-                  <DashboardRoleSwitcher
-                    activeRole={activeSessionRole}
-                    roles={grantedRoles}
-                    switching={switchingRole}
-                    onSwitchRole={handleSwitchSessionRole}
-                    fullWidth
-                  />
-                </div>
-              )}
 
               <nav
                 className="flex-1 min-h-0 py-0.5 pr-1 -mr-1 overflow-y-auto overscroll-contain scrollbar-subtle"
@@ -3617,7 +3130,7 @@ export function DashboardShell() {
           })()}
 
           {(() => {
-            if (isAdmin || !isShuraMember) return null;
+            if (!isShuraMember) return null;
             const unvotedLoanProposals = loans.filter(
               (l) =>
                 l.status === 'pending_vote' &&
@@ -3708,9 +3221,13 @@ export function DashboardShell() {
           <AnimatePresence mode="wait" initial={false} custom={navDirection}>
             <motion.div
               key={
-                activeSection === 'member-profile' && viewingMemberId
-                  ? `member-profile:${viewingMemberId}`
-                  : activeSection
+                accessDeniedState
+                  ? `access-denied:${accessDeniedState.targetSection}:${accessDeniedState.deskSlug || ''}:${accessDeniedState.deskTab || ''}`
+                  : activeSection === 'committee-desk' && activeDeskSlug
+                    ? `committee-desk:${activeDeskSlug}`
+                    : activeSection === 'member-profile' && viewingMemberId
+                      ? `member-profile:${viewingMemberId}`
+                      : activeSection
               }
               custom={navDirection}
               variants={DASHBOARD_VIEW_VARIANTS}
@@ -3719,7 +3236,16 @@ export function DashboardShell() {
               exit="exit"
               className="w-full"
             >
-              {activeSection === 'fund-overview' && (
+              {accessDeniedState && (
+                <AccessDeniedView
+                  targetLabel={accessDeniedState.targetLabel}
+                  assignedRoles={grantedRoles}
+                  requiredRoles={accessDeniedState.allowedRoles}
+                  onBackToOverview={handleBackToOverview}
+                />
+              )}
+
+              {!accessDeniedState && activeSection === 'fund-overview' && (
                 <section id="fund-overview" className="space-y-4">
                   <div className="lg:hidden">
                     <MobileDashboardHome
@@ -3729,8 +3255,6 @@ export function DashboardShell() {
                       user={user}
                       activeSessionRole={activeSessionRole}
                       availableSessionRoles={grantedRoles}
-                      switchingRole={switchingRole}
-                      onSwitchRole={handleSwitchSessionRole}
                       loading={overviewLoading}
                       overviewError={overviewQuery.isError && !overview}
                       overviewErrorMessage={
@@ -3777,7 +3301,7 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {activeSection === 'statistics' && (
+              {!accessDeniedState && activeSection === 'statistics' && (
                 <section id="statistics" className="space-y-4">
                   <StatisticsView
                     overview={overview}
@@ -3791,7 +3315,7 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {!isAdmin && activeSection === 'my-amanah' && (
+              {!accessDeniedState && hasMemberRole && activeSection === 'my-amanah' && (
                 <section id="my-amanah" className="space-y-4">
                   <MyAmanahView
                     overview={overview}
@@ -3829,13 +3353,13 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {activeSection === 'my-profile' && (
+              {!accessDeniedState && activeSection === 'my-profile' && (
                 <section id="my-profile" className="space-y-4">
                   <AccountProfileView user={user} onRefresh={handleRefreshWithAutoSync} />
                 </section>
               )}
 
-              {activeSection === 'notifications' && (
+              {!accessDeniedState && activeSection === 'notifications' && (
                 <section id="notifications" className="space-y-4">
                   <NotificationsView
                     user={user}
@@ -3856,7 +3380,7 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {activeSection === 'voting' && (
+              {!accessDeniedState && activeSection === 'voting' && (
                 <section id="voting" className="space-y-4">
                   <VotingView
                     loans={loans}
@@ -3874,7 +3398,7 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {activeSection === 'members' && (
+              {!accessDeniedState && activeSection === 'members' && (
                 <section id="members" className="space-y-4 pb-8">
                   <DirectoryView
                     user={user}
@@ -3900,7 +3424,7 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {activeSection === 'balance-sheet' && (
+              {!accessDeniedState && activeSection === 'balance-sheet' && (
                 <section id="balance-sheet" className="space-y-4 pb-8">
                   <FinancialLedgerView
                     user={user}
@@ -3935,7 +3459,7 @@ export function DashboardShell() {
                     }}
                     onNavigate={(sec) => navigateToPage(sec, false)}
                     onNavigateToMyPayment={
-                      !isAdmin ? () => navigateToPage('my-amanah', false) : undefined
+                      hasMemberRole ? () => navigateToPage('my-amanah', false) : undefined
                     }
                     onNavigateToCommittees={
                       canAccessDashboardSection('committees', roleAccess)
@@ -3962,7 +3486,7 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {activeSection === 'meetings' && (
+              {!accessDeniedState && activeSection === 'meetings' && (
                 <section id="meetings" className="space-y-4 pb-8">
                   <MeetingsView
                     user={user}
@@ -3987,7 +3511,7 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {activeSection === 'member-profile' && viewingMemberId && (
+              {!accessDeniedState && activeSection === 'member-profile' && viewingMemberId && (
                 <section id="member-profile" className="space-y-4 pb-8">
                   <MemberPublicProfileView
                     memberId={viewingMemberId}
@@ -3999,7 +3523,7 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {isStaff && activeSection === 'committee-desk' && (
+              {!accessDeniedState && isStaff && activeSection === 'committee-desk' && (
                 <section id="committee-desk" className="space-y-4 pb-8">
                   <CommitteeDeskView
                     user={user}
@@ -4030,21 +3554,13 @@ export function DashboardShell() {
                     polls={polls}
                     meetings={meetings}
                     profileChangeRequests={profileChangeRequests}
+                    deskSlug={activeDeskSlug}
                     requestedTab={managerDeskTabRequest}
                     onTabChange={(tab) => {
                       setManagerDeskTabRequest({ tab, key: Date.now() });
                       if (typeof window !== 'undefined') {
                         const url = new URL(window.location.href);
-                        const currentPage = url.searchParams.get('page');
-                        const deskSlug =
-                          roleAccess.isAdmin &&
-                          currentPage &&
-                          resolveCommitteeDeskSlugToRole(currentPage) !== null
-                            ? currentPage
-                            : getCommitteeDeskUrlSlug(
-                                roleAccess.activeSessionRole,
-                                roleAccess.baseRole
-                              );
+                        const deskSlug = activeDeskSlug ?? resolvePreferredDeskSlug(tab);
                         url.searchParams.set('page', deskSlug);
                         url.searchParams.set('tab', tab);
                         window.history.replaceState({ page: deskSlug, tab }, '', url);
@@ -4058,13 +3574,13 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {isAdmin && activeSection === 'site-activity' && (
+              {!accessDeniedState && isAdmin && activeSection === 'site-activity' && (
                 <section id="site-activity" className="space-y-4">
                   <AuditLogView user={user} isCommitteeStaff={isCommitteeMember} />
                 </section>
               )}
 
-              {(isAdmin || isGovernanceCommittee) && activeSection === 'member-registry' && (
+              {!accessDeniedState && (isAdmin || isGovernanceCommittee) && activeSection === 'member-registry' && (
                 <section id="member-registry" className="space-y-4">
                   <MemberRegistrySection
                     user={user}
@@ -4076,7 +3592,7 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {isAdmin && activeSection === 'site-settings' && (
+              {!accessDeniedState && isAdmin && activeSection === 'site-settings' && (
                 <section id="site-settings" className="space-y-4 pb-8">
                   <AdminSiteSettingsView
                     overview={overview}
@@ -4118,45 +3634,37 @@ export function DashboardShell() {
                 badge: 0,
                 priorityBlink: false,
               },
-              !isAdmin && !roleSidebarSections
+              hasMemberRole
                 ? {
                     id: 'my-amanah',
                     label: tNav('myAmanah'),
                     Icon: MyAmanahIcon,
                     target: 'my-amanah' as DashboardSectionId,
-                    active: activeSection === 'my-amanah',
+                    active: !accessDeniedState && activeSection === 'my-amanah',
                     badge: 0,
                     priorityBlink: false,
                   }
-                : activeSessionRole === 'bank_holder'
-                  ? {
-                      id: 'bank-desk',
-                      label: getDeskLabel(roleAccess.baseRole, locale, activeSessionRole),
-                      Icon: TransactionHistoryIcon,
-                      target: 'committee-desk' as DashboardSectionId,
-                      active: activeSection === 'committee-desk',
-                      badge: pendingBadgeCount('committee-desk'),
-                      priorityBlink: false,
-                    }
-                  : {
-                      id: 'transactions',
-                      label: tNav('transactions'),
-                      Icon: TransactionHistoryIcon,
-                      target: 'transaction-history' as DashboardSectionId,
-                      active: activeSection === 'balance-sheet' && activeLedgerTab === 'transactions',
-                      badge: 0,
-                      priorityBlink: false,
-                    },
+                : {
+                    id: 'transactions',
+                    label: tNav('transactions'),
+                    Icon: TransactionHistoryIcon,
+                    target: 'transaction-history' as DashboardSectionId,
+                    active:
+                      !accessDeniedState &&
+                      activeSection === 'balance-sheet' &&
+                      activeLedgerTab === 'transactions',
+                    badge: 0,
+                    priorityBlink: false,
+                  },
               {
                 id: 'balance-sheet',
                 label: tNav('balanceSheet'),
                 Icon: BalanceSheetIcon,
                 target: 'balance-sheet' as DashboardSectionId,
                 active:
+                  !accessDeniedState &&
                   activeSection === 'balance-sheet' &&
-                  (isAdmin || Boolean(roleSidebarSections)
-                    ? activeSessionRole === 'bank_holder' || activeLedgerTab !== 'transactions'
-                    : true),
+                  (hasMemberRole ? true : activeLedgerTab !== 'transactions'),
                 badge: 0,
                 priorityBlink: false,
               },
@@ -4261,7 +3769,7 @@ export function DashboardShell() {
         </div>
       </nav>
 
-      {!isAdmin && (
+      {hasMemberRole && (
         <ActionModal
           open={Boolean(loanGateNotice)}
           mode={loanGateNotice?.withdrawLoanId ? 'confirm' : 'notice'}
@@ -4349,7 +3857,7 @@ export function DashboardShell() {
         />
       )}
 
-      {!isAdmin && (
+      {hasMemberRole && (
         <RequestQardHasanModal
           open={loanModalOpen}
           onClose={() => {
@@ -4374,7 +3882,7 @@ export function DashboardShell() {
         />
       )}
 
-      {!isAdmin && (
+      {hasMemberRole && (
         <P2pRecipientAckModal
           open={p2pAckWindowVisible}
           items={incomingP2pAckItems}
@@ -4384,20 +3892,6 @@ export function DashboardShell() {
           onRefresh={handleRefreshWithAutoSync}
         />
       )}
-
-      <AccessDeniedModal
-        open={Boolean(accessDeniedState)}
-        targetLabel={accessDeniedState?.targetLabel || ''}
-        currentRole={activeSessionRole}
-        allowedRoles={accessDeniedState?.allowedRoles || []}
-        switchableRoles={accessDeniedState?.switchableRoles || []}
-        switching={switchingRole}
-        onSwitchAndOpen={handleSwitchRoleAndOpenTarget}
-        onGoToRoleDesk={handleGoToActiveRoleDesk}
-        onClose={() => {
-          if (!switchingRole) setAccessDeniedState(null);
-        }}
-      />
 
     </div>
   );

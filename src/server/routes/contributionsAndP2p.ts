@@ -1128,7 +1128,7 @@ apiRouter.get('/contributions', requireAuth, async (req: AuthenticatedRequest, r
 apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const viewer = req.authUser!;
-    if (viewer.role === 'admin') {
+    if (isAdminOnlyUser(viewer)) {
       res.status(403).json({
         error:
           'Administrator accounts govern site settings, member roles, and audits only and cannot submit member contributions.',

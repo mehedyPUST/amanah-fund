@@ -666,6 +666,15 @@ describe('Security Hardening Regression Suite', () => {
       permanentAddress: 'Village Southpara, P.S/Upazila: Savar, Dist: Dhaka, Div: Dhaka',
     });
 
+    const ordinaryMember = {
+      ...member,
+      id: 'ordinary-member-1',
+      email: 'ordinary@amanah.test',
+      memberCode: 'AC-ORD',
+      status: 'active' as const,
+      role: 'member' as const,
+      roles: ['member' as const],
+    };
     const pendingUser = {
       ...member,
       id: 'pending-1',
@@ -675,9 +684,9 @@ describe('Security Hardening Regression Suite', () => {
       role: 'member' as const,
       roles: ['member' as const],
     };
-    mockState.users.push(pendingUser);
+    mockState.users.push(ordinaryMember, pendingUser);
 
-    const memberToken = signAuthToken(member, 'member');
+    const memberToken = signAuthToken(ordinaryMember, 'member');
     const adminToken = signAuthToken(admin, 'admin');
 
     const unauthActiveRes = await fetch(`${baseUrl}/api/members/active`);

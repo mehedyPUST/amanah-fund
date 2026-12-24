@@ -197,15 +197,8 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
       return;
     }
 
-    const initialSanitized = sanitizeUserWithSessionRoles(state, user);
-    const initialSessionRole = initialSanitized.activeSessionRole || 'member';
-    const initialBaseRole = sessionRoleToBaseRole(initialSessionRole);
-    const sanitized = sanitizeUserWithSessionRoles(state, user, {
-      activeBaseRole: initialBaseRole,
-      activeSessionRole: initialSessionRole,
-      sessionRoleLocked: true,
-    });
-    const token = signAuthToken(user, initialBaseRole, initialSessionRole);
+    const sanitized = sanitizeUserWithSessionRoles(state, user);
+    const token = signAuthToken(user, sanitized.role);
     setAuthCookie(req, res, token);
 
     res.json({ user: sanitized, sessionToken: token });
@@ -306,15 +299,8 @@ apiRouter.post('/auth/google', authRateLimiter, async (req, res) => {
       return;
     }
 
-    const initialSanitized = sanitizeUserWithSessionRoles(state, user);
-    const initialSessionRole = initialSanitized.activeSessionRole || 'member';
-    const initialBaseRole = sessionRoleToBaseRole(initialSessionRole);
-    const sanitized = sanitizeUserWithSessionRoles(state, user, {
-      activeBaseRole: initialBaseRole,
-      activeSessionRole: initialSessionRole,
-      sessionRoleLocked: true,
-    });
-    const token = signAuthToken(user, initialBaseRole, initialSessionRole);
+    const sanitized = sanitizeUserWithSessionRoles(state, user);
+    const token = signAuthToken(user, sanitized.role);
     setAuthCookie(req, res, token);
 
     res.json({ user: sanitized, sessionToken: token });
@@ -416,15 +402,8 @@ apiRouter.post('/auth/activate-membership', authRateLimiter, async (req, res) =>
 
     const activatedUser = result.user;
     const activatedAt = result.activatedAt;
-    const initialSanitized = sanitizeUserWithSessionRoles(nextState, activatedUser);
-    const initialSessionRole = initialSanitized.activeSessionRole || 'member';
-    const initialBaseRole = sessionRoleToBaseRole(initialSessionRole);
-    const sanitized = sanitizeUserWithSessionRoles(nextState, activatedUser, {
-      activeBaseRole: initialBaseRole,
-      activeSessionRole: initialSessionRole,
-      sessionRoleLocked: true,
-    });
-    const sessionToken = signAuthToken(activatedUser, initialBaseRole, initialSessionRole);
+    const sanitized = sanitizeUserWithSessionRoles(nextState, activatedUser);
+    const sessionToken = signAuthToken(activatedUser, sanitized.role);
     setAuthCookie(req, res, sessionToken);
 
     let confirmationEmailSent = false;
@@ -1911,81 +1890,15 @@ apiRouter.post(
         return;
       }
 
-      const nextBaseRole = sessionRoleToBaseRole(requestedRole);
       const sanitized = sanitizeUserWithSessionRoles(state, dbUser, {
-        activeBaseRole: nextBaseRole,
         activeSessionRole: requestedRole,
-        sessionRoleLocked: true,
+        sessionRoleLocked: false,
       });
-
-      const previousSessionRole = viewer.activeSessionRole || viewer.role;
-      const isRoleChanged =
-        previousSessionRole !== requestedRole || viewer.role !== nextBaseRole;
-
-      // Idempotent no-op: keep existing valid session(s) unrevoked and return a fresh valid token for the same role.
-      if (!isRoleChanged) {
-        const activeToken = signAuthToken(dbUser, nextBaseRole, requestedRole);
-        setAuthCookie(req, res, activeToken);
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-        res.json({ user: sanitized, sessionToken: activeToken });
-        return;
-      }
-
-      // Sign the replacement token BEFORE revoking prior tokens so a signing failure can never leave the user logged out.
-      const token = signAuthToken(dbUser, nextBaseRole, requestedRole);
-
-      // Persist audit log non-fatally with a timeout guard so transient DB latency cannot fail a valid role switch.
-      try {
-        let auditTimedOut = false;
-        await Promise.race([
-          updateDatabaseState((draft) => {
-            appendAuditLog(draft, {
-              actor: sanitized,
-              action: 'AUTH_ROLE_SWITCHED',
-              resourceType: 'auth',
-              resourceId: sanitized.id,
-              summary: `${sanitized.name} (${sanitized.memberCode}) switched session role from ${previousSessionRole} to ${requestedRole}`,
-              payload: {
-                previousRole: previousSessionRole,
-                activeRole: requestedRole,
-                baseRole: nextBaseRole,
-                availableSessionRoles,
-              },
-            });
-            return draft;
-          }),
-          new Promise<void>((resolve) => {
-            const timer = setTimeout(() => {
-              auditTimedOut = true;
-              resolve();
-            }, 8_000);
-            if (typeof timer.unref === 'function') timer.unref();
-          }),
-        ]);
-        if (auditTimedOut) {
-          console.warn('[Auth] Role switch audit log write exceeded 8s; continuing switch safely.');
-        } else {
-          broadcastRealtimeEvent('audit:updated', {
-            action: 'AUTH_ROLE_SWITCHED',
-            resourceType: 'auth',
-            resourceId: sanitized.id,
-          });
-        }
-      } catch (auditErr) {
-        console.warn('[Auth] Failed to persist role switch audit log (continuing switch):', auditErr);
-      }
-
-      // Revoke the prior session token(s) (e.g., an admin token) so switching away ends prior-role access immediately.
-      try {
-        await revokeRequestSessions(req);
-      } catch (revokeErr) {
-        console.warn('[Auth] Failed to persist prior token revocation during role switch:', revokeErr);
-      }
-
-      setAuthCookie(req, res, token);
-
+      const activeToken = signAuthToken(dbUser, sanitized.role);
+      setAuthCookie(req, res, activeToken);
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-      res.json({ user: sanitized, sessionToken: token });
+      res.json({ user: sanitized, sessionToken: activeToken });
+      return;
     } catch (err) {
       console.error('Switch session role error:', err);
       res.status(500).json({ error: 'Failed to switch session role.' });
@@ -2334,15 +2247,8 @@ apiRouter.post('/auth/pin-login', authRateLimiter, async (req, res) => {
         return draft;
       }
       matchedDeviceName = verification.device.deviceName;
-      const initialSanitized = sanitizeUserWithSessionRoles(draft, verifiedUser);
-      const initialSessionRole = initialSanitized.activeSessionRole || 'member';
-      const initialBaseRole = sessionRoleToBaseRole(initialSessionRole);
-      sanitized = sanitizeUserWithSessionRoles(draft, verifiedUser, {
-        activeBaseRole: initialBaseRole,
-        activeSessionRole: initialSessionRole,
-        sessionRoleLocked: true,
-      });
-      signedToken = signAuthToken(verifiedUser, initialBaseRole, initialSessionRole);
+      sanitized = sanitizeUserWithSessionRoles(draft, verifiedUser);
+      signedToken = signAuthToken(verifiedUser, sanitized.role);
 
       appendAuditLog(draft, {
         actor: sanitized,

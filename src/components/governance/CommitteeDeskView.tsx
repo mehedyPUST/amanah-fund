@@ -59,7 +59,11 @@ import {
 } from '../../utils/format.ts';
 import { computeTargetLoanP2pFundingSummary } from '../../utils/p2pDues.ts';
 import { formatProfileChangeEntries } from '../../utils/profileChanges.ts';
-import { getAllowedCommitteeDeskTabs } from '../../utils/navigation.ts';
+import {
+  type CommitteeDeskUrlSlug,
+  getAllowedCommitteeDeskTabs,
+  getAllowedCommitteeDeskTabsForSlug,
+} from '../../utils/navigation.ts';
 import { toSafeHref } from '../../utils/safeUrl.ts';
 import { useLocale, useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
@@ -130,6 +134,7 @@ interface CommitteeDeskViewProps {
   polls: DecisionPoll[];
   meetings: CoopMeeting[];
   profileChangeRequests: ProfileChangeRequest[];
+  deskSlug?: CommitteeDeskUrlSlug | null;
   requestedTab?: { tab: CommitteeDeskTab; key: number } | null;
   onTabChange?: (tab: CommitteeDeskTab) => void;
   onViewMemberProfile?: (memberId: string) => void;
@@ -158,6 +163,7 @@ export function CommitteeDeskView({
   polls,
   meetings,
   profileChangeRequests,
+  deskSlug = null,
   requestedTab = null,
   onTabChange,
   onViewMemberProfile,
@@ -179,7 +185,7 @@ export function CommitteeDeskView({
   const canVerifyOwnAsSmsReceiver = hasDesignatedSmsReceiver && Boolean(isSmsReceiver);
   const canActAsAccountsCommittee =
     isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
-  const canCreatePoll = user.role !== 'admin' && isShuraMember;
+  const canCreatePoll = isShuraMember;
   const centralVerifierOnlyNote = hasDesignatedSmsReceiver
     ? smsReceiverMemberName
       ? t('smsReceiverOnlyNote', {
@@ -210,7 +216,7 @@ export function CommitteeDeskView({
   const [chequeNotes, setChequeNotes] = useState('');
   const [chequeBusy, setChequeBusy] = useState(false);
 
-  const activeRoleKey = `${user.role}:${user.activeSessionRole || ''}:${isAccountsMember}:${isShuraMember}:${isBankHolderMember}:${isSmsReceiver}`;
+  const activeRoleKey = `${deskSlug || ''}:${user.role}:${isAccountsMember}:${isShuraMember}:${isBankHolderMember}:${isSmsReceiver}`;
   const prevRoleKeyRef = useRef(activeRoleKey);
 
   // P2P Routing & Payment Assignment state
@@ -868,6 +874,24 @@ export function CommitteeDeskView({
 
   useEffect(() => {
     if (loading || hasUserSelectedTabRef.current) return;
+    if (deskSlug === 'shura-desk') {
+      setActiveTab('qard-hasan');
+      return;
+    }
+    if (deskSlug === 'bank-desk') {
+      if (pendingContributions.length > 0) {
+        setActiveTab('contributions');
+      } else if (pendingInstallments.length > 0) {
+        setActiveTab('installments');
+      } else {
+        setActiveTab('contributions');
+      }
+      return;
+    }
+    if (deskSlug === 'accounts-desk') {
+      setActiveTab('p2p-routing');
+      return;
+    }
     if (isShuraMember && !canConfirmCentral) {
       setActiveTab('qard-hasan');
       return;
@@ -880,10 +904,7 @@ export function CommitteeDeskView({
       }
       return;
     }
-    if (
-      (user.activeSessionRole === 'accounts_committee' && canActAsAccountsCommittee) ||
-      (canActAsAccountsCommittee && !isShuraMember)
-    ) {
+    if (canActAsAccountsCommittee && !isShuraMember) {
       setActiveTab('p2p-routing');
       return;
     }
@@ -902,6 +923,7 @@ export function CommitteeDeskView({
     }
   }, [
     loading,
+    deskSlug,
     activeRoleKey,
     user.role,
     isShuraMember,
@@ -1818,10 +1840,16 @@ export function CommitteeDeskView({
         isSmsReceiver,
       })
     );
-    return allowedSet.size > 0
-      ? tabs.filter((tabItem) => allowedSet.has(tabItem.id))
-      : tabs;
-  }, [tabs, user.role, isAccountsMember, isShuraMember, isBankHolderMember, isSmsReceiver]);
+    const slugAllowedSet = deskSlug
+      ? new Set<CommitteeDeskTab>(getAllowedCommitteeDeskTabsForSlug(deskSlug))
+      : null;
+    const effective = tabs.filter(
+      (tabItem) =>
+        allowedSet.has(tabItem.id) &&
+        (!slugAllowedSet || slugAllowedSet.has(tabItem.id))
+    );
+    return effective.length > 0 ? effective : tabs.filter((tabItem) => allowedSet.has(tabItem.id));
+  }, [tabs, deskSlug, user.role, isAccountsMember, isShuraMember, isBankHolderMember, isSmsReceiver]);
 
   useEffect(() => {
     if (visibleTabs.length > 0 && !visibleTabs.some((tabItem) => tabItem.id === activeTab)) {
@@ -1830,25 +1858,37 @@ export function CommitteeDeskView({
   }, [visibleTabs, activeTab]);
 
   const deskTitle =
-    user.role === 'admin'
-      ? t('governanceTitle')
-      : isShuraMember
-        ? t('shuraTitle')
-        : isAccountsMember
-          ? t('accountsTitle')
-          : isBankHolderMember || isSmsReceiver
-            ? t('bankTitle')
-            : t('title');
+    deskSlug === 'shura-desk'
+      ? t('shuraTitle')
+      : deskSlug === 'accounts-desk'
+        ? t('accountsTitle')
+        : deskSlug === 'bank-desk'
+          ? t('bankTitle')
+          : deskSlug === 'governance-desk' || user.role === 'admin'
+            ? t('governanceTitle')
+            : isShuraMember
+              ? t('shuraTitle')
+              : isAccountsMember
+                ? t('accountsTitle')
+                : isBankHolderMember || isSmsReceiver
+                  ? t('bankTitle')
+                  : t('title');
   const deskSubtitle =
-    user.role === 'admin'
-      ? t('headerSubtitle')
-      : isShuraMember
-        ? t('shuraHeaderSubtitle')
-        : isAccountsMember
-          ? t('accountsHeaderSubtitle')
-          : isBankHolderMember || isSmsReceiver
-            ? t('bankHeaderSubtitle')
-            : t('headerSubtitle');
+    deskSlug === 'shura-desk'
+      ? t('shuraHeaderSubtitle')
+      : deskSlug === 'accounts-desk'
+        ? t('accountsHeaderSubtitle')
+        : deskSlug === 'bank-desk'
+          ? t('bankHeaderSubtitle')
+          : deskSlug === 'governance-desk' || user.role === 'admin'
+            ? t('headerSubtitle')
+            : isShuraMember
+              ? t('shuraHeaderSubtitle')
+              : isAccountsMember
+                ? t('accountsHeaderSubtitle')
+                : isBankHolderMember || isSmsReceiver
+                  ? t('bankHeaderSubtitle')
+                  : t('headerSubtitle');
 
   return (
     <motion.div

@@ -34,6 +34,7 @@ import {
   hasCentralDepositVerifierAccess,
   hasShuraCommitteeAccess,
   hydrateLoanForViewer,
+  isAdminOnlyUser,
   isSafeUploadedUrl,
   loadAndSyncOverdueState,
   loadDatabaseState,
@@ -143,7 +144,7 @@ apiRouter.get('/loans', requireAuth, async (req: AuthenticatedRequest, res) => {
 apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const viewer = req.authUser!;
-    if (viewer.role === 'admin') {
+    if (isAdminOnlyUser(viewer)) {
       res.status(403).json({
         error:
           'Administrator accounts govern cooperative policy and cannot borrow Qard Hasan.',
@@ -563,9 +564,6 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
       const loan = draft.loans.find((l) => l.id === id);
       if (!loan) return draft;
 
-      if (viewer.role === 'admin') {
-        throw new Error('ADMIN_CANNOT_SHURA_SIGN');
-      }
       const access = getEffectiveMemberCommitteeAccess(draft, viewer);
       if (!access.isShuraMember) {
         throw new Error('NOT_SHURA_MEMBER');
@@ -1861,7 +1859,7 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
       });
       return;
     }
-    if (viewer.role === 'admin') {
+    if (isAdminOnlyUser(viewer)) {
       res.status(403).json({
         error:
           'Administrator accounts inspect audit ballots only and do not cast member votes.',

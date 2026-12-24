@@ -24,8 +24,8 @@ export interface LoginSuccessModalProps {
   roleLabel?: string;
   details?: LoginSuccessDetailItem[];
   availableRoles?: SessionRole[];
-  selectedRole: SessionRole;
-  onSelectRole: (role: SessionRole) => void;
+  selectedRole?: SessionRole;
+  onSelectRole?: (role: SessionRole) => void;
   confirmLabel: string;
   busy?: boolean;
   onConfirm: () => Promise<void> | void;
@@ -248,7 +248,7 @@ export function LoginSuccessModal({
               )}
 
               {/* Multi-role picker when the account holds multiple session roles */}
-              {hasMultipleRoles && availableRoles && (
+              {hasMultipleRoles && availableRoles && selectedRole && onSelectRole && (
                 <div className="space-y-2.5">
                   <SessionRolePicker
                     roles={availableRoles}

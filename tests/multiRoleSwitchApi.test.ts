@@ -309,7 +309,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     const borrowerUser = mockState.users[1];
     const secondBankHolder = mockState.users[2];
 
-    // 1. Real password login locks initial session role on server
+    // 1. Real password login returns unified unlocked session with all assigned roles
     const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -320,8 +320,8 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     });
     expect(loginRes.status).toBe(200);
     const loginBody = (await loginRes.json()) as { sessionToken: string; user: PublicUser };
-    expect(loginBody.user.sessionRoleLocked).toBe(true);
-    expect(loginBody.user.activeSessionRole).toBe('admin');
+    expect(Boolean(loginBody.user.sessionRoleLocked)).toBe(false);
+    expect(loginBody.user.role).toBe('admin');
     expect(loginBody.user.availableSessionRoles).toEqual([
       'admin',
       'shura_member',
@@ -329,10 +329,9 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       'bank_holder',
       'member',
     ]);
-    const originalAdminToken = loginBody.sessionToken;
-    let currentToken = originalAdminToken;
+    const currentToken = loginBody.sessionToken;
 
-    // 2. Switch to accounts_committee -> only isAccountsMember is true on overview; blocked from Shura & SMS-receiver-only central deposits
+    // 2. Deprecated /auth/switch-role remains compatible without stripping roles or locking tokens
     const switchAccountsRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
       headers: {
@@ -346,9 +345,8 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       sessionToken: string;
       user: PublicUser;
     };
-    expect(accountsBody.user.role).toBe('member');
-    expect(accountsBody.user.activeSessionRole).toBe('accounts_committee');
-    expect(accountsBody.user.sessionRoleLocked).toBe(true);
+    expect(accountsBody.user.role).toBe('admin');
+    expect(accountsBody.user.sessionRoleLocked).toBe(false);
     expect(accountsBody.user.availableSessionRoles).toEqual([
       'admin',
       'shura_member',
@@ -356,49 +354,19 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       'bank_holder',
       'member',
     ]);
-    currentToken = accountsBody.sessionToken;
 
-    // Replaying the pre-switch admin token must fail with 401
-    const replayAdminPendingRes = await fetch(`${baseUrl}/api/admin/registrations/pending`, {
-      headers: { 'x-amanah-session': originalAdminToken },
-    });
-    expect(replayAdminPendingRes.status).toBe(401);
-
-    const replayAdminMeRes = await fetch(`${baseUrl}/api/auth/me`, {
-      headers: { 'x-amanah-session': originalAdminToken },
-    });
-    expect(replayAdminMeRes.status).toBe(401);
-
-    // Switched non-admin session must be blocked from all admin-only endpoints with 403
-    const switchedAdminPendingRes = await fetch(`${baseUrl}/api/admin/registrations/pending`, {
+    // Existing token remains valid (no disruptive revocation on deprecated endpoint)
+    const meRes = await fetch(`${baseUrl}/api/auth/me`, {
       headers: { 'x-amanah-session': currentToken },
     });
-    expect(switchedAdminPendingRes.status).toBe(403);
+    expect(meRes.status).toBe(200);
 
-    const switchedSystemStatusRes = await fetch(`${baseUrl}/api/admin/system-status`, {
+    // Dashboard exposes ALL live assigned seats simultaneously
+    const unifiedOverviewRes = await fetch(`${baseUrl}/api/dashboard`, {
       headers: { 'x-amanah-session': currentToken },
     });
-    expect(switchedSystemStatusRes.status).toBe(403);
-
-    const switchedAdminConfigRes = await fetch(`${baseUrl}/api/admin/config`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-      body: JSON.stringify({ monthlyContributionAmount: 9999 }),
-    });
-    expect(switchedAdminConfigRes.status).toBe(403);
-
-    const switchedCreateMemberRes = await fetch(`${baseUrl}/api/admin/members`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-      body: JSON.stringify({ name: 'Unauthorized', email: 'unauth@example.com' }),
-    });
-    expect(switchedCreateMemberRes.status).toBe(403);
-
-    const accountsOverviewRes = await fetch(`${baseUrl}/api/dashboard`, {
-      headers: { 'x-amanah-session': currentToken },
-    });
-    expect(accountsOverviewRes.status).toBe(200);
-    const accountsOverview = (await accountsOverviewRes.json()) as {
+    expect(unifiedOverviewRes.status).toBe(200);
+    const unifiedOverview = (await unifiedOverviewRes.json()) as {
       personal: {
         isShuraMember: boolean;
         isAccountsMember: boolean;
@@ -407,11 +375,11 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
         availableSessionRoles?: string[];
       };
     };
-    expect(accountsOverview.personal.isAccountsMember).toBe(true);
-    expect(accountsOverview.personal.isShuraMember).toBe(false);
-    expect(accountsOverview.personal.isBankHolderMember).toBe(false);
-    expect(accountsOverview.personal.isSmsReceiver).toBe(false);
-    expect(accountsOverview.personal.availableSessionRoles).toEqual([
+    expect(unifiedOverview.personal.isAccountsMember).toBe(true);
+    expect(unifiedOverview.personal.isShuraMember).toBe(true);
+    expect(unifiedOverview.personal.isBankHolderMember).toBe(true);
+    expect(unifiedOverview.personal.isSmsReceiver).toBe(true);
+    expect(unifiedOverview.personal.availableSessionRoles).toEqual([
       'admin',
       'shura_member',
       'accounts_committee',
@@ -419,53 +387,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       'member',
     ]);
 
-    // Blocked on Shura review, Shura priority change, and SMS-receiver-only central contribution verification
-    const blockedShuraRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/shura-review`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-      body: JSON.stringify({ decision: 'approve' }),
-    });
-    expect(blockedShuraRes.status).toBe(403);
-
-    const blockedPriorityRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/priority`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-      body: JSON.stringify({ urgencyLevel: 'emergency' }),
-    });
-    expect(blockedPriorityRes.status).toBe(403);
-
-    const blockedContribVerifyByAccounts = await fetch(
-      `${baseUrl}/api/contributions/contrib-pending-1/review`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-        body: JSON.stringify({ decision: 'approved' }),
-      }
-    );
-    expect(blockedContribVerifyByAccounts.status).toBe(403);
-
-    const blockedPollByAccounts = await fetch(`${baseUrl}/api/polls`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-      body: JSON.stringify({
-        title: 'Accounts Poll Attempt',
-        category: 'general',
-        options: ['Yes', 'No'],
-      }),
-    });
-    expect(blockedPollByAccounts.status).toBe(403);
-
-    // 3. Switch to shura_member -> can sign loan, adjust priority, and call Shura-only meeting; blocked on Accounts decision
-    const switchShuraRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-      body: JSON.stringify({ role: 'shura_member' }),
-    });
-    expect(switchShuraRes.status).toBe(200);
-    const shuraBody = (await switchShuraRes.json()) as { sessionToken: string; user: PublicUser };
-    expect(shuraBody.user.activeSessionRole).toBe('shura_member');
-    currentToken = shuraBody.sessionToken;
-
+    // 3. Multi-role user can perform Shura, Admin, and SMS-receiver actions from ONE session
     const allowedPriorityRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/priority`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
@@ -496,23 +418,6 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     const shuraMeetingBody = (await shuraMeetingRes.json()) as { meeting: CoopMeeting };
     expect(shuraMeetingBody.meeting.audience).toBe('shura_committee');
 
-    const shuraMeetingsListRes = await fetch(`${baseUrl}/api/meetings`, {
-      headers: { 'x-amanah-session': currentToken },
-    });
-    expect(shuraMeetingsListRes.status).toBe(200);
-    const shuraMeetingsList = (await shuraMeetingsListRes.json()) as { meetings: CoopMeeting[] };
-    expect(shuraMeetingsList.meetings).toHaveLength(1);
-
-    const blockedAccountsDecision = await fetch(
-      `${baseUrl}/api/loans/loan-shura-test/accounts-decision`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-        body: JSON.stringify({ action: 'approve_allocate' }),
-      }
-    );
-    expect(blockedAccountsDecision.status).toBe(403);
-
     const allowedPollByShura = await fetch(`${baseUrl}/api/polls`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
@@ -524,57 +429,6 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     });
     expect(allowedPollByShura.status).toBe(201);
 
-    const adminToken = signAuthToken(multiUser, 'admin', 'admin');
-    const blockedPollByAdmin = await fetch(`${baseUrl}/api/polls`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': adminToken },
-      body: JSON.stringify({
-        title: 'Admin Poll Attempt',
-        category: 'general',
-        options: ['Yes', 'No'],
-      }),
-    });
-    expect(blockedPollByAdmin.status).toBe(403);
-
-    // 4. Switch to bank_holder (as designated SMS receiver u-multi) -> can verify central deposit, denied governance routes
-    const switchBankRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-      body: JSON.stringify({ role: 'bank_holder' }),
-    });
-    expect(switchBankRes.status).toBe(200);
-    const bankBody = (await switchBankRes.json()) as { sessionToken: string; user: PublicUser };
-    expect(bankBody.user.activeSessionRole).toBe('bank_holder');
-    currentToken = bankBody.sessionToken;
-
-    const bankOverviewRes = await fetch(`${baseUrl}/api/dashboard`, {
-      headers: { 'x-amanah-session': currentToken },
-    });
-    expect(bankOverviewRes.status).toBe(200);
-    const bankOverview = (await bankOverviewRes.json()) as {
-      personal: {
-        isShuraMember: boolean;
-        isAccountsMember: boolean;
-        isBankHolderMember: boolean;
-        isSmsReceiver: boolean;
-      };
-    };
-    expect(bankOverview.personal.isBankHolderMember).toBe(true);
-    expect(bankOverview.personal.isSmsReceiver).toBe(true);
-    expect(bankOverview.personal.isShuraMember).toBe(false);
-    expect(bankOverview.personal.isAccountsMember).toBe(false);
-
-    // Bank holder only sees central cooperative account contributions (P2P transfers excluded)
-    const bankContribsRes = await fetch(`${baseUrl}/api/contributions`, {
-      headers: { 'x-amanah-session': currentToken },
-    });
-    expect(bankContribsRes.status).toBe(200);
-    const bankContribsBody = (await bankContribsRes.json()) as {
-      contributions: Array<{ id: string; settlementChannel?: string }>;
-    };
-    expect(bankContribsBody.contributions.map((c) => c.id)).toEqual(['contrib-pending-1']);
-
-    // SMS receiver CAN verify central contribution
     const allowedSmsVerifyRes = await fetch(
       `${baseUrl}/api/contributions/contrib-pending-1/review`,
       {
@@ -585,38 +439,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     );
     expect(allowedSmsVerifyRes.status).toBe(200);
 
-    // Bank holder is BLOCKED from governance endpoints & Shura-only meetings
-    const blockedMembersRes = await fetch(`${baseUrl}/api/admin/members`, {
-      headers: { 'x-amanah-session': currentToken },
-    });
-    expect(blockedMembersRes.status).toBe(403);
-
-    const blockedAuditRes = await fetch(`${baseUrl}/api/audit-logs`, {
-      headers: { 'x-amanah-session': currentToken },
-    });
-    expect(blockedAuditRes.status).toBe(403);
-
-    const blockedPollCreateRes = await fetch(`${baseUrl}/api/polls`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-      body: JSON.stringify({
-        title: 'Unauthorized Poll',
-        category: 'general',
-        options: ['Yes', 'No'],
-      }),
-    });
-    expect(blockedPollCreateRes.status).toBe(403);
-
-    // Shura member switched to bank_holder STILL sees meetings targeting their actual Shura committee
-    const bankMeetingsRes = await fetch(`${baseUrl}/api/meetings`, {
-      headers: { 'x-amanah-session': currentToken },
-    });
-    expect(bankMeetingsRes.status).toBe(200);
-    const bankMeetingsBody = (await bankMeetingsRes.json()) as { meetings: CoopMeeting[] };
-    expect(bankMeetingsBody.meetings).toHaveLength(1);
-    expect(bankMeetingsBody.meetings[0]?.audience).toBe('shura_committee');
-
-    // Non-SMS-receiver Bank Account Holder cannot verify central deposits & also only sees central account deposits
+    // 4. Unauthorized users WITHOUT those roles/seats are still strictly blocked with 403
     const secondBankToken = signAuthToken(secondBankHolder, 'member', 'bank_holder');
     const secondBankContribsRes = await fetch(`${baseUrl}/api/contributions`, {
       headers: { 'x-amanah-session': secondBankToken },
@@ -638,39 +461,36 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     );
     expect(nonSmsVerifyRes.status).toBe(403);
 
-    // 5. Switch to plain member -> all committee flags disabled, availableSessionRoles retained, Shura meetings hidden
-    const switchMemberRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-      body: JSON.stringify({ role: 'member' }),
+    const blockedMembersRes = await fetch(`${baseUrl}/api/admin/members`, {
+      headers: { 'x-amanah-session': secondBankToken },
     });
-    expect(switchMemberRes.status).toBe(200);
-    const memberBody = (await switchMemberRes.json()) as { sessionToken: string; user: PublicUser };
-    expect(memberBody.user.activeSessionRole).toBe('member');
-    expect(memberBody.user.availableSessionRoles).toEqual([
-      'admin',
-      'shura_member',
-      'accounts_committee',
-      'bank_holder',
-      'member',
-    ]);
+    expect(blockedMembersRes.status).toBe(403);
 
-    const memberMeRes = await fetch(`${baseUrl}/api/auth/me`, {
-      headers: { 'x-amanah-session': memberBody.sessionToken },
+    const blockedAuditRes = await fetch(`${baseUrl}/api/audit-logs`, {
+      headers: { 'x-amanah-session': secondBankToken },
     });
-    expect(memberMeRes.status).toBe(200);
-    const memberMeBody = (await memberMeRes.json()) as { user: PublicUser };
-    expect(memberMeBody.user.activeSessionRole).toBe('member');
-    expect(memberMeBody.user.availableSessionRoles).toEqual([
-      'admin',
-      'shura_member',
-      'accounts_committee',
-      'bank_holder',
-      'member',
-    ]);
+    expect(blockedAuditRes.status).toBe(403);
+
+    const blockedPollCreateRes = await fetch(`${baseUrl}/api/polls`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': secondBankToken },
+      body: JSON.stringify({
+        title: 'Unauthorized Poll',
+        category: 'general',
+        options: ['Yes', 'No'],
+      }),
+    });
+    expect(blockedPollCreateRes.status).toBe(403);
+
+    const blockedShuraByBankRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/shura-review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': secondBankToken },
+      body: JSON.stringify({ decision: 'approve' }),
+    });
+    expect(blockedShuraByBankRes.status).toBe(403);
 
     const memberDashboardRes = await fetch(`${baseUrl}/api/dashboard`, {
-      headers: { 'x-amanah-session': memberBody.sessionToken },
+      headers: { 'x-amanah-session': secondBankToken },
     });
     expect(memberDashboardRes.status).toBe(200);
     const memberDashboard = (await memberDashboardRes.json()) as {
@@ -684,34 +504,32 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     };
     expect(memberDashboard.personal.isShuraMember).toBe(false);
     expect(memberDashboard.personal.isAccountsMember).toBe(false);
-    expect(memberDashboard.personal.isBankHolderMember).toBe(false);
+    expect(memberDashboard.personal.isBankHolderMember).toBe(true);
     expect(memberDashboard.personal.isSmsReceiver).toBe(false);
     expect(memberDashboard.personal.availableSessionRoles).toEqual([
-      'admin',
-      'shura_member',
-      'accounts_committee',
       'bank_holder',
       'member',
     ]);
 
-    // Shura member switched to plain member STILL sees meetings targeting their actual Shura committee
+    // Unified multi-role user sees Shura committee meetings from their single token
     const memberMeetingsRes = await fetch(`${baseUrl}/api/meetings`, {
-      headers: { 'x-amanah-session': memberBody.sessionToken },
+      headers: { 'x-amanah-session': currentToken },
     });
     expect(memberMeetingsRes.status).toBe(200);
     const memberMeetingsBody = (await memberMeetingsRes.json()) as { meetings: CoopMeeting[] };
     expect(memberMeetingsBody.meetings).toHaveLength(1);
     expect(memberMeetingsBody.meetings[0]?.audience).toBe('shura_committee');
 
-    const deniedContribByMember = await fetch(
+    // Ordinary bank holder without SMS-receiver role is denied contribution verification
+    const deniedContribByNonSms = await fetch(
       `${baseUrl}/api/contributions/contrib-pending-1/review`,
       {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': memberBody.sessionToken },
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': secondBankToken },
         body: JSON.stringify({ decision: 'approved' }),
       }
     );
-    expect(deniedContribByMember.status).toBe(403);
+    expect(deniedContribByNonSms.status).toBe(403);
 
     // 6. Ordinary member without committee/admin rights gets 403 when trying to switch to shura_member
     //    AND cannot see Shura-only meetings
@@ -810,7 +628,18 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     const borrowerToken = signAuthToken(borrowerUser, 'member', 'member');
 
     // 1. Only Accounts Committee can return applications to Shura for priority re-ordering
-    const shuraReturnBlocked = await fetch(`${baseUrl}/api/loans/accounts-return-to-shura`, {
+    const borrowerReturnBlocked = await fetch(`${baseUrl}/api/loans/accounts-return-to-shura`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-amanah-session': borrowerToken },
+      body: JSON.stringify({
+        loanIds: ['loan-cheque-flow', 'loan-waitlist-flow'],
+        reason: 'Total exceeds goal',
+      }),
+    });
+    expect(borrowerReturnBlocked.status).toBe(403);
+
+    // Unified multi-role user who holds accounts_committee IS allowed regardless of legacy token role label
+    const multiRoleUnifiedAllowed = await fetch(`${baseUrl}/api/loans/accounts-return-to-shura`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
       body: JSON.stringify({
@@ -818,7 +647,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
         reason: 'Total exceeds goal',
       }),
     });
-    expect(shuraReturnBlocked.status).toBe(403);
+    expect(multiRoleUnifiedAllowed.status).toBe(200);
 
     const bankReturnBlocked = await fetch(`${baseUrl}/api/loans/accounts-return-to-shura`, {
       method: 'POST',
@@ -849,15 +678,15 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(returnedWaitlistLoan?.shuraPriorityReview).toBeTruthy();
 
     // 2. Only Shura members can waitlist for next month or mark for central cheque disbursement
-    const accountsShuraActionBlocked = await fetch(
+    const borrowerShuraActionBlocked = await fetch(
       `${baseUrl}/api/loans/loan-waitlist-flow/shura-priority-action`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': borrowerToken },
         body: JSON.stringify({ action: 'waitlist_next_month' }),
       }
     );
-    expect(accountsShuraActionBlocked.status).toBe(403);
+    expect(borrowerShuraActionBlocked.status).toBe(403);
 
     const bankShuraActionBlocked = await fetch(
       `${baseUrl}/api/loans/loan-cheque-flow/shura-priority-action`,
@@ -896,26 +725,6 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(markedChequeBody.loan.accountsDecision?.settlementChannel).toBe('central_account');
 
     // 3. Only Bank Account Holders (ANY, not just SMS receiver) can enter cheque & initiate Qard Hasan
-    const accountsChequeBlocked = await fetch(
-      `${baseUrl}/api/loans/loan-cheque-flow/bank-cheque-disburse`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
-        body: JSON.stringify({ chequeNumber: 'CHQ-1001' }),
-      }
-    );
-    expect(accountsChequeBlocked.status).toBe(403);
-
-    const shuraChequeBlocked = await fetch(
-      `${baseUrl}/api/loans/loan-cheque-flow/bank-cheque-disburse`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
-        body: JSON.stringify({ chequeNumber: 'CHQ-1001' }),
-      }
-    );
-    expect(shuraChequeBlocked.status).toBe(403);
-
     const memberChequeBlocked = await fetch(
       `${baseUrl}/api/loans/loan-cheque-flow/bank-cheque-disburse`,
       {

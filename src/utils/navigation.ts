@@ -10,6 +10,7 @@ import type {
 } from '../types/cooperative.ts';
 import {
   ALL_SESSION_ROLES,
+  normalizeUserRoles,
   resolveAvailableSessionRoles,
   resolveEffectiveActiveSessionRole,
   sessionRoleToBaseRole,
@@ -119,6 +120,8 @@ export interface DashboardRoleAccess {
   activeSessionRole: SessionRole;
   baseRole: UserRole;
   isAdmin: boolean;
+  hasMemberRole: boolean;
+  isAdminOnly: boolean;
   isAccountsMember: boolean;
   isShuraMember: boolean;
   isBankHolderMember: boolean;
@@ -146,6 +149,8 @@ export function resolveRoleAccessForSessionRole(
 ): DashboardRoleAccess {
   const isAdmin = sessionRoleToBaseRole(sessionRole) === 'admin';
   const baseRole: UserRole = isAdmin ? 'admin' : 'member';
+  const hasMemberRole = !isAdmin;
+  const isAdminOnly = isAdmin;
   const isAccountsMember = !isAdmin && sessionRole === 'accounts_committee';
   const isShuraMember = !isAdmin && sessionRole === 'shura_member';
   const isBankHolderMember = !isAdmin && sessionRole === 'bank_holder';
@@ -160,6 +165,8 @@ export function resolveRoleAccessForSessionRole(
     activeSessionRole: sessionRole,
     baseRole,
     isAdmin,
+    hasMemberRole,
+    isAdminOnly,
     isAccountsMember,
     isShuraMember,
     isBankHolderMember,
@@ -178,6 +185,7 @@ export function resolveDashboardRoleAccess(
     return resolveRoleAccessForSessionRole('member');
   }
 
+  const baseRoles = normalizeUserRoles(user.role, user.roles);
   const availableSessionRoles = resolveAvailableSessionRoles(
     {
       ...user,
@@ -185,49 +193,46 @@ export function resolveDashboardRoleAccess(
     },
     personal && !personal.availableSessionRoles ? personal : undefined
   );
+  const isAdmin = baseRoles.includes('admin');
+  const hasMemberRole = baseRoles.includes('member');
+  const isAdminOnly = isAdmin && !hasMemberRole;
+  const baseRole: UserRole = isAdmin ? 'admin' : 'member';
+
+  const hasExplicitPersonalSeats = Boolean(
+    personal &&
+      ('isAccountsMember' in personal ||
+        'isShuraMember' in personal ||
+        'isBankHolderMember' in personal ||
+        'isSmsReceiver' in personal)
+  );
+  const isAccountsMember = hasExplicitPersonalSeats
+    ? Boolean(personal?.isAccountsMember)
+    : availableSessionRoles.includes('accounts_committee');
+  const isShuraMember = hasExplicitPersonalSeats
+    ? Boolean(personal?.isShuraMember)
+    : availableSessionRoles.includes('shura_member');
+  const isBankHolderMember = hasExplicitPersonalSeats
+    ? Boolean(personal?.isBankHolderMember)
+    : availableSessionRoles.includes('bank_holder');
+  const isSmsReceiver = Boolean(personal?.isSmsReceiver);
+
+  const isGovernanceCommittee = isAccountsMember || isShuraMember;
+  const isCommitteeMember =
+    isAccountsMember || isShuraMember || isBankHolderMember || isSmsReceiver;
+  const isStaff = isAdmin || isCommitteeMember;
   const activeSessionRole = resolveEffectiveActiveSessionRole(
     availableSessionRoles,
     user.activeSessionRole ?? personal?.activeSessionRole,
-    user.role
+    baseRole
   );
-  const lockedSessionRole = user.sessionRoleLocked ? activeSessionRole : undefined;
-
-  const isAdmin = lockedSessionRole
-    ? sessionRoleToBaseRole(lockedSessionRole) === 'admin'
-    : user.role === 'admin' || activeSessionRole === 'admin';
-  const baseRole: UserRole = isAdmin ? 'admin' : 'member';
-
-  const isAccountsMember =
-    !isAdmin &&
-    (lockedSessionRole
-      ? lockedSessionRole === 'accounts_committee'
-      : Boolean(personal?.isAccountsMember));
-  const isShuraMember =
-    !isAdmin &&
-    (lockedSessionRole
-      ? lockedSessionRole === 'shura_member'
-      : Boolean(personal?.isShuraMember));
-  const isBankHolderMember =
-    !isAdmin &&
-    (lockedSessionRole
-      ? lockedSessionRole === 'bank_holder'
-      : Boolean(personal?.isBankHolderMember));
-  const isSmsReceiver =
-    !isAdmin &&
-    (lockedSessionRole
-      ? lockedSessionRole === 'bank_holder' && Boolean(personal?.isSmsReceiver)
-      : Boolean(personal?.isSmsReceiver));
-
-  const isGovernanceCommittee = !isAdmin && (isAccountsMember || isShuraMember);
-  const isCommitteeMember =
-    !isAdmin && (isAccountsMember || isShuraMember || isBankHolderMember || isSmsReceiver);
-  const isStaff = isAdmin || isCommitteeMember;
 
   return {
     availableSessionRoles,
     activeSessionRole,
     baseRole,
     isAdmin,
+    hasMemberRole,
+    isAdminOnly,
     isAccountsMember,
     isShuraMember,
     isBankHolderMember,
@@ -236,6 +241,31 @@ export function resolveDashboardRoleAccess(
     isCommitteeMember,
     isStaff,
   };
+}
+
+export function getAllowedCommitteeDeskTabsForSlug(
+  slug: CommitteeDeskUrlSlug
+): CommitteeDeskTab[] {
+  switch (slug) {
+    case 'shura-desk':
+      return ['qard-hasan', 'ballots', 'meetings-profiles'];
+    case 'accounts-desk':
+      return [...ALL_COMMITTEE_DESK_TABS];
+    case 'bank-desk':
+      return ['contributions', 'installments'];
+    case 'governance-desk':
+      return [...ALL_COMMITTEE_DESK_TABS];
+  }
+}
+
+export function getAssignedCommitteeDeskSlugs(
+  access: Pick<DashboardRoleAccess, 'isShuraMember' | 'isAccountsMember' | 'isBankHolderMember'>
+): CommitteeDeskUrlSlug[] {
+  const slugs: CommitteeDeskUrlSlug[] = [];
+  if (access.isShuraMember) slugs.push('shura-desk');
+  if (access.isAccountsMember) slugs.push('accounts-desk');
+  if (access.isBankHolderMember) slugs.push('bank-desk');
+  return slugs;
 }
 
 export function getAllowedCommitteeDeskTabs(
@@ -272,13 +302,18 @@ export function canAccessCommitteeDeskTab(
 
 export function canAccessDashboardSection(
   sectionId: DashboardSectionId,
-  access: Pick<DashboardRoleAccess, 'isAdmin' | 'isGovernanceCommittee' | 'isStaff'>
+  access: Pick<
+    DashboardRoleAccess,
+    'isAdmin' | 'isGovernanceCommittee' | 'isStaff'
+  > & { hasMemberRole?: boolean }
 ): boolean {
+  const allowMemberPages =
+    typeof access.hasMemberRole === 'boolean' ? access.hasMemberRole : !access.isAdmin;
   switch (sectionId) {
     case 'my-amanah':
     case 'monthly-contribution':
     case 'qard-hasan':
-      return !access.isAdmin;
+      return allowMemberPages;
     case 'committee-desk':
       return access.isStaff;
     case 'member-registry':
@@ -297,9 +332,8 @@ export function canAccessDashboardSection(
     case 'notifications':
     case 'my-profile':
     case 'member-profile':
-      return true;
     case 'committees':
-      return access.isAdmin || !access.isStaff;
+      return true;
     default:
       return false;
   }
@@ -337,8 +371,12 @@ const KNOWN_DASHBOARD_SECTIONS = new Set<DashboardSectionId>([
 export function normalizeRequestedDashboardSection(
   rawRequested: string | null | undefined,
   rawTab: string | null | undefined,
-  access: Pick<DashboardRoleAccess, 'isAdmin' | 'isGovernanceCommittee' | 'isStaff'>
+  access: Pick<DashboardRoleAccess, 'isAdmin' | 'isGovernanceCommittee' | 'isStaff'> & {
+    hasMemberRole?: boolean;
+  }
 ): NormalizedDashboardNavigationTarget {
+  const allowMemberPages =
+    typeof access.hasMemberRole === 'boolean' ? access.hasMemberRole : !access.isAdmin;
   const aliased =
     rawRequested === 'monthly-sheet'
       ? 'balance-sheet'
@@ -357,7 +395,7 @@ export function normalizeRequestedDashboardSection(
                 ? 'voting'
                 : rawRequested === 'notification'
                   ? 'notifications'
-                  : !access.isAdmin &&
+                  : allowMemberPages &&
                       (rawRequested === 'monthly-contribution' ||
                         rawRequested === 'qard-hasan' ||
                         rawRequested === 'quard-hasan')
@@ -367,9 +405,9 @@ export function normalizeRequestedDashboardSection(
                       : rawRequested;
 
   const myAmanahTab: MyAmanahRequestedTab | null =
-    !access.isAdmin && rawRequested === 'monthly-contribution'
+    allowMemberPages && rawRequested === 'monthly-contribution'
       ? 'contributions'
-      : !access.isAdmin && (rawRequested === 'qard-hasan' || rawRequested === 'quard-hasan')
+      : allowMemberPages && (rawRequested === 'qard-hasan' || rawRequested === 'quard-hasan')
         ? 'qard-hasan'
         : aliased === 'my-amanah' &&
             (rawTab === 'payment-assignment' ||
@@ -460,7 +498,7 @@ export function getDeskLabel(
 
 export function getRegistryLabel(role?: UserRole | null, locale: AppLocale = 'bn'): string {
   const nav = getMessagesForLocale(locale).Navigation;
-  return role === 'admin' ? nav.usersAndRoles : nav.memberRegistry;
+  return role === 'admin' ? nav.userManagement || nav.usersAndRoles : nav.memberRegistry;
 }
 
 export function getDashboardSectionLabel(
@@ -516,9 +554,11 @@ export function getDashboardSectionLabel(
 
 export function resolveSectionAlias(
   rawRequested: string | null | undefined,
-  access: Pick<DashboardRoleAccess, 'isAdmin'>
+  access: Pick<DashboardRoleAccess, 'isAdmin'> & { hasMemberRole?: boolean }
 ): DashboardSectionId | null {
   if (!rawRequested) return null;
+  const allowMemberPages =
+    typeof access.hasMemberRole === 'boolean' ? access.hasMemberRole : !access.isAdmin;
   const aliased =
     rawRequested === 'monthly-sheet'
       ? 'balance-sheet'
@@ -536,7 +576,7 @@ export function resolveSectionAlias(
                 ? 'voting'
                 : rawRequested === 'notification'
                   ? 'notifications'
-                  : !access.isAdmin &&
+                  : allowMemberPages &&
                       (rawRequested === 'monthly-contribution' ||
                         rawRequested === 'qard-hasan' ||
                         rawRequested === 'quard-hasan')
@@ -554,27 +594,7 @@ export function canActiveRoleOpenSection(
   sectionId: DashboardSectionId,
   access: DashboardRoleAccess
 ): boolean {
-  if (!canAccessDashboardSection(sectionId, access)) {
-    return false;
-  }
-  const sidebar = getRoleSidebarSections(access.activeSessionRole);
-  if (!sidebar || sectionId === 'member-profile') {
-    return true;
-  }
-  if (sidebar.includes(sectionId)) {
-    return true;
-  }
-  // Sub-tabs merged into parent hubs keep their deep-link access gated by role.
-  if (sectionId === 'monthly-payment-orders') {
-    return sidebar.includes('balance-sheet');
-  }
-  if (sectionId === 'transaction-history') {
-    return sidebar.includes('balance-sheet') && access.activeSessionRole !== 'bank_holder';
-  }
-  if (sectionId === 'statistics') {
-    return sidebar.includes('fund-overview');
-  }
-  return false;
+  return canAccessDashboardSection(sectionId, access);
 }
 
 export function getAllowedSessionRolesForSection(sectionId: DashboardSectionId): SessionRole[] {
