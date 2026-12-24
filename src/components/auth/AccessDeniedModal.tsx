@@ -115,9 +115,6 @@ export function AccessDeniedModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            onClick={() => {
-              if (!switchingRef.current) onCloseRef.current();
-            }}
             className="fixed inset-0 bg-slate-950/55 dark:bg-slate-950/75 backdrop-blur-xs"
             aria-hidden="true"
           />

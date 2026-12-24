@@ -355,11 +355,6 @@ export function P2pRecipientAckModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="p2p-recipient-ack-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !busyKey) {
-          onDismiss(items.map((i) => i.key));
-        }
-      }}
     >
       <div className="w-full sm:max-w-2xl max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-0.5rem))] flex flex-col rounded-t-2xl sm:rounded-2xl border border-sky-200/90 dark:border-sky-800/70 bg-white dark:bg-[#021923] shadow-2xl overflow-hidden">
         <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-sky-100/65 via-sky-50/50 to-white dark:from-sky-950/50 dark:via-[#021923] dark:to-sky-950/20 shrink-0">

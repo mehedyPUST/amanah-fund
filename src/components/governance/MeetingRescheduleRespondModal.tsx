@@ -128,7 +128,6 @@ export function MeetingRescheduleRespondModal({
           aria-modal="true"
           aria-labelledby="reschedule-respond-title"
           className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
-          onClick={() => !busy && onClose()}
         >
           <motion.div
             initial={{ scale: 0.96, opacity: 0 }}

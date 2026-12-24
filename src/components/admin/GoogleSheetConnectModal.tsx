@@ -468,9 +468,6 @@ export function GoogleSheetConnectModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            onClick={() => {
-              if (!actionModal && !confirmBusy && !syncing) onClose();
-            }}
             className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pt-[max(1.25rem,env(safe-area-inset-top))] sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] overflow-y-auto"
           >
             <motion.div

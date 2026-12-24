@@ -1394,7 +1394,6 @@ export function AppProviders({
                     role="dialog"
                     aria-modal="true"
                     aria-label={activeMessages.Auth.totp.title}
-                    onClick={cancelTotpPrompt}
                     className="fixed inset-0 z-[105] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
                   >
                     <motion.div

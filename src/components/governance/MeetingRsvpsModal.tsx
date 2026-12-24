@@ -289,7 +289,6 @@ export function MeetingRsvpsModal({
           aria-modal="true"
           aria-labelledby="meeting-rsvps-modal-title"
           className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-[2px]"
-          onClick={onClose}
         >
           <motion.div
             initial={{ scale: 0.96, opacity: 0, y: 8 }}

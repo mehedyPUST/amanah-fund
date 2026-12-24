@@ -2586,12 +2586,6 @@ export function CommunityMeetingsPanel({
                 aria-modal="true"
                 aria-labelledby="schedule-meeting-title"
                 className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center pt-[env(safe-area-inset-top)] px-0 pb-0 sm:p-4 bg-slate-950/55 backdrop-blur-[2px]"
-                onClick={() => {
-                  if (!submitting) {
-                    setSchedulerOpen(false);
-                    setEditingMeeting(null);
-                  }
-                }}
               >
                 <motion.div
                   initial={{ y: 24, opacity: 0 }}
@@ -3058,7 +3052,6 @@ export function CommunityMeetingsPanel({
                 aria-modal="true"
                 aria-labelledby="cancel-meeting-title"
                 className="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
-                onClick={() => !statusBusyId && setCancelTargetMeeting(null)}
               >
                 <motion.div
                   initial={{ scale: 0.96, opacity: 0 }}
@@ -3154,7 +3147,6 @@ export function CommunityMeetingsPanel({
                 aria-modal="true"
                 aria-labelledby="delete-meeting-title"
                 className="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
-                onClick={() => !deletingMeetingId && setDeleteTargetMeeting(null)}
               >
                 <motion.div
                   initial={{ scale: 0.96, opacity: 0 }}
@@ -3226,7 +3218,6 @@ export function CommunityMeetingsPanel({
                 aria-modal="true"
                 aria-labelledby="confirm-reschedule-title"
                 className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
-                onClick={() => !rescheduleConfirmBusy && setRescheduleConfirmTarget(null)}
               >
                 <motion.div
                   initial={{ scale: 0.96, opacity: 0 }}

@@ -392,7 +392,6 @@ export function HeaderNotificationBell({
                 <div
                   onClick={(e) => {
                     e.stopPropagation();
-                    closeModal(true);
                   }}
                   onMouseDown={(e) => e.stopPropagation()}
                   onTouchStart={(e) => e.stopPropagation()}

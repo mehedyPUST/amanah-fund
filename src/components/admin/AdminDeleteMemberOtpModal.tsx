@@ -183,7 +183,6 @@ export function AdminDeleteMemberOtpModal({
           aria-modal="true"
           aria-labelledby="delete-member-otp-title"
           className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-[2px]"
-          onClick={() => !busy && onClose()}
         >
           <motion.div
             initial={{ scale: 0.96, opacity: 0, y: 8 }}

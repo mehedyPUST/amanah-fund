@@ -259,7 +259,6 @@ export function BalanceSheetMemberModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            onClick={() => onCloseRef.current()}
             className="fixed inset-0 bg-slate-950/60 dark:bg-slate-950/75 backdrop-blur-xs"
             aria-hidden="true"
           />

@@ -111,7 +111,6 @@ export function PwaInstallButton({ compact = false, className = '' }: PwaInstall
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  onClick={() => setGuideMode(null)}
                   className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
                   aria-hidden="true"
                 />
