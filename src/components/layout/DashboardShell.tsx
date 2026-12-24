@@ -53,7 +53,6 @@ import { MemberPublicProfileView } from '../members/MemberPublicProfileView.tsx'
 import { MemberRegistrySection } from '../members/MemberRegistrySection.tsx';
 import { MobileDashboardHome } from './MobileDashboardHome.tsx';
 import {
-  BalanceSheetIcon,
   HomeTabIcon,
   MeetingsIcon,
   MemberRegistryIcon,
@@ -1190,8 +1189,8 @@ export function DashboardShell() {
       if (fromId === 'member-profile') return -1;
 
       const mobileOrder: DashboardSectionId[] = isAdminOnly
-        ? ['fund-overview', 'member-registry', 'site-settings', 'meetings', 'notifications']
-        : ['fund-overview', 'my-amanah', 'meetings', 'balance-sheet', 'notifications'];
+        ? ['fund-overview', 'member-registry', 'site-settings', 'notifications']
+        : ['fund-overview', 'my-amanah', 'meetings', 'notifications'];
       const fromMobileIdx = mobileOrder.indexOf(fromId);
       const toMobileIdx = mobileOrder.indexOf(toId);
       if (isMobileViewport() && fromMobileIdx !== -1 && toMobileIdx !== -1) {
@@ -3630,7 +3629,7 @@ export function DashboardShell() {
         aria-label={tNav('primaryNav')}
         className="lg:hidden shrink-0 z-30 bg-white/98 dark:bg-[#001E2B]/98 border-t border-slate-200/85 dark:border-[#163948] shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_-10px_28px_-12px_rgba(0,10,15,0.65)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
-        <div className="grid grid-cols-5 h-[62px] items-stretch px-0.5">
+        <div className="grid grid-cols-4 h-[62px] items-stretch px-1">
           {(isAdminOnly
             ? [
                 {
@@ -3661,16 +3660,6 @@ export function DashboardShell() {
                   target: 'site-settings' as DashboardSectionId,
                   active: !accessDeniedState && activeSection === 'site-settings',
                   badge: pendingBadgeCount('site-settings'),
-                  priorityBlink: false,
-                },
-                {
-                  id: 'meetings',
-                  label: tNav('mobileTabs.meetings'),
-                  ariaLabel: tNav('meetings'),
-                  Icon: MeetingsIcon,
-                  target: 'meetings' as DashboardSectionId,
-                  active: !accessDeniedState && activeSection === 'meetings',
-                  badge: pendingBadgeCount('meetings'),
                   priorityBlink: false,
                 },
                 {
@@ -3714,16 +3703,6 @@ export function DashboardShell() {
                   target: 'meetings' as DashboardSectionId,
                   active: !accessDeniedState && activeSection === 'meetings',
                   badge: pendingBadgeCount('meetings'),
-                  priorityBlink: false,
-                },
-                {
-                  id: 'balance-sheet',
-                  label: tNav('mobileTabs.sheet'),
-                  ariaLabel: tNav('balanceSheet'),
-                  Icon: BalanceSheetIcon,
-                  target: 'balance-sheet' as DashboardSectionId,
-                  active: !accessDeniedState && activeSection === 'balance-sheet',
-                  badge: 0,
                   priorityBlink: false,
                 },
                 {
