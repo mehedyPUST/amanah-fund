@@ -9,6 +9,7 @@ import {
   SELF_REG_MEMBER_CODE_MAX,
   SELF_REG_MEMBER_CODE_MIN,
   generateNextAdminCreatedMemberId,
+  generateNextAdminOnlyMemberId,
   generateNextAmanahMemberId,
 } from '../src/server/activationService.ts';
 import type { StoredUser, DatabaseState } from '../src/server/database.ts';
@@ -615,6 +616,172 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
       expect(decryptedAuditPayload.changes).toMatchObject({
         memberCode: { from: 'AC002', to: 'AC-077' },
       });
+    });
+
+    it('allocates AD001–AD999 independently, fills gaps, and throws when exhausted', () => {
+      const mixedUsers = [
+        makeStoredUser('u1', 'AC001'),
+        makeStoredUser('u2', 'AC050'),
+        makeStoredUser('a1', 'AD001', 'admin'),
+      ];
+      expect(generateNextAdminOnlyMemberId(mixedUsers)).toBe('AD002');
+
+      const withCeiling = [...mixedUsers, makeStoredUser('a999', 'AD999', 'admin')];
+      expect(generateNextAdminOnlyMemberId(withCeiling)).toBe('AD002');
+
+      const fullPool = [
+        makeStoredUser('u1', 'AC001'),
+        ...Array.from({ length: 999 }, (_, i) =>
+          makeStoredUser(`ad-${i + 1}`, `AD${String(i + 1).padStart(3, '0')}`, 'admin')
+        ),
+      ];
+      expect(() => generateNextAdminOnlyMemberId(fullPool)).toThrow('ADMIN_ONLY_CODE_EXHAUSTED');
+    });
+
+    it('creates Only Admin users with AD001+, excludes them from directory and financials, keeps them in User Management, and protects profile/KYC', async () => {
+      const adminToken = signAuthToken(mockState.users[0]);
+
+      // Baseline dashboard target with 1 contributing member (mem-2; adm-main is admin-only)
+      const baseDashRes = await fetch(`${baseUrl}/api/dashboard`, {
+        headers: { 'x-amanah-session': adminToken },
+      });
+      expect(baseDashRes.status).toBe(200);
+      const baseDash = await baseDashRes.json();
+      const baseContributingCount = baseDash.treasury.contributingMembersCount;
+      const baseTarget = baseDash.treasury.thisMonthContributionTarget;
+
+      // Create two Only Admin users
+      const createAd1 = await fetch(`${baseUrl}/api/admin/members`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': adminToken },
+        body: JSON.stringify({
+          name: 'Governance Admin One',
+          email: 'gov.admin1@gmail.com',
+          password: 'StrongPassword#2026',
+          role: 'admin',
+          roles: ['admin'],
+          status: 'active',
+        }),
+      });
+      expect(createAd1.status).toBe(201);
+      const ad1Body = await createAd1.json();
+      expect(ad1Body.createdMemberCode).toBe('AD001');
+      const ad1Stored = mockState.users.find((u) => u.memberCode === 'AD001');
+      expect(ad1Stored).toBeTruthy();
+      expect(ad1Stored?.createdByAdmin).toBe(true);
+      expect(ad1Stored?.roles).toEqual(['admin']);
+
+      const createAd2 = await fetch(`${baseUrl}/api/admin/members`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': adminToken },
+        body: JSON.stringify({
+          name: 'Governance Admin Two',
+          email: 'gov.admin2@gmail.com',
+          password: 'StrongPassword#2026',
+          role: 'admin',
+          roles: ['admin'],
+          status: 'active',
+        }),
+      });
+      expect(createAd2.status).toBe(201);
+      const ad2Body = await createAd2.json();
+      expect(ad2Body.createdMemberCode).toBe('AD002');
+
+      // New AD001 user has full regular admin access
+      const ad1Token = signAuthToken(ad1Stored!);
+      const mgmtRes = await fetch(`${baseUrl}/api/admin/members`, {
+        headers: { 'x-amanah-session': ad1Token },
+      });
+      expect(mgmtRes.status).toBe(200);
+      const mgmtBody = await mgmtRes.json();
+      const mgmtCodes = mgmtBody.members.map((m: { memberCode: string }) => m.memberCode);
+      expect(mgmtCodes).toContain('AD001');
+      expect(mgmtCodes).toContain('AD002');
+
+      // ADxxx users do NOT appear in Members Directory
+      const dirRes = await fetch(`${baseUrl}/api/members/active`, {
+        headers: { 'x-amanah-session': ad1Token },
+      });
+      expect(dirRes.status).toBe(200);
+      const dirBody = await dirRes.json();
+      const dirCodes = dirBody.members.map((m: { memberCode: string }) => m.memberCode);
+      expect(dirCodes).not.toContain('AD001');
+      expect(dirCodes).not.toContain('AD002');
+      expect(dirCodes).toContain('AC002');
+
+      // ADxxx users do NOT affect financial calculations
+      const afterDashRes = await fetch(`${baseUrl}/api/dashboard`, {
+        headers: { 'x-amanah-session': ad1Token },
+      });
+      expect(afterDashRes.status).toBe(200);
+      const afterDash = await afterDashRes.json();
+      expect(afterDash.treasury.contributingMembersCount).toBe(baseContributingCount);
+      expect(afterDash.treasury.thisMonthContributionTarget).toBe(baseTarget);
+
+      // Existing AD001 admin-only user CAN still be edited via PATCH
+      const editAd1 = await fetch(`${baseUrl}/api/admin/members/${ad1Stored!.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': adminToken },
+        body: JSON.stringify({ name: 'Governance Admin One Updated', roles: ['admin'] }),
+      });
+      expect(editAd1.status).toBe(200);
+      expect(mockState.users.find((u) => u.id === ad1Stored!.id)?.name).toBe(
+        'Governance Admin One Updated'
+      );
+
+      // Ordinary member gets 404 when requesting AD001 profile or KYC
+      const memberToken = signAuthToken(mockState.users[1]);
+      const profRes = await fetch(`${baseUrl}/api/members/${ad1Stored!.id}/profile`, {
+        headers: { 'x-amanah-session': memberToken },
+      });
+      expect(profRes.status).toBe(404);
+
+      const kycRes = await fetch(`${baseUrl}/api/members/${ad1Stored!.id}/kyc`, {
+        headers: { 'x-amanah-session': memberToken },
+      });
+      expect(kycRes.status).toBe(404);
+    });
+
+    it('blocks converting participating/self-reg members to Only Admin and reserves AD* IDs for Only Admin', async () => {
+      const adminToken = signAuthToken(mockState.users[0]);
+
+      // Self-register a user first (createdByAdmin: false)
+      const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...baseRegPayload,
+          email: 'selfreg.guard@gmail.com',
+        }),
+      });
+      expect(regRes.status).toBe(201);
+      const regBody = await regRes.json();
+      const selfRegUser = mockState.users.find((u) => u.id === regBody.user.id);
+      expect(selfRegUser?.createdByAdmin).toBe(false);
+
+      // Cannot convert self-registered user to Only Admin
+      const convertSelfRegRes = await fetch(`${baseUrl}/api/admin/members/${selfRegUser!.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': adminToken },
+        body: JSON.stringify({ role: 'admin', roles: ['admin'] }),
+      });
+      expect(convertSelfRegRes.status).toBe(400);
+
+      // Cannot convert existing participating member mem-2 to Only Admin
+      const convertMem2Res = await fetch(`${baseUrl}/api/admin/members/mem-2`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': adminToken },
+        body: JSON.stringify({ role: 'admin', roles: ['admin'] }),
+      });
+      expect(convertMem2Res.status).toBe(400);
+
+      // Cannot assign an AD* ID to a non-admin-only member
+      const assignAdCodeRes = await fetch(`${baseUrl}/api/admin/members/mem-2`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-amanah-session': adminToken },
+        body: JSON.stringify({ memberCode: 'AD001' }),
+      });
+      expect(assignAdCodeRes.status).toBe(400);
     });
   });
 });

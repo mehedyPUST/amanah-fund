@@ -124,6 +124,7 @@ import {
   resolveProjectStartDate,
 } from '../../utils/projectDates.ts';
 import {
+  isAdminOnlyMemberCode,
   isAdminOnlyUser,
   isSessionRole,
   isUserRole,
@@ -140,6 +141,7 @@ import {
   decryptActivationOtpForEmailDelivery,
   decryptAdminActivationView,
   generateNextAdminCreatedMemberId,
+  generateNextAdminOnlyMemberId,
   generateNextAmanahMemberId,
   issueMemberActivationInState,
   normalizeMemberIdInput,
@@ -400,6 +402,7 @@ export {
   fs,
   generateMonthlyFundSummaryPdfBuffer,
   generateNextAdminCreatedMemberId,
+  generateNextAdminOnlyMemberId,
   generateNextAmanahMemberId,
   generateTotpSecret,
   generateUniqueLoanApplicationId,
@@ -429,6 +432,7 @@ export {
   hydrateHalalProjectForViewer,
   hydrateLoanForViewer,
   hydrateProfileChangeRequestsForViewer,
+  isAdminOnlyMemberCode,
   isAdminOnlyUser,
   isCanonicalMobileAlreadyRegistered,
   isContributionOnOrAfterProjectStart,

@@ -39,7 +39,7 @@ import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.
 import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
 import { DEFAULT_PROJECT_START_DATE, isValidIsoDateYmd } from '../utils/projectDates.ts';
 import { backfillLegacyLoanApplicationIds } from '../utils/loanApplicationId.ts';
-import { normalizeUserRoles, resolveEffectiveSessionRole } from '../utils/roles.ts';
+import { isAdminOnlyUser, normalizeUserRoles, resolveEffectiveSessionRole } from '../utils/roles.ts';
 
 export interface StoredRegisteredDevice {
   deviceId: string;
@@ -93,6 +93,7 @@ export interface StoredUser {
   passwordResetOtp?: StoredPasswordResetOtp;
   deleteMemberOtp?: StoredAdminDeleteMemberOtp;
   mustChangePassword?: boolean;
+  createdByAdmin?: boolean;
 }
 
 export interface StoredPasswordResetOtp {
@@ -1371,24 +1372,26 @@ export async function loadUserBootstrapSummary(): Promise<UserBootstrapSummary> 
   }
   const res = await executeWithDatabaseRecovery((database) =>
     database
-      .collection<Pick<StoredUser, 'name' | 'memberCode' | 'status'>>(DATABASE_COLLECTIONS.users)
-      .find({}, { projection: { _id: 0, name: 1, memberCode: 1, status: 1 } })
+      .collection<Pick<StoredUser, 'name' | 'memberCode' | 'status' | 'role' | 'roles'>>(DATABASE_COLLECTIONS.users)
+      .find({}, { projection: { _id: 0, name: 1, memberCode: 1, status: 1, role: 1, roles: 1 } })
       .toArray()
   );
   if (!res.usedPrimaryDatabase) {
     const state = readLocalDatabase();
     const active = state.users.filter((u) => u.status === 'active');
+    const referenceMembers = active.filter((u) => !isAdminOnlyUser(u));
     return {
       hasMembers: state.users.length > 0,
       activeMembersCount: active.length,
-      activeReferences: active.map((u) => ({ name: u.name, memberCode: u.memberCode })),
+      activeReferences: referenceMembers.map((u) => ({ name: u.name, memberCode: u.memberCode })),
     };
   }
   const active = res.value.filter((u) => u.status === 'active');
+  const referenceMembers = active.filter((u) => !isAdminOnlyUser(u));
   const summary: UserBootstrapSummary = {
     hasMembers: res.value.length > 0,
     activeMembersCount: active.length,
-    activeReferences: active.map((u) => ({ name: u.name, memberCode: u.memberCode })),
+    activeReferences: referenceMembers.map((u) => ({ name: u.name, memberCode: u.memberCode })),
   };
   runtime.bootstrapSummaryCache = {
     value: structuredClone(summary),

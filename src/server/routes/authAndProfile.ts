@@ -1584,6 +1584,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
         status: isBootstrapAdmin ? 'active' : 'pending_approval',
         joinedAt: joinedAtIso,
         phoneMasked: maskReference(canonicalMobile),
+        ...(isBootstrapAdmin ? {} : { createdByAdmin: false }),
         ...(photoUrl ? { photoUrl } : {}),
         encryptedRegistrationDetails: encryptSensitiveObject(registrationDetails),
       };

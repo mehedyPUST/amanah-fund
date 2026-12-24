@@ -87,14 +87,28 @@ export const SELF_REG_MEMBER_CODE_MIN = 1;
 export const SELF_REG_MEMBER_CODE_MAX = 25;
 export const ADMIN_CREATED_MEMBER_CODE_MIN = 50;
 export const ADMIN_CREATED_MEMBER_CODE_MAX = 100;
+export const ADMIN_ONLY_CODE_MIN = 1;
+export const ADMIN_ONLY_CODE_MAX = 999;
 
 function formatAcMemberCode(num: number): string {
   return `AC${String(num).padStart(3, '0')}`;
 }
 
+function formatAdMemberCode(num: number): string {
+  return `AD${String(num).padStart(3, '0')}`;
+}
+
 function parseAcMemberCodeNumber(code: string): number | null {
   const normalized = normalizeMemberIdInput(code);
   const match = normalized.match(/^(?:AMANAH-)?AC-?(\d+)$/i);
+  if (!match) return null;
+  const parsed = Number(match[1]);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function parseAdMemberCodeNumber(code: string): number | null {
+  const normalized = normalizeMemberIdInput(code);
+  const match = normalized.match(/^(?:AMANAH-)?AD-?(\d+)$/i);
   if (!match) return null;
   const parsed = Number(match[1]);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
@@ -108,8 +122,12 @@ function generateRangeScopedAmanahMemberId(
     exhaustedErrorCode: string;
     excludeUserId?: string;
     customCode?: string;
+    formatCode?: (num: number) => string;
+    parseCode?: (code: string) => number | null;
   }
 ): string {
+  const formatCode = params.formatCode || formatAcMemberCode;
+  const parseCode = params.parseCode || parseAcMemberCodeNumber;
   const excludeId = params.excludeUserId;
   const takenCodes = new Set<string>();
   const occupiedNumsInRange = new Set<number>();
@@ -121,7 +139,7 @@ function generateRangeScopedAmanahMemberId(
     for (const rawCode of candidates) {
       const normalized = normalizeMemberIdInput(rawCode);
       takenCodes.add(normalized);
-      const parsed = parseAcMemberCodeNumber(normalized);
+      const parsed = parseCode(normalized);
       if (parsed !== null && parsed >= params.minNum && parsed <= params.maxNum) {
         occupiedNumsInRange.add(parsed);
         if (parsed > maxNumInRange) {
@@ -144,7 +162,7 @@ function generateRangeScopedAmanahMemberId(
 
   // First try strictly sequential numbers above the highest assigned ID in this pool.
   for (let num = maxNumInRange + 1; num <= params.maxNum; num += 1) {
-    const candidate = formatAcMemberCode(num);
+    const candidate = formatCode(num);
     if (!occupiedNumsInRange.has(num) && !takenCodes.has(candidate)) {
       return candidate;
     }
@@ -152,7 +170,7 @@ function generateRangeScopedAmanahMemberId(
 
   // If the ceiling of the range is reached, fill any unoccupied slot within the pool.
   for (let num = params.minNum; num <= Math.min(maxNumInRange, params.maxNum); num += 1) {
-    const candidate = formatAcMemberCode(num);
+    const candidate = formatCode(num);
     if (!occupiedNumsInRange.has(num) && !takenCodes.has(candidate)) {
       return candidate;
     }
@@ -191,6 +209,24 @@ export function generateNextAdminCreatedMemberId(
     maxNum: ADMIN_CREATED_MEMBER_CODE_MAX,
     exhaustedErrorCode: 'ADMIN_MEMBER_CODE_EXHAUSTED',
     excludeUserId: options?.excludeUserId,
+  });
+}
+
+/**
+ * Generates the next unique AD-prefixed account ID reserved exclusively for
+ * Admin-only governance accounts created in the Admin Panel (AD001–AD999).
+ */
+export function generateNextAdminOnlyMemberId(
+  users: StoredUser[],
+  options?: { excludeUserId?: string }
+): string {
+  return generateRangeScopedAmanahMemberId(users, {
+    minNum: ADMIN_ONLY_CODE_MIN,
+    maxNum: ADMIN_ONLY_CODE_MAX,
+    exhaustedErrorCode: 'ADMIN_ONLY_CODE_EXHAUSTED',
+    excludeUserId: options?.excludeUserId,
+    formatCode: formatAdMemberCode,
+    parseCode: parseAdMemberCodeNumber,
   });
 }
 

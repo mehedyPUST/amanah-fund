@@ -28,7 +28,13 @@ import type {
 } from '../../types/cooperative.ts';
 import { api } from '../../utils/api.ts';
 import { formatDateTime, formatShortDate } from '../../utils/format.ts';
-import { ALL_USER_ROLES, normalizeUserRoles, userHasRole } from '../../utils/roles.ts';
+import {
+  ALL_USER_ROLES,
+  isAdminOnlyMemberCode,
+  isAdminOnlyUser,
+  normalizeUserRoles,
+  userHasRole,
+} from '../../utils/roles.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
@@ -79,7 +85,9 @@ function suggestNextAmanahMemberId(list: MemberSummary[]): string {
   let maxNum = 0;
   for (const m of list) {
     if (m.status === 'pending_approval') continue;
+    if (isAdminOnlyUser({ role: m.role, roles: m.roles })) continue;
     const code = m.activationCredentials?.memberCode || m.memberCode;
+    if (isAdminOnlyMemberCode(code)) continue;
     const match = code.match(/(?:AMANAH-)?AC-?(\d+)$/i) || code.match(/(\d+)$/);
     if (match) {
       const n = Number(match[1]);
@@ -513,6 +521,9 @@ export function AdminUserManagementPanel({
     const has = currentRoles.includes(role);
     if (isSelf && role === 'admin' && has) return;
     if (has && currentRoles.length <= 1) return;
+    if (role === 'member' && has && !isAdminOnlyUser({ role: member.role, roles: member.roles })) {
+      return;
+    }
 
     const nextRoles = has
       ? currentRoles.filter((r) => r !== role)
@@ -699,6 +710,16 @@ export function AdminUserManagementPanel({
     const nextPrimaryRole = nextRoles.includes(targetMember.role)
       ? targetMember.role
       : nextRoles[0];
+    const targetWasAdminOnly = isAdminOnlyUser({ role: targetMember.role, roles: targetMember.roles });
+    const targetWillBeAdminOnly = isAdminOnlyUser({ role: nextPrimaryRole, roles: nextRoles });
+    if (!targetWasAdminOnly && targetWillBeAdminOnly) {
+      setEditRoleError(t('cannotRemoveMemberRoleHint'));
+      return;
+    }
+    if (memberCodeChanged && isAdminOnlyMemberCode(nextMemberCode) && !targetWillBeAdminOnly) {
+      setEditMemberCodeError(t('adCodeReservedError'));
+      return;
+    }
     const trimmedName = editForm.name.trim();
     const trimmedEmail = editForm.email.trim();
     setModal({
@@ -1079,7 +1100,14 @@ export function AdminUserManagementPanel({
                       {m.name}
                     </div>
                     <div className="font-mono text-xs text-slate-500 dark:text-slate-400 break-all">
-                      {m.memberCode} · {m.email}
+                      {m.memberCode}
+                      {isAdminOnlyUser({ role: m.role, roles: m.roles }) && (
+                        <span className="text-amber-700 dark:text-amber-400 font-sans font-medium">
+                          {' '}
+                          · {t('adminOnlyTag')}
+                        </span>
+                      )}
+                      {' '}· {m.email}
                     </div>
                     <div className="font-mono text-xs text-slate-400 dark:text-slate-500">
                       {t('joinedAt', { date: formatShortDate(m.joinedAt) })}
@@ -1124,7 +1152,15 @@ export function AdminUserManagementPanel({
                         {ALL_USER_ROLES.map((r) => {
                           const assignedRoles = normalizeUserRoles(m.role, m.roles);
                           const hasRole = assignedRoles.includes(r);
-                          const locked = isBusy || (isSelf && r === 'admin' && hasRole) || (hasRole && assignedRoles.length <= 1);
+                          const isLockedMemberRole =
+                            r === 'member' &&
+                            hasRole &&
+                            !isAdminOnlyUser({ role: m.role, roles: m.roles });
+                          const locked =
+                            isBusy ||
+                            (isSelf && r === 'admin' && hasRole) ||
+                            (hasRole && assignedRoles.length <= 1) ||
+                            isLockedMemberRole;
                           return (
                             <button
                               key={r}
@@ -1275,7 +1311,14 @@ export function AdminUserManagementPanel({
                         {m.name}
                       </div>
                       <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                        {m.memberCode} · {m.email} · {t('joinedAt', { date: formatShortDate(m.joinedAt) })}
+                        {m.memberCode}
+                        {isAdminOnlyUser({ role: m.role, roles: m.roles }) && (
+                          <span className="text-amber-700 dark:text-amber-400 font-sans font-medium">
+                            {' '}
+                            · {t('adminOnlyTag')}
+                          </span>
+                        )}
+                        {' '}· {m.email} · {t('joinedAt', { date: formatShortDate(m.joinedAt) })}
                       </div>
                     </td>
 
@@ -1289,10 +1332,15 @@ export function AdminUserManagementPanel({
                           {ALL_USER_ROLES.map((r) => {
                             const assignedRoles = normalizeUserRoles(m.role, m.roles);
                             const hasRole = assignedRoles.includes(r);
+                            const isLockedMemberRole =
+                              r === 'member' &&
+                              hasRole &&
+                              !isAdminOnlyUser({ role: m.role, roles: m.roles });
                             const locked =
                               isBusy ||
                               (isSelf && r === 'admin' && hasRole) ||
-                              (hasRole && assignedRoles.length <= 1);
+                              (hasRole && assignedRoles.length <= 1) ||
+                              isLockedMemberRole;
                             return (
                               <button
                                 key={r}
@@ -1518,9 +1566,15 @@ export function AdminUserManagementPanel({
             </div>
 
             <form onSubmit={handleCreateUserSubmit} className="p-4 sm:p-6 space-y-4 text-xs sm:text-[13px]">
-              <p className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200">
-                {t('memberIdAutoRangeNote')}
-              </p>
+              {isAdminOnlyUser({ role: createForm.roles[0], roles: createForm.roles }) ? (
+                <p className="rounded-xl border border-amber-200/85 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                  {t('adminOnlyIdAutoRangeNote')}
+                </p>
+              ) : (
+                <p className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200">
+                  {t('memberIdAutoRangeNote')}
+                </p>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -1581,44 +1635,71 @@ export function AdminUserManagementPanel({
                       {t('assignedRoles')}
                     </label>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      {t('rolesAssignedCount', { count: createForm.roles.length })}
+                      {isAdminOnlyUser({ role: createForm.roles[0], roles: createForm.roles })
+                        ? t('adminOnlyTag')
+                        : t('rolesAssignedCount', { count: createForm.roles.length })}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {ALL_USER_ROLES.map((r) => {
-                      const checked = createForm.roles.includes(r);
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {(
+                      [
+                        {
+                          key: 'member',
+                          label: roleLabel('member'),
+                          desc: t('memberOptionDesc'),
+                          roles: ['member'] as UserRole[],
+                          tone: 'emerald' as const,
+                        },
+                        {
+                          key: 'both',
+                          label: t('dualRoleOption'),
+                          desc: t('dualRoleOptionDesc'),
+                          roles: ['admin', 'member'] as UserRole[],
+                          tone: 'emerald' as const,
+                        },
+                        {
+                          key: 'admin_only',
+                          label: t('onlyAdminOption'),
+                          desc: t('onlyAdminOptionDesc'),
+                          roles: ['admin'] as UserRole[],
+                          tone: 'amber' as const,
+                        },
+                      ] as const
+                    ).map((opt) => {
+                      const currentKey =
+                        createForm.roles.length === 1 && createForm.roles[0] === 'admin'
+                          ? 'admin_only'
+                          : createForm.roles.includes('admin') && createForm.roles.includes('member')
+                            ? 'both'
+                            : 'member';
+                      const selected = currentKey === opt.key;
                       return (
-                        <label
-                          key={r}
-                          className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer transition-colors ${
-                            checked
-                              ? 'border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+                        <button
+                          key={opt.key}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => {
+                            setCreateRoleError(null);
+                            setCreateForm((p) => ({ ...p, roles: [...opt.roles] }));
+                          }}
+                          className={`min-h-[56px] px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                            selected
+                              ? opt.tone === 'amber'
+                                ? 'border-amber-600 bg-amber-50/90 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100'
+                                : 'border-emerald-600 bg-emerald-50/85 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100'
                               : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
                           }`}
                         >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => {
-                              setCreateRoleError(null);
-                              setCreateForm((p) => {
-                                const exists = p.roles.includes(r);
-                                const nextRoles = exists
-                                  ? p.roles.filter((x) => x !== r)
-                                  : normalizeUserRoles(r, [...p.roles, r]);
-                                return { ...p, roles: nextRoles };
-                              });
-                            }}
-                            className="w-4 h-4 accent-emerald-600 rounded"
-                          />
-                          <span className="truncate">{roleLabel(r)}</span>
-                        </label>
+                          <div className="text-xs sm:text-sm font-semibold leading-snug">
+                            {opt.label}
+                          </div>
+                          <div className="text-[11px] opacity-80 mt-0.5 leading-snug">
+                            {opt.desc}
+                          </div>
+                        </button>
                       );
                     })}
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {t('multiRoleHint')}
-                  </p>
                   {createRoleError && (
                     <p className="text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">
                       {createRoleError}
@@ -1843,11 +1924,16 @@ export function AdminUserManagementPanel({
                       const checked = editForm.roles.includes(r);
                       const selfLockedAdmin =
                         editingMember.id === currentUser.id && r === 'admin' && checked;
+                      const lockedMemberRole =
+                        r === 'member' &&
+                        checked &&
+                        !isAdminOnlyUser({ role: editingMember.role, roles: editingMember.roles });
+                      const lockedCheckbox = selfLockedAdmin || lockedMemberRole;
                       return (
                         <label
                           key={r}
                           className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-medium flex items-center gap-2 transition-colors ${
-                            selfLockedAdmin ? 'opacity-75 cursor-not-allowed' : 'cursor-pointer'
+                            lockedCheckbox ? 'opacity-75 cursor-not-allowed' : 'cursor-pointer'
                           } ${
                             checked
                               ? 'border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
@@ -1856,10 +1942,10 @@ export function AdminUserManagementPanel({
                         >
                           <input
                             type="checkbox"
-                            disabled={selfLockedAdmin}
+                            disabled={lockedCheckbox}
                             checked={checked}
                             onChange={() => {
-                              if (selfLockedAdmin) return;
+                              if (lockedCheckbox) return;
                               setEditRoleError(null);
                               setEditForm((p) => {
                                 const exists = p.roles.includes(r);
@@ -1877,7 +1963,9 @@ export function AdminUserManagementPanel({
                     })}
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {t('multiRoleHint')}
+                    {!isAdminOnlyUser({ role: editingMember.role, roles: editingMember.roles })
+                      ? t('cannotRemoveMemberRoleHint')
+                      : t('multiRoleHint')}
                   </p>
                   {editRoleError && (
                     <p className="text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">

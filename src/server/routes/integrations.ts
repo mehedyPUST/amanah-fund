@@ -14,6 +14,7 @@ import {
   filterNotificationsForViewer,
   getDhakaCurrentYearMonth,
   hydrateContributionForViewer,
+  isAdminOnlyUser,
   isValidEmailSyntax,
   loadDatabaseState,
   normalizeSafeHttpUrl,
@@ -943,7 +944,7 @@ apiRouter.get(
         ];
         csv = rows.map((r) => r.map(escapeCsvCell).join(',')).join('\n');
       } else if (type === 'members') {
-        const summaries = buildMemberSummaries(state);
+        const summaries = buildMemberSummaries(state).filter((m) => !isAdminOnlyUser(m));
         const rows = [
           [
             'Member Code',

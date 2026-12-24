@@ -262,7 +262,9 @@ export function ActiveMembersView({
   }, [committees]);
 
   const enriched = useMemo<EnrichedDirectoryMember[]>(() => {
-    return members.map((m) => {
+    return members
+      .filter((m) => !isAdminOnlyUser({ role: m.role, roles: m.roles }))
+      .map((m) => {
       const duration = getMembershipDuration(m.joinedAt);
       const parsedJoined = Date.parse(m.joinedAt);
       const joinedMs = Number.isFinite(parsedJoined) ? parsedJoined : 0;

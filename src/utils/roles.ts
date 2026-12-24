@@ -228,3 +228,12 @@ export function isAdminOnlyUser(
   const roles = normalizeUserRoles(user.role, user.roles);
   return roles.length === 1 && roles[0] === 'admin';
 }
+
+/**
+ * True when an account ID uses the AD-prefixed pool reserved strictly for
+ * admin-only governance accounts created from the Admin Panel (e.g., AD001).
+ */
+export function isAdminOnlyMemberCode(code: string | null | undefined): boolean {
+  if (!code) return false;
+  return /^(?:AMANAH-)?AD-?\d+$/i.test(code.trim().replace(/\s+/g, ''));
+}

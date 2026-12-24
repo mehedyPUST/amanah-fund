@@ -264,6 +264,7 @@ export interface MemberSummary extends PublicUser {
   hasActiveLoan: boolean;
   activationCredentials?: MemberActivationAdminView;
   pushNotifications?: MemberPushNotificationStatus;
+  createdByAdmin?: boolean;
 }
 
 export interface ActiveMemberDirectoryItem {

@@ -29,6 +29,7 @@ import {
   formatBillingMonth,
   fs,
   generateNextAdminCreatedMemberId,
+  generateNextAdminOnlyMemberId,
   generateNextAmanahMemberId,
   getDhakaCurrentYearMonth,
   getEncryptionKeyStatus,
@@ -39,6 +40,7 @@ import {
   getMemberCommitteeAccess,
   getSmtpStatusSummary,
   getStorageDiagnostic,
+  isAdminOnlyMemberCode,
   isAdminOnlyUser,
   isGroqConfigured,
   isImageKitUrl,
@@ -133,7 +135,7 @@ apiRouter.get('/members/active', requireAuth, async (_req: AuthenticatedRequest,
     const state = await loadDatabaseState();
     const summaries = buildMemberSummaries(state, true);
     const activeMembers = summaries
-      .filter((m) => m.status === 'active')
+      .filter((m) => m.status === 'active' && !isAdminOnlyUser(m))
       .map((m) => ({
         id: m.id,
         name: m.name,
@@ -196,7 +198,10 @@ apiRouter.get('/members/:id/kyc', requireAuth, async (req: AuthenticatedRequest,
 
     const state = await loadDatabaseState();
     const target = state.users.find((u) => u.id === memberId);
-    if (!target || (target.status !== 'active' && req.authUser?.role !== 'admin')) {
+    if (
+      !target ||
+      ((target.status !== 'active' || isAdminOnlyUser(target)) && req.authUser?.role !== 'admin')
+    ) {
       res.status(404).json({ error: 'Verified member KYC record not found.' });
       return;
     }
@@ -1033,6 +1038,11 @@ apiRouter.post(
           throw new Error('EMAIL_IN_USE');
         }
 
+        const createsAdminOnly = isAdminOnlyUser({ role, roles: assignedRoles });
+        const generatedCode = createsAdminOnly
+          ? generateNextAdminOnlyMemberId(draft.users)
+          : generateNextAdminCreatedMemberId(draft.users);
+
         newUser = {
           id: `usr-${role === 'admin' ? 'adm' : 'mem'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           name,
@@ -1040,10 +1050,11 @@ apiRouter.post(
           passwordHash,
           role,
           roles: assignedRoles,
-          memberCode: generateNextAdminCreatedMemberId(draft.users),
+          memberCode: generatedCode,
           status,
           joinedAt: new Date().toISOString(),
           phoneMasked: mobile ? maskReference(mobile) : undefined,
+          createdByAdmin: true,
           encryptedRegistrationDetails: regDetails ? encryptSensitiveObject(regDetails) : undefined,
         };
 
@@ -1099,6 +1110,12 @@ apiRouter.post(
       if (err instanceof Error && err.message === 'ADMIN_MEMBER_CODE_EXHAUSTED') {
         res.status(409).json({
           error: 'All admin-created Member IDs (AC050–AC100) are already allocated.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'ADMIN_ONLY_CODE_EXHAUSTED') {
+        res.status(409).json({
+          error: 'All Admin-only Account IDs (AD001–AD999) are already allocated.',
         });
         return;
       }
@@ -1230,11 +1247,42 @@ apiRouter.patch(
           throw new Error('INVALID_SECONDARY_EMAIL');
         }
 
+        const wasAdminOnly = isAdminOnlyUser({ role: prevRole, roles: prevRoles });
+        const previewNextRoles =
+          parsedRoles && parsedRoles.length > 0
+            ? parsedRoles
+            : role && isUserRole(role)
+              ? prevRoles.length > 1
+                ? normalizeUserRoles(role, [...prevRoles, role])
+                : [role]
+              : prevRoles;
+        const previewNextPrimaryRole =
+          parsedRoles && parsedRoles.length > 0
+            ? role && parsedRoles.includes(role)
+              ? role
+              : parsedRoles.includes(prevRole)
+                ? prevRole
+                : parsedRoles[0]
+            : role && isUserRole(role)
+              ? role
+              : prevRole;
+        const willBeAdminOnly = isAdminOnlyUser({
+          role: previewNextPrimaryRole,
+          roles: previewNextRoles,
+        });
+
+        if (!wasAdminOnly && willBeAdminOnly) {
+          throw new Error('CANNOT_CONVERT_TO_ADMIN_ONLY');
+        }
+
         let shouldInvalidateSessions = false;
         if (
           normalizedMemberCode !== undefined &&
           normalizedMemberCode !== normalizeMemberIdInput(prevMemberCode || '')
         ) {
+          if (isAdminOnlyMemberCode(normalizedMemberCode) && !willBeAdminOnly) {
+            throw new Error('AD_CODE_RESERVED_FOR_ADMIN_ONLY');
+          }
           const codeInUse = draft.users.some((u) => {
             if (u.id === id) return false;
             const candidates = [u.memberCode, u.activationMeta?.memberCode].filter(
@@ -1711,6 +1759,19 @@ apiRouter.patch(
       if (err instanceof Error && err.message === 'MEMBER_CODE_IN_USE') {
         res.status(409).json({
           error: 'That Member Account ID is already assigned to another member. Choose a unique ID.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'CANNOT_CONVERT_TO_ADMIN_ONLY') {
+        res.status(400).json({
+          error:
+            'Self-registered and participating members cannot be converted to Admin-only accounts. Create a dedicated Admin-only account (ADxxx) from User Management instead.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'AD_CODE_RESERVED_FOR_ADMIN_ONLY') {
+        res.status(400).json({
+          error: 'AD-prefixed account IDs (e.g. AD001) are reserved strictly for Admin-only accounts.',
         });
         return;
       }

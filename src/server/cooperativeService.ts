@@ -1756,6 +1756,7 @@ export function buildMemberSummaries(
       approvedContributionsCount: approvedContribs.length,
       activeLoanBalance,
       hasActiveLoan,
+      ...(includeRegistrationDetails && u.createdByAdmin === true ? { createdByAdmin: true } : {}),
     };
   });
 }
@@ -1769,6 +1770,7 @@ export function buildMemberPublicProfile(
   const target = state.users.find((u) => u.id === targetUserId);
   if (!target) return null;
   if (target.status !== 'active' && viewer.role !== 'admin') return null;
+  if (isAdminOnlyUser(target) && viewer.role !== 'admin') return null;
 
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const projectStartYm = projectStartDate.slice(0, 7);
@@ -2052,7 +2054,7 @@ export function buildGoogleSheetsBlueprint(
     ['Last Blueprint Generated', new Date().toISOString(), 'Amanah'],
   ];
 
-  const memberSummaries = buildMemberSummaries(state);
+  const memberSummaries = buildMemberSummaries(state).filter((m) => !isAdminOnlyUser(m));
   const memberRows: (string | number)[][] = [
     [
       'Member Code',

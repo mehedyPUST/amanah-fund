@@ -42,6 +42,7 @@ import {
   type DatabaseState,
 } from './database.ts';
 import {
+  isAdminOnlyUser,
   resolveAvailableSessionRoles,
   resolveEffectiveActiveSessionRole,
   sessionRoleToBaseRole,
@@ -106,7 +107,7 @@ export function buildReferencesFromState(state: DatabaseState): {
 } {
   return {
     members: state.users
-      .filter((u) => u.status === 'active')
+      .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))
       .map((u) => ({ name: u.name, memberCode: u.memberCode })),
     hasMembers: state.users.length > 0,
   };
