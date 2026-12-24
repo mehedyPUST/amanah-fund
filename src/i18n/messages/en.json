@@ -243,6 +243,17 @@
       "settings": "Settings",
       "alerts": "Alerts"
     },
+    "mobilePublicBar": {
+      "menu": "Menu",
+      "closeMenu": "Close menu",
+      "light": "Light",
+      "dark": "Dark",
+      "classic": "Classic",
+      "login": "Login",
+      "logout": "Logout",
+      "bottomBarAria": "Mobile navigation and controls bar",
+      "menuSheetAria": "Site navigation menu"
+    },
     "ledgerTabs": {
       "tablistAria": "Financial ledger sections",
       "sheet": "Balance Sheet",

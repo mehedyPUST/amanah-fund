@@ -243,6 +243,17 @@
       "settings": "সেটিংস",
       "alerts": "নোটিফিকেশন"
     },
+    "mobilePublicBar": {
+      "menu": "মেনু",
+      "closeMenu": "মেনু বন্ধ করুন",
+      "light": "লাইট",
+      "dark": "ডার্ক",
+      "classic": "ক্লাসিক",
+      "login": "লগইন",
+      "logout": "লগআউট",
+      "bottomBarAria": "মোবাইল নেভিগেশন ও সেটিংস বার",
+      "menuSheetAria": "সাইট নেভিগেশন মেনু"
+    },
     "ledgerTabs": {
       "tablistAria": "আর্থিক হিসাব বিভাগ",
       "sheet": "ব্যালেন্স শিট",
