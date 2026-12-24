@@ -9,25 +9,19 @@ import {
   BadgeCheck,
   BookOpen,
   Compass,
-  Flame,
   HelpCircle,
   Home,
   Info,
-  Languages,
   LayoutDashboard,
   Loader2,
   LogIn,
   LogOut,
   Menu,
-  Moon,
-  Sun,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
-import type { AppLocale } from '../../i18n/config.ts';
 import { translateRoleLabel } from '../../i18n/messages.ts';
-import type { ThemePreference } from '../../types/cooperative.ts';
 import { triggerHaptic } from '../../utils/haptics.ts';
 import { setMobileBrowseMode } from '../../utils/mobileSession.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
@@ -36,14 +30,12 @@ import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { PwaUpdateButton } from './PwaUpdateButton.tsx';
 import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 
-const THEME_ORDER: ThemePreference[] = ['light', 'dark', 'classic'];
-
 export function PublicMobileBottomBar() {
   const pathname = usePathname();
   const router = useRouter();
   const tCommon = useTranslations('Common');
   const tNav = useTranslations('Navigation');
-  const { user, authChecking, locale, setLocale, theme, setTheme, logout } = useCoopSession();
+  const { user, authChecking, locale, logout } = useCoopSession();
 
   const [mounted, setMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -61,6 +53,8 @@ export function PublicMobileBottomBar() {
 
   const isAuthenticated = !authChecking && Boolean(user);
   const isLoginPage = pathname === '/login';
+  const isRulesActive = pathname === '/rules' || pathname.startsWith('/rules/');
+  const isAboutActive = pathname === '/about' || pathname.startsWith('/about/');
 
   useEffect(() => {
     setMounted(true);
@@ -104,41 +98,10 @@ export function PublicMobileBottomBar() {
     };
   }, [menuOpen]);
 
-  const nextLocale: AppLocale = locale === 'en' ? 'bn' : 'en';
-  const currentThemeIndex = THEME_ORDER.indexOf(theme);
-  const nextTheme = THEME_ORDER[(currentThemeIndex + 1) % THEME_ORDER.length];
-
-  const themeMeta: Record<
-    ThemePreference,
-    { label: string; Icon: typeof Sun; iconClass: string; activeText: string }
-  > = {
-    light: {
-      label: tNav('mobilePublicBar.light'),
-      Icon: Sun,
-      iconClass: 'text-amber-500',
-      activeText: 'text-slate-600 dark:text-[#9FB3C0]',
-    },
-    dark: {
-      label: tNav('mobilePublicBar.dark'),
-      Icon: Moon,
-      iconClass: 'text-[#00ED64]',
-      activeText: 'text-slate-600 dark:text-[#9FB3C0]',
-    },
-    classic: {
-      label: tNav('mobilePublicBar.classic'),
-      Icon: Flame,
-      iconClass: 'text-[#F85606]',
-      activeText: 'text-slate-600 dark:text-[#9FB3C0]',
-    },
-  };
-
-  const activeThemeMeta = themeMeta[theme] || themeMeta.light;
-  const ActiveThemeIcon = activeThemeMeta.Icon;
-
+  // Hamburger sheet holds ONLY items NOT already on the bottom bar
+  // (Rules, About, and Dashboard live directly on the bottom bar)
   const sheetLinks = [
     { href: '/', label: tNav('home'), Icon: Home },
-    { href: '/about', label: tNav('about'), Icon: Info },
-    { href: '/rules', label: tNav('rules'), Icon: BookOpen },
     { href: '/how-it-works', label: tNav('howItWorks'), Icon: Compass },
     { href: '/#faq', label: tNav('faq'), Icon: HelpCircle },
   ];
@@ -172,7 +135,6 @@ export function PublicMobileBottomBar() {
   const handleSheetTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     const el = sheetRef.current;
     if (!el || e.touches.length !== 1) return;
-    // Allow swipe-down close only when scrolled to the very top of the sheet
     if (el.scrollTop <= 2) {
       swipeStartYRef.current = e.touches[0].clientY;
     } else {
@@ -211,7 +173,7 @@ export function PublicMobileBottomBar() {
         className="lg:hidden relative z-50 shrink-0 w-full bg-white/98 dark:bg-[#001E2B]/98 classic:bg-white border-t border-slate-200/85 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_-10px_28px_-12px_rgba(0,10,15,0.65)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
         <div className="grid grid-cols-4 h-[64px] items-stretch px-1.5">
-          {/* 1. Hamburger Menu (opens upward bottom sheet) */}
+          {/* 1. Hamburger Menu (opens upward bottom sheet with remaining items) */}
           <button
             type="button"
             onClick={() => {
@@ -253,118 +215,110 @@ export function PublicMobileBottomBar() {
             </span>
           </button>
 
-          {/* 2. Language Toggle */}
-          <button
-            type="button"
+          {/* 2. Rules */}
+          <Link
+            href="/rules"
             onClick={() => {
-              triggerHaptic('selection');
-              setLocale(nextLocale);
+              triggerHaptic('nav');
+              setMenuOpen(false);
             }}
-            aria-label={tCommon('switchLanguage')}
-            title={tCommon('switchLanguage')}
-            className="relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 text-slate-600 dark:text-[#9FB3C0] hover:text-emerald-700 dark:hover:text-[#00ED64] classic:hover:text-[#F85606] transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60"
+            aria-current={isRulesActive && !menuOpen ? 'page' : undefined}
+            className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
+              isRulesActive && !menuOpen
+                ? 'text-emerald-700 dark:text-[#00ED64] classic:text-[#F85606]'
+                : 'text-slate-600 dark:text-[#9FB3C0] hover:text-emerald-700 dark:hover:text-[#00ED64]'
+            }`}
           >
+            {isRulesActive && !menuOpen && (
+              <motion.span
+                layoutId="public-mobile-footer-active-line"
+                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-4 right-4 sm:left-6 sm:right-6 h-[2.5px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] classic:bg-[#F85606]"
+              />
+            )}
             <span className="inline-flex flex-col items-center justify-center gap-1 py-1.5 max-w-full">
               <span className="inline-flex items-center justify-center w-7 h-7">
-                <Languages
-                  className="w-[22px] h-[22px] text-emerald-600 dark:text-[#00ED64] classic:text-[#F85606]"
-                  strokeWidth={1.75}
+                <BookOpen
+                  className="w-[22px] h-[22px]"
+                  strokeWidth={isRulesActive && !menuOpen ? 2 : 1.75}
                   aria-hidden="true"
                 />
               </span>
               <span
-                lang={nextLocale === 'bn' ? 'bn' : 'en'}
-                className="max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight font-medium whitespace-nowrap"
+                className={`max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight whitespace-nowrap ${
+                  isRulesActive && !menuOpen ? 'font-semibold' : 'font-medium'
+                }`}
               >
-                {nextLocale === 'bn' ? 'বাংলা' : 'EN'}
+                {tNav('mobilePublicBar.rules')}
               </span>
             </span>
-          </button>
+          </Link>
 
-          {/* 3. Theme Toggle (Light -> Dark -> Classic) */}
-          <button
-            type="button"
+          {/* 3. About */}
+          <Link
+            href="/about"
             onClick={() => {
-              triggerHaptic('selection');
-              setTheme(nextTheme);
+              triggerHaptic('nav');
+              setMenuOpen(false);
             }}
-            aria-label={`${activeThemeMeta.label} · ${tCommon(
-              nextTheme === 'dark'
-                ? 'switchToDark'
-                : nextTheme === 'classic'
-                  ? 'switchToClassic'
-                  : 'switchToLight'
-            )}`}
-            className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 ${activeThemeMeta.activeText} hover:text-slate-900 dark:hover:text-white transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60`}
+            aria-current={isAboutActive && !menuOpen ? 'page' : undefined}
+            className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
+              isAboutActive && !menuOpen
+                ? 'text-emerald-700 dark:text-[#00ED64] classic:text-[#F85606]'
+                : 'text-slate-600 dark:text-[#9FB3C0] hover:text-emerald-700 dark:hover:text-[#00ED64]'
+            }`}
           >
+            {isAboutActive && !menuOpen && (
+              <motion.span
+                layoutId="public-mobile-footer-active-line"
+                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-4 right-4 sm:left-6 sm:right-6 h-[2.5px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] classic:bg-[#F85606]"
+              />
+            )}
             <span className="inline-flex flex-col items-center justify-center gap-1 py-1.5 max-w-full">
               <span className="inline-flex items-center justify-center w-7 h-7">
-                <ActiveThemeIcon
-                  className={`w-[22px] h-[22px] ${activeThemeMeta.iconClass}`}
-                  strokeWidth={1.8}
+                <Info
+                  className="w-[22px] h-[22px]"
+                  strokeWidth={isAboutActive && !menuOpen ? 2 : 1.75}
                   aria-hidden="true"
                 />
               </span>
-              <span className="max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight font-medium whitespace-nowrap">
-                {activeThemeMeta.label}
+              <span
+                className={`max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight whitespace-nowrap ${
+                  isAboutActive && !menuOpen ? 'font-semibold' : 'font-medium'
+                }`}
+              >
+                {tNav('mobilePublicBar.about')}
               </span>
             </span>
-          </button>
+          </Link>
 
-          {/* 4. Login / Logout */}
-          {isAuthenticated ? (
-            <button
-              type="button"
-              onClick={() => void handleSignOut()}
-              disabled={signingOut}
-              aria-label={signingOut ? tNav('signingOut') : tNav('signOut')}
-              className="relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-rose-500/[0.08] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500/60"
-            >
-              <span className="inline-flex flex-col items-center justify-center gap-1 py-1.5 max-w-full">
-                <span className="inline-flex items-center justify-center w-7 h-7">
-                  {signingOut ? (
-                    <Loader2 className="w-[22px] h-[22px] animate-spin" aria-hidden="true" />
-                  ) : (
-                    <LogOut className="w-[22px] h-[22px]" strokeWidth={1.75} aria-hidden="true" />
-                  )}
-                </span>
-                <span className="max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight font-medium whitespace-nowrap">
-                  {signingOut ? tNav('signingOut') : tNav('mobilePublicBar.logout')}
-                </span>
+          {/* 4. Amanah Dashboard */}
+          <Link
+            href={isAuthenticated ? '/dashboard' : '/login'}
+            onClick={() => {
+              triggerHaptic('nav');
+              setMobileBrowseMode(false);
+              setMenuOpen(false);
+            }}
+            aria-label={tNav('dashboard')}
+            className="relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 text-emerald-700 dark:text-[#00ED64] classic:text-[#F85606] hover:text-emerald-800 dark:hover:text-[#7DFFB3] transition-[color,background-color,transform] duration-150 select-none active:scale-[0.95] active:bg-emerald-500/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60"
+          >
+            <span className="inline-flex flex-col items-center justify-center gap-1 py-1.5 max-w-full">
+              <span className="inline-flex items-center justify-center w-7 h-7">
+                <LayoutDashboard className="w-[22px] h-[22px]" strokeWidth={1.85} aria-hidden="true" />
               </span>
-            </button>
-          ) : (
-            <Link
-              href="/login"
-              onClick={() => {
-                triggerHaptic('nav');
-                setMenuOpen(false);
-              }}
-              aria-current={isLoginPage ? 'page' : undefined}
-              className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
-                isLoginPage
-                  ? 'text-emerald-700 dark:text-[#00ED64] classic:text-[#F85606]'
-                  : 'text-slate-600 dark:text-[#9FB3C0] hover:text-emerald-700 dark:hover:text-[#00ED64]'
-              }`}
-            >
-              <span className="inline-flex flex-col items-center justify-center gap-1 py-1.5 max-w-full">
-                <span className="inline-flex items-center justify-center w-7 h-7">
-                  <LogIn className="w-[22px] h-[22px]" strokeWidth={1.75} aria-hidden="true" />
-                </span>
-                <span
-                  className={`max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight whitespace-nowrap ${
-                    isLoginPage ? 'font-semibold' : 'font-medium'
-                  }`}
-                >
-                  {tNav('mobilePublicBar.login')}
-                </span>
+              <span className="max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight font-semibold whitespace-nowrap">
+                {tNav('mobilePublicBar.dashboard')}
               </span>
-            </Link>
-          )}
+            </span>
+          </Link>
         </div>
       </nav>
 
-      {/* Upward-Sliding Bottom Sheet Menu (contains ALL links, profile, PWA, language, theme, auth) */}
+      {/* Upward-Sliding Bottom Sheet Menu (only items NOT on the bottom bar) */}
       {mounted &&
         createPortal(
           <AnimatePresence>
@@ -410,32 +364,24 @@ export function PublicMobileBottomBar() {
                   <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600" />
                 </div>
 
-                {/* User Profile Card when Authenticated */}
+                {/* Member identity summary (no duplicate dashboard button) */}
                 {isAuthenticated && user && (
-                  <Link
-                    href="/dashboard"
-                    onClick={() => {
-                      triggerHaptic('nav');
-                      setMobileBrowseMode(false);
-                      setMenuOpen(false);
-                    }}
-                    className="flex items-center gap-3 p-3 rounded-2xl border border-emerald-200/75 dark:border-[#163948] bg-emerald-50/70 dark:bg-[#02232D] min-w-0 active:scale-[0.99] transition-transform"
-                  >
+                  <div className="flex items-center gap-3 p-3 rounded-2xl border border-slate-200/80 dark:border-[#163948] bg-slate-50/80 dark:bg-[#02232D] min-w-0">
                     {showPhoto ? (
                       <img
                         src={userPhotoUrl}
                         alt={user.name}
                         referrerPolicy="no-referrer"
                         onError={() => setFailedPhotoUrl(userPhotoUrl || null)}
-                        className="w-11 h-11 rounded-full object-cover ring-2 ring-emerald-500/35 shrink-0"
+                        className="w-10 h-10 rounded-full object-cover ring-2 ring-emerald-500/35 shrink-0"
                       />
                     ) : (
-                      <span className="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-emerald-800 classic:from-[#F85606] classic:via-[#FF702E] classic:to-[#C43C00] text-white text-sm font-bold flex items-center justify-center shrink-0">
+                      <span className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-emerald-800 classic:from-[#F85606] classic:via-[#FF702E] classic:to-[#C43C00] text-white text-xs font-bold flex items-center justify-center shrink-0">
                         {userInitials}
                       </span>
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="text-[15px] font-bold text-slate-900 dark:text-white truncate leading-snug">
+                      <div className="text-[14.5px] font-bold text-slate-900 dark:text-white truncate leading-snug">
                         {user.name}
                       </div>
                       <div className="mt-0.5 flex items-center gap-1 min-w-0 text-xs text-slate-600 dark:text-slate-400">
@@ -450,11 +396,10 @@ export function PublicMobileBottomBar() {
                         )}
                       </div>
                     </div>
-                    <ArrowRight className="w-4 h-4 text-emerald-700 dark:text-[#00ED64] shrink-0" aria-hidden="true" />
-                  </Link>
+                  </div>
                 )}
 
-                {/* All Public Page Links */}
+                {/* Remaining Public Links (Rules & About excluded — on bottom bar) */}
                 <div className="grid grid-cols-1 gap-1">
                   {sheetLinks.map((link) => {
                     const Icon = link.Icon;
@@ -491,44 +436,40 @@ export function PublicMobileBottomBar() {
                   />
                 </div>
 
-                {/* Language & Theme Controls (full labels inside sheet) */}
-                <div className="flex items-center gap-2">
+                {/* Matching Single-Button Language & Theme Switchers */}
+                <div className="grid grid-cols-2 gap-2">
                   <LanguageSwitcher
-                    variant="segmented"
-                    layoutId="public-sheet-lang-pill"
-                    className="shrink-0"
+                    variant="compact"
+                    fullWidth
+                    showDots
+                    className="h-9"
                   />
-                  <ThemeSwitcher variant="labeled" fullWidth showDots className="flex-1 min-w-0 h-9" />
+                  <ThemeSwitcher
+                    variant="labeled"
+                    fullWidth
+                    showDots
+                    className="h-9"
+                  />
                 </div>
 
-                {/* Primary Auth Actions */}
-                <div className="pt-2 border-t border-slate-200/80 dark:border-[#163948] flex flex-col gap-2">
+                {/* Auth Action (Sign Out if logged in, Sign In / Join if logged out) */}
+                <div className="pt-2 border-t border-slate-200/80 dark:border-[#163948]">
                   {isAuthenticated ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      <Link
-                        href="/dashboard"
-                        onClick={() => {
-                          triggerHaptic('nav');
-                          setMobileBrowseMode(false);
-                          setMenuOpen(false);
-                        }}
-                        className="min-h-[44px] px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00ED64] dark:to-[#05875C] text-white dark:text-[#00151F] text-sm font-bold shadow-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all whitespace-nowrap"
-                      >
-                        <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{tNav('dashboard')}</span>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => void handleSignOut()}
-                        disabled={signingOut}
-                        className="min-h-[44px] px-3 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all whitespace-nowrap"
-                      >
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      disabled={signingOut}
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all whitespace-nowrap"
+                    >
+                      {signingOut ? (
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                      ) : (
                         <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">
-                          {signingOut ? tNav('signingOut') : tNav('signOut')}
-                        </span>
-                      </button>
-                    </div>
+                      )}
+                      <span className="truncate">
+                        {signingOut ? tNav('signingOut') : tNav('signOut')}
+                      </span>
+                    </button>
                   ) : (
                     <div className={`grid gap-2 ${isLoginPage ? 'grid-cols-1' : 'grid-cols-2'}`}>
                       {!isLoginPage && (

@@ -246,13 +246,16 @@
     "mobilePublicBar": {
       "menu": "Menu",
       "closeMenu": "Close menu",
+      "rules": "Rules",
+      "about": "About",
+      "dashboard": "Dashboard",
       "light": "Light",
       "dark": "Dark",
       "classic": "Classic",
       "login": "Login",
       "logout": "Logout",
-      "bottomBarAria": "Mobile navigation and controls bar",
-      "menuSheetAria": "Site navigation menu"
+      "bottomBarAria": "Mobile navigation bar",
+      "menuSheetAria": "More menu and settings"
     },
     "ledgerTabs": {
       "tablistAria": "Financial ledger sections",

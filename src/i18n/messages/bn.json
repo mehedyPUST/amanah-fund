@@ -246,13 +246,16 @@
     "mobilePublicBar": {
       "menu": "মেনু",
       "closeMenu": "মেনু বন্ধ করুন",
+      "rules": "নিয়মাবলি",
+      "about": "সম্পর্কে",
+      "dashboard": "ড্যাশবোর্ড",
       "light": "লাইট",
       "dark": "ডার্ক",
       "classic": "ক্লাসিক",
       "login": "লগইন",
       "logout": "লগআউট",
-      "bottomBarAria": "মোবাইল নেভিগেশন ও সেটিংস বার",
-      "menuSheetAria": "সাইট নেভিগেশন মেনু"
+      "bottomBarAria": "মোবাইল নেভিগেশন বার",
+      "menuSheetAria": "অন্যান্য মেনু ও সেটিংস"
     },
     "ledgerTabs": {
       "tablistAria": "আর্থিক হিসাব বিভাগ",
