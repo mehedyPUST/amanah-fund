@@ -99,6 +99,125 @@ export function PublicMobileBottomBar() {
     };
   }, [menuOpen]);
 
+  // Left-to-right swipe gesture to open drawer (and right-to-left anywhere to close)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    let startX = 0;
+    let startY = 0;
+    let tracking: 'open' | 'close' | null = null;
+    let isEdgeStart = false;
+    let triggered = false;
+
+    const isInsideBlockedOrHorizontalScroller = (target: EventTarget | null): boolean => {
+      let el = target instanceof HTMLElement ? target : null;
+      while (el && el !== document.body) {
+        const tag = el.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'OPTION') {
+          return true;
+        }
+        if (
+          el.getAttribute('role') === 'dialog' ||
+          el.getAttribute('aria-modal') === 'true' ||
+          el.hasAttribute('data-no-drawer-swipe')
+        ) {
+          return true;
+        }
+        const style = window.getComputedStyle(el);
+        const overflowX = style.overflowX;
+        if (
+          (overflowX === 'auto' || overflowX === 'scroll') &&
+          el.scrollWidth > el.clientWidth + 4
+        ) {
+          return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
+    };
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (window.innerWidth >= 1024 || e.touches.length !== 1) {
+        tracking = null;
+        return;
+      }
+      const touch = e.touches[0];
+      startX = touch.clientX;
+      startY = touch.clientY;
+      triggered = false;
+
+      if (menuOpen) {
+        tracking = 'close';
+        return;
+      }
+
+      if (document.querySelector('[data-no-drawer-swipe], [role="dialog"]')) {
+        tracking = null;
+        return;
+      }
+
+      const vw = window.innerWidth;
+      isEdgeStart = startX <= 36;
+      if (isEdgeStart) {
+        tracking = 'open';
+        return;
+      }
+
+      if (startX <= vw * 0.5 && !isInsideBlockedOrHorizontalScroller(e.target)) {
+        tracking = 'open';
+        return;
+      }
+
+      tracking = null;
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!tracking || triggered || e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+
+      if (Math.abs(dy) > 24 && Math.abs(dy) > Math.abs(dx) * 0.85) {
+        tracking = null;
+        return;
+      }
+
+      if (tracking === 'open') {
+        const minDistance = isEdgeStart ? 32 : 52;
+        const horizontalRatio = isEdgeStart ? 1.25 : 1.5;
+        if (dx >= minDistance && Math.abs(dx) > Math.abs(dy) * horizontalRatio) {
+          triggered = true;
+          tracking = null;
+          triggerHaptic('drawer');
+          setMenuOpen(true);
+        }
+      } else if (tracking === 'close') {
+        if (dx <= -40 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          triggered = true;
+          tracking = null;
+          triggerHaptic('drawer');
+          setMenuOpen(false);
+        }
+      }
+    };
+
+    const handleTouchEnd = () => {
+      tracking = null;
+      triggered = false;
+    };
+
+    window.addEventListener('touchstart', handleTouchStart, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', handleTouchStart);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('touchcancel', handleTouchEnd);
+    };
+  }, [menuOpen]);
+
   // Hamburger sheet holds ONLY items NOT already on the bottom bar
   // (Home, Rules, and Dashboard live directly on the bottom bar)
   const sheetLinks = [
