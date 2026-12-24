@@ -2870,8 +2870,8 @@ export function DashboardShell() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.16 }}
-                className="fixed inset-0 z-40 lg:hidden bg-slate-950/25 dark:bg-slate-950/45 backdrop-blur-xs"
+                transition={{ duration: 0.18 }}
+                className="fixed inset-0 z-[55] lg:hidden bg-slate-950/35 dark:bg-slate-950/60 backdrop-blur-xs"
                 onClick={closeMobileDrawer}
                 aria-hidden="true"
               />
@@ -2879,18 +2879,19 @@ export function DashboardShell() {
             {mobileNavOpen && (
               <motion.aside
                 key="dashboard-mobile-drawer"
-                initial={{ opacity: 0, x: -24 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -24 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                initial={{ x: '-100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '-100%' }}
+                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
                 aria-label={tCommon('dashboardMenuAria')}
-                className="fixed left-[max(0.75rem,env(safe-area-inset-left))] sm:left-[max(1rem,env(safe-area-inset-left))] top-[calc(60px+env(safe-area-inset-top))] sm:top-[calc(64px+env(safe-area-inset-top))] w-[72vw] max-w-[300px] max-h-[calc(100dvh-70px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[calc(100dvh-76px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] z-[50] lg:hidden amanah-card-emerald backdrop-blur-xl rounded-2xl border p-2.5 flex flex-col gap-1.5 shadow-xl"
+                className="fixed top-0 bottom-0 left-0 w-[min(84vw,320px)] z-[60] lg:hidden bg-white/98 dark:bg-[#001E2B]/98 classic:bg-white border-r border-slate-200/90 dark:border-[#163948] classic:border-[#e5e7eb] px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.875rem,env(safe-area-inset-left))] flex flex-col gap-2 shadow-[16px_0_44px_-12px_rgba(15,23,42,0.24)] dark:shadow-[18px_0_48px_-12px_rgba(0,0,0,0.75)]"
               >
-              {/* Compact User Profile Header */}
+              {/* Compact User Profile Header + Close Button */}
+              <div className="flex items-center gap-2 pb-2.5 pt-1 border-b border-slate-200/80 dark:border-[#163948] shrink-0">
               <button
                 type="button"
                 onClick={() => navigateToPage('my-profile', true)}
-                className="w-full text-left flex items-center gap-2.5 px-1.5 pb-2.5 pt-0.5 border-b border-slate-200/80 dark:border-[#163948] min-w-0 shrink-0 hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer"
+                className="flex-1 text-left flex items-center gap-2.5 px-1 min-w-0 hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer"
               >
                 {(() => {
                   const drawerPhotoUrl = user.registrationDetails?.photoUrl || user.photoUrl;
@@ -2944,6 +2945,15 @@ export function DashboardShell() {
                   aria-hidden="true"
                 />
               </button>
+              <button
+                type="button"
+                onClick={closeMobileDrawer}
+                aria-label={tCommon('closeDialog')}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-600 dark:text-[#9FB3C0] hover:bg-slate-100 dark:hover:bg-[#082B39] active:scale-[0.94] transition-all cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+              </div>
 
               <nav
                 className="flex-1 min-h-0 py-0.5 pr-1 -mr-1 overflow-y-auto overscroll-contain scrollbar-subtle"
@@ -2981,9 +2991,9 @@ export function DashboardShell() {
                   <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">{signingOut ? tNav('signingOut') : tNav('signOut')}</span>
                 </button>
-                <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-[#163948] flex items-center gap-1.5">
-                  <LanguageSwitcher variant="compact" className="h-9 px-2.5 text-[12.5px] gap-1.5" />
-                  <ThemeSwitcher variant="labeled" className="flex-1 min-w-0 h-9 text-[12.5px]" />
+                <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-[#163948] grid grid-cols-2 gap-2">
+                  <LanguageSwitcher variant="compact" fullWidth showDots className="h-9" />
+                  <ThemeSwitcher variant="labeled" fullWidth showDots className="h-9" />
                 </div>
               </div>
             </motion.aside>
