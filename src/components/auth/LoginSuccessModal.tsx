@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Check, Loader2, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, Check, Home, Loader2, ShieldCheck, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import type { SessionRole } from '../../types/cooperative.ts';
@@ -27,8 +27,10 @@ export interface LoginSuccessModalProps {
   selectedRole?: SessionRole;
   onSelectRole?: (role: SessionRole) => void;
   confirmLabel: string;
+  secondaryLabel?: string;
   busy?: boolean;
   onConfirm: () => Promise<void> | void;
+  onSecondary?: () => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -44,8 +46,10 @@ export function LoginSuccessModal({
   selectedRole,
   onSelectRole,
   confirmLabel,
+  secondaryLabel,
   busy = false,
   onConfirm,
+  onSecondary,
   onClose,
 }: LoginSuccessModalProps) {
   const tAuth = useTranslations('Auth');
@@ -59,9 +63,11 @@ export function LoginSuccessModal({
 
   const onCloseRef = useRef(onClose);
   const onConfirmRef = useRef(onConfirm);
+  const onSecondaryRef = useRef(onSecondary);
   const busyRef = useRef(busy);
   onCloseRef.current = onClose;
   onConfirmRef.current = onConfirm;
+  onSecondaryRef.current = onSecondary;
   busyRef.current = busy;
 
   const primaryBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -258,31 +264,52 @@ export function LoginSuccessModal({
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 bg-slate-50/75 dark:bg-[#00151F]/70 border-t border-slate-100 dark:border-[#163948] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+            <div className="px-6 py-4 bg-slate-50/75 dark:bg-[#00151F]/70 border-t border-slate-100 dark:border-[#163948] flex flex-col gap-3 shrink-0">
               <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 {tAuth('sessionReadyLabel')}
               </span>
-              <button
-                ref={primaryBtnRef}
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  void onConfirmRef.current();
-                }}
-                className="min-h-[42px] px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+              <div
+                className={
+                  secondaryLabel && onSecondary
+                    ? 'grid grid-cols-2 gap-2.5'
+                    : 'flex justify-end'
+                }
               >
-                {busy ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                    <span>{tCommon('processing')}</span>
-                  </>
-                ) : (
-                  <>
-                    <span>{confirmLabel}</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </>
+                {secondaryLabel && onSecondary && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      void onSecondaryRef.current?.();
+                    }}
+                    className="min-h-[42px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#1E4A5C] bg-white dark:bg-[#02232D] hover:bg-slate-50 dark:hover:bg-[#082B39] text-slate-700 dark:text-slate-200 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed whitespace-nowrap"
+                  >
+                    <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{secondaryLabel}</span>
+                  </button>
                 )}
-              </button>
+                <button
+                  ref={primaryBtnRef}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    void onConfirmRef.current();
+                  }}
+                  className="min-h-[42px] px-4 sm:px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  {busy ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                      <span className="truncate">{tCommon('processing')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="truncate">{confirmLabel}</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </motion.div>
         </div>

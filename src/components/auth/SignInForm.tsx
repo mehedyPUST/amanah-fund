@@ -250,14 +250,12 @@ export function SignInForm() {
       memberName: loggedInUser.name,
       memberCode: loggedInUser.memberCode,
       details: custom?.details,
-      confirmLabel:
-        custom?.confirmLabel ||
-        (isMobileViewport() ? tAuth('signInPage.homeLabel') : tAuth('signInPage.openDashboardNow')),
+      confirmLabel: custom?.confirmLabel || tAuth('signInPage.openDashboardNow'),
       redirectHomeOnClose: true,
     });
   }
 
-  async function finalizeLoginNotice() {
+  async function finalizeLoginNotice(targetOverride?: string) {
     const modal = noticeModal;
     if (!modal) return;
     setRoleSwitchBusy(false);
@@ -270,7 +268,10 @@ export function SignInForm() {
     setNoticeModal(null);
     if (shouldGoHome) {
       redirectCleanupRef.current?.();
-      redirectCleanupRef.current = navigateWithHardFallback(router, getPostLoginTarget());
+      redirectCleanupRef.current = navigateWithHardFallback(
+        router,
+        targetOverride || getPostLoginTarget()
+      );
     }
   }
 
@@ -1601,7 +1602,9 @@ export function SignInForm() {
         details={noticeModal?.details}
         busy={roleSwitchBusy}
         confirmLabel={noticeModal?.confirmLabel || tAuth('signInPage.openDashboardNow')}
-        onConfirm={finalizeLoginNotice}
+        secondaryLabel={tAuth('signInPage.homeLabel')}
+        onConfirm={() => finalizeLoginNotice('/dashboard')}
+        onSecondary={() => finalizeLoginNotice('/')}
         onClose={() => {
           void finalizeLoginNotice();
         }}
