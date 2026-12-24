@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   RefreshCw,
   X,
@@ -361,7 +360,6 @@ export function MobileDashboardHome({
   const tDash = useTranslations('Dashboard');
   const tIconEditor = useTranslations('MobileIconEditor');
   const [activeSheet, setActiveSheet] = useState<MobileSheetId>(null);
-  const [moreExpanded, setMoreExpanded] = useState(false);
   const roleAccess = resolveDashboardRoleAccess(
     {
       ...user,
@@ -827,11 +825,6 @@ export function MobileDashboardHome({
     .map((id) => memberTileById[id])
     .filter(Boolean);
 
-  // 2. More Section (4-col iconic grid)
-  const functionalPageTiles: DashboardIconTile[] = resolvedMemberIcons.more
-    .map((id) => memberTileById[id])
-    .filter(Boolean);
-
   return (
     <div className="space-y-3.5">
       {/* Architecture-Aligned 6-Slide Mobile Dashboard Banner */}
@@ -1191,78 +1184,7 @@ export function MobileDashboardHome({
         )}
       </section>
 
-      {/* 5. More Section (4-col iconic grid, primarily collapsed) */}
-      {functionalPageTiles.length > 0 && (() => {
-        const morePendingCount = functionalPageTiles.reduce(
-          (sum, tile) => sum + (typeof tile.badge === 'number' && tile.badge > 0 ? tile.badge : 0),
-          0
-        );
-        const hasUrgentMoreBadge = functionalPageTiles.some(
-          (tile) => tile.badgeBlink === 'red' && typeof tile.badge === 'number' && tile.badge > 0
-        );
-
-        return (
-          <section aria-label={tDash('mobile.more')} className="space-y-2">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('selection');
-                setMoreExpanded((prev) => !prev);
-              }}
-              aria-expanded={moreExpanded}
-              aria-controls="mfs-more-grid"
-              className="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white/95 dark:bg-[#001E2B]/94 border border-slate-200/80 dark:border-[#163948] shadow-[0_2px_10px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_14px_-8px_rgba(0,10,15,0.55)] hover:bg-slate-50 dark:hover:bg-[#02232D] active:scale-[0.99] flex items-center justify-between gap-2 transition-all cursor-pointer"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate">
-                  {tDash('mobile.more')}
-                </span>
-                <span className="font-mono text-xs tabular-nums text-slate-400 dark:text-slate-500">
-                  ({functionalPageTiles.length})
-                </span>
-                {morePendingCount > 0 && (
-                  <span
-                    className={`min-w-[18px] h-[18px] px-1.5 rounded-full font-mono text-[10px] font-bold tabular-nums text-white inline-flex items-center justify-center ${
-                      hasUrgentMoreBadge
-                        ? 'bg-red-600 dark:bg-red-500'
-                        : 'bg-amber-600'
-                    }`}
-                  >
-                    {morePendingCount > 99 ? '99+' : morePendingCount}
-                  </span>
-                )}
-              </div>
-              <ChevronDown
-                className={`w-4 h-4 text-slate-500 dark:text-slate-400 transition-transform duration-200 shrink-0 ${
-                  moreExpanded ? 'rotate-180' : ''
-                }`}
-                aria-hidden="true"
-              />
-            </button>
-
-            <AnimatePresence initial={false}>
-              {moreExpanded && (
-                <motion.div
-                  id="mfs-more-grid"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                  className="overflow-hidden"
-                >
-                  <div className="mfs-icon-grid-4 pt-1">
-                    {functionalPageTiles.map((tile) => (
-                      <MfsGridTileButton key={tile.id} tile={tile} compact />
-                    ))}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </section>
-        );
-      })()}
-
-      {/* 6. Recent Activity Tap-List */}
+      {/* 5. Recent Activity Tap-List */}
       <section aria-label={tDash('mobile.recentActivity')} className="space-y-2">
         <div className="flex items-center justify-between px-0.5">
           <h2 className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
