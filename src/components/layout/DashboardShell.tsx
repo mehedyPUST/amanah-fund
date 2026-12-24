@@ -55,9 +55,11 @@ import { MobileDashboardHome } from './MobileDashboardHome.tsx';
 import {
   BalanceSheetIcon,
   HomeTabIcon,
+  MeetingsIcon,
+  MemberRegistryIcon,
   MyAmanahIcon,
   NotificationBellIcon,
-  TransactionHistoryIcon,
+  SiteSettingsIcon,
 } from '../dashboard/MobileTileIcons.tsx';
 import { MyAmanahView, type MyAmanahTab } from '../dashboard/MyAmanahView.tsx';
 import {
@@ -94,6 +96,7 @@ import type {
 import { formatDateTime, formatMoney } from '../../utils/format.ts';
 import { getWorkspaceToken } from '../../utils/googleWorkspace.ts';
 import { triggerHaptic } from '../../utils/haptics.ts';
+import { getMeetingTimestampMs, normalizeMeetingStatus } from '../../utils/meetings.ts';
 import {
   isMobileViewport,
   navigateWithHardFallback,
@@ -1186,12 +1189,9 @@ export function DashboardShell() {
       if (toId === 'member-profile') return 1;
       if (fromId === 'member-profile') return -1;
 
-      const mobileOrder: DashboardSectionId[] = [
-        'fund-overview',
-        hasMemberRole ? 'my-amanah' : 'balance-sheet',
-        'balance-sheet',
-        'notifications',
-      ];
+      const mobileOrder: DashboardSectionId[] = isAdminOnly
+        ? ['fund-overview', 'member-registry', 'site-settings', 'meetings', 'notifications']
+        : ['fund-overview', 'my-amanah', 'meetings', 'balance-sheet', 'notifications'];
       const fromMobileIdx = mobileOrder.indexOf(fromId);
       const toMobileIdx = mobileOrder.indexOf(toId);
       if (isMobileViewport() && fromMobileIdx !== -1 && toMobileIdx !== -1) {
@@ -1205,7 +1205,7 @@ export function DashboardShell() {
       }
       return 0;
     },
-    [hasMemberRole, visibleNav]
+    [isAdminOnly, visibleNav]
   );
 
   const openAccessDeniedView = useCallback(
@@ -2149,6 +2149,14 @@ export function DashboardShell() {
     }
     if (sectionId === 'site-settings' && isAdmin) {
       return overview.treasury.emailQueueAttentionCount || 0;
+    }
+    if (sectionId === 'meetings') {
+      const cutoffMs = Date.now() - 2 * 60 * 60 * 1000;
+      return meetings.filter(
+        (m) =>
+          normalizeMeetingStatus(m.status) === 'scheduled' &&
+          getMeetingTimestampMs(m.scheduledFor) > cutoffMs
+      ).length;
     }
     return 0;
   };
@@ -3622,63 +3630,114 @@ export function DashboardShell() {
         aria-label={tNav('primaryNav')}
         className="lg:hidden shrink-0 z-30 bg-white/98 dark:bg-[#001E2B]/98 border-t border-slate-200/85 dark:border-[#163948] shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_-10px_28px_-12px_rgba(0,10,15,0.65)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
-        <div className="grid grid-cols-4 h-[60px] items-stretch px-1">
-          {(
-            [
-              {
-                id: 'overview',
-                label: tNav('overview'),
-                Icon: HomeTabIcon,
-                target: 'fund-overview' as DashboardSectionId,
-                active: activeSection === 'fund-overview',
-                badge: 0,
-                priorityBlink: false,
-              },
-              hasMemberRole
-                ? {
-                    id: 'my-amanah',
-                    label: tNav('myAmanah'),
-                    Icon: MyAmanahIcon,
-                    target: 'my-amanah' as DashboardSectionId,
-                    active: !accessDeniedState && activeSection === 'my-amanah',
-                    badge: 0,
-                    priorityBlink: false,
-                  }
-                : {
-                    id: 'transactions',
-                    label: tNav('transactions'),
-                    Icon: TransactionHistoryIcon,
-                    target: 'transaction-history' as DashboardSectionId,
-                    active:
-                      !accessDeniedState &&
-                      activeSection === 'balance-sheet' &&
-                      activeLedgerTab === 'transactions',
-                    badge: 0,
-                    priorityBlink: false,
-                  },
-              {
-                id: 'balance-sheet',
-                label: tNav('balanceSheet'),
-                Icon: BalanceSheetIcon,
-                target: 'balance-sheet' as DashboardSectionId,
-                active:
-                  !accessDeniedState &&
-                  activeSection === 'balance-sheet' &&
-                  (hasMemberRole ? true : activeLedgerTab !== 'transactions'),
-                badge: 0,
-                priorityBlink: false,
-              },
-              {
-                id: 'notifications',
-                label: tNav('notifications'),
-                Icon: NotificationBellIcon,
-                target: 'notifications' as DashboardSectionId,
-                active: activeSection === 'notifications',
-                badge: pendingBadgeCount('notifications'),
-                priorityBlink:
-                  pendingBadgeCount('notifications') > 0 && hasUnreadPriorityNotification,
-              },
-            ] as const
+        <div className="grid grid-cols-5 h-[62px] items-stretch px-0.5">
+          {(isAdminOnly
+            ? [
+                {
+                  id: 'overview',
+                  label: tNav('mobileTabs.home'),
+                  ariaLabel: tNav('overview'),
+                  Icon: HomeTabIcon,
+                  target: 'fund-overview' as DashboardSectionId,
+                  active: activeSection === 'fund-overview',
+                  badge: 0,
+                  priorityBlink: false,
+                },
+                {
+                  id: 'member-registry',
+                  label: tNav('mobileTabs.users'),
+                  ariaLabel: tNav('userManagement'),
+                  Icon: MemberRegistryIcon,
+                  target: 'member-registry' as DashboardSectionId,
+                  active: !accessDeniedState && activeSection === 'member-registry',
+                  badge: pendingBadgeCount('member-registry'),
+                  priorityBlink: false,
+                },
+                {
+                  id: 'site-settings',
+                  label: tNav('mobileTabs.settings'),
+                  ariaLabel: tNav('siteSettings'),
+                  Icon: SiteSettingsIcon,
+                  target: 'site-settings' as DashboardSectionId,
+                  active: !accessDeniedState && activeSection === 'site-settings',
+                  badge: pendingBadgeCount('site-settings'),
+                  priorityBlink: false,
+                },
+                {
+                  id: 'meetings',
+                  label: tNav('mobileTabs.meetings'),
+                  ariaLabel: tNav('meetings'),
+                  Icon: MeetingsIcon,
+                  target: 'meetings' as DashboardSectionId,
+                  active: !accessDeniedState && activeSection === 'meetings',
+                  badge: pendingBadgeCount('meetings'),
+                  priorityBlink: false,
+                },
+                {
+                  id: 'notifications',
+                  label: tNav('mobileTabs.alerts'),
+                  ariaLabel: tNav('notifications'),
+                  Icon: NotificationBellIcon,
+                  target: 'notifications' as DashboardSectionId,
+                  active: activeSection === 'notifications',
+                  badge: pendingBadgeCount('notifications'),
+                  priorityBlink:
+                    pendingBadgeCount('notifications') > 0 && hasUnreadPriorityNotification,
+                },
+              ]
+            : [
+                {
+                  id: 'overview',
+                  label: tNav('mobileTabs.home'),
+                  ariaLabel: tNav('overview'),
+                  Icon: HomeTabIcon,
+                  target: 'fund-overview' as DashboardSectionId,
+                  active: activeSection === 'fund-overview',
+                  badge: 0,
+                  priorityBlink: false,
+                },
+                {
+                  id: 'my-amanah',
+                  label: tNav('mobileTabs.amanah'),
+                  ariaLabel: tNav('myAmanah'),
+                  Icon: MyAmanahIcon,
+                  target: 'my-amanah' as DashboardSectionId,
+                  active: !accessDeniedState && activeSection === 'my-amanah',
+                  badge: pendingBadgeCount('my-amanah'),
+                  priorityBlink: false,
+                },
+                {
+                  id: 'meetings',
+                  label: tNav('mobileTabs.meetings'),
+                  ariaLabel: tNav('meetings'),
+                  Icon: MeetingsIcon,
+                  target: 'meetings' as DashboardSectionId,
+                  active: !accessDeniedState && activeSection === 'meetings',
+                  badge: pendingBadgeCount('meetings'),
+                  priorityBlink: false,
+                },
+                {
+                  id: 'balance-sheet',
+                  label: tNav('mobileTabs.sheet'),
+                  ariaLabel: tNav('balanceSheet'),
+                  Icon: BalanceSheetIcon,
+                  target: 'balance-sheet' as DashboardSectionId,
+                  active: !accessDeniedState && activeSection === 'balance-sheet',
+                  badge: 0,
+                  priorityBlink: false,
+                },
+                {
+                  id: 'notifications',
+                  label: tNav('mobileTabs.alerts'),
+                  ariaLabel: tNav('notifications'),
+                  Icon: NotificationBellIcon,
+                  target: 'notifications' as DashboardSectionId,
+                  active: activeSection === 'notifications',
+                  badge: pendingBadgeCount('notifications'),
+                  priorityBlink:
+                    pendingBadgeCount('notifications') > 0 && hasUnreadPriorityNotification,
+                },
+              ]
           ).map((tab) => {
             const Icon = tab.Icon;
             const isTapActive = mobileTabTap?.id === tab.id;
@@ -3693,9 +3752,9 @@ export function DashboardShell() {
                   }
                   navigateToPage(tab.target, false);
                 }}
-                aria-label={tab.badge > 0 ? `${tab.label} (${tab.badge})` : tab.label}
+                aria-label={tab.badge > 0 ? `${tab.ariaLabel} (${tab.badge})` : tab.ariaLabel}
                 aria-current={tab.active ? 'page' : undefined}
-                className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
+                className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-0.5 transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
                   tab.active
                     ? 'text-emerald-700 dark:text-[#00ED64] [--amanah-icon-accent:#059669] dark:[--amanah-icon-accent:#13AA52]'
                     : 'text-slate-500 dark:text-[#9FB3C0] hover:text-slate-700 dark:hover:text-[#E3FCF7] [--amanah-icon-accent:currentColor]'
@@ -3719,10 +3778,10 @@ export function DashboardShell() {
                     layoutId="mobile-footer-active-line"
                     transition={{ type: 'spring', stiffness: 460, damping: 36 }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-3 right-3 sm:left-5 sm:right-5 h-[2.5px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.35)] dark:shadow-none"
+                    className="pointer-events-none absolute top-0 left-2.5 right-2.5 sm:left-4 sm:right-4 h-[2.5px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.35)] dark:shadow-none"
                   />
                 )}
-                <span className="relative z-10 h-full max-w-full inline-flex flex-col items-center justify-center gap-1 pt-1.5 pb-1">
+                <span className="relative z-10 h-full max-w-full inline-flex flex-col items-center justify-center gap-0.5 pt-1.5 pb-1">
                   <span className="relative inline-flex items-center justify-center w-6 h-6 transition-transform duration-150">
                     <Icon
                       strokeWidth={tab.active ? 1.95 : 1.65}
@@ -3756,7 +3815,7 @@ export function DashboardShell() {
                     )}
                   </span>
                   <span
-                    className={`max-w-full truncate text-xs leading-tight tracking-tight whitespace-nowrap ${
+                    className={`max-w-full truncate text-[10.5px] sm:text-[11px] leading-tight tracking-tight whitespace-nowrap ${
                       tab.active ? 'font-semibold' : 'font-medium'
                     }`}
                   >

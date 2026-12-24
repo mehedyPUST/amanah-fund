@@ -234,6 +234,15 @@
     "emailQueue": "ইমেইল কিউ",
     "siteActivity": "সাইট অ্যাক্টিভিটি",
     "auditLogs": "অডিট লগ",
+    "mobileTabs": {
+      "home": "সারসংক্ষেপ",
+      "amanah": "আমানাহ্",
+      "meetings": "মিটিং",
+      "sheet": "ব্যালেন্স",
+      "users": "ইউজার",
+      "settings": "সেটিংস",
+      "alerts": "নোটিফিকেশন"
+    },
     "ledgerTabs": {
       "tablistAria": "আর্থিক হিসাব বিভাগ",
       "sheet": "ব্যালেন্স শিট",

@@ -234,6 +234,15 @@
     "emailQueue": "Email Queue",
     "siteActivity": "Site Activity",
     "auditLogs": "Audit Logs",
+    "mobileTabs": {
+      "home": "Home",
+      "amanah": "Amanah",
+      "meetings": "Meetings",
+      "sheet": "Sheet",
+      "users": "Users",
+      "settings": "Settings",
+      "alerts": "Alerts"
+    },
     "ledgerTabs": {
       "tablistAria": "Financial ledger sections",
       "sheet": "Balance Sheet",

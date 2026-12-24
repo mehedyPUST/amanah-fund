@@ -3,8 +3,13 @@ import enMessages from '../src/i18n/messages/en.json' with { type: 'json' };
 import bnMessages from '../src/i18n/messages/bn.json' with { type: 'json' };
 import {
   areMobileOverviewConfigsEqual,
+  DEFAULT_MOBILE_ACCOUNTS_OVERVIEW_ICONS,
   DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS,
+  DEFAULT_MOBILE_BANK_OVERVIEW_ICONS,
+  DEFAULT_MOBILE_BANK_SMS_OVERVIEW_ICONS,
+  DEFAULT_MOBILE_DUAL_ADMIN_MEMBER_OVERVIEW_ICONS,
   DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS,
+  DEFAULT_MOBILE_SHURA_OVERVIEW_ICONS,
   filterMobileTileCatalog,
   MOBILE_MEMBER_TILE_CATALOG,
   resolveMemberMobileOverviewIcons,
@@ -264,5 +269,101 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
     const bnKeys = Object.keys(bnMessages.MobileIconEditor).sort();
     expect(enKeys).toEqual(bnKeys);
     expect(enKeys).toContain('clearSearch');
+
+    const enTabKeys = Object.keys(enMessages.Navigation.mobileTabs).sort();
+    const bnTabKeys = Object.keys(bnMessages.Navigation.mobileTabs).sort();
+    expect(enTabKeys).toEqual(bnTabKeys);
+    expect(enTabKeys).toEqual(['alerts', 'amanah', 'home', 'meetings', 'settings', 'sheet', 'users']);
+  });
+
+  it('defines 7 distinct role default grids with 8 unique services, no duplicates, monthly-payment-orders, and Meetings before Polls', () => {
+    const allDefaults = [
+      DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS,
+      DEFAULT_MOBILE_SHURA_OVERVIEW_ICONS,
+      DEFAULT_MOBILE_ACCOUNTS_OVERVIEW_ICONS,
+      DEFAULT_MOBILE_BANK_SMS_OVERVIEW_ICONS,
+      DEFAULT_MOBILE_BANK_OVERVIEW_ICONS,
+      DEFAULT_MOBILE_DUAL_ADMIN_MEMBER_OVERVIEW_ICONS,
+      DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS,
+    ];
+
+    for (const cfg of allDefaults) {
+      expect(cfg.services).toHaveLength(8);
+      const combined = [...cfg.services, ...cfg.more];
+      expect(new Set(combined).size).toBe(combined.length);
+      expect(combined).toContain('monthly-payment-orders');
+
+      const meetingsIdx = combined.indexOf('meetings');
+      const votingIdx = combined.indexOf('voting');
+      expect(meetingsIdx).toBeGreaterThanOrEqual(0);
+      expect(votingIdx).toBeGreaterThanOrEqual(0);
+      expect(meetingsIdx).toBeLessThan(votingIdx);
+    }
+
+    expect(
+      filterMobileTileCatalog({ allowManagerTiles: false, allowAdminTiles: false }).map(
+        (i) => i.id
+      )
+    ).toContain('monthly-payment-orders');
+    expect(
+      filterMobileTileCatalog({ allowManagerTiles: true, allowAdminTiles: true }).map(
+        (i) => i.id
+      )
+    ).toContain('monthly-payment-orders');
+  });
+
+  it('keeps memberOnly tiles for dual-role admin+member while stripping them for pure admin', () => {
+    const dualResolved = resolveMemberMobileOverviewIcons({
+      userIcons: null,
+      coopIcons: null,
+      isManager: true,
+      isAdmin: true,
+      hasMemberRole: true,
+    });
+    expect(dualResolved).toEqual(DEFAULT_MOBILE_DUAL_ADMIN_MEMBER_OVERVIEW_ICONS);
+    expect(dualResolved.services).toContain('my-amanah');
+    expect(dualResolved.services).toContain('pay-monthly-contribution');
+    expect(dualResolved.services).toContain('qard-hasan');
+    expect(dualResolved.services).toContain('site-settings');
+
+    const pureAdminResolved = resolveMemberMobileOverviewIcons({
+      userIcons: null,
+      coopIcons: null,
+      isManager: true,
+      isAdmin: true,
+      hasMemberRole: false,
+    });
+    expect(pureAdminResolved).toEqual(DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS);
+    const pureAdminAll = [...pureAdminResolved.services, ...pureAdminResolved.more];
+    expect(pureAdminAll).not.toContain('my-amanah');
+    expect(pureAdminAll).not.toContain('pay-monthly-contribution');
+    expect(pureAdminAll).not.toContain('qard-hasan');
+    expect(pureAdminAll).not.toContain('request-loan');
+  });
+
+  it('unions permitted committee tiles for multi-committee members without personal overrides or duplicates', () => {
+    const multiCommittee = resolveMemberMobileOverviewIcons({
+      userIcons: null,
+      coopIcons: null,
+      isManager: true,
+      isAdmin: false,
+      isGovernanceCommittee: true,
+      isAccountsMember: true,
+      isShuraMember: true,
+      isBankHolderMember: true,
+      isSmsReceiver: true,
+    });
+    const combined = [...multiCommittee.services, ...multiCommittee.more];
+    expect(new Set(combined).size).toBe(combined.length);
+    for (const expectedId of [
+      'committee-desk',
+      'member-registry',
+      'review-qard-hasan',
+      'verify-contributions',
+      'verify-installments',
+      'approval-queues',
+    ]) {
+      expect(combined).toContain(expectedId);
+    }
   });
 });

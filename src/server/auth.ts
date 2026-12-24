@@ -128,8 +128,18 @@ export function sanitizeUser(
               effectiveRole === 'admin' ||
               safeSessionRole === 'shura_member' ||
               safeSessionRole === 'accounts_committee' ||
-              safeSessionRole === 'bank_holder',
+              safeSessionRole === 'bank_holder' ||
+              (!options?.sessionRoleLocked &&
+                Boolean(
+                  availableSessionRoles?.some(
+                    (r) =>
+                      r === 'shura_member' ||
+                      r === 'accounts_committee' ||
+                      r === 'bank_holder'
+                  )
+                )),
             allowAdminTiles: effectiveRole === 'admin',
+            hasMemberRole: grantedRoles.includes('member'),
           }),
         }
       : {}),

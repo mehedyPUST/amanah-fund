@@ -10,6 +10,7 @@ export type MobileMemberTileNavKey =
   | 'myAmanah'
   | 'members'
   | 'balanceSheet'
+  | 'monthlyPaymentOrders'
   | 'transactions'
   | 'statistics'
   | 'committees'
@@ -120,6 +121,12 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     navKey: 'balanceSheet',
     iconBgClass: MEDALLION_TEAL_BG,
     iconColorClass: MEDALLION_TEAL_ICON,
+  },
+  {
+    id: 'monthly-payment-orders',
+    navKey: 'monthlyPaymentOrders',
+    iconBgClass: MEDALLION_SKY_BG,
+    iconColorClass: MEDALLION_SKY_ICON,
   },
   {
     id: 'statistics',
@@ -288,54 +295,252 @@ const ADMIN_VALID_IDS = new Set<MobileMemberTileId>(
 
 export const DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
-    // Row 1: Personal hub, ledger, balance sheet & chart-first analytics
+    // Row 1: Personal hub, contributions, Qard Hasan & live meetings
     'my-amanah',
-    'transaction-history',
-    'balance-sheet',
-    'statistics',
-    // Row 2: Shura governance & cooperative community
-    'voting',
+    'pay-monthly-contribution',
+    'qard-hasan',
     'meetings',
-    'members',
-    'committees',
+    // Row 2: Loan request, polls, balance sheet & transactions
+    'request-loan',
+    'voting',
+    'balance-sheet',
+    'transaction-history',
   ],
   more: [
-    // Account, alerts & cooperative reference
+    // Analytics, directory, sheets & cooperative tools
+    'statistics',
+    'members',
+    'committees',
+    'monthly-payment-orders',
+    'approval-queues',
+    'monthly-pulse',
+    'active-borrowers',
+    // Account, alerts & public portal reference
     'notifications',
     'my-profile',
     'charter',
+    'how-it-works',
+    'about',
     'faq',
+    'public-website',
+  ],
+};
+
+export const DEFAULT_MOBILE_SHURA_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
+  services: [
+    // Row 1: Shura desk, loan reviews, member registry & meetings
+    'committee-desk',
+    'review-qard-hasan',
+    'member-registry',
+    'meetings',
+    // Row 2: Personal member actions & polls
+    'my-amanah',
+    'pay-monthly-contribution',
+    'qard-hasan',
+    'voting',
+  ],
+  more: [
+    'balance-sheet',
+    'approval-queues',
+    'request-loan',
+    'transaction-history',
+    'statistics',
+    'members',
+    'monthly-payment-orders',
+    'monthly-pulse',
+    'active-borrowers',
+    'notifications',
+    'my-profile',
+    'charter',
+    'how-it-works',
+    'about',
+    'faq',
+    'public-website',
+  ],
+};
+
+export const DEFAULT_MOBILE_ACCOUNTS_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
+  services: [
+    // Row 1: Accounts desk & verification queues
+    'committee-desk',
+    'verify-contributions',
+    'verify-installments',
+    'review-qard-hasan',
+    // Row 2: Monthly payment orders, registry, personal hub & meetings
+    'monthly-payment-orders',
+    'member-registry',
+    'my-amanah',
+    'meetings',
+  ],
+  more: [
+    'voting',
+    'approval-queues',
+    'pay-monthly-contribution',
+    'qard-hasan',
+    'request-loan',
+    'balance-sheet',
+    'transaction-history',
+    'statistics',
+    'members',
+    'monthly-pulse',
+    'active-borrowers',
+    'notifications',
+    'my-profile',
+    'charter',
+    'how-it-works',
+    'about',
+    'faq',
+    'public-website',
+  ],
+};
+
+export const DEFAULT_MOBILE_BANK_SMS_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
+  services: [
+    // Row 1: Bank desk, SMS-enabled verification & queues
+    'committee-desk',
+    'verify-contributions',
+    'verify-installments',
+    'approval-queues',
+    // Row 2: Personal hub & live meetings
+    'my-amanah',
+    'pay-monthly-contribution',
+    'qard-hasan',
+    'meetings',
+  ],
+  more: [
+    'voting',
+    'request-loan',
+    'balance-sheet',
+    'transaction-history',
+    'statistics',
+    'monthly-payment-orders',
+    'members',
+    'monthly-pulse',
+    'active-borrowers',
+    'notifications',
+    'my-profile',
+    'charter',
+    'how-it-works',
+    'about',
+    'faq',
+    'public-website',
+  ],
+};
+
+export const DEFAULT_MOBILE_BANK_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
+  services: [
+    // Row 1: Bank custody desk & personal member hub
+    'committee-desk',
+    'my-amanah',
+    'pay-monthly-contribution',
+    'qard-hasan',
+    // Row 2: Meetings, polls, balance sheet & transactions
+    'meetings',
+    'voting',
+    'balance-sheet',
+    'transaction-history',
+  ],
+  more: [
+    'statistics',
+    'request-loan',
+    'monthly-payment-orders',
+    'members',
+    'monthly-pulse',
+    'active-borrowers',
+    'notifications',
+    'my-profile',
+    'charter',
+    'how-it-works',
+    'about',
+    'faq',
+    'public-website',
+  ],
+};
+
+export const DEFAULT_MOBILE_DUAL_ADMIN_MEMBER_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
+  services: [
+    // Row 1: Core admin & oversight tools
+    'committee-desk',
+    'member-registry',
+    'site-settings',
+    'site-activity',
+    // Row 2: Personal member actions & meetings
+    'my-amanah',
+    'pay-monthly-contribution',
+    'qard-hasan',
+    'meetings',
+  ],
+  more: [
+    'voting',
+    'request-loan',
+    'verify-contributions',
+    'review-qard-hasan',
+    'verify-installments',
+    'approval-queues',
+    'balance-sheet',
+    'transaction-history',
+    'statistics',
+    'monthly-payment-orders',
+    'members',
+    'committees',
+    'monthly-pulse',
+    'active-borrowers',
+    'notifications',
+    'my-profile',
+    'charter',
+    'how-it-works',
+    'about',
+    'faq',
+    'public-website',
   ],
 };
 
 export const DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
-    // Row 1: Core admin & Hisab operations
+    // Row 1: Core admin & registry operations
     'committee-desk',
     'member-registry',
     'site-settings',
     'site-activity',
-    // Row 2: Treasury oversight, analytics & active voting
-    'transaction-history',
+    // Row 2: Queues, meetings, balance sheet & analytics
+    'approval-queues',
+    'meetings',
     'balance-sheet',
     'statistics',
-    'voting',
   ],
   more: [
-    // Community, structure & reference
-    'meetings',
+    'voting',
+    'verify-contributions',
+    'review-qard-hasan',
+    'verify-installments',
+    'transaction-history',
+    'monthly-payment-orders',
     'members',
     'committees',
-    'charter',
-    // Account & alerts
+    'monthly-pulse',
+    'active-borrowers',
     'notifications',
     'my-profile',
+    'charter',
+    'how-it-works',
+    'about',
+    'faq',
+    'public-website',
   ],
 };
 
 const MANAGER_EXTRA_TILES: readonly MobileMemberTileId[] = [
   'committee-desk',
   'member-registry',
+];
+
+const COMMITTEE_UNION_TILES: readonly MobileMemberTileId[] = [
+  'committee-desk',
+  'member-registry',
+  'review-qard-hasan',
+  'verify-contributions',
+  'verify-installments',
+  'approval-queues',
 ];
 
 const LEGACY_MOBILE_TILE_ID_MAP: Record<string, MobileMemberTileId> = {
@@ -355,6 +560,7 @@ function resolveCanonicalMobileTileId(rawId: string): MobileMemberTileId {
 export interface MobileTileAccessOptions {
   allowManagerTiles?: boolean;
   allowAdminTiles?: boolean;
+  hasMemberRole?: boolean;
   isGovernanceCommittee?: boolean;
   isAccountsMember?: boolean;
   isShuraMember?: boolean;
@@ -370,7 +576,8 @@ export function isMobileTileAllowed(
   const allowAdminTiles = Boolean(options?.allowAdminTiles);
 
   if (allowAdminTiles) {
-    return !item.memberOnly && (allowManagerTiles || !item.managerOnly);
+    const allowMemberTiles = options?.hasMemberRole === true;
+    return (allowMemberTiles || !item.memberOnly) && (allowManagerTiles || !item.managerOnly);
   }
   if (item.adminOnly) {
     return false;
@@ -466,15 +673,16 @@ export function sanitizeMobileMemberOverviewIcons(
     options?.isBankHolderMember !== undefined ||
     options?.isSmsReceiver !== undefined;
 
-  const allowed = hasCommitteeDetail
-    ? new Set<MobileMemberTileId>(
-        filterMobileTileCatalog(options).map((item) => item.id)
-      )
-    : options?.allowAdminTiles
-      ? ADMIN_VALID_IDS
-      : options?.allowManagerTiles
-        ? MANAGER_VALID_IDS
-        : NON_MANAGER_VALID_IDS;
+  const allowed =
+    hasCommitteeDetail || (options?.allowAdminTiles && options?.hasMemberRole)
+      ? new Set<MobileMemberTileId>(
+          filterMobileTileCatalog(options).map((item) => item.id)
+        )
+      : options?.allowAdminTiles
+        ? ADMIN_VALID_IDS
+        : options?.allowManagerTiles
+          ? MANAGER_VALID_IDS
+          : NON_MANAGER_VALID_IDS;
 
   const seen = new Set<MobileMemberTileId>();
 
@@ -501,6 +709,7 @@ export function resolveMemberMobileOverviewIcons(params: {
   coopIcons?: MobileMemberOverviewIconsConfig | null;
   isManager: boolean;
   isAdmin?: boolean;
+  hasMemberRole?: boolean;
   isGovernanceCommittee?: boolean;
   isAccountsMember?: boolean;
   isShuraMember?: boolean;
@@ -512,6 +721,7 @@ export function resolveMemberMobileOverviewIcons(params: {
     coopIcons,
     isManager,
     isAdmin = false,
+    hasMemberRole = false,
     isGovernanceCommittee,
     isAccountsMember,
     isShuraMember,
@@ -520,13 +730,18 @@ export function resolveMemberMobileOverviewIcons(params: {
   } = params;
 
   if (isAdmin) {
+    const adminOptions: MobileTileAccessOptions = {
+      allowManagerTiles: true,
+      allowAdminTiles: true,
+      hasMemberRole,
+    };
     const sanitizedAdmin = userIcons
-      ? sanitizeMobileMemberOverviewIcons(userIcons, {
-          allowManagerTiles: true,
-          allowAdminTiles: true,
-        })
+      ? sanitizeMobileMemberOverviewIcons(userIcons, adminOptions)
       : null;
-    const base = sanitizedAdmin ?? DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS;
+    const defaultAdminConfig = hasMemberRole
+      ? DEFAULT_MOBILE_DUAL_ADMIN_MEMBER_OVERVIEW_ICONS
+      : DEFAULT_MOBILE_ADMIN_OVERVIEW_ICONS;
+    const base = sanitizedAdmin ?? defaultAdminConfig;
     return {
       services: [...base.services],
       more: [...base.more],
@@ -536,6 +751,7 @@ export function resolveMemberMobileOverviewIcons(params: {
   const accessOptions: MobileTileAccessOptions = {
     allowManagerTiles: isManager,
     allowAdminTiles: false,
+    hasMemberRole: true,
     isGovernanceCommittee,
     isAccountsMember,
     isShuraMember,
@@ -543,27 +759,54 @@ export function resolveMemberMobileOverviewIcons(params: {
     isSmsReceiver,
   };
 
+  const hasCommitteeDetail =
+    isGovernanceCommittee !== undefined ||
+    isAccountsMember !== undefined ||
+    isShuraMember !== undefined ||
+    isBankHolderMember !== undefined ||
+    isSmsReceiver !== undefined;
+
+  const hasSpecificCommitteeSeat =
+    Boolean(isAccountsMember) ||
+    Boolean(isShuraMember) ||
+    Boolean(isBankHolderMember) ||
+    Boolean(isSmsReceiver);
+
+  const roleDefaultConfig: MobileMemberOverviewIconsConfig = isAccountsMember
+    ? DEFAULT_MOBILE_ACCOUNTS_OVERVIEW_ICONS
+    : isShuraMember
+      ? DEFAULT_MOBILE_SHURA_OVERVIEW_ICONS
+      : isBankHolderMember && isSmsReceiver
+        ? DEFAULT_MOBILE_BANK_SMS_OVERVIEW_ICONS
+        : isBankHolderMember
+          ? DEFAULT_MOBILE_BANK_OVERVIEW_ICONS
+          : DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS;
+
   const sanitizedUser = userIcons
     ? sanitizeMobileMemberOverviewIcons(userIcons, accessOptions)
     : null;
-  const sanitizedCoop = coopIcons
-    ? sanitizeMobileMemberOverviewIcons(coopIcons, {
-        ...accessOptions,
-        allowManagerTiles: false,
-        isGovernanceCommittee:
-          isGovernanceCommittee !== undefined ? false : undefined,
-        isAccountsMember: isAccountsMember !== undefined ? false : undefined,
-        isShuraMember: isShuraMember !== undefined ? false : undefined,
-        isBankHolderMember,
-        isSmsReceiver,
-      })
-    : null;
+  const sanitizedCoop =
+    coopIcons && (!hasCommitteeDetail || !hasSpecificCommitteeSeat)
+      ? sanitizeMobileMemberOverviewIcons(coopIcons, {
+          ...accessOptions,
+          allowManagerTiles: false,
+          isGovernanceCommittee:
+            isGovernanceCommittee !== undefined ? false : undefined,
+          isAccountsMember: isAccountsMember !== undefined ? false : undefined,
+          isShuraMember: isShuraMember !== undefined ? false : undefined,
+          isBankHolderMember,
+          isSmsReceiver,
+        })
+      : null;
 
   const base =
     sanitizedUser ??
-    sanitizedCoop ??
-    sanitizeMobileMemberOverviewIcons(DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS, accessOptions) ??
-    DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS;
+    (hasCommitteeDetail && hasSpecificCommitteeSeat
+      ? sanitizeMobileMemberOverviewIcons(roleDefaultConfig, accessOptions) ?? roleDefaultConfig
+      : sanitizedCoop ??
+        sanitizeMobileMemberOverviewIcons(roleDefaultConfig, accessOptions) ??
+        roleDefaultConfig);
+
   const services = base.services.filter((id) => {
     const meta = MOBILE_MEMBER_TILE_MAP[id];
     return Boolean(meta && isMobileTileAllowed(meta, accessOptions));
@@ -573,13 +816,15 @@ export function resolveMemberMobileOverviewIcons(params: {
     return Boolean(meta && isMobileTileAllowed(meta, accessOptions));
   });
 
-  // For managers who haven't customized their personal layout yet, ensure
-  // permitted manager tools are included in More so nothing disappears when coop defaults change.
+  // For managers/committee members who haven't customized their personal layout yet,
+  // union all permitted committee desk & verification tools without duplicates.
   if (isManager && !sanitizedUser) {
     const present = new Set<MobileMemberTileId>([...services, ...more]);
-    for (const mgrId of MANAGER_EXTRA_TILES) {
+    const extraCandidates = hasCommitteeDetail ? COMMITTEE_UNION_TILES : MANAGER_EXTRA_TILES;
+    for (const mgrId of extraCandidates) {
       const meta = MOBILE_MEMBER_TILE_MAP[mgrId];
       if (!present.has(mgrId) && meta && isMobileTileAllowed(meta, accessOptions)) {
+        present.add(mgrId);
         more.push(mgrId);
       }
     }

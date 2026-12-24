@@ -2337,6 +2337,7 @@ apiRouter.patch('/profile/preferences', requireAuth, async (req: AuthenticatedRe
         const cleanIcons = sanitizeMobileMemberOverviewIcons(body.mobileOverviewIcons, {
           allowManagerTiles: canUseGovernanceTiles,
           allowAdminTiles: viewer.role === 'admin',
+          hasMemberRole: userHasRole(viewer, 'member'),
         });
         if (!cleanIcons) {
           res.status(400).json({ error: 'Invalid mobile dashboard icon selection.' });

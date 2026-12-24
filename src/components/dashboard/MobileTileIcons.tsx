@@ -93,6 +93,17 @@ export function TransactionHistoryIcon({ strokeWidth = 1.75, ...props }: TileIco
   );
 }
 
+export function MonthlyPaymentOrdersIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
+  return (
+    <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>
+      <rect x="4" y="3.25" width="16" height="17.5" rx="2.75" className="amanah-icon-duotone" />
+      <path d="M8 8h8M8 12h4.75" className="amanah-icon-accent-stroke" />
+      <path d="M13.5 16.25h4.25m0 0-1.6-1.6m1.6 1.6-1.6 1.6" className="amanah-icon-accent-stroke" />
+      <circle cx="8.75" cy="16.25" r="1.25" className="amanah-icon-duotone-strong" />
+    </svg>
+  );
+}
+
 export function StatisticsIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
   return (
     <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>

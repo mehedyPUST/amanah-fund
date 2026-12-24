@@ -479,6 +479,7 @@ export function MobileDashboardHome({
     coopIcons: overview?.config.mobileMemberOverviewIcons,
     isManager: isCommitteeMember,
     isAdmin,
+    hasMemberRole: roleAccess.hasMemberRole,
     isGovernanceCommittee,
     isAccountsMember,
     isShuraMember,
@@ -708,6 +709,11 @@ export function MobileDashboardHome({
     members: makeTile('members', tNav('members'), () => onNavigate('members')),
     'balance-sheet': makeTile('balance-sheet', tNav('balanceSheet'), () =>
       onNavigate('balance-sheet')
+    ),
+    'monthly-payment-orders': makeTile(
+      'monthly-payment-orders',
+      tNav('monthlyPaymentOrders'),
+      () => onNavigate('monthly-payment-orders')
     ),
     'transaction-history': makeTile('transaction-history', tNav('transactions'), () =>
       onNavigate('transaction-history')

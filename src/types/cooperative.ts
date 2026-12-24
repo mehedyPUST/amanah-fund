@@ -50,6 +50,7 @@ export type MobileMemberTileId =
   | 'my-amanah'
   | 'members'
   | 'balance-sheet'
+  | 'monthly-payment-orders'
   | 'transaction-history'
   | 'statistics'
   | 'committees'
