@@ -220,7 +220,7 @@ export function PublicMobileBottomBar() {
   }, [menuOpen]);
 
   // Hamburger sheet holds ONLY items NOT already on the bottom bar
-  // (Home, Rules, and Dashboard live directly on the bottom bar)
+  // (Charter, Dashboard, and Home live directly on the bottom bar)
   const sheetLinks = [
     {
       href: '/about',
@@ -356,47 +356,7 @@ export function PublicMobileBottomBar() {
             </span>
           </button>
 
-          {/* 2. Home */}
-          <Link
-            href="/"
-            onClick={() => {
-              triggerHaptic('nav');
-              setMenuOpen(false);
-            }}
-            aria-current={isHomeActive && !menuOpen ? 'page' : undefined}
-            className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
-              isHomeActive && !menuOpen
-                ? 'text-emerald-700 dark:text-[#00ED64] classic:text-[#F85606]'
-                : 'text-slate-600 dark:text-[#9FB3C0] hover:text-emerald-700 dark:hover:text-[#00ED64]'
-            }`}
-          >
-            {isHomeActive && !menuOpen && (
-              <motion.span
-                layoutId="public-mobile-footer-active-line"
-                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0 left-4 right-4 sm:left-6 sm:right-6 h-[2.5px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] classic:bg-[#F85606]"
-              />
-            )}
-            <span className="inline-flex flex-col items-center justify-center gap-1 py-1.5 max-w-full">
-              <span className="inline-flex items-center justify-center w-7 h-7">
-                <Home
-                  className="w-[22px] h-[22px]"
-                  strokeWidth={isHomeActive && !menuOpen ? 2 : 1.75}
-                  aria-hidden="true"
-                />
-              </span>
-              <span
-                className={`max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight whitespace-nowrap ${
-                  isHomeActive && !menuOpen ? 'font-semibold' : 'font-medium'
-                }`}
-              >
-                {tNav('home')}
-              </span>
-            </span>
-          </Link>
-
-          {/* 3. Rules */}
+          {/* 2. Charter */}
           <Link
             href="/rules"
             onClick={() => {
@@ -436,7 +396,7 @@ export function PublicMobileBottomBar() {
             </span>
           </Link>
 
-          {/* 4. Amanah Dashboard */}
+          {/* 3. Amanah Dashboard */}
           <Link
             href={isAuthenticated ? '/dashboard' : '/login'}
             onClick={() => {
@@ -453,6 +413,46 @@ export function PublicMobileBottomBar() {
               </span>
               <span className="max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight font-semibold whitespace-nowrap">
                 {tNav('mobilePublicBar.dashboard')}
+              </span>
+            </span>
+          </Link>
+
+          {/* 4. Home */}
+          <Link
+            href="/"
+            onClick={() => {
+              triggerHaptic('nav');
+              setMenuOpen(false);
+            }}
+            aria-current={isHomeActive && !menuOpen ? 'page' : undefined}
+            className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
+              isHomeActive && !menuOpen
+                ? 'text-emerald-700 dark:text-[#00ED64] classic:text-[#F85606]'
+                : 'text-slate-600 dark:text-[#9FB3C0] hover:text-emerald-700 dark:hover:text-[#00ED64]'
+            }`}
+          >
+            {isHomeActive && !menuOpen && (
+              <motion.span
+                layoutId="public-mobile-footer-active-line"
+                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-4 right-4 sm:left-6 sm:right-6 h-[2.5px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] classic:bg-[#F85606]"
+              />
+            )}
+            <span className="inline-flex flex-col items-center justify-center gap-1 py-1.5 max-w-full">
+              <span className="inline-flex items-center justify-center w-7 h-7">
+                <Home
+                  className="w-[22px] h-[22px]"
+                  strokeWidth={isHomeActive && !menuOpen ? 2 : 1.75}
+                  aria-hidden="true"
+                />
+              </span>
+              <span
+                className={`max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight whitespace-nowrap ${
+                  isHomeActive && !menuOpen ? 'font-semibold' : 'font-medium'
+                }`}
+              >
+                {tNav('home')}
               </span>
             </span>
           </Link>
