@@ -8,6 +8,7 @@ import {
   ArrowRight,
   BadgeCheck,
   BookOpen,
+  ChevronRight,
   Compass,
   HelpCircle,
   Home,
@@ -221,9 +222,30 @@ export function PublicMobileBottomBar() {
   // Hamburger sheet holds ONLY items NOT already on the bottom bar
   // (Home, Rules, and Dashboard live directly on the bottom bar)
   const sheetLinks = [
-    { href: '/about', label: tNav('about'), Icon: Info },
-    { href: '/how-it-works', label: tNav('howItWorks'), Icon: Compass },
-    { href: '/#faq', label: tNav('faq'), Icon: HelpCircle },
+    {
+      href: '/about',
+      label: tNav('about'),
+      Icon: Info,
+      chipBox:
+        'bg-sky-50/95 border-sky-200/85 dark:bg-sky-950/45 dark:border-sky-800/70 classic:bg-sky-50 classic:border-sky-200',
+      chipIcon: 'text-sky-600 dark:text-sky-400 classic:text-sky-600',
+    },
+    {
+      href: '/how-it-works',
+      label: tNav('howItWorks'),
+      Icon: Compass,
+      chipBox:
+        'bg-teal-50/95 border-teal-200/85 dark:bg-teal-950/45 dark:border-teal-800/70 classic:bg-teal-50 classic:border-teal-200',
+      chipIcon: 'text-teal-600 dark:text-teal-400 classic:text-teal-600',
+    },
+    {
+      href: '/#faq',
+      label: tNav('faq'),
+      Icon: HelpCircle,
+      chipBox:
+        'bg-amber-50/95 border-amber-200/85 dark:bg-amber-950/45 dark:border-amber-800/70 classic:bg-amber-50 classic:border-amber-200',
+      chipIcon: 'text-amber-600 dark:text-amber-400 classic:text-amber-600',
+    },
   ];
 
   function isLinkActive(href: string): boolean {
@@ -471,56 +493,35 @@ export function PublicMobileBottomBar() {
                 onTouchStart={handleDrawerTouchStart}
                 onTouchMove={handleDrawerTouchMove}
                 onTouchEnd={handleDrawerTouchEnd}
-                className="lg:hidden fixed top-[max(0.75rem,env(safe-area-inset-top))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-[60] w-[min(84vw,320px)] max-w-[calc(100vw-1.5rem)] flex flex-col rounded-3xl overflow-hidden border border-slate-200/90 dark:border-[#163948] classic:border-[#e5e7eb] bg-white/96 dark:bg-[#001E2B]/96 classic:bg-white backdrop-blur-xl shadow-[0_18px_48px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_22px_54px_-12px_rgba(0,0,0,0.78)]"
+                className="lg:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-[60] w-[min(84vw,320px)] max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex flex-col gap-2 rounded-3xl overflow-hidden border border-slate-200/90 dark:border-[#163948] classic:border-[#e5e7eb] bg-white/96 dark:bg-[#001E2B]/96 classic:bg-white backdrop-blur-xl px-3.5 py-3 shadow-[0_18px_48px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_22px_54px_-12px_rgba(0,0,0,0.78)]"
               >
-                {/* Drawer Header */}
-                <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3.5 border-b border-slate-200/80 dark:border-[#163948]">
-                  <Link
-                    href="/"
-                    onClick={() => {
-                      triggerHaptic('nav');
-                      setMenuOpen(false);
-                    }}
-                    className="inline-flex items-center gap-2.5 min-w-0"
-                  >
-                    <AmanahLogo size="sm" decorative className="inline-flex shrink-0" />
-                    <span className="font-display font-bold text-[15px] tracking-tight text-slate-900 dark:text-white truncate">
-                      {tCommon('brandName')}
-                    </span>
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('drawer');
-                      setMenuOpen(false);
-                    }}
-                    aria-label={tNav('mobilePublicBar.closeMenu')}
-                    className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-xl text-slate-600 dark:text-[#9FB3C0] hover:bg-slate-100 dark:hover:bg-[#082B39] active:scale-[0.94] transition-all cursor-pointer shrink-0"
-                  >
-                    <X className="w-5 h-5" aria-hidden="true" />
-                  </button>
-                </div>
-
-                {/* Scrollable Body */}
-                <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 space-y-3">
-                  {/* Member identity summary (no duplicate dashboard button) */}
-                  {isAuthenticated && user && (
-                    <div className="flex items-center gap-3 p-3 rounded-2xl border border-slate-200/80 dark:border-[#163948] bg-slate-50/80 dark:bg-[#02232D] min-w-0">
+                {/* Compact Header matching Dashboard mobile drawer */}
+                <div className="flex items-center gap-2 pb-2.5 pt-1 border-b border-slate-200/80 dark:border-[#163948] shrink-0">
+                  {isAuthenticated && user ? (
+                    <Link
+                      href="/dashboard"
+                      onClick={() => {
+                        triggerHaptic('nav');
+                        setMobileBrowseMode(false);
+                        setMenuOpen(false);
+                      }}
+                      className="flex-1 text-left flex items-center gap-2.5 px-1 min-w-0 hover:opacity-90 active:scale-[0.99] transition-all"
+                    >
                       {showPhoto ? (
                         <img
                           src={userPhotoUrl}
                           alt={user.name}
                           referrerPolicy="no-referrer"
                           onError={() => setFailedPhotoUrl(userPhotoUrl || null)}
-                          className="w-10 h-10 rounded-full object-cover ring-2 ring-emerald-500/35 shrink-0"
+                          className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-500/30 shrink-0"
                         />
                       ) : (
-                        <span className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-emerald-800 classic:from-[#F85606] classic:via-[#FF702E] classic:to-[#C43C00] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                        <span className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-600 to-emerald-800 dark:from-emerald-500 dark:to-emerald-700 classic:from-[#F85606] classic:to-[#C43C00] text-white text-xs font-semibold flex items-center justify-center shrink-0">
                           {userInitials}
                         </span>
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="text-[14.5px] font-bold text-slate-900 dark:text-white truncate leading-snug">
+                        <div className="text-[14px] font-semibold text-slate-900 dark:text-white truncate leading-snug">
                           {user.name}
                         </div>
                         <div className="mt-0.5 flex items-center gap-1 min-w-0 text-xs text-slate-600 dark:text-slate-400">
@@ -535,39 +536,84 @@ export function PublicMobileBottomBar() {
                           )}
                         </div>
                       </div>
-                    </div>
+                      <ChevronRight
+                        className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  ) : (
+                    <Link
+                      href="/"
+                      onClick={() => {
+                        triggerHaptic('nav');
+                        setMenuOpen(false);
+                      }}
+                      className="flex-1 inline-flex items-center gap-2.5 px-1 min-w-0"
+                    >
+                      <AmanahLogo size="sm" decorative className="inline-flex shrink-0" />
+                      <span className="font-display font-bold text-[15px] tracking-tight text-slate-900 dark:text-white truncate">
+                        {tCommon('brandName')}
+                      </span>
+                    </Link>
                   )}
-
-                  {/* Remaining Public Links (Home & Rules excluded — on bottom bar) */}
-                  <div className="grid grid-cols-1 gap-1">
-                    {sheetLinks.map((link) => {
-                      const Icon = link.Icon;
-                      const active = isLinkActive(link.href);
-                      return (
-                        <Link
-                          key={link.href}
-                          href={link.href}
-                          aria-current={active ? 'page' : undefined}
-                          onClick={() => {
-                            triggerHaptic('nav');
-                            setMenuOpen(false);
-                          }}
-                          className={`flex items-center gap-3 w-full min-h-[46px] px-3.5 py-2.5 rounded-xl text-[15px] font-medium transition-colors ${
-                            active
-                              ? 'bg-emerald-50/95 dark:bg-[#023430] classic:bg-[#fff3eb] text-emerald-800 dark:text-[#00ED64] classic:text-[#D94400] font-semibold'
-                              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-[#082B39]'
-                          }`}
-                        >
-                          <Icon className="w-[18px] h-[18px] shrink-0 opacity-85" aria-hidden="true" />
-                          <span className="truncate">{link.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('drawer');
+                      setMenuOpen(false);
+                    }}
+                    aria-label={tNav('mobilePublicBar.closeMenu')}
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-600 dark:text-[#9FB3C0] hover:bg-slate-100 dark:hover:bg-[#082B39] active:scale-[0.94] transition-all cursor-pointer shrink-0"
+                  >
+                    <X className="w-5 h-5" aria-hidden="true" />
+                  </button>
                 </div>
 
-                {/* Pinned Footer Controls */}
-                <div className="shrink-0 px-4 pt-3 pb-4 border-t border-slate-200/80 dark:border-[#163948] space-y-2.5">
+                {/* Content-sized Public Links matching Dashboard icon-chip rows */}
+                <div className="min-h-0 py-0.5 space-y-0.5 overflow-y-auto overscroll-contain scrollbar-subtle">
+                  {sheetLinks.map((link) => {
+                    const Icon = link.Icon;
+                    const active = isLinkActive(link.href);
+                    return (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => {
+                          triggerHaptic('nav');
+                          setMenuOpen(false);
+                        }}
+                        className={`w-full min-h-[40px] px-2.5 py-2 text-[14px] leading-snug rounded-xl flex items-center gap-2.5 transition-colors ${
+                          active
+                            ? 'bg-emerald-50/95 dark:bg-[#023430] classic:bg-[#fff3eb] text-emerald-800 dark:text-[#00ED64] classic:text-[#D94400] font-semibold'
+                            : 'text-slate-700 dark:text-slate-300 font-medium hover:bg-slate-100/70 dark:hover:bg-slate-800/70'
+                        }`}
+                      >
+                        <span
+                          className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                            active
+                              ? 'bg-emerald-100/90 border-emerald-300/80 dark:bg-[#00684A]/35 dark:border-[#00ED64]/35 classic:bg-[#ffe4d3] classic:border-[#F85606]/35'
+                              : `${link.chipBox} shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-none`
+                          }`}
+                        >
+                          <Icon
+                            className={`w-[15px] h-[15px] shrink-0 ${
+                              active
+                                ? 'text-emerald-700 dark:text-[#00ED64] classic:text-[#D94400]'
+                                : link.chipIcon
+                            }`}
+                            strokeWidth={active ? 2 : 1.75}
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <span className="truncate">{link.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+
+                {/* Pinned Footer matching Dashboard mobile drawer order */}
+                <div className="pt-1.5 border-t border-slate-200/80 dark:border-[#163948] flex flex-col gap-1.5 shrink-0">
                   <PwaUpdateButton
                     fullWidth
                     align="start"
@@ -575,8 +621,52 @@ export function PublicMobileBottomBar() {
                     popoverAlign="left"
                   />
 
-                  {/* Matching Single-Button Language & Theme Switchers */}
-                  <div className="grid grid-cols-2 gap-2">
+                  {isAuthenticated ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      disabled={signingOut}
+                      className="w-full min-h-[40px] py-2 px-2.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white disabled:opacity-60 transition-colors text-[13.5px] font-medium flex items-center justify-start gap-2 cursor-pointer whitespace-nowrap"
+                    >
+                      {signingOut ? (
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                      ) : (
+                        <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="truncate">
+                        {signingOut ? tNav('signingOut') : tNav('signOut')}
+                      </span>
+                    </button>
+                  ) : (
+                    <div className={`grid gap-2 ${isLoginPage ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                      {!isLoginPage && (
+                        <Link
+                          href="/login"
+                          onClick={() => {
+                            triggerHaptic('nav');
+                            setMenuOpen(false);
+                          }}
+                          className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-[13.5px] font-medium hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 whitespace-nowrap"
+                        >
+                          <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{tNav('signIn')}</span>
+                        </Link>
+                      )}
+                      <Link
+                        href="/signup-and-agreement"
+                        onClick={() => {
+                          triggerHaptic('nav');
+                          setMenuOpen(false);
+                        }}
+                        className="min-h-[40px] px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13.5px] font-semibold shadow-xs flex items-center justify-center gap-1.5 whitespace-nowrap"
+                      >
+                        <span className="truncate">{tNav('joinAmanah')}</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  )}
+
+                  <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-[#163948] grid grid-cols-2 gap-2">
                     <LanguageSwitcher
                       variant="compact"
                       fullWidth
@@ -589,54 +679,6 @@ export function PublicMobileBottomBar() {
                       showDots
                       className="h-9"
                     />
-                  </div>
-
-                  {/* Auth Action (Sign Out if logged in, Sign In / Join if logged out) */}
-                  <div className="pt-2 border-t border-slate-200/80 dark:border-[#163948]">
-                    {isAuthenticated ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleSignOut()}
-                        disabled={signingOut}
-                        className="w-full min-h-[44px] px-3 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.98] transition-all whitespace-nowrap"
-                      >
-                        {signingOut ? (
-                          <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-                        ) : (
-                          <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        )}
-                        <span className="truncate">
-                          {signingOut ? tNav('signingOut') : tNav('signOut')}
-                        </span>
-                      </button>
-                    ) : (
-                      <div className={`grid gap-2 ${isLoginPage ? 'grid-cols-1' : 'grid-cols-2'}`}>
-                        {!isLoginPage && (
-                          <Link
-                            href="/login"
-                            onClick={() => {
-                              triggerHaptic('nav');
-                              setMenuOpen(false);
-                            }}
-                            className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 whitespace-nowrap"
-                          >
-                            <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span className="truncate">{tNav('signIn')}</span>
-                          </Link>
-                        )}
-                        <Link
-                          href="/signup-and-agreement"
-                          onClick={() => {
-                            triggerHaptic('nav');
-                            setMenuOpen(false);
-                          }}
-                          className="min-h-[44px] px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold shadow-xs flex items-center justify-center gap-1.5 whitespace-nowrap"
-                        >
-                          <span className="truncate">{tNav('joinAmanah')}</span>
-                          <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        </Link>
-                      </div>
-                    )}
                   </div>
                 </div>
               </motion.div>
