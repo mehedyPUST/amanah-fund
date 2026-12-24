@@ -453,7 +453,7 @@ export function PublicMobileBottomBar() {
                   setMenuOpen(false);
                 }}
                 aria-hidden="true"
-                className="lg:hidden fixed inset-0 z-[55] bg-slate-950/35 dark:bg-slate-950/60 backdrop-blur-xs"
+                className="lg:hidden fixed inset-0 z-[55] bg-slate-950/28 dark:bg-slate-950/55 backdrop-blur-sm"
               />
             )}
             {menuOpen && (
@@ -464,14 +464,14 @@ export function PublicMobileBottomBar() {
                 role="dialog"
                 aria-modal="true"
                 aria-label={tNav('mobilePublicBar.menuSheetAria')}
-                initial={{ x: '-100%' }}
-                animate={{ x: 0 }}
-                exit={{ x: '-100%' }}
+                initial={{ x: 'calc(-100% - 1.5rem)', opacity: 0.92 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={{ x: 'calc(-100% - 1.5rem)', opacity: 0.92 }}
                 transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
                 onTouchStart={handleDrawerTouchStart}
                 onTouchMove={handleDrawerTouchMove}
                 onTouchEnd={handleDrawerTouchEnd}
-                className="lg:hidden fixed top-0 bottom-0 left-0 z-[60] w-[min(84vw,320px)] flex flex-col border-r border-slate-200/90 dark:border-[#163948] classic:border-[#e5e7eb] bg-white/98 dark:bg-[#001E2B]/98 classic:bg-white shadow-[16px_0_44px_-12px_rgba(15,23,42,0.24)] dark:shadow-[18px_0_48px_-12px_rgba(0,0,0,0.75)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+                className="lg:hidden fixed top-[max(0.75rem,env(safe-area-inset-top))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-[60] w-[min(84vw,320px)] max-w-[calc(100vw-1.5rem)] flex flex-col rounded-3xl overflow-hidden border border-slate-200/90 dark:border-[#163948] classic:border-[#e5e7eb] bg-white/96 dark:bg-[#001E2B]/96 classic:bg-white backdrop-blur-xl shadow-[0_18px_48px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_22px_54px_-12px_rgba(0,0,0,0.78)]"
               >
                 {/* Drawer Header */}
                 <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3.5 border-b border-slate-200/80 dark:border-[#163948]">

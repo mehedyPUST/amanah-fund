@@ -2025,7 +2025,7 @@ export function DashboardShell() {
             <Skeleton width={140} height={34} borderRadius={8} />
           </div>
         </div>
-        <aside className="hidden lg:flex lg:col-start-1 lg:row-start-2 lg:flex-col justify-between min-h-0 overflow-hidden bg-white/95 dark:bg-slate-900/95 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 shadow-2xs p-3.5">
+        <aside className="hidden lg:flex lg:col-start-1 lg:row-start-2 lg:flex-col justify-between min-h-0 overflow-hidden bg-white/95 dark:bg-slate-900/95 rounded-3xl border border-slate-200/85 dark:border-slate-800/85 shadow-2xs p-3.5">
           <div className="space-y-2">
             {Array.from({ length: 10 }).map((_, idx) => (
               <Skeleton key={idx} height={34} borderRadius={8} />
@@ -2727,7 +2727,7 @@ export function DashboardShell() {
       <div className="group/sidebar relative hidden lg:flex lg:col-start-1 lg:row-start-2 min-h-0 h-full z-30">
         <aside
           id="dashboard-desktop-sidebar"
-          className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-white/98 dark:bg-[#001E2B]/96 classic:bg-white rounded-2xl border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]"
+          className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-white/98 dark:bg-[#001E2B]/96 classic:bg-white rounded-3xl border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]"
         >
           <nav
             className="flex-1 min-h-0 px-2.5 py-3.5 overflow-y-auto overflow-x-hidden scrollbar-subtle"
@@ -2871,7 +2871,7 @@ export function DashboardShell() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
-                className="fixed inset-0 z-[55] lg:hidden bg-slate-950/35 dark:bg-slate-950/60 backdrop-blur-xs"
+                className="fixed inset-0 z-[55] lg:hidden bg-slate-950/28 dark:bg-slate-950/55 backdrop-blur-sm"
                 onClick={closeMobileDrawer}
                 aria-hidden="true"
               />
@@ -2879,12 +2879,12 @@ export function DashboardShell() {
             {mobileNavOpen && (
               <motion.aside
                 key="dashboard-mobile-drawer"
-                initial={{ x: '-100%' }}
-                animate={{ x: 0 }}
-                exit={{ x: '-100%' }}
+                initial={{ x: 'calc(-100% - 1.5rem)', opacity: 0.92 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={{ x: 'calc(-100% - 1.5rem)', opacity: 0.92 }}
                 transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
                 aria-label={tCommon('dashboardMenuAria')}
-                className="fixed top-0 bottom-0 left-0 w-[min(84vw,320px)] z-[60] lg:hidden bg-white/98 dark:bg-[#001E2B]/98 classic:bg-white border-r border-slate-200/90 dark:border-[#163948] classic:border-[#e5e7eb] px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.875rem,env(safe-area-inset-left))] flex flex-col gap-2 shadow-[16px_0_44px_-12px_rgba(15,23,42,0.24)] dark:shadow-[18px_0_48px_-12px_rgba(0,0,0,0.75)]"
+                className="fixed top-[max(0.75rem,env(safe-area-inset-top))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] w-[min(84vw,320px)] max-w-[calc(100vw-1.5rem)] z-[60] lg:hidden rounded-3xl overflow-hidden bg-white/96 dark:bg-[#001E2B]/96 classic:bg-white backdrop-blur-xl border border-slate-200/90 dark:border-[#163948] classic:border-[#e5e7eb] px-3.5 py-3 flex flex-col gap-2 shadow-[0_18px_48px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_22px_54px_-12px_rgba(0,0,0,0.78)]"
               >
               {/* Compact User Profile Header + Close Button */}
               <div className="flex items-center gap-2 pb-2.5 pt-1 border-b border-slate-200/80 dark:border-[#163948] shrink-0">
