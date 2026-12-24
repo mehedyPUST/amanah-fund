@@ -1175,22 +1175,24 @@ export function CommunityMeetingsPanel({
   }, [visibleList, isBn]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/70 flex items-center justify-center shrink-0 mt-0.5">
+      <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex items-center sm:items-start gap-2.5 sm:gap-3 min-w-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/70 flex items-center justify-center shrink-0 sm:mt-0.5">
             <CalendarClock
-              className="w-5 h-5 text-emerald-700 dark:text-emerald-400"
+              className="w-[18px] h-[18px] sm:w-5 sm:h-5 text-emerald-700 dark:text-emerald-400"
               aria-hidden="true"
             />
           </div>
           <div className="min-w-0">
-            <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
-              Cooperative Meetings
+            <h3 className="font-display text-base sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug truncate">
+              {isBn ? 'কমিটি ও সাধারণ মিটিং' : 'Cooperative Meetings'}
             </h3>
-            <p className="text-[13px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
-              Schedule sessions, track RSVPs, and maintain official meeting minutes &amp; history.
+            <p className="hidden sm:block text-[13px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+              {isBn
+                ? 'সেশন নির্ধারণ, RSVP ট্র্যাক এবং অফিসিয়াল মিটিং মিনিটস ও ইতিহাস সংরক্ষণ করুন।'
+                : 'Schedule sessions, track RSVPs, and maintain official meeting minutes & history.'}
             </p>
           </div>
         </div>
@@ -1208,60 +1210,85 @@ export function CommunityMeetingsPanel({
               }
               setSchedulerOpen(true);
             }}
-            className="shrink-0 inline-flex items-center gap-2 min-h-[42px] px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[13.5px] font-semibold shadow-sm transition-colors cursor-pointer"
+            className="shrink-0 inline-flex items-center gap-1.5 sm:gap-2 min-h-[38px] sm:min-h-[42px] px-3 sm:px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs sm:text-[13.5px] font-semibold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Schedule Meeting
+            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">{isBn ? 'নতুন মিটিং' : 'Schedule'}</span>
+            <span className="hidden sm:inline">{isBn ? 'মিটিং নির্ধারণ করুন' : 'Schedule Meeting'}</span>
           </button>
         )}
       </div>
 
-      {/* Summary Metrics Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
+      {/* Summary Metrics Strip — compact 1-row bar on mobile, full cards on tablet/desktop */}
+      {(() => {
+        const stats = [
           {
-            label: 'Upcoming',
+            label: isBn ? 'আসন্ন' : 'Upcoming',
+            shortLabel: isBn ? 'আসন্ন' : 'Upcoming',
             value: upcoming.length,
             tone: 'text-emerald-700 dark:text-emerald-400',
             surface: 'amanah-card-emerald',
           },
           {
-            label: 'Completed',
+            label: isBn ? 'সম্পন্ন' : 'Completed',
+            shortLabel: isBn ? 'সম্পন্ন' : 'Done',
             value: completedCount,
             tone: 'text-teal-700 dark:text-teal-400',
             surface: 'amanah-card-teal',
           },
           {
-            label: 'Minutes Recorded',
+            label: isBn ? 'মিনিটস সংরক্ষিত' : 'Minutes Recorded',
+            shortLabel: isBn ? 'মিনিটস' : 'Minutes',
             value: minutesCount,
             tone: 'text-sky-700 dark:text-sky-400',
             surface: 'amanah-card-sky',
           },
           {
-            label: 'Cancelled',
+            label: isBn ? 'বাতিল' : 'Cancelled',
+            shortLabel: isBn ? 'বাতিল' : 'Cancelled',
             value: cancelledCount,
             tone: 'text-slate-700 dark:text-slate-300',
             surface: 'amanah-card-slate',
           },
-        ].map((stat) => (
-          <div
-            key={stat.label}
-            className={`${stat.surface} rounded-xl border px-4 py-3 transition-all`}
-          >
-            <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              {stat.label}
+        ];
+
+        return (
+          <>
+            <div className="sm:hidden grid grid-cols-4 divide-x divide-slate-200/80 dark:divide-slate-800 rounded-xl border border-slate-200/85 dark:border-slate-800 bg-white/85 dark:bg-slate-950/60 py-2">
+              {stats.map((stat) => (
+                <div key={stat.label} className="px-1 text-center min-w-0">
+                  <div className={`font-display text-base font-bold tabular-nums leading-tight ${stat.tone}`}>
+                    {stat.value}
+                  </div>
+                  <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {stat.shortLabel}
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className={`font-display text-xl font-bold tabular-nums mt-0.5 ${stat.tone}`}>
-              {stat.value}
+            <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {stats.map((stat) => (
+                <div
+                  key={stat.label}
+                  className={`${stat.surface} rounded-xl border px-4 py-3 transition-all`}
+                >
+                  <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                    {stat.label}
+                  </div>
+                  <div className={`font-display text-xl font-bold tabular-nums mt-0.5 ${stat.tone}`}>
+                    {stat.value}
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
-        ))}
-      </div>
+          </>
+        );
+      })()}
 
       {/* Upcoming Meetings / Meeting History Segmented Tabs */}
       <div
         role="tablist"
-        aria-label="Meeting views"
+        aria-label={isBn ? 'মিটিং ভিউ' : 'Meeting views'}
         className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-100/75 dark:bg-slate-900/60 w-full sm:w-fit"
       >
         <button
@@ -1269,14 +1296,15 @@ export function CommunityMeetingsPanel({
           role="tab"
           aria-selected={activeTab === 'upcoming'}
           onClick={() => setActiveTab('upcoming')}
-          className={`inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 sm:px-4 rounded-lg text-[13px] font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-4 rounded-lg text-[12.5px] sm:text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
             activeTab === 'upcoming'
               ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-sm ring-1 ring-slate-200/80 dark:ring-slate-800'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
           }`}
         >
           <CalendarClock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-          <span className="truncate">Upcoming Meetings</span>
+          <span className="sm:hidden">{isBn ? 'আসন্ন' : 'Upcoming'}</span>
+          <span className="hidden sm:inline">{isBn ? 'আসন্ন মিটিং' : 'Upcoming Meetings'}</span>
           <span className="text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 shrink-0">
             {upcoming.length}
           </span>
@@ -1286,14 +1314,15 @@ export function CommunityMeetingsPanel({
           role="tab"
           aria-selected={activeTab === 'history'}
           onClick={() => setActiveTab('history')}
-          className={`inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 sm:px-4 rounded-lg text-[13px] font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-4 rounded-lg text-[12.5px] sm:text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
             activeTab === 'history'
               ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-sm ring-1 ring-slate-200/80 dark:ring-slate-800'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
           }`}
         >
           <History className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
-          <span className="truncate">Meeting History</span>
+          <span className="sm:hidden">{isBn ? 'ইতিহাস' : 'History'}</span>
+          <span className="hidden sm:inline">{isBn ? 'মিটিং ইতিহাস' : 'Meeting History'}</span>
           <span className="text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300 shrink-0">
             {history.length}
           </span>
