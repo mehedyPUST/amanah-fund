@@ -610,8 +610,8 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
 
       const decryptedAuditPayload = mockState.auditLogs[0].encryptedPayload
         ? decryptSensitiveObject<{ changes?: Record<string, unknown> }>(
-            mockState.auditLogs[0].encryptedPayload
-          )
+          mockState.auditLogs[0].encryptedPayload
+        )
         : {};
       expect(decryptedAuditPayload.changes).toMatchObject({
         memberCode: { from: 'AC002', to: 'AC-077' },
@@ -698,7 +698,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
       expect(mgmtCodes).toContain('AD001');
       expect(mgmtCodes).toContain('AD002');
 
-      // ADxxx users do NOT appear in Members Directory
+      // ADXXX users do NOT appear in Members Directory
       const dirRes = await fetch(`${baseUrl}/api/members/active`, {
         headers: { 'x-amanah-session': ad1Token },
       });
@@ -709,7 +709,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
       expect(dirCodes).not.toContain('AD002');
       expect(dirCodes).toContain('AC002');
 
-      // ADxxx users do NOT affect financial calculations
+      // ADXXX users do NOT affect financial calculations
       const afterDashRes = await fetch(`${baseUrl}/api/dashboard`, {
         headers: { 'x-amanah-session': ad1Token },
       });
