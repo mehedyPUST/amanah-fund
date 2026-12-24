@@ -289,7 +289,7 @@ export function PublicMobileBottomBar() {
       <nav
         ref={barRef}
         aria-label={tNav('mobilePublicBar.bottomBarAria')}
-        className="lg:hidden relative z-50 shrink-0 w-full bg-white/98 dark:bg-[#001E2B]/98 classic:bg-white border-t border-slate-200/85 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_-10px_28px_-12px_rgba(0,10,15,0.65)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-50 w-full bg-white/98 dark:bg-[#001E2B]/98 classic:bg-white backdrop-blur-md border-t border-slate-200/85 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_-10px_28px_-12px_rgba(0,10,15,0.65)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
         <div className="grid grid-cols-4 h-[64px] items-stretch px-1.5">
           {/* 1. Hamburger Menu (opens upward bottom sheet with remaining items) */}
