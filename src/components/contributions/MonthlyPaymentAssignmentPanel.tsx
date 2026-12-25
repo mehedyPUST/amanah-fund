@@ -149,18 +149,18 @@ export function MonthlyPaymentAssignmentPanel({
     : '—';
 
   return (
-    <div className="space-y-4 sm:space-y-5">
-      {/* Monthly Payment Standing KPI Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200">
-          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
+    <div className="space-y-3 sm:space-y-5">
+      {/* Monthly Payment Standing KPI Strip (2+1 compact layout on mobile, 3-col on sm+) */}
+      <section className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3 sm:p-4 transition-all duration-200 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
             <span className="truncate">{t('kpiAssignedP2pTitle')}</span>
-            <ArrowRightLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <ArrowRightLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-1.5 text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <div className="mt-1 text-[clamp(1.1rem,4.4vw,1.5rem)] font-bold font-mono tabular-nums text-slate-900 dark:text-white leading-tight">
             {formatMoney(summary.totalOpenP2pAssignedAmount, ccy)}
           </div>
-          <div className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-snug">
+          <div className="mt-0.5 text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 leading-snug line-clamp-2">
             {summary.activeAssignedP2p.length > 0
               ? t('kpiAssignedP2pSub', { count: summary.activeAssignedP2p.length })
               : t('kpiAssignedP2pEmpty')}
@@ -170,20 +170,20 @@ export function MonthlyPaymentAssignmentPanel({
         <div
           className={`${
             summary.totalRemainingCentralPayable > 0 ? 'amanah-card-amber' : 'amanah-card-teal'
-          } border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200`}
+          } border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3 sm:p-4 transition-all duration-200 min-w-0`}
         >
           <div
-            className={`flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium ${
+            className={`flex items-center justify-between gap-1.5 text-[11px] sm:text-[13px] font-medium ${
               summary.totalRemainingCentralPayable > 0
                 ? 'text-amber-800 dark:text-amber-300'
                 : 'text-teal-700 dark:text-teal-400'
             }`}
           >
             <span className="truncate">{t('kpiCentralPayableTitle')}</span>
-            <Building2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
           </div>
           <div
-            className={`mt-1.5 text-lg sm:text-2xl font-bold font-mono tabular-nums ${
+            className={`mt-1 text-[clamp(1.1rem,4.4vw,1.5rem)] font-bold font-mono tabular-nums leading-tight ${
               summary.totalRemainingCentralPayable > 0
                 ? 'text-amber-700 dark:text-amber-400'
                 : 'text-teal-700 dark:text-teal-400'
@@ -191,7 +191,7 @@ export function MonthlyPaymentAssignmentPanel({
           >
             {formatMoney(summary.totalRemainingCentralPayable, ccy)}
           </div>
-          <div className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-snug tabular-nums">
+          <div className="mt-0.5 text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 leading-snug tabular-nums line-clamp-2">
             {summary.totalRemainingCentralPayable > 0
               ? summary.remainingCentralKistiPayable > 0
                 ? t('kpiCentralBreakdown', {
@@ -207,49 +207,63 @@ export function MonthlyPaymentAssignmentPanel({
           </div>
         </div>
 
-        <div className="amanah-card-sky border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200">
-          <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-sky-700 dark:text-sky-400">
-            <span className="truncate">
-              {t('kpiMonthTargetTitle', {
-                month: formatBillingMonth(summary.currentBillingMonth),
-              })}
-            </span>
-            <CalendarClock className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <div className="col-span-2 sm:col-span-1 amanah-card-sky border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl px-3 py-2.5 sm:p-4 transition-all duration-200 flex items-center justify-between gap-3 sm:block min-w-0">
+          <div className="min-w-0 sm:w-full">
+            <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-[13px] font-medium text-sky-700 dark:text-sky-400">
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <CalendarClock className="w-3.5 h-3.5 shrink-0 sm:hidden" aria-hidden="true" />
+                <span className="truncate">
+                  {t('kpiMonthTargetTitle', {
+                    month: formatBillingMonth(summary.currentBillingMonth),
+                  })}
+                </span>
+              </span>
+              <CalendarClock className="hidden sm:block w-4 h-4 shrink-0" aria-hidden="true" />
+            </div>
+            <div className="mt-0.5 sm:mt-1 text-[11px] sm:hidden text-slate-600 dark:text-slate-400 font-mono tabular-nums truncate">
+              {t('kpiDeadlineSuffix', { date: nextDeadlineLabel })}
+            </div>
           </div>
-          <div className="mt-1.5 text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-            {formatMoney(summary.currentMonthTarget, ccy)}
-          </div>
-          <div className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-snug font-mono tabular-nums">
-            {t('kpiDeadlineSuffix', { date: nextDeadlineLabel })}
+          <div className="text-right sm:text-left shrink-0">
+            <div className="sm:mt-1 text-[clamp(1.05rem,4.2vw,1.5rem)] font-bold font-mono tabular-nums text-slate-900 dark:text-white leading-tight">
+              {formatMoney(summary.currentMonthTarget, ccy)}
+            </div>
+            <div className="hidden sm:block mt-0.5 text-xs text-slate-600 dark:text-slate-400 leading-snug font-mono tabular-nums">
+              {t('kpiDeadlineSuffix', { date: nextDeadlineLabel })}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Main Split Workspace: Accounts Committee Assignments (Left) + Central Bank Account (Right) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-start">
+      {/* Main Split Workspace: prioritize actionable card first on mobile */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-5 items-start">
         {/* Left: Accounts Committee Payment Assignments */}
-        <section className="xl:col-span-7 amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden">
-          <header className="px-4 sm:px-5 py-4 border-b border-slate-200/75 dark:border-[#123342]/85 flex flex-wrap items-start justify-between gap-2.5">
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex items-center gap-2">
-                <ArrowRightLeft
-                  className="w-4 h-4 text-emerald-600 dark:text-[#00ED64] shrink-0"
-                  aria-hidden="true"
-                />
-                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                  {t('sectionTitle')}
-                </h3>
+        <section
+          className={`${
+            summary.hasNoActiveP2pAssignments ? 'order-2 xl:order-1' : 'order-1'
+          } xl:col-span-7 amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden`}
+        >
+          {summary.activeAssignedP2p.length > 0 && (
+            <header className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/75 dark:border-[#123342]/85 flex flex-wrap items-start justify-between gap-2.5">
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex items-center gap-2">
+                  <ArrowRightLeft
+                    className="w-4 h-4 text-emerald-600 dark:text-[#00ED64] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white">
+                    {t('sectionTitle')}
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {t('sectionSubtitle')}
+                </p>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                {t('sectionSubtitle')}
-              </p>
-            </div>
-            {summary.activeAssignedP2p.length > 0 && (
               <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-[#00ED64] shrink-0">
                 {t('activeCountLabel', { count: summary.activeAssignedP2p.length })}
               </span>
-            )}
-          </header>
+            </header>
+          )}
 
           {summary.activeAssignedP2p.length > 0 ? (
             <div className="divide-y divide-slate-200/75 dark:divide-[#123342]/85">
@@ -411,34 +425,32 @@ export function MonthlyPaymentAssignmentPanel({
               })}
             </div>
           ) : (
-            <div className="p-5 sm:p-6 space-y-4">
-              <div className="rounded-xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/70 dark:bg-teal-950/25 p-4 sm:p-5 flex items-start gap-3">
-                <span className="w-9 h-9 rounded-lg bg-white dark:bg-[#02232D] border border-teal-200/80 dark:border-teal-800/70 flex items-center justify-center shrink-0">
-                  <Building2
+            <div className="p-3.5 sm:p-5 space-y-2.5">
+              <div className="flex items-start gap-3">
+                <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800/70 flex items-center justify-center shrink-0 mt-0.5">
+                  <ArrowRightLeft
                     className="w-4 h-4 text-teal-700 dark:text-teal-300"
                     aria-hidden="true"
                   />
                 </span>
-                <div className="space-y-1.5 min-w-0">
-                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    {t('noP2pTitle')}
-                  </h4>
-                  <p className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                <div className="space-y-0.5 min-w-0">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
+                    {t('sectionTitle')}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                     {t('noP2pMessage')}
                   </p>
                 </div>
               </div>
 
               {summary.totalRemainingCentralPayable > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 pt-1">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-                    <span>
-                      {t('dueForCentralSummary', {
-                        amount: formatMoney(summary.totalRemainingCentralPayable, ccy),
-                        month: formatBillingMonth(summary.currentBillingMonth),
-                      })}
-                    </span>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-amber-800 dark:text-amber-300 pt-2 border-t border-slate-100 dark:border-[#123342]/70">
+                  <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t('dueForCentralSummary', {
+                      amount: formatMoney(summary.totalRemainingCentralPayable, ccy),
+                      month: formatBillingMonth(summary.currentBillingMonth),
+                    })}
                   </span>
                 </div>
               )}
@@ -477,8 +489,12 @@ export function MonthlyPaymentAssignmentPanel({
         </section>
 
         {/* Right: Central Bank Account Details + One-Tap Copy + Direct Payment CTAs */}
-        <section className="xl:col-span-5 amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden">
-          <header className="px-4 sm:px-5 py-4 border-b border-emerald-200/70 dark:border-[#123342]/85 flex items-start justify-between gap-3">
+        <section
+          className={`${
+            summary.hasNoActiveP2pAssignments ? 'order-1 xl:order-2' : 'order-2'
+          } xl:col-span-5 amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden`}
+        >
+          <header className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-emerald-200/70 dark:border-[#123342]/85 flex items-start justify-between gap-3">
             <div className="space-y-0.5 min-w-0">
               <div className="flex items-center gap-2">
                 <Building2
@@ -500,7 +516,7 @@ export function MonthlyPaymentAssignmentPanel({
             </div>
           </header>
 
-          <div className="p-4 sm:p-5 space-y-4">
+          <div className="p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
             {centralConfigured && centralAccount ? (
               <>
                 {/* Prominent Bank Account Number Bar with One-Tap Copy */}
