@@ -646,9 +646,9 @@ export function MyAmanahView({
             <Wallet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{t('eyebrow')}</span>
           </div>
-          <h2 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white truncate">
+          <h2 className="text-[clamp(1rem,3.6vw,1.125rem)] font-semibold tracking-tight text-slate-900 dark:text-white truncate">
             {user.name} ·{' '}
-            <span className="font-mono text-sm text-emerald-700 dark:text-emerald-300">
+            <span className="font-mono text-[clamp(0.78rem,2.9vw,0.875rem)] text-emerald-700 dark:text-emerald-300">
               {user.memberCode}
             </span>
           </h2>

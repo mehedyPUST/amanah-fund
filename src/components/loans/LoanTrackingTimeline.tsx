@@ -294,10 +294,10 @@ export function LoanTrackingTimeline({
       } space-y-4`}
     >
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-2.5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+            <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-slate-800 dark:text-slate-100">
               {loan.status === 'active' || loan.status === 'repaid' ? (
                 <Landmark className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00ED64] shrink-0" aria-hidden="true" />
               ) : (
@@ -305,16 +305,16 @@ export function LoanTrackingTimeline({
               )}
               <span>{title || t('heading')}</span>
             </span>
-            <span className="font-mono text-xs font-semibold text-teal-700 dark:text-teal-300">
+            <span className="font-mono text-[11px] sm:text-xs font-semibold text-teal-700 dark:text-teal-300">
               {displayId}
             </span>
             <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-            <span className="font-mono text-xs font-bold tabular-nums text-slate-900 dark:text-white">
+            <span className="font-mono text-[11px] sm:text-xs font-bold tabular-nums text-slate-900 dark:text-white">
               {formatMoney(loan.amount, currency)}
             </span>
           </div>
           {!compact && (
-            <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+            <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 leading-snug break-words">
               {t('subMeta', {
                 months: loan.installmentMonths,
                 installment: formatMoney(loan.monthlyInstallment, currency),
