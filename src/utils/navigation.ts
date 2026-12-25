@@ -2,6 +2,7 @@ import type { CommitteeDeskTab } from '../components/governance/CommitteeDeskVie
 import type { AppLocale } from '../i18n/config.ts';
 import { getMessagesForLocale } from '../i18n/messages.ts';
 import type {
+  CoopRegisterTab,
   DashboardOverview,
   DashboardSectionId,
   PublicUser,
@@ -328,6 +329,7 @@ export function canAccessDashboardSection(
     case 'meetings':
     case 'members':
     case 'balance-sheet':
+    case 'coop-register':
     case 'monthly-payment-orders':
     case 'notifications':
     case 'my-profile':
@@ -342,6 +344,7 @@ export function canAccessDashboardSection(
 export interface NormalizedDashboardNavigationTarget {
   section: DashboardSectionId;
   myAmanahTab: MyAmanahRequestedTab | null;
+  coopRegisterTab: CoopRegisterTab | null;
   settingsTab: 'email' | null;
   wasRedirected: boolean;
 }
@@ -366,6 +369,7 @@ const KNOWN_DASHBOARD_SECTIONS = new Set<DashboardSectionId>([
   'members',
   'balance-sheet',
   'monthly-payment-orders',
+  'coop-register',
 ]);
 
 export function normalizeRequestedDashboardSection(
@@ -422,10 +426,18 @@ export function normalizeRequestedDashboardSection(
               ? 'payment-assignment'
               : null;
 
+  const coopRegisterTab: CoopRegisterTab | null =
+    aliased === 'coop-register'
+      ? rawTab === 'savings' || rawTab === 'contributions'
+        ? 'savings'
+        : 'qard-hasan'
+      : null;
+
   if (!aliased || !KNOWN_DASHBOARD_SECTIONS.has(aliased as DashboardSectionId)) {
     return {
       section: 'fund-overview',
       myAmanahTab: null,
+      coopRegisterTab: null,
       settingsTab: null,
       wasRedirected: Boolean(rawRequested),
     };
@@ -436,6 +448,7 @@ export function normalizeRequestedDashboardSection(
     return {
       section: 'fund-overview',
       myAmanahTab: null,
+      coopRegisterTab: null,
       settingsTab: null,
       wasRedirected: true,
     };
@@ -444,6 +457,7 @@ export function normalizeRequestedDashboardSection(
   return {
     section: candidate,
     myAmanahTab: candidate === 'my-amanah' ? myAmanahTab : null,
+    coopRegisterTab: candidate === 'coop-register' ? coopRegisterTab : null,
     settingsTab: rawRequested === 'email-queue' && candidate === 'site-settings' ? 'email' : null,
     wasRedirected: false,
   };
@@ -534,6 +548,8 @@ export function getDashboardSectionLabel(
       return nav.members;
     case 'balance-sheet':
       return nav.balanceSheet || nav.monthlySheet;
+    case 'coop-register':
+      return nav.coopRegister || 'Co-op Register';
     case 'monthly-payment-orders':
       return nav.monthlyPaymentOrders || 'Monthly Payment Orders';
     case 'committees':

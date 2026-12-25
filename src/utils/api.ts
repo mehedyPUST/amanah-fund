@@ -13,6 +13,8 @@ import type {
   ContributionRateReviewRecord,
   CoopMeeting,
   CoopNotice,
+  CoopRegisterLoansResponse,
+  CoopRegisterSavingsResponse,
   DashboardOverview,
   DecisionPoll,
   DigitalAgreementRecord,
@@ -2251,6 +2253,23 @@ export const api = {
         method: 'DELETE',
       }
     ),
+
+  // Co-op Register (Read-only masked transparency register)
+  getCoopRegisterLoans: (status?: string) =>
+    apiRequest<CoopRegisterLoansResponse>(
+      status && status !== 'all'
+        ? `/api/coop-register/loans?status=${encodeURIComponent(status)}`
+        : '/api/coop-register/loans'
+    ),
+  getCoopRegisterSavings: (params?: { status?: string; month?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.status && params.status !== 'all') qs.set('status', params.status);
+    if (params?.month && params.month !== 'all') qs.set('month', params.month);
+    const query = qs.toString();
+    return apiRequest<CoopRegisterSavingsResponse>(
+      query ? `/api/coop-register/savings?${query}` : '/api/coop-register/savings'
+    );
+  },
 
   // Balance Sheet Ledger & Monthly Fund Summary PDF
   getBalanceSheet: (month?: string) =>

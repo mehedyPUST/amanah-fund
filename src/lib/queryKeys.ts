@@ -27,6 +27,8 @@ export const queryKeys = {
     p2pAssignments: () => ['dashboard', 'p2p-assignments'] as const,
     p2pPayerDues: (month?: string) =>
       ['dashboard', 'p2p-payer-dues', month ?? 'current'] as const,
+    coopRegisterLoans: () => ['dashboard', 'coop-register', 'loans'] as const,
+    coopRegisterSavings: () => ['dashboard', 'coop-register', 'savings'] as const,
   },
   admin: {
     all: ['admin'] as const,

@@ -26,7 +26,8 @@ export type DashboardSectionId =
   | 'committees'
   | 'members'
   | 'balance-sheet'
-  | 'monthly-payment-orders';
+  | 'monthly-payment-orders'
+  | 'coop-register';
 
 export interface EncryptedEnvelope {
   iv: string;
@@ -2140,3 +2141,97 @@ export interface MonthlyPaymentOrdersReport {
   summary: MonthlyPaymentOrdersSummary;
   rows: MonthlyPaymentOrderRow[];
 }
+
+export type CoopRegisterTab = 'qard-hasan' | 'savings';
+
+export interface CoopRegisterInstallmentSummary {
+  installmentNumber: number;
+  dueDate: string;
+  amount: number;
+  paidAmount: number;
+  pendingAmount: number;
+  status: InstallmentItem['status'];
+  settlementChannel?: SettlementChannel;
+  repaymentChannel?: 'bank' | 'mfs';
+  repaymentProvider?: string;
+  maskedReference?: string;
+  submittedAt?: string;
+  paidAt?: string;
+}
+
+export interface CoopRegisterLoanSummary {
+  id: string;
+  applicationId: string;
+  borrowerId: string;
+  borrowerName: string;
+  borrowerCode: string;
+  amount: number;
+  installmentMonths: number;
+  monthlyInstallment: number;
+  paidInstallmentsCount: number;
+  totalRepaid: number;
+  remainingBalance: number;
+  purpose: string;
+  urgencyLevel?: LoanUrgencyLevel;
+  status: LoanRequest['status'];
+  requestedAt: string;
+  approvedAt?: string;
+  disbursedAt?: string;
+  completedAt?: string;
+  deferredToMonth?: string;
+  shuraVotesCount: number;
+  shuraRequiredSignatures: number;
+  shuraReviewRound: number;
+  hasDisbursement: boolean;
+  disbursementChannel?: 'bank' | 'mfs';
+  disbursementProvider?: string;
+  disbursementRefMasked?: string;
+  settlementChannel?: SettlementChannel;
+  installments: CoopRegisterInstallmentSummary[];
+}
+
+export interface CoopRegisterSavingsSummary {
+  id: string;
+  userId: string;
+  memberName: string;
+  memberCode: string;
+  billingMonth: string;
+  amount: number;
+  channel: 'bank' | 'mfs';
+  providerName: string;
+  settlementChannel?: SettlementChannel;
+  maskedReference: string;
+  status: Contribution['status'];
+  submittedAt: string;
+  reviewedAt?: string;
+  batchGroupId?: string;
+}
+
+export interface CoopRegisterLoansResponse {
+  currency: FundConfig['currency'];
+  projectStartDate?: string;
+  items: CoopRegisterLoanSummary[];
+  counts: {
+    total: number;
+    active: number;
+    repaid: number;
+    inReview: number;
+    deferred: number;
+    rejected: number;
+  };
+}
+
+export interface CoopRegisterSavingsResponse {
+  currency: FundConfig['currency'];
+  projectStartDate?: string;
+  availableMonths: string[];
+  items: CoopRegisterSavingsSummary[];
+  counts: {
+    total: number;
+    approved: number;
+    pending: number;
+    rejected: number;
+    totalApprovedAmount: number;
+  };
+}
+

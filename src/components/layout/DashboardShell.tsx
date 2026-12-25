@@ -23,6 +23,7 @@ import {
   LogOut,
   Menu,
   RefreshCw,
+  ScrollText,
   Settings2,
   ShieldCheck,
   UserCheck,
@@ -41,6 +42,7 @@ import { AdminSiteSettingsView, type SettingsTabId } from '../admin/AdminSiteSet
 import { AmanahLogo } from './AmanahLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { DirectoryView, type DirectoryTab } from '../public/DirectoryView.tsx';
+import { CoopRegisterView } from '../ledger/CoopRegisterView.tsx';
 import { FinancialLedgerView, type FinancialLedgerTab } from '../ledger/FinancialLedgerView.tsx';
 import { MeetingsView } from '../governance/MeetingsView.tsx';
 import { MobileDashboardShellSkeleton } from './DashboardSkeletons.tsx';
@@ -159,6 +161,7 @@ const MONEY_NAV_ITEMS: NavItemConfig[] = [
   { id: 'fund-overview', key: 'fund-overview', label: 'Overview', Icon: LayoutDashboard, group: 'moneyTreasury', iconColor: 'emerald' },
   { id: 'my-amanah', key: 'my-amanah', label: 'My Amanah', Icon: Wallet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'balance-sheet', key: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
+  { id: 'coop-register', key: 'coop-register', label: 'Co-op Register', Icon: ScrollText, group: 'moneyTreasury', iconColor: 'sky' },
   { id: 'statistics', key: 'statistics', label: 'Analytics', Icon: ChartColumn, group: 'moneyTreasury', iconColor: 'emerald' },
 ];
 
@@ -194,6 +197,7 @@ const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> 
   'my-amanah': 'teal',
   'transaction-history': 'violet',
   'balance-sheet': 'teal',
+  'coop-register': 'sky',
   'monthly-payment-orders': 'sky',
   voting: 'amber',
   meetings: 'teal',
@@ -255,6 +259,7 @@ const SECTION_TONE_MAP: Record<DashboardSectionId, SectionAccentTone> = {
   'my-profile': 'emerald',
   members: 'emerald',
   'balance-sheet': 'emerald',
+  'coop-register': 'emerald',
   'monthly-payment-orders': 'emerald',
   'member-profile': 'emerald',
   meetings: 'emerald',
@@ -421,6 +426,10 @@ export function DashboardShell() {
   } | null>(null);
   const [managerDeskTabRequest, setManagerDeskTabRequest] = useState<{
     tab: CommitteeDeskTab;
+    key: number;
+  } | null>(null);
+  const [coopRegisterTabRequest, setCoopRegisterTabRequest] = useState<{
+    tab: 'qard-hasan' | 'savings';
     key: number;
   } | null>(null);
   const [settingsTabRequest, setSettingsTabRequest] = useState<{
@@ -1535,6 +1544,36 @@ export function DashboardShell() {
     [navigateToPage, openAccessDeniedView, resolvePreferredDeskSlug, roleAccess]
   );
 
+  const openCoopRegisterTab = useCallback(
+    (tab: 'qard-hasan' | 'savings') => {
+      setCoopRegisterTabRequest({ tab, key: Date.now() });
+      setAccessDeniedState(null);
+      setNavDirection(resolveNavDirection(activeSectionRef.current, 'coop-register'));
+      setActiveSection('coop-register');
+      setActiveDeskSlug(null);
+      setMobileNavOpen(false);
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', 'coop-register');
+        if (tab === 'qard-hasan') {
+          url.searchParams.delete('tab');
+        } else {
+          url.searchParams.set('tab', tab);
+        }
+        url.searchParams.delete('memberId');
+        url.searchParams.delete('dm');
+        if (drawerHistoryPushedRef.current) {
+          drawerHistoryPushedRef.current = false;
+          window.history.replaceState({ page: 'coop-register', tab }, '', url);
+        } else {
+          window.history.pushState({ page: 'coop-register', tab }, '', url);
+        }
+        mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [resolveNavDirection]
+  );
+
   const handleViewMemberProfile = useCallback(
     (memberId: string) => {
       if (!memberId) return;
@@ -1748,9 +1787,13 @@ export function DashboardShell() {
             ? requestedDeskTab
             : valid === 'balance-sheet' && urlLedgerTab && urlLedgerTab !== 'sheet'
               ? urlLedgerTab
-              : valid === 'members' && urlDirectoryTab && urlDirectoryTab !== 'members'
-                ? urlDirectoryTab
-                : null;
+              : valid === 'coop-register' &&
+                  normalizedTarget.coopRegisterTab &&
+                  normalizedTarget.coopRegisterTab !== 'qard-hasan'
+                ? normalizedTarget.coopRegisterTab
+                : valid === 'members' && urlDirectoryTab && urlDirectoryTab !== 'members'
+                  ? urlDirectoryTab
+                  : null;
 
       const canonicalDeskSlug: CommitteeDeskUrlSlug | null =
         valid === 'committee-desk'
@@ -1770,6 +1813,7 @@ export function DashboardShell() {
         (normalizedTarget.section === 'member-profile' && !requestedMemberId) ||
         (valid === 'committee-desk' && rawTab && !keepDeskTabParam) ||
         (valid === 'balance-sheet' && rawTab && rawTab !== canonicalSubTab) ||
+        (valid === 'coop-register' && rawTab && rawTab !== canonicalSubTab) ||
         (valid === 'members' && rawTab && rawTab !== canonicalSubTab) ||
         (valid === 'statistics' && rawTab)
       ) {
@@ -1801,6 +1845,9 @@ export function DashboardShell() {
       if (valid === 'balance-sheet' && urlLedgerTab) {
         setActiveLedgerTab(urlLedgerTab);
         setLedgerTabRequest({ tab: urlLedgerTab, key: Date.now() });
+      }
+      if (valid === 'coop-register' && normalizedTarget.coopRegisterTab) {
+        setCoopRegisterTabRequest({ tab: normalizedTarget.coopRegisterTab, key: Date.now() });
       }
       if (valid === 'members' && urlDirectoryTab) {
         setDirectoryTabRequest({ tab: urlDirectoryTab, key: Date.now() });
@@ -3316,6 +3363,7 @@ export function DashboardShell() {
                       hasUnreadPriorityNotification={hasUnreadPriorityNotification}
                       onNavigate={(sec) => navigateToPage(sec, false)}
                       onOpenManagerDeskTab={openManagerDeskTab}
+                      onOpenCoopRegisterTab={openCoopRegisterTab}
                       onOpenLoanModal={() => void openLoanRequestModal()}
                       onViewMemberProfile={handleViewMemberProfile}
                       onOpenP2pAckWindow={handleOpenP2pAckWindow}
@@ -3335,6 +3383,7 @@ export function DashboardShell() {
                       }
                       onRetryOverview={() => void refreshWorkspace(false)}
                       onNavigate={(sec) => navigateToPage(sec, false)}
+                      onOpenCoopRegisterTab={openCoopRegisterTab}
                       onOpenManagerDeskTab={openManagerDeskTab}
                       onOpenMonthlyRateSettings={() => {
                         setSettingsTabRequest({
@@ -3532,6 +3581,28 @@ export function DashboardShell() {
                     onConfigUpdated={async () => {
                       await refreshWorkspace(true);
                     }}
+                  />
+                </section>
+              )}
+
+              {!accessDeniedState && activeSection === 'coop-register' && (
+                <section id="coop-register" className="space-y-4 pb-8">
+                  <CoopRegisterView
+                    config={overview?.config || null}
+                    requestedTab={coopRegisterTabRequest}
+                    onTabChange={(tab) => {
+                      if (typeof window !== 'undefined') {
+                        const url = new URL(window.location.href);
+                        url.searchParams.set('page', 'coop-register');
+                        if (tab === 'qard-hasan') {
+                          url.searchParams.delete('tab');
+                        } else {
+                          url.searchParams.set('tab', tab);
+                        }
+                        window.history.replaceState({ page: 'coop-register', tab }, '', url);
+                      }
+                    }}
+                    onViewMemberProfile={handleViewMemberProfile}
                   />
                 </section>
               )}

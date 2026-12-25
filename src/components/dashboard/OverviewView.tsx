@@ -23,6 +23,7 @@ import Skeleton from 'react-loading-skeleton';
 import type { AppLocale } from '../../i18n/config.ts';
 import type {
   Contribution,
+  CoopRegisterTab,
   DashboardOverview,
   DashboardSectionId,
   LoanRequest,
@@ -52,6 +53,7 @@ interface OverviewViewProps {
   overviewErrorMessage?: string;
   onRetryOverview?: () => void;
   onNavigate: (section: DashboardSectionId) => void;
+  onOpenCoopRegisterTab?: (tab: CoopRegisterTab) => void;
   onOpenManagerDeskTab?: (tab: CommitteeDeskTab) => void;
   onOpenMonthlyRateSettings?: () => void;
   onViewMemberProfile?: (userId: string) => void;
@@ -73,6 +75,7 @@ export function OverviewView({
   overviewErrorMessage,
   onRetryOverview,
   onNavigate,
+  onOpenCoopRegisterTab,
   onOpenManagerDeskTab,
   onOpenMonthlyRateSettings,
   onViewMemberProfile,
@@ -866,7 +869,11 @@ export function OverviewView({
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <button
           type="button"
-          onClick={() => onNavigate('balance-sheet')}
+          onClick={() =>
+            onOpenCoopRegisterTab
+              ? onOpenCoopRegisterTab('savings')
+              : onNavigate('coop-register')
+          }
           className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 text-left hover:border-emerald-400/70 dark:hover:border-[#00ED64]/45 transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]"
         >
           <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-emerald-800 dark:text-emerald-300">
@@ -903,7 +910,11 @@ export function OverviewView({
 
         <button
           type="button"
-          onClick={() => onNavigate('qard-hasan')}
+          onClick={() =>
+            onOpenCoopRegisterTab
+              ? onOpenCoopRegisterTab('qard-hasan')
+              : onNavigate('coop-register')
+          }
           className="amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 text-left hover:border-amber-400/70 dark:hover:border-amber-500/45 transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]"
         >
           <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-amber-800 dark:text-amber-300">

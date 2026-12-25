@@ -24,6 +24,7 @@ import {
   registerReportsAndBackupRoutes,
   runMonthlyPdfSummaryJobIfDue,
 } from './routes/reportsAndBackup.ts';
+import { registerCoopRegisterRoutes } from './routes/coopRegister.ts';
 
 registerNotificationCommitHook(dispatchPushForNewNotifications);
 
@@ -57,6 +58,7 @@ registerIntegrationRoutes(apiRouter);
 registerPollsAndMeetingsRoutes(apiRouter);
 registerNoticesAndFaqsRoutes(apiRouter);
 registerReportsAndBackupRoutes(apiRouter);
+registerCoopRegisterRoutes(apiRouter);
 
 apiRouter.use((_req, res) => {
   res.status(404).json({ error: 'API endpoint not found.' });

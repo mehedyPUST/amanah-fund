@@ -55,6 +55,7 @@ const ALL_SECTIONS: readonly DashboardSectionId[] = [
   'member-registry',
   'site-settings',
   'site-activity',
+  'coop-register',
 ];
 
 const ALL_NOTIFICATION_TYPES: readonly NotificationType[] = [
@@ -653,6 +654,27 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'bank_holder',
       'member',
     ]);
+    expect(getAllowedSessionRolesForSection('coop-register')).toEqual([
+      'admin',
+      'shura_member',
+      'accounts_committee',
+      'bank_holder',
+      'member',
+    ]);
+    expect(
+      normalizeRequestedDashboardSection('coop-register', 'savings', memberAccess)
+    ).toMatchObject({
+      section: 'coop-register',
+      coopRegisterTab: 'savings',
+      wasRedirected: false,
+    });
+    expect(
+      normalizeRequestedDashboardSection('coop-register', null, adminAccess)
+    ).toMatchObject({
+      section: 'coop-register',
+      coopRegisterTab: 'qard-hasan',
+      wasRedirected: false,
+    });
 
     expect(getAllowedSessionRolesForSection('my-amanah')).toEqual([
       'shura_member',
