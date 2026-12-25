@@ -238,11 +238,7 @@ export function MonthlyPaymentAssignmentPanel({
       {/* Main Split Workspace: prioritize actionable card first on mobile */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-5 items-start">
         {/* Left: Accounts Committee Payment Assignments */}
-        <section
-          className={`${
-            summary.hasNoActiveP2pAssignments ? 'order-2 xl:order-1' : 'order-1'
-          } xl:col-span-7 amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden`}
-        >
+        <section className="xl:col-span-7 amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden">
           {summary.activeAssignedP2p.length > 0 && (
             <header className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/75 dark:border-[#123342]/85 flex flex-wrap items-start justify-between gap-2.5">
               <div className="space-y-0.5 min-w-0">
@@ -489,11 +485,7 @@ export function MonthlyPaymentAssignmentPanel({
         </section>
 
         {/* Right: Central Bank Account Details + One-Tap Copy + Direct Payment CTAs */}
-        <section
-          className={`${
-            summary.hasNoActiveP2pAssignments ? 'order-1 xl:order-2' : 'order-2'
-          } xl:col-span-5 amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden`}
-        >
+        <section className="xl:col-span-5 amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden">
           <header className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-emerald-200/70 dark:border-[#123342]/85 flex items-start justify-between gap-3">
             <div className="space-y-0.5 min-w-0">
               <div className="flex items-center gap-2">
