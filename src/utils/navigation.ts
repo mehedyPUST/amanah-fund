@@ -549,7 +549,7 @@ export function getDashboardSectionLabel(
     case 'balance-sheet':
       return nav.balanceSheet || nav.monthlySheet;
     case 'coop-register':
-      return nav.coopRegister || 'Co-op Register';
+      return nav.coopRegister || 'Amanah Registrar';
     case 'monthly-payment-orders':
       return nav.monthlyPaymentOrders || 'Monthly Payment Orders';
     case 'committees':

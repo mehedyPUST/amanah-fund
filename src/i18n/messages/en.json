@@ -218,9 +218,9 @@
     "members": "Members",
     "balanceSheet": "Balance Sheet",
     "monthlySheet": "Balance Sheet",
-    "coopRegister": "Co-op Register",
+    "coopRegister": "Amanah Registrar",
     "coopRegisterTabs": {
-      "tablistAria": "Co-op Register sections",
+      "tablistAria": "Amanah Registrar sections",
       "qardHasan": "Qard Hasan",
       "savings": "Savings"
     },
@@ -6894,12 +6894,12 @@
     }
   },
   "CoopRegister": {
-    "title": "Co-op Register",
+    "title": "Amanah Registrar",
     "subtitle": "Read-only transparency register of all members' Qard Hasan loans and monthly savings.",
     "privacyNote": "Privacy protected: account numbers, full transaction IDs, receipts, notes, and contact details are masked or hidden.",
     "readOnlyLabel": "Read-only register",
     "refreshing": "Refreshing…",
-    "loadErrorTitle": "Could not load Co-op Register",
+    "loadErrorTitle": "Could not load Amanah Registrar",
     "loadErrorFallback": "Please try again in a moment.",
     "tabs": {
       "qardHasan": "Qard Hasan",
