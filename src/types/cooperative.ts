@@ -2174,6 +2174,7 @@ export interface CoopRegisterLoanSummary {
   purpose: string;
   urgencyLevel?: LoanUrgencyLevel;
   status: LoanRequest['status'];
+  monthKey: string;
   requestedAt: string;
   approvedAt?: string;
   disbursedAt?: string;
@@ -2210,6 +2211,7 @@ export interface CoopRegisterSavingsSummary {
 export interface CoopRegisterLoansResponse {
   currency: FundConfig['currency'];
   projectStartDate?: string;
+  availableMonths: string[];
   items: CoopRegisterLoanSummary[];
   counts: {
     total: number;

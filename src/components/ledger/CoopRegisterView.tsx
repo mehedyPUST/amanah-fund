@@ -25,7 +25,12 @@ import type {
   LoanRequest,
 } from '../../types/cooperative.ts';
 import { api } from '../../utils/api.ts';
-import { formatBillingMonth, formatMoney, formatShortDate } from '../../utils/format.ts';
+import {
+  formatBillingMonth,
+  formatMoney,
+  formatShortDate,
+  getDhakaCurrentYearMonth,
+} from '../../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
 import { StatusText } from '../layout/StatusText.tsx';
 
@@ -220,13 +225,15 @@ export function CoopRegisterView({
   const tReg = useTranslations('CoopRegister');
   const tCommon = useTranslations('Common');
 
+  const currentMonthKey = useMemo(() => getDhakaCurrentYearMonth().monthKey, []);
   const [activeTab, setActiveTab] = useState<CoopRegisterTab>(
     requestedTab?.tab ?? 'qard-hasan'
   );
   const [loanStatusFilter, setLoanStatusFilter] = useState<LoanFilterKey>('all');
+  const [loanMonthFilter, setLoanMonthFilter] = useState<string>(currentMonthKey);
   const [loanSearch, setLoanSearch] = useState('');
   const [savingsStatusFilter, setSavingsStatusFilter] = useState<SavingsFilterKey>('all');
-  const [savingsMonthFilter, setSavingsMonthFilter] = useState('all');
+  const [savingsMonthFilter, setSavingsMonthFilter] = useState<string>(currentMonthKey);
   const [savingsSearch, setSavingsSearch] = useState('');
   const [selectedLoan, setSelectedLoan] = useState<CoopRegisterLoanSummary | null>(null);
   const [selectedSavings, setSelectedSavings] = useState<CoopRegisterSavingsSummary | null>(null);
@@ -239,7 +246,7 @@ export function CoopRegisterView({
 
   const loansQuery = useQuery({
     queryKey: queryKeys.dashboard.coopRegisterLoans(),
-    queryFn: () => api.getCoopRegisterLoans('all'),
+    queryFn: () => api.getCoopRegisterLoans(),
     enabled: activeTab === 'qard-hasan',
     staleTime: 30_000,
   });
@@ -265,6 +272,7 @@ export function CoopRegisterView({
     const items = loansQuery.data?.items ?? [];
     const query = loanSearch.trim().toLowerCase();
     return items.filter((loan) => {
+      if (loanMonthFilter !== 'all' && loan.monthKey !== loanMonthFilter) return false;
       if (loanStatusFilter === 'active' && loan.status !== 'active') return false;
       if (loanStatusFilter === 'repaid' && loan.status !== 'repaid') return false;
       if (loanStatusFilter === 'in_review' && !LOAN_IN_REVIEW_SET.has(loan.status)) return false;
@@ -278,7 +286,7 @@ export function CoopRegisterView({
         loan.purpose.toLowerCase().includes(query)
       );
     });
-  }, [loansQuery.data?.items, loanStatusFilter, loanSearch]);
+  }, [loansQuery.data?.items, loanMonthFilter, loanStatusFilter, loanSearch]);
 
   const filteredSavings = useMemo(() => {
     const items = savingsQuery.data?.items ?? [];
@@ -303,6 +311,18 @@ export function CoopRegisterView({
       );
     });
   }, [savingsQuery.data?.items, savingsMonthFilter, savingsStatusFilter, savingsSearch]);
+
+  const loanMonthOptions = useMemo(() => {
+    const months = new Set(loansQuery.data?.availableMonths ?? []);
+    months.add(currentMonthKey);
+    return Array.from(months).sort((a, b) => b.localeCompare(a));
+  }, [loansQuery.data?.availableMonths, currentMonthKey]);
+
+  const savingsMonthOptions = useMemo(() => {
+    const months = new Set(savingsQuery.data?.availableMonths ?? []);
+    months.add(currentMonthKey);
+    return Array.from(months).sort((a, b) => b.localeCompare(a));
+  }, [savingsQuery.data?.availableMonths, currentMonthKey]);
 
   const tabs = useMemo(
     () => [
@@ -340,6 +360,7 @@ export function CoopRegisterView({
 
   const resetLoanFilters = () => {
     setLoanStatusFilter('all');
+    setLoanMonthFilter('all');
     setLoanSearch('');
   };
 
@@ -531,29 +552,33 @@ export function CoopRegisterView({
               )}
             </div>
 
-            {activeTab === 'savings' && (
-              <div className="flex items-center gap-2 shrink-0">
-                <label
-                  htmlFor="coop-register-month-filter"
-                  className="text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap"
-                >
-                  {tReg('filters.monthLabel')}
-                </label>
-                <select
-                  id="coop-register-month-filter"
-                  value={savingsMonthFilter}
-                  onChange={(e) => setSavingsMonthFilter(e.target.value)}
-                  className="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-[#1F4A5C] bg-white dark:bg-[#001824] text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 cursor-pointer"
-                >
-                  <option value="all">{tReg('filters.allMonths')}</option>
-                  {(savingsQuery.data?.availableMonths ?? []).map((month) => (
+            <div className="flex items-center gap-2 shrink-0">
+              <label
+                htmlFor="coop-register-month-filter"
+                className="text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap"
+              >
+                {tReg('filters.monthLabel')}
+              </label>
+              <select
+                id="coop-register-month-filter"
+                value={activeTab === 'qard-hasan' ? loanMonthFilter : savingsMonthFilter}
+                onChange={(e) =>
+                  activeTab === 'qard-hasan'
+                    ? setLoanMonthFilter(e.target.value)
+                    : setSavingsMonthFilter(e.target.value)
+                }
+                className="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-[#1F4A5C] bg-white dark:bg-[#001824] text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 cursor-pointer"
+              >
+                <option value="all">{tReg('filters.allMonths')}</option>
+                {(activeTab === 'qard-hasan' ? loanMonthOptions : savingsMonthOptions).map(
+                  (month) => (
                     <option key={month} value={month}>
                       {formatBillingMonth(month)}
                     </option>
-                  ))}
-                </select>
-              </div>
-            )}
+                  )
+                )}
+              </select>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -654,7 +679,9 @@ export function CoopRegisterView({
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {tReg('empty.loansSubtitle')}
               </p>
-              {(loanStatusFilter !== 'all' || loanSearch.trim()) && (
+              {(loanStatusFilter !== 'all' ||
+                loanMonthFilter !== 'all' ||
+                loanSearch.trim()) && (
                 <button
                   type="button"
                   onClick={resetLoanFilters}

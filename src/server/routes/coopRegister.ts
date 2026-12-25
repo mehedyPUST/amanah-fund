@@ -12,7 +12,7 @@ import type {
   LoanRequest,
 } from '../../types/cooperative.ts';
 import { isValidYearMonth } from '../../utils/contributionSchedule.ts';
-import { round2 } from '../../utils/format.ts';
+import { getDhakaYearMonthFromIso, round2 } from '../../utils/format.ts';
 import { getInstallmentPendingAmount } from '../../utils/p2pDues.ts';
 import {
   type AuthenticatedRequest,
@@ -135,6 +135,7 @@ export function projectCoopRegisterLoan(loan: LoanRequest): CoopRegisterLoanSumm
     purpose: loan.purpose,
     ...(loan.urgencyLevel ? { urgencyLevel: loan.urgencyLevel } : {}),
     status: loan.status,
+    monthKey: getDhakaYearMonthFromIso(loan.disbursedAt || loan.requestedAt),
     requestedAt: loan.requestedAt,
     ...(loan.approvedAt ? { approvedAt: loan.approvedAt } : {}),
     ...(loan.disbursedAt ? { disbursedAt: loan.disbursedAt } : {}),
@@ -181,11 +182,24 @@ export function projectCoopRegisterSavings(
 
 export function buildCoopRegisterLoansResponse(
   state: DatabaseState,
-  statusFilter?: string
+  optionsOrStatus?: string | { statusFilter?: string; monthFilter?: string }
 ): CoopRegisterLoansResponse {
+  const statusFilter =
+    typeof optionsOrStatus === 'string'
+      ? optionsOrStatus
+      : optionsOrStatus?.statusFilter;
+  const monthFilter =
+    typeof optionsOrStatus === 'object' ? optionsOrStatus?.monthFilter : undefined;
+
   const allProjected = state.loans
     .map(projectCoopRegisterLoan)
     .sort((a, b) => Date.parse(b.requestedAt) - Date.parse(a.requestedAt));
+
+  const monthsSet = new Set<string>();
+  for (const row of allProjected) {
+    if (row.monthKey) monthsSet.add(row.monthKey);
+  }
+  const availableMonths = Array.from(monthsSet).sort((a, b) => b.localeCompare(a));
 
   const counts = {
     total: allProjected.length,
@@ -197,15 +211,18 @@ export function buildCoopRegisterLoansResponse(
   };
 
   let items = allProjected;
+  if (monthFilter && monthFilter !== 'all') {
+    items = items.filter((l) => l.monthKey === monthFilter);
+  }
   if (statusFilter && statusFilter !== 'all') {
     if (statusFilter === 'in_review') {
-      items = allProjected.filter((l) => LOAN_IN_REVIEW_STATUSES.has(l.status));
+      items = items.filter((l) => LOAN_IN_REVIEW_STATUSES.has(l.status));
     } else if (statusFilter === 'deferred') {
-      items = allProjected.filter((l) => l.status === 'deferred_next_month');
+      items = items.filter((l) => l.status === 'deferred_next_month');
     } else if (statusFilter === 'rejected') {
-      items = allProjected.filter((l) => LOAN_REJECTED_STATUSES.has(l.status));
+      items = items.filter((l) => LOAN_REJECTED_STATUSES.has(l.status));
     } else {
-      items = allProjected.filter((l) => l.status === statusFilter);
+      items = items.filter((l) => l.status === statusFilter);
     }
   }
 
@@ -214,6 +231,7 @@ export function buildCoopRegisterLoansResponse(
     ...(state.fundConfig.projectStartDate
       ? { projectStartDate: state.fundConfig.projectStartDate }
       : {}),
+    availableMonths,
     items,
     counts,
   };
@@ -284,8 +302,16 @@ export function registerCoopRegisterRoutes(apiRouter: Router): void {
         res.status(400).json({ error: 'Invalid loan status filter.' });
         return;
       }
+      const rawMonth = typeof req.query.month === 'string' ? req.query.month.trim() : 'all';
+      if (rawMonth && rawMonth !== 'all' && !isValidYearMonth(rawMonth)) {
+        res.status(400).json({ error: 'Invalid month format. Use YYYY-MM.' });
+        return;
+      }
       const state = await loadAndSyncOverdueState();
-      const payload = buildCoopRegisterLoansResponse(state, rawStatus || 'all');
+      const payload = buildCoopRegisterLoansResponse(state, {
+        statusFilter: rawStatus || 'all',
+        monthFilter: rawMonth || 'all',
+      });
       res.json(payload);
     } catch (error) {
       console.error('GET /api/coop-register/loans error:', error);

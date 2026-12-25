@@ -206,6 +206,7 @@ describe('Co-op Register privacy projections', () => {
           status: 'repaid',
           totalRepaid: 20000,
           remainingBalance: 0,
+          disbursedAt: '2026-11-05T10:00:00.000Z',
         },
       ],
       halalProjects: [],
@@ -215,8 +216,17 @@ describe('Co-op Register privacy projections', () => {
     } as DatabaseState;
 
     const loansAll = buildCoopRegisterLoansResponse(state, 'all');
+    expect(loansAll.availableMonths).toEqual(['2026-11', '2026-10']);
     expect(loansAll.counts).toMatchObject({ total: 2, active: 1, repaid: 1 });
     expect(buildCoopRegisterLoansResponse(state, 'repaid').items).toHaveLength(1);
+    expect(
+      buildCoopRegisterLoansResponse(state, { monthFilter: '2026-10', statusFilter: 'active' })
+        .items
+    ).toHaveLength(1);
+    expect(
+      buildCoopRegisterLoansResponse(state, { monthFilter: '2026-11', statusFilter: 'active' })
+        .items
+    ).toHaveLength(0);
 
     const savingsAll = buildCoopRegisterSavingsResponse(state);
     expect(savingsAll.availableMonths).toEqual(['2026-11', '2026-10']);

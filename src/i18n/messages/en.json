@@ -6953,7 +6953,7 @@
     },
     "empty": {
       "loansTitle": "No Qard Hasan records found",
-      "loansSubtitle": "No loan entries match your current filter or search.",
+      "loansSubtitle": "No loan entries match your current filter, month, or search.",
       "savingsTitle": "No savings deposits found",
       "savingsSubtitle": "No deposit entries match your current filter, month, or search."
     },

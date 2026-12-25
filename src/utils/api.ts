@@ -2255,12 +2255,19 @@ export const api = {
     ),
 
   // Co-op Register (Read-only masked transparency register)
-  getCoopRegisterLoans: (status?: string) =>
-    apiRequest<CoopRegisterLoansResponse>(
-      status && status !== 'all'
-        ? `/api/coop-register/loans?status=${encodeURIComponent(status)}`
-        : '/api/coop-register/loans'
-    ),
+  getCoopRegisterLoans: (params?: { status?: string; month?: string } | string) => {
+    const qs = new URLSearchParams();
+    if (typeof params === 'string') {
+      if (params && params !== 'all') qs.set('status', params);
+    } else {
+      if (params?.status && params.status !== 'all') qs.set('status', params.status);
+      if (params?.month && params.month !== 'all') qs.set('month', params.month);
+    }
+    const query = qs.toString();
+    return apiRequest<CoopRegisterLoansResponse>(
+      query ? `/api/coop-register/loans?${query}` : '/api/coop-register/loans'
+    );
+  },
   getCoopRegisterSavings: (params?: { status?: string; month?: string }) => {
     const qs = new URLSearchParams();
     if (params?.status && params.status !== 'all') qs.set('status', params.status);
