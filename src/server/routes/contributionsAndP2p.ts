@@ -2006,5 +2006,228 @@ apiRouter.patch(
   }
 );
 
+apiRouter.post(
+  '/contributions/bulk-review',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const rawIds: unknown[] = Array.isArray(req.body?.ids) ? req.body.ids : [];
+      const uniqueIds = Array.from(
+        new Set(
+          rawIds
+            .map((id) => String(id || '').trim())
+            .filter((id) => id.length > 0)
+        )
+      );
+      const decision =
+        req.body?.decision === 'approved'
+          ? 'approved'
+          : req.body?.decision === 'rejected'
+            ? 'rejected'
+            : null;
+      const reviewNote = String(req.body?.reviewNote || '').trim();
+
+      if (!decision) {
+        res.status(400).json({ error: 'Decision must be "approved" or "rejected".' });
+        return;
+      }
+      if (uniqueIds.length === 0) {
+        res.status(400).json({ error: 'Please select at least one contribution.' });
+        return;
+      }
+      if (uniqueIds.length > 100) {
+        res.status(400).json({ error: 'You can process at most 100 contributions at once.' });
+        return;
+      }
+      if (decision === 'rejected' && !reviewNote) {
+        res.status(400).json({
+          error:
+            'A correction note is required when denying contributions so members can fix and resubmit.',
+        });
+        return;
+      }
+
+      const viewer = req.authUser!;
+      const processedContributions: Contribution[] = [];
+      const skipped: Array<{ id: string; reason: string }> = [];
+
+      const latestState = await updateDatabaseState((draft) => {
+        if (!hasCentralDepositVerifierAccess(draft, viewer)) {
+          const access = getMemberCommitteeAccess(draft, viewer.id);
+          throw new Error(
+            access.hasDesignatedSmsReceiver
+              ? 'NOT_SMS_RECEIVER_VERIFIER'
+              : 'NOT_ACCOUNTS_COMMITTEE_MEMBER'
+          );
+        }
+
+        const effectiveAccess = getEffectiveMemberCommitteeAccess(draft, viewer);
+        const isSmsReceiverVerifier =
+          effectiveAccess.hasDesignatedSmsReceiver && effectiveAccess.isSmsReceiver;
+        const verifierRoleLabel = effectiveAccess.hasDesignatedSmsReceiver
+          ? 'Bank Account Holder (SMS Receiver)'
+          : 'Accounts Committee';
+        const nowIso = new Date().toISOString();
+
+        for (const id of uniqueIds) {
+          const target = draft.contributions.find((c) => c.id === id);
+          if (!target) {
+            skipped.push({ id, reason: 'NOT_FOUND' });
+            continue;
+          }
+          const isSelfReview = target.userId === viewer.id;
+          if (isSelfReview && !isSmsReceiverVerifier) {
+            skipped.push({ id, reason: 'CANNOT_SELF_REVIEW' });
+            continue;
+          }
+          if (target.settlementChannel === 'p2p') {
+            skipped.push({ id, reason: 'P2P_REQUIRES_RECIPIENT_ACK' });
+            continue;
+          }
+          if (target.status !== 'pending') {
+            skipped.push({ id, reason: 'ALREADY_REVIEWED' });
+            continue;
+          }
+
+          target.status = decision;
+          target.reviewedAt = nowIso;
+          target.reviewedBy = viewer.id;
+          target.reviewerName = viewer.name;
+          target.reviewNote =
+            reviewNote ||
+            (isSelfReview && isSmsReceiverVerifier
+              ? `Self-confirmed (bulk) against Central Account Bank/MFS SMS statement by ${verifierRoleLabel}.`
+              : `Confirmed (bulk) against Central Account Bank/MFS SMS statement by ${verifierRoleLabel}.`);
+
+          processedContributions.push(target);
+
+          const member = draft.users.find((u) => u.id === target.userId);
+          if (member) {
+            if (decision === 'approved') {
+              queueEmailNotification(draft, {
+                type: 'contribution_accepted',
+                recipientEmail: member.email,
+                recipientName: member.name,
+                recipientUserId: member.id,
+                subject: `Savings Accepted: ${target.amount} ${draft.fundConfig.currency} (${target.billingMonth})`,
+                body: `Assalamu Alaikum ${member.name}, your Central Account savings of ${target.amount} ${draft.fundConfig.currency} via ${target.providerName} (${target.billingMonth}) has been confirmed by ${verifierRoleLabel} (${viewer.name}) and added to the cooperative fund balance.`,
+                relatedId: target.id,
+              });
+            } else {
+              queueEmailNotification(draft, {
+                type: 'contribution_rejected',
+                recipientEmail: member.email,
+                recipientName: member.name,
+                recipientUserId: member.id,
+                subject: `Savings Denied — Action Needed (${target.billingMonth})`,
+                body: `Assalamu Alaikum ${member.name}, your savings submission (${target.amount} ${draft.fundConfig.currency} for ${target.billingMonth}) was denied by ${viewer.name}. Correction Note: "${target.reviewNote}". Please correct your transaction details and resubmit in Monthly Savings.`,
+                relatedId: target.id,
+              });
+            }
+          }
+
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: decision === 'approved' ? 'CONTRIBUTION_APPROVED' : 'CONTRIBUTION_REJECTED',
+            resourceType: 'contribution',
+            resourceId: target.id,
+            summary: `${viewer.name} (${verifierRoleLabel}) bulk ${decision} ${target.memberName}'s ${target.billingMonth} Central savings (${target.amount})`,
+            payload: {
+              contributionId: target.id,
+              memberId: target.userId,
+              amount: target.amount,
+              settlementChannel: target.settlementChannel || 'central_account',
+              decision,
+              bulkAction: true,
+              bulkBatchSize: uniqueIds.length,
+              verifierRole: verifierRoleLabel,
+              smsReceiverSelfVerified: isSelfReview && isSmsReceiverVerifier ? true : undefined,
+              reviewNote: target.reviewNote,
+            },
+          });
+        }
+
+        return draft;
+      });
+
+      if (processedContributions.length > 0) {
+        const emailPayloads = processedContributions
+          .map((finalC) => {
+            const member = latestState.users.find((u) => u.id === finalC.userId);
+            if (!member?.email) return null;
+            return {
+              to: member.email,
+              recipientName: member.name,
+              fundName: latestState.fundConfig.fundName,
+              currency: latestState.fundConfig.currency,
+              eventTitle:
+                decision === 'approved'
+                  ? 'Monthly Savings Approved'
+                  : 'Monthly Savings Denied — Action Needed',
+              transactionType: 'Savings Verification',
+              referenceId: finalC.id,
+              amount: finalC.amount,
+              statusLabel: decision === 'approved' ? 'Approved & Credited' : 'Rejected',
+              summaryText:
+                decision === 'approved'
+                  ? `Your ${finalC.billingMonth} contribution via ${finalC.providerName} was verified by ${viewer.name} and added to the central cooperative fund balance.`
+                  : `Your ${finalC.billingMonth} contribution was declined by ${viewer.name}. Correction Note: "${finalC.reviewNote || 'Review details'}".`,
+              details: [
+                { label: 'Billing Month', value: finalC.billingMonth },
+                { label: 'Provider', value: finalC.providerName },
+                { label: 'Confirmed By', value: viewer.name },
+              ],
+              timestampIso: finalC.reviewedAt,
+            };
+          })
+          .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+        if (emailPayloads.length > 0) {
+          dispatchTransactionEmails(emailPayloads);
+        }
+
+        broadcastRealtimeEvent('contribution:reviewed', {
+          bulk: true,
+          count: processedContributions.length,
+          decision,
+        });
+        broadcastRealtimeEvent('notification:created', {
+          type: decision === 'approved' ? 'contribution_accepted' : 'contribution_rejected',
+        });
+        broadcastRealtimeEvent('audit:updated', {
+          action: decision === 'approved' ? 'CONTRIBUTION_APPROVED' : 'CONTRIBUTION_REJECTED',
+          resourceType: 'contribution',
+          bulk: true,
+        });
+      }
+
+      const totalAmount = round2(processedContributions.reduce((sum, c) => sum + c.amount, 0));
+      res.json({
+        processedCount: processedContributions.length,
+        skippedCount: skipped.length,
+        totalAmount,
+        processedIds: processedContributions.map((c) => c.id),
+        skipped,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_SMS_RECEIVER_VERIFIER') {
+        res.status(403).json({
+          error:
+            'Only the designated Bank Account Holder (SMS Receiver) can approve or deny Central Account contributions.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
+        res.status(403).json({
+          error: 'Only active Accounts Committee members can verify Central Account savings.',
+        });
+        return;
+      }
+      console.error('Bulk review contribution error:', err);
+      res.status(500).json({ error: 'Failed to process bulk savings review.' });
+    }
+  }
+);
+
 }
 

@@ -1242,6 +1242,21 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ decision, reviewNote }),
     }),
+  bulkReviewContributions: (
+    ids: string[],
+    decision: 'approved' | 'rejected',
+    reviewNote?: string
+  ) =>
+    apiRequest<{
+      processedCount: number;
+      skippedCount: number;
+      totalAmount: number;
+      processedIds: string[];
+      skipped: Array<{ id: string; reason: string }>;
+    }>('/api/contributions/bulk-review', {
+      method: 'POST',
+      body: JSON.stringify({ ids, decision, reviewNote }),
+    }),
   acknowledgeP2pContribution: (
     id: string,
     decision: 'acknowledge' | 'dispute',
@@ -1519,6 +1534,22 @@ export const api = {
         }),
       }
     ),
+  bulkVerifyInstallments: (
+    items: Array<{ loanId: string; installmentNumber: number; submissionId?: string }>,
+    decision: 'approve' | 'reject',
+    reviewNote?: string
+  ) =>
+    apiRequest<{
+      processedCount: number;
+      paymentCount: number;
+      skippedCount: number;
+      totalAmount: number;
+      processedKeys: string[];
+      skipped: Array<{ key: string; reason: string }>;
+    }>('/api/loans/installments/bulk-verify', {
+      method: 'POST',
+      body: JSON.stringify({ items, decision, reviewNote }),
+    }),
   requestLoanReschedule: (loanId: string, payload: { requestedMonths: number; reason: string }) =>
     apiRequest<{ loan: LoanRequest }>(`/api/loans/${loanId}/reschedule`, {
       method: 'POST',

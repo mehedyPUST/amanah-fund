@@ -5606,6 +5606,457 @@ apiRouter.patch(
   }
 );
 
+apiRouter.post(
+  '/loans/installments/bulk-verify',
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const rawItems: unknown[] = Array.isArray(req.body?.items) ? req.body.items : [];
+      const rawDecision = req.body?.decision;
+      const reviewNote = String(req.body?.reviewNote || '').trim();
+
+      if (rawDecision !== 'approve' && rawDecision !== 'reject') {
+        res.status(400).json({ error: 'Decision must be "approve" or "reject".' });
+        return;
+      }
+      const approve = rawDecision === 'approve';
+      if (!approve && !reviewNote) {
+        res.status(400).json({
+          error:
+            'A correction note is required when denying installment payments so borrowers can fix and resubmit.',
+        });
+        return;
+      }
+
+      const seenKeys = new Set<string>();
+      const items: Array<{ loanId: string; installmentNumber: number; submissionId?: string }> = [];
+      for (const entry of rawItems) {
+        if (!entry || typeof entry !== 'object') continue;
+        const obj = entry as Record<string, unknown>;
+        const loanId = String(obj.loanId || '').trim();
+        const installmentNumber = Number(obj.installmentNumber);
+        const submissionId = obj.submissionId ? String(obj.submissionId).trim() : '';
+        if (!loanId || !Number.isInteger(installmentNumber) || installmentNumber < 1) continue;
+        const key = `${loanId}#${installmentNumber}#${submissionId || 'main'}`;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        items.push({
+          loanId,
+          installmentNumber,
+          ...(submissionId ? { submissionId } : {}),
+        });
+      }
+
+      if (items.length === 0) {
+        res.status(400).json({ error: 'Please select at least one installment submission.' });
+        return;
+      }
+      if (items.length > 100) {
+        res.status(400).json({ error: 'You can process at most 100 installments at once.' });
+        return;
+      }
+
+      const viewer = req.authUser!;
+      const processedEvents: Array<{
+        key: string;
+        loan: LoanRequest;
+        num: number;
+        coveredInstNums: number[];
+        verifiedAmount: number;
+        timestampIso: string;
+      }> = [];
+      const skipped: Array<{ key: string; reason: string }> = [];
+
+      const latestState = await updateDatabaseState((draft) => {
+        if (!hasCentralDepositVerifierAccess(draft, viewer)) {
+          const access = getMemberCommitteeAccess(draft, viewer.id);
+          throw new Error(
+            access.hasDesignatedSmsReceiver
+              ? 'NOT_SMS_RECEIVER_VERIFIER'
+              : 'NOT_ACCOUNTS_COMMITTEE_MEMBER'
+          );
+        }
+
+        const effectiveAccess = getEffectiveMemberCommitteeAccess(draft, viewer);
+        const isSmsReceiverVerifier =
+          effectiveAccess.hasDesignatedSmsReceiver && effectiveAccess.isSmsReceiver;
+        const verifierRoleLabel = effectiveAccess.hasDesignatedSmsReceiver
+          ? 'Bank Account Holder (SMS Receiver)'
+          : 'Accounts Committee';
+        const nowIso = new Date().toISOString();
+        const todayYmd = getDhakaTodayYmd();
+        const processedBatchGroups = new Set<string>();
+
+        for (const reqItem of items) {
+          const key = `${reqItem.loanId}#${reqItem.installmentNumber}#${reqItem.submissionId || 'main'}`;
+          const loan = draft.loans.find((l) => l.id === reqItem.loanId);
+          if (!loan) {
+            skipped.push({ key, reason: 'LOAN_NOT_FOUND' });
+            continue;
+          }
+          const isSelfReview = loan.borrowerId === viewer.id;
+          if (isSelfReview && !isSmsReceiverVerifier) {
+            skipped.push({ key, reason: 'CANNOT_SELF_REVIEW' });
+            continue;
+          }
+          const inst = loan.installments.find((i) => i.installmentNumber === reqItem.installmentNumber);
+          if (!inst) {
+            skipped.push({ key, reason: 'INSTALLMENT_NOT_FOUND' });
+            continue;
+          }
+
+          const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+          const hasSubs = subs.length > 0;
+          let verifiedAmount = 0;
+          let coveredInstNums: number[] = [reqItem.installmentNumber];
+
+          if (hasSubs) {
+            const targetSub = reqItem.submissionId
+              ? subs.find((s) => s.id === reqItem.submissionId)
+              : subs.find((s) => s.status === 'pending_verification' && s.settlementChannel !== 'p2p');
+
+            if (!targetSub) {
+              skipped.push({
+                key,
+                reason: subs.some((s) => s.status === 'awaiting_recipient_ack' && s.settlementChannel === 'p2p')
+                  ? 'P2P_REQUIRES_RECIPIENT_ACK'
+                  : 'NO_PENDING_INSTALLMENT',
+              });
+              continue;
+            }
+            if (targetSub.batchGroupId && processedBatchGroups.has(`${loan.id}::${targetSub.batchGroupId}`)) {
+              // Already processed atomically as part of a sibling item in the same batch payment.
+              continue;
+            }
+            if (targetSub.settlementChannel === 'p2p' || targetSub.status === 'awaiting_recipient_ack') {
+              skipped.push({ key, reason: 'P2P_REQUIRES_RECIPIENT_ACK' });
+              continue;
+            }
+            if (targetSub.status !== 'pending_verification') {
+              skipped.push({ key, reason: 'NO_PENDING_INSTALLMENT' });
+              continue;
+            }
+
+            const batchItems: Array<{ inst: InstallmentItem; sub: InstallmentSubmissionEntry }> = [];
+            if (targetSub.batchGroupId) {
+              processedBatchGroups.add(`${loan.id}::${targetSub.batchGroupId}`);
+              for (const candidateInst of loan.installments) {
+                for (const candidateSub of candidateInst.partialSubmissions || []) {
+                  if (
+                    candidateSub.batchGroupId === targetSub.batchGroupId &&
+                    candidateSub.settlementChannel !== 'p2p' &&
+                    candidateSub.status === 'pending_verification'
+                  ) {
+                    batchItems.push({ inst: candidateInst, sub: candidateSub });
+                  }
+                }
+              }
+            }
+            if (batchItems.length === 0) {
+              batchItems.push({ inst, sub: targetSub });
+            }
+            coveredInstNums = batchItems
+              .map((b) => b.inst.installmentNumber)
+              .sort((a, b) => a - b);
+            verifiedAmount = round2(batchItems.reduce((sum, b) => sum + b.sub.amount, 0));
+
+            for (const { inst: itemInst, sub: itemSub } of batchItems) {
+              const itemSubs = Array.isArray(itemInst.partialSubmissions)
+                ? itemInst.partialSubmissions
+                : [];
+              if (approve) {
+                itemSub.status = 'paid';
+                itemSub.paidAt = nowIso;
+                itemSub.verifiedBy = viewer.id;
+                itemSub.verifierName = viewer.name;
+
+                itemInst.paidAmount = round2(
+                  Math.min(itemInst.amount, (itemInst.paidAmount || 0) + itemSub.amount)
+                );
+                itemInst.pendingAmount = getInstallmentPendingAmount(itemInst);
+                if (itemInst.paidAmount >= itemInst.amount) {
+                  itemInst.status = 'paid';
+                  itemInst.paidAt = nowIso;
+                  itemInst.verifiedBy = viewer.id;
+                  itemInst.verifierName = viewer.name;
+                  itemInst.rejectionNote = undefined;
+                  itemInst.rejectedBy = undefined;
+                  itemInst.rejectedAt = undefined;
+                } else {
+                  const nextOpen = itemSubs.find(
+                    (s) =>
+                      s.id !== itemSub.id &&
+                      (s.status === 'awaiting_recipient_ack' || s.status === 'pending_verification')
+                  );
+                  itemInst.status = nextOpen
+                    ? nextOpen.status === 'awaiting_recipient_ack'
+                      ? 'awaiting_recipient_ack'
+                      : 'pending_verification'
+                    : itemInst.dueDate < todayYmd
+                      ? 'overdue'
+                      : 'scheduled';
+                }
+              } else {
+                itemSub.status = 'rejected';
+                itemSub.rejectionNote = reviewNote;
+                itemSub.rejectedBy = viewer.name;
+                itemSub.rejectedAt = nowIso;
+
+                itemInst.pendingAmount = getInstallmentPendingAmount(itemInst);
+                const nextOpen = itemSubs.find(
+                  (s) =>
+                    s.id !== itemSub.id &&
+                    (s.status === 'awaiting_recipient_ack' || s.status === 'pending_verification')
+                );
+                itemInst.status = nextOpen
+                  ? nextOpen.status === 'awaiting_recipient_ack'
+                    ? 'awaiting_recipient_ack'
+                    : 'pending_verification'
+                  : itemInst.dueDate < todayYmd
+                    ? 'overdue'
+                    : 'scheduled';
+                if (!nextOpen) {
+                  itemInst.submittedAt = undefined;
+                  itemInst.repaymentChannel = undefined;
+                  itemInst.repaymentProvider = undefined;
+                  itemInst.maskedReference = undefined;
+                  itemInst.receiptPhotoUrl = undefined;
+                  itemInst.encryptedReceipt = undefined;
+                }
+                itemInst.rejectionNote = reviewNote;
+                itemInst.rejectedBy = viewer.name;
+                itemInst.rejectedAt = nowIso;
+              }
+            }
+
+            if (approve) {
+              loan.totalRepaid =
+                Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
+              loan.remainingBalance = Math.max(
+                0,
+                Math.round((loan.amount - loan.totalRepaid) * 100) / 100
+              );
+              if (loan.remainingBalance <= 0) {
+                loan.status = 'repaid';
+                loan.completedAt = nowIso;
+              }
+            }
+          } else {
+            if (inst.settlementChannel === 'p2p' || inst.status === 'awaiting_recipient_ack') {
+              skipped.push({ key, reason: 'P2P_REQUIRES_RECIPIENT_ACK' });
+              continue;
+            }
+            if (inst.status !== 'pending_verification') {
+              skipped.push({ key, reason: 'NO_PENDING_INSTALLMENT' });
+              continue;
+            }
+
+            verifiedAmount = round2(Math.max(0, inst.amount - (inst.paidAmount || 0))) || inst.amount;
+            if (approve) {
+              inst.status = 'paid';
+              inst.paidAmount = inst.amount;
+              inst.pendingAmount = 0;
+              inst.paidAt = nowIso;
+              inst.verifiedBy = viewer.id;
+              inst.verifierName = viewer.name;
+              inst.rejectionNote = undefined;
+              inst.rejectedBy = undefined;
+              inst.rejectedAt = undefined;
+
+              loan.totalRepaid =
+                Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
+              loan.remainingBalance = Math.max(
+                0,
+                Math.round((loan.amount - loan.totalRepaid) * 100) / 100
+              );
+
+              if (loan.remainingBalance <= 0) {
+                loan.status = 'repaid';
+                loan.completedAt = nowIso;
+              }
+            } else {
+              inst.status = inst.dueDate < todayYmd ? 'overdue' : 'scheduled';
+              inst.pendingAmount = 0;
+              inst.submittedAt = undefined;
+              inst.repaymentChannel = undefined;
+              inst.repaymentProvider = undefined;
+              inst.maskedReference = undefined;
+              inst.receiptPhotoUrl = undefined;
+              inst.encryptedReceipt = undefined;
+              inst.rejectionNote = reviewNote;
+              inst.rejectedBy = viewer.name;
+              inst.rejectedAt = nowIso;
+            }
+          }
+
+          const kistiNumsLabel = coveredInstNums.map((n) => `#${n}`).join(', ');
+          const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+          if (borrower) {
+            if (approve) {
+              queueEmailNotification(draft, {
+                type: 'loan_repayment_notice',
+                recipientEmail: borrower.email,
+                recipientName: borrower.name,
+                recipientUserId: borrower.id,
+                subject: `Repayment Verified: ${loan.applicationId || loan.id} Installment ${kistiNumsLabel}`,
+                body: `Assalamu Alaikum ${borrower.name}, installment ${kistiNumsLabel} (${verifiedAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} has been verified by ${verifierRoleLabel} (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
+                relatedId: `${loan.id}#${reqItem.installmentNumber}`,
+              });
+            } else {
+              queueEmailNotification(draft, {
+                type: 'loan_repayment_rejected',
+                recipientEmail: borrower.email,
+                recipientName: borrower.name,
+                recipientUserId: borrower.id,
+                subject: `Installment ${kistiNumsLabel} Repayment Denied — Action Needed (${loan.applicationId || loan.id})`,
+                body: `Assalamu Alaikum ${borrower.name}, your repayment submission for installment ${kistiNumsLabel} (${loan.applicationId || loan.id}) was denied by ${viewer.name}. Correction Note: "${reviewNote}". Please verify your TrxID/account and resubmit.`,
+                relatedId: `${loan.id}#${reqItem.installmentNumber}`,
+              });
+            }
+          }
+
+          appendAuditLog(draft, {
+            actor: viewer,
+            action: approve ? 'REPAYMENT_VERIFIED' : 'REPAYMENT_REJECTED',
+            resourceType: 'repayment',
+            resourceId: `${loan.id}#${reqItem.installmentNumber}`,
+            summary: `${viewer.name} (${verifierRoleLabel}) bulk ${approve ? 'verified' : 'rejected'} installment ${kistiNumsLabel} (${verifiedAmount}) for ${loan.borrowerName}'s loan`,
+            payload: {
+              loanId: loan.id,
+              installmentNumber: reqItem.installmentNumber,
+              installmentNumbers: coveredInstNums,
+              submissionId: reqItem.submissionId || undefined,
+              amount: verifiedAmount,
+              approved: approve,
+              bulkAction: true,
+              bulkBatchSize: items.length,
+              verifierRole: verifierRoleLabel,
+              smsReceiverSelfVerified: isSelfReview && isSmsReceiverVerifier ? true : undefined,
+              reviewNote: reviewNote || undefined,
+              remainingBalance: loan.remainingBalance,
+              loanStatus: loan.status,
+            },
+          });
+
+          if (approve && loan.status === 'repaid') {
+            appendAuditLog(draft, {
+              actor: viewer,
+              action: 'LOAN_REPAID_COMPLETED',
+              resourceType: 'loan',
+              resourceId: loan.id,
+              summary: `Qard Hasan loan ${loan.applicationId || loan.id} (${loan.borrowerName}) fully repaid and closed`,
+              payload: {
+                loanId: loan.id,
+                previousStatus: 'active',
+                resultingStatus: 'repaid',
+                totalRepaid: loan.totalRepaid,
+              },
+            });
+          }
+
+          processedEvents.push({
+            key,
+            loan,
+            num: reqItem.installmentNumber,
+            coveredInstNums,
+            verifiedAmount,
+            timestampIso: nowIso,
+          });
+        }
+
+        return draft;
+      });
+
+      if (processedEvents.length > 0) {
+        const emailPayloads = processedEvents
+          .map((ev) => {
+            const borrower = latestState.users.find((u) => u.id === ev.loan.borrowerId);
+            if (!borrower?.email) return null;
+            const kistiNumsLabel = ev.coveredInstNums.map((n) => `#${n}`).join(', ');
+            return {
+              to: borrower.email,
+              recipientName: borrower.name,
+              fundName: latestState.fundConfig.fundName,
+              currency: latestState.fundConfig.currency,
+              eventTitle: approve
+                ? `Qard Hasan Installment ${kistiNumsLabel} Verified`
+                : `Qard Hasan Installment ${kistiNumsLabel} Denied — Action Needed`,
+              transactionType: 'Loan Installment Verification',
+              referenceId: `${ev.loan.id}#${ev.num}`,
+              amount: ev.verifiedAmount,
+              statusLabel: approve
+                ? ev.loan.status === 'repaid'
+                  ? 'Paid — Loan Fully Repaid'
+                  : 'Verified & Credited'
+                : 'Rejected — Needs Correction',
+              summaryText: approve
+                ? `Installment ${kistiNumsLabel} for loan ${ev.loan.applicationId || ev.loan.id} was verified by ${viewer.name}. Remaining balance: ${ev.loan.remainingBalance} ${latestState.fundConfig.currency}.`
+                : `Installment ${kistiNumsLabel} for loan ${ev.loan.applicationId || ev.loan.id} was declined by ${viewer.name}. Correction Note: "${reviewNote}".`,
+              details: [
+                { label: 'Loan ID', value: ev.loan.applicationId || ev.loan.id },
+                {
+                  label: 'Remaining Balance',
+                  value: `${ev.loan.remainingBalance} ${latestState.fundConfig.currency}`,
+                },
+                { label: 'Verified By', value: viewer.name },
+              ],
+              timestampIso: ev.timestampIso,
+            };
+          })
+          .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+        if (emailPayloads.length > 0) {
+          dispatchTransactionEmails(emailPayloads);
+        }
+
+        broadcastRealtimeEvent('repayment:verified', {
+          bulk: true,
+          count: processedEvents.length,
+          approved: approve,
+        });
+        broadcastRealtimeEvent('notification:created', {
+          type: approve ? 'loan_repayment_notice' : 'loan_repayment_rejected',
+        });
+        broadcastRealtimeEvent('audit:updated', {
+          action: approve ? 'REPAYMENT_VERIFIED' : 'REPAYMENT_REJECTED',
+          resourceType: 'repayment',
+          bulk: true,
+        });
+      }
+
+      const totalAmount = round2(processedEvents.reduce((sum, ev) => sum + ev.verifiedAmount, 0));
+      const processedInstallmentCount = processedEvents.reduce(
+        (sum, ev) => sum + ev.coveredInstNums.length,
+        0
+      );
+      res.json({
+        processedCount: processedInstallmentCount,
+        paymentCount: processedEvents.length,
+        skippedCount: skipped.length,
+        totalAmount,
+        processedKeys: processedEvents.map((ev) => ev.key),
+        skipped,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'NOT_SMS_RECEIVER_VERIFIER') {
+        res.status(403).json({
+          error:
+            'Only the designated Bank Account Holder (SMS Receiver) can approve or deny Central Account repayments.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
+        res.status(403).json({
+          error: 'Only active Accounts Committee members can verify Central Account repayments.',
+        });
+        return;
+      }
+      console.error('Bulk verify installment error:', err);
+      res.status(500).json({ error: 'Failed to process bulk installment verification.' });
+    }
+  }
+);
+
 apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;

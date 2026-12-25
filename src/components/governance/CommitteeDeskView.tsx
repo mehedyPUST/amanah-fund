@@ -207,6 +207,11 @@ export function CommitteeDeskView({
   );
   const hasUserSelectedTabRef = useRef(Boolean(requestedTab));
   const [contribSearch, setContribSearch] = useState('');
+  const [instSearch, setInstSearch] = useState('');
+  const [selectedContribIds, setSelectedContribIds] = useState<string[]>([]);
+  const [selectedInstKeys, setSelectedInstKeys] = useState<string[]>([]);
+  const contribSelectAllRef = useRef<HTMLInputElement | null>(null);
+  const instSelectAllRef = useRef<HTMLInputElement | null>(null);
   const [modal, setModal] = useState<DeskModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
   const [priorityUpdatingId, setPriorityUpdatingId] = useState<string | null>(null);
@@ -643,6 +648,9 @@ export function CommitteeDeskView({
   const pendingContributions = contributions.filter(
     (c) => c.status === 'pending' && c.settlementChannel !== 'p2p'
   );
+  const canReviewContribution = (c: Contribution) =>
+    canConfirmCentral &&
+    (user.role === 'admin' || canVerifyOwnAsSmsReceiver || c.userId !== user.id);
   const filteredPendingContributions = pendingContributions.filter((c) => {
     const q = contribSearch.trim().toLowerCase();
     if (!q) return true;
@@ -655,6 +663,8 @@ export function CommitteeDeskView({
       c.billingMonth.includes(q)
     );
   });
+  const eligiblePendingContributions = pendingContributions.filter(canReviewContribution);
+  const eligibleFilteredContributions = filteredPendingContributions.filter(canReviewContribution);
 
   const byPriorityDesc = (a: LoanRequest, b: LoanRequest) => {
     const scoreDiff = (b.priorityScore ?? 0) - (a.priorityScore ?? 0);
@@ -696,6 +706,145 @@ export function CommitteeDeskView({
       return [];
     })
   );
+  const getInstEntryKey = (item: (typeof pendingInstallments)[number]) =>
+    `${item.loan.id}#${item.inst.installmentNumber}#${item.submission?.id || 'main'}`;
+  const getInstBatchGroupKey = (item: (typeof pendingInstallments)[number]) =>
+    item.submission?.batchGroupId ? `${item.loan.id}::${item.submission.batchGroupId}` : null;
+  const canReviewInstallment = (item: (typeof pendingInstallments)[number]) =>
+    canConfirmCentral &&
+    (user.role === 'admin' || canVerifyOwnAsSmsReceiver || item.loan.borrowerId !== user.id);
+  const instBatchGroupCounts = new Map<string, number>();
+  for (const item of pendingInstallments) {
+    const gk = getInstBatchGroupKey(item);
+    if (gk) instBatchGroupCounts.set(gk, (instBatchGroupCounts.get(gk) || 0) + 1);
+  }
+  const hasGroupedPendingInstallments = Array.from(instBatchGroupCounts.values()).some((n) => n > 1);
+  const filteredPendingInstallments = pendingInstallments.filter((item) => {
+    const q = instSearch.trim().toLowerCase();
+    if (!q) return true;
+    const txNo = (
+      item.submission?.decryptedReceipt?.referenceId ||
+      item.submission?.maskedReference ||
+      item.inst.decryptedReceipt?.referenceId ||
+      item.inst.maskedReference ||
+      ''
+    ).toLowerCase();
+    const provider = (
+      item.submission?.repaymentProvider ||
+      item.inst.repaymentProvider ||
+      ''
+    ).toLowerCase();
+    const loanAppId = (item.loan.applicationId || item.loan.id).toLowerCase();
+    return (
+      item.loan.borrowerName.toLowerCase().includes(q) ||
+      item.loan.borrowerCode.toLowerCase().includes(q) ||
+      loanAppId.includes(q) ||
+      provider.includes(q) ||
+      txNo.includes(q) ||
+      `#${item.inst.installmentNumber}`.includes(q)
+    );
+  });
+  const eligiblePendingInstallments = pendingInstallments.filter(canReviewInstallment);
+  const eligibleFilteredInstallments = filteredPendingInstallments.filter(canReviewInstallment);
+
+  const MAX_BULK_VERIFY_ITEMS = 100;
+  const eligibleContribIdSet = new Set(eligiblePendingContributions.map((c) => c.id));
+  const eligibleInstKeySet = new Set(eligiblePendingInstallments.map(getInstEntryKey));
+
+  const validSelectedContribIds = selectedContribIds.filter((id) => eligibleContribIdSet.has(id));
+  const validSelectedContribSet = new Set(validSelectedContribIds);
+  const selectedContribEntries = eligiblePendingContributions.filter((c) =>
+    validSelectedContribSet.has(c.id)
+  );
+  const selectedContribTotalAmount = round2(
+    selectedContribEntries.reduce((sum, c) => sum + c.amount, 0)
+  );
+  const visibleSelectedContribCount = eligibleFilteredContributions.filter((c) =>
+    validSelectedContribSet.has(c.id)
+  ).length;
+  const hiddenSelectedContribCount = validSelectedContribIds.length - visibleSelectedContribCount;
+  const allFilteredContribSelected =
+    eligibleFilteredContributions.length > 0 &&
+    visibleSelectedContribCount === eligibleFilteredContributions.length;
+  const someFilteredContribSelected =
+    visibleSelectedContribCount > 0 && !allFilteredContribSelected;
+
+  const validSelectedInstKeys = selectedInstKeys.filter((k) => eligibleInstKeySet.has(k));
+  const validSelectedInstSet = new Set(validSelectedInstKeys);
+  const selectedInstEntries = eligiblePendingInstallments.filter((item) =>
+    validSelectedInstSet.has(getInstEntryKey(item))
+  );
+  const selectedInstTotalAmount = round2(
+    selectedInstEntries.reduce(
+      (sum, item) => sum + (item.submission?.amount ?? item.inst.amount),
+      0
+    )
+  );
+  const visibleSelectedInstCount = eligibleFilteredInstallments.filter((item) =>
+    validSelectedInstSet.has(getInstEntryKey(item))
+  ).length;
+  const hiddenSelectedInstCount = validSelectedInstKeys.length - visibleSelectedInstCount;
+  const allFilteredInstSelected =
+    eligibleFilteredInstallments.length > 0 &&
+    visibleSelectedInstCount === eligibleFilteredInstallments.length;
+  const someFilteredInstSelected =
+    visibleSelectedInstCount > 0 && !allFilteredInstSelected;
+
+  useEffect(() => {
+    const validSet = new Set(
+      contributions
+        .filter(
+          (c) =>
+            c.status === 'pending' &&
+            c.settlementChannel !== 'p2p' &&
+            canConfirmCentral &&
+            (user.role === 'admin' || canVerifyOwnAsSmsReceiver || c.userId !== user.id)
+        )
+        .map((c) => c.id)
+    );
+    setSelectedContribIds((prev) => {
+      const next = prev.filter((id) => validSet.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [contributions, canConfirmCentral, user.role, canVerifyOwnAsSmsReceiver, user.id]);
+
+  useEffect(() => {
+    const validSet = new Set<string>();
+    for (const loan of loans) {
+      const allowed =
+        canConfirmCentral &&
+        (user.role === 'admin' || canVerifyOwnAsSmsReceiver || loan.borrowerId !== user.id);
+      if (!allowed) continue;
+      for (const inst of loan.installments) {
+        const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
+        if (subs.length > 0) {
+          for (const sub of subs) {
+            if (sub.status === 'pending_verification' && sub.settlementChannel !== 'p2p') {
+              validSet.add(`${loan.id}#${inst.installmentNumber}#${sub.id || 'main'}`);
+            }
+          }
+        } else if (inst.status === 'pending_verification' && inst.settlementChannel !== 'p2p') {
+          validSet.add(`${loan.id}#${inst.installmentNumber}#main`);
+        }
+      }
+    }
+    setSelectedInstKeys((prev) => {
+      const next = prev.filter((key) => validSet.has(key));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [loans, canConfirmCentral, user.role, canVerifyOwnAsSmsReceiver, user.id]);
+
+  useEffect(() => {
+    if (contribSelectAllRef.current) {
+      contribSelectAllRef.current.indeterminate = someFilteredContribSelected;
+    }
+  }, [someFilteredContribSelected]);
+
+  useEffect(() => {
+    if (instSelectAllRef.current) {
+      instSelectAllRef.current.indeterminate = someFilteredInstSelected;
+    }
+  }, [someFilteredInstSelected]);
   const pendingProfileRequests =
     user.role === 'admin'
       ? profileChangeRequests.filter((r) => r.status === 'pending')
@@ -1025,6 +1174,185 @@ export function CommitteeDeskView({
           toast.warning(
             t('contribDeniedTitle'),
             t('contribDeniedDesc', { name: c.memberName, code: c.memberCode })
+          );
+        },
+      });
+    }
+  }
+
+  function toggleContribSelection(id: string) {
+    setSelectedContribIds((prev) => {
+      if (prev.includes(id)) {
+        return prev.filter((item) => item !== id);
+      }
+      if (prev.length >= MAX_BULK_VERIFY_ITEMS) {
+        toast.warning(t('bulkMaxLimitWarning', { max: MAX_BULK_VERIFY_ITEMS }));
+        return prev;
+      }
+      return [...prev, id];
+    });
+  }
+
+  function toggleSelectAllVisibleContribs() {
+    const visibleIds = eligibleFilteredContributions.map((c) => c.id);
+    if (visibleIds.length === 0) return;
+    if (allFilteredContribSelected) {
+      const visibleSet = new Set(visibleIds);
+      setSelectedContribIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+      return;
+    }
+    setSelectedContribIds((prev) => {
+      const nextSet = new Set(prev);
+      let truncated = false;
+      for (const id of visibleIds) {
+        if (nextSet.has(id)) continue;
+        if (nextSet.size >= MAX_BULK_VERIFY_ITEMS) {
+          truncated = true;
+          break;
+        }
+        nextSet.add(id);
+      }
+      if (truncated) {
+        toast.warning(t('bulkMaxLimitWarning', { max: MAX_BULK_VERIFY_ITEMS }));
+      }
+      return Array.from(nextSet);
+    });
+  }
+
+  function renderBulkPreviewList(
+    rows: Array<{ id: string; title: string; subtitle: string; amount: string }>
+  ): ReactNode {
+    const MAX_PREVIEW = 8;
+    const shown = rows.slice(0, MAX_PREVIEW);
+    const extraCount = rows.length - shown.length;
+    return (
+      <div className="space-y-1.5 text-left">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          {t('bulkIncludedListLabel')}
+        </div>
+        <div className="max-h-48 overflow-y-auto scrollbar-subtle rounded-xl border border-slate-200 dark:border-slate-700/80 divide-y divide-slate-100 dark:divide-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+          {shown.map((row) => (
+            <div
+              key={row.id}
+              className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
+            >
+              <div className="min-w-0">
+                <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                  {row.title}
+                </div>
+                <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                  {row.subtitle}
+                </div>
+              </div>
+              <div className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                {row.amount}
+              </div>
+            </div>
+          ))}
+          {extraCount > 0 && (
+            <div className="px-3 py-1.5 text-[11px] text-center text-slate-500 dark:text-slate-400">
+              {t('bulkMoreItemsSuffix', { count: extraCount })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  function confirmBulkContributionDecision(decision: 'approved' | 'rejected') {
+    const targets = selectedContribEntries;
+    if (targets.length === 0) return;
+    const totalAmount = round2(targets.reduce((sum, c) => sum + c.amount, 0));
+    const preview = renderBulkPreviewList(
+      targets.map((c) => ({
+        id: c.id,
+        title: `${c.memberName} (${c.memberCode}) · ${formatBillingMonth(c.billingMonth)}`,
+        subtitle: `${c.providerName} · Tx #${c.decryptedDetails?.referenceId || c.maskedReference}`,
+        amount: formatMoney(c.amount, ccy),
+      }))
+    );
+
+    if (decision === 'approved') {
+      setModal({
+        mode: 'confirm',
+        tone: 'emerald',
+        title: t('bulkContribApproveTitle', { count: targets.length }),
+        description: t('bulkContribApproveDesc'),
+        details: [
+          { label: t('bulkSelectedCountLabel'), value: String(targets.length) },
+          { label: t('bulkTotalAmountLabel'), value: formatMoney(totalAmount, ccy) },
+        ],
+        customContent: preview,
+        inputLabel: t('optionalRemarkLabel'),
+        inputPlaceholder: t('optionalRemarkPlaceholder'),
+        inputRequired: false,
+        confirmLabel: t('bulkContribApproveConfirm', { count: targets.length }),
+        run: async (note) => {
+          const result = await api.bulkReviewContributions(
+            targets.map((c) => c.id),
+            'approved',
+            note.trim() || undefined
+          );
+          setModal(null);
+          setSelectedContribIds((prev) =>
+            prev.filter((id) => !result.processedIds.includes(id))
+          );
+          await onRefresh();
+          if (result.processedCount === 0) {
+            toast.warning(t('bulkNoItemsProcessed'));
+            return;
+          }
+          const skippedSuffix =
+            result.skippedCount > 0
+              ? t('bulkContribSkippedNote', { skipped: result.skippedCount })
+              : '';
+          toast.success(
+            t('bulkContribApprovedTitle'),
+            `${t('bulkContribApprovedDesc', {
+              count: result.processedCount,
+              amount: formatMoney(result.totalAmount, ccy),
+            })}${skippedSuffix}`
+          );
+        },
+      });
+    } else {
+      setModal({
+        mode: 'confirm',
+        tone: 'red',
+        title: t('bulkContribDeclineTitle', { count: targets.length }),
+        description: t('bulkContribDeclineDesc'),
+        details: [
+          { label: t('bulkSelectedCountLabel'), value: String(targets.length) },
+          { label: t('bulkTotalAmountLabel'), value: formatMoney(totalAmount, ccy) },
+        ],
+        customContent: preview,
+        inputLabel: t('mandatoryNoteLabel'),
+        inputPlaceholder: t('bulkContribDeclinePlaceholder'),
+        inputRequired: true,
+        inputMultiline: true,
+        confirmLabel: t('bulkContribDeclineConfirm', { count: targets.length }),
+        run: async (note) => {
+          const result = await api.bulkReviewContributions(
+            targets.map((c) => c.id),
+            'rejected',
+            note.trim()
+          );
+          setModal(null);
+          setSelectedContribIds((prev) =>
+            prev.filter((id) => !result.processedIds.includes(id))
+          );
+          await onRefresh();
+          if (result.processedCount === 0) {
+            toast.warning(t('bulkNoItemsProcessed'));
+            return;
+          }
+          const skippedSuffix =
+            result.skippedCount > 0
+              ? t('bulkContribSkippedNote', { skipped: result.skippedCount })
+              : '';
+          toast.warning(
+            t('bulkContribDeniedTitle'),
+            `${t('bulkContribDeniedDesc', { count: result.processedCount })}${skippedSuffix}`
           );
         },
       });
@@ -1523,6 +1851,206 @@ export function CommitteeDeskView({
           toast.warning(
             t('instDeniedTitle'),
             t('instDeniedDesc', { name: loan.borrowerName, num: installmentNumber })
+          );
+        },
+      });
+    }
+  }
+
+  function toggleInstSelection(target: (typeof pendingInstallments)[number]) {
+    const groupKey = getInstBatchGroupKey(target);
+    const affectedKeys = groupKey
+      ? eligiblePendingInstallments
+          .filter((item) => getInstBatchGroupKey(item) === groupKey)
+          .map(getInstEntryKey)
+      : [getInstEntryKey(target)];
+
+    setSelectedInstKeys((prev) => {
+      const prevSet = new Set(prev);
+      const isSelected = affectedKeys.every((k) => prevSet.has(k));
+      if (isSelected) {
+        return prev.filter((k) => !affectedKeys.includes(k));
+      }
+      const nextSet = new Set(prev);
+      let wouldExceed = false;
+      for (const k of affectedKeys) {
+        if (!nextSet.has(k)) {
+          if (nextSet.size >= MAX_BULK_VERIFY_ITEMS) {
+            wouldExceed = true;
+            break;
+          }
+          nextSet.add(k);
+        }
+      }
+      if (wouldExceed) {
+        toast.warning(t('bulkMaxLimitWarning', { max: MAX_BULK_VERIFY_ITEMS }));
+        return prev;
+      }
+      return Array.from(nextSet);
+    });
+  }
+
+  function toggleSelectAllVisibleInsts() {
+    const visibleKeys = eligibleFilteredInstallments.map(getInstEntryKey);
+    if (visibleKeys.length === 0) return;
+    if (allFilteredInstSelected) {
+      const keysToRemove = new Set(visibleKeys);
+      for (const item of eligibleFilteredInstallments) {
+        const gk = getInstBatchGroupKey(item);
+        if (gk) {
+          for (const sib of eligiblePendingInstallments) {
+            if (getInstBatchGroupKey(sib) === gk) {
+              keysToRemove.add(getInstEntryKey(sib));
+            }
+          }
+        }
+      }
+      setSelectedInstKeys((prev) => prev.filter((k) => !keysToRemove.has(k)));
+      return;
+    }
+
+    setSelectedInstKeys((prev) => {
+      const nextSet = new Set(prev);
+      const seenGroups = new Set<string>();
+      let truncated = false;
+      for (const item of eligibleFilteredInstallments) {
+        const gk = getInstBatchGroupKey(item);
+        if (gk && seenGroups.has(gk)) continue;
+        const unitKeys = gk
+          ? eligiblePendingInstallments
+              .filter((sib) => getInstBatchGroupKey(sib) === gk)
+              .map(getInstEntryKey)
+          : [getInstEntryKey(item)];
+        if (gk) seenGroups.add(gk);
+        const missingKeys = unitKeys.filter((k) => !nextSet.has(k));
+        if (missingKeys.length === 0) continue;
+        if (nextSet.size + missingKeys.length > MAX_BULK_VERIFY_ITEMS) {
+          truncated = true;
+          break;
+        }
+        for (const k of missingKeys) nextSet.add(k);
+      }
+      if (truncated) {
+        toast.warning(t('bulkMaxLimitWarning', { max: MAX_BULK_VERIFY_ITEMS }));
+      }
+      return Array.from(nextSet);
+    });
+  }
+
+  function confirmBulkInstallmentDecision(decision: 'approve' | 'reject') {
+    const targets = selectedInstEntries;
+    if (targets.length === 0) return;
+    const totalAmount = round2(
+      targets.reduce((sum, item) => sum + (item.submission?.amount ?? item.inst.amount), 0)
+    );
+    const preview = renderBulkPreviewList(
+      targets.map((item) => {
+        const txNo =
+          item.submission?.decryptedReceipt?.referenceId ||
+          item.submission?.maskedReference ||
+          item.inst.decryptedReceipt?.referenceId ||
+          item.inst.maskedReference ||
+          '—';
+        const provider = item.submission?.repaymentProvider || item.inst.repaymentProvider || '—';
+        const amountVal = item.submission?.amount ?? item.inst.amount;
+        return {
+          id: getInstEntryKey(item),
+          title: `${item.loan.borrowerName} · ${t('installmentRowLabel', {
+            id: item.loan.applicationId || item.loan.id,
+            num: item.inst.installmentNumber,
+          })}`,
+          subtitle: `${provider} · Tx #${txNo}`,
+          amount: formatMoney(amountVal, ccy),
+        };
+      })
+    );
+
+    // Send one representative item per batchGroupId to keep backend requests minimal and exact.
+    const seenGroups = new Set<string>();
+    const requestItems: Array<{
+      loanId: string;
+      installmentNumber: number;
+      submissionId?: string;
+    }> = [];
+    for (const item of targets) {
+      const gk = getInstBatchGroupKey(item);
+      if (gk) {
+        if (seenGroups.has(gk)) continue;
+        seenGroups.add(gk);
+      }
+      requestItems.push({
+        loanId: item.loan.id,
+        installmentNumber: item.inst.installmentNumber,
+        ...(item.submission?.id ? { submissionId: item.submission.id } : {}),
+      });
+    }
+
+    if (decision === 'approve') {
+      setModal({
+        mode: 'confirm',
+        tone: 'emerald',
+        title: t('bulkInstApproveTitle', { count: targets.length }),
+        description: t('bulkInstApproveDesc'),
+        details: [
+          { label: t('bulkSelectedCountLabel'), value: String(targets.length) },
+          { label: t('bulkTotalAmountLabel'), value: formatMoney(totalAmount, ccy) },
+        ],
+        customContent: preview,
+        confirmLabel: t('bulkInstApproveConfirm', { count: targets.length }),
+        run: async () => {
+          const result = await api.bulkVerifyInstallments(requestItems, 'approve');
+          setModal(null);
+          setSelectedInstKeys([]);
+          await onRefresh();
+          if (result.processedCount === 0) {
+            toast.warning(t('bulkNoItemsProcessed'));
+            return;
+          }
+          const skippedSuffix =
+            result.skippedCount > 0
+              ? t('bulkContribSkippedNote', { skipped: result.skippedCount })
+              : '';
+          toast.success(
+            t('bulkInstApprovedTitle'),
+            `${t('bulkInstApprovedDesc', {
+              count: result.processedCount,
+              amount: formatMoney(result.totalAmount, ccy),
+            })}${skippedSuffix}`
+          );
+        },
+      });
+    } else {
+      setModal({
+        mode: 'confirm',
+        tone: 'red',
+        title: t('bulkInstDeclineTitle', { count: targets.length }),
+        description: t('bulkInstDeclineDesc'),
+        details: [
+          { label: t('bulkSelectedCountLabel'), value: String(targets.length) },
+          { label: t('bulkTotalAmountLabel'), value: formatMoney(totalAmount, ccy) },
+        ],
+        customContent: preview,
+        inputLabel: t('mandatoryNoteLabel'),
+        inputPlaceholder: t('bulkInstDeclinePlaceholder'),
+        inputRequired: true,
+        inputMultiline: true,
+        confirmLabel: t('bulkInstDeclineConfirm', { count: targets.length }),
+        run: async (note) => {
+          const result = await api.bulkVerifyInstallments(requestItems, 'reject', note.trim());
+          setModal(null);
+          setSelectedInstKeys([]);
+          await onRefresh();
+          if (result.processedCount === 0) {
+            toast.warning(t('bulkNoItemsProcessed'));
+            return;
+          }
+          const skippedSuffix =
+            result.skippedCount > 0
+              ? t('bulkContribSkippedNote', { skipped: result.skippedCount })
+              : '';
+          toast.warning(
+            t('bulkInstDeniedTitle'),
+            `${t('bulkInstDeniedDesc', { count: result.processedCount })}${skippedSuffix}`
           );
         },
       });
@@ -2345,28 +2873,129 @@ export function CommitteeDeskView({
                 : t('noContribMatch')}
             </div>
           ) : (
-            <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredPendingContributions.map((c) => {
-                const txNo = c.decryptedDetails?.referenceId || c.maskedReference;
-                return (
-                  <div
-                    key={c.id}
-                    className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 hover:bg-emerald-50/20 dark:hover:bg-slate-800/30 transition-colors"
-                  >
-                    <div className="space-y-1 text-xs min-w-0">
-                      <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                        {onViewMemberProfile ? (
-                          <button
-                            type="button"
-                            onClick={() => onViewMemberProfile(c.userId)}
-                            className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
-                          >
-                            {c.memberName}
-                          </button>
-                        ) : (
-                          <span>{c.memberName}</span>
+            <>
+              {canConfirmCentral && (eligibleFilteredContributions.length > 0 || validSelectedContribIds.length > 0) && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                    {eligibleFilteredContributions.length > 0 && (
+                      <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-800 dark:text-slate-200 select-none min-h-[32px]">
+                        <input
+                          ref={contribSelectAllRef}
+                          type="checkbox"
+                          checked={allFilteredContribSelected}
+                          onChange={toggleSelectAllVisibleContribs}
+                          className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600 cursor-pointer"
+                        />
+                        <span>
+                          {t('bulkSelectAllVisible', {
+                            count: eligibleFilteredContributions.length,
+                          })}
+                        </span>
+                      </label>
+                    )}
+                    {validSelectedContribIds.length > 0 && (
+                      <span className="font-mono font-semibold text-emerald-800 dark:text-emerald-300">
+                        {t('bulkSelectedSummary', {
+                          count: validSelectedContribIds.length,
+                          amount: formatMoney(selectedContribTotalAmount, ccy),
+                        })}
+                      </span>
+                    )}
+                    {hiddenSelectedContribCount > 0 && (
+                      <span className="text-amber-700 dark:text-amber-400">
+                        {t('bulkHiddenByFilter', { count: hiddenSelectedContribCount })}
+                      </span>
+                    )}
+                    {validSelectedContribIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedContribIds([])}
+                        className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 underline cursor-pointer"
+                      >
+                        {t('bulkClearSelection')}
+                      </button>
+                    )}
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {validSelectedContribIds.length > 0 && (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.96 }}
+                        transition={{ duration: 0.14 }}
+                        className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full sm:w-auto"
+                      >
+                        <button
+                          type="button"
+                          disabled={modalBusy}
+                          onClick={() => confirmBulkContributionDecision('approved')}
+                          className="min-h-[40px] sm:min-h-0 justify-center px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shadow-sm shadow-emerald-600/20 transition-all active:scale-[0.98]"
+                        >
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>
+                            {t('bulkApproveBtn', { count: validSelectedContribIds.length })}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={modalBusy}
+                          onClick={() => confirmBulkContributionDecision('rejected')}
+                          className="min-h-[40px] sm:min-h-0 justify-center px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap transition-all active:scale-[0.98]"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>
+                            {t('bulkDeclineBtn', { count: validSelectedContribIds.length })}
+                          </span>
+                        </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+
+              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredPendingContributions.map((c) => {
+                  const txNo = c.decryptedDetails?.referenceId || c.maskedReference;
+                  const selectable = canReviewContribution(c);
+                  const isSelected = validSelectedContribSet.has(c.id);
+                  return (
+                    <div
+                      key={c.id}
+                      className={`px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 transition-colors ${
+                        isSelected
+                          ? 'bg-emerald-50/60 dark:bg-emerald-950/25'
+                          : 'hover:bg-emerald-50/20 dark:hover:bg-slate-800/30'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        {selectable && (
+                          <label className="pt-0.5 -ml-1 pl-1 pr-0.5 pb-1 flex items-center justify-center shrink-0 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleContribSelection(c.id)}
+                              aria-label={t('bulkMarkItemAria', {
+                                label: `${c.memberName} ${formatBillingMonth(c.billingMonth)}`,
+                              })}
+                              className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600 cursor-pointer"
+                            />
+                          </label>
                         )}
-                        <span className="font-mono text-slate-500 dark:text-slate-400">({c.memberCode})</span>
+                        <div className="space-y-1 text-xs min-w-0">
+                          <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                            {onViewMemberProfile ? (
+                              <button
+                                type="button"
+                                onClick={() => onViewMemberProfile(c.userId)}
+                                className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                              >
+                                {c.memberName}
+                              </button>
+                            ) : (
+                              <span>{c.memberName}</span>
+                            )}
+                            <span className="font-mono text-slate-500 dark:text-slate-400">({c.memberCode})</span>
                         <span>·</span>
                         <span className="font-mono text-emerald-700 dark:text-emerald-400">
                           {formatMoney(c.amount, ccy)}
@@ -2396,7 +3025,8 @@ export function CommitteeDeskView({
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
                         </a>
                       )}
-                    </div>
+                        </div>
+                      </div>
 
                     <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full lg:w-auto">
                       {!canConfirmCentral ? (
@@ -2433,7 +3063,8 @@ export function CommitteeDeskView({
                   </div>
                 );
               })}
-            </div>
+              </div>
+            </>
           )}
 
           {isBankDeskRole && (
@@ -4488,10 +5119,25 @@ export function CommitteeDeskView({
           transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
           className="border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 space-y-4"
         >
-          <div>
-            <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white">
-              {t('installmentsHeading', { count: pendingInstallments.length })}
-            </h3>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white">
+                {t('installmentsHeading', { count: pendingInstallments.length })}
+              </h3>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={instSearch}
+                onChange={(e) => setInstSearch(e.target.value)}
+                placeholder={t('searchInstallmentsPlaceholder')}
+                className="w-full min-h-[44px] sm:min-h-0 pl-8 pr-3 py-1.5 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition-colors"
+              />
+            </div>
           </div>
 
           {isBankDeskRole && (
@@ -4509,49 +5155,169 @@ export function CommitteeDeskView({
             </div>
           )}
 
-          {pendingInstallments.length === 0 ? (
+          {filteredPendingInstallments.length === 0 ? (
             <div className="p-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
-              {t('installmentsEmpty')}
+              {pendingInstallments.length === 0
+                ? t('installmentsEmpty')
+                : t('noInstallmentMatch')}
             </div>
           ) : (
-            <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-              {pendingInstallments.map(({ loan, inst, submission }) => {
-                const key = `${loan.id}#${inst.installmentNumber}#${submission?.id || 'main'}`;
-                const txNo =
-                  submission?.decryptedReceipt?.referenceId ||
-                  submission?.maskedReference ||
-                  inst.decryptedReceipt?.referenceId ||
-                  inst.maskedReference;
-                const providerLabel = submission?.repaymentProvider || inst.repaymentProvider;
-                const channelLabel = submission?.repaymentChannel || inst.repaymentChannel;
-                const receiptUrl = submission?.receiptPhotoUrl || inst.receiptPhotoUrl;
-                const amountValue = submission?.amount ?? inst.amount;
-                const isPartialEntry = Boolean(submission && submission.amount < inst.amount);
-                return (
-                  <div
-                    key={key}
-                    className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1 text-xs">
-                      <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                        {onViewMemberProfile ? (
+            <>
+              {canConfirmCentral && (eligibleFilteredInstallments.length > 0 || validSelectedInstKeys.length > 0) && (
+                <div className="space-y-1.5 px-3.5 py-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                      {eligibleFilteredInstallments.length > 0 && (
+                        <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-800 dark:text-slate-200 select-none min-h-[32px]">
+                          <input
+                            ref={instSelectAllRef}
+                            type="checkbox"
+                            checked={allFilteredInstSelected}
+                            onChange={toggleSelectAllVisibleInsts}
+                            className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600 cursor-pointer"
+                          />
+                          <span>
+                            {t('bulkSelectAllVisible', {
+                              count: eligibleFilteredInstallments.length,
+                            })}
+                          </span>
+                        </label>
+                      )}
+                      {validSelectedInstKeys.length > 0 && (
+                        <span className="font-mono font-semibold text-emerald-800 dark:text-emerald-300">
+                          {t('bulkSelectedSummary', {
+                            count: validSelectedInstKeys.length,
+                            amount: formatMoney(selectedInstTotalAmount, ccy),
+                          })}
+                        </span>
+                      )}
+                      {hiddenSelectedInstCount > 0 && (
+                        <span className="text-amber-700 dark:text-amber-400">
+                          {t('bulkHiddenByFilter', { count: hiddenSelectedInstCount })}
+                        </span>
+                      )}
+                      {validSelectedInstKeys.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedInstKeys([])}
+                          className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 underline cursor-pointer"
+                        >
+                          {t('bulkClearSelection')}
+                        </button>
+                      )}
+                    </div>
+
+                    <AnimatePresence initial={false}>
+                      {validSelectedInstKeys.length > 0 && (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.96 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.96 }}
+                          transition={{ duration: 0.14 }}
+                          className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full sm:w-auto"
+                        >
                           <button
                             type="button"
-                            onClick={() => onViewMemberProfile(loan.borrowerId)}
-                            className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                            disabled={modalBusy}
+                            onClick={() => confirmBulkInstallmentDecision('approve')}
+                            className="min-h-[40px] sm:min-h-0 justify-center px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shadow-sm shadow-emerald-600/20 transition-all active:scale-[0.98]"
                           >
-                            {loan.borrowerName}
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>
+                              {t('bulkApproveBtn', { count: validSelectedInstKeys.length })}
+                            </span>
                           </button>
-                        ) : (
-                          <span>{loan.borrowerName}</span>
-                        )}{' '}
-                        <span>({loan.borrowerCode})</span> ·{' '}
-                        <span>
-                          {t('installmentRowLabel', {
-                            id: loan.applicationId || loan.id,
-                            num: inst.installmentNumber,
-                          })}
-                        </span>{' '}
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmBulkInstallmentDecision('reject')}
+                            className="min-h-[40px] sm:min-h-0 justify-center px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap transition-all active:scale-[0.98]"
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>
+                              {t('bulkDeclineBtn', { count: validSelectedInstKeys.length })}
+                            </span>
+                          </button>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                  {hasGroupedPendingInstallments && (
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                      {t('bulkGroupedAutoSelectHint')}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredPendingInstallments.map((item) => {
+                  const { loan, inst, submission } = item;
+                  const key = getInstEntryKey(item);
+                  const txNo =
+                    submission?.decryptedReceipt?.referenceId ||
+                    submission?.maskedReference ||
+                    inst.decryptedReceipt?.referenceId ||
+                    inst.maskedReference;
+                  const providerLabel = submission?.repaymentProvider || inst.repaymentProvider;
+                  const channelLabel = submission?.repaymentChannel || inst.repaymentChannel;
+                  const receiptUrl = submission?.receiptPhotoUrl || inst.receiptPhotoUrl;
+                  const amountValue = submission?.amount ?? inst.amount;
+                  const isPartialEntry = Boolean(submission && submission.amount < inst.amount);
+                  const groupKey = getInstBatchGroupKey(item);
+                  const isGroupedBatch = Boolean(
+                    groupKey && (instBatchGroupCounts.get(groupKey) || 0) > 1
+                  );
+                  const selectable = canReviewInstallment(item);
+                  const isSelected = validSelectedInstSet.has(key);
+                  return (
+                    <div
+                      key={key}
+                      className={`px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-colors ${
+                        isSelected
+                          ? 'bg-emerald-50/60 dark:bg-emerald-950/25'
+                          : 'hover:bg-emerald-50/20 dark:hover:bg-slate-800/30'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        {selectable && (
+                          <label className="pt-0.5 -ml-1 pl-1 pr-0.5 pb-1 flex items-center justify-center shrink-0 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleInstSelection(item)}
+                              aria-label={t('bulkMarkItemAria', {
+                                label: `${loan.borrowerName} #${inst.installmentNumber}`,
+                              })}
+                              className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600 cursor-pointer"
+                            />
+                          </label>
+                        )}
+                        <div className="space-y-1 text-xs min-w-0">
+                          <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                            {onViewMemberProfile ? (
+                              <button
+                                type="button"
+                                onClick={() => onViewMemberProfile(loan.borrowerId)}
+                                className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                              >
+                                {loan.borrowerName}
+                              </button>
+                            ) : (
+                              <span>{loan.borrowerName}</span>
+                            )}{' '}
+                            <span>({loan.borrowerCode})</span> ·{' '}
+                            <span>
+                              {t('installmentRowLabel', {
+                                id: loan.applicationId || loan.id,
+                                num: inst.installmentNumber,
+                              })}
+                            </span>
+                            {isGroupedBatch && (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 text-[10px] font-semibold">
+                                {t('bulkGroupBadge')}
+                              </span>
+                            )}{' '}
                         ·{' '}
                         <span className="font-mono text-emerald-700 dark:text-emerald-400">
                           {formatMoney(amountValue, ccy)}
@@ -4577,7 +5343,8 @@ export function CommitteeDeskView({
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
                         </a>
                       )}
-                    </div>
+                        </div>
+                      </div>
 
                     <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full lg:w-auto">
                       {!canConfirmCentral ? (
@@ -4628,7 +5395,8 @@ export function CommitteeDeskView({
                   </div>
                 );
               })}
-            </div>
+              </div>
+            </>
           )}
 
           {isBankDeskRole && (
