@@ -238,7 +238,11 @@ export function MonthlyPaymentAssignmentPanel({
       {/* Main Split Workspace: prioritize actionable card first on mobile */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-5 items-start">
         {/* Left: Accounts Committee Payment Assignments */}
-        <section className="xl:col-span-7 amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden">
+        <section
+          className={`xl:col-span-7 ${
+            summary.activeAssignedP2p.length === 0 ? 'amanah-card-teal' : 'amanah-card-slate'
+          } backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden`}
+        >
           {summary.activeAssignedP2p.length > 0 && (
             <header className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/75 dark:border-[#123342]/85 flex flex-wrap items-start justify-between gap-2.5">
               <div className="space-y-0.5 min-w-0">
@@ -421,32 +425,39 @@ export function MonthlyPaymentAssignmentPanel({
               })}
             </div>
           ) : (
-            <div className="p-3.5 sm:p-5 space-y-2.5">
-              <div className="flex items-start gap-3">
-                <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800/70 flex items-center justify-center shrink-0 mt-0.5">
+            <div>
+              <div className="p-4 sm:p-5 flex items-start gap-3">
+                <span className="w-10 h-10 rounded-xl bg-white/95 dark:bg-[#02232D] border border-teal-200/80 dark:border-teal-800/70 shadow-xs flex items-center justify-center shrink-0">
                   <ArrowRightLeft
                     className="w-4 h-4 text-teal-700 dark:text-teal-300"
                     aria-hidden="true"
                   />
                 </span>
-                <div className="space-y-0.5 min-w-0">
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
-                    {t('sectionTitle')}
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                    <h3 className="text-[14.5px] sm:text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white leading-snug">
+                      {t('sectionTitle')}
+                    </h3>
+                    <span className="text-[11px] font-medium text-teal-700 dark:text-teal-300 whitespace-nowrap">
+                      {t('noP2pTitle')}
+                    </span>
+                  </div>
+                  <p className="text-[12.5px] sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed text-pretty">
                     {t('noP2pMessage')}
                   </p>
                 </div>
               </div>
 
               {summary.totalRemainingCentralPayable > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 text-xs text-amber-800 dark:text-amber-300 pt-2 border-t border-slate-100 dark:border-[#123342]/70">
-                  <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-                  <span>
-                    {t('dueForCentralSummary', {
-                      amount: formatMoney(summary.totalRemainingCentralPayable, ccy),
-                      month: formatBillingMonth(summary.currentBillingMonth),
-                    })}
+                <div className="px-4 py-2.5 sm:px-5 sm:py-3 border-t border-amber-200/70 dark:border-amber-900/50 bg-amber-50/85 dark:bg-amber-950/30 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0 text-xs font-medium text-amber-900 dark:text-amber-200">
+                    <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {formatBillingMonth(summary.currentBillingMonth)} · {t('kpiCentralPayableTitle')}
+                    </span>
+                  </div>
+                  <span className="font-mono tabular-nums text-[clamp(0.95rem,3.6vw,1.1rem)] font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0">
+                    {formatMoney(summary.totalRemainingCentralPayable, ccy)}
                   </span>
                 </div>
               )}
