@@ -388,18 +388,152 @@ const MFS_TAP_SPRING = {
 const TILE_SURFACE_CLASS =
   'border-slate-300/80 dark:border-[#163948] bg-gradient-to-b from-white via-white to-slate-50/90 dark:bg-none dark:bg-[#001E2B] hover:border-emerald-400/85 dark:hover:border-[#00ED64]/45 dark:hover:bg-[#042634] active:bg-emerald-50/60 dark:active:bg-[#082B39]';
 
+function getAdaptiveTileLayout(
+  count: number,
+  index: number
+): { spanClass: string; horizontal: boolean; fullWidth: boolean } {
+  if (count === 1) {
+    return { spanClass: 'col-span-12', horizontal: true, fullWidth: true };
+  }
+  if (count === 2) {
+    return { spanClass: 'col-span-6', horizontal: true, fullWidth: false };
+  }
+  if (count === 3 || count === 6) {
+    return { spanClass: 'col-span-4', horizontal: false, fullWidth: false };
+  }
+  if (count === 4 || count === 8) {
+    return { spanClass: 'col-span-3', horizontal: false, fullWidth: false };
+  }
+  if (count === 5) {
+    return index < 3
+      ? { spanClass: 'col-span-4', horizontal: false, fullWidth: false }
+      : { spanClass: 'col-span-6', horizontal: true, fullWidth: false };
+  }
+  if (count === 7) {
+    return index < 4
+      ? { spanClass: 'col-span-3', horizontal: false, fullWidth: false }
+      : { spanClass: 'col-span-4', horizontal: false, fullWidth: false };
+  }
+  if (count % 3 === 0) {
+    return { spanClass: 'col-span-4', horizontal: false, fullWidth: false };
+  }
+  const rem = count % 4;
+  if (rem === 0 || index < count - rem) {
+    return { spanClass: 'col-span-3', horizontal: false, fullWidth: false };
+  }
+  if (rem === 1) {
+    return { spanClass: 'col-span-12', horizontal: true, fullWidth: true };
+  }
+  if (rem === 2) {
+    return { spanClass: 'col-span-6', horizontal: true, fullWidth: false };
+  }
+  return { spanClass: 'col-span-4', horizontal: false, fullWidth: false };
+}
+
 function MfsGridTileButton({
   tile,
   compact = false,
   labelWeight = 'medium',
   singleLine = false,
+  adaptive = false,
+  spanClass = '',
+  horizontal = false,
+  showChevron = false,
 }: {
   tile: DashboardIconTile;
   compact?: boolean;
   labelWeight?: 'medium' | 'semibold';
   singleLine?: boolean;
+  adaptive?: boolean;
+  spanClass?: string;
+  horizontal?: boolean;
+  showChevron?: boolean;
 }) {
   const Icon = tile.Icon;
+  const hasBadge = typeof tile.badge === 'number' && tile.badge > 0;
+
+  const renderBadge = (inline = false) =>
+    hasBadge ? (
+      <span
+        className={
+          inline
+            ? 'relative z-10 flex items-center justify-center shrink-0'
+            : 'absolute top-1.5 right-1.5 z-10 flex items-center justify-center'
+        }
+      >
+        {tile.badgeBlink && (
+          <span
+            aria-hidden="true"
+            className={`absolute inset-0 rounded-full pointer-events-none ${
+              tile.badgeBlink === 'red'
+                ? 'bg-red-500 amanah-blink-ring-urgent'
+                : 'bg-amber-500 amanah-blink-ring'
+            }`}
+          />
+        )}
+        <span
+          className={`relative min-w-[18px] h-[18px] px-1 rounded-full ring-2 ring-white dark:ring-slate-900 font-mono text-[10px] font-bold tabular-nums flex items-center justify-center shadow-xs ${
+            tile.badgeBlink === 'red'
+              ? 'bg-red-600 dark:bg-red-500 text-white'
+              : 'bg-amber-600 text-white'
+          }`}
+        >
+          {tile.badge! > 99 ? '99+' : tile.badge}
+        </span>
+      </span>
+    ) : null;
+
+  if (horizontal) {
+    return (
+      <motion.button
+        type="button"
+        onClick={() => {
+          triggerHaptic('tap');
+          tile.onClick();
+        }}
+        aria-current={tile.active ? 'page' : undefined}
+        whileTap={{ scale: 0.97, y: 1 }}
+        transition={MFS_TAP_SPRING}
+        className={`group relative ${spanClass} min-h-[58px] px-3 py-2.5 rounded-2xl border shadow-[0_4px_14px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_6px_18px_-8px_rgba(0,10,15,0.58)] hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.18)] flex items-center gap-2.5 text-left transition-all cursor-pointer touch-manipulation select-none min-w-0 ${TILE_SURFACE_CLASS} ${
+          tile.active
+            ? 'border-emerald-400/90 dark:border-[#00ED64]/55 ring-1 ring-emerald-500/20 dark:ring-[#00ED64]/20'
+            : ''
+        }`}
+      >
+        <span
+          className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:-translate-y-0.5 ${tile.iconBgClass}`}
+        >
+          <Icon
+            className={`w-5 h-5 ${tile.iconColorClass}`}
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        </span>
+
+        <span
+          className={`flex-1 min-w-0 text-[13px] leading-snug ${
+            labelWeight === 'semibold'
+              ? 'font-semibold text-slate-800 dark:text-slate-100'
+              : 'font-medium text-slate-700 dark:text-slate-200'
+          } line-clamp-2`}
+        >
+          {tile.label}
+        </span>
+
+        {showChevron ? (
+          <span className="flex items-center gap-2 shrink-0">
+            {renderBadge(true)}
+            <ChevronRight
+              className="w-4 h-4 text-slate-400 dark:text-slate-500 transition-transform duration-150 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </span>
+        ) : (
+          renderBadge(true)
+        )}
+      </motion.button>
+    );
+  }
 
   return (
     <motion.button
@@ -411,50 +545,36 @@ function MfsGridTileButton({
       aria-current={tile.active ? 'page' : undefined}
       whileTap={{ scale: 0.94, y: 1.5 }}
       transition={MFS_TAP_SPRING}
-      className={`group relative ${
-        compact ? 'mfs-tile-compact gap-1.5 rounded-2xl' : 'mfs-tile gap-2 rounded-2xl'
-      } border shadow-[0_4px_14px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_6px_18px_-8px_rgba(0,10,15,0.58)] hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.18)] flex flex-col items-center justify-center transition-all cursor-pointer ${TILE_SURFACE_CLASS} ${
+      className={`group relative ${spanClass} ${
+        adaptive
+          ? 'w-full min-h-[92px] sm:min-h-[98px] px-2 py-2.5 gap-1.5 rounded-2xl touch-manipulation select-none'
+          : compact
+            ? 'mfs-tile-compact gap-1.5 rounded-2xl'
+            : 'mfs-tile gap-2 rounded-2xl'
+      } border shadow-[0_4px_14px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_6px_18px_-8px_rgba(0,10,15,0.58)] hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.18)] flex flex-col items-center justify-center transition-all cursor-pointer min-w-0 ${TILE_SURFACE_CLASS} ${
         tile.active
           ? 'border-emerald-400/90 dark:border-[#00ED64]/55 ring-1 ring-emerald-500/20 dark:ring-[#00ED64]/20'
           : ''
       }`}
     >
-      {typeof tile.badge === 'number' && tile.badge > 0 && (
-        <span className="absolute top-1.5 right-1.5 z-10 flex items-center justify-center">
-          {tile.badgeBlink && (
-            <span
-              aria-hidden="true"
-              className={`absolute inset-0 rounded-full pointer-events-none ${
-                tile.badgeBlink === 'red'
-                  ? 'bg-red-500 amanah-blink-ring-urgent'
-                  : 'bg-amber-500 amanah-blink-ring'
-              }`}
-            />
-          )}
-          <span
-            className={`relative min-w-[18px] h-[18px] px-1 rounded-full ring-2 ring-white dark:ring-slate-900 font-mono text-[10px] font-bold tabular-nums flex items-center justify-center shadow-xs ${
-              tile.badgeBlink === 'red'
-                ? 'bg-red-600 dark:bg-red-500 text-white'
-                : 'bg-amber-600 text-white'
-            }`}
-          >
-            {tile.badge > 99 ? '99+' : tile.badge}
-          </span>
-        </span>
-      )}
+      {renderBadge(false)}
 
       <span
-        className={`mfs-tile-icon-box border flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:-translate-y-0.5 ${tile.iconBgClass}`}
+        className={`${
+          adaptive ? 'w-11 h-11 rounded-[14px]' : 'mfs-tile-icon-box'
+        } border flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:-translate-y-0.5 ${tile.iconBgClass}`}
       >
         <Icon
-          className={`mfs-tile-icon ${tile.iconColorClass}`}
+          className={`${adaptive ? 'w-[22px] h-[22px]' : 'mfs-tile-icon'} ${tile.iconColorClass}`}
           strokeWidth={1.75}
           aria-hidden="true"
         />
       </span>
 
       <span
-        className={`mfs-tile-label w-full px-0.5 ${
+        className={`${
+          adaptive ? 'text-[12.5px] leading-tight' : 'mfs-tile-label'
+        } w-full px-0.5 ${
           labelWeight === 'semibold'
             ? 'font-semibold text-slate-800 dark:text-slate-100'
             : 'font-medium text-slate-700 dark:text-slate-200'
@@ -1150,11 +1270,16 @@ export function MobileDashboardHome({
 
         if (groupedSections.length === 0) return null;
 
-        const renderSidebarTile = (item: MobileSidebarNavGroupItem) => {
+        const renderSidebarTile = (
+          item: MobileSidebarNavGroupItem,
+          index: number,
+          total: number
+        ) => {
           const Icon = resolveSidebarTileIcon(item);
           const tone =
             SIDEBAR_MEDALLION_STYLES[item.iconColor] ||
             SIDEBAR_MEDALLION_STYLES.emerald;
+          const layout = getAdaptiveTileLayout(total, index);
           return (
             <MfsGridTileButton
               key={item.key}
@@ -1170,6 +1295,10 @@ export function MobileDashboardHome({
                 onClick: item.onClick,
               }}
               labelWeight="semibold"
+              adaptive
+              spanClass={layout.spanClass}
+              horizontal={layout.horizontal}
+              showChevron={layout.fullWidth}
             />
           );
         };
@@ -1206,8 +1335,10 @@ export function MobileDashboardHome({
                       </span>
                     )}
                   </div>
-                  <div className="mfs-icon-grid-4">
-                    {group.items.map(renderSidebarTile)}
+                  <div className="grid grid-cols-12 gap-2">
+                    {group.items.map((item, idx) =>
+                      renderSidebarTile(item, idx, group.items.length)
+                    )}
                   </div>
                 </section>
               );
