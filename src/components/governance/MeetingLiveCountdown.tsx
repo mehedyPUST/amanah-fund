@@ -42,7 +42,7 @@ export function MeetingLiveCountdown({
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2 text-xs">
+      <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
           <Clock
             className={`w-3.5 h-3.5 shrink-0 ${
@@ -57,7 +57,7 @@ export function MeetingLiveCountdown({
           <span>{countdownBar.isPast ? reachedLabel : countdownLabel}</span>
         </span>
         <span
-          className={`font-mono tabular-nums text-[13px] font-bold whitespace-nowrap ${
+          className={`font-mono tabular-nums text-[12px] sm:text-[13px] font-bold whitespace-nowrap ${
             countdownBar.isPast
               ? 'text-slate-600 dark:text-slate-300'
               : countdownBar.isImminent
@@ -75,7 +75,7 @@ export function MeetingLiveCountdown({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={`Time progress toward ${title}`}
-        className="h-2 w-full rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden"
+        className="h-1.5 sm:h-2 w-full rounded-full bg-slate-200/90 dark:bg-slate-800 overflow-hidden"
       >
         <div
           className={`h-full rounded-full transition-all duration-500 ${
