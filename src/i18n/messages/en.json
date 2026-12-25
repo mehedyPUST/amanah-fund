@@ -1471,14 +1471,14 @@
       "revolvingPrincipalViewSchedule": "Revolving principal · View schedule"
     },
     "mobile": {
-      "services": "Services",
+      "services": "Main Services",
       "customizeIcons": "Customize",
       "customizeIconsAria": "Customize mobile dashboard icons",
       "noServicesSelected": "No icons pinned to Services yet. Tap Customize to choose shortcuts.",
       "governanceLedgerPages": "Other",
       "managementLedgerPages": "Management & Ledger Pages",
       "allPagesAccount": "Other",
-      "more": "Other",
+      "more": "More",
       "treasuryInsightsQueues": "Treasury Insights & Queues",
       "recentActivity": "Recent Activity",
       "seeAll": "See All",

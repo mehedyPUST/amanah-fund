@@ -3267,6 +3267,7 @@ export function DashboardShell() {
                       }
                       onRetryOverview={() => void refreshWorkspace(false)}
                       activityLoading={contributionsLoading || loansLoading}
+                      isAdminOnly={isAdminOnly}
                       sidebarNavGroups={getSidebarNavSections().map(
                         (section): MobileSidebarNavGroup => ({
                           key: section.key,
