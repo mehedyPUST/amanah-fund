@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   RefreshCw,
   X,
@@ -477,7 +476,6 @@ export function MobileDashboardHome({
   overviewErrorMessage,
   onRetryOverview,
   activityLoading = false,
-  isAdminOnly = false,
   sidebarNavGroups = [],
   onNavigate,
   onOpenManagerDeskTab,
@@ -491,7 +489,6 @@ export function MobileDashboardHome({
   const tCommon = useTranslations('Common');
   const tDash = useTranslations('Dashboard');
   const [activeSheet, setActiveSheet] = useState<MobileSheetId>(null);
-  const [moreExpanded, setMoreExpanded] = useState(false);
   const roleAccess = resolveDashboardRoleAccess(
     {
       ...user,
@@ -1128,96 +1125,21 @@ export function MobileDashboardHome({
         </div>
       </section>
 
-      {/* 4. Compact Two-Section Services: Main Services (4 core, excl. bottom bar) + Collapsible More */}
+      {/* 4. Role-based Sidebar Categories (every sidebar link grouped as icon tiles) */}
       {(() => {
-        const bottomBarExcludedIds = new Set<DashboardSectionId>(
-          isAdminOnly
-            ? ['fund-overview', 'member-registry', 'site-settings', 'notifications']
-            : ['fund-overview', 'my-amanah', 'meetings', 'notifications']
-        );
-
         const seenKeys = new Set<string>();
-        const remainingItems: MobileSidebarNavGroupItem[] = [];
-        for (const group of sidebarNavGroups) {
-          for (const item of group.items) {
-            if (seenKeys.has(item.key)) continue;
-            seenKeys.add(item.key);
-            if (bottomBarExcludedIds.has(item.id)) continue;
-            remainingItems.push(item);
-          }
-        }
+        const groupedSections = sidebarNavGroups
+          .map((group) => {
+            const items = group.items.filter((item) => {
+              if (seenKeys.has(item.key)) return false;
+              seenKeys.add(item.key);
+              return true;
+            });
+            return { ...group, items };
+          })
+          .filter((group) => group.items.length > 0);
 
-        if (remainingItems.length === 0) return null;
-
-        const hasCommitteeDeskItem = remainingItems.some(
-          (item) => item.id === 'committee-desk' || item.key === 'committee:member-registry'
-        );
-
-        const priorityOrder: string[] = isAdminOnly
-          ? [
-              'admin:governance-desk',
-              'balance-sheet',
-              'voting',
-              'admin:site-activity',
-              'meetings',
-              'statistics',
-              'members',
-              'my-profile',
-            ]
-          : isAdmin
-            ? [
-                'admin:governance-desk',
-                'admin:user-management',
-                'balance-sheet',
-                'voting',
-                'desk:shura-desk',
-                'desk:accounts-desk',
-                'desk:bank-desk',
-                'admin:site-settings',
-                'admin:site-activity',
-                'statistics',
-                'members',
-                'my-profile',
-              ]
-            : hasCommitteeDeskItem
-              ? [
-                  'desk:shura-desk',
-                  'desk:accounts-desk',
-                  'desk:bank-desk',
-                  'committee:member-registry',
-                  'balance-sheet',
-                  'voting',
-                  'members',
-                  'statistics',
-                  'my-profile',
-                ]
-              : [
-                  'balance-sheet',
-                  'voting',
-                  'members',
-                  'statistics',
-                  'my-profile',
-                ];
-
-        const rankOf = (item: MobileSidebarNavGroupItem): number => {
-          const byKey = priorityOrder.indexOf(item.key);
-          if (byKey !== -1) return byKey;
-          const byId = priorityOrder.indexOf(item.id);
-          if (byId !== -1) return byId;
-          return priorityOrder.length + 100;
-        };
-
-        const sortedItems = [...remainingItems].sort((a, b) => rankOf(a) - rankOf(b));
-        const mainServiceItems = sortedItems.slice(0, 4);
-        const moreServiceItems = sortedItems.slice(4);
-
-        const moreBadgeTotal = moreServiceItems.reduce(
-          (sum, item) => sum + (typeof item.badge === 'number' && item.badge > 0 ? item.badge : 0),
-          0
-        );
-        const moreHasRedBlink = moreServiceItems.some(
-          (item) => (item.badge ?? 0) > 0 && item.badgeBlink === 'red'
-        );
+        if (groupedSections.length === 0) return null;
 
         const renderSidebarTile = (item: MobileSidebarNavGroupItem) => {
           const Icon = resolveSidebarTileIcon(item);
@@ -1244,72 +1166,43 @@ export function MobileDashboardHome({
         };
 
         return (
-          <div className="space-y-3">
-            {/* Main Services (4 core icons in 1 clean row) */}
-            <section aria-label={tDash('mobile.services')} className="space-y-2">
-              <div className="flex items-center justify-between gap-2 px-0.5">
-                <h2 className="text-[13px] font-semibold text-slate-700 dark:text-slate-300 truncate">
-                  {tDash('mobile.services')}
-                </h2>
-              </div>
-              <div className="mfs-icon-grid-4">
-                {mainServiceItems.map(renderSidebarTile)}
-              </div>
-            </section>
+          <div className="space-y-3.5">
+            {groupedSections.map((group) => {
+              const groupBadgeTotal = group.items.reduce(
+                (sum, item) =>
+                  sum + (typeof item.badge === 'number' && item.badge > 0 ? item.badge : 0),
+                0
+              );
+              const groupHasRedBlink = group.items.some(
+                (item) => (item.badge ?? 0) > 0 && item.badgeBlink === 'red'
+              );
 
-            {/* More (collapsed by default) */}
-            {moreServiceItems.length > 0 && (
-              <section aria-label={tDash('mobile.more')} className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    setMoreExpanded((prev) => !prev);
-                  }}
-                  aria-expanded={moreExpanded}
-                  aria-controls="mobile-dashboard-more-services"
-                  className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200/85 dark:border-[#163948] bg-white/85 dark:bg-[#001E2B]/85 hover:bg-slate-50 dark:hover:bg-[#042634] flex items-center justify-between gap-2 transition-colors cursor-pointer active:scale-[0.99]"
+              return (
+                <section
+                  key={group.key}
+                  aria-label={group.title}
+                  className="space-y-2"
                 >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate">
-                      {tDash('mobile.more')}
-                    </span>
-                    {!moreExpanded && moreBadgeTotal > 0 && (
+                  <div className="flex items-center justify-between gap-2 px-0.5">
+                    <h2 className="text-[13px] font-semibold text-slate-700 dark:text-slate-300 truncate">
+                      {group.title}
+                    </h2>
+                    {groupBadgeTotal > 0 && (
                       <span
-                        className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full font-mono text-[10px] font-bold tabular-nums text-white ${
-                          moreHasRedBlink ? 'bg-red-600 dark:bg-red-500' : 'bg-amber-600'
+                        className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full font-mono text-[10px] font-bold tabular-nums text-white shrink-0 ${
+                          groupHasRedBlink ? 'bg-red-600 dark:bg-red-500' : 'bg-amber-600'
                         }`}
                       >
-                        {moreBadgeTotal > 99 ? '99+' : moreBadgeTotal}
+                        {groupBadgeTotal > 99 ? '99+' : groupBadgeTotal}
                       </span>
                     )}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 transition-transform duration-200 ${
-                      moreExpanded ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                <AnimatePresence initial={false}>
-                  {moreExpanded && (
-                    <motion.div
-                      id="mobile-dashboard-more-services"
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                      className="overflow-hidden"
-                    >
-                      <div className="mfs-icon-grid-4 pt-0.5">
-                        {moreServiceItems.map(renderSidebarTile)}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </section>
-            )}
+                  </div>
+                  <div className="mfs-icon-grid-4">
+                    {group.items.map(renderSidebarTile)}
+                  </div>
+                </section>
+              );
+            })}
           </div>
         );
       })()}
