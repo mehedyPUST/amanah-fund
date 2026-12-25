@@ -672,7 +672,7 @@ export function MyAmanahView({
         <div
           role="tablist"
           aria-label={t('tablistAria')}
-          className="grid grid-cols-4 sm:inline-flex items-center gap-0.5 sm:gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#01141C]/90 border border-slate-200/80 dark:border-[#123342]/90 w-full lg:w-auto shrink-0"
+          className="grid grid-cols-4 lg:inline-flex items-center gap-0.5 sm:gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#01141C]/90 border border-slate-200/80 dark:border-[#123342]/90 w-full lg:w-auto shrink-0"
         >
           {tabs.map((tab) => {
             const Icon = tab.Icon;
@@ -686,7 +686,7 @@ export function MyAmanahView({
                 aria-selected={active}
                 aria-controls={`my-amanah-panel-${tab.id}`}
                 onClick={() => handleSelectTab(tab.id)}
-                className={`relative min-w-0 min-h-[38px] sm:min-h-[34px] px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                className={`relative min-w-0 min-h-[38px] lg:min-h-[34px] px-1.5 sm:px-2.5 lg:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'text-slate-900 dark:text-white font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'

@@ -11,7 +11,6 @@ import {
   FileCheck2,
   Landmark,
   ShieldCheck,
-  Vote,
   X,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -49,7 +48,6 @@ interface LoanTrackingTimelineProps {
 export function LoanTrackingTimeline({
   loan,
   currency,
-  isAdmin = false,
   compact = false,
   title,
   headerAction,
@@ -75,21 +73,7 @@ export function LoanTrackingTimeline({
     'repaid',
   ].includes(loan.status);
 
-  const passedVote = [
-    'pending_accounts_decision',
-    'deferred_next_month',
-    'approved_pending_disbursement',
-    'active',
-    'repaid',
-  ].includes(loan.status);
-
   const passedDisburse = ['active', 'repaid'].includes(loan.status);
-
-  const voteRevealed = Boolean(loan.voteResultRevealed);
-  const approveCount =
-    loan.approveCount ?? loan.votes.filter((v) => v.decision === 'approve').length;
-  const castCount = loan.totalVotesCast ?? loan.votes.length;
-  const totalVoters = Math.max(1, loan.totalEligibleVoters || 1);
 
   const totalInstallments = loan.installments?.length || loan.installmentMonths || 0;
   const paidInstallments = (loan.installments || []).filter((i) => i.status === 'paid').length;
@@ -99,10 +83,7 @@ export function LoanTrackingTimeline({
     loan.amount > 0 ? Math.min(100, Math.round((loan.totalRepaid / loan.amount) * 100)) : 0;
 
   const rejectedAtShura =
-    loan.status === 'shura_declined' ||
-    (loan.status === 'rejected' && !loan.voteInitiatedAt && !loan.voteResultRevealed);
-  const rejectedAtVote =
-    loan.status === 'rejected' && Boolean(loan.voteInitiatedAt || loan.voteResultRevealed);
+    loan.status === 'shura_declined' || loan.status === 'rejected';
 
   // Stage 1: Application Submitted
   const stage1: TimelineStage = {
@@ -118,18 +99,19 @@ export function LoanTrackingTimeline({
     Icon: FileCheck2,
   };
 
-  // Stage 2: Shura Review
+  // Stage 2: Shura Committee Review
   let shuraState: StageState = 'upcoming';
   let shuraDetail = t('waitingStage');
   let shuraPct: number | undefined;
   if (passedShura) {
     shuraState = 'done';
-    shuraDetail = t('stageShuraDone', { count: Math.max(shuraSigned, shuraRequired), total: shuraRequired });
+    shuraDetail = t('stageShuraDone', {
+      count: Math.max(shuraSigned, shuraRequired),
+      total: shuraRequired,
+    });
   } else if (loan.status === 'shura_declined') {
     shuraState = 'error';
-    shuraDetail =
-      loan.shuraDeclineSummary?.reason ||
-      t('stageShuraDeclined');
+    shuraDetail = loan.shuraDeclineSummary?.reason || t('stageShuraDeclined');
   } else if (rejectedAtShura) {
     shuraState = 'error';
     shuraDetail = loan.adminReviewNote || t('stageRejected');
@@ -141,7 +123,11 @@ export function LoanTrackingTimeline({
     } else {
       shuraDetail =
         activeRound > 1
-          ? t('stageShuraProgressRound', { round: activeRound, count: shuraSigned, total: shuraRequired })
+          ? t('stageShuraProgressRound', {
+              round: activeRound,
+              count: shuraSigned,
+              total: shuraRequired,
+            })
           : t('stageShuraProgress', { count: shuraSigned, total: shuraRequired });
       shuraPct = Math.min(100, Math.round((shuraSigned / Math.max(1, shuraRequired)) * 100));
     }
@@ -161,48 +147,7 @@ export function LoanTrackingTimeline({
     progressPct: shuraPct,
   };
 
-  // Stage 3: Secret Ballot / Voting
-  let voteState: StageState = 'upcoming';
-  let voteDetail = t('waitingStage');
-  let votePct: number | undefined;
-  if (passedVote) {
-    voteState = 'done';
-    voteDetail = t('stageVoteDone', {
-      approved: approveCount,
-      required: loan.requiredApprovals,
-    });
-  } else if (rejectedAtVote) {
-    voteState = 'error';
-    voteDetail = t('stageVoteRejected');
-  } else if (loan.status === 'pending_vote') {
-    voteState = 'current';
-    if (voteRevealed || isAdmin) {
-      votePct = Math.min(100, Math.round((approveCount / Math.max(1, loan.requiredApprovals)) * 100));
-      voteDetail = t('stageVoteRevealed', {
-        approved: approveCount,
-        required: loan.requiredApprovals,
-      });
-    } else {
-      votePct = Math.min(100, Math.round((castCount / totalVoters) * 100));
-      voteDetail = t('stageVoteOngoing', { cast: castCount, total: totalVoters });
-    }
-  }
-  const stage3: TimelineStage = {
-    id: 'vote',
-    label: t('stageVoteTitle'),
-    shortLabel: t('stageVoteShort'),
-    detail: voteDetail,
-    date: loan.voteResultRevealedAt
-      ? formatShortDate(loan.voteResultRevealedAt)
-      : loan.voteInitiatedAt
-        ? formatShortDate(loan.voteInitiatedAt)
-        : undefined,
-    state: voteState,
-    Icon: Vote,
-    progressPct: votePct,
-  };
-
-  // Stage 4: Accounts & Disbursement
+  // Stage 3: Accounts & Disbursement
   let disburseState: StageState = 'upcoming';
   let disburseDetail = t('waitingStage');
   let disbursePct: number | undefined;
@@ -216,7 +161,7 @@ export function LoanTrackingTimeline({
     disburseDetail = t('stageDeferred', {
       month: loan.deferredToMonth ? formatBillingMonth(loan.deferredToMonth) : '—',
     });
-  } else if (loan.status === 'pending_accounts_decision') {
+  } else if (loan.status === 'pending_accounts_decision' || loan.status === 'pending_vote') {
     disburseState = 'current';
     disburseDetail = t('stageAccountsDecision');
     disbursePct = 40;
@@ -234,7 +179,7 @@ export function LoanTrackingTimeline({
       disburseDetail = t('stageReadyDisburse');
     }
   }
-  const stage4: TimelineStage = {
+  const stage3: TimelineStage = {
     id: 'disburse',
     label: t('stageDisburseTitle'),
     shortLabel: t('stageDisburseShort'),
@@ -249,7 +194,7 @@ export function LoanTrackingTimeline({
     progressPct: disbursePct,
   };
 
-  // Stage 5: Active Repayment / Completed
+  // Stage 4: Active Repayment / Completed
   let repayState: StageState = 'upcoming';
   let repayDetail = t('stageRepayPending', { count: totalInstallments });
   let repayPct: number | undefined;
@@ -275,7 +220,7 @@ export function LoanTrackingTimeline({
           pct: repaidPct,
         });
   }
-  const stage5: TimelineStage = {
+  const stage4: TimelineStage = {
     id: 'repay',
     label: t('stageRepayTitle'),
     shortLabel: t('stageRepayShort'),
@@ -290,16 +235,19 @@ export function LoanTrackingTimeline({
     progressPct: repayPct,
   };
 
-  const stages: TimelineStage[] = [stage1, stage2, stage3, stage4, stage5];
+  const stages: TimelineStage[] = [stage1, stage2, stage3, stage4];
 
-  // Overall progress along the 5-node stepper (0..100%)
+  // Overall progress along the 4-node stepper (3 segments: 0..100%)
   const completedSegments = stages.reduce((acc, s, idx) => {
     if (idx === 0) return acc;
     if (s.state === 'done') return idx;
     if (s.state === 'current' || s.state === 'warning' || s.state === 'error') return idx - 0.15;
     return acc;
   }, 0);
-  const railPct = Math.min(100, Math.max(0, Math.round((completedSegments / (stages.length - 1)) * 100)));
+  const railPct = Math.min(
+    100,
+    Math.max(0, Math.round((completedSegments / (stages.length - 1)) * 100))
+  );
 
   const toneSurface =
     loan.status === 'active' || loan.status === 'repaid'
@@ -327,12 +275,14 @@ export function LoanTrackingTimeline({
     if (stage.state === 'done') return <Check className={sizeClass} strokeWidth={2.5} aria-hidden="true" />;
     if (stage.state === 'error') return <X className={sizeClass} strokeWidth={2.5} aria-hidden="true" />;
     if (stage.state === 'warning') return <AlertTriangle className={sizeClass} strokeWidth={2.2} aria-hidden="true" />;
-    if (stage.state === 'current') {
-      const Icon = stage.Icon;
-      return <Icon className={sizeClass} strokeWidth={2} aria-hidden="true" />;
-    }
     const Icon = stage.Icon;
-    return <Icon className={sizeClass} strokeWidth={1.75} aria-hidden="true" />;
+    return (
+      <Icon
+        className={sizeClass}
+        strokeWidth={stage.state === 'current' ? 2 : 1.75}
+        aria-hidden="true"
+      />
+    );
   };
 
   return (
@@ -380,13 +330,13 @@ export function LoanTrackingTimeline({
         </div>
       </div>
 
-      {/* Desktop horizontal 5-step tracking timeline */}
+      {/* Desktop horizontal 4-step tracking timeline */}
       <div className="hidden md:block">
         <div className="relative">
           {/* Background rail */}
           <div
             aria-hidden="true"
-            className="absolute top-[18px] left-[10%] right-[10%] h-[3px] rounded-full bg-slate-200 dark:bg-[#123342]"
+            className="absolute top-[18px] left-[12.5%] right-[12.5%] h-[3px] rounded-full bg-slate-200 dark:bg-[#123342]"
           />
           {/* Filled progress rail */}
           <motion.div
@@ -394,11 +344,11 @@ export function LoanTrackingTimeline({
             initial={{ scaleX: 0 }}
             animate={{ scaleX: 1 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute top-[18px] left-[10%] h-[3px] rounded-full bg-emerald-600 dark:bg-[#00ED64]"
-            style={{ width: `${railPct * 0.8}%`, originX: 0 }}
+            className="absolute top-[18px] left-[12.5%] h-[3px] rounded-full bg-emerald-600 dark:bg-[#00ED64]"
+            style={{ width: `${railPct * 0.75}%`, originX: 0 }}
           />
 
-          <ol className="relative grid grid-cols-5 gap-2">
+          <ol className="relative grid grid-cols-4 gap-2">
             {stages.map((stage) => (
               <li key={stage.id} className="flex flex-col items-center text-center px-1">
                 <div
@@ -438,7 +388,7 @@ export function LoanTrackingTimeline({
 
                 {typeof stage.progressPct === 'number' &&
                   (stage.state === 'current' || stage.state === 'warning') && (
-                    <div className="mt-1.5 w-full max-w-[110px] h-1.5 rounded-full bg-slate-200 dark:bg-[#123342] overflow-hidden">
+                    <div className="mt-1.5 w-full max-w-[120px] h-1.5 rounded-full bg-slate-200 dark:bg-[#123342] overflow-hidden">
                       <motion.div
                         initial={{ scaleX: 0 }}
                         animate={{ scaleX: 1 }}
