@@ -801,7 +801,7 @@ export function MobileDashboardHome({
       />
 
       {/* Personal Member Standing Quick Wallet Bar */}
-      {!isAdmin && (
+      {!roleAccess.isAdminOnly && (
         <motion.button
           type="button"
           whileTap={{ scale: 0.985 }}
