@@ -65,8 +65,10 @@ import {
   getMemberOpenP2pAssignedByInstallment,
 } from '../../utils/p2pDues.ts';
 import { toSafeHref } from '../../utils/safeUrl.ts';
+import { isAdminOnlyUser } from '../../utils/roles.ts';
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
 import { ProviderSelect } from '../forms/ProviderSelect.tsx';
+import { LoanTrackingTimeline } from './LoanTrackingTimeline.tsx';
 import { RepaymentSchedule } from './RepaymentSchedule.tsx';
 import { SignedLoanDossierModal } from './SignedLoanDossierModal.tsx';
 import { StatusText } from '../layout/StatusText.tsx';
@@ -149,6 +151,7 @@ export function LoansView({
   const queryClient = useQueryClient();
   const ccy = config?.currency || 'BDT';
   const isAdmin = user.role === 'admin';
+  const isAdminOnly = isAdminOnlyUser(user);
   const isStaff = isAdmin || isShuraMember || isAccountsMember || isSmsReceiver;
   const canActAsAccounts = isAccountsMember || (!hasSeatedAccountsCommittee && isAdmin);
   const canVerifyCentralInstallments = hasDesignatedSmsReceiver
@@ -1354,6 +1357,12 @@ export function LoansView({
   const hasSyncedEligibilityActive = Boolean(
     !myActiveOrPendingLoan && eligibility && !eligibility.noActiveLoan && eligibility.activeLoanId
   );
+
+  const myTrackedLoan =
+    myActiveOrPendingLoan ||
+    myReturnedShuraLoans[0] ||
+    effectiveLoans.find((l) => isBorrowerLoan(l) && l.status === 'shura_declined') ||
+    null;
 
   let loanProgressPct = 0;
   let loanProgressCaption = t('progressNone');
@@ -2721,6 +2730,66 @@ export function LoansView({
         </section>
       )}
 
+      {!isAdminOnly && myTrackedLoan && (
+        <section aria-label={t('timeline.heading')}>
+          <LoanTrackingTimeline
+            loan={myTrackedLoan}
+            currency={ccy}
+            isAdmin={isAdmin}
+            footerAction={
+              myTrackedLoan.status === 'pending_manager_review' ||
+              myTrackedLoan.status === 'pending_shura_review' ||
+              myTrackedLoan.status === 'shura_declined' ? (
+                <div className="pt-3 border-t border-slate-200/75 dark:border-[#123342]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {t('withdrawHint')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const loanId = myTrackedLoan.id;
+                      setModal({
+                        mode: 'confirm',
+                        tone: 'amber',
+                        title: t('withdrawTitle'),
+                        description: t('withdrawDesc', { id: loanId }),
+                        details: [
+                          { label: t('detailApplication'), value: loanId },
+                          {
+                            label: t('detailAmount'),
+                            value: formatMoney(myTrackedLoan.amount, ccy),
+                          },
+                          {
+                            label: t('detailStatus'),
+                            value: myTrackedLoan.status.replace(/_/g, ' '),
+                          },
+                        ],
+                        confirmLabel: t('confirmWithdrawBtn'),
+                        run: async () => {
+                          await api.withdrawLoan(loanId);
+                          if (optimisticLoan?.id === loanId) {
+                            setOptimisticLoan(null);
+                          }
+                          setModal(null);
+                          await onRefresh();
+                          toast.success(
+                            t('withdrawnTitle'),
+                            t('withdrawnDesc', { id: loanId })
+                          );
+                        },
+                      });
+                    }}
+                    className="w-full sm:w-auto min-h-[40px] sm:min-h-[34px] px-3.5 py-2 sm:py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-medium hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    {t('withdrawBtn')}
+                  </button>
+                </div>
+              ) : undefined
+            }
+          />
+        </section>
+      )}
+
       {!isAdmin && (
         <section className="space-y-3 sm:space-y-4">
           {/* Eligibility Header Action Card */}
@@ -3123,6 +3192,13 @@ export function LoansView({
 
               {activeSelectedLoan && (
                 <div className="rounded-2xl border border-slate-200/85 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021923]/94 p-4 space-y-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:pt-2">
+                  <LoanTrackingTimeline
+                    loan={activeSelectedLoan}
+                    currency={ccy}
+                    isAdmin={isAdmin}
+                    compact
+                    title={t('timeline.selectedHeading')}
+                  />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h4 className="text-sm font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
