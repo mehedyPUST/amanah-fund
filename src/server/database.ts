@@ -150,7 +150,7 @@ export interface DatabaseState {
 export const DATABASE_COLLECTIONS = {
   users: 'users',
   fundConfig: 'fundConfig',
-  contributions: 'contributions',
+  contributions: 'savings',
   loans: 'loans',
   halalProjects: 'halalProjects',
   notifications: 'emailNotifications',
@@ -239,7 +239,7 @@ const DATABASE_RETRY_COOLDOWN_MS = 15_000;
 const DATABASE_WRITE_RETRY_COOLDOWN_MS = 1_500;
 const DATABASE_STATE_CACHE_TTL_MS = IS_SERVERLESS ? 3_000 : 5_000;
 const PUBLIC_SLICE_CACHE_TTL_MS = IS_SERVERLESS ? 10_000 : 15_000;
-const SCHEMA_INIT_VERSION = 3;
+const SCHEMA_INIT_VERSION = 4;
 
 const globalForDatabase = globalThis as typeof globalThis & {
   __amanahDatabaseRuntime?: DatabaseRuntimeState;
@@ -968,6 +968,23 @@ export async function initializeDatabase(options?: {
         // Run one-time index creation once per database
         // rather than repeating MongoDB round-trips on every serverless cold start.
         if (existingConfig?.schemaInitVersion !== SCHEMA_INIT_VERSION) {
+          // Rename legacy 'contributions' collection to 'savings' once if needed.
+          try {
+            const existingCollections = await primaryDatabase
+              .listCollections({}, { nameOnly: true })
+              .toArray();
+            const existingNames = new Set(existingCollections.map((c) => c.name));
+            if (
+              existingNames.has('contributions') &&
+              !existingNames.has(DATABASE_COLLECTIONS.contributions)
+            ) {
+              await primaryDatabase
+                .collection('contributions')
+                .rename(DATABASE_COLLECTIONS.contributions);
+            }
+          } catch {
+            // Ignore if already renamed concurrently or lacking rename privilege
+          }
           // No demo users or sample content are inserted. First signup becomes admin.
           await Promise.allSettled([
             primaryDatabase.collection(DATABASE_COLLECTIONS.users).createIndex({ id: 1 }, { unique: true }),

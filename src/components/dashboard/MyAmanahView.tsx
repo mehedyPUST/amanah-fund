@@ -37,7 +37,7 @@ import { StatusText } from '../layout/StatusText.tsx';
 export type MyAmanahTab =
   | 'payment-assignment'
   | 'overview'
-  | 'contributions'
+  | 'savings'
   | 'qard-hasan';
 
 interface MyAmanahViewProps {
@@ -75,7 +75,7 @@ export function MyAmanahView({
 }: MyAmanahViewProps) {
   const t = useTranslations('MyAmanah');
   const [activeTab, setActiveTab] = useState<MyAmanahTab>(
-    requestedTab?.tab || (initialBillingMonth ? 'contributions' : 'payment-assignment')
+    requestedTab?.tab || (initialBillingMonth ? 'savings' : 'payment-assignment')
   );
   const [contribP2pRequest, setContribP2pRequest] = useState<{
     assignmentId: string;
@@ -101,7 +101,7 @@ export function MyAmanahView({
 
   useEffect(() => {
     if (initialBillingMonth) {
-      setActiveTab('contributions');
+      setActiveTab('savings');
     }
   }, [initialBillingMonth]);
 
@@ -120,7 +120,7 @@ export function MyAmanahView({
       return;
     }
     setContribP2pRequest({ assignmentId: assignment.id, key: Date.now() });
-    handleSelectTab('contributions');
+    handleSelectTab('savings');
   }
 
   function handlePayCentralSavings(targetBillingMonth?: string) {
@@ -206,7 +206,7 @@ export function MyAmanahView({
       count: 0,
     },
     {
-      id: 'contributions',
+      id: 'savings',
       label: t('tabContributions'),
       shortLabel: t('tabContributionsShort'),
       Icon: CreditCard,
@@ -295,7 +295,7 @@ export function MyAmanahView({
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
             <button
               type="button"
-              onClick={() => handleSelectTab('contributions')}
+              onClick={() => handleSelectTab('savings')}
               className={`min-h-[44px] sm:min-h-0 px-3 sm:px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-950/75 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-teal-300 dark:hover:border-teal-700/70 text-xs font-medium text-slate-800 dark:text-slate-200 shadow-2xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${!(onOpenLoanModal && isEligible) ? 'col-span-2 sm:col-span-1' : ''}`}
             >
               <CreditCard className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
@@ -745,7 +745,7 @@ export function MyAmanahView({
               onPayP2pAssignment={handlePayP2pAssignment}
               onPayCentralSavings={handlePayCentralSavings}
               onPayCentralInstallment={handlePayCentralInstallment}
-              onOpenSavingsTab={() => handleSelectTab('contributions')}
+              onOpenSavingsTab={() => handleSelectTab('savings')}
               onRefresh={onRefresh}
             />
             {contribCentralRequest && (
@@ -777,7 +777,7 @@ export function MyAmanahView({
 
         {activeTab === 'overview' && renderOverviewPanel()}
 
-        {activeTab === 'contributions' && (
+        {activeTab === 'savings' && (
           <ContributionsView
             contributions={contributions}
             config={overview?.config || null}

@@ -19,7 +19,7 @@ import {
 export type MyAmanahRequestedTab =
   | 'payment-assignment'
   | 'overview'
-  | 'contributions'
+  | 'savings'
   | 'qard-hasan';
 
 export type CommitteeDeskUrlSlug =
@@ -397,6 +397,7 @@ export function normalizeRequestedDashboardSection(
                   ? 'notifications'
                   : allowMemberPages &&
                       (rawRequested === 'monthly-contribution' ||
+                        rawRequested === 'savings' ||
                         rawRequested === 'qard-hasan' ||
                         rawRequested === 'quard-hasan')
                     ? 'my-amanah'
@@ -405,19 +406,21 @@ export function normalizeRequestedDashboardSection(
                       : rawRequested;
 
   const myAmanahTab: MyAmanahRequestedTab | null =
-    allowMemberPages && rawRequested === 'monthly-contribution'
-      ? 'contributions'
+    allowMemberPages &&
+    (rawRequested === 'monthly-contribution' || rawRequested === 'savings')
+      ? 'savings'
       : allowMemberPages && (rawRequested === 'qard-hasan' || rawRequested === 'quard-hasan')
         ? 'qard-hasan'
-        : aliased === 'my-amanah' &&
-            (rawTab === 'payment-assignment' ||
-              rawTab === 'contributions' ||
-              rawTab === 'qard-hasan' ||
-              rawTab === 'overview')
-          ? rawTab
-          : aliased === 'my-amanah'
-            ? 'payment-assignment'
-            : null;
+        : aliased === 'my-amanah' && (rawTab === 'savings' || rawTab === 'contributions')
+          ? 'savings'
+          : aliased === 'my-amanah' &&
+              (rawTab === 'payment-assignment' ||
+                rawTab === 'qard-hasan' ||
+                rawTab === 'overview')
+            ? rawTab
+            : aliased === 'my-amanah'
+              ? 'payment-assignment'
+              : null;
 
   if (!aliased || !KNOWN_DASHBOARD_SECTIONS.has(aliased as DashboardSectionId)) {
     return {
@@ -578,6 +581,7 @@ export function resolveSectionAlias(
                   ? 'notifications'
                   : allowMemberPages &&
                       (rawRequested === 'monthly-contribution' ||
+                        rawRequested === 'savings' ||
                         rawRequested === 'qard-hasan' ||
                         rawRequested === 'quard-hasan')
                     ? 'my-amanah'

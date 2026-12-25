@@ -1297,7 +1297,7 @@ export function DashboardShell() {
     ) => {
       const requestedAmanahTab: MyAmanahTab | null =
         hasMemberRole && sectionId === 'monthly-contribution'
-          ? 'contributions'
+          ? 'savings'
           : hasMemberRole && sectionId === 'qard-hasan'
             ? 'qard-hasan'
             : hasMemberRole && sectionId === 'my-amanah'
@@ -1361,7 +1361,7 @@ export function DashboardShell() {
       if (targetId === 'members' && requestedDirectoryTab) {
         setDirectoryTabRequest({ tab: requestedDirectoryTab, key: Date.now() });
       }
-      if (!preserveBillingMonth || requestedAmanahTab !== 'contributions') {
+      if (!preserveBillingMonth || requestedAmanahTab !== 'savings') {
         setPreselectedBillingMonth(null);
       }
       if (targetId === 'committee-desk' && !deskTabOverride) {
@@ -1629,8 +1629,11 @@ export function DashboardShell() {
             : undefined;
         const deniedAmanahTab: MyAmanahTab | undefined =
           aliasedSection === 'my-amanah'
-            ? rawRequested === 'monthly-contribution' || rawTab === 'contributions'
-              ? 'contributions'
+            ? rawRequested === 'monthly-contribution' ||
+              rawRequested === 'savings' ||
+              rawTab === 'savings' ||
+              rawTab === 'contributions'
+              ? 'savings'
               : rawRequested === 'qard-hasan' ||
                   rawRequested === 'quard-hasan' ||
                   rawTab === 'qard-hasan'
@@ -1808,7 +1811,7 @@ export function DashboardShell() {
       if (normalizedTarget.settingsTab === 'email' && valid === 'site-settings') {
         setSettingsTabRequest({ tab: 'email', key: Date.now() });
       }
-      if (valid !== 'my-amanah' || normalizedTarget.myAmanahTab !== 'contributions') {
+      if (valid !== 'my-amanah' || normalizedTarget.myAmanahTab !== 'savings') {
         setPreselectedBillingMonth(null);
       }
     };
@@ -3375,7 +3378,7 @@ export function DashboardShell() {
                     initialBillingMonth={preselectedBillingMonth}
                     requestedTab={myAmanahTabRequest}
                     onTabChange={(tab) => {
-                      if (tab !== 'contributions') {
+                      if (tab !== 'savings') {
                         setPreselectedBillingMonth(null);
                       }
                       if (typeof window !== 'undefined') {
