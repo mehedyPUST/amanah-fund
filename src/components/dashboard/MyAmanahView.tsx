@@ -131,44 +131,27 @@ export function MyAmanahView({
     setLoanCentralRepayRequest({ key: Date.now() });
     handleSelectTab('qard-hasan');
   }
-  const lockedSessionRole = user.sessionRoleLocked ? user.activeSessionRole : undefined;
-  const isAccountsMember = lockedSessionRole
-    ? lockedSessionRole === 'accounts_committee'
-    : Boolean(overview?.personal.isAccountsMember);
-  const isShuraMember = lockedSessionRole
-    ? lockedSessionRole === 'shura_member'
-    : Boolean(overview?.personal.isShuraMember);
-  const isSmsReceiver = lockedSessionRole
-    ? lockedSessionRole === 'bank_holder' && Boolean(overview?.personal.isSmsReceiver)
-    : Boolean(overview?.personal.isSmsReceiver);
+  const isAdminOnly = user.role === 'admin' && !(user.roles || []).includes('member');
 
+  // Personal My Amanah tab badges strictly reflect the member's own pending actions.
+  // Committee/governance approval queues have their own badges on Committee Desk.
   const contributionsCount = useMemo(() => {
     if (!overview) return 0;
-    const p2pAckCount = overview.personal.pendingP2pAckCount || 0;
-    const isCentralVerifier = overview.personal.hasDesignatedSmsReceiver
-      ? isSmsReceiver
-      : isAccountsMember;
-    if (isCentralVerifier) {
-      return (overview.treasury.pendingContributionsCount || 0) + p2pAckCount;
-    }
-    return (overview.personal.dueContributionMonths || 0) + p2pAckCount;
-  }, [overview, isSmsReceiver, isAccountsMember]);
+    return (
+      (overview.personal.dueContributionMonths || 0) +
+      (overview.personal.pendingP2pAckCount || 0)
+    );
+  }, [overview]);
 
   const qardHasanCount = useMemo(() => {
     if (!overview) return 0;
-    return (
-      (isShuraMember ? overview.personal.pendingMyShuraSignatureCount || 0 : 0) +
-      (isAccountsMember
-        ? overview.personal.pendingAccountsDisbursementCount || 0
-        : 0) +
-      (overview.personal.missedInstallmentsCount || 0)
-    );
-  }, [overview, isShuraMember, isAccountsMember]);
+    return overview.personal.missedInstallmentsCount || 0;
+  }, [overview]);
 
   const p2pAssignmentsQuery = useQuery({
     queryKey: queryKeys.dashboard.p2pAssignments(),
     queryFn: () => api.getP2pAssignments(),
-    enabled: user.role !== 'admin',
+    enabled: !isAdminOnly,
   });
 
   const p2pAssignments = useMemo(
@@ -763,11 +746,8 @@ export function MyAmanahView({
                 initialBillingMonth={contribCentralRequest.billingMonth || initialBillingMonth}
                 initialOpenCentralRequest={contribCentralRequest}
                 onDepositModalClose={() => setContribCentralRequest(null)}
-                isAccountsMember={isAccountsMember}
-                isSmsReceiver={isSmsReceiver}
                 hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
                 smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
-                hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
                 onViewMemberProfile={onViewMemberProfile}
                 onRefresh={onRefresh}
               />
@@ -791,11 +771,8 @@ export function MyAmanahView({
             initialBillingMonth={initialBillingMonth}
             initialP2pRequest={contribP2pRequest}
             initialOpenCentralRequest={contribCentralRequest}
-            isAccountsMember={isAccountsMember}
-            isSmsReceiver={isSmsReceiver}
             hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
             smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
-            hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
             onViewMemberProfile={onViewMemberProfile}
             onRefresh={onRefresh}
           />
@@ -808,16 +785,8 @@ export function MyAmanahView({
             config={overview?.config || null}
             user={user}
             loading={loansLoading}
-            isShuraMember={isShuraMember}
-            isAccountsMember={isAccountsMember}
-            isSmsReceiver={isSmsReceiver}
             hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
             smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
-            hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
-            availableLiquidity={overview?.treasury.availableLiquidity || 0}
-            totalPoolAmount={overview?.treasury.totalContributionsPool || 0}
-            fundSources={overview?.treasury.fundSources || null}
-            monthlyLiquidityPlan={overview?.treasury.monthlyLiquidityPlan || null}
             initialP2pRequest={loanP2pRequest}
             initialOpenCentralRepayRequest={loanCentralRepayRequest}
             onOpenLoanModal={onOpenLoanModal}

@@ -102,11 +102,8 @@ interface ContributionsViewProps {
   initialBillingMonth?: string | null;
   initialP2pRequest?: { assignmentId: string; key: number } | null;
   initialOpenCentralRequest?: { billingMonth?: string; key: number } | null;
-  isAccountsMember?: boolean;
-  isSmsReceiver?: boolean;
   hasDesignatedSmsReceiver?: boolean;
   smsReceiverMemberName?: string;
-  hasSeatedAccountsCommittee?: boolean;
   modalOnly?: boolean;
   onDepositModalClose?: () => void;
   onViewMemberProfile?: (memberId: string) => void;
@@ -126,11 +123,8 @@ export function ContributionsView({
   initialBillingMonth,
   initialP2pRequest = null,
   initialOpenCentralRequest = null,
-  isAccountsMember = false,
-  isSmsReceiver = false,
   hasDesignatedSmsReceiver = false,
   smsReceiverMemberName,
-  hasSeatedAccountsCommittee = false,
   modalOnly = false,
   onDepositModalClose,
   onViewMemberProfile,
@@ -141,16 +135,10 @@ export function ContributionsView({
   const toast = useToast();
   const queryClient = useQueryClient();
   const ccy = config?.currency || 'BDT';
-  const isAdmin = user.role === 'admin';
   const isAdminOnly = isAdminOnlyUser(user);
-  const canConfirmCentral = hasDesignatedSmsReceiver
-    ? isSmsReceiver
-    : isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
-  const canVerifyOwnAsSmsReceiver = hasDesignatedSmsReceiver && isSmsReceiver;
   const centralVerifierLabel = smsReceiverMemberName
     ? t('depositModal.verifierSmsReceiver', { name: smsReceiverMemberName })
     : t('depositModal.verifierSmsReceiverGeneric');
-  const isReviewer = canConfirmCentral || isAccountsMember || user.role === 'admin';
 
   const currentMonth = getDhakaCurrentYearMonth().monthKey;
   const effectiveProjectStartMonth = resolveProjectStartMonth(config);
@@ -176,12 +164,12 @@ export function ContributionsView({
       setBillingMonth(initialBillingMonth);
       setAdvanceMonths([initialBillingMonth]);
       setAdvanceMode(false);
-      if (!isAdmin) {
+      if (!isAdminOnly) {
         setPrefillBanner(null);
         setDepositModalOpen(true);
       }
     }
-  }, [initialBillingMonth, currentMonth, isAdmin]);
+  }, [initialBillingMonth, currentMonth, isAdminOnly]);
 
   const effectiveProjectStartDate = resolveProjectStartDate(config);
   const scopedContributions = useMemo(
@@ -200,7 +188,7 @@ export function ContributionsView({
   const p2pAssignmentsQuery = useQuery({
     queryKey: queryKeys.dashboard.p2pAssignments(),
     queryFn: () => api.getP2pAssignments(),
-    enabled: !isAdmin,
+    enabled: !isAdminOnly,
   });
 
   const allP2pAssignments = useMemo(
@@ -271,7 +259,7 @@ export function ContributionsView({
   }, [config, myContributions, openP2pAssignedByMonth]);
 
   const unpaidDueMonths = useMemo(() => {
-    if (isAdmin || isPreLaunchMonth) return [];
+    if (isAdminOnly || isPreLaunchMonth) return [];
     const memberStartYm = computeEffectiveMemberStartMonth(
       user.joinedAt,
       effectiveProjectStartMonth,
@@ -282,7 +270,7 @@ export function ContributionsView({
     return months
       .map((ym) => getMonthDueStats(ym))
       .filter((item) => item.remainingBeforeP2p > 0);
-  }, [isAdmin, isPreLaunchMonth, user.joinedAt, effectiveProjectStartMonth, currentMonth, getMonthDueStats]);
+  }, [isAdminOnly, isPreLaunchMonth, user.joinedAt, effectiveProjectStartMonth, currentMonth, getMonthDueStats]);
 
   const totalRemainingCentralDue = useMemo(
     () => round2(unpaidDueMonths.reduce((s, item) => s + item.remainingCentralPayable, 0)),
@@ -839,69 +827,6 @@ export function ContributionsView({
     }
   }
 
-  function confirmReview(item: Contribution, decision: 'approved' | 'rejected') {
-    const txNo = item.decryptedDetails?.referenceId || item.maskedReference;
-    if (decision === 'approved') {
-      setModal({
-        mode: 'confirm',
-        tone: 'emerald',
-        title: t('approveTitle', { name: item.memberName }),
-        description: t('approveDesc'),
-        details: [
-          { label: t('detailMember'), value: `${item.memberName} (${item.memberCode})` },
-          { label: t('detailMonth'), value: formatBillingMonth(item.billingMonth) },
-          { label: t('detailAmount'), value: formatMoney(item.amount, ccy) },
-          { label: t('detailProvider'), value: `${item.channel.toUpperCase()} · ${item.providerName}` },
-          { label: t('detailTxNumber'), value: txNo },
-        ],
-        inputLabel: t('approvalRemarkLabel'),
-        inputPlaceholder: t('approvalRemarkPlaceholder'),
-        inputRequired: false,
-        confirmLabel: t('approveCreditBtn'),
-        run: async (note) => {
-          await api.reviewContribution(item.id, 'approved', note || undefined);
-          setModal(null);
-          await onRefresh();
-          toast.success(
-            t('approvedNoticeTitle'),
-            t('approvedNoticeDesc', {
-              name: item.memberName,
-              amount: formatMoney(item.amount, ccy),
-              txNo,
-            })
-          );
-        },
-      });
-    } else {
-      setModal({
-        mode: 'confirm',
-        tone: 'red',
-        title: t('denyTitle', { name: item.memberName }),
-        description: t('denyDesc'),
-        details: [
-          { label: t('detailMember'), value: `${item.memberName} (${item.memberCode})` },
-          { label: t('detailMonth'), value: formatBillingMonth(item.billingMonth) },
-          { label: t('detailAmount'), value: formatMoney(item.amount, ccy) },
-          { label: t('detailTxNumber'), value: txNo },
-        ],
-        inputLabel: t('correctionMsgLabel'),
-        inputPlaceholder: t('correctionMsgPlaceholder'),
-        inputRequired: true,
-        inputMultiline: true,
-        confirmLabel: t('denySendNoteBtn'),
-        run: async (note) => {
-          await api.reviewContribution(item.id, 'rejected', note);
-          setModal(null);
-          await onRefresh();
-          toast.warning(
-            t('deniedNoticeTitle'),
-            t('deniedNoticeDesc', { name: item.memberName, code: item.memberCode })
-          );
-        },
-      });
-    }
-  }
-
   function handlePrefillForCorrection(item: Contribution) {
     setBillingMonth(item.billingMonth);
     setAdvanceMode(false);
@@ -956,14 +881,14 @@ export function ContributionsView({
     typeof ownApprovedCountFromServer === 'number' && Number.isFinite(ownApprovedCountFromServer);
 
   const othersApprovedTotal = hasServerPoolTotal
-    ? isAdmin
+    ? isAdminOnly
       ? round2(Math.max(0, poolApprovedTotal))
       : round2(
           Math.max(0, poolApprovedTotal - (hasServerOwnTotal ? ownApprovedTotalFromServer : ownApprovedTotal))
         )
     : round2(fallbackOthersApproved.reduce((sum, c) => sum + c.amount, 0));
   const othersApprovedCount = hasServerPoolCount
-    ? isAdmin
+    ? isAdminOnly
       ? Math.max(0, poolApprovedCount)
       : Math.max(
           0,
@@ -997,13 +922,13 @@ export function ContributionsView({
     return out;
   }, [scopedContributions, user.id]);
 
-  const activeCount = scopedContributions.filter(
-    (c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack'
-  ).length;
-  const deniedCount = scopedContributions.filter((c) => c.status === 'rejected').length;
-  const historyCount = scopedContributions.filter((c) => c.status === 'approved').length;
+  // Member personal savings tab strictly scopes ledger & counts to this member's own records.
+  // Committee verification queues live exclusively in CommitteeDeskView.
+  const activeCount = ownActiveCount;
+  const deniedCount = ownDeniedCount;
+  const historyCount = ownApprovedCount;
 
-  const filtered = scopedContributions.filter((c) => {
+  const filtered = myContributions.filter((c) => {
     if (filter === 'pending') {
       if (c.status !== 'pending' && c.status !== 'awaiting_recipient_ack') return false;
     } else if (filter !== 'all' && c.status !== filter) {
@@ -1028,7 +953,7 @@ export function ContributionsView({
     <div className={modalOnly ? undefined : 'space-y-6'}>
       {!modalOnly && (
         <>
-      {!isAdmin && (
+      {!isAdminOnly && (
         <ContributionGoalTracker
           user={user}
           contributions={contributions}
@@ -1038,8 +963,8 @@ export function ContributionsView({
         />
       )}
 
-      <section className={`grid grid-cols-2 ${isAdmin ? 'sm:grid-cols-3' : 'lg:grid-cols-4'} gap-2.5 sm:gap-4`}>
-        {!isAdmin && (
+      <section className={`grid grid-cols-2 ${isAdminOnly ? 'sm:grid-cols-3' : 'lg:grid-cols-4'} gap-2.5 sm:gap-4`}>
+        {!isAdminOnly && (
           <MotionCard
             hue="emerald"
             delay={0.02}
@@ -1074,7 +999,7 @@ export function ContributionsView({
           className="backdrop-blur-xl border rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_26px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200"
         >
           <div className="text-xs sm:text-[13px] font-medium text-teal-700 dark:text-teal-400">
-            {isAdmin ? t('allMembersApprovedPool') : t('otherMembersSummary')}
+            {isAdminOnly ? t('allMembersApprovedPool') : t('otherMembersSummary')}
           </div>
           {othersSummaryLoading ? (
             <div className="mt-1.5 space-y-1.5">
@@ -1119,7 +1044,7 @@ export function ContributionsView({
         <MotionCard
           hue="rose"
           delay={0.14}
-          className={`backdrop-blur-xl border rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_26px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200 ${isAdmin ? 'col-span-2 sm:col-span-1' : ''}`}
+          className={`backdrop-blur-xl border rounded-2xl p-3.5 sm:p-4 shadow-[0_6px_22px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_26px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200 ${isAdminOnly ? 'col-span-2 sm:col-span-1' : ''}`}
         >
           <div className="text-xs sm:text-[13px] font-medium text-rose-700 dark:text-rose-400">{t('deniedRequests')}</div>
           {loading ? (
@@ -1206,7 +1131,7 @@ export function ContributionsView({
         </section>
       )}
 
-      {!isAdmin && myAssignedP2pContributions.length > 0 && (
+      {!isAdminOnly && myAssignedP2pContributions.length > 0 && (
         <section className="amanah-card-emerald rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1348,9 +1273,9 @@ export function ContributionsView({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 mb-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              {isReviewer ? t('reviewerLedgerHeading') : t('memberLedgerHeading')}
+              {t('memberLedgerHeading')}
             </h2>
-            {!isAdmin && (
+            {!isAdminOnly && (
               <button
                 type="button"
                 onClick={() => openDepositModal()}
@@ -1380,7 +1305,7 @@ export function ContributionsView({
               <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#00151F]/80 rounded-xl border border-slate-200/75 dark:border-[#163948] w-full sm:w-fit">
                 {(
                   [
-                    { id: 'all', label: t('tabAllCount', { count: scopedContributions.length }) },
+                    { id: 'all', label: t('tabAllCount', { count: myContributions.length }) },
                     { id: 'pending', label: t('tabActiveCount', { count: activeCount }) },
                     { id: 'rejected', label: t('tabDeniedCount', { count: deniedCount }) },
                     { id: 'approved', label: t('tabHistoryCount', { count: historyCount }) },
@@ -1448,11 +1373,6 @@ export function ContributionsView({
                 {filtered.map((item) => {
                   const isExpanded = expandedId === item.id;
                   const txNumber = item.decryptedDetails?.referenceId || item.maskedReference;
-                  const canReviewRow =
-                    canConfirmCentral &&
-                    item.status === 'pending' &&
-                    item.settlementChannel !== 'p2p' &&
-                    (isAdmin || canVerifyOwnAsSmsReceiver || item.userId !== user.id);
                   const canAckP2pRow =
                     item.status === 'awaiting_recipient_ack' &&
                     item.p2pRecipientUserId === user.id;
@@ -1540,7 +1460,7 @@ export function ContributionsView({
                             </span>{' '}
                             <span>{item.reviewNote || t('correctionFallback')}</span>
                           </div>
-                          {!isAdmin && item.userId === user.id && (
+                          {!isAdminOnly && item.userId === user.id && (
                             <button
                               type="button"
                               onClick={() => handlePrefillForCorrection(item)}
@@ -1574,42 +1494,6 @@ export function ContributionsView({
                           </button>
                         </div>
                       )}
-
-                      {canReviewRow && (
-                        <div className="grid grid-cols-2 gap-2 pt-1">
-                          <button
-                            type="button"
-                            disabled={modalBusy}
-                            onClick={() => confirmReview(item, 'approved')}
-                            className="min-h-[44px] px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                          >
-                            <Check className="w-4 h-4" aria-hidden="true" />
-                            <span>{t('approve')}</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={modalBusy}
-                            onClick={() => confirmReview(item, 'rejected')}
-                            className="min-h-[44px] px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                          >
-                            <X className="w-4 h-4" aria-hidden="true" />
-                            <span>{t('deny')}</span>
-                          </button>
-                        </div>
-                      )}
-
-                      {isReviewer &&
-                        item.status === 'pending' &&
-                        item.settlementChannel !== 'p2p' &&
-                        !canReviewRow && (
-                          <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                            {canConfirmCentral
-                              ? t('peerReviewFull')
-                              : hasDesignatedSmsReceiver
-                                ? `${t('smsReceiverConfirmOnlyShort')}${smsReceiverMemberName ? ` (${smsReceiverMemberName})` : ''}`
-                                : t('accountsConfirmOnlyShort')}
-                          </div>
-                        )}
 
                       <AnimatePresence initial={false}>
                         {isExpanded && (
@@ -1767,49 +1651,6 @@ export function ContributionsView({
                                       </button>
                                     </>
                                   )}
-                                {isReviewer &&
-                                  item.status === 'pending' &&
-                                  item.settlementChannel !== 'p2p' &&
-                                  (canConfirmCentral &&
-                                  (isAdmin || canVerifyOwnAsSmsReceiver || item.userId !== user.id) ? (
-                                    <>
-                                      <button
-                                        type="button"
-                                        title={t('approveTooltip')}
-                                        disabled={modalBusy}
-                                        onClick={() => confirmReview(item, 'approved')}
-                                        className="p-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs hover:shadow-sm transition-all duration-200 cursor-pointer disabled:opacity-50"
-                                      >
-                                        <Check className="w-3.5 h-3.5" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        title={t('denyTooltip')}
-                                        disabled={modalBusy}
-                                        onClick={() => confirmReview(item, 'rejected')}
-                                        className="p-1.5 rounded-md border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 hover:bg-red-600 hover:text-white hover:border-red-600 dark:hover:bg-red-600 dark:hover:text-white transition-all duration-200 cursor-pointer disabled:opacity-50"
-                                      >
-                                        <X className="w-3.5 h-3.5" />
-                                      </button>
-                                    </>
-                                  ) : (
-                                    <span
-                                      title={
-                                        canConfirmCentral
-                                          ? t('peerReviewTitle')
-                                          : hasDesignatedSmsReceiver
-                                            ? `${t('smsReceiverConfirmOnlyShort')}${smsReceiverMemberName ? ` (${smsReceiverMemberName})` : ''}`
-                                            : t('accountsConfirmOnlyShort')
-                                      }
-                                      className="text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap"
-                                    >
-                                      {canConfirmCentral
-                                        ? t('peerReviewShort')
-                                        : hasDesignatedSmsReceiver
-                                          ? t('smsReceiverOnlyTag')
-                                          : t('accountsOnlyTag')}
-                                    </span>
-                                  ))}
                                 <button
                                   type="button"
                                   onClick={() => setExpandedId(isExpanded ? null : item.id)}
@@ -1828,7 +1669,7 @@ export function ContributionsView({
                                   </span>{' '}
                                   <span>{item.reviewNote || t('correctionFallback')}</span>
                                 </div>
-                                {!isAdmin && item.userId === user.id && (
+                                {!isAdminOnly && item.userId === user.id && (
                                   <button
                                     type="button"
                                     onClick={() => handlePrefillForCorrection(item)}

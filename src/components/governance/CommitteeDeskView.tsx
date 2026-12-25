@@ -10,6 +10,7 @@ import {
   ArrowRight,
   ArrowRightLeft,
   Ban,
+  CalendarClock,
   CalendarPlus,
   Check,
   CheckCircle2,
@@ -172,6 +173,7 @@ export function CommitteeDeskView({
   onRefresh,
 }: CommitteeDeskViewProps) {
   const t = useTranslations('ManagerDesk');
+  const tLoans = useTranslations('Loans');
   const tVoting = useTranslations('Voting');
   const tCommon = useTranslations('Common');
   const tRoles = useTranslations('Common.roles');
@@ -674,6 +676,9 @@ export function CommitteeDeskView({
         l.status === 'deferred_next_month'
     )
     .sort(byPriorityDesc);
+  const pendingRescheduleLoans = loans.filter(
+    (l) => l.status === 'active' && l.rescheduleRequest?.status === 'pending'
+  );
   const votingLoans = loans.filter((l) => l.status === 'pending_vote');
   const openPolls = polls.filter((p) => p.status === 'open');
   const openProjects = halalProjects.filter((p) => p.votingStatus === 'open');
@@ -1161,6 +1166,57 @@ export function CommitteeDeskView({
         },
       });
     }
+  }
+
+  function confirmReviewLoanReschedule(loan: LoanRequest, decision: 'approve' | 'reject') {
+    const appId = loan.applicationId || loan.id;
+    setModal({
+      mode: 'confirm',
+      tone: decision === 'approve' ? 'emerald' : 'red',
+      title:
+        decision === 'approve'
+          ? tLoans('approveRescheduleTitle', { id: appId })
+          : tLoans('declineRescheduleTitle', { id: appId }),
+      description:
+        decision === 'approve'
+          ? tLoans('approveRescheduleDesc')
+          : tLoans('declineRescheduleDesc'),
+      details: [
+        { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
+        ...(loan.rescheduleRequest
+          ? [
+              {
+                label: tLoans('detailRequestedMonths'),
+                value: tLoans('monthsCount', { count: loan.rescheduleRequest.requestedMonths }),
+              },
+              {
+                label: tLoans('detailReason'),
+                value: loan.rescheduleRequest.reason,
+              },
+            ]
+          : []),
+      ],
+      confirmLabel:
+        decision === 'approve'
+          ? tLoans('approveRescheduleBtn')
+          : tLoans('declineRescheduleBtn'),
+      run: async () => {
+        await api.reviewLoanReschedule(loan.id, decision);
+        setModal(null);
+        await onRefresh();
+        if (decision === 'approve') {
+          toast.success(
+            tLoans('rescheduleApprovedTitle'),
+            tLoans('rescheduleApprovedDesc', { id: appId })
+          );
+        } else {
+          toast.warning(
+            tLoans('rescheduleDeclinedTitle'),
+            tLoans('rescheduleDeclinedDesc', { id: appId })
+          );
+        }
+      },
+    });
   }
 
   async function handleUpdateLoanPriority(
@@ -3073,6 +3129,68 @@ export function CommitteeDeskView({
               </div>
             )}
           </section>
+
+          {pendingRescheduleLoans.length > 0 && (
+            <section className="border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+                  <CalendarClock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                  <span>{tLoans('rescheduleHeading')} ({pendingRescheduleLoans.length})</span>
+                </h3>
+              </div>
+              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                {pendingRescheduleLoans.map((loan) => {
+                  const req = loan.rescheduleRequest!;
+                  const isOwn = loan.borrowerId === user.id;
+                  return (
+                    <div
+                      key={loan.id}
+                      className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                          <span>{loan.borrowerName} ({loan.borrowerCode})</span>
+                          <span>·</span>
+                          <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                            {loan.applicationId || loan.id}
+                          </span>
+                          <span>·</span>
+                          <span>{tLoans('rescheduleToMonths', { months: req.requestedMonths })}</span>
+                        </div>
+                        <p className="text-slate-600 dark:text-slate-400">
+                          {tLoans('reasonPrefix', { reason: req.reason })}
+                        </p>
+                      </div>
+                      {isOwn ? (
+                        <span className="text-xs font-medium text-amber-700 dark:text-amber-300 shrink-0">
+                          {tLoans('peerAdminReview')}
+                        </span>
+                      ) : (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmReviewLoanReschedule(loan, 'approve')}
+                            className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            {tLoans('approve')}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => confirmReviewLoanReschedule(loan, 'reject')}
+                            className="px-3.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            {tLoans('reject')}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </motion.div>
       )}
 
