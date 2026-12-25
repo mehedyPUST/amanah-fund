@@ -51,7 +51,10 @@ import { CommitteeDeskView, type CommitteeDeskTab } from '../governance/Committe
 import { AccountProfileView } from '../members/AccountProfileView.tsx';
 import { MemberPublicProfileView } from '../members/MemberPublicProfileView.tsx';
 import { MemberRegistrySection } from '../members/MemberRegistrySection.tsx';
-import { MobileDashboardHome } from './MobileDashboardHome.tsx';
+import {
+  MobileDashboardHome,
+  type MobileSidebarNavGroup,
+} from './MobileDashboardHome.tsx';
 import {
   HomeTabIcon,
   MeetingsIcon,
@@ -2331,11 +2334,30 @@ export function DashboardShell() {
     );
   }
 
-  function renderDashboardNavItems(isMobile = false) {
-    const collapsed = !isMobile && sidebarCollapsed;
+  function getSidebarNavSections(): Array<{
+    key: NavGroupKey;
+    title: string;
+    items: NavItemConfig[];
+  }> {
     const moneyItems = visiblePrimaryNavItems.filter((item) => item.group === 'moneyTreasury');
     const shuraItems = visiblePrimaryNavItems.filter((item) => item.group === 'cooperativeShura');
     const accountItems = visiblePrimaryNavItems.filter((item) => item.group === 'accountApp');
+
+    return [
+      { key: 'moneyTreasury' as const, title: tNav('groups.moneyTreasury'), items: moneyItems },
+      { key: 'cooperativeShura' as const, title: tNav('groups.cooperativeShura'), items: shuraItems },
+      ...(visibleCommitteeDeskItems.length > 0
+        ? [{ key: 'committeeDesks' as const, title: tNav('groups.committeeDesks'), items: visibleCommitteeDeskItems }]
+        : []),
+      ...(visibleAdminPanelItems.length > 0
+        ? [{ key: 'adminPanel' as const, title: tNav('groups.adminPanel'), items: visibleAdminPanelItems }]
+        : []),
+      { key: 'accountApp' as const, title: tNav('groups.accountApp'), items: accountItems },
+    ].filter((section) => section.items.length > 0);
+  }
+
+  function renderDashboardNavItems(isMobile = false) {
+    const collapsed = !isMobile && sidebarCollapsed;
 
     const renderGroup = (
       groupTitle: string,
@@ -2375,17 +2397,7 @@ export function DashboardShell() {
       );
     };
 
-    const sections: Array<{ title: string; items: NavItemConfig[] }> = [
-      { title: tNav('groups.moneyTreasury'), items: moneyItems },
-      { title: tNav('groups.cooperativeShura'), items: shuraItems },
-      ...(visibleCommitteeDeskItems.length > 0
-        ? [{ title: tNav('groups.committeeDesks'), items: visibleCommitteeDeskItems }]
-        : []),
-      ...(visibleAdminPanelItems.length > 0
-        ? [{ title: tNav('groups.adminPanel'), items: visibleAdminPanelItems }]
-        : []),
-      { title: tNav('groups.accountApp'), items: accountItems },
-    ].filter((section) => section.items.length > 0);
+    const sections = getSidebarNavSections();
 
     return (
       <div className="space-y-2.5">
@@ -2512,34 +2524,10 @@ export function DashboardShell() {
       };
     };
 
-    const sections = [
-      {
-        title: tNav('groups.moneyTreasury'),
-        items: visiblePrimaryNavItems
-          .filter((item) => item.group === 'moneyTreasury')
-          .map(toDrawerItem),
-      },
-      {
-        title: tNav('groups.cooperativeShura'),
-        items: visiblePrimaryNavItems
-          .filter((item) => item.group === 'cooperativeShura')
-          .map(toDrawerItem),
-      },
-      {
-        title: tNav('groups.committeeDesks'),
-        items: visibleCommitteeDeskItems.map(toDrawerItem),
-      },
-      {
-        title: tNav('groups.adminPanel'),
-        items: visibleAdminPanelItems.map(toDrawerItem),
-      },
-      {
-        title: tNav('groups.accountApp'),
-        items: visiblePrimaryNavItems
-          .filter((item) => item.group === 'accountApp')
-          .map(toDrawerItem),
-      },
-    ].filter((section) => section.items.length > 0);
+    const sections = getSidebarNavSections().map((section) => ({
+      title: section.title,
+      items: section.items.map(toDrawerItem),
+    }));
 
     return (
       <div className="space-y-2.5">
@@ -3279,6 +3267,47 @@ export function DashboardShell() {
                       }
                       onRetryOverview={() => void refreshWorkspace(false)}
                       activityLoading={contributionsLoading || loansLoading}
+                      sidebarNavGroups={getSidebarNavSections().map(
+                        (section): MobileSidebarNavGroup => ({
+                          key: section.key,
+                          title: section.title,
+                          items: section.items.map((item) => {
+                            const count = pendingBadgeCount(item.id, item.deskSlug);
+                            return {
+                              id: item.id,
+                              key: item.key,
+                              label: getNavItemLabel(item),
+                              iconColor: item.iconColor,
+                              deskSlug: item.deskSlug,
+                              badge: count,
+                              badgeBlink:
+                                item.id === 'notifications' && count > 0
+                                  ? hasUnreadPriorityNotification
+                                    ? 'red'
+                                    : 'amber'
+                                  : undefined,
+                              active: isNavItemActive(item),
+                              onClick: () => {
+                                if (
+                                  item.id === 'fund-overview' &&
+                                  activeSection === 'fund-overview' &&
+                                  !accessDeniedState
+                                ) {
+                                  return;
+                                }
+                                navigateToPage(
+                                  item.id,
+                                  false,
+                                  true,
+                                  false,
+                                  undefined,
+                                  item.deskSlug
+                                );
+                              },
+                            };
+                          }),
+                        })
+                      )}
                       pendingBadgeCount={pendingBadgeCount}
                       hasUnreadPriorityNotification={hasUnreadPriorityNotification}
                       onNavigate={(sec) => navigateToPage(sec, false)}

@@ -23,22 +23,18 @@ import type {
   DashboardOverview,
   DashboardSectionId,
   LoanRequest,
-  MobileMemberTileId,
   PublicUser,
   SessionRole,
 } from '../../types/cooperative.ts';
 import { formatBillingMonth, formatMoney, formatShortDate } from '../../utils/format.ts';
 import { triggerHaptic } from '../../utils/haptics.ts';
 import { setMobileBrowseMode } from '../../utils/mobileSession.ts';
-import {
-  MOBILE_MEMBER_TILE_MAP,
-  resolveMemberMobileOverviewIcons,
-} from '../../utils/mobileOverviewTiles.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
 import {
   canAccessCommitteeDeskTab,
   getDeskLabel,
   resolveDashboardRoleAccess,
+  type CommitteeDeskUrlSlug,
 } from '../../utils/navigation.ts';
 import { collectIncomingP2pAckItems } from '../../utils/p2pAckItems.ts';
 import { resolveProjectStartDate } from '../../utils/projectDates.ts';
@@ -46,21 +42,150 @@ import { useCoopSession } from './AppProviders.tsx';
 import type { CommitteeDeskTab } from '../governance/CommitteeDeskView.tsx';
 import { MobileDashboardBanner } from './MobileDashboardBanner.tsx';
 import { P2pRecipientAckDashboardCard } from '../contributions/P2pRecipientAckWindow.tsx';
-import { MOBILE_MEMBER_TILE_ICONS } from '../dashboard/MobileOverviewIconCustomizer.tsx';
 import {
   AboutSecurityIcon,
   ActiveBorrowersIcon,
   AlertNoticeIcon,
+  BalanceSheetIcon,
   ClockQueueIcon,
+  CommitteesIcon,
   ContributionIcon,
+  HomeTabIcon,
+  ManagerDeskIcon,
+  ManagerLoansIcon,
+  MeetingsIcon,
+  MemberRegistryIcon,
   MembersIcon,
+  MonthlyPaymentOrdersIcon,
   MonthlyPulseIcon,
+  MyAmanahIcon,
+  NotificationBellIcon,
+  ProfileIcon,
   QardHasanIcon,
+  SiteActivityIcon,
+  SiteSettingsIcon,
+  StatisticsIcon,
+  TransactionHistoryIcon,
   VerifiedCheckIcon,
   VotingIcon,
   type TileIconComponent,
 } from '../dashboard/MobileTileIcons.tsx';
 import { StatusText } from './StatusText.tsx';
+
+export type MobileSidebarIconColor =
+  | 'emerald'
+  | 'teal'
+  | 'amber'
+  | 'sky'
+  | 'violet'
+  | 'rose'
+  | 'slate';
+
+export interface MobileSidebarNavGroupItem {
+  id: DashboardSectionId;
+  key: string;
+  label: string;
+  iconColor: MobileSidebarIconColor;
+  deskSlug?: CommitteeDeskUrlSlug;
+  badge?: number;
+  badgeBlink?: 'amber' | 'red';
+  active?: boolean;
+  onClick: () => void;
+}
+
+export interface MobileSidebarNavGroup {
+  key: string;
+  title: string;
+  items: MobileSidebarNavGroupItem[];
+}
+
+const SIDEBAR_MEDALLION_STYLES: Record<
+  MobileSidebarIconColor,
+  { bg: string; icon: string }
+> = {
+  emerald: {
+    bg: 'bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:bg-none dark:bg-[#023430] border-emerald-700/20 group-hover:border-emerald-600/45 dark:border-[#0B5340] dark:group-hover:border-[#00ED64]/50 dark:group-hover:bg-[#033F3A]',
+    icon: 'text-emerald-700 mdb-icon-emerald',
+  },
+  teal: {
+    bg: 'bg-gradient-to-br from-teal-50 via-teal-50/85 to-teal-100/95 dark:bg-none dark:bg-[#042E38] border-teal-700/20 group-hover:border-teal-600/45 dark:border-[#114B59] dark:group-hover:border-[#2DD4BF]/50 dark:group-hover:bg-[#063844]',
+    icon: 'text-teal-700 mdb-icon-teal',
+  },
+  amber: {
+    bg: 'bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:bg-none dark:bg-[#291F05] border-amber-700/20 group-hover:border-amber-600/45 dark:border-[#5C4408] dark:group-hover:border-[#FFC010]/55 dark:group-hover:bg-[#332707]',
+    icon: 'text-amber-700 mdb-icon-gold',
+  },
+  sky: {
+    bg: 'bg-gradient-to-br from-sky-50 via-sky-50/85 to-sky-100/90 dark:bg-none dark:bg-[#06293B] border-sky-700/20 group-hover:border-sky-600/45 dark:border-[#134C6B] dark:group-hover:border-[#38BDF8]/55 dark:group-hover:bg-[#09344A]',
+    icon: 'text-sky-700 mdb-icon-sky',
+  },
+  violet: {
+    bg: 'bg-gradient-to-br from-purple-50 via-purple-50/80 to-purple-100/90 dark:bg-none dark:bg-[#1F163D] border-purple-700/20 group-hover:border-purple-600/45 dark:border-[#3E2C73] dark:group-hover:border-[#C4B5FD]/55 dark:group-hover:bg-[#271C4B]',
+    icon: 'text-purple-700 mdb-icon-violet',
+  },
+  rose: {
+    bg: 'bg-gradient-to-br from-rose-50 via-rose-50/90 to-rose-100/90 dark:bg-none dark:bg-[#360E14] border-rose-700/20 group-hover:border-rose-600/45 dark:border-[#6B1D28] dark:group-hover:border-[#FF6960]/55 dark:group-hover:bg-[#42121A]',
+    icon: 'text-rose-700 mdb-icon-rose',
+  },
+  slate: {
+    bg: 'bg-gradient-to-br from-slate-50 via-slate-50/90 to-slate-200/75 dark:bg-none dark:bg-[#112733] border-slate-300/80 group-hover:border-slate-400/80 dark:border-[#214152] dark:group-hover:border-[#889397]/55 dark:group-hover:bg-[#163140]',
+    icon: 'text-slate-700 mdb-icon-slate',
+  },
+};
+
+function resolveSidebarTileIcon(item: MobileSidebarNavGroupItem): TileIconComponent {
+  switch (item.key) {
+    case 'desk:shura-desk':
+      return ManagerLoansIcon;
+    case 'desk:accounts-desk':
+      return ManagerDeskIcon;
+    case 'desk:bank-desk':
+    case 'admin:governance-desk':
+      return AboutSecurityIcon;
+    default:
+      break;
+  }
+  switch (item.id) {
+    case 'fund-overview':
+      return HomeTabIcon;
+    case 'my-amanah':
+      return MyAmanahIcon;
+    case 'monthly-contribution':
+      return ContributionIcon;
+    case 'qard-hasan':
+      return QardHasanIcon;
+    case 'balance-sheet':
+      return BalanceSheetIcon;
+    case 'monthly-payment-orders':
+      return MonthlyPaymentOrdersIcon;
+    case 'transaction-history':
+      return TransactionHistoryIcon;
+    case 'statistics':
+      return StatisticsIcon;
+    case 'voting':
+      return VotingIcon;
+    case 'meetings':
+      return MeetingsIcon;
+    case 'members':
+      return MembersIcon;
+    case 'committees':
+      return CommitteesIcon;
+    case 'committee-desk':
+      return ManagerDeskIcon;
+    case 'member-registry':
+      return MemberRegistryIcon;
+    case 'site-settings':
+      return SiteSettingsIcon;
+    case 'site-activity':
+      return SiteActivityIcon;
+    case 'notifications':
+      return NotificationBellIcon;
+    case 'my-profile':
+      return ProfileIcon;
+    default:
+      return HomeTabIcon;
+  }
+}
 
 interface DashboardIconTile {
   id: string;
@@ -70,6 +195,7 @@ interface DashboardIconTile {
   iconColorClass: string;
   badge?: number;
   badgeBlink?: 'amber' | 'red';
+  active?: boolean;
   onClick: () => void;
 }
 
@@ -93,6 +219,7 @@ interface MobileDashboardHomeProps {
   overviewErrorMessage?: string;
   onRetryOverview?: () => void;
   activityLoading?: boolean;
+  sidebarNavGroups?: MobileSidebarNavGroup[];
   pendingBadgeCount: (sectionId: DashboardSectionId) => number;
   hasUnreadPriorityNotification?: boolean;
   onNavigate: (section: DashboardSectionId) => void;
@@ -276,11 +403,16 @@ function MfsGridTileButton({
         triggerHaptic('tap');
         tile.onClick();
       }}
+      aria-current={tile.active ? 'page' : undefined}
       whileTap={{ scale: 0.94, y: 1.5 }}
       transition={MFS_TAP_SPRING}
       className={`group relative ${
         compact ? 'mfs-tile-compact gap-1.5 rounded-2xl' : 'mfs-tile gap-2 rounded-2xl'
-      } border shadow-[0_4px_14px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_6px_18px_-8px_rgba(0,10,15,0.58)] hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.18)] flex flex-col items-center justify-center transition-all cursor-pointer ${TILE_SURFACE_CLASS}`}
+      } border shadow-[0_4px_14px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_6px_18px_-8px_rgba(0,10,15,0.58)] hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.18)] flex flex-col items-center justify-center transition-all cursor-pointer ${TILE_SURFACE_CLASS} ${
+        tile.active
+          ? 'border-emerald-400/90 dark:border-[#00ED64]/55 ring-1 ring-emerald-500/20 dark:ring-[#00ED64]/20'
+          : ''
+      }`}
     >
       {typeof tile.badge === 'number' && tile.badge > 0 && (
         <span className="absolute top-1.5 right-1.5 z-10 flex items-center justify-center">
@@ -343,11 +475,9 @@ export function MobileDashboardHome({
   overviewErrorMessage,
   onRetryOverview,
   activityLoading = false,
-  pendingBadgeCount,
-  hasUnreadPriorityNotification = false,
+  sidebarNavGroups = [],
   onNavigate,
   onOpenManagerDeskTab,
-  onOpenLoanModal,
   onViewMemberProfile,
   onOpenP2pAckWindow,
   onRefresh,
@@ -356,9 +486,7 @@ export function MobileDashboardHome({
   const { switchSessionRole } = useCoopSession();
   const locale = useLocale() as AppLocale;
   const tCommon = useTranslations('Common');
-  const tNav = useTranslations('Navigation');
   const tDash = useTranslations('Dashboard');
-  const tIconEditor = useTranslations('MobileIconEditor');
   const [activeSheet, setActiveSheet] = useState<MobileSheetId>(null);
   const roleAccess = resolveDashboardRoleAccess(
     {
@@ -471,19 +599,6 @@ export function MobileDashboardHome({
     list.sort((a, b) => b.dateIso.localeCompare(a.dateIso));
     return list.slice(0, 5);
   }, [contributions, loans, isAdmin, user.id, user.memberCode, tDash, tCommon]);
-
-  const resolvedMemberIcons = resolveMemberMobileOverviewIcons({
-    userIcons: user.mobileOverviewIcons,
-    coopIcons: overview?.config.mobileMemberOverviewIcons,
-    isManager: isCommitteeMember,
-    isAdmin,
-    hasMemberRole: roleAccess.hasMemberRole,
-    isGovernanceCommittee,
-    isAccountsMember,
-    isShuraMember,
-    isBankHolderMember,
-    isSmsReceiver,
-  });
 
   if (loading && !overviewError) {
     return <MobileDashboardHomeSkeleton />;
@@ -666,164 +781,6 @@ export function MobileDashboardHome({
     triggerHaptic('sheet');
     setActiveSheet(sheet);
   };
-
-  const notifBadgeCount = pendingBadgeCount('notifications');
-
-  const makeTile = (
-    id: MobileMemberTileId,
-    label: string,
-    onClick: () => void,
-    extras?: { badge?: number; badgeBlink?: 'amber' | 'red' }
-  ): DashboardIconTile => {
-    const meta = MOBILE_MEMBER_TILE_MAP[id];
-    return {
-      id,
-      label,
-      Icon: MOBILE_MEMBER_TILE_ICONS[id],
-      iconBgClass: meta.iconBgClass,
-      iconColorClass: meta.iconColorClass,
-      badge: extras?.badge,
-      badgeBlink: extras?.badgeBlink,
-      onClick,
-    };
-  };
-
-  const memberTileById: Record<MobileMemberTileId, DashboardIconTile> = {
-    'pay-monthly-contribution': makeTile(
-      'pay-monthly-contribution',
-      tNav('contributions'),
-      () => onNavigate('monthly-contribution'),
-      { badge: isCommitteeMember ? pendingBadgeCount('monthly-contribution') : 0 }
-    ),
-    'qard-hasan': makeTile('qard-hasan', tNav('qardHasan'), () =>
-      onNavigate('qard-hasan')
-    ),
-    'request-loan': makeTile('request-loan', tNav('requestLoan'), () =>
-      onOpenLoanModal ? onOpenLoanModal() : onNavigate('qard-hasan')
-    ),
-    'my-amanah': makeTile('my-amanah', tNav('myAmanah'), () => onNavigate('my-amanah'), {
-      badge: isCommitteeMember ? pendingBadgeCount('my-amanah') : 0,
-    }),
-    members: makeTile('members', tNav('members'), () => onNavigate('members')),
-    'balance-sheet': makeTile('balance-sheet', tNav('balanceSheet'), () =>
-      onNavigate('balance-sheet')
-    ),
-    'monthly-payment-orders': makeTile(
-      'monthly-payment-orders',
-      tNav('monthlyPaymentOrders'),
-      () => onNavigate('monthly-payment-orders')
-    ),
-    'transaction-history': makeTile('transaction-history', tNav('transactions'), () =>
-      onNavigate('transaction-history')
-    ),
-    statistics: makeTile('statistics', tNav('statistics'), () => onNavigate('statistics')),
-    committees: makeTile('committees', tNav('committees'), () =>
-      onNavigate('committees')
-    ),
-    meetings: makeTile('meetings', tNav('meetings'), () => onNavigate('meetings'), {
-      badge: pendingBadgeCount('meetings'),
-    }),
-    voting: makeTile('voting', tNav('voting'), () => onNavigate('voting'), {
-      badge: pendingBadgeCount('voting'),
-    }),
-    'monthly-pulse': makeTile('monthly-pulse', tIconEditor('tiles.monthlyPulse'), () =>
-      openSheetWithHaptic('pulse')
-    ),
-    'active-borrowers': makeTile(
-      'active-borrowers',
-      tIconEditor('tiles.activeBorrowers'),
-      () => openSheetWithHaptic('borrowers'),
-      { badge: treasury.activeBorrowers.length }
-    ),
-    'approval-queues': makeTile(
-      'approval-queues',
-      tIconEditor('tiles.approvalQueues'),
-      () => openSheetWithHaptic('queues'),
-      { badge: totalQueueCount }
-    ),
-    charter: makeTile('charter', tNav('charter'), openCharterPage),
-    'how-it-works': makeTile('how-it-works', tNav('howItWorks'), () =>
-      openPublicRoute('/how-it-works')
-    ),
-    about: makeTile('about', tNav('about'), () => openPublicRoute('/about')),
-    faq: makeTile('faq', tNav('faq'), () => openPublicRoute('/#faq')),
-    'public-website': makeTile('public-website', tNav('publicWebsite'), () =>
-      openPublicRoute('/')
-    ),
-    notifications: makeTile(
-      'notifications',
-      tNav('notifications'),
-      () => onNavigate('notifications'),
-      {
-        badge: notifBadgeCount,
-        badgeBlink:
-          notifBadgeCount > 0
-            ? hasUnreadPriorityNotification
-              ? 'red'
-              : 'amber'
-            : undefined,
-      }
-    ),
-    'my-profile': makeTile('my-profile', tNav('profile'), () =>
-      onNavigate('my-profile')
-    ),
-    'committee-desk': makeTile(
-      'committee-desk',
-      activeDeskLabel,
-      () => onNavigate('committee-desk'),
-      { badge: pendingBadgeCount('committee-desk') }
-    ),
-    'member-registry': makeTile(
-      'member-registry',
-      isAdmin ? tNav('usersAndRoles') : tNav('memberRegistry'),
-      () => onNavigate('member-registry'),
-      { badge: pendingBadgeCount('member-registry') }
-    ),
-    'verify-contributions': makeTile(
-      'verify-contributions',
-      tIconEditor('tiles.managerContributions'),
-      () =>
-        onOpenManagerDeskTab
-          ? onOpenManagerDeskTab('contributions')
-          : onNavigate('committee-desk'),
-      { badge: treasury.pendingContributionsCount }
-    ),
-    'review-qard-hasan': makeTile(
-      'review-qard-hasan',
-      tIconEditor('tiles.managerLoans'),
-      () =>
-        onOpenManagerDeskTab
-          ? onOpenManagerDeskTab('qard-hasan')
-          : onNavigate('committee-desk'),
-      {
-        badge:
-          treasury.pendingShuraReviewCount +
-          treasury.pendingLoansReviewCount +
-          treasury.pendingDisbursementsCount,
-      }
-    ),
-    'verify-installments': makeTile(
-      'verify-installments',
-      tIconEditor('tiles.managerInstallments'),
-      () =>
-        onOpenManagerDeskTab
-          ? onOpenManagerDeskTab('installments')
-          : onNavigate('committee-desk'),
-      { badge: treasury.pendingRepaymentsCount }
-    ),
-    'site-settings': makeTile('site-settings', tNav('siteSettings'), () =>
-      onNavigate('site-settings'),
-      { badge: pendingBadgeCount('site-settings') }
-    ),
-    'site-activity': makeTile('site-activity', tNav('siteActivity'), () =>
-      onNavigate('site-activity')
-    ),
-  };
-
-  // 1. Primary Services (4-col quick-action icon grid)
-  const coreActionTiles: DashboardIconTile[] = resolvedMemberIcons.services
-    .map((id) => memberTileById[id])
-    .filter(Boolean);
 
   return (
     <div className="space-y-3.5">
@@ -1167,22 +1124,50 @@ export function MobileDashboardHome({
         </div>
       </section>
 
-      {/* 4. Core Services Grid */}
-      <section aria-label={tDash('mobile.services')} className="space-y-2">
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
-            {tDash('mobile.services')}
-          </h2>
-        </div>
+      {/* 4. Sidebar-Mirrored Category-Wise Navigation Grids */}
+      {sidebarNavGroups.length > 0 && (
+        <div className="space-y-4">
+          {sidebarNavGroups.map((group) => (
+            <section
+              key={group.key}
+              aria-label={group.title}
+              className="space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <h2 className="text-[13px] font-semibold text-slate-700 dark:text-slate-300 truncate">
+                  {group.title}
+                </h2>
+              </div>
 
-        {coreActionTiles.length > 0 && (
-          <div className="mfs-icon-grid-4">
-            {coreActionTiles.map((tile) => (
-              <MfsGridTileButton key={tile.id} tile={tile} labelWeight="semibold" />
-            ))}
-          </div>
-        )}
-      </section>
+              <div className="mfs-icon-grid-4">
+                {group.items.map((item) => {
+                  const Icon = resolveSidebarTileIcon(item);
+                  const tone =
+                    SIDEBAR_MEDALLION_STYLES[item.iconColor] ||
+                    SIDEBAR_MEDALLION_STYLES.emerald;
+                  return (
+                    <MfsGridTileButton
+                      key={item.key}
+                      tile={{
+                        id: item.key,
+                        label: item.label,
+                        Icon,
+                        iconBgClass: tone.bg,
+                        iconColorClass: tone.icon,
+                        badge: item.badge,
+                        badgeBlink: item.badgeBlink,
+                        active: item.active,
+                        onClick: item.onClick,
+                      }}
+                      labelWeight="semibold"
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
 
       {/* 5. Recent Activity Tap-List */}
       <section aria-label={tDash('mobile.recentActivity')} className="space-y-2">
