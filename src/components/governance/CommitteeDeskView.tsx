@@ -2585,29 +2585,37 @@ export function CommitteeDeskView({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-5 sm:space-y-6"
+      className="space-y-3 sm:space-y-5"
     >
-      {/* Editorial Treasury Header + Underline Queue Navigation */}
-      <header className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-6">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-              <ClipboardCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{deskTitle}</span>
+      {/* Compact Header matching MeetingsView + Underline Queue Navigation */}
+      <header className="space-y-2 sm:space-y-3">
+        <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center sm:items-start gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/70 flex items-center justify-center shrink-0 sm:mt-0.5">
+              <ClipboardCheck
+                className="w-[18px] h-[18px] sm:w-5 sm:h-5 text-emerald-700 dark:text-emerald-400"
+                aria-hidden="true"
+              />
             </div>
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white [text-wrap:balance]">
-              {deskSubtitle}
-            </h2>
+            <div className="min-w-0">
+              <h2 className="font-display text-base sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug truncate">
+                {deskTitle}
+              </h2>
+              <p className="hidden sm:block text-[13px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5 truncate">
+                {deskSubtitle}
+              </p>
+            </div>
           </div>
 
-          <div className="shrink-0 self-start sm:self-end text-left sm:text-right">
-            <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums tracking-tight text-emerald-700 dark:text-emerald-400">
+          <div className="shrink-0 text-right">
+            <div className="text-[10px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-none">
+              {isBn ? 'তহবিল ব্যালেন্স' : 'Fund Balance'}
+            </div>
+            <div className="mt-0.5 text-base sm:text-xl font-bold font-mono tabular-nums tracking-tight text-emerald-700 dark:text-emerald-400 leading-tight">
               {loading ? (
-                <Skeleton width={120} height={28} />
+                <Skeleton width={88} height={22} />
               ) : (
-                t('availableFundBalanceLabel', {
-                  amount: formatMoney(availableLiquidity, ccy),
-                })
+                formatMoney(availableLiquidity, ccy)
               )}
             </div>
           </div>
@@ -2633,7 +2641,7 @@ export function CommitteeDeskView({
                   setActiveTab(tab.id);
                   onTabChange?.(tab.id);
                 }}
-                className={`relative min-h-[44px] py-2.5 text-xs sm:text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 rounded-t ${
+                className={`relative min-h-[40px] sm:min-h-[42px] py-2 text-xs sm:text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 rounded-t ${
                   active
                     ? 'text-slate-900 dark:text-white font-semibold'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -2916,13 +2924,24 @@ export function CommitteeDeskView({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -3 }}
           transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-          className="border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 space-y-4"
+          className="border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-5 space-y-2.5 sm:space-y-3.5"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <h3 className="text-sm sm:text-base font-semibold tracking-tight text-slate-900 dark:text-white truncate">
                 {t('pendingContribHeading', { count: pendingContributions.length })}
               </h3>
+              {canConfirmCentral && eligibleFilteredContributions.length > 0 && validSelectedContribIds.length === 0 && (
+                <label className="sm:hidden inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-300 select-none shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={allFilteredContribSelected}
+                    onChange={toggleSelectAllVisibleContribs}
+                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600 cursor-pointer"
+                  />
+                  <span>{t('bulkSelectAllVisible', { count: eligibleFilteredContributions.length })}</span>
+                </label>
+              )}
             </div>
             <div className="relative w-full sm:w-64">
               <Search
@@ -2934,7 +2953,7 @@ export function CommitteeDeskView({
                 value={contribSearch}
                 onChange={(e) => setContribSearch(e.target.value)}
                 placeholder={t('searchContribPlaceholder')}
-                className="w-full min-h-[44px] sm:min-h-0 pl-8 pr-3 py-1.5 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition-colors"
+                className="w-full min-h-[38px] sm:min-h-0 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition-colors"
               />
             </div>
           </div>
@@ -2981,7 +3000,11 @@ export function CommitteeDeskView({
           ) : (
             <>
               {canConfirmCentral && (eligibleFilteredContributions.length > 0 || validSelectedContribIds.length > 0) && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20">
+                <div
+                  className={`${
+                    validSelectedContribIds.length === 0 ? 'hidden sm:flex' : 'flex'
+                  } flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20`}
+                >
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
                     {eligibleFilteredContributions.length > 0 && (
                       <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-800 dark:text-slate-200 select-none min-h-[32px]">
@@ -3060,7 +3083,7 @@ export function CommitteeDeskView({
                 </div>
               )}
 
-              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="-mx-3 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredPendingContributions.map((c) => {
                   const txNo = c.decryptedDetails?.referenceId || c.maskedReference;
                   const selectable = canReviewContribution(c);
@@ -3068,7 +3091,7 @@ export function CommitteeDeskView({
                   return (
                     <div
                       key={c.id}
-                      className={`px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4 transition-colors ${
+                      className={`px-3 py-2.5 sm:px-5 sm:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2 lg:gap-4 transition-colors ${
                         isSelected
                           ? 'bg-emerald-50/60 dark:bg-emerald-950/25'
                           : 'hover:bg-emerald-50/20 dark:hover:bg-slate-800/30'
@@ -5238,13 +5261,27 @@ export function CommitteeDeskView({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-          className="border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 space-y-4"
+          className="border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-5 space-y-2.5 sm:space-y-3.5"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <h3 className="text-sm sm:text-base font-semibold tracking-tight text-slate-900 dark:text-white truncate">
                 {t('installmentsHeading', { count: pendingInstallments.length })}
               </h3>
+              {canConfirmCentral &&
+                eligibleFilteredInstallments.length > 0 &&
+                validSelectedInstKeys.length === 0 &&
+                !hasGroupedPendingInstallments && (
+                <label className="sm:hidden inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-300 select-none shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={allFilteredInstSelected}
+                    onChange={toggleSelectAllVisibleInsts}
+                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600 cursor-pointer"
+                  />
+                  <span>{t('bulkSelectAllVisible', { count: eligibleFilteredInstallments.length })}</span>
+                </label>
+              )}
             </div>
             <div className="relative w-full sm:w-64">
               <Search
@@ -5256,7 +5293,7 @@ export function CommitteeDeskView({
                 value={instSearch}
                 onChange={(e) => setInstSearch(e.target.value)}
                 placeholder={t('searchInstallmentsPlaceholder')}
-                className="w-full min-h-[44px] sm:min-h-0 pl-8 pr-3 py-1.5 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition-colors"
+                className="w-full min-h-[38px] sm:min-h-0 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition-colors"
               />
             </div>
           </div>
@@ -5285,7 +5322,13 @@ export function CommitteeDeskView({
           ) : (
             <>
               {canConfirmCentral && (eligibleFilteredInstallments.length > 0 || validSelectedInstKeys.length > 0) && (
-                <div className="space-y-1.5 px-3.5 py-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20">
+                <div
+                  className={`${
+                    validSelectedInstKeys.length === 0 && !hasGroupedPendingInstallments
+                      ? 'hidden sm:block'
+                      : 'block'
+                  } space-y-1.5 px-3 py-2 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20`}
+                >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
                       {eligibleFilteredInstallments.length > 0 && (
@@ -5371,7 +5414,7 @@ export function CommitteeDeskView({
                 </div>
               )}
 
-              <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="-mx-3 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredPendingInstallments.map((item) => {
                   const { loan, inst, submission } = item;
                   const key = getInstEntryKey(item);
@@ -5382,7 +5425,6 @@ export function CommitteeDeskView({
                     inst.maskedReference;
                   const providerLabel = submission?.repaymentProvider || inst.repaymentProvider;
                   const channelLabel = submission?.repaymentChannel || inst.repaymentChannel;
-                  const receiptUrl = submission?.receiptPhotoUrl || inst.receiptPhotoUrl;
                   const amountValue = submission?.amount ?? inst.amount;
                   const isPartialEntry = Boolean(submission && submission.amount < inst.amount);
                   const groupKey = getInstBatchGroupKey(item);
@@ -5394,7 +5436,7 @@ export function CommitteeDeskView({
                   return (
                     <div
                       key={key}
-                      className={`px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4 transition-colors ${
+                      className={`px-3 py-2.5 sm:px-5 sm:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2 lg:gap-4 transition-colors ${
                         isSelected
                           ? 'bg-emerald-50/60 dark:bg-emerald-950/25'
                           : 'hover:bg-emerald-50/20 dark:hover:bg-slate-800/30'
