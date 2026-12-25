@@ -2587,33 +2587,33 @@ export function CommitteeDeskView({
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       className="space-y-3 sm:space-y-5"
     >
-      {/* Compact Header matching MeetingsView + Underline Queue Navigation */}
-      <header className="space-y-2 sm:space-y-3">
-        <div className="flex items-center justify-between gap-2.5 sm:gap-4">
-          <div className="flex items-center sm:items-start gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/70 flex items-center justify-center shrink-0 sm:mt-0.5">
+      {/* Header: Desktop full row; Mobile skips redundant title (already in navbar) */}
+      <header className="space-y-1.5 sm:space-y-3">
+        <div className="hidden sm:flex items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/70 flex items-center justify-center shrink-0 mt-0.5">
               <ClipboardCheck
-                className="w-[18px] h-[18px] sm:w-5 sm:h-5 text-emerald-700 dark:text-emerald-400"
+                className="w-5 h-5 text-emerald-700 dark:text-emerald-400"
                 aria-hidden="true"
               />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-base sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug truncate">
+              <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug truncate">
                 {deskTitle}
               </h2>
-              <p className="hidden sm:block text-[13px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5 truncate">
+              <p className="text-[13px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5 truncate">
                 {deskSubtitle}
               </p>
             </div>
           </div>
 
           <div className="shrink-0 text-right">
-            <div className="text-[10px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-none">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-none">
               {isBn ? 'তহবিল ব্যালেন্স' : 'Fund Balance'}
             </div>
-            <div className="mt-0.5 text-base sm:text-xl font-bold font-mono tabular-nums tracking-tight text-emerald-700 dark:text-emerald-400 leading-tight">
+            <div className="mt-0.5 text-xl font-bold font-mono tabular-nums tracking-tight text-emerald-700 dark:text-emerald-400 leading-tight">
               {loading ? (
-                <Skeleton width={88} height={22} />
+                <Skeleton width={96} height={24} />
               ) : (
                 formatMoney(availableLiquidity, ccy)
               )}
@@ -2621,63 +2621,96 @@ export function CommitteeDeskView({
           </div>
         </div>
 
-        {/* Clean Hairline Underline Tab Rail */}
-        <nav
-          role="tablist"
-          aria-label={deskTitle}
-          className="border-b border-slate-200 dark:border-slate-800 flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar"
-        >
-          {visibleTabs.map((tab) => {
-            const active = activeTab === tab.id;
-            const Icon = tab.Icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  hasUserSelectedTabRef.current = true;
-                  setActiveTab(tab.id);
-                  onTabChange?.(tab.id);
-                }}
-                className={`relative min-h-[40px] sm:min-h-[42px] py-2 text-xs sm:text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 rounded-t ${
-                  active
-                    ? 'text-slate-900 dark:text-white font-semibold'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-              >
-                <Icon
-                  className={`w-3.5 h-3.5 shrink-0 ${
+        {/* Mobile compact balance strip only when tab rail needs full width (3+ tabs) */}
+        {visibleTabs.length > 2 && (
+          <div className="flex sm:hidden items-center justify-between text-xs pt-0.5">
+            <span className="text-slate-500 dark:text-slate-400 font-medium">
+              {isBn ? 'তহবিল ব্যালেন্স' : 'Fund Balance'}
+            </span>
+            <span className="font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+              {loading ? (
+                <Skeleton width={76} height={16} />
+              ) : (
+                formatMoney(availableLiquidity, ccy)
+              )}
+            </span>
+          </div>
+        )}
+
+        {/* Clean Hairline Underline Tab Rail (+ inline compact balance on mobile for 2-tab desks) */}
+        <div className="border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <nav
+            role="tablist"
+            aria-label={deskTitle}
+            className="flex items-center gap-4 sm:gap-7 overflow-x-auto no-scrollbar min-w-0"
+          >
+            {visibleTabs.map((tab) => {
+              const active = activeTab === tab.id;
+              const Icon = tab.Icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    hasUserSelectedTabRef.current = true;
+                    setActiveTab(tab.id);
+                    onTabChange?.(tab.id);
+                  }}
+                  className={`relative min-h-[40px] sm:min-h-[42px] py-2 text-xs sm:text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 rounded-t ${
                     active
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-slate-400 dark:text-slate-500'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>{tab.label}</span>
-                <span
-                  className={`font-mono text-xs tabular-nums ${
-                    active
-                      ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                      : tab.count > 0
-                        ? 'text-slate-700 dark:text-slate-300 font-medium'
-                        : 'text-slate-400 dark:text-slate-500'
+                      ? 'text-slate-900 dark:text-white font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  {loading ? '—' : tab.count}
-                </span>
-                {active && (
-                  <motion.span
-                    layoutId="committee-desk-tab-line"
-                    transition={{ type: 'spring', bounce: 0.15, duration: 0.28 }}
-                    className="absolute inset-x-0 bottom-0 h-0.5 bg-emerald-600 dark:bg-emerald-400"
+                  <Icon
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      active
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-slate-400 dark:text-slate-500'
+                    }`}
+                    aria-hidden="true"
                   />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`font-mono text-xs tabular-nums ${
+                      active
+                        ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                        : tab.count > 0
+                          ? 'text-slate-700 dark:text-slate-300 font-medium'
+                          : 'text-slate-400 dark:text-slate-500'
+                    }`}
+                  >
+                    {loading ? '—' : tab.count}
+                  </span>
+                  {active && (
+                    <motion.span
+                      layoutId="committee-desk-tab-line"
+                      transition={{ type: 'spring', bounce: 0.15, duration: 0.28 }}
+                      className="absolute inset-x-0 bottom-0 h-0.5 bg-emerald-600 dark:bg-emerald-400"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {visibleTabs.length <= 2 && (
+            <div className="sm:hidden shrink-0 text-right pl-2">
+              <div className="text-[9px] font-medium text-slate-500 dark:text-slate-400 leading-none">
+                {isBn ? 'ব্যালেন্স' : 'Balance'}
+              </div>
+              <div className="text-[13px] font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 leading-tight">
+                {loading ? (
+                  <Skeleton width={64} height={15} />
+                ) : (
+                  formatMoney(availableLiquidity, ccy)
                 )}
-              </button>
-            );
-          })}
-        </nav>
+              </div>
+            </div>
+          )}
+        </div>
       </header>
 
       {/* Urgent over-target alert only when outside Qard Hasan tab */}
