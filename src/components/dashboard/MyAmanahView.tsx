@@ -185,18 +185,38 @@ export function MyAmanahView({
   const tabs: Array<{
     id: MyAmanahTab;
     label: string;
+    shortLabel: string;
     Icon: typeof Wallet;
     count: number;
   }> = [
     {
       id: 'payment-assignment',
       label: t('tabPaymentAssignment'),
+      shortLabel: t('tabPaymentAssignmentShort'),
       Icon: ArrowRightLeft,
       count: assignedP2pForMeCount,
     },
-    { id: 'overview', label: t('tabOverview'), Icon: Wallet, count: 0 },
-    { id: 'contributions', label: t('tabContributions'), Icon: CreditCard, count: contributionsCount },
-    { id: 'qard-hasan', label: t('tabQardHasan'), Icon: HandCoins, count: qardHasanCount },
+    {
+      id: 'overview',
+      label: t('tabOverview'),
+      shortLabel: t('tabOverviewShort'),
+      Icon: Wallet,
+      count: 0,
+    },
+    {
+      id: 'contributions',
+      label: t('tabContributions'),
+      shortLabel: t('tabContributionsShort'),
+      Icon: CreditCard,
+      count: contributionsCount,
+    },
+    {
+      id: 'qard-hasan',
+      label: t('tabQardHasan'),
+      shortLabel: t('tabQardHasanShort'),
+      Icon: HandCoins,
+      count: qardHasanCount,
+    },
   ];
 
   const renderOverviewPanel = () => {
@@ -652,7 +672,7 @@ export function MyAmanahView({
         <div
           role="tablist"
           aria-label={t('tablistAria')}
-          className="flex items-center overflow-x-auto no-scrollbar sm:overflow-visible sm:inline-flex gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#01141C]/90 border border-slate-200/80 dark:border-[#123342]/90 w-full lg:w-auto shrink-0"
+          className="grid grid-cols-4 sm:inline-flex items-center gap-0.5 sm:gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#01141C]/90 border border-slate-200/80 dark:border-[#123342]/90 w-full lg:w-auto shrink-0"
         >
           {tabs.map((tab) => {
             const Icon = tab.Icon;
@@ -666,7 +686,7 @@ export function MyAmanahView({
                 aria-selected={active}
                 aria-controls={`my-amanah-panel-${tab.id}`}
                 onClick={() => handleSelectTab(tab.id)}
-                className={`relative flex-1 sm:flex-initial min-h-[40px] sm:min-h-[34px] px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`relative min-w-0 min-h-[38px] sm:min-h-[34px] px-1.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'text-slate-900 dark:text-white font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -681,15 +701,16 @@ export function MyAmanahView({
                   />
                 )}
                 <Icon
-                  className={`relative z-10 w-3.5 h-3.5 shrink-0 ${
+                  className={`relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
                     active ? 'text-emerald-600 dark:text-[#00ED64]' : ''
                   }`}
                   aria-hidden="true"
                 />
-                <span className="relative z-10 truncate">{tab.label}</span>
+                <span className="relative z-10 truncate sm:hidden">{tab.shortLabel}</span>
+                <span className="relative z-10 truncate hidden sm:inline">{tab.label}</span>
                 {tab.count > 0 && (
                   <span
-                    className={`relative z-10 font-mono text-xs tabular-nums font-semibold ${
+                    className={`relative z-10 font-mono text-[10px] sm:text-xs tabular-nums font-semibold shrink-0 ${
                       active
                         ? 'text-emerald-700 dark:text-[#00ED64]'
                         : 'text-amber-700 dark:text-[#FFC010]'
