@@ -57,6 +57,7 @@ export function PublicMobileBottomBar() {
   const isLoginPage = pathname === '/login';
   const isHomeActive = pathname === '/';
   const isRulesActive = pathname === '/rules' || pathname.startsWith('/rules/');
+  const isDashboardActive = pathname === '/dashboard' || pathname.startsWith('/dashboard/');
 
   useEffect(() => {
     setMounted(true);
@@ -405,13 +406,34 @@ export function PublicMobileBottomBar() {
               setMenuOpen(false);
             }}
             aria-label={tNav('dashboard')}
-            className="relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 text-emerald-700 dark:text-[#00ED64] classic:text-[#F85606] hover:text-emerald-800 dark:hover:text-[#7DFFB3] transition-[color,background-color,transform] duration-150 select-none active:scale-[0.95] active:bg-emerald-500/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60"
+            aria-current={isDashboardActive && !menuOpen ? 'page' : undefined}
+            className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
+              isDashboardActive && !menuOpen
+                ? 'text-emerald-700 dark:text-[#00ED64] classic:text-[#F85606]'
+                : 'text-slate-600 dark:text-[#9FB3C0] hover:text-emerald-700 dark:hover:text-[#00ED64]'
+            }`}
           >
+            {isDashboardActive && !menuOpen && (
+              <motion.span
+                layoutId="public-mobile-footer-active-line"
+                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-4 right-4 sm:left-6 sm:right-6 h-[2.5px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] classic:bg-[#F85606]"
+              />
+            )}
             <span className="inline-flex flex-col items-center justify-center gap-1 py-1.5 max-w-full">
               <span className="inline-flex items-center justify-center w-7 h-7">
-                <LayoutDashboard className="w-[22px] h-[22px]" strokeWidth={1.85} aria-hidden="true" />
+                <LayoutDashboard
+                  className="w-[22px] h-[22px]"
+                  strokeWidth={isDashboardActive && !menuOpen ? 2 : 1.75}
+                  aria-hidden="true"
+                />
               </span>
-              <span className="max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight font-semibold whitespace-nowrap">
+              <span
+                className={`max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight whitespace-nowrap ${
+                  isDashboardActive && !menuOpen ? 'font-semibold' : 'font-medium'
+                }`}
+              >
                 {tNav('mobilePublicBar.dashboard')}
               </span>
             </span>
