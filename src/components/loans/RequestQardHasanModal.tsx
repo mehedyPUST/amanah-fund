@@ -10,6 +10,7 @@ import type { EligibilityCheck, FundConfig, LoanRequest, PublicUser } from '../.
 import { api } from '../../utils/api.ts';
 import { formatMoney } from '../../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
+import { isAdminOnlyUser } from '../../utils/roles.ts';
 import { RequestQardHasanLoanForm } from './RequestQardHasanLoanForm.tsx';
 
 interface RequestQardHasanModalProps {
@@ -53,8 +54,10 @@ export function RequestQardHasanModal({
     setMounted(true);
   }, []);
 
+  const isAdminOnly = isAdminOnlyUser(user);
+
   useEffect(() => {
-    if (!open || eligibilityProp || user.role === 'admin' || user.status !== 'active') return;
+    if (!open || eligibilityProp || isAdminOnly || user.status !== 'active') return;
     let cancelled = false;
     setEligibilityError(null);
     api
@@ -75,7 +78,7 @@ export function RequestQardHasanModal({
     return () => {
       cancelled = true;
     };
-  }, [open, eligibilityProp, user.role, user.status, eligibilityAttempt]);
+  }, [open, eligibilityProp, isAdminOnly, user.status, eligibilityAttempt]);
 
   useBodyScrollLock(open);
 

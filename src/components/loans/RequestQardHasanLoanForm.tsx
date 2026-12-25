@@ -37,6 +37,7 @@ import {
   formatShortDate,
 } from '../../utils/format.ts';
 import { downloadLoanSignedJson } from '../../utils/loanDossierPdf.ts';
+import { isAdminOnlyUser } from '../../utils/roles.ts';
 import { BangladeshBankBranchFields } from '../forms/BangladeshBankBranchFields.tsx';
 import { ProviderSelect } from '../forms/ProviderSelect.tsx';
 import { useToast } from '../layout/ToastProvider.tsx';
@@ -105,8 +106,10 @@ export function RequestQardHasanLoanForm({
       ? Math.min(configMaxInstallmentMonths, eligibility.effectiveMaxInstallmentMonths)
       : configMaxInstallmentMonths;
 
+  const isAdminOnly = isAdminOnlyUser(user);
+
   useEffect(() => {
-    if (eligibilityProp || user.role === 'admin' || user.status !== 'active') return;
+    if (eligibilityProp || isAdminOnly || user.status !== 'active') return;
     let cancelled = false;
     setEligibilityChecking(true);
     setEligibilityError(null);
@@ -131,7 +134,7 @@ export function RequestQardHasanLoanForm({
     return () => {
       cancelled = true;
     };
-  }, [eligibilityProp, user.role, user.status, eligibilityRetryKey]);
+  }, [eligibilityProp, isAdminOnly, user.status, eligibilityRetryKey]);
 
   const isVerifiedMember = user.status === 'active';
   const [fetchedBankInfo, setFetchedBankInfo] = useState<MemberPrimaryBankInfo | null>(
@@ -155,7 +158,7 @@ export function RequestQardHasanLoanForm({
       setFetchedBankInfo(user.registrationDetails.primaryBankInfo);
       return;
     }
-    if (!isVerifiedMember || user.role === 'admin') return;
+    if (!isVerifiedMember || isAdminOnly) return;
     let cancelled = false;
     setLoadingBankInfo(true);
     api
@@ -174,7 +177,7 @@ export function RequestQardHasanLoanForm({
     return () => {
       cancelled = true;
     };
-  }, [user.id, user.role, user.registrationDetails?.primaryBankInfo, isVerifiedMember]);
+  }, [user.id, isAdminOnly, user.registrationDetails?.primaryBankInfo, isVerifiedMember]);
 
   const initialChannel: 'bank' | 'mfs' =
     resubmitLoan?.decryptedSensitiveNotes?.channel === 'mfs' ? 'mfs' : 'bank';

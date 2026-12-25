@@ -42,6 +42,7 @@ import {
 } from '../../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
 import { allocateContributionAmountFifo } from '../../utils/p2pDues.ts';
+import { isAdminOnlyUser } from '../../utils/roles.ts';
 import { toSafeHref } from '../../utils/safeUrl.ts';
 import { ProviderSelect } from '../forms/ProviderSelect.tsx';
 import { useToast } from '../layout/ToastProvider.tsx';
@@ -255,6 +256,8 @@ export function SubmitCapitalDepositModal({
     setMounted(true);
   }, []);
 
+  const isAdminOnly = isAdminOnlyUser(user);
+
   useEffect(() => {
     if (!open) {
       setUseDefaultBank(false);
@@ -264,7 +267,7 @@ export function SubmitCapitalDepositModal({
       setFetchedBankInfo(user.registrationDetails.primaryBankInfo);
       return;
     }
-    if (user.role === 'admin' || user.status !== 'active') return;
+    if (isAdminOnly || user.status !== 'active') return;
     let cancelled = false;
     setLoadingBankInfo(true);
     api
@@ -283,7 +286,7 @@ export function SubmitCapitalDepositModal({
     return () => {
       cancelled = true;
     };
-  }, [open, user.id, user.role, user.status, user.registrationDetails?.primaryBankInfo]);
+  }, [open, user.id, isAdminOnly, user.status, user.registrationDetails?.primaryBankInfo]);
 
   const defaultBankInfo = useMemo<MemberPrimaryBankInfo | null>(() => {
     const raw = user.registrationDetails?.primaryBankInfo ?? fetchedBankInfo;
