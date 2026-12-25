@@ -112,6 +112,7 @@ type DeskModalState =
       title: string;
       description: string;
       details?: ActionModalDetailItem[];
+      customContent?: ReactNode;
     };
 
 interface CommitteeDeskViewProps {
@@ -1117,6 +1118,43 @@ export function CommitteeDeskView({
     }
   }
 
+  function openContributionDetailsModal(c: Contribution) {
+    const txNo = c.decryptedDetails?.referenceId || c.maskedReference;
+    const receiptHref = toSafeHref(c.receiptPhotoUrl);
+    const details: ActionModalDetailItem[] = [
+      { label: t('member'), value: `${c.memberName} (${c.memberCode})` },
+      { label: t('billingMonth'), value: formatBillingMonth(c.billingMonth) },
+      { label: t('amount'), value: formatMoney(c.amount, ccy) },
+      { label: t('channelProvider'), value: `${c.channel.toUpperCase()} · ${c.providerName}` },
+      { label: t('txNumber'), value: txNo },
+      { label: t('senderAccount'), value: c.decryptedDetails?.senderAccount || '—' },
+    ];
+    if (c.submittedAt) {
+      details.push({ label: t('submittedAtLabel'), value: formatDateTime(c.submittedAt) });
+    }
+    if (c.decryptedDetails?.notes) {
+      details.push({ label: t('memberNoteLabel'), value: c.decryptedDetails.notes });
+    }
+    setModal({
+      mode: 'notice',
+      tone: 'slate',
+      title: t('contribDetailsTitle'),
+      description: t('contribDetailsDesc'),
+      details,
+      customContent: receiptHref ? (
+        <a
+          href={receiptHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/75 dark:bg-teal-950/35 text-teal-800 dark:text-teal-300 hover:bg-teal-100/80 dark:hover:bg-teal-950/60 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+        >
+          <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{t('inspectReceiptSlip')}</span>
+        </a>
+      ) : undefined,
+    });
+  }
+
   function confirmContributionDecision(c: Contribution, decision: 'approved' | 'rejected') {
     const txNo = c.decryptedDetails?.referenceId || c.maskedReference;
     if (decision === 'approved') {
@@ -1776,6 +1814,74 @@ export function CommitteeDeskView({
     } finally {
       setChequeBusy(false);
     }
+  }
+
+  function openInstallmentDetailsModal(
+    loan: LoanRequest,
+    inst: LoanRequest['installments'][number],
+    submission: InstallmentSubmissionEntry | undefined,
+    isGroupedBatch: boolean
+  ) {
+    const appId = loan.applicationId || loan.id;
+    const txNo =
+      submission?.decryptedReceipt?.referenceId ||
+      submission?.maskedReference ||
+      inst.decryptedReceipt?.referenceId ||
+      inst.maskedReference ||
+      '—';
+    const providerLabel = submission?.repaymentProvider || inst.repaymentProvider || '—';
+    const channelLabel = submission?.repaymentChannel || inst.repaymentChannel || '—';
+    const receiptHref = toSafeHref(submission?.receiptPhotoUrl || inst.receiptPhotoUrl);
+    const amountValue = submission?.amount ?? inst.amount;
+    const isPartialEntry = Boolean(submission && submission.amount < inst.amount);
+    const senderAcct =
+      submission?.decryptedReceipt?.senderAccount ||
+      inst.decryptedReceipt?.senderAccount;
+    const submittedAt = submission?.submittedAt || inst.submittedAt;
+    const details: ActionModalDetailItem[] = [
+      { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
+      {
+        label: t('loanInstallmentLabel'),
+        value: `${t('installmentRowLabel', { id: appId, num: inst.installmentNumber })}${
+          isGroupedBatch ? ` · ${t('bulkGroupBadge')}` : ''
+        }`,
+      },
+      {
+        label: t('installmentAmount'),
+        value: `${formatMoney(amountValue, ccy)}${
+          isPartialEntry ? ` / ${formatMoney(inst.amount, ccy)}` : ''
+        }`,
+      },
+      {
+        label: t('channelProvider'),
+        value: `${channelLabel.toUpperCase()} · ${providerLabel}`,
+      },
+      { label: t('txNumber'), value: txNo },
+    ];
+    if (senderAcct) {
+      details.push({ label: t('senderAccount'), value: senderAcct });
+    }
+    if (submittedAt) {
+      details.push({ label: t('submittedAtLabel'), value: formatDateTime(submittedAt) });
+    }
+    setModal({
+      mode: 'notice',
+      tone: 'slate',
+      title: t('instDetailsTitle'),
+      description: t('instDetailsDesc'),
+      details,
+      customContent: receiptHref ? (
+        <a
+          href={receiptHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/75 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/60 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+        >
+          <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{t('viewRepaymentSlip')}</span>
+        </a>
+      ) : undefined,
+    });
   }
 
   function confirmInstallmentDecision(
@@ -2875,7 +2981,7 @@ export function CommitteeDeskView({
           ) : (
             <>
               {canConfirmCentral && (eligibleFilteredContributions.length > 0 || validSelectedContribIds.length > 0) && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
                     {eligibleFilteredContributions.length > 0 && (
                       <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-800 dark:text-slate-200 select-none min-h-[32px]">
@@ -2962,13 +3068,13 @@ export function CommitteeDeskView({
                   return (
                     <div
                       key={c.id}
-                      className={`px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 transition-colors ${
+                      className={`px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4 transition-colors ${
                         isSelected
                           ? 'bg-emerald-50/60 dark:bg-emerald-950/25'
                           : 'hover:bg-emerald-50/20 dark:hover:bg-slate-800/30'
                       }`}
                     >
-                      <div className="flex items-start gap-3 min-w-0">
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
                         {selectable && (
                           <label className="pt-0.5 -ml-1 pl-1 pr-0.5 pb-1 flex items-center justify-center shrink-0 cursor-pointer">
                             <input
@@ -2982,85 +3088,100 @@ export function CommitteeDeskView({
                             />
                           </label>
                         )}
-                        <div className="space-y-1 text-xs min-w-0">
-                          <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                            {onViewMemberProfile ? (
-                              <button
-                                type="button"
-                                onClick={() => onViewMemberProfile(c.userId)}
-                                className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
-                              >
-                                {c.memberName}
-                              </button>
-                            ) : (
-                              <span>{c.memberName}</span>
-                            )}
-                            <span className="font-mono text-slate-500 dark:text-slate-400">({c.memberCode})</span>
-                        <span>·</span>
-                        <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                          {formatMoney(c.amount, ccy)}
-                        </span>
-                        <span>·</span>
-                        <span className="font-mono text-teal-700 dark:text-teal-400">
-                          {formatBillingMonth(c.billingMonth)}
-                        </span>
-                      </div>
-                      <div className="text-slate-600 dark:text-slate-400 font-mono">
-                        {c.channel.toUpperCase()} · {c.providerName} · Tx #{txNo} ·{' '}
-                        {t('senderPrefix', { account: c.decryptedDetails?.senderAccount || '—' })}
-                      </div>
-                      {c.decryptedDetails?.notes && (
-                        <div className="text-slate-500 dark:text-slate-400">
-                          {t('memberNotePrefix', { note: c.decryptedDetails.notes })}
-                        </div>
-                      )}
-                      {toSafeHref(c.receiptPhotoUrl) && (
-                        <a
-                          href={toSafeHref(c.receiptPhotoUrl)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-400 hover:underline font-medium"
-                        >
-                          <span>{t('inspectReceiptSlip')}</span>
-                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
-                      )}
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate min-w-0">
+                              {onViewMemberProfile ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onViewMemberProfile(c.userId)}
+                                  className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                                >
+                                  {c.memberName}
+                                </button>
+                              ) : (
+                                <span>{c.memberName}</span>
+                              )}{' '}
+                              <span className="font-mono text-xs font-normal text-slate-500 dark:text-slate-400">
+                                ({c.memberCode})
+                              </span>
+                            </div>
+                            <span className="font-mono tabular-nums text-[13px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                              {formatMoney(c.amount, ccy)}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 truncate">
+                            <span className="font-mono text-teal-700 dark:text-teal-400 shrink-0">
+                              {formatBillingMonth(c.billingMonth)}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate">
+                              {c.providerName} · #{txNo}
+                            </span>
+                          </div>
                         </div>
                       </div>
 
-                    <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full lg:w-auto">
                       {!canConfirmCentral ? (
-                        <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
-                          {centralVerifierOnlyNote}
-                        </span>
-                      ) : user.role === 'admin' || canVerifyOwnAsSmsReceiver || c.userId !== user.id ? (
-                        <>
+                        <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openContributionDetailsModal(c)}
+                            className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{t('detailsBtn')}</span>
+                          </button>
+                          <span className="flex-1 text-[11px] font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center truncate">
+                            {centralVerifierOnlyNote}
+                          </span>
+                        </div>
+                      ) : selectable ? (
+                        <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 shrink-0 w-full lg:w-auto">
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() => openContributionDetailsModal(c)}
+                            className="min-h-[38px] sm:min-h-0 justify-center px-2 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-medium inline-flex items-center gap-1 sm:gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
+                          >
+                            <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{t('detailsBtn')}</span>
+                          </button>
                           <button
                             type="button"
                             disabled={modalBusy}
                             onClick={() => confirmContributionDecision(c, 'approved')}
-                            className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
+                            className="min-h-[38px] sm:min-h-0 justify-center px-2 sm:px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-medium inline-flex items-center gap-1 sm:gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
                           >
-                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{t('approve')}</span>
+                            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{t('approve')}</span>
                           </button>
                           <button
                             type="button"
                             disabled={modalBusy}
                             onClick={() => confirmContributionDecision(c, 'rejected')}
-                            className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
+                            className="min-h-[38px] sm:min-h-0 justify-center px-2 sm:px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-[11px] sm:text-xs font-medium inline-flex items-center gap-1 sm:gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
                           >
-                            <X className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{t('denyWithNote')}</span>
+                            <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{t('decline')}</span>
                           </button>
-                        </>
+                        </div>
                       ) : (
-                        <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
-                          {t('peerAdminRequired')}
-                        </span>
+                        <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openContributionDetailsModal(c)}
+                            className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{t('detailsBtn')}</span>
+                          </button>
+                          <span className="flex-1 text-[11px] font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center truncate">
+                            {t('peerAdminRequired')}
+                          </span>
+                        </div>
                       )}
                     </div>
-                  </div>
                 );
               })}
               </div>
@@ -5273,13 +5394,13 @@ export function CommitteeDeskView({
                   return (
                     <div
                       key={key}
-                      className={`px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-colors ${
+                      className={`px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4 transition-colors ${
                         isSelected
                           ? 'bg-emerald-50/60 dark:bg-emerald-950/25'
                           : 'hover:bg-emerald-50/20 dark:hover:bg-slate-800/30'
                       }`}
                     >
-                      <div className="flex items-start gap-3 min-w-0">
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
                         {selectable && (
                           <label className="pt-0.5 -ml-1 pl-1 pr-0.5 pb-1 flex items-center justify-center shrink-0 cursor-pointer">
                             <input
@@ -5293,66 +5414,82 @@ export function CommitteeDeskView({
                             />
                           </label>
                         )}
-                        <div className="space-y-1 text-xs min-w-0">
-                          <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                            {onViewMemberProfile ? (
-                              <button
-                                type="button"
-                                onClick={() => onViewMemberProfile(loan.borrowerId)}
-                                className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
-                              >
-                                {loan.borrowerName}
-                              </button>
-                            ) : (
-                              <span>{loan.borrowerName}</span>
-                            )}{' '}
-                            <span>({loan.borrowerCode})</span> ·{' '}
-                            <span>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate min-w-0">
+                              {onViewMemberProfile ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onViewMemberProfile(loan.borrowerId)}
+                                  className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                                >
+                                  {loan.borrowerName}
+                                </button>
+                              ) : (
+                                <span>{loan.borrowerName}</span>
+                              )}{' '}
+                              <span className="font-mono text-xs font-normal text-slate-500 dark:text-slate-400">
+                                ({loan.borrowerCode})
+                              </span>
+                            </div>
+                            <span className="font-mono tabular-nums text-[13px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                              {formatMoney(amountValue, ccy)}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 min-w-0 flex-wrap">
+                            <span className="font-mono text-teal-700 dark:text-teal-400 shrink-0">
                               {t('installmentRowLabel', {
                                 id: loan.applicationId || loan.id,
                                 num: inst.installmentNumber,
                               })}
                             </span>
                             {isGroupedBatch && (
-                              <span className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 text-[10px] font-semibold">
+                              <span className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 text-[10px] font-semibold shrink-0">
                                 {t('bulkGroupBadge')}
                               </span>
-                            )}{' '}
-                        ·{' '}
-                        <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                          {formatMoney(amountValue, ccy)}
-                          {isPartialEntry ? ` / ${formatMoney(inst.amount, ccy)}` : ''}
-                        </span>
-                        {isPartialEntry && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-[10px] font-semibold">
-                            {t('p2pPartialBadge')}
-                          </span>
-                        )}
-                      </div>
-                      <div className="font-mono text-slate-600 dark:text-slate-400">
-                        {channelLabel?.toUpperCase()} · {providerLabel} · Tx #{txNo}
-                      </div>
-                      {toSafeHref(receiptUrl) && (
-                        <a
-                          href={toSafeHref(receiptUrl)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline font-medium"
-                        >
-                          <span>{t('viewRepaymentSlip')}</span>
-                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
-                      )}
+                            )}
+                            {isPartialEntry && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-[10px] font-semibold shrink-0">
+                                {t('p2pPartialBadge')}
+                              </span>
+                            )}
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate">
+                              {providerLabel || channelLabel?.toUpperCase()} · #{txNo}
+                            </span>
+                          </div>
                         </div>
                       </div>
 
-                    <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full lg:w-auto">
                       {!canConfirmCentral ? (
-                        <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
-                          {centralVerifierOnlyNote}
-                        </span>
-                      ) : user.role === 'admin' || canVerifyOwnAsSmsReceiver || loan.borrowerId !== user.id ? (
-                        <>
+                        <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openInstallmentDetailsModal(loan, inst, submission, isGroupedBatch)
+                            }
+                            className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{t('detailsBtn')}</span>
+                          </button>
+                          <span className="flex-1 text-[11px] font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center truncate">
+                            {centralVerifierOnlyNote}
+                          </span>
+                        </div>
+                      ) : selectable ? (
+                        <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 shrink-0 w-full lg:w-auto">
+                          <button
+                            type="button"
+                            disabled={modalBusy}
+                            onClick={() =>
+                              openInstallmentDetailsModal(loan, inst, submission, isGroupedBatch)
+                            }
+                            className="min-h-[38px] sm:min-h-0 justify-center px-2 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-medium inline-flex items-center gap-1 sm:gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
+                          >
+                            <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{t('detailsBtn')}</span>
+                          </button>
                           <button
                             type="button"
                             disabled={modalBusy}
@@ -5364,10 +5501,10 @@ export function CommitteeDeskView({
                                 submission
                               )
                             }
-                            className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
+                            className="min-h-[38px] sm:min-h-0 justify-center px-2 sm:px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-medium inline-flex items-center gap-1 sm:gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
                           >
-                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{t('accept')}</span>
+                            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{t('accept')}</span>
                           </button>
                           <button
                             type="button"
@@ -5380,19 +5517,30 @@ export function CommitteeDeskView({
                                 submission
                               )
                             }
-                            className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
+                            className="min-h-[38px] sm:min-h-0 justify-center px-2 sm:px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-[11px] sm:text-xs font-medium inline-flex items-center gap-1 sm:gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
                           >
-                            <X className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{t('denyWithNote')}</span>
+                            <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{t('decline')}</span>
                           </button>
-                        </>
+                        </div>
                       ) : (
-                        <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
-                          {t('peerAdminRequired')}
-                        </span>
+                        <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openInstallmentDetailsModal(loan, inst, submission, isGroupedBatch)
+                            }
+                            className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{t('detailsBtn')}</span>
+                          </button>
+                          <span className="flex-1 text-[11px] font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center truncate">
+                            {t('peerAdminRequired')}
+                          </span>
+                        </div>
                       )}
                     </div>
-                  </div>
                 );
               })}
               </div>
@@ -5853,7 +6001,7 @@ export function CommitteeDeskView({
         title={modal?.title || ''}
         description={modal?.description || ''}
         details={modal?.details}
-        customContent={modal?.mode === 'confirm' ? modal.customContent : undefined}
+        customContent={modal?.customContent}
         maxWidthClass={modal?.mode === 'confirm' ? modal.maxWidthClass : undefined}
         confirmLabel={modal?.mode === 'confirm' ? modal.confirmLabel : t('okGotIt')}
         inputLabel={modal?.mode === 'confirm' ? modal.inputLabel : undefined}
