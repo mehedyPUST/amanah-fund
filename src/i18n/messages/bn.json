@@ -6916,8 +6916,8 @@
       "approvedTotalAmount": "মোট অনুমোদিত"
     },
     "filters": {
-      "searchLoansPlaceholder": "সদস্যের নাম, কোড বা আবেদন আইডি দিয়ে খুঁজুন…",
-      "searchSavingsPlaceholder": "সদস্যের নাম, কোড বা মাস্কড রেফ দিয়ে খুঁজুন…",
+      "searchLoansPlaceholder": "নাম, কোড বা আইডি…",
+      "searchSavingsPlaceholder": "নাম, কোড বা রেফ…",
       "monthLabel": "মাস",
       "allMonths": "সব মাস",
       "all": "সবগুলো",

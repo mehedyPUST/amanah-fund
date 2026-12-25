@@ -6916,8 +6916,8 @@
       "approvedTotalAmount": "Approved Total"
     },
     "filters": {
-      "searchLoansPlaceholder": "Search member name, code, or application ID…",
-      "searchSavingsPlaceholder": "Search member name, code, or masked ref…",
+      "searchLoansPlaceholder": "Name, code, or ID…",
+      "searchSavingsPlaceholder": "Name, code, or ref…",
       "monthLabel": "Month",
       "allMonths": "All months",
       "all": "All",
