@@ -48,6 +48,7 @@ import {
   resolveProjectStartDate,
   resolveProjectStartMonth,
 } from '../../utils/projectDates.ts';
+import { isAdminOnlyUser } from '../../utils/roles.ts';
 import { toSafeHref } from '../../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
 import { ContributionGoalTracker } from './ContributionGoalTracker.tsx';
@@ -106,6 +107,8 @@ interface ContributionsViewProps {
   hasDesignatedSmsReceiver?: boolean;
   smsReceiverMemberName?: string;
   hasSeatedAccountsCommittee?: boolean;
+  modalOnly?: boolean;
+  onDepositModalClose?: () => void;
   onViewMemberProfile?: (memberId: string) => void;
   onRefresh: () => Promise<void>;
 }
@@ -128,6 +131,8 @@ export function ContributionsView({
   hasDesignatedSmsReceiver = false,
   smsReceiverMemberName,
   hasSeatedAccountsCommittee = false,
+  modalOnly = false,
+  onDepositModalClose,
   onViewMemberProfile,
   onRefresh,
 }: ContributionsViewProps) {
@@ -137,6 +142,7 @@ export function ContributionsView({
   const queryClient = useQueryClient();
   const ccy = config?.currency || 'BDT';
   const isAdmin = user.role === 'admin';
+  const isAdminOnly = isAdminOnlyUser(user);
   const canConfirmCentral = hasDesignatedSmsReceiver
     ? isSmsReceiver
     : isAccountsMember || (!hasSeatedAccountsCommittee && user.role === 'admin');
@@ -347,7 +353,7 @@ export function ContributionsView({
   }, [config, expectedAmountForSelection]);
 
   useEffect(() => {
-    if ((!depositModalOpen && settlementChannel !== 'p2p') || isAdmin) return;
+    if ((!depositModalOpen && settlementChannel !== 'p2p') || isAdminOnly) return;
     let cancelled = false;
     setLoadingP2pTargets(true);
     api
@@ -383,7 +389,7 @@ export function ContributionsView({
     return () => {
       cancelled = true;
     };
-  }, [depositModalOpen, settlementChannel, isAdmin]);
+  }, [depositModalOpen, settlementChannel, isAdminOnly]);
 
   const [modal, setModal] = useState<ContributionModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
@@ -493,7 +499,7 @@ export function ContributionsView({
 
   const lastHandledP2pRequestKeyRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!initialP2pRequest || isAdmin) return;
+    if (!initialP2pRequest || isAdminOnly) return;
     if (lastHandledP2pRequestKeyRef.current === initialP2pRequest.key) return;
     const match = myAssignedP2pContributions.find(
       (item) => item.id === initialP2pRequest.assignmentId
@@ -505,7 +511,7 @@ export function ContributionsView({
 
   const lastHandledCentralRequestKeyRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!initialOpenCentralRequest || isAdmin) return;
+    if (!initialOpenCentralRequest || isAdminOnly) return;
     if (lastHandledCentralRequestKeyRef.current === initialOpenCentralRequest.key) return;
     lastHandledCentralRequestKeyRef.current = initialOpenCentralRequest.key;
     openDepositModal(initialOpenCentralRequest.billingMonth);
@@ -1019,7 +1025,9 @@ export function ContributionsView({
   });
 
   return (
-    <div className="space-y-6">
+    <div className={modalOnly ? undefined : 'space-y-6'}>
+      {!modalOnly && (
+        <>
       {!isAdmin && (
         <ContributionGoalTracker
           user={user}
@@ -1941,11 +1949,16 @@ export function ContributionsView({
             </>
           )}
       </motion.section>
+        </>
+      )}
 
-      {!isAdmin && (
+      {!isAdminOnly && (
         <SubmitCapitalDepositModal
           open={depositModalOpen}
-          onClose={() => setDepositModalOpen(false)}
+          onClose={() => {
+            setDepositModalOpen(false);
+            onDepositModalClose?.();
+          }}
           user={user}
           config={config}
           modalBusy={modalBusy}

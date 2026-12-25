@@ -106,6 +106,9 @@ export function MyAmanahView({
   }, [initialBillingMonth]);
 
   function handleSelectTab(tab: MyAmanahTab) {
+    if (tab !== 'payment-assignment') {
+      setContribCentralRequest(null);
+    }
     setActiveTab(tab);
     onTabChange?.(tab);
   }
@@ -122,7 +125,6 @@ export function MyAmanahView({
 
   function handlePayCentralSavings(targetBillingMonth?: string) {
     setContribCentralRequest({ billingMonth: targetBillingMonth, key: Date.now() });
-    handleSelectTab('contributions');
   }
 
   function handlePayCentralInstallment() {
@@ -731,20 +733,46 @@ export function MyAmanahView({
         aria-labelledby={`my-amanah-tab-${activeTab}`}
       >
         {activeTab === 'payment-assignment' && (
-          <MonthlyPaymentAssignmentPanel
-            overview={overview}
-            contributions={contributions}
-            loans={loans}
-            p2pAssignments={p2pAssignments}
-            user={user}
-            loading={loading || contributionsLoading || loansLoading}
-            p2pLoading={p2pAssignmentsQuery.isLoading}
-            onPayP2pAssignment={handlePayP2pAssignment}
-            onPayCentralSavings={handlePayCentralSavings}
-            onPayCentralInstallment={handlePayCentralInstallment}
-            onOpenSavingsTab={() => handleSelectTab('contributions')}
-            onRefresh={onRefresh}
-          />
+          <>
+            <MonthlyPaymentAssignmentPanel
+              overview={overview}
+              contributions={contributions}
+              loans={loans}
+              p2pAssignments={p2pAssignments}
+              user={user}
+              loading={loading || contributionsLoading || loansLoading}
+              p2pLoading={p2pAssignmentsQuery.isLoading}
+              onPayP2pAssignment={handlePayP2pAssignment}
+              onPayCentralSavings={handlePayCentralSavings}
+              onPayCentralInstallment={handlePayCentralInstallment}
+              onOpenSavingsTab={() => handleSelectTab('contributions')}
+              onRefresh={onRefresh}
+            />
+            {contribCentralRequest && (
+              <ContributionsView
+                modalOnly
+                contributions={contributions}
+                config={overview?.config || null}
+                user={user}
+                loading={contributionsLoading}
+                summaryLoading={loading}
+                poolApprovedTotal={overview?.treasury.totalContributionsPool}
+                poolApprovedCount={overview?.treasury.approvedContributionsCount}
+                ownApprovedTotalFromServer={overview?.personal.totalContributed}
+                ownApprovedCountFromServer={overview?.personal.approvedContributionsCount}
+                initialBillingMonth={contribCentralRequest.billingMonth || initialBillingMonth}
+                initialOpenCentralRequest={contribCentralRequest}
+                onDepositModalClose={() => setContribCentralRequest(null)}
+                isAccountsMember={isAccountsMember}
+                isSmsReceiver={isSmsReceiver}
+                hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
+                smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
+                hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
+                onViewMemberProfile={onViewMemberProfile}
+                onRefresh={onRefresh}
+              />
+            )}
+          </>
         )}
 
         {activeTab === 'overview' && renderOverviewPanel()}
