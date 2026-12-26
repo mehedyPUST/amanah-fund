@@ -2577,15 +2577,28 @@ describe('Google Sheets Blueprint & Spreadsheet ID parsing', () => {
     expect(balanceRows[0][2]).toBe('Member ID');
     expect(balanceRows[0][7]).toContain(targetMonth);
 
+    expect(balanceRows[0][14]).toBe('Prev Net Amanah');
+    expect(balanceRows[0][15]).toBe('Prev Comment');
+    expect(balanceRows[0][16]).toBe('Closing Net Amanah');
+    expect(balanceRows[0][17]).toBe('Closing Comment');
+
     const bilalRow = balanceRows.find((r) => r[2] === 'AC-002');
     expect(bilalRow).toBeDefined();
     expect(bilalRow?.[7]).toBe(5000);
     expect(bilalRow?.[10]).toBe(5000);
+    expect(bilalRow?.[14]).toBe(0);
+    expect(bilalRow?.[15]).toBe('-');
+    expect(bilalRow?.[16]).toBe(5000);
+    expect(typeof bilalRow?.[17]).toBe('string');
 
     const totalRow = balanceRows[balanceRows.length - 1];
     expect(totalRow[0]).toBe('TOTAL');
     expect(totalRow[2]).toBe(targetMonth);
     expect(totalRow[13]).toBe('BALANCED');
+    expect(totalRow[14]).toBe(0);
+    expect(totalRow[15]).toBe('All clear');
+    expect(totalRow[16]).toBe(Number(totalRow[10]) - Number(totalRow[12]));
+    expect(totalRow[16]).toBe(15000);
 
     const periodRow = tabs[1].rows.find((r) => r[0] === 'Balance Sheet Period');
     expect(periodRow?.[1]).toBe(targetMonth);

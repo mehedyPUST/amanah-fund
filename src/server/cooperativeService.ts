@@ -1989,6 +1989,22 @@ export function buildGoogleSheetsBlueprint(
   const totalRepaid = round2(approvedLoans.reduce((s, l) => s + l.totalRepaid, 0));
   const centralBalance = round2(totalContrib - totalLoansDeducted + totalRepaid);
 
+  const prevNetTotal = round2(
+    balanceSheet.previousMonthSummary.contributionAmount -
+      balanceSheet.previousMonthSummary.dueHasanaAmount
+  );
+  const closeNetTotal = round2(
+    balanceSheet.thisMonthSummary.contributionAmount -
+      balanceSheet.thisMonthSummary.dueHasanaAmount
+  );
+  const prevDueCount = balanceSheet.rows.filter(
+    (r) => r.previousSummary.dueHasanaAmount > 0
+  ).length;
+  const closePaidCount = balanceSheet.rows.filter((r) => r.contributionStatus === 'paid').length;
+  const closeInstDueCount = balanceSheet.rows.filter(
+    (r) => (r.installmentDueThisMonth || 0) > 0 || (r.overallQardDueMonths || 0) > 0
+  ).length;
+
   const balanceSheetRows: (string | number)[][] = [
     [
       'SL',
@@ -2005,23 +2021,67 @@ export function buildGoogleSheetsBlueprint(
       'Closing Cumul Qard',
       'Closing Qard Due',
       'Status',
+      'Prev Net Amanah',
+      'Prev Comment',
+      'Closing Net Amanah',
+      'Closing Comment',
     ],
-    ...balanceSheet.rows.map((r) => [
-      r.serialNo,
-      r.name,
-      r.memberCode,
-      r.mobile,
-      r.previousSummary.contributionAmount,
-      r.previousSummary.qardHasanAmount,
-      r.previousSummary.dueHasanaAmount,
-      r.thisMonth.contributionAmount,
-      r.thisMonth.qardHasanAmount,
-      r.thisMonth.repaidAmount,
-      r.thisMonthSummary.contributionAmount,
-      r.thisMonthSummary.qardHasanAmount,
-      r.thisMonthSummary.dueHasanaAmount,
-      r.contributionStatus.toUpperCase(),
-    ]),
+    ...balanceSheet.rows.map((r) => {
+      const prevNet = round2(
+        r.previousSummary.contributionAmount - r.previousSummary.dueHasanaAmount
+      );
+      const prevComment =
+        r.previousSummary.dueHasanaAmount > 0
+          ? prevNet < 0
+            ? 'Due > Savings'
+            : 'Qard due'
+          : r.previousSummary.contributionAmount > 0 && r.previousSummary.qardHasanAmount > 0
+            ? 'Qard cleared'
+            : r.previousSummary.contributionAmount > 0
+              ? 'Clear'
+              : '-';
+      const closeNet =
+        typeof r.netAmanahBalance === 'number'
+          ? r.netAmanahBalance
+          : round2(r.thisMonthSummary.contributionAmount - r.thisMonthSummary.dueHasanaAmount);
+      const baseStatus =
+        r.contributionStatus === 'paid'
+          ? 'Paid'
+          : r.contributionStatus === 'partial'
+            ? 'Partial'
+            : r.contributionStatus === 'pending'
+              ? 'Pending'
+              : 'Due';
+      const hasInstDue =
+        (r.installmentDueThisMonth || 0) > 0 || (r.overallQardDueMonths || 0) > 0;
+      const closeComment = hasInstDue
+        ? `${baseStatus} · Inst. due`
+        : r.thisMonthSummary.dueHasanaAmount > 0
+          ? `${baseStatus} · Qard due`
+          : r.previousSummary.dueHasanaAmount > 0 && r.thisMonthSummary.dueHasanaAmount <= 0
+            ? `${baseStatus} · Cleared`
+            : baseStatus;
+      return [
+        r.serialNo,
+        r.name,
+        r.memberCode,
+        r.mobile,
+        r.previousSummary.contributionAmount,
+        r.previousSummary.qardHasanAmount,
+        r.previousSummary.dueHasanaAmount,
+        r.thisMonth.contributionAmount,
+        r.thisMonth.qardHasanAmount,
+        r.thisMonth.repaidAmount,
+        r.thisMonthSummary.contributionAmount,
+        r.thisMonthSummary.qardHasanAmount,
+        r.thisMonthSummary.dueHasanaAmount,
+        r.contributionStatus.toUpperCase(),
+        prevNet,
+        prevComment,
+        closeNet,
+        closeComment,
+      ];
+    }),
     [
       'TOTAL',
       `${balanceSheet.rows.length} Active Members`,
@@ -2037,6 +2097,12 @@ export function buildGoogleSheetsBlueprint(
       balanceSheet.thisMonthSummary.qardHasanAmount,
       balanceSheet.thisMonthSummary.dueHasanaAmount,
       'BALANCED',
+      prevNetTotal,
+      prevDueCount > 0 ? `${prevDueCount} w/ due` : 'All clear',
+      closeNetTotal,
+      closeInstDueCount > 0
+        ? `${closePaidCount}/${balanceSheet.rows.length} paid · ${closeInstDueCount} inst. due`
+        : `${closePaidCount}/${balanceSheet.rows.length} paid`,
     ],
   ];
 

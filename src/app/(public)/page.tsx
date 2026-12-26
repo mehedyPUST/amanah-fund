@@ -26,10 +26,17 @@ export default async function HomePage() {
             publicTerms={
               fundConfig
                 ? {
+                    fundName: fundConfig.fundName,
                     monthlyContributionAmount: fundConfig.monthlyContributionAmount,
                     maxLoanAmount: fundConfig.maxLoanAmount,
                     maxInstallmentMonths: fundConfig.maxInstallmentMonths,
                     currency: fundConfig.currency,
+                    maxMembersCap: fundConfig.maxMembersCap,
+                    voteThresholdNumerator: fundConfig.voteThresholdNumerator,
+                    voteThresholdDenominator: fundConfig.voteThresholdDenominator,
+                    projectStartDate: fundConfig.projectStartDate,
+                    maturityDate: fundConfig.maturityDate,
+                    monthlyDueDay: fundConfig.monthlyDueDay,
                   }
                 : undefined
             }
