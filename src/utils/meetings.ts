@@ -10,14 +10,6 @@ export interface MeetingActorRoleFlags {
   isAccountsMember: boolean;
 }
 
-export const ALL_MEETING_AUDIENCES: readonly MeetingAudience[] = [
-  'all_members',
-  'shura_committee',
-  'accounts_committee',
-  'accounts_and_shura',
-  'selected_members',
-] as const;
-
 export const SCHEDULABLE_MEETING_AUDIENCES: readonly MeetingAudience[] = [
   'all_members',
   'shura_committee',
@@ -201,38 +193,6 @@ export function buildLegacyMinutesSummaryFromEntries(
       return `=== ${tag} ===\n${entry.minutes.trim()}`;
     })
     .join('\n\n');
-}
-
-export function getMeetingAudienceLabelText(
-  audience: MeetingAudience | undefined,
-  locale: 'en' | 'bn' = 'en'
-): string {
-  if (locale === 'bn') {
-    switch (audience) {
-      case 'shura_committee':
-        return 'শুধুমাত্র শূরা কমিটি';
-      case 'accounts_committee':
-        return 'শুধুমাত্র হিসাব কমিটি';
-      case 'accounts_and_shura':
-        return 'হিসাব ও শূরা কমিটি (যৌথ)';
-      case 'selected_members':
-        return 'নির্বাচিত সদস্যবৃন্দ';
-      default:
-        return 'সকল সক্রিয় সদস্য';
-    }
-  }
-  switch (audience) {
-    case 'shura_committee':
-      return 'Shura Committee Only';
-    case 'accounts_committee':
-      return 'Accounts Committee Only';
-    case 'accounts_and_shura':
-      return 'Accounts & Shura Committees';
-    case 'selected_members':
-      return 'Selected Members';
-    default:
-      return 'All Active Members';
-  }
 }
 
 export function normalizeMeetingStatus(status: unknown): CoopMeeting['status'] {

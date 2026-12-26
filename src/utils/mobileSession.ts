@@ -7,20 +7,6 @@ export function isMobileViewport(): boolean {
   return window.matchMedia('(max-width: 1023px)').matches;
 }
 
-export function isMobileBrowseMode(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('browse') === '1') {
-      window.sessionStorage.setItem(MOBILE_BROWSE_KEY, '1');
-      return true;
-    }
-    return window.sessionStorage.getItem(MOBILE_BROWSE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 export function setMobileBrowseMode(enabled: boolean): void {
   if (typeof window === 'undefined') return;
   try {

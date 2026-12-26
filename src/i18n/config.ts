@@ -7,10 +7,6 @@ export const defaultLocale: AppLocale = 'bn';
 export const LOCALE_COOKIE_NAME = 'AMANAH_LOCALE';
 export const LOCALE_STORAGE_KEY = 'amanah_locale';
 
-export function isAppLocale(value: unknown): value is AppLocale {
-  return value === 'en' || value === 'bn';
-}
-
 export function normalizeLocale(value: unknown): AppLocale {
   if (typeof value === 'string') {
     const clean = value.trim().toLowerCase();

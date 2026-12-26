@@ -4,11 +4,6 @@ import type { AppLocale } from './config.ts';
 
 export type MessagesBundle = typeof enMessages;
 
-export const MESSAGES_BY_LOCALE: Record<AppLocale, MessagesBundle> = {
-  en: enMessages,
-  bn: bnMessages,
-};
-
 export function getMessagesForLocale(locale: AppLocale): MessagesBundle {
   return locale === 'bn' ? bnMessages : enMessages;
 }

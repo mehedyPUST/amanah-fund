@@ -770,22 +770,6 @@ export async function sendAdminDeleteMemberOtpEmail(options: {
   });
 }
 
-export async function sendPasswordResetAdminAlertEmail(options: {
-  adminEmails: string[];
-  memberName: string;
-  memberCode: string;
-  memberEmail: string;
-  reason?: string;
-  fundName: string;
-  templateOverrides?: EmailTemplateCollection;
-}): Promise<EmailSendResult> {
-  if (options.adminEmails.length === 0) {
-    return { sent: false, reason: 'NO_ADMIN_EMAILS' };
-  }
-  const payload = buildPasswordResetAdminAlertEmailPayload(options);
-  return sendEmail({ to: options.adminEmails, ...payload, category: 'password_reset' });
-}
-
 export function buildMonthlyPdfSummaryEmailPayload(options: {
   recipientName: string;
   monthKey: string;
