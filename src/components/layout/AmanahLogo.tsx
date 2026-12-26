@@ -19,10 +19,14 @@ export function AmanahLogo({
   className = '',
   decorative = false,
 }: AmanahLogoProps) {
-  const src = variant === 'lockup' ? '/brand-lockup.png' : '/brand-logo.png';
+  const isMark = variant === 'mark';
+  const src = isMark ? '/brand-logo-white.png' : '/brand-lockup.png';
+  const themeBg = isMark
+    ? 'bg-[#047857] dark:bg-gradient-to-br dark:from-[#065f46] dark:to-[#042f2e] dark:ring-1 dark:ring-[#13aa52]/35 classic:bg-[#f85606] classic:shadow-[#f85606]/20'
+    : 'bg-[#047857] dark:bg-[#064e3b] classic:bg-[#f85606]';
   return (
     <span
-      className={`inline-flex items-center justify-center overflow-hidden bg-[#047857] shadow-xs shrink-0 select-none ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center overflow-hidden shadow-xs shrink-0 select-none transition-colors duration-300 ${themeBg} ${SIZE_CLASSES[size]} ${className}`}
     >
       <img
         src={src}
@@ -66,10 +70,10 @@ export function AmanahLoadingLogo({
     <div className={`relative inline-flex items-center justify-center ${className}`}>
       <span
         aria-hidden="true"
-        className={`absolute ${frame.glow} bg-gradient-to-tr from-emerald-600/14 via-emerald-500/10 to-emerald-400/14 dark:from-emerald-500/16 dark:via-emerald-400/10 dark:to-[#00ED64]/16 blur-xl pointer-events-none`}
+        className={`absolute ${frame.glow} bg-gradient-to-tr from-emerald-600/14 via-emerald-500/10 to-emerald-400/14 dark:from-emerald-500/16 dark:via-emerald-400/10 dark:to-[#00ED64]/16 classic:from-[#f85606]/16 classic:via-[#ff8c42]/10 classic:to-[#f85606]/16 blur-xl pointer-events-none`}
       />
       <div
-        className={`relative inline-flex items-center justify-center overflow-hidden bg-emerald-600/12 dark:bg-emerald-400/14 ring-1 ring-emerald-700/12 dark:ring-white/12 shadow-[0_18px_38px_-18px_rgba(4,120,87,0.42)] dark:shadow-[0_18px_40px_-16px_rgba(0,0,0,0.65)] ${frame.outer}`}
+        className={`relative inline-flex items-center justify-center overflow-hidden bg-emerald-600/12 dark:bg-emerald-400/14 classic:bg-[#f85606]/12 ring-1 ring-emerald-700/12 dark:ring-white/12 classic:ring-[#f85606]/18 shadow-[0_18px_38px_-18px_rgba(4,120,87,0.42)] dark:shadow-[0_18px_40px_-16px_rgba(0,0,0,0.65)] classic:shadow-[0_18px_38px_-18px_rgba(248,86,6,0.38)] ${frame.outer}`}
       >
         <span
           aria-hidden="true"

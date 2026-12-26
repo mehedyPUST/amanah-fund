@@ -1088,6 +1088,12 @@ html.dark[data-pwa-launch="1"] #amanah-boot-splash {
     linear-gradient(180deg, #002736 0%, #001e2b 58%, #00141e 100%);
 }
 
+html.classic[data-pwa-launch="1"] #amanah-boot-splash {
+  background:
+    radial-gradient(64% 50% at 50% 38%, rgba(255, 140, 66, 0.3) 0%, rgba(248, 86, 6, 0) 72%),
+    linear-gradient(180deg, #fb6418 0%, #f85606 52%, #d64500 100%);
+}
+
 html[data-pwa-launch="1"] #amanah-boot-splash.is-exiting {
   opacity: 0;
   transform: scale(1.035);
@@ -1145,6 +1151,20 @@ html[data-pwa-entered="1"] body > :not(#amanah-boot-splash) {
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.24),
     0 20px 44px -16px rgba(0, 24, 18, 0.55);
+}
+
+html.dark .amanah-boot-emblem {
+  background: linear-gradient(135deg, #065f46 0%, #042f2e 100%);
+  box-shadow:
+    0 0 0 1px rgba(19, 170, 82, 0.4),
+    0 20px 44px -16px rgba(0, 0, 0, 0.65);
+}
+
+html.classic .amanah-boot-emblem {
+  background-color: #f85606;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.28),
+    0 20px 44px -16px rgba(124, 45, 18, 0.48);
 }
 
 .amanah-boot-copy {

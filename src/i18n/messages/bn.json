@@ -326,6 +326,9 @@
         "qardLabel": "কর্জে হাসানা",
         "qardValue": "সুদমুক্ত",
         "qardSub": "বিনা সুদে ঋণ",
+        "investLabel": "হালাল বিনিয়োগ",
+        "investValue": "{pct}% সম্মতি",
+        "investSub": "সদস্যদের যৌথ অনুমোদনে",
         "progressAria": "{vision} অগ্রগতি {pct}%"
       },
       "terms": {
