@@ -33,6 +33,8 @@ import { ContributionsView } from '../contributions/ContributionsView.tsx';
 import { LoansView } from '../loans/LoansView.tsx';
 import { MonthlyPaymentAssignmentPanel } from '../contributions/MonthlyPaymentAssignmentPanel.tsx';
 import { StatusText } from '../layout/StatusText.tsx';
+import { ZakatEstimatorCard } from './ZakatEstimatorCard.tsx';
+import { DigitalShareCertificateCard } from '../members/DigitalShareCertificateCard.tsx';
 
 export type MyAmanahTab =
   | 'payment-assignment'
@@ -627,6 +629,18 @@ export function MyAmanahView({
               </button>
             </div>
           </section>
+        </div>
+
+        {/* Member Zakat Estimator & QR-Verified Digital Share Certificate */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <ZakatEstimatorCard
+            netAmanahAmount={Math.max(
+              0,
+              (personal.totalContributed || 0) - (personal.activeLoanBalance || 0)
+            )}
+            currency={ccy}
+          />
+          <DigitalShareCertificateCard user={user} fundName={overview.config?.fundName} />
         </div>
       </div>
     );

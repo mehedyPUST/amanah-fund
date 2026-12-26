@@ -49,18 +49,18 @@ export function NavbarTodayDate({ className = '' }: NavbarTodayDateProps) {
       aria-label={fullTitle}
     >
       <CalendarDays
-        className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00ED64] shrink-0"
+        className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00ED64] classic:text-[#f85606] shrink-0"
         aria-hidden="true"
       />
-      <span className="font-semibold text-slate-800 dark:text-slate-100">
+      <span className="font-semibold text-slate-800 dark:text-slate-100 classic:text-[#212121]">
         {todayCalendar.headline}
       </span>
       {todayCalendar.hijri ? (
         <span className="hidden xl:inline-flex items-center gap-2">
-          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+          <span className="text-slate-300 dark:text-slate-700 classic:text-[#d5d5d5]" aria-hidden="true">
             ·
           </span>
-          <span className="font-medium text-emerald-700 dark:text-[#00ED64]">
+          <span className="font-medium text-emerald-700 dark:text-[#00ED64] classic:text-[#c43c00]">
             {todayCalendar.hijri}
           </span>
         </span>

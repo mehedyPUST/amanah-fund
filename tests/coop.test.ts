@@ -1082,7 +1082,7 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     expect(payload.subject).toContain('Monthly Contribution Approved');
     expect(payload.subject).toContain('5,000 BDT');
     expect(payload.subject).toContain('C-2026-01');
-    expect(payload.text).toContain('Assalamu Alaikum Bilal Hasan');
+    expect(payload.text).toContain('As-Salamu Alaikum Bilal Hasan');
     expect(payload.text).toContain('Billing Month: 2026-11');
     expect(payload.html).toContain('5,000 BDT');
   });
@@ -1832,7 +1832,7 @@ describe('Mobile Device Registration & 4-Digit PIN Login', () => {
     });
     expect(confirmEmail.subject).toContain('AC010');
     expect(confirmEmail.text).toContain('AC010');
-    expect(confirmEmail.text).toContain('final membership agreement');
+    expect(confirmEmail.text).toContain('active and verified');
     expect(confirmEmail.html).toContain('AC010');
   });
 });

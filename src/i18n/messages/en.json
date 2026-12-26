@@ -356,7 +356,10 @@
         "termKicker": "Charter Term & Cap",
         "termMeta": "2027–2036",
         "termValue": "20 Shares",
-        "termSub": "Admission closes July 2027 · up to 10-month Qard Hasan terms"
+        "termSub": "Admission closes July 2027 · up to 10-month Qard Hasan terms",
+        "targetPoolKicker": "Vision Target",
+        "targetPoolMeta": "{years} Years",
+        "targetPoolSub": "Projected capital pool at full share capacity"
       },
       "cadence": {
         "eyebrow": "Monthly Constitutional Rhythm",
@@ -768,6 +771,17 @@
       "detailTitle": "Title",
       "detailPostedBy": "Posted By",
       "deleteModalConfirm": "Delete Notice"
+    },
+    "trustBar": {
+      "eyebrow": "Transparency Snapshot",
+      "activeMembersLabel": "Active Members",
+      "activeMembersSub": "Cap of {cap} shares",
+      "repaidLoansLabel": "Qard Hasan Settled",
+      "repaidLoansSub": "Repaid at 0% interest",
+      "articlesLabel": "Charter Articles",
+      "articlesSub": "Written & verified bylaws",
+      "maturityLabel": "Target Horizon",
+      "maturitySub": "{years}-year cooperative term"
     }
   },
   "Auth": {
@@ -1816,6 +1830,33 @@
       "submitDisputeBtn": "Submit Dispute",
       "footerReminder": "Only confirm after verifying the funds arrived in your Bank or MFS account.",
       "reviewLaterBtn": "Review Later"
+    },
+    "zakatEstimator": {
+      "title": "Annual Zakat Estimator",
+      "subtitle": "Indicative 2.5% calculation based on your verified net Amanah balance",
+      "netAmanahLabel": "Verified Net Amanah",
+      "estimatedZakatLabel": "Estimated Zakat (2.5%)",
+      "hawlNote": "Shariah note: Zakat becomes obligatory only when total zakatable wealth meets Nisab for one lunar year (Hawl, ~354 days). Confirm alongside your other assets and liabilities with a qualified scholar.",
+      "zeroBalanceNote": "Once your verified savings are credited, an indicative Zakat estimate will appear here automatically."
+    },
+    "shareCard": {
+      "title": "Digital Share Certificate",
+      "subtitle": "Printable member credential with QR verification",
+      "memberIdLabel": "Member ID",
+      "statusLabel": "Status",
+      "joinedLabel": "Joined",
+      "statusActive": "Active & Verified",
+      "verifyCta": "Verify",
+      "printCta": "Print / PDF",
+      "qrCaption": "Scan to verify",
+      "officialSeal": "Amanah Shariah Cooperative Treasury"
+    },
+    "statementArchive": {
+      "title": "Monthly Statement & Audit Archive",
+      "subtitle": "Quick month-by-month access to statements published by the 15th under Article 14",
+      "viewBtn": "Open",
+      "activeBadge": "Viewing",
+      "noMonths": "No monthly statements archived yet."
     }
   },
   "Contributions": {

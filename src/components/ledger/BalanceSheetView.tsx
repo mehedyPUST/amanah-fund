@@ -53,6 +53,7 @@ import { formatMoney, getDhakaCurrentYearMonth, round2 } from '../../utils/forma
 import type { WorkspaceSessionInfo } from '../../utils/googleWorkspace.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
 import { exportBalanceSheetPdf } from '../../utils/balanceSheetPdf.ts';
+import { MonthlyStatementArchivePanel } from './MonthlyStatementArchivePanel.tsx';
 import { resolveProjectStartMonth } from '../../utils/projectDates.ts';
 import { BalanceSheetMemberModal } from './BalanceSheetMemberModal.tsx';
 import { GoogleSheetConnectModal } from '../admin/GoogleSheetConnectModal.tsx';
@@ -4245,6 +4246,14 @@ export function BalanceSheetView({
             await sheetQuery.refetch();
           }}
           onClose={() => setShowGoogleSheetModal(false)}
+        />
+      )}
+
+      {!isFullScreen && (
+        <MonthlyStatementArchivePanel
+          months={monthOptions}
+          selectedMonth={selectedMonth}
+          onSelectMonth={(monthKey) => setSelectedMonth(monthKey)}
         />
       )}
     </div>

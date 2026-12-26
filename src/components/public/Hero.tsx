@@ -1,17 +1,49 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, HandCoins, LayoutDashboard } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { ArrowRight, Building2, HandCoins, LayoutDashboard, ShieldCheck, TrendingUp } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
 import type { FundConfig } from '../../types/cooperative.ts';
-import { formatMoney } from '../../utils/format.ts';
 import { useCoopSession } from '../layout/AppProviders.tsx';
 import { MotionCard } from '../layout/MotionCard.tsx';
 import { AmanahDynamicBanner } from './AmanahDynamicBanner.tsx';
 
-const LIFECYCLE_IMAGE_URL =
-  'https://i.ibb.co.com/S4dSNDDf/Gemini-Generated-Image-78977406ad2fca69.jpg';
+const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'] as const;
+
+function toLocaleDigits(value: string | number, locale: string): string {
+  const str = String(value);
+  if (locale !== 'bn') return str;
+  return str.replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
+}
+
+function formatLocaleCurrency(
+  amount: number,
+  currency: FundConfig['currency'],
+  locale: string
+): string {
+  const formatted = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+  const localized = toLocaleDigits(formatted, locale);
+  if (currency === 'BDT') return `৳${localized}`;
+  const symbols: Record<Exclude<FundConfig['currency'], 'BDT'>, string> = {
+    USD: '$',
+    MYR: 'RM ',
+    GBP: '£',
+  };
+  return `${symbols[currency]}${localized}`;
+}
+
+function computeTermYears(startIso?: string, endIso?: string): number {
+  const startMatch = startIso?.match(/^(\d{4})/);
+  const endMatch = endIso?.match(/^(\d{4})/);
+  if (startMatch && endMatch) {
+    const diff = Number(endMatch[1]) - Number(startMatch[1]);
+    if (diff >= 1 && diff <= 50) return diff;
+  }
+  return 10;
+}
 
 export interface PublicHeroFundTerms {
   fundName?: string;
@@ -36,21 +68,28 @@ export function Hero({
   embedded?: boolean;
   publicTerms?: PublicHeroFundTerms;
 }) {
+  const locale = useLocale();
   const { user, authChecking } = useCoopSession();
   const tHero = useTranslations('Public.hero');
   const tNav = useTranslations('Navigation');
 
   const currency = publicTerms?.currency || 'BDT';
+  const liveMonthlyAmount =
+    typeof publicTerms?.monthlyContributionAmount === 'number' &&
+    publicTerms.monthlyContributionAmount > 0
+      ? publicTerms.monthlyContributionAmount
+      : 3000;
+  const liveMaxMembers =
+    typeof publicTerms?.maxMembersCap === 'number' && publicTerms.maxMembersCap > 0
+      ? publicTerms.maxMembersCap
+      : 20;
+  const termYears = computeTermYears(publicTerms?.projectStartDate, publicTerms?.maturityDate);
+  const projectedPoolAmount = liveMonthlyAmount * liveMaxMembers * termYears * 12;
+
   const liveMaxLoan =
     typeof publicTerms?.maxLoanAmount === 'number' && publicTerms.maxLoanAmount > 0
-      ? formatMoney(publicTerms.maxLoanAmount, currency)
+      ? formatLocaleCurrency(publicTerms.maxLoanAmount, currency, locale)
       : tHero('terms.ceilingValue');
-  const liveVotePct =
-    typeof publicTerms?.voteThresholdNumerator === 'number' &&
-    typeof publicTerms?.voteThresholdDenominator === 'number' &&
-    publicTerms.voteThresholdDenominator > 0
-      ? Math.round((publicTerms.voteThresholdNumerator / publicTerms.voteThresholdDenominator) * 100)
-      : 75;
   const liveMaxInstallments =
     typeof publicTerms?.maxInstallmentMonths === 'number' && publicTerms.maxInstallmentMonths > 0
       ? publicTerms.maxInstallmentMonths
@@ -74,31 +113,33 @@ export function Hero({
       meta: tHero('terms.ceilingMeta'),
       value: liveMaxLoan,
       sublabel: tHero('terms.ceilingSub'),
-      kickerClass: 'text-emerald-700 dark:text-[#00ED64]',
+      kickerClass: 'text-emerald-700 dark:text-[#00ED64] classic:text-[#c43c00]',
     },
     {
-      key: 'quorum',
-      kicker: tHero('terms.quorumKicker'),
-      meta: tHero('terms.quorumMeta'),
-      value: tHero('terms.quorumDynamicValue', { pct: liveVotePct }),
-      sublabel: tHero('terms.quorumSub'),
-      kickerClass: 'text-teal-700 dark:text-teal-300',
+      key: 'targetPool',
+      kicker: tHero('terms.targetPoolKicker'),
+      meta: tHero('terms.targetPoolMeta', { years: toLocaleDigits(termYears, locale) }),
+      value: formatLocaleCurrency(projectedPoolAmount, currency, locale),
+      sublabel: tHero('terms.targetPoolSub'),
+      kickerClass: 'text-teal-700 dark:text-teal-300 classic:text-[#9a3412]',
     },
     {
       key: 'dueDay',
       kicker: tHero('terms.dueDayKicker'),
       meta: tHero('terms.dueDayMeta'),
-      value: tHero('terms.dueDayValue', { day: liveDueDay }),
+      value: tHero('terms.dueDayValue', { day: toLocaleDigits(liveDueDay, locale) }),
       sublabel: tHero('terms.contribSub'),
-      kickerClass: 'text-emerald-700 dark:text-[#00ED64]',
+      kickerClass: 'text-emerald-700 dark:text-[#00ED64] classic:text-[#c43c00]',
     },
     {
       key: 'installments',
       kicker: tHero('terms.installmentsKicker'),
       meta: tHero('terms.installmentsMeta'),
-      value: tHero('terms.installmentsValue', { months: liveMaxInstallments }),
+      value: tHero('terms.installmentsValue', {
+        months: toLocaleDigits(liveMaxInstallments, locale),
+      }),
       sublabel: tHero('terms.installmentsSub'),
-      kickerClass: 'text-slate-700 dark:text-slate-200',
+      kickerClass: 'text-slate-700 dark:text-slate-200 classic:text-[#7c2808]',
     },
   ];
 
@@ -209,7 +250,6 @@ export function Hero({
 
 export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
   const tLife = useTranslations('Public.hero.lifecycle');
-  const [lifecycleImgFailed, setLifecycleImgFailed] = useState(false);
 
   return (
     <MotionCard
@@ -222,67 +262,110 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
       }`}
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+        {/* Theme-aware aniconic Islamic capital cycle visual (zero external URLs) */}
         <div className="lg:col-span-5 flex">
-          <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-full min-h-[220px] sm:min-h-[250px] rounded-xl overflow-hidden border border-slate-200/85 dark:border-[#163948] bg-slate-100 dark:bg-[#00151F] shadow-xs">
-            {lifecycleImgFailed ? (
-              <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-500/12 via-emerald-50/70 to-transparent dark:from-emerald-950/45 dark:via-[#02232D] dark:to-transparent flex flex-col items-center justify-center text-center gap-2">
-                <HandCoins className="w-9 h-9 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                  {tLife('fallbackTitle')}
-                </div>
-                <div className="text-[13px] text-slate-500 dark:text-slate-400">
-                  {tLife('fallbackSubtitle')}
-                </div>
-              </div>
-            ) : (
-              <>
-                <img
-                  src={LIFECYCLE_IMAGE_URL}
-                  alt={tLife('caption')}
-                  onError={() => setLifecycleImgFailed(true)}
-                  className="w-full h-full object-cover object-center"
+          <div className="relative w-full min-h-[220px] sm:min-h-[248px] rounded-2xl overflow-hidden border border-emerald-700/18 dark:border-[#13aa52]/28 classic:border-[#f85606]/20 bg-[linear-gradient(140deg,#f1faf6_0%,#dff2ea_55%,#cbe9dc_100%)] dark:bg-[linear-gradient(140deg,#001721_0%,#032b34_56%,#05392c_100%)] classic:bg-[linear-gradient(140deg,#fffcfa_0%,#fff1e6_55%,#fde2cc_100%)] p-5 sm:p-6 flex flex-col justify-between shadow-xs transition-colors duration-300">
+            {/* Subtle Islamic Rub el Hizb corner lattice */}
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-10 -right-10 w-44 h-44 opacity-[0.14] dark:opacity-[0.2] classic:opacity-[0.14] text-emerald-700 dark:text-[#71f6a8] classic:text-[#d9480f]"
+              viewBox="0 0 180 180"
+              fill="none"
+            >
+              <g stroke="currentColor" strokeWidth="1.2">
+                <rect x="40" y="40" width="100" height="100" />
+                <rect x="40" y="40" width="100" height="100" transform="rotate(45 90 90)" />
+                <circle cx="90" cy="90" r="68" strokeDasharray="3 4" />
+                <circle cx="90" cy="90" r="24" />
+              </g>
+            </svg>
+
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-emerald-800 dark:text-[#71f6a8] classic:text-[#b43900]">
+                {tLife('fallbackTitle')}
+              </span>
+              <ShieldCheck
+                className="w-5 h-5 text-emerald-700 dark:text-[#71f6a8] classic:text-[#f85606]"
+                aria-hidden="true"
+              />
+            </div>
+
+            {/* Clean two-stage visual flow diagram */}
+            <div className="relative z-10 grid grid-cols-3 items-center gap-2 my-3">
+              <div className="rounded-xl border border-emerald-700/18 dark:border-[#13aa52]/30 classic:border-[#f85606]/22 bg-white/85 dark:bg-[#042330]/80 classic:bg-white/90 p-3 flex flex-col items-center text-center gap-1.5 shadow-xs">
+                <HandCoins
+                  className="w-5 h-5 text-emerald-700 dark:text-[#71f6a8] classic:text-[#f85606]"
+                  aria-hidden="true"
                 />
-                <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 bg-gradient-to-t from-slate-950/88 via-slate-950/45 to-transparent flex items-end justify-between gap-3">
-                  <span className="text-[13px] font-medium text-white/95">
-                    {tLife('caption')}
+                <span className="text-[11px] font-bold text-slate-900 dark:text-white classic:text-[#212121] leading-tight">
+                  0% Qard
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center justify-center gap-1">
+                <div className="w-full h-px bg-emerald-700/35 dark:bg-[#71f6a8]/45 classic:bg-[#f85606]/40 relative flex items-center justify-center">
+                  <span className="w-7 h-7 rounded-full border border-emerald-700/25 dark:border-[#71f6a8]/35 classic:border-[#f85606]/30 bg-white dark:bg-[#001e2b] classic:bg-white flex items-center justify-center shadow-xs">
+                    <Building2
+                      className="w-3.5 h-3.5 text-emerald-700 dark:text-[#71f6a8] classic:text-[#f85606]"
+                      aria-hidden="true"
+                    />
                   </span>
                 </div>
-              </>
-            )}
+              </div>
+
+              <div className="rounded-xl border border-emerald-700/18 dark:border-[#13aa52]/30 classic:border-[#f85606]/22 bg-white/85 dark:bg-[#042330]/80 classic:bg-white/90 p-3 flex flex-col items-center text-center gap-1.5 shadow-xs">
+                <TrendingUp
+                  className="w-5 h-5 text-emerald-700 dark:text-[#71f6a8] classic:text-[#f85606]"
+                  aria-hidden="true"
+                />
+                <span className="text-[11px] font-bold text-slate-900 dark:text-white classic:text-[#212121] leading-tight">
+                  Halal Asset
+                </span>
+              </div>
+            </div>
+
+            <div className="relative z-10 pt-3 border-t border-emerald-900/12 dark:border-white/12 classic:border-[#f85606]/15 space-y-0.5">
+              <div className="text-xs sm:text-[13px] font-semibold text-emerald-950 dark:text-white classic:text-[#2b1408]">
+                {tLife('caption')}
+              </div>
+              <div className="text-[11px] text-slate-600 dark:text-[#afc2ce] classic:text-[#5c534e]">
+                {tLife('fallbackSubtitle')}
+              </div>
+            </div>
           </div>
         </div>
 
         <div className="lg:col-span-7 flex flex-col justify-center gap-5">
           <div className="space-y-1.5 animate__animated animate__fadeInUp animate__faster">
-            <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
+            <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64] classic:text-[#c43c00]">
               {tLife('eyebrow')}
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white classic:text-[#212121] text-balance">
               {tLife('heading')}
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-[#163948] pt-4 border-t border-slate-200/80 dark:border-[#163948]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-[#163948] classic:divide-[#f85606]/15 pt-4 border-t border-slate-200/80 dark:border-[#163948] classic:border-[#f85606]/15">
             <div className="pb-4 sm:pb-0 sm:pr-6 space-y-2 animate__animated animate__fadeInUp amanah-stagger-1">
-              <div className="font-mono text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
+              <div className="font-mono text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64] classic:text-[#c43c00]">
                 {tLife('stage1Index')}
               </div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white classic:text-[#212121]">
                 {tLife('stage1Title')}
               </h3>
-              <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 classic:text-[#4e392f] leading-relaxed">
                 {tLife('stage1Body')}
               </p>
             </div>
 
             <div className="pt-4 sm:pt-0 sm:pl-6 space-y-2 animate__animated animate__fadeInUp amanah-stagger-2">
-              <div className="font-mono text-[13px] font-semibold text-teal-700 dark:text-teal-300">
+              <div className="font-mono text-[13px] font-semibold text-teal-700 dark:text-teal-300 classic:text-[#9a3412]">
                 {tLife('stage2Index')}
               </div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white classic:text-[#212121]">
                 {tLife('stage2Title')}
               </h3>
-              <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 classic:text-[#4e392f] leading-relaxed">
                 {tLife('stage2Body')}
               </p>
             </div>
