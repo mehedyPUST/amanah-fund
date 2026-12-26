@@ -329,7 +329,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       normalizeRequestedDashboardSection('monthly-contribution', null, memberAccess)
     ).toMatchObject({
       section: 'my-amanah',
-      myAmanahTab: 'contributions',
+      myAmanahTab: 'savings',
       wasRedirected: false,
     });
     expect(

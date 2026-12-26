@@ -108,11 +108,11 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
       '/dashboard?page=monthly-contribution'
     );
     expect(resolveNotificationTargetUrl('contribution_placed_manager', 'admin')).toBe(
-      '/dashboard?page=governance-desk'
+      '/dashboard?page=governance-desk&tab=contributions'
     );
     expect(
       resolveNotificationTargetUrl('loan_vote_requested', 'admin', 'Loan Ready to Initiate Vote')
-    ).toBe('/dashboard?page=governance-desk');
+    ).toBe('/dashboard?page=governance-desk&tab=qard-hasan');
     expect(resolveNotificationTargetUrl('loan_vote_requested', 'member', 'Vote now on Qard Hasan')).toBe(
       '/dashboard?page=voting'
     );
@@ -123,7 +123,7 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
       '/dashboard?page=qard-hasan'
     );
     expect(resolveNotificationTargetUrl('meeting_scheduled', 'member')).toBe(
-      '/dashboard?page=notifications'
+      '/dashboard?page=meetings'
     );
     expect(resolveNotificationTargetUrl('member_code_updated', 'member')).toBe(
       '/dashboard?page=my-profile'

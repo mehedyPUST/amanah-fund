@@ -214,7 +214,7 @@ describe('30-minute automatic meeting reminders', () => {
       'shura@amanah.test',
     ]);
     expect(first.emails[0].html).toContain('https://meet.google.com/shura-room');
-    expect(first.emails[0].subject).toContain('Reminder (25 min)');
+    expect(first.emails[0].subject).toContain('Meeting in 25 min');
     expect(meeting.reminder30ForScheduledFor).toBe(scheduledIso);
     expect(meeting.reminder30SentAt).toBeTruthy();
 

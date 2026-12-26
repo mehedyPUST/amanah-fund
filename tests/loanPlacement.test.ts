@@ -821,14 +821,14 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(handedOver.loan.status).toBe('approved_pending_disbursement');
     expect(handedOver.loan.shuraReviews).toHaveLength(5);
 
-    // queueEmailNotification prepends (newest-first), so handover is inserted after all_signed (lower index)
+    // Single concise borrower notification covers both Shura completion and Accounts handover
     const borrowerNotifications = mockState.emailNotifications.filter(
       (n) => n.recipientUserId === 'u-member-1' && n.relatedId === loan.id
     );
-    const allSignedIdx = borrowerNotifications.findIndex((n) => n.type === 'loan_shura_all_signed');
-    const handoverIdx = borrowerNotifications.findIndex((n) => n.type === 'loan_accounts_handover');
-    expect(handoverIdx).toBeGreaterThanOrEqual(0);
-    expect(allSignedIdx).toBeGreaterThan(handoverIdx);
+    const allSignedNotif = borrowerNotifications.find((n) => n.type === 'loan_shura_all_signed');
+    expect(allSignedNotif).toBeTruthy();
+    expect(allSignedNotif?.subject).toContain('Shura Approved & Sent to Accounts');
+    expect(allSignedNotif?.body).toContain('Forwarded to Accounts Committee');
 
     // Accounts Committee members also notified
     for (const acctId of ['u-acct-1', 'u-acct-2', 'u-acct-3', 'u-acct-4']) {

@@ -161,7 +161,7 @@ describe('groupNotificationsForView', () => {
 
     const adminGroups = groupNotificationsForView(raw, adminViewer);
     expect(adminGroups).toHaveLength(1);
-    expect(adminGroups[0].body).toBe('Assalamu Alaikum, please vote.');
+    expect(adminGroups[0].body).toBe('As-Salamu Alaikum, please vote.');
     expect(adminGroups[0].isUnread).toBe(false);
 
     const memberView = groupNotificationsForView([raw[0]], memberViewer);

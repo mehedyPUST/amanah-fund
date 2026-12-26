@@ -443,9 +443,9 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
       expect(meetingsIdx).toBeLessThan(votingIdx);
     }
 
-    expect(bnMessages.Dashboard.mobile.more).toBe('অন্যান্য');
+    expect(bnMessages.Dashboard.mobile.more).toBe('আরো');
     expect(bnMessages.Dashboard.mobile.governanceLedgerPages).toBe('অন্যান্য');
-    expect(enMessages.Dashboard.mobile.more).toBe('Other');
+    expect(enMessages.Dashboard.mobile.more).toBe('More');
     expect(enMessages.Dashboard.mobile.governanceLedgerPages).toBe('Other');
   });
 

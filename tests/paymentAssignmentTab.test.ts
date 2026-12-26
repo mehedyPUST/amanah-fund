@@ -85,7 +85,7 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
       normalizeRequestedDashboardSection('my-amanah', 'contributions', memberAccess)
     ).toMatchObject({
       section: 'my-amanah',
-      myAmanahTab: 'contributions',
+      myAmanahTab: 'savings',
       wasRedirected: false,
     });
 

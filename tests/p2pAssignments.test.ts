@@ -1670,7 +1670,7 @@ describe('Accounts Committee P2P routing assignments (masik chada & kisti)', () 
       (n) =>
         n.type === 'p2p_assignment_reassignment_needed' &&
         n.recipientUserId === 'u-accounts' &&
-        n.subject.startsWith('P2P Reassignment Required:')
+        n.subject.startsWith('P2P Reassignment Needed:')
     );
     expect(reassignNotif).toBeTruthy();
 
