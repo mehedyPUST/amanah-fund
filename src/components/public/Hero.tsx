@@ -125,7 +125,7 @@ export function Hero({
             <div className="flex flex-wrap items-center gap-2.5">
               <Link
                 href={user ? '/dashboard' : '/signup-and-agreement'}
-                className="group min-h-[44px] sm:min-h-[40px] px-5 py-2 rounded-xl text-sm font-bold bg-gradient-to-r from-[#d4aa48] to-[#edd07c] hover:from-[#dfc064] hover:to-[#f5dd95] text-[#05281e] dark:from-[#00ed64] dark:to-[#13aa52] dark:hover:from-[#71f6a8] dark:hover:to-[#13aa52] dark:text-[#00151f] classic:from-[#f85606] classic:to-[#ff702e] classic:hover:from-[#ff702e] classic:hover:to-[#ff9f6d] classic:text-white shadow-sm shadow-black/25 active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+                className="group min-h-[44px] sm:min-h-[40px] px-5 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white dark:from-[#00ed64] dark:to-[#13aa52] dark:hover:from-[#71f6a8] dark:hover:to-[#13aa52] dark:text-[#00151f] classic:from-[#f85606] classic:to-[#e04800] classic:hover:from-[#e04800] classic:hover:to-[#c43c00] classic:text-white shadow-sm shadow-emerald-700/20 dark:shadow-black/25 classic:shadow-[#f85606]/25 active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
               >
                 {user ? (
                   <>
@@ -145,7 +145,7 @@ export function Hero({
 
               <Link
                 href="/rules"
-                className="min-h-[40px] px-4 py-2 rounded-xl border border-[#d6b662]/45 bg-[#04241c]/55 hover:bg-[#0f4436]/80 text-[#f3e6be] dark:border-[#13aa52]/40 dark:bg-[#001824]/60 dark:hover:bg-[#082b39]/85 dark:text-[#d4e0e7] classic:border-[#ff9f6d]/45 classic:bg-[#2a0b02]/55 classic:hover:bg-[#521805]/80 classic:text-[#ffe4d4] text-sm font-medium transition-colors inline-flex items-center justify-center whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-emerald-700/25 bg-white/80 hover:bg-white text-emerald-900 dark:border-[#13aa52]/40 dark:bg-[#001824]/60 dark:hover:bg-[#082b39]/85 dark:text-[#d4e0e7] classic:border-[#f85606]/30 classic:bg-white/85 classic:hover:bg-white classic:text-[#7c2808] text-sm font-medium transition-colors inline-flex items-center justify-center whitespace-nowrap shrink-0"
               >
                 {tHero('readCharter')}
               </Link>
@@ -156,7 +156,7 @@ export function Hero({
                 <button
                   type="button"
                   onClick={() => scrollToSection('notice-board')}
-                  className="min-h-[36px] py-1 text-sm font-medium text-[#d7ebe4] hover:text-[#edd07c] dark:text-[#d4e0e7] dark:hover:text-[#71f6a8] classic:text-[#ffe4d4] classic:hover:text-[#ffd19c] hover:underline underline-offset-4 transition-colors inline-flex items-center whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[36px] py-1 text-sm font-medium text-emerald-900 hover:text-emerald-700 dark:text-[#d4e0e7] dark:hover:text-[#71f6a8] classic:text-[#5c2c16] classic:hover:text-[#e04800] hover:underline underline-offset-4 transition-colors inline-flex items-center whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {tHero('noticeBoard')}
                 </button>
@@ -165,7 +165,7 @@ export function Hero({
               {!user && (
                 <Link
                   href="/login"
-                  className="min-h-[36px] py-1 text-sm font-medium text-[#d7ebe4] hover:text-[#edd07c] dark:text-[#d4e0e7] dark:hover:text-[#71f6a8] classic:text-[#ffe4d4] classic:hover:text-[#ffd19c] hover:underline underline-offset-4 transition-colors inline-flex items-center whitespace-nowrap shrink-0"
+                  className="min-h-[36px] py-1 text-sm font-medium text-emerald-900 hover:text-emerald-700 dark:text-[#d4e0e7] dark:hover:text-[#71f6a8] classic:text-[#5c2c16] classic:hover:text-[#e04800] hover:underline underline-offset-4 transition-colors inline-flex items-center whitespace-nowrap shrink-0"
                 >
                   {tNav('signIn')}
                 </Link>
@@ -173,7 +173,7 @@ export function Hero({
 
               <Link
                 href="/about"
-                className="min-h-[36px] py-1 text-sm font-medium text-[#cfe3db]/90 hover:text-[#edd07c] dark:text-[#afc2ce] dark:hover:text-[#71f6a8] classic:text-[#ffe4d4]/90 classic:hover:text-[#ffd19c] hover:underline underline-offset-4 transition-colors inline-flex items-center whitespace-nowrap shrink-0"
+                className="min-h-[36px] py-1 text-sm font-medium text-slate-700 hover:text-emerald-700 dark:text-[#afc2ce] dark:hover:text-[#71f6a8] classic:text-[#5c534e] classic:hover:text-[#e04800] hover:underline underline-offset-4 transition-colors inline-flex items-center whitespace-nowrap shrink-0"
               >
                 {tHero('readAbout')}
               </Link>
