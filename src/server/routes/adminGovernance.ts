@@ -1066,7 +1066,7 @@ export function registerAdminGovernanceRoutes(apiRouter: Router): void {
               recipientName: newUser.name,
               recipientUserId: newUser.id,
               subject: `Welcome to ${draft.fundConfig.fundName} — Account Provisioned`,
-              body: `Assalamu Alaikum ${newUser.name}, administrator ${viewer.name} created your cooperative account (${newUser.memberCode}) with role(s): "${assignedRoles.join(', ')}". You can sign in immediately.`,
+              body: `As-Salamu Alaikum ${newUser.name}, ${viewer.name} created your cooperative account (${newUser.memberCode}) with role(s): ${assignedRoles.join(', ')}. You can sign in now.`,
               relatedId: newUser.id,
             });
           }
@@ -1592,7 +1592,7 @@ export function registerAdminGovernanceRoutes(apiRouter: Router): void {
               recipientName: user.name,
               recipientUserId: user.id,
               subject: `Member Account ID Updated: ${memberCodeChangedMeta.previousCode} → ${memberCodeChangedMeta.newCode}`,
-              body: `Assalamu Alaikum ${user.name}, administrator ${viewer.name} updated your official cooperative Member Account ID from ${memberCodeChangedMeta.previousCode} to ${memberCodeChangedMeta.newCode}. Please use ${memberCodeChangedMeta.newCode} going forward for your member records and account verification.`,
+              body: `As-Salamu Alaikum ${user.name}, ${viewer.name} updated your Member ID from ${memberCodeChangedMeta.previousCode} to ${memberCodeChangedMeta.newCode}. Please use ${memberCodeChangedMeta.newCode} going forward.`,
               relatedId: user.id,
             });
           }
@@ -1606,7 +1606,7 @@ export function registerAdminGovernanceRoutes(apiRouter: Router): void {
               recipientName: user.name,
               recipientUserId: user.id,
               subject: `Welcome to ${draft.fundConfig.fundName} — Account Approved`,
-              body: `Assalamu Alaikum ${user.name}, your cooperative membership (${user.memberCode}) has been approved by administrator ${viewer.name}. You may now sign in to submit monthly savings and participate in governance voting.`,
+              body: `As-Salamu Alaikum ${user.name}, your membership (${user.memberCode}) was approved by ${viewer.name}. You can now sign in to access your dashboard.`,
               relatedId: user.id,
             });
           }
@@ -3210,8 +3210,8 @@ export function registerAdminGovernanceRoutes(apiRouter: Router): void {
                 : `${intervalMonths}-Month Contribution Review (${cycleLabel}): Rate Updated from ${effLabel}`;
             const body =
               decision === 'kept'
-                ? `Assalamu Alaikum, following the ${intervalMonths}-month contribution review for ${cycleLabel}, the monthly savings rate remains unchanged at ${prevRateForMonth} ${cfg.currency}.${cleanNote ? ` Note: ${cleanNote}` : ''}`
-                : `Assalamu Alaikum, following the ${intervalMonths}-month contribution review for ${cycleLabel}, the monthly savings target has been updated from ${prevRateForMonth} to ${validatedNewAmount} ${cfg.currency} starting ${effLabel}. Months before ${effLabel} remain unchanged at their prior rate.${cleanNote ? ` Note: ${cleanNote}` : ''}`;
+                ? `As-Salamu Alaikum, after the ${intervalMonths}-month review (${cycleLabel}), monthly savings stays at ${prevRateForMonth} ${cfg.currency}.${cleanNote ? ` Note: ${cleanNote}` : ''}`
+                : `As-Salamu Alaikum, after the ${intervalMonths}-month review (${cycleLabel}), monthly savings updates from ${prevRateForMonth} to ${validatedNewAmount} ${cfg.currency} starting ${effLabel}.${cleanNote ? ` Note: ${cleanNote}` : ''}`;
 
             draft.users
               .filter((u) => u.status === 'active' && !isAdminOnlyUser(u))

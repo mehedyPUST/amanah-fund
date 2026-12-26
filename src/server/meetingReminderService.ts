@@ -5,6 +5,7 @@ import type {
 } from '../types/cooperative.ts';
 import type { DatabaseState } from './database.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
+import { buildAbsoluteUrl } from '../utils/siteUrl.ts';
 import { queueEmailNotification } from './cooperativeService.ts';
 import { getMemberCommitteeAccess } from './loanWorkflowService.ts';
 
@@ -34,15 +35,15 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function formatDhakaMeetingTime(isoString: string): string {
+export function formatDhakaMeetingTime(isoString: string): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return isoString;
   try {
-    return new Intl.DateTimeFormat('en-US', {
+    return `${new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Dhaka',
       dateStyle: 'medium',
       timeStyle: 'short',
-    }).format(date);
+    }).format(date)} BDT`;
   } catch {
     return date.toISOString();
   }
@@ -174,14 +175,24 @@ export function buildMeetingReminderHtml(params: {
 }): string {
   const platformLabel = params.platform || 'Meeting Platform';
   const whereText = [params.platform, params.rawLink].filter(Boolean).join(' · ') || '—';
+  const meetingsPageHref = buildAbsoluteUrl('/dashboard?page=meetings');
   const ctaHtml = params.safeHref
-    ? `<p style="margin:20px 0 12px 0;">
+    ? `<p style="margin:20px 0 8px 0;">
         <a href="${escapeHtml(params.safeHref)}" target="_blank" rel="noopener noreferrer"
-           style="display:inline-block;background:#059669;color:#ffffff;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:10px;font-size:14px;">
+           style="display:inline-block;background:#059669;color:#ffffff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px;font-size:13px;margin-right:8px;">
           Open ${escapeHtml(platformLabel)}
         </a>
+        <a href="${escapeHtml(meetingsPageHref)}" target="_blank" rel="noopener noreferrer"
+           style="display:inline-block;background:#f1f5f9;color:#0f172a;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:8px;font-size:13px;border:1px solid #cbd5e1;">
+          View Meetings
+        </a>
       </p>`
-    : '';
+    : `<p style="margin:20px 0 8px 0;">
+        <a href="${escapeHtml(meetingsPageHref)}" target="_blank" rel="noopener noreferrer"
+           style="display:inline-block;background:#059669;color:#ffffff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px;font-size:13px;">
+          Open Meetings
+        </a>
+      </p>`;
   const agendaPdfHtml = params.agendaPdfHref
     ? `<p style="margin:8px 0 0 0;font-size:13px;color:#334155;">
         Agenda PDF: <a href="${escapeHtml(params.agendaPdfHref)}" target="_blank" rel="noopener noreferrer" style="color:#059669;font-weight:600;">View PDF</a>
@@ -193,26 +204,23 @@ export function buildMeetingReminderHtml(params: {
       </div>`
     : '';
 
-  return `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;color:#0f172a;">
-    <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#059669;">
-      ${escapeHtml(params.fundName)} · Meeting Reminder
+  return `<div style="font-family:'Manrope','Anek Bangla',system-ui,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;color:#0f172a;">
+    <div style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#059669;">
+      ${escapeHtml(params.fundName)} · Meeting in ${params.minutesUntil} min
     </div>
-    <h2 style="margin:8px 0 6px 0;font-size:20px;line-height:1.3;color:#0f172a;">
+    <h2 style="margin:8px 0 6px 0;font-size:19px;line-height:1.3;color:#0f172a;">
       ${escapeHtml(params.title)}
     </h2>
-    <p style="margin:0 0 16px 0;font-size:14px;color:#475569;line-height:1.5;">
-      Assalamu Alaikum ${escapeHtml(params.memberName)}, your scheduled ${escapeHtml(params.audienceLabel)} meeting starts in about <strong>${params.minutesUntil} minute${params.minutesUntil === 1 ? '' : 's'}</strong>.
+    <p style="margin:0 0 14px 0;font-size:14px;color:#475569;line-height:1.5;">
+      As-Salamu Alaikum ${escapeHtml(params.memberName)}, your ${escapeHtml(params.audienceLabel)} meeting starts in <strong>${params.minutesUntil} minute${params.minutesUntil === 1 ? '' : 's'}</strong>.
     </p>
     <div style="padding:12px 14px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:13px;color:#065f46;line-height:1.6;">
-      <div><strong>Time (BDT):</strong> ${escapeHtml(params.formattedWhen)}</div>
+      <div><strong>Time:</strong> ${escapeHtml(params.formattedWhen)}</div>
       <div><strong>Platform:</strong> ${escapeHtml(whereText)}</div>
     </div>
     ${ctaHtml}
     ${agendaHtml}
     ${agendaPdfHtml}
-    <p style="margin:20px 0 0 0;font-size:12px;color:#64748b;">
-      Please join on time. Open the Meetings section in your dashboard for full details and RSVP status.
-    </p>
   </div>`;
 }
 
@@ -256,18 +264,18 @@ export function applyMeetingRemindersToState(
     meeting.reminder30ForScheduledFor = meeting.scheduledFor;
     meetingsNotified += 1;
 
-    const subject = `Reminder (${minutesUntil} min): ${meeting.title}`;
+    const meetingsUrl = buildAbsoluteUrl('/dashboard?page=meetings');
+    const subject = `Meeting in ${minutesUntil} min: ${meeting.title}`;
     for (const member of recipients) {
       const text =
-        `Assalamu Alaikum ${member.name},\n\n` +
-        `Reminder: Your scheduled ${audienceLabel} meeting starts in about ${minutesUntil} minute${minutesUntil === 1 ? '' : 's'}.\n\n` +
-        `Title: ${meeting.title}\n` +
-        `When (BDT): ${formattedWhen}\n` +
+        `As-Salamu Alaikum ${member.name},\n` +
+        `${audienceLabel} meeting starts in ${minutesUntil} min.\n` +
+        `When: ${formattedWhen}\n` +
         `Platform: ${whereLabel}` +
-        (safeHref ? `\nJoin Link: ${safeHref}` : '') +
+        (safeHref ? `\nJoin: ${safeHref}` : '') +
         (meeting.agenda ? `\nAgenda: ${meeting.agenda}` : '') +
         agendaPdfLine +
-        `\n\nPlease open Meetings in your dashboard to join on time.`;
+        `\nMeetings: ${meetingsUrl}`;
 
       queueEmailNotification(state, {
         type: 'meeting_scheduled',

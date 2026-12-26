@@ -200,7 +200,7 @@ apiRouter.post(
               subject: isReissue
                 ? `Updated Payment Order Issued (${monthLabel} · Rev ${nextBatch.version})`
                 : `Monthly Payment Order Issued (${monthLabel})`,
-              body: `Assalamu Alaikum ${member.name}, Accounts Committee (${viewer.memberCode}) has ${isReissue ? 'updated and re-issued' : 'officially issued'} the Monthly Payment Order list for ${monthLabel}. ${detailText}${nextBatch.note ? ` Note: "${nextBatch.note}"` : ''} Open Monthly Payment Orders in your dashboard to view details or download the PDF.`,
+              body: `As-Salamu Alaikum ${member.name}, Accounts Committee ${isReissue ? 'updated' : 'issued'} the ${monthLabel} Monthly Payment Order. ${detailText}${nextBatch.note ? ` Note: "${nextBatch.note}"` : ''} Open Payment Orders to view or download PDF.`,
               relatedId: requestedMonth,
             });
             notifiedCount += 1;

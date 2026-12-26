@@ -1,4 +1,6 @@
 import type { Router } from 'express';
+import { buildAbsoluteUrl } from '../../utils/siteUrl.ts';
+import { formatDhakaMeetingTime } from '../meetingReminderService.ts';
 import {
   appendAuditLog,
   broadcastRealtimeEvent,
@@ -657,8 +659,9 @@ apiRouter.post(
         const audienceLabel = getMeetingAudienceLabel(audience);
         const recipients = resolveMeetingRecipients(draft, meeting, viewer.id);
 
-        const whenLabel = normalizedScheduledFor;
+        const whenLabel = formatDhakaMeetingTime(normalizedScheduledFor);
         const whereLabel = [platform, platformLink || locationOrLink].filter(Boolean).join(' · ');
+        const meetingsUrl = buildAbsoluteUrl('/dashboard?page=meetings');
         const agendaPdfLine = meeting.agendaPdfUrl
           ? `\nAgenda PDF: ${meeting.agendaPdfUrl}`
           : '';
@@ -669,7 +672,7 @@ apiRouter.post(
             recipientName: member.name,
             recipientUserId: member.id,
             subject: `Meeting scheduled: ${title}`,
-            body: `Assalamu Alaikum ${member.name},\n\n${viewer.name} scheduled a meeting for ${audienceLabel}.\n\nTitle: ${title}\nWhen: ${whenLabel}\nPlatform: ${whereLabel}\nAgenda: ${meeting.agenda}${agendaPdfLine}\n\nPlease open Meetings to RSVP (InshaAllah join, busy, reschedule request, or other).`,
+            body: `${audienceLabel} meeting by ${viewer.name}\nWhen: ${whenLabel}\nPlatform: ${whereLabel}\nAgenda: ${meeting.agenda}${agendaPdfLine}\nRSVP: ${meetingsUrl}`,
             relatedId: meeting.id,
           });
         });
@@ -825,14 +828,13 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
         const fundName = draft.fundConfig?.fundName || 'Amanah Cooperative';
         const subject = `Reschedule request: ${meeting.title}`;
 
+        const formattedWhen = formatDhakaMeetingTime(meeting.scheduledFor);
+        const meetingsUrl = buildAbsoluteUrl('/dashboard?page=meetings');
         for (const recipient of recipients) {
           const bodyText =
-            `Assalamu Alaikum ${recipient.name},\n\n` +
-            `${viewer.name} (${viewer.memberCode || 'Member'}) requested to reschedule your meeting.\n\n` +
-            `Meeting: ${meeting.title}\n` +
-            `Current Time: ${meeting.scheduledFor}\n` +
-            `Note: ${note}\n\n` +
-            `Please open your Committee Desk or Meetings page to reschedule or mark "Sorry, it's not possible".`;
+            `${viewer.name} requested to reschedule "${meeting.title}" (${formattedWhen}).\n` +
+            `Note: ${note}\n` +
+            `Respond: ${meetingsUrl}`;
 
           queueEmailNotification(draft, {
             type: 'meeting_scheduled',
@@ -1007,13 +1009,14 @@ apiRouter.post(
             .join(' · ');
           const subject = `Meeting rescheduled: ${meeting.title}`;
           for (const member of recipients) {
+            const newWhenLabel = formatDhakaMeetingTime(normalizedNewScheduledFor);
+            const meetingsUrl = buildAbsoluteUrl('/dashboard?page=meetings');
             const bodyText =
-              `Assalamu Alaikum ${member.name},\n\n` +
-              `${viewer.name} rescheduled "${meeting.title}".\n\n` +
-              `New Time: ${normalizedNewScheduledFor}\n` +
+              `${viewer.name} rescheduled "${meeting.title}".\n` +
+              `New Time: ${newWhenLabel}\n` +
               `Platform: ${whereLabel}\n` +
-              (resolutionNote ? `Host Note: ${resolutionNote}\n` : '') +
-              `\nPlease open Meetings to review the updated schedule and confirm your RSVP.`;
+              (resolutionNote ? `Note: ${resolutionNote}\n` : '') +
+              `RSVP: ${meetingsUrl}`;
 
             queueEmailNotification(draft, {
               type: 'meeting_scheduled',
@@ -1065,11 +1068,12 @@ apiRouter.post(
           );
           if (requester) {
             const subject = `Reschedule update: ${meeting.title}`;
+            const currentWhenLabel = formatDhakaMeetingTime(meeting.scheduledFor);
+            const meetingsUrl = buildAbsoluteUrl('/dashboard?page=meetings');
             const bodyText =
-              `Assalamu Alaikum ${requester.name},\n\n` +
-              `Regarding your reschedule request for "${meeting.title}" (${meeting.scheduledFor}):\n\n` +
-              `Host Response: ${finalNote}\n\n` +
-              `Please open Meetings for full schedule details.`;
+              `Reschedule request for "${meeting.title}" (${currentWhenLabel}).\n` +
+              `Host Note: ${finalNote}\n` +
+              `Details: ${meetingsUrl}`;
 
             queueEmailNotification(draft, {
               type: 'meeting_scheduled',
@@ -1354,6 +1358,8 @@ apiRouter.patch(
           const agendaPdfLine = target.agendaPdfUrl
             ? `\nAgenda PDF: ${target.agendaPdfUrl}`
             : '';
+          const updatedWhenLabel = formatDhakaMeetingTime(target.scheduledFor);
+          const meetingsUrl = buildAbsoluteUrl('/dashboard?page=meetings');
           recipients.forEach((member) => {
             queueEmailNotification(draft, {
               type: 'meeting_scheduled',
@@ -1361,7 +1367,7 @@ apiRouter.patch(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Meeting updated: ${target.title}`,
-              body: `Assalamu Alaikum ${member.name},\n\n${viewer.name} updated the scheduled meeting for ${audienceLabel}.\n\nTitle: ${target.title}\nWhen: ${target.scheduledFor}\nPlatform: ${whereLabel}\nAgenda: ${target.agenda}${agendaPdfLine}\n\nPlease open Meetings to review the updated schedule and confirm your RSVP.`,
+              body: `${audienceLabel} meeting updated by ${viewer.name}\nWhen: ${updatedWhenLabel}\nPlatform: ${whereLabel}\nAgenda: ${target.agenda}${agendaPdfLine}\nRSVP: ${meetingsUrl}`,
               relatedId: target.id,
             });
           });
@@ -1535,10 +1541,11 @@ apiRouter.patch(
               : status === 'completed'
                 ? `Meeting completed: ${target.title}`
                 : `Meeting rescheduled / reopened: ${target.title}`;
+          const formattedWhen = formatDhakaMeetingTime(target.scheduledFor);
           const messageBody = (memberName: string) =>
             status === 'cancelled'
-              ? `Assalamu Alaikum ${memberName},\n\n${viewer.name} cancelled the following scheduled meeting.\n\nTitle: ${target.title}\nOriginal Time: ${target.scheduledFor}\nPlatform: ${whereLabel}\n\nPlease check Meetings for any future updates.`
-              : `Assalamu Alaikum ${memberName},\n\n${viewer.name} updated the status of "${target.title}" to ${status}.\n\nWhen: ${target.scheduledFor}\nPlatform: ${whereLabel}\n\nPlease open Meetings for details.`;
+              ? `As-Salamu Alaikum ${memberName},\n\n${viewer.name} cancelled "${target.title}" (was scheduled for ${formattedWhen}${whereLabel ? ` · ${whereLabel}` : ''}). Check Meetings for updates.`
+              : `As-Salamu Alaikum ${memberName},\n\n${viewer.name} marked "${target.title}" as ${status} (${formattedWhen}${whereLabel ? ` · ${whereLabel}` : ''}). Open Meetings for details.`;
 
           recipients.forEach((member) => {
             queueEmailNotification(draft, {

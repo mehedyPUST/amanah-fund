@@ -20,7 +20,9 @@ import type {
   UserRole,
 } from '../types/cooperative.ts';
 import { getCommitteeDeskUrlSlug } from '../utils/navigation.ts';
+import { normalizeIslamicGreeting } from '../utils/greeting.ts';
 import { userHasRole } from '../utils/roles.ts';
+import { buildAbsoluteUrl } from '../utils/siteUrl.ts';
 import { updateDatabaseState, type DatabaseState } from './database.ts';
 import { getMemberCommitteeAccess, type CommitteeAccessSummary } from './loanWorkflowService.ts';
 
@@ -289,8 +291,11 @@ export interface NotificationTargetOptions {
   isMember?: boolean;
 }
 
-function appendPushRoleParam(url: string, role?: SessionRole | null): string {
+function setOrAppendPushRoleParam(url: string, role?: SessionRole | null): string {
   if (!role) return url;
+  if (/[?&]role=/.test(url)) {
+    return url.replace(/([?&]role=)[^&]*/, `$1${encodeURIComponent(role)}`);
+  }
   const separator = url.includes('?') ? '&' : '?';
   return `${url}${separator}role=${encodeURIComponent(role)}`;
 }
@@ -314,11 +319,13 @@ export function resolveNotificationTargetUrl(
       case 'member_code_updated':
         return '/dashboard?page=my-profile';
       case 'contribution_placed_manager':
-        return isStaff ? '/dashboard?page=governance-desk' : '/dashboard?page=monthly-contribution';
+        return isStaff ? '/dashboard?page=governance-desk&tab=contributions' : '/dashboard?page=monthly-contribution';
       case 'p2p_payment_assigned':
         return lower.includes('installment') || subject.includes('কিস্তি')
           ? '/dashboard?page=qard-hasan'
           : '/dashboard?page=monthly-contribution';
+      case 'p2p_transfer_ack_requested':
+        return '/dashboard?page=fund-overview';
       case 'p2p_assignment_reassignment_needed':
         return isStaff ? '/dashboard?page=governance-desk&tab=p2p-routing' : '/dashboard?page=notifications';
       case 'p2p_assignment_payment_details':
@@ -331,7 +338,7 @@ export function resolveNotificationTargetUrl(
           : '/dashboard?page=monthly-contribution';
       case 'loan_vote_requested':
         if (isStaff && (lower.includes('initiate vote') || lower.includes('ready to initiate'))) {
-          return '/dashboard?page=governance-desk';
+          return '/dashboard?page=governance-desk&tab=qard-hasan';
         }
         return '/dashboard?page=voting';
       case 'decision_vote_requested':
@@ -351,6 +358,7 @@ export function resolveNotificationTargetUrl(
       case 'profit_distribution_notice':
         return '/dashboard?page=my-amanah';
       case 'meeting_scheduled':
+        return '/dashboard?page=meetings';
       case 'cooperative_notice':
       default:
         return '/dashboard?page=notifications';
@@ -384,44 +392,51 @@ export function resolveNotificationTargetUrl(
   };
 
   if (options.targetRole) {
-    // Allow explicit caller override when needed
-    const base = resolveNotificationTargetUrl(type, recipientRole, subject);
-    return appendPushRoleParam(base, options.targetRole);
+    // Preserve committee-desk tab routing and apply explicit caller role override cleanly
+    const resolvedWithContext = resolveNotificationTargetUrl(type, recipientRole, subject, {
+      ...options,
+      targetRole: undefined,
+    });
+    return setOrAppendPushRoleParam(resolvedWithContext, options.targetRole);
   }
 
   switch (type) {
     case 'signup_pending_admin':
     case 'profile_update_requested':
       return isAdmin
-        ? appendPushRoleParam('/dashboard?page=member-registry', 'admin')
+        ? setOrAppendPushRoleParam('/dashboard?page=member-registry', 'admin')
         : '/dashboard?page=notifications';
     case 'profile_update_reviewed':
     case 'member_code_updated':
       // Committee-only sidebars hide my-profile, so switch to member only when needed
       return !isAdmin && hasMemberRole && (isShura || isAccounts || isBankHolder)
-        ? appendPushRoleParam('/dashboard?page=my-profile', 'member')
+        ? setOrAppendPushRoleParam('/dashboard?page=my-profile', 'member')
         : '/dashboard?page=my-profile';
     case 'contribution_placed_manager': {
       const reviewerRole = pickDepositReviewerRole();
       if (reviewerRole) {
-        return appendPushRoleParam(
+        return setOrAppendPushRoleParam(
           `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=contributions`,
           reviewerRole
         );
       }
-      return appendPushRoleParam('/dashboard?page=monthly-contribution', personalRoleParam);
+      return setOrAppendPushRoleParam('/dashboard?page=monthly-contribution', personalRoleParam);
     }
     case 'p2p_payment_assigned': {
       const targetPage =
         lower.includes('installment') || subject.includes('কিস্তি')
           ? '/dashboard?page=qard-hasan'
           : '/dashboard?page=monthly-contribution';
-      return appendPushRoleParam(targetPage, personalRoleParam);
+      return setOrAppendPushRoleParam(targetPage, personalRoleParam);
     }
+    case 'p2p_transfer_ack_requested':
+      return hasMemberRole
+        ? setOrAppendPushRoleParam('/dashboard?page=fund-overview', personalRoleParam)
+        : '/dashboard?page=fund-overview';
     case 'p2p_assignment_reassignment_needed': {
       const reviewerRole = pickAccountsOrAdminRole();
       if (reviewerRole) {
-        return appendPushRoleParam(
+        return setOrAppendPushRoleParam(
           `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=p2p-routing`,
           reviewerRole
         );
@@ -430,34 +445,34 @@ export function resolveNotificationTargetUrl(
     }
     case 'p2p_assignment_payment_details':
       return hasMemberRole
-        ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+        ? setOrAppendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
         : '/dashboard?page=notifications';
     case 'contribution_accepted':
     case 'contribution_rejected':
     case 'monthly_contribution_reminder':
       return hasMemberRole
-        ? appendPushRoleParam('/dashboard?page=monthly-contribution', personalRoleParam)
+        ? setOrAppendPushRoleParam('/dashboard?page=monthly-contribution', personalRoleParam)
         : '/dashboard?page=notifications';
     case 'loan_shura_review_requested': {
       const reviewerRole = pickShuraOrAdminRole();
       if (reviewerRole) {
-        return appendPushRoleParam(
+        return setOrAppendPushRoleParam(
           `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=qard-hasan`,
           reviewerRole
         );
       }
       return hasMemberRole
-        ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+        ? setOrAppendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
         : '/dashboard?page=notifications';
     }
     case 'loan_accounts_handover': {
       if (lower.includes('cheque disbursement ready')) {
         if (isBankHolder) {
-          return appendPushRoleParam('/dashboard?page=bank-desk&tab=contributions', 'bank_holder');
+          return setOrAppendPushRoleParam('/dashboard?page=bank-desk&tab=contributions', 'bank_holder');
         }
         const accountsRole = pickAccountsOrAdminRole();
         if (accountsRole) {
-          return appendPushRoleParam(
+          return setOrAppendPushRoleParam(
             `/dashboard?page=${getCommitteeDeskUrlSlug(accountsRole)}&tab=qard-hasan`,
             accountsRole
           );
@@ -466,13 +481,13 @@ export function resolveNotificationTargetUrl(
       if (lower.includes('accounts disbursement required')) {
         const accountsRole = pickAccountsOrAdminRole();
         if (accountsRole) {
-          return appendPushRoleParam(
+          return setOrAppendPushRoleParam(
             `/dashboard?page=${getCommitteeDeskUrlSlug(accountsRole)}&tab=qard-hasan`,
             accountsRole
           );
         }
         if (isBankHolder) {
-          return appendPushRoleParam('/dashboard?page=bank-desk&tab=contributions', 'bank_holder');
+          return setOrAppendPushRoleParam('/dashboard?page=bank-desk&tab=contributions', 'bank_holder');
         }
       }
       if (
@@ -481,18 +496,18 @@ export function resolveNotificationTargetUrl(
         options.isBorrowerOfRelatedLoan
       ) {
         return hasMemberRole
-          ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+          ? setOrAppendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
           : '/dashboard?page=notifications';
       }
       const fallbackAccountsRole = pickAccountsOrAdminRole();
       if (fallbackAccountsRole) {
-        return appendPushRoleParam(
+        return setOrAppendPushRoleParam(
           `/dashboard?page=${getCommitteeDeskUrlSlug(fallbackAccountsRole)}&tab=qard-hasan`,
           fallbackAccountsRole
         );
       }
       return hasMemberRole
-        ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+        ? setOrAppendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
         : '/dashboard?page=notifications';
     }
     case 'loan_vote_requested': {
@@ -505,7 +520,7 @@ export function resolveNotificationTargetUrl(
               ? 'admin'
               : null;
         if (deskRole) {
-          return appendPushRoleParam(
+          return setOrAppendPushRoleParam(
             `/dashboard?page=${getCommitteeDeskUrlSlug(deskRole)}&tab=qard-hasan`,
             deskRole
           );
@@ -513,18 +528,18 @@ export function resolveNotificationTargetUrl(
       }
       // voting is visible in admin, shura_member, and member (hidden in accounts_committee / bank_holder)
       if (isShura && (isAccounts || isBankHolder)) {
-        return appendPushRoleParam('/dashboard?page=voting', 'shura_member');
+        return setOrAppendPushRoleParam('/dashboard?page=voting', 'shura_member');
       }
       return !isAdmin && !isShura && hasMemberRole
-        ? appendPushRoleParam('/dashboard?page=voting', 'member')
+        ? setOrAppendPushRoleParam('/dashboard?page=voting', 'member')
         : '/dashboard?page=voting';
     }
     case 'decision_vote_requested':
       if (isShura && (isAccounts || isBankHolder)) {
-        return appendPushRoleParam('/dashboard?page=voting', 'shura_member');
+        return setOrAppendPushRoleParam('/dashboard?page=voting', 'shura_member');
       }
       return !isAdmin && !isShura && hasMemberRole
-        ? appendPushRoleParam('/dashboard?page=voting', 'member')
+        ? setOrAppendPushRoleParam('/dashboard?page=voting', 'member')
         : '/dashboard?page=voting';
     case 'loan_repayment_notice': {
       if (
@@ -534,7 +549,7 @@ export function resolveNotificationTargetUrl(
       ) {
         const reviewerRole = pickDepositReviewerRole();
         if (reviewerRole) {
-          return appendPushRoleParam(
+          return setOrAppendPushRoleParam(
             `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=installments`,
             reviewerRole
           );
@@ -543,14 +558,14 @@ export function resolveNotificationTargetUrl(
       if (lower.includes('reschedule request')) {
         const reviewerRole = pickAccountsOrAdminRole();
         if (reviewerRole) {
-          return appendPushRoleParam(
+          return setOrAppendPushRoleParam(
             `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=qard-hasan`,
             reviewerRole
           );
         }
       }
       return hasMemberRole
-        ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+        ? setOrAppendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
         : '/dashboard?page=notifications';
     }
     case 'loan_shura_declined':
@@ -560,11 +575,11 @@ export function resolveNotificationTargetUrl(
     case 'loan_rejected_notice':
     case 'loan_repayment_rejected':
       return hasMemberRole
-        ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
+        ? setOrAppendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
         : '/dashboard?page=notifications';
     case 'profit_distribution_notice':
       return hasMemberRole
-        ? appendPushRoleParam('/dashboard?page=my-amanah', personalRoleParam)
+        ? setOrAppendPushRoleParam('/dashboard?page=my-amanah', personalRoleParam)
         : '/dashboard?page=notifications';
     case 'meeting_scheduled':
     case 'cooperative_notice':
@@ -588,6 +603,20 @@ const INVALID_TOKEN_ERROR_CODES = new Set([
   'messaging/invalid-registration-token',
   'messaging/mismatched-credential',
 ]);
+
+function truncateAtWordBoundary(text: string, maxLen: number): string {
+  if (text.length <= maxLen) return text;
+  const sliced = text.slice(0, Math.max(1, maxLen - 1));
+  const lastSpace = sliced.lastIndexOf(' ');
+  const trimmed = lastSpace > maxLen * 0.6 ? sliced.slice(0, lastSpace) : sliced;
+  return `${trimmed.trimEnd()}…`;
+}
+
+export function formatConcisePushText(raw: string, maxLen = 180): string {
+  const collapsed = raw.replace(/\s+/g, ' ').trim();
+  const greeted = normalizeIslamicGreeting(collapsed, { ensurePrefix: true });
+  return truncateAtWordBoundary(greeted, maxLen);
+}
 
 async function sendMulticastPush(
   tokens: string[],
@@ -618,8 +647,11 @@ async function sendMulticastPush(
   let failedCount = 0;
   let lastError: string | undefined;
 
-  const cleanTitle = payload.title.slice(0, 120);
-  const cleanBody = payload.body.slice(0, 240);
+  const cleanTitle = truncateAtWordBoundary(payload.title.replace(/\s+/g, ' ').trim(), 100);
+  const cleanBody = formatConcisePushText(payload.body, 180);
+  const absoluteLink = payload.url.startsWith('http')
+    ? payload.url
+    : buildAbsoluteUrl(payload.url);
 
   for (let i = 0; i < tokens.length; i += 500) {
     const chunk = tokens.slice(i, i + 500);
@@ -650,7 +682,7 @@ async function sendMulticastPush(
           renotify: true,
         },
         fcmOptions: {
-          link: payload.url,
+          link: absoluteLink,
         },
       },
       android: {
@@ -852,8 +884,8 @@ export async function sendTestPushToUser(
   const user = state.users.find((u) => u.id === userId);
   const memberName = user?.name || 'Member';
   const result = await sendMulticastPush(userTokens, {
-    title: 'Amanah Push Notifications Active',
-    body: `Assalamu Alaikum ${memberName}, real-time cooperative & Qard Hasan push alerts are connected on this device.`,
+    title: 'Amanah Alerts Connected',
+    body: `As-Salamu Alaikum ${memberName}, push notifications are active on this device.`,
     url: '/dashboard?page=notifications',
     tag: `amanah-push-test-${userId}`,
     data: {

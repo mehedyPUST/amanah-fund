@@ -92,7 +92,7 @@ apiRouter.post(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Cooperative Notice: ${title}`,
-              body: `${viewer.name} (${viewer.role}) posted a ${priority} cooperative notice: "${title}". ${body}`,
+              body: `As-Salamu Alaikum ${member.name}, ${viewer.name} posted a ${priority} notice: "${title}". ${body}`,
               relatedId: notice.id,
             });
           });

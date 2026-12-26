@@ -94,6 +94,7 @@ import {
   sanitizeShuraReviewsForViewer,
   sanitizeSignedLoanDocumentForViewer,
 } from './loanWorkflowService.ts';
+import { normalizeIslamicGreeting } from '../utils/greeting.ts';
 
 export function queueEmailNotification(
   state: DatabaseState,
@@ -114,7 +115,7 @@ export function queueEmailNotification(
     recipientName: params.recipientName,
     recipientUserId: params.recipientUserId,
     subject: params.subject,
-    body: params.body,
+    body: normalizeIslamicGreeting(params.body, { ensurePrefix: true }),
     deliveryChannel: 'in_app_outbox',
     deliveryStatus: 'queued',
     relatedId: params.relatedId,
@@ -249,8 +250,8 @@ export function applyOverdueChecksToState(
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
-              subject: `Overdue Installment Reminder: ${loan.applicationId || loan.id} Installment #${inst.installmentNumber}`,
-              body: `Assalamu Alaikum ${borrower.name}, installment #${inst.installmentNumber} (${inst.amount} ${state.fundConfig.currency}) for Qard Hasan loan ${loan.applicationId || loan.id} passed its due date (${inst.dueDate}). Please submit your Bank/MFS repayment reference in the Qard Hasan tab.`,
+              subject: `Overdue Installment #${inst.installmentNumber} (${loan.applicationId || loan.id})`,
+              body: `Installment #${inst.installmentNumber} (${inst.amount} ${state.fundConfig.currency}) was due ${inst.dueDate}. Submit repayment in Qard Hasan.`,
               relatedId: `${loan.id}#${inst.installmentNumber}`,
             });
           }

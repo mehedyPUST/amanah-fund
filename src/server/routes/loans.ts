@@ -640,8 +640,8 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
             recipientEmail: borrower.email,
             recipientName: borrower.name,
             recipientUserId: borrower.id,
-            subject: `Shura Committee Declined Application (${appId})`,
-            body: `Assalamu Alaikum ${borrower.name}, your Qard Hasan application (${appId}) was declined by the Shura Committee with reason: "${reason}". It has NOT been forwarded to the Accounts Committee. From your Qard Hasan dashboard you may either Acknowledge & Dismiss it, or Appeal / Resend it for reconsideration.`,
+            subject: `Shura Declined Application (${appId})`,
+            body: `${appId} was declined by Shura: "${reason}". Open Qard Hasan to acknowledge or appeal.`,
             relatedId: loan.id,
           });
         }
@@ -674,19 +674,6 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
         ) {
           reachedAllSignatures = true;
 
-          // Push notification BEFORE forwarding to Accounts Committee
-          if (borrower) {
-            queueEmailNotification(draft, {
-              type: 'loan_shura_all_signed',
-              recipientEmail: borrower.email,
-              recipientName: borrower.name,
-              recipientUserId: borrower.id,
-              subject: `All ${approveCount} Shura Signatures Verified (${appId})`,
-              body: `Assalamu Alaikum ${borrower.name}, all ${approveCount} Shura Committee members have signed your Qard Hasan application (${appId}). Preparing transfer to the Accounts Committee.`,
-              relatedId: loan.id,
-            });
-          }
-
           loan.status = 'approved_pending_disbursement';
           loan.approvedAt = reviewedAt;
           loan.shuraCompletedAt = reviewedAt;
@@ -697,15 +684,15 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
             nowIso: reviewedAt,
           });
 
-          // Push notification AFTER forwarding to Accounts Committee
+          // Single concise borrower notification covering both Shura completion and Accounts handover
           if (borrower) {
             queueEmailNotification(draft, {
-              type: 'loan_accounts_handover',
+              type: 'loan_shura_all_signed',
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
-              subject: `Forwarded to Accounts Committee (${appId})`,
-              body: `Assalamu Alaikum ${borrower.name}, your signed Qard Hasan application (${appId}) for ${loan.amount} ${currency} has now been forwarded to the Accounts Committee for Bank/MFS disbursement.`,
+              subject: `Shura Approved & Sent to Accounts (${appId})`,
+              body: `All ${approveCount} Shura members signed ${appId} (${loan.amount} ${currency}). Forwarded to Accounts Committee for disbursement.`,
               relatedId: loan.id,
             });
           }
@@ -728,7 +715,7 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
               recipientName: accUser.name,
               recipientUserId: accUser.id,
               subject: `Accounts Disbursement Required: ${loan.borrowerName} (${appId})`,
-              body: `All ${approveCount} Shura Committee members signed ${loan.borrowerName}'s Qard Hasan application (${appId}) for ${loan.amount} ${currency}. Please disburse via Bank or MFS in Qard Hasan → Accounts Committee Disbursement.`,
+              body: `${loan.borrowerName}'s ${appId} (${loan.amount} ${currency}) has all ${approveCount} Shura signatures. Open Accounts Desk to disburse.`,
               relatedId: loan.id,
             });
           });
@@ -2098,8 +2085,8 @@ apiRouter.post(
               ? `Qard Hasan Vote Passed (${approveCount} Approve / ${rejectCount} Reject): ${loan.applicationId || loan.id}`
               : `Qard Hasan Vote Closed — Not Approved: ${loan.applicationId || loan.id}`,
             body: passed
-              ? `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the Qard Hasan vote result for ${loan.applicationId || loan.id} (${approveCount} approve vs ${rejectCount} reject). Your request is approved and awaiting Accounts Committee disbursement confirmation (fund balance will deduct upon confirmation).`
-              : `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the vote result for ${loan.applicationId || loan.id} (${approveCount} approve vs ${rejectCount} reject; ${loan.requiredApprovals} required). The request was not approved.`,
+              ? `As-Salamu Alaikum ${borrower.name}, vote result for ${loan.applicationId || loan.id} is out (${approveCount}–${rejectCount}). Approved and awaiting Accounts disbursement.`
+              : `As-Salamu Alaikum ${borrower.name}, vote result for ${loan.applicationId || loan.id} is out (${approveCount}–${rejectCount}; ${loan.requiredApprovals} required). Request not approved.`,
             relatedId: loan.id,
           });
         }
@@ -2259,8 +2246,8 @@ apiRouter.patch(
                 : `Qard Hasan Request Declined: ${loan.applicationId || loan.id}`,
             body:
               decision === 'approve'
-                ? `Assalamu Alaikum ${borrower.name}, your Qard Hasan request (${loan.applicationId || loan.id}) for ${loan.amount} ${draft.fundConfig.currency} has been approved during administrative review by ${viewer.name} and queued for treasury disbursement.${reviewNote ? ` Note: ${reviewNote}` : ''}`
-                : `Assalamu Alaikum ${borrower.name}, your Qard Hasan request (${loan.applicationId || loan.id}) for ${loan.amount} ${draft.fundConfig.currency} was declined during administrative review by ${viewer.name}.${reviewNote ? ` Reason: ${reviewNote}` : ''}`,
+                ? `As-Salamu Alaikum ${borrower.name}, your Qard Hasan (${loan.applicationId || loan.id}, ${loan.amount} ${draft.fundConfig.currency}) was approved by ${viewer.name} and queued for disbursement.${reviewNote ? ` Note: ${reviewNote}` : ''}`
+                : `As-Salamu Alaikum ${borrower.name}, your Qard Hasan (${loan.applicationId || loan.id}, ${loan.amount} ${draft.fundConfig.currency}) was declined by ${viewer.name}.${reviewNote ? ` Reason: ${reviewNote}` : ''}`,
             relatedId: loan.id,
           });
         }
@@ -2447,7 +2434,7 @@ apiRouter.post(
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Qard Hasan Carried Forward to ${nextMonthKey} (${loan.applicationId || loan.id})`,
-              body: `Assalamu Alaikum ${borrower.name}, due to ${plan.monthKey} monthly collection capacity and urgent application priority order, Accounts Committee scheduled your Qard Hasan (${loan.applicationId || loan.id}, ${loan.amount} ${draft.fundConfig.currency}) for priority review in ${nextMonthKey}.`,
+              body: `As-Salamu Alaikum ${borrower.name}, due to ${plan.monthKey} capacity and priority order, your Qard Hasan (${loan.applicationId || loan.id}, ${loan.amount} ${draft.fundConfig.currency}) is scheduled for ${nextMonthKey}.`,
               relatedId: loan.id,
             });
           }
@@ -2587,7 +2574,7 @@ apiRouter.post(
             recipientName: shuraUser.name,
             recipientUserId: shuraUser.id,
             subject: `Priority Re-Order Requested by Accounts Committee (${returnedLoans.length})`,
-            body: `Assalamu Alaikum ${shuraUser.name}, Accounts Committee member ${viewer.name} returned ${returnedLoans.length} approved Qard Hasan application(s) (${appIds}) for priority re-ordering. Total demand: ${totalDemand} ${draft.fundConfig.currency} vs. ${monthKey} collection goal: ${collectionGoal} ${draft.fundConfig.currency}. Reason: "${reason}". Please waitlist next-month applications or mark eligible ones for central fund cheque disbursement.`,
+            body: `As-Salamu Alaikum ${shuraUser.name}, ${viewer.name} returned ${returnedLoans.length} Qard Hasan application(s) (${appIds}) for priority re-ordering. Demand: ${totalDemand} vs. ${monthKey} goal: ${collectionGoal} ${draft.fundConfig.currency}. Reason: "${reason}".`,
             relatedId: returnedLoans[0].id,
           });
         }
@@ -2744,7 +2731,7 @@ apiRouter.post(
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Qard Hasan Waitlisted for ${nextMonthKey} (${appId})`,
-              body: `Assalamu Alaikum ${borrower.name}, following priority review against this month's collection goal, Shura Committee placed your Qard Hasan application (${appId}, ${loan.amount} ${draft.fundConfig.currency}) on the waiting list for ${nextMonthKey}.`,
+              body: `As-Salamu Alaikum ${borrower.name}, after priority review, Shura placed your Qard Hasan (${appId}, ${loan.amount} ${draft.fundConfig.currency}) on the ${nextMonthKey} waitlist.`,
               relatedId: loan.id,
             });
           }
@@ -2811,7 +2798,7 @@ apiRouter.post(
               recipientName: holder.name,
               recipientUserId: holder.id,
               subject: `Cheque Disbursement Ready: ${appId} (${loan.amount} ${draft.fundConfig.currency})`,
-              body: `Assalamu Alaikum ${holder.name}, Shura Committee member ${viewer.name} marked Qard Hasan application ${appId} for ${loan.borrowerName} (${loan.amount} ${draft.fundConfig.currency}) to be disbursed from the central fund by cheque. Any Bank Account Holder can enter the cheque transaction in Bank Desk to initiate this Qard Hasan.`,
+              body: `As-Salamu Alaikum ${holder.name}, ${viewer.name} marked ${appId} (${loan.borrowerName}, ${loan.amount} ${draft.fundConfig.currency}) for central cheque disbursement. Record the cheque in Bank Desk.`,
               relatedId: loan.id,
             });
           }
@@ -2822,7 +2809,7 @@ apiRouter.post(
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Qard Hasan Scheduled for Central Fund Cheque (${appId})`,
-              body: `Assalamu Alaikum ${borrower.name}, Shura Committee marked your Qard Hasan application (${appId}, ${loan.amount} ${draft.fundConfig.currency}) for disbursement from the central fund by cheque. Once a Bank Account Holder records the cheque transaction, your Qard Hasan will become active.`,
+              body: `As-Salamu Alaikum ${borrower.name}, Shura marked your Qard Hasan (${appId}, ${loan.amount} ${draft.fundConfig.currency}) for central cheque disbursement. It activates once recorded.`,
               relatedId: loan.id,
             });
           }
@@ -3057,8 +3044,8 @@ apiRouter.post(
             recipientEmail: borrower.email,
             recipientName: borrower.name,
             recipientUserId: borrower.id,
-            subject: `Qard Hasan Disbursed by Cheque & Active: ${appId}`,
-            body: `Assalamu Alaikum ${borrower.name}, Bank Account Holder ${viewer.name} recorded central fund cheque #${chequeNumber} (${finalBankName}) for ${loan.amount} ${draft.fundConfig.currency} (${appId}). Your Qard Hasan is now active and your 1st installment due date is ${firstDueDate}.`,
+            subject: `Qard Hasan Active (Cheque #${chequeNumber}): ${appId}`,
+            body: `${appId} (${loan.amount} ${draft.fundConfig.currency}) disbursed via cheque #${chequeNumber} (${finalBankName}). 1st installment due ${firstDueDate}.`,
             relatedId: loan.id,
           });
         }
@@ -3278,7 +3265,7 @@ apiRouter.post(
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Qard Hasan Deferred to ${nextMonthKey} (${loan.applicationId || loan.id})`,
-              body: `Assalamu Alaikum ${borrower.name}, Accounts Committee reviewed ${loan.applicationId || loan.id} (${loan.amount} ${draft.fundConfig.currency}) and scheduled disbursement for ${nextMonthKey}. Note: ${loan.deferralReason}`,
+              body: `As-Salamu Alaikum ${borrower.name}, Accounts scheduled ${loan.applicationId || loan.id} (${loan.amount} ${draft.fundConfig.currency}) for disbursement in ${nextMonthKey}. Note: ${loan.deferralReason}`,
               relatedId: loan.id,
             });
           }
@@ -3366,7 +3353,7 @@ apiRouter.post(
             recipientName: borrower.name,
             recipientUserId: borrower.id,
             subject: `Funding Plan Decided (${settlementChannel === 'p2p' ? 'P2P Direct' : 'Central Account'}): ${loan.applicationId || loan.id}`,
-            body: `Assalamu Alaikum ${borrower.name}, Accounts Committee assigned ${loan.applicationId || loan.id} (${loan.amount} ${draft.fundConfig.currency}) to ${settlementChannel === 'p2p' ? 'P2P Direct member transfers (acknowledge receipt as members send funds)' : 'Central Account Bank/MFS disbursement'} from ${fundingSource.replace(/_/g, ' ')}.`,
+            body: `As-Salamu Alaikum ${borrower.name}, Accounts assigned ${loan.applicationId || loan.id} (${loan.amount} ${draft.fundConfig.currency}) to ${settlementChannel === 'p2p' ? 'P2P Direct transfers (acknowledge receipt as funds arrive)' : 'Central Bank/MFS disbursement'} (${fundingSource.replace(/_/g, ' ')}).`,
             relatedId: loan.id,
           });
         }
@@ -3638,7 +3625,7 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
           recipientName: borrower.name,
           recipientUserId: borrower.id,
           subject: `Qard Hasan Disbursed & Active: ${appId}`,
-          body: `Assalamu Alaikum ${borrower.name}, Accounts Committee member ${viewer.name} finalized ${finalSettlementChannel === 'p2p' ? 'P2P Direct' : finalChannel.toUpperCase()} (${finalProvider}) disbursement of ${loan.amount} ${draft.fundConfig.currency} for ${appId} from ${fundingSource.replace(/_/g, ' ')}.${transactionNumber ? ` TrxID: ${transactionNumber}.` : ''} Your Qard Hasan is now active and your 1st installment due date is ${firstDueDate}.`,
+          body: `As-Salamu Alaikum ${borrower.name}, ${viewer.name} disbursed ${loan.amount} ${draft.fundConfig.currency} for ${appId} via ${finalSettlementChannel === 'p2p' ? 'P2P Direct' : finalChannel.toUpperCase()} (${finalProvider}).${transactionNumber ? ` TrxID: ${transactionNumber}.` : ''} Qard Hasan active; 1st due date: ${firstDueDate}.`,
           relatedId: loan.id,
         });
       }
@@ -4114,8 +4101,8 @@ apiRouter.post(
               recipientEmail: recipientUser.email,
               recipientName: recipientUser.name,
               recipientUserId: recipientUser.id,
-              subject: `P2P Installment Transfer Sent (${coveredNumsLabel}) — Please Acknowledge (${submittedTotalAmount} ${draft.fundConfig.currency})`,
-              body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent consolidated Qard Hasan installment (${coveredNumsLabel}, totaling ${submittedTotalAmount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${maskedRef}) directly to your personal account for ${targetLoan.applicationId || targetLoan.id}. Please acknowledge receipt in the app to post this transaction.`,
+              subject: `Confirm P2P Installment (${coveredNumsLabel}) · ${submittedTotalAmount} ${draft.fundConfig.currency}`,
+              body: `${viewer.name} sent ${submittedTotalAmount} ${draft.fundConfig.currency} via ${providerName} (Ref ${maskedRef}) for ${targetLoan.applicationId || targetLoan.id}. Tap to confirm receipt.`,
               relatedId: `${loan.id}#${coveredAllocations[0].installmentNumber}`,
             });
           }
@@ -4127,8 +4114,8 @@ apiRouter.post(
               recipientEmail: acct.email,
               recipientName: acct.name,
               recipientUserId: acct.id,
-              subject: `Central Account Consolidated Installment Verification: ${loan.applicationId || loan.id} (${coveredNumsLabel})`,
-              body: `${viewer.name} submitted consolidated installment (${coveredNumsLabel}) totaling ${submittedTotalAmount} ${draft.fundConfig.currency} for ${loan.applicationId || loan.id} to Central Account via ${providerName} (${maskedRef}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
+              subject: `Central Installment Verification: ${loan.applicationId || loan.id} (${coveredNumsLabel})`,
+              body: `${viewer.name} sent ${submittedTotalAmount} ${draft.fundConfig.currency} via ${providerName} (${maskedRef}). Verify bank SMS to credit.`,
               relatedId: `${loan.id}#${coveredAllocations[0].installmentNumber}`,
             });
           });
@@ -4579,8 +4566,8 @@ apiRouter.post(
               recipientEmail: recipientUser.email,
               recipientName: recipientUser.name,
               recipientUserId: recipientUser.id,
-              subject: `P2P Installment Transfer Sent — Please Acknowledge Receipt (${resolvedAmount} ${draft.fundConfig.currency})`,
-              body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent Qard Hasan installment #${num} (${resolvedAmount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${maskedRef}) directly to your personal account for ${targetLoan.applicationId || targetLoan.id}. Please acknowledge receipt in the app to post this transaction.`,
+              subject: `Confirm P2P Installment #${num} · ${resolvedAmount} ${draft.fundConfig.currency}`,
+              body: `${viewer.name} sent ${resolvedAmount} ${draft.fundConfig.currency} via ${providerName} (Ref ${maskedRef}) for ${targetLoan.applicationId || targetLoan.id}. Tap to confirm receipt.`,
               relatedId: `${loan.id}#${num}`,
             });
           }
@@ -4592,8 +4579,8 @@ apiRouter.post(
               recipientEmail: acct.email,
               recipientName: acct.name,
               recipientUserId: acct.id,
-              subject: `Central Account Installment Verification: ${loan.applicationId || loan.id} Installment #${num}`,
-              body: `${viewer.name} submitted installment #${num} (${resolvedAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} to Central Account via ${providerName} (${maskedRef}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
+              subject: `Installment #${num} Verification: ${loan.applicationId || loan.id}`,
+              body: `${viewer.name} sent ${resolvedAmount} ${draft.fundConfig.currency} via ${providerName} (${maskedRef}). Verify bank SMS to credit.`,
               relatedId: `${loan.id}#${num}`,
             });
           });
@@ -5124,8 +5111,8 @@ apiRouter.post(
                 : `P2P Installment ${kistiNumsLabel} Disputed (${loan.applicationId || loan.id})`,
             body:
               decision === 'acknowledge'
-                ? `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} confirmed receipt of your P2P installment ${kistiNumsLabel} (${ackAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id}. Your remaining balance is now ${loan.remainingBalance} ${draft.fundConfig.currency}.`
-                : `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} disputed receipt of P2P installment ${kistiNumsLabel} for ${loan.applicationId || loan.id}. Reason: "${note}".`,
+                ? `As-Salamu Alaikum ${payerBorrower.name}, ${viewer.name} confirmed P2P installment ${kistiNumsLabel} (${ackAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id}. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`
+                : `As-Salamu Alaikum ${payerBorrower.name}, ${viewer.name} disputed P2P installment ${kistiNumsLabel} for ${loan.applicationId || loan.id}. Reason: "${note}".`,
             relatedId: `${loan.id}#${num}`,
           });
         }
@@ -5455,7 +5442,7 @@ apiRouter.patch(
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Repayment Verified: ${loan.applicationId || loan.id} Installment ${kistiNumsLabel}`,
-              body: `Assalamu Alaikum ${borrower.name}, installment ${kistiNumsLabel} (${verifiedAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} has been verified by ${verifierRoleLabel} (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
+              body: `As-Salamu Alaikum ${borrower.name}, installment ${kistiNumsLabel} (${verifiedAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} was verified by ${viewer.name} (${verifierRoleLabel}). Balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
               relatedId: `${loan.id}#${num}`,
             });
           } else {
@@ -5465,7 +5452,7 @@ apiRouter.patch(
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Installment ${kistiNumsLabel} Repayment Denied — Action Needed (${loan.applicationId || loan.id})`,
-              body: `Assalamu Alaikum ${borrower.name}, your repayment submission for installment ${kistiNumsLabel} (${loan.applicationId || loan.id}) was denied by ${viewer.name}. Correction Note: "${reviewNote}". Please verify your TrxID/account and resubmit.`,
+              body: `As-Salamu Alaikum ${borrower.name}, installment ${kistiNumsLabel} (${loan.applicationId || loan.id}) was denied by ${viewer.name}. Note: "${reviewNote}". Please fix TrxID and resubmit.`,
               relatedId: `${loan.id}#${num}`,
             });
           }
@@ -5899,7 +5886,7 @@ apiRouter.post(
                 recipientName: borrower.name,
                 recipientUserId: borrower.id,
                 subject: `Repayment Verified: ${loan.applicationId || loan.id} Installment ${kistiNumsLabel}`,
-                body: `Assalamu Alaikum ${borrower.name}, installment ${kistiNumsLabel} (${verifiedAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} has been verified by ${verifierRoleLabel} (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
+                body: `As-Salamu Alaikum ${borrower.name}, installment ${kistiNumsLabel} (${verifiedAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} was verified by ${viewer.name} (${verifierRoleLabel}). Balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
                 relatedId: `${loan.id}#${reqItem.installmentNumber}`,
               });
             } else {
@@ -5909,7 +5896,7 @@ apiRouter.post(
                 recipientName: borrower.name,
                 recipientUserId: borrower.id,
                 subject: `Installment ${kistiNumsLabel} Repayment Denied — Action Needed (${loan.applicationId || loan.id})`,
-                body: `Assalamu Alaikum ${borrower.name}, your repayment submission for installment ${kistiNumsLabel} (${loan.applicationId || loan.id}) was denied by ${viewer.name}. Correction Note: "${reviewNote}". Please verify your TrxID/account and resubmit.`,
+                body: `As-Salamu Alaikum ${borrower.name}, installment ${kistiNumsLabel} (${loan.applicationId || loan.id}) was denied by ${viewer.name}. Note: "${reviewNote}". Please fix TrxID and resubmit.`,
                 relatedId: `${loan.id}#${reqItem.installmentNumber}`,
               });
             }
@@ -6309,8 +6296,8 @@ apiRouter.patch(
             subject: `Loan Reschedule ${decision === 'approve' ? 'Approved' : 'Declined'}: ${loan.applicationId || loan.id}`,
             body:
               decision === 'approve'
-                ? `Assalamu Alaikum ${borrower.name}, ${viewer.name} approved rescheduling ${loan.applicationId || loan.id} across ${loan.rescheduleRequest.requestedMonths} remaining monthly installments.`
-                : `Assalamu Alaikum ${borrower.name}, ${viewer.name} declined the reschedule request for ${loan.applicationId || loan.id}.${reviewNote ? ` Note: ${reviewNote}` : ''}`,
+                ? `As-Salamu Alaikum ${borrower.name}, ${viewer.name} approved rescheduling ${loan.applicationId || loan.id} across ${loan.rescheduleRequest.requestedMonths} remaining installments.`
+                : `As-Salamu Alaikum ${borrower.name}, ${viewer.name} declined rescheduling for ${loan.applicationId || loan.id}.${reviewNote ? ` Note: ${reviewNote}` : ''}`,
             relatedId: loan.id,
           });
         }

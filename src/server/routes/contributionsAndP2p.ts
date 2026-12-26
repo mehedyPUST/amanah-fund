@@ -532,7 +532,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         recipientName: payer.name,
         recipientUserId: payer.id,
         subject: `P2P Payment Instruction (${createdAssignments.length > 1 ? 'Savings + Installment' : createdAssignments[0].paymentType === 'contribution' ? 'Monthly Savings' : 'Loan Installment'}): ${totalAssignedNow} ${draft.fundConfig.currency}`,
-        body: `Assalamu Alaikum ${payer.name}, Accounts Committee (${viewer.name}) assigned you to send ${totalAssignedNow} ${draft.fundConfig.currency} (${breakdownLabel}) via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) directly to ${targetLoan.borrowerName} (${targetLoan.borrowerCode}) for ${targetLoan.applicationId || targetLoan.id}.${note ? ` Note from Accounts Committee: "${note}"` : ''} Open your dashboard to view full account details and submit the transfer reference.`,
+        body: `As-Salamu Alaikum ${payer.name}, send ${totalAssignedNow} ${draft.fundConfig.currency} (${breakdownLabel}) via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) to ${targetLoan.borrowerName} (${targetLoan.borrowerCode}) for ${targetLoan.applicationId || targetLoan.id}.${note ? ` Note: "${note}"` : ''} Open dashboard to view details and submit TrxID.`,
         relatedId: createdAssignments[0].id,
       });
 
@@ -974,11 +974,11 @@ apiRouter.patch(
               recipientName: accUser.name,
               recipientUserId: accUser.id,
               subject: needsReassignment
-                ? `P2P Reassignment Required: ${viewer.name} (${viewer.memberCode}) → ${primary.recipientName} (${appId})`
-                : `P2P Assignment Update: ${viewer.name} (${viewer.memberCode}) → ${primary.recipientName} (${appId})`,
+                ? `P2P Reassignment Needed: ${viewer.name} → ${primary.recipientName} (${appId})`
+                : `P2P Update: ${viewer.name} → ${primary.recipientName} (${appId})`,
               body: needsReassignment
-                ? `${viewer.name} (${viewer.memberCode}) reported an inability to complete the assigned payment of ${totalAmount} ${currency} (${breakdownLabel}) for ${primary.recipientName} (${appId}). Member statement: "${finalMessage}". Please review Accounts Desk → P2P Routing to cancel this assignment and designate another member promptly.`
-                : `${viewer.name} (${viewer.memberCode}) shared an update regarding the assigned payment of ${totalAmount} ${currency} (${breakdownLabel}) for ${primary.recipientName} (${appId}): "${finalMessage}".`,
+                ? `${viewer.name} (${viewer.memberCode}) can't complete ${totalAmount} ${currency} for ${appId}: "${finalMessage}". Reassign in Accounts Desk.`
+                : `${viewer.name} (${viewer.memberCode}) updated ${appId} (${totalAmount} ${currency}): "${finalMessage}".`,
               relatedId: primary.id,
             });
           }
@@ -990,12 +990,12 @@ apiRouter.patch(
             notifiedRecipientUserId = borrower.id;
             const detailsParts = [
               `${storedPaymentDetails.channel.toUpperCase()} · ${storedPaymentDetails.providerName}`,
-              `Sender Account: ${storedPaymentDetails.senderAccount}`,
+              `From: ${storedPaymentDetails.senderAccount}`,
               ...(storedPaymentDetails.referenceId
-                ? [`Reference: ${storedPaymentDetails.referenceId}`]
+                ? [`Ref: ${storedPaymentDetails.referenceId}`]
                 : []),
               ...(storedPaymentDetails.plannedDate
-                ? [`Expected Date: ${storedPaymentDetails.plannedDate}`]
+                ? [`Date: ${storedPaymentDetails.plannedDate}`]
                 : []),
               ...(storedPaymentDetails.note ? [`Note: ${storedPaymentDetails.note}`] : []),
             ];
@@ -1004,8 +1004,8 @@ apiRouter.patch(
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
-              subject: `P2P Payment Details Submitted by ${viewer.name} (${viewer.memberCode}) · ${totalAmount} ${currency} (${appId})`,
-              body: `Assalamu Alaikum ${borrower.name}, ${viewer.name} (${viewer.memberCode}) has responded regarding your Qard Hasan application ${appId} (${breakdownLabel} = ${totalAmount} ${currency}). Member statement: "${finalMessage}". Payment details: ${detailsParts.join(' · ')}. Please visit your Qard Hasan desk to monitor incoming funds.`,
+              subject: `P2P Details from ${viewer.name} · ${totalAmount} ${currency} (${appId})`,
+              body: `${viewer.name} submitted payment details for ${appId} (${totalAmount} ${currency}): ${detailsParts.join(' · ')}.`,
               relatedId: primary.id,
             });
           }
@@ -1396,8 +1396,8 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
             recipientEmail: recipientUser.email,
             recipientName: recipientUser.name,
             recipientUserId: recipientUser.id,
-            subject: `P2P Transfer Sent — Please Acknowledge Receipt (${amount} ${draft.fundConfig.currency})`,
-            body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} (${viewer.memberCode}) sent a P2P monthly savings deposit of ${amount} ${draft.fundConfig.currency} directly to your account via ${providerName} (Ref ${maskReference(referenceId)}) for your Qard Hasan (${targetLoan.applicationId || targetLoan.id}). Confirm receipt in the app to record this transaction in the cooperative ledger.`,
+            subject: `Confirm P2P Receipt (${amount} ${draft.fundConfig.currency})`,
+            body: `${viewer.name} (${viewer.memberCode}) sent ${amount} ${draft.fundConfig.currency} via ${providerName} (Ref ${maskReference(referenceId)}) for ${targetLoan.applicationId || targetLoan.id}. Tap to confirm receipt.`,
             relatedId: createdList[0].id,
           });
         }
@@ -1411,9 +1411,9 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
             recipientUserId: acct.id,
             subject:
               count > 1
-                ? `Central Account Deposit Batch (${count} months): ${viewer.name}`
-                : `Central Account Savings Verification: ${viewer.name} (${monthsLabel})`,
-            body: `${viewer.name} (${viewer.memberCode}) submitted ${count > 1 ? `a consolidated ${count}-month savings deposit totaling` : 'a monthly savings deposit of'} ${amount} ${draft.fundConfig.currency} to the Central Account via ${channel.toUpperCase()} (${providerName}, Ref ${maskReference(referenceId)}) for ${monthsLabel}. Please confirm bank SMS receipt in Verification Desk.`,
+                ? `Savings Batch (${count} mo): ${viewer.name}`
+                : `Savings Verification: ${viewer.name} (${monthsLabel})`,
+            body: `${viewer.name} (${viewer.memberCode}) sent ${amount} ${draft.fundConfig.currency} via ${channel.toUpperCase()} · ${providerName} (${maskReference(referenceId)}) for ${monthsLabel}. Verify SMS receipt.`,
             relatedId: createdList[0].id,
           });
         });
@@ -1711,8 +1711,8 @@ apiRouter.post(
                 : `P2P Receipt Disputed (${monthsLabel})`,
             body:
               decision === 'acknowledge'
-                ? `Assalamu Alaikum ${payer.name}, ${viewer.name} acknowledged receipt of your P2P contribution (${totalBatchAmount} ${draft.fundConfig.currency} for ${monthsLabel}). It is now officially recorded in the cooperative ledger.`
-                : `Assalamu Alaikum ${payer.name}, ${viewer.name} disputed your P2P transfer (${totalBatchAmount} ${draft.fundConfig.currency} for ${monthsLabel}). Note: "${note}".`,
+                ? `As-Salamu Alaikum ${payer.name}, ${viewer.name} confirmed receipt of your P2P contribution (${totalBatchAmount} ${draft.fundConfig.currency} for ${monthsLabel}).`
+                : `As-Salamu Alaikum ${payer.name}, ${viewer.name} disputed your P2P transfer (${totalBatchAmount} ${draft.fundConfig.currency} for ${monthsLabel}). Note: "${note}".`,
             relatedId: target.id,
           });
         }
@@ -1882,7 +1882,7 @@ apiRouter.patch(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Savings Accepted: ${target.amount} ${draft.fundConfig.currency} (${target.billingMonth})`,
-              body: `Assalamu Alaikum ${member.name}, your Central Account savings of ${target.amount} ${draft.fundConfig.currency} via ${target.providerName} (${target.billingMonth}) has been confirmed by ${verifierRoleLabel} (${viewer.name}) and added to the cooperative fund balance.`,
+              body: `Your ${target.billingMonth} savings (${target.amount} ${draft.fundConfig.currency}) via ${target.providerName} was verified by ${viewer.name}.`,
               relatedId: target.id,
             });
           } else {
@@ -1891,8 +1891,8 @@ apiRouter.patch(
               recipientEmail: member.email,
               recipientName: member.name,
               recipientUserId: member.id,
-              subject: `Savings Denied — Action Needed (${target.billingMonth})`,
-              body: `Assalamu Alaikum ${member.name}, your savings submission (${target.amount} ${draft.fundConfig.currency} for ${target.billingMonth}) was denied by ${viewer.name}. Correction Note: "${target.reviewNote}". Please correct your transaction details and resubmit in Monthly Savings.`,
+              subject: `Savings Denied (${target.billingMonth})`,
+              body: `${target.amount} ${draft.fundConfig.currency} for ${target.billingMonth} was denied: "${target.reviewNote}". Update details and resubmit.`,
               relatedId: target.id,
             });
           }
@@ -2110,7 +2110,7 @@ apiRouter.post(
                 recipientName: member.name,
                 recipientUserId: member.id,
                 subject: `Savings Accepted: ${target.amount} ${draft.fundConfig.currency} (${target.billingMonth})`,
-                body: `Assalamu Alaikum ${member.name}, your Central Account savings of ${target.amount} ${draft.fundConfig.currency} via ${target.providerName} (${target.billingMonth}) has been confirmed by ${verifierRoleLabel} (${viewer.name}) and added to the cooperative fund balance.`,
+                body: `As-Salamu Alaikum ${member.name}, your Central savings of ${target.amount} ${draft.fundConfig.currency} (${target.billingMonth}) via ${target.providerName} was verified by ${viewer.name} (${verifierRoleLabel}).`,
                 relatedId: target.id,
               });
             } else {
@@ -2120,7 +2120,7 @@ apiRouter.post(
                 recipientName: member.name,
                 recipientUserId: member.id,
                 subject: `Savings Denied — Action Needed (${target.billingMonth})`,
-                body: `Assalamu Alaikum ${member.name}, your savings submission (${target.amount} ${draft.fundConfig.currency} for ${target.billingMonth}) was denied by ${viewer.name}. Correction Note: "${target.reviewNote}". Please correct your transaction details and resubmit in Monthly Savings.`,
+                body: `As-Salamu Alaikum ${member.name}, your ${target.billingMonth} savings (${target.amount} ${draft.fundConfig.currency}) was denied by ${viewer.name}. Note: "${target.reviewNote}". Please fix details and resubmit.`,
                 relatedId: target.id,
               });
             }

@@ -401,7 +401,7 @@ apiRouter.post(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Halal Profit Distribution (${periodLabel}): ${alloc.payoutAmount} ${draft.fundConfig.currency}`,
-              body: `Assalamu Alaikum ${member.name}, your cooperative dividend share of ${alloc.payoutAmount} ${draft.fundConfig.currency} (${alloc.contributionWeightPct}% weight) from "${project.title}" (${periodLabel}) has been recorded.`,
+              body: `As-Salamu Alaikum ${member.name}, your dividend share of ${alloc.payoutAmount} ${draft.fundConfig.currency} (${alloc.contributionWeightPct}% weight) from "${project.title}" (${periodLabel}) is recorded.`,
               relatedId: project.id,
             });
           }

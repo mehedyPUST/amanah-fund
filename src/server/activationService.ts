@@ -376,8 +376,8 @@ export function issueMemberActivationInState(
       ? `Pre-Approved Number Verified — Activation Codes Issued (${memberCode})`
       : `Membership Approved — Activation Codes Issued (${memberCode})`,
     body: isAuto
-      ? `Assalamu Alaikum ${user.name}, your mobile number matched our pre-approved cooperative registry, so no manual admin approval was required. Your official Member ID (${memberCode}) and unique 6-digit Activation OTP have been dispatched to ${user.email}. Sign in to complete activation and confirm your final membership agreement.`
-      : `Assalamu Alaikum ${user.name}, administrator ${params.admin.name} has reviewed and approved your application. Your official Member ID (${memberCode}) and unique 6-digit Activation OTP have been dispatched to ${user.email}. Sign in to complete activation and confirm your final membership agreement.`,
+      ? `As-Salamu Alaikum ${user.name}, your mobile matched the pre-approved registry. Member ID (${memberCode}) and your 6-digit Activation OTP were sent to ${user.email}. Sign in to activate your account.`
+      : `As-Salamu Alaikum ${user.name}, ${params.admin.name} approved your application. Member ID (${memberCode}) and your 6-digit Activation OTP were sent to ${user.email}. Sign in to activate your account.`,
     relatedId: user.id,
   });
 
@@ -607,7 +607,7 @@ export function verifyMemberActivationInState(
     recipientName: user.name,
     recipientUserId: user.id,
     subject: `Welcome to ${state.fundConfig.fundName} — Membership Activated (${expectedCode})`,
-    body: `Assalamu Alaikum ${user.name}, your Member ID (${expectedCode}) and 6-digit Activation OTP have been verified and your final cooperative membership agreement is now active. Welcome to ${state.fundConfig.fundName}!`,
+    body: `As-Salamu Alaikum ${user.name}, your Member ID (${expectedCode}) and Activation OTP are verified. Your membership in ${state.fundConfig.fundName} is now active.`,
     relatedId: user.id,
   });
 

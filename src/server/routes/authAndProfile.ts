@@ -1,4 +1,5 @@
 import type { Router } from 'express';
+import { buildAbsoluteUrl } from '../../utils/siteUrl.ts';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   GoogleIdTokenError,
@@ -751,10 +752,11 @@ apiRouter.post('/auth/reset-password-otp', passwordResetVerifyLimiter, async (re
         resourceType: 'auth',
         resourceId: info.id,
       });
+      const loginUrl = buildAbsoluteUrl('/login');
       void sendEmail({
         to: info.email,
-        subject: `[${info.fundName}] Password Changed Successfully`,
-        text: `Assalamu Alaikum ${info.name},\n\nYour password for account (${info.memberCode}) was successfully updated using email OTP verification. Previous sessions have been signed out for security.\n\nIf you did not perform this action, please contact an administrator immediately.`,
+        subject: `[${info.fundName}] Password Changed`,
+        text: `As-Salamu Alaikum ${info.name},\n\nYour password (${info.memberCode}) was updated via OTP. Previous sessions were signed out.\n\nSign In: ${loginUrl}\n\nIf this wasn't you, contact an admin immediately.`,
         category: 'password_reset',
       }).catch((err) => {
         console.warn('[EmailService] Password change confirmation email error:', err);
@@ -3510,8 +3512,8 @@ apiRouter.patch(
               : 'Member Credentials Update Declined — Please Review Note',
           body:
             decision === 'approved'
-              ? `Assalamu Alaikum ${member.name}, your requested member credential updates have been approved by Administrator ${viewer.name}.`
-              : `Assalamu Alaikum ${member.name}, your member credential update request was declined by Administrator ${viewer.name}. Note: ${reviewNote}`,
+              ? `As-Salamu Alaikum ${member.name}, your credential update request was approved by ${viewer.name}.`
+              : `As-Salamu Alaikum ${member.name}, your credential update request was declined by ${viewer.name}. Note: ${reviewNote}`,
           relatedId: targetReq.id,
         });
 

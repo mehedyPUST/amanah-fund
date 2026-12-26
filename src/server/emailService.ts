@@ -13,7 +13,8 @@ import {
   interpolateEmailTemplate,
   resolveEmailTemplate,
 } from '../utils/emailTemplates.ts';
-import { stripCrlf } from '../utils/safeUrl.ts';
+import { stripCrlf, toSafeHref } from '../utils/safeUrl.ts';
+import { buildAbsoluteUrl } from '../utils/siteUrl.ts';
 
 export interface EmailSendResult {
   sent: boolean;
@@ -59,6 +60,8 @@ export interface TransactionEmailSummaryInput {
   summaryText: string;
   details?: Array<{ label: string; value: string }>;
   timestampIso?: string;
+  actionUrl?: string;
+  actionLabel?: string;
   templateOverrides?: EmailTemplateCollection;
 }
 
@@ -250,6 +253,95 @@ function formatMoneyText(amount: number, currency: string): string {
   return `${formatted} ${currency}`;
 }
 
+function formatEmailTimestamp(isoString?: string): string {
+  const raw = isoString || new Date().toISOString();
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  try {
+    return `${new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Dhaka',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(date)} BDT`;
+  } catch {
+    return date.toISOString();
+  }
+}
+
+function resolveSafeEmailActionUrl(rawPathOrUrl: string): string {
+  const trimmed = String(rawPathOrUrl || '').trim();
+  if (!trimmed) return buildAbsoluteUrl('/dashboard');
+  if (trimmed.startsWith('/')) {
+    return buildAbsoluteUrl(trimmed);
+  }
+  const safe = toSafeHref(trimmed, { allowRelative: false });
+  return safe || buildAbsoluteUrl('/dashboard');
+}
+
+function renderEmailCtaHtml(url: string, label: string, color = '#059669'): string {
+  const safeUrl = resolveSafeEmailActionUrl(url);
+  return `
+      <div style="margin:18px 0 0;">
+        <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"
+           style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;font-weight:600;font-size:13px;padding:10px 18px;border-radius:8px;">
+          ${escapeHtml(label)}
+        </a>
+      </div>`;
+}
+
+function inferTransactionAction(input: {
+  eventTitle?: string;
+  transactionType?: string;
+  actionUrl?: string;
+  actionLabel?: string;
+}): { url: string; label: string } {
+  if (input.actionUrl) {
+    return {
+      url: resolveSafeEmailActionUrl(input.actionUrl),
+      label: input.actionLabel || 'Open Page',
+    };
+  }
+  const haystack = `${input.eventTitle || ''} ${input.transactionType || ''}`.toLowerCase();
+  if (
+    haystack.includes('shura verification') ||
+    haystack.includes('re-submitted for shura') ||
+    haystack.includes('appeal for reconsideration') ||
+    haystack.includes('priority re-order')
+  ) {
+    return {
+      url: resolveSafeEmailActionUrl('/dashboard?page=shura-desk&tab=qard-hasan'),
+      label: 'Open Shura Desk',
+    };
+  }
+  if (haystack.includes('savings') || haystack.includes('contribution')) {
+    return {
+      url: resolveSafeEmailActionUrl('/dashboard?page=monthly-contribution'),
+      label: 'Open Monthly Savings',
+    };
+  }
+  if (haystack.includes('profit') || haystack.includes('halal')) {
+    return {
+      url: resolveSafeEmailActionUrl('/dashboard?page=my-amanah'),
+      label: 'Open My Amanah',
+    };
+  }
+  if (
+    haystack.includes('qard hasan') ||
+    haystack.includes('loan') ||
+    haystack.includes('installment') ||
+    haystack.includes('repayment')
+  ) {
+    return {
+      url: resolveSafeEmailActionUrl('/dashboard?page=qard-hasan'),
+      label: 'Open Qard Hasan',
+    };
+  }
+  return {
+    url: resolveSafeEmailActionUrl('/dashboard?page=transaction-history'),
+    label: 'View Ledger',
+  };
+}
+
 export async function deliverEmailDirect(options: {
   to: string | string[];
   subject: string;
@@ -398,8 +490,9 @@ export function buildTransactionSummaryEmailPayload(
   text: string;
   html: string;
 } {
-  const ts = input.timestampIso || new Date().toISOString();
+  const formattedTime = formatEmailTimestamp(input.timestampIso);
   const amountFormatted = formatMoneyText(input.amount, input.currency);
+  const action = inferTransactionAction(input);
   const resolved = resolveEmailTemplate(
     'transactionSummary',
     templateOverrides || input.templateOverrides
@@ -421,34 +514,32 @@ export function buildTransactionSummaryEmailPayload(
   const headerBottom = darkenHexColor(headerTop);
 
   const detailLines = [
-    `Transaction Type: ${input.transactionType}`,
-    `Reference ID: ${input.referenceId}`,
+    `Type: ${input.transactionType}`,
+    `Ref: ${input.referenceId}`,
     `Amount: ${amountFormatted}`,
     `Status: ${input.statusLabel}`,
-    `Timestamp (UTC): ${ts}`,
     ...(input.details || []).map((d) => `${d.label}: ${d.value}`),
+    `Time: ${formattedTime}`,
   ];
 
   const text = [
     rendered.greeting,
     '',
-    `${input.eventTitle}`,
     rendered.introBody,
     '',
-    'Transaction Receipt Summary:',
     ...detailLines.map((l) => `- ${l}`),
-    ...(rendered.footerNote ? ['', rendered.footerNote] : []),
     '',
-    `Cooperative Fund: ${input.fundName}`,
+    `${action.label}: ${action.url}`,
+    ...(rendered.footerNote ? ['', rendered.footerNote] : []),
   ].join('\n');
 
   const rowsHtml = [
-    { label: 'Transaction Type', value: input.transactionType },
-    { label: 'Reference ID', value: input.referenceId },
+    { label: 'Type', value: input.transactionType },
+    { label: 'Ref', value: input.referenceId },
     { label: 'Amount', value: amountFormatted },
     { label: 'Status', value: input.statusLabel },
     ...(input.details || []),
-    { label: 'Timestamp (UTC)', value: ts },
+    { label: 'Time', value: formattedTime },
   ]
     .map(
       (row) => `
@@ -461,19 +552,20 @@ export function buildTransactionSummaryEmailPayload(
 
   const html = `
   <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
+    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(input.fundName)}</div>
-      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">${escapeHtml(input.eventTitle)}</h2>
+      <h2 style="margin:6px 0 0;font-size:17px;font-weight:700;">${escapeHtml(input.eventTitle)}</h2>
     </div>
-    <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
-      <p style="margin:0 0 18px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
+    <div style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 10px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
+      <p style="margin:0 0 16px;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
       <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#f8fafc;">
         ${rowsHtml}
       </table>
+      ${renderEmailCtaHtml(action.url, action.label, headerTop)}
       ${
         rendered.footerNote
-          ? `<p style="margin:18px 0 0;font-size:12px;color:#64748b;text-align:justify;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
+          ? `<p style="margin:16px 0 0;font-size:12px;color:#64748b;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
           : ''
       }
     </div>
@@ -513,9 +605,10 @@ export function buildTempPasswordEmailPayload(options: {
     fundName: options.fundName,
   });
 
-  const subject = rendered.subject || `[Amanah] Temporary Password Reset (${options.memberCode})`;
+  const subject = rendered.subject || `[Amanah] Temporary Password Issued (${options.memberCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
+  const loginUrl = resolveSafeEmailActionUrl('/login');
 
   const text = [
     rendered.greeting,
@@ -524,25 +617,28 @@ export function buildTempPasswordEmailPayload(options: {
     '',
     `Member Code: ${options.memberCode}`,
     `Temporary Password: ${options.tempPassword}`,
+    '',
+    `Sign In: ${loginUrl}`,
     ...(rendered.footerNote ? ['', rendered.footerNote] : []),
   ].join('\n');
 
   const html = `
   <div style="font-family:'Manrope','Anek Bangla';max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
+    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(options.fundName)}</div>
-      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Temporary Password Issued</h2>
+      <h2 style="margin:6px 0 0;font-size:17px;font-weight:700;">Temporary Password Issued</h2>
     </div>
-    <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
-      <p style="margin:0 0 16px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
-      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:14px 16px;margin-bottom:16px;">
+    <div style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 10px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
+      <p style="margin:0 0 14px;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 16px;">
         <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.05em;">Temporary Password</div>
         <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:18px;font-weight:700;color:#064e3b;margin-top:4px;letter-spacing:0.05em;">${escapeHtml(options.tempPassword)}</div>
       </div>
+      ${renderEmailCtaHtml(loginUrl, 'Sign In & Change Password', headerTop)}
       ${
         rendered.footerNote
-          ? `<p style="margin:0;font-size:13px;color:#475569;text-align:justify;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
+          ? `<p style="margin:14px 0 0;font-size:12px;color:#64748b;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
           : ''
       }
     </div>
@@ -587,16 +683,19 @@ export function buildPasswordResetAdminAlertEmailPayload(options: {
   });
 
   const subject =
-    rendered.subject || `[Amanah] Password Reset Request: ${options.memberName} (${options.memberCode})`;
+    rendered.subject || `[Amanah] Manual Password Reset Request: ${options.memberName} (${options.memberCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
+  const registryUrl = resolveSafeEmailActionUrl('/dashboard?page=member-registry');
 
   const text = [
     rendered.greeting,
     '',
     rendered.introBody,
-    options.reason ? `Reason provided: ${options.reason}` : '',
-    rendered.footerNote,
+    options.reason ? `Reason: ${options.reason}` : '',
+    '',
+    `Open Member Registry: ${registryUrl}`,
+    rendered.footerNote ? `\n${rendered.footerNote}` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -605,19 +704,20 @@ export function buildPasswordResetAdminAlertEmailPayload(options: {
   <div style="font-family:'Manrope','Anek Bangla';max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;opacity:0.9;">${escapeHtml(options.fundName)}</div>
-      <h2 style="margin:4px 0 0;font-size:17px;">Password Reset Request Received</h2>
+      <h2 style="margin:4px 0 0;font-size:17px;">Password Reset Request</h2>
     </div>
     <div style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.6;">
       <p style="margin:0 0 10px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
-      <p style="margin:0 0 14px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
+      <p style="margin:0 0 12px;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
       ${
         options.reason
-          ? `<p style="background:#f8fafc;border-left:3px solid ${headerTop};padding:10px 12px;font-size:13px;margin:0 0 14px;">Note: ${escapeHtml(options.reason)}</p>`
+          ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:13px;margin:0 0 12px;"><strong>Note:</strong> ${escapeHtml(options.reason)}</div>`
           : ''
       }
+      ${renderEmailCtaHtml(registryUrl, 'Open Member Registry', headerTop)}
       ${
         rendered.footerNote
-          ? `<p style="margin:0;font-size:13px;color:#475569;text-align:justify;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
+          ? `<p style="margin:14px 0 0;font-size:12px;color:#64748b;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
           : ''
       }
     </div>
@@ -634,40 +734,38 @@ export function buildPasswordResetOtpEmailPayload(options: {
   fundName: string;
 }): { subject: string; text: string; html: string } {
   const safeFundName = options.fundName || 'Amanah Cooperative Treasury';
-  const subject = `[${safeFundName}] Password Reset OTP: ${options.otp}`;
+  const subject = `[${safeFundName}] Password Reset OTP`;
   const headerTop = '#047857';
   const headerBottom = darkenHexColor(headerTop);
+  const loginUrl = resolveSafeEmailActionUrl('/login');
 
   const text = [
-    `Assalamu Alaikum ${options.memberName},`,
+    `As-Salamu Alaikum ${options.memberName},`,
     '',
-    `We received a request to reset the password for your account (${options.memberCode}).`,
-    `Your 6-digit verification code (OTP) is: ${options.otp}`,
+    `Your one-time password reset OTP (${options.memberCode}): ${options.otp}`,
+    `Expires in ${options.expiresMinutes} minutes (single use).`,
     '',
-    `This code expires in ${options.expiresMinutes} minutes and can only be used once.`,
-    'If you did not request a password reset, you can safely ignore this email — your password will remain unchanged.',
+    `Reset Password: ${loginUrl}`,
     '',
-    'Never share this OTP with anyone, including administrators.',
-    '',
-    `${safeFundName}`,
+    'Never share this OTP with anyone. Ignore this email if you did not request a reset.',
   ].join('\n');
 
   const html = `
   <div style="font-family:'Manrope','Anek Bangla',sans-serif;max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
+    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(safeFundName)}</div>
-      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Password Reset Verification Code (OTP)</h2>
+      <h2 style="margin:6px 0 0;font-size:17px;font-weight:700;">Password Reset Code (OTP)</h2>
     </div>
-    <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">Assalamu Alaikum ${escapeHtml(options.memberName)},</p>
-      <p style="margin:0 0 16px;">We received a request to reset the password for your approved account (<strong>${escapeHtml(options.memberCode)}</strong>). Use the one-time verification code below to set a new password immediately — no admin approval is required.</p>
-      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:16px 20px;margin-bottom:16px;text-align:center;">
-        <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.08em;font-weight:600;">6-Digit Verification Code</div>
-        <div style="font-family:'Manrope','Anek Bangla',monospace;font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;color:#064e3b;margin-top:6px;letter-spacing:0.22em;">${escapeHtml(options.otp)}</div>
-        <div style="font-size:12px;color:#15803d;margin-top:8px;">Expires in ${options.expiresMinutes} minutes &bull; Single use only</div>
+    <div style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 10px;font-weight:600;color:#0f172a;">As-Salamu Alaikum ${escapeHtml(options.memberName)},</p>
+      <p style="margin:0 0 14px;">Use this one-time code to reset the password for account <strong>${escapeHtml(options.memberCode)}</strong>.</p>
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px 20px;text-align:center;">
+        <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.08em;font-weight:600;">6-Digit OTP</div>
+        <div style="font-family:'Manrope','Anek Bangla',monospace;font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;color:#064e3b;margin-top:4px;letter-spacing:0.22em;">${escapeHtml(options.otp)}</div>
+        <div style="font-size:12px;color:#15803d;margin-top:6px;">Expires in ${options.expiresMinutes} min &bull; Single use</div>
       </div>
-      <p style="margin:0 0 10px;font-size:13px;color:#475569;">If you did not request this reset, you can safely ignore this email. Your existing password will remain unchanged.</p>
-      <p style="margin:0;font-size:12px;color:#991b1b;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;"><strong>Security Notice:</strong> Never share this OTP code with anyone, including administrators.</p>
+      ${renderEmailCtaHtml(loginUrl, 'Go to Sign In & Reset', headerTop)}
+      <p style="margin:14px 0 0;font-size:12px;color:#991b1b;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:9px 12px;"><strong>Security:</strong> Never share this OTP. Ignore if you did not request a reset.</p>
     </div>
   </div>`;
 
@@ -703,47 +801,42 @@ export function buildAdminDeleteMemberOtpEmailPayload(options: {
 }): { subject: string; text: string; html: string } {
   const safeFundName = stripCrlf(options.fundName || 'Amanah Cooperative Treasury');
   const safeOtp = stripCrlf(options.otp);
-  const subject = `[${safeFundName}] Admin Verification OTP to Remove Account: ${safeOtp}`;
+  const subject = `[${safeFundName}] Admin Verification OTP (Account Removal)`;
   const headerTop = '#b91c1c';
   const headerBottom = darkenHexColor(headerTop);
+  const registryUrl = resolveSafeEmailActionUrl('/dashboard?page=member-registry');
 
   const text = [
-    `Assalamu Alaikum ${options.adminName},`,
+    `As-Salamu Alaikum ${options.adminName},`,
     '',
-    'A request was made from your administrator account to permanently remove the following user:',
-    `- Name: ${options.targetName}`,
-    `- Member Code: ${options.targetMemberCode || 'N/A'}`,
-    `- Email: ${options.targetEmail}`,
+    `OTP to permanently remove ${options.targetName}${options.targetMemberCode ? ` (${options.targetMemberCode})` : ''} <${options.targetEmail}>: ${safeOtp}`,
+    `Expires in ${options.expiresMinutes} minutes (single use).`,
     '',
-    `Your 6-digit verification code (OTP) is: ${safeOtp}`,
+    `Member Registry: ${registryUrl}`,
     '',
-    `This code expires in ${options.expiresMinutes} minutes and can only be used once to remove this specific user.`,
-    'If you did NOT initiate this removal, ignore this email immediately and change your admin password.',
-    '',
-    'Never share this OTP with anyone.',
-    '',
-    `${safeFundName}`,
+    'Never share this OTP. If you did not request this removal, change your admin password immediately.',
   ].join('\n');
 
   const html = `
   <div style="font-family:'Manrope','Anek Bangla',sans-serif;max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
+    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(safeFundName)}</div>
-      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Account Removal Verification (OTP)</h2>
+      <h2 style="margin:6px 0 0;font-size:17px;font-weight:700;">Account Removal OTP</h2>
     </div>
-    <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">Assalamu Alaikum ${escapeHtml(options.adminName)},</p>
-      <p style="margin:0 0 14px;">Please confirm your identity before permanently removing this user account:</p>
-      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px;">
+    <div style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 10px;font-weight:600;color:#0f172a;">As-Salamu Alaikum ${escapeHtml(options.adminName)},</p>
+      <p style="margin:0 0 12px;">Confirm permanent removal of:</p>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;">
         <div style="font-weight:700;color:#0f172a;">${escapeHtml(options.targetName)}${options.targetMemberCode ? ` (${escapeHtml(options.targetMemberCode)})` : ''}</div>
         <div style="color:#475569;margin-top:2px;">${escapeHtml(options.targetEmail)}</div>
       </div>
-      <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:16px 20px;margin-bottom:16px;text-align:center;">
-        <div style="font-size:11px;color:#991b1b;text-transform:uppercase;letter-spacing:0.08em;font-weight:600;">6-Digit Verification Code</div>
-        <div style="font-family:'Manrope','Anek Bangla',monospace;font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;color:#7f1d1d;margin-top:6px;letter-spacing:0.22em;">${escapeHtml(safeOtp)}</div>
-        <div style="font-size:12px;color:#b91c1c;margin-top:8px;">Expires in ${options.expiresMinutes} minutes &bull; Single use for this account only</div>
+      <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:14px 20px;text-align:center;">
+        <div style="font-size:11px;color:#991b1b;text-transform:uppercase;letter-spacing:0.08em;font-weight:600;">6-Digit OTP</div>
+        <div style="font-family:'Manrope','Anek Bangla',monospace;font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;color:#7f1d1d;margin-top:4px;letter-spacing:0.22em;">${escapeHtml(safeOtp)}</div>
+        <div style="font-size:12px;color:#b91c1c;margin-top:6px;">Expires in ${options.expiresMinutes} min &bull; Single use</div>
       </div>
-      <p style="margin:0;font-size:12px;color:#991b1b;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;"><strong>Security Warning:</strong> Never share this OTP with anyone. If you did not request this action, secure your administrator account immediately.</p>
+      ${renderEmailCtaHtml(registryUrl, 'Open Member Registry', headerTop)}
+      <p style="margin:14px 0 0;font-size:12px;color:#991b1b;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:9px 12px;"><strong>Security:</strong> Never share this OTP. If unrequested, secure your admin account now.</p>
     </div>
   </div>`;
 
@@ -798,43 +891,44 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
     activeLoanTotal: activeLoanTotalText,
   });
 
-  const subject = rendered.subject || `[Amanah] Monthly Fund Summary PDF — ${options.monthKey}`;
+  const subject = rendered.subject || `[Amanah] Monthly Fund Summary — ${options.monthKey}`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
+  const balanceSheetUrl = resolveSafeEmailActionUrl('/dashboard?page=balance-sheet');
 
   const text = [
     rendered.greeting,
     '',
     rendered.introBody,
     '',
-    `Key Treasury Figures (${options.currency}):`,
-    `- Amanah Height (Total Raised): ${amanahHeightText}`,
-    `- Current Treasury Balance: ${currentBalanceText}`,
-    `- Active Qard Hasan Principal: ${activeLoanTotalText}`,
-    `- Savings Collected (${options.monthKey}): ${monthlyCollectedText}`,
-    ...(rendered.footerNote ? ['', rendered.footerNote] : []),
+    `- Total Raised (Amanah Height): ${amanahHeightText}`,
+    `- Available Balance: ${currentBalanceText}`,
+    `- Active Qard Hasan: ${activeLoanTotalText}`,
+    `- Collected (${options.monthKey}): ${monthlyCollectedText}`,
     '',
-    `${options.fundName}`,
+    `View Balance Sheet: ${balanceSheetUrl}`,
+    ...(rendered.footerNote ? ['', rendered.footerNote] : []),
   ].join('\n');
 
   const html = `
   <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
+    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(options.fundName)}</div>
-      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Monthly Fund Summary · ${escapeHtml(options.monthKey)}</h2>
+      <h2 style="margin:6px 0 0;font-size:17px;font-weight:700;">Monthly Fund Summary · ${escapeHtml(options.monthKey)}</h2>
     </div>
-    <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
-      <p style="margin:0 0 16px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
+    <div style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 10px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
+      <p style="margin:0 0 14px;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
       <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;">
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Amanah Height (Total Raised)</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(amanahHeightText)}</td></tr>
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Current Available Balance</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(currentBalanceText)}</td></tr>
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Active Qard Hasan Total</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(activeLoanTotalText)}</td></tr>
-        <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Month Collected (${escapeHtml(options.monthKey)})</td><td style="padding:8px 12px;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(monthlyCollectedText)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Total Raised (Amanah Height)</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(amanahHeightText)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Available Balance</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(currentBalanceText)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Active Qard Hasan</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(activeLoanTotalText)}</td></tr>
+        <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Collected (${escapeHtml(options.monthKey)})</td><td style="padding:8px 12px;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(monthlyCollectedText)}</td></tr>
       </table>
+      ${renderEmailCtaHtml(balanceSheetUrl, 'View Balance Sheet', headerTop)}
       ${
         rendered.footerNote
-          ? `<p style="margin:16px 0 0;font-size:12px;color:#64748b;text-align:justify;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
+          ? `<p style="margin:14px 0 0;font-size:12px;color:#64748b;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
           : ''
       }
     </div>
@@ -971,19 +1065,22 @@ export function buildRegistrationPendingAdminEmailPayload(options: {
 
   const subject =
     rendered.subject ||
-    `[Amanah] New Member Signup Request: ${options.applicantName} (${options.applicantCode})`;
+    `[Amanah] New Signup Request: ${options.applicantName} (${options.applicantCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
+  const registryUrl = resolveSafeEmailActionUrl('/dashboard?page=member-registry');
 
   const text = [
     rendered.greeting,
     '',
     rendered.introBody,
     '',
-    `Applicant: ${options.applicantName} (${options.applicantCode})`,
-    `Email: ${options.applicantEmail}`,
-    `Mobile: ${options.mobile}`,
-    `Reference Member: ${options.referenceMemberName}`,
+    `- Applicant: ${options.applicantName} (${options.applicantCode})`,
+    `- Email: ${options.applicantEmail}`,
+    `- Mobile: ${options.mobile}`,
+    `- Reference: ${options.referenceMemberName}`,
+    '',
+    `Review Pending Signups: ${registryUrl}`,
     ...(rendered.footerNote ? ['', rendered.footerNote] : []),
   ].join('\n');
 
@@ -991,19 +1088,20 @@ export function buildRegistrationPendingAdminEmailPayload(options: {
   <div style="font-family:'Manrope','Anek Bangla';max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;opacity:0.9;">${escapeHtml(options.fundName)}</div>
-      <h2 style="margin:4px 0 0;font-size:17px;">New Registration Pending Approval</h2>
+      <h2 style="margin:4px 0 0;font-size:17px;">New Signup Pending Approval</h2>
     </div>
     <div style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.6;">
       <p style="margin:0 0 10px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
-      <p style="margin:0 0 14px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
-      <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;margin-bottom:14px;">
+      <p style="margin:0 0 14px;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
+      <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;">
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Email</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;">${escapeHtml(options.applicantEmail)}</td></tr>
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Mobile</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(options.mobile)}</td></tr>
         <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Reference</td><td style="padding:8px 12px;font-size:12px;font-weight:600;text-align:right;">${escapeHtml(options.referenceMemberName)}</td></tr>
       </table>
+      ${renderEmailCtaHtml(registryUrl, 'Review Pending Signups', headerTop)}
       ${
         rendered.footerNote
-          ? `<p style="margin:0;font-size:13px;color:#475569;text-align:justify;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
+          ? `<p style="margin:14px 0 0;font-size:12px;color:#64748b;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
           : ''
       }
     </div>
@@ -1044,34 +1142,38 @@ export function buildRegistrationApprovedEmailPayload(options: {
     fundName: options.fundName,
   });
 
-  const subject = rendered.subject || `[Amanah] Membership Approved — Welcome (${options.memberCode})`;
+  const subject = rendered.subject || `[Amanah] Membership Approved — ${options.memberCode}`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
+  const loginUrl = resolveSafeEmailActionUrl('/login');
 
   const text = [
     rendered.greeting,
     '',
     rendered.introBody,
-    `Member Code: ${options.memberCode}`,
+    `Member ID: ${options.memberCode}`,
+    '',
+    `Sign In: ${loginUrl}`,
     ...(rendered.footerNote ? ['', rendered.footerNote] : []),
   ].join('\n');
 
   const html = `
   <div style="font-family:'Manrope','Anek Bangla';max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
+    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(options.fundName)}</div>
-      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Membership Approved — Welcome</h2>
+      <h2 style="margin:6px 0 0;font-size:17px;font-weight:700;">Membership Approved</h2>
     </div>
-    <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
-      <p style="margin:0 0 14px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
-      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 16px;margin-bottom:14px;">
-        <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.05em;">Assigned Member Code</div>
+    <div style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 10px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
+      <p style="margin:0 0 14px;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 16px;">
+        <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.05em;">Member ID</div>
         <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:18px;font-weight:700;color:#064e3b;margin-top:4px;">${escapeHtml(options.memberCode)}</div>
       </div>
+      ${renderEmailCtaHtml(loginUrl, 'Sign In to Portal', headerTop)}
       ${
         rendered.footerNote
-          ? `<p style="margin:0;font-size:13px;color:#475569;text-align:justify;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
+          ? `<p style="margin:14px 0 0;font-size:12px;color:#64748b;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
           : ''
       }
     </div>
@@ -1103,62 +1205,48 @@ export function buildMemberActivationCodesEmailPayload(options: {
   const resolved = resolveEmailTemplate('registrationApproved', options.templateOverrides);
   const headerTop = resolved.headerColor || '#059669';
   const headerBottom = darkenHexColor(headerTop);
-  const subject = `[Amanah] Membership Approved — Member ID (${options.memberCode}) & Activation OTP`;
+  const subject = `[Amanah] Activation Codes — Member ID (${options.memberCode})`;
+  const loginUrl = resolveSafeEmailActionUrl('/login');
 
   const text = [
-    `Assalamu Alaikum ${options.memberName},`,
+    `As-Salamu Alaikum ${options.memberName},`,
     '',
-    `Your cooperative membership application for ${options.fundName} has been reviewed and approved by administrator ${options.adminName}.`,
+    `Approved by ${options.adminName} for ${options.fundName}. Sign in and enter both codes below to activate your account:`,
+    `- Member ID: ${options.memberCode}`,
+    `- Activation OTP: ${options.otp}`,
     '',
-    'To complete your final membership agreement and activate your account, please sign in with your registered email and password and enter BOTH codes below:',
-    `- Official Member ID: ${options.memberCode}`,
-    `- 6-Digit Activation OTP: ${options.otp}`,
+    `Sign In & Activate: ${loginUrl}`,
     '',
-    'Important: Submitting your Member ID and 6-digit Activation OTP during login serves as your final confirmation and agreement to join Amanah Cooperative.',
-    'This 6-digit OTP is uniquely generated for your account and cannot be used for any other member.',
-    '',
-    'If you have any trouble activating your account, please contact an Amanah administrator by phone.',
-    '',
-    `Cooperative Fund: ${options.fundName}`,
+    'Keep these codes confidential. This OTP is single-use for your account.',
   ].join('\n');
 
   const html = `
   <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
+    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(options.fundName)}</div>
-      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Membership Approved — Activation Required</h2>
+      <h2 style="margin:6px 0 0;font-size:17px;font-weight:700;">Activation Required</h2>
     </div>
-    <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">Assalamu Alaikum ${escapeHtml(options.memberName)},</p>
-      <p style="margin:0 0 16px;text-align:justify;">
-        Your membership application for <strong>${escapeHtml(options.fundName)}</strong> has been reviewed and approved by administrator <strong>${escapeHtml(options.adminName)}</strong>.
-        Sign in to your account and submit both activation codes below to confirm your final agreement and activate your membership.
+    <div style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 10px;font-weight:600;color:#0f172a;">As-Salamu Alaikum ${escapeHtml(options.memberName)},</p>
+      <p style="margin:0 0 14px;">
+        Approved by <strong>${escapeHtml(options.adminName)}</strong>. Sign in and enter both codes below to confirm your agreement and activate your account.
       </p>
-      <table style="width:100%;border-collapse:separate;border-spacing:0 10px;margin-bottom:14px;">
+      <table style="width:100%;border-collapse:separate;border-spacing:0 8px;">
         <tr>
           <td style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 16px;">
-            <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.05em;">Official Member ID</div>
+            <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.05em;">Member ID</div>
             <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;color:#064e3b;margin-top:4px;letter-spacing:0.04em;">${escapeHtml(options.memberCode)}</div>
           </td>
         </tr>
         <tr>
           <td style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px 16px;">
-            <div style="font-size:11px;color:#1e40af;text-transform:uppercase;letter-spacing:0.05em;">Unique 6-Digit Activation OTP</div>
+            <div style="font-size:11px;color:#1e40af;text-transform:uppercase;letter-spacing:0.05em;">6-Digit Activation OTP</div>
             <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:24px;font-weight:700;color:#1e3a8a;margin-top:4px;letter-spacing:0.22em;">${escapeHtml(options.otp)}</div>
           </td>
         </tr>
       </table>
-      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:14px;font-size:13px;color:#334155;">
-        <div style="font-weight:600;color:#0f172a;margin-bottom:6px;">How to Activate Your Account:</div>
-        <ol style="margin:0;padding-left:18px;">
-          <li style="margin-bottom:4px;">Go to the Amanah Member Login page and enter your registered email and password.</li>
-          <li style="margin-bottom:4px;">When prompted, enter your <strong>Member ID</strong> and <strong>6-Digit Activation OTP</strong>.</li>
-          <li>Confirm the final membership agreement to immediately unlock your Amanah portal.</li>
-        </ol>
-      </div>
-      <p style="margin:0;font-size:12px;color:#64748b;text-align:justify;">
-        Keep these codes confidential. This 6-digit OTP is uniquely issued for your account and cannot be reused. If you need assistance, contact an Amanah administrator by phone.
-      </p>
+      ${renderEmailCtaHtml(loginUrl, 'Sign In & Activate Account', headerTop)}
+      <p style="margin:14px 0 0;font-size:12px;color:#64748b;">Keep these codes confidential. This OTP is single-use for your account.</p>
     </div>
   </div>`;
 
@@ -1187,56 +1275,42 @@ export function buildMembershipActivatedConfirmationEmailPayload(options: {
   templateOverrides?: EmailTemplateCollection;
 }): { subject: string; text: string; html: string } {
   const resolved = resolveEmailTemplate('registrationApproved', options.templateOverrides);
-  const rendered = interpolateEmailTemplate(resolved, {
-    memberName: options.memberName,
-    memberCode: options.memberCode,
-    adminName: options.adminName,
-    fundName: options.fundName,
-  });
-
-  const subject = `[Amanah] Membership Confirmed & Activated — Welcome (${options.memberCode})`;
-  const headerTop = rendered.headerColor;
+  const headerTop = resolved.headerColor || '#059669';
   const headerBottom = darkenHexColor(headerTop);
+  const activatedAtText = formatEmailTimestamp(options.activatedAtIso);
+  const dashboardUrl = resolveSafeEmailActionUrl('/dashboard?page=fund-overview');
+
+  const subject = `[Amanah] Account Activated — Welcome (${options.memberCode})`;
 
   const text = [
-    rendered.greeting,
+    `As-Salamu Alaikum ${options.memberName},`,
     '',
-    `Congratulations! Your Member ID (${options.memberCode}) and 6-digit Activation OTP have been verified, and your final membership agreement to join ${options.fundName} has been officially confirmed.`,
+    `Your account (${options.memberCode}) for ${options.fundName} is now active and verified.`,
+    `- Status: Active Member`,
+    `- Agreement: Confirmed via OTP`,
+    `- Activated: ${activatedAtText}`,
     '',
-    'Official Membership Confirmation Summary:',
-    `- Member Name: ${options.memberName}`,
-    `- Official Member ID: ${options.memberCode}`,
-    `- Account Status: Active Cooperative Member`,
-    `- Final Agreement: Confirmed via Member ID & 6-Digit OTP`,
-    `- Activated At (UTC): ${options.activatedAtIso}`,
-    ...(rendered.footerNote ? ['', rendered.footerNote] : []),
-    '',
-    `Cooperative Fund: ${options.fundName}`,
+    `Open Dashboard: ${dashboardUrl}`,
   ].join('\n');
 
   const html = `
   <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
+    <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(options.fundName)}</div>
-      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Final Membership Confirmation — Welcome to Amanah</h2>
+      <h2 style="margin:6px 0 0;font-size:17px;font-weight:700;">Account Activated — Welcome</h2>
     </div>
-    <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
-      <p style="margin:0 0 16px;text-align:justify;">
-        Your Member ID and 6-digit Activation OTP have been verified successfully, completing your final agreement to join <strong>${escapeHtml(options.fundName)}</strong>. Your account is now fully active.
+    <div style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 10px;font-weight:600;color:#0f172a;">As-Salamu Alaikum ${escapeHtml(options.memberName)},</p>
+      <p style="margin:0 0 14px;">
+        Your Member ID and activation OTP are verified. Your <strong>${escapeHtml(options.fundName)}</strong> account is now active.
       </p>
-      <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;margin-bottom:16px;">
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Member Name</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;color:#0f172a;">${escapeHtml(options.memberName)}</td></tr>
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Official Member ID</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;color:#065f46;">${escapeHtml(options.memberCode)}</td></tr>
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Membership Status</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;color:#059669;">Active &amp; Verified</td></tr>
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Final Agreement</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;color:#0f172a;">Confirmed via OTP</td></tr>
-        <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Activated At (UTC)</td><td style="padding:8px 12px;font-size:12px;font-weight:600;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;color:#0f172a;">${escapeHtml(options.activatedAtIso)}</td></tr>
+      <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;">
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Member ID</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;color:#065f46;">${escapeHtml(options.memberCode)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Status</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:600;text-align:right;color:#059669;">Active &amp; Verified</td></tr>
+        <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Activated</td><td style="padding:8px 12px;font-size:12px;font-weight:600;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;color:#0f172a;">${escapeHtml(activatedAtText)}</td></tr>
       </table>
-      ${
-        rendered.footerNote
-          ? `<p style="margin:0;font-size:13px;color:#475569;text-align:justify;">${escapeHtmlWithBreaks(rendered.footerNote)}</p>`
-          : ''
-      }
+      ${renderEmailCtaHtml(dashboardUrl, 'Open Dashboard', headerTop)}
+      <p style="margin:14px 0 0;font-size:12px;color:#64748b;">Visit the dashboard anytime for savings, Qard Hasan, and cooperative updates.</p>
     </div>
   </div>`;
 
@@ -1344,49 +1418,44 @@ export function buildMemberCodeUpdatedEmailPayload(options: {
   fundName: string;
 }): { subject: string; text: string; html: string } {
   const safeFundName = options.fundName.trim() || 'Amanah Cooperative Treasury';
-  const subject = `[Amanah] Member Account ID Updated: ${options.previousMemberCode} → ${options.newMemberCode}`;
+  const subject = `[Amanah] Member ID Updated: ${options.previousMemberCode} → ${options.newMemberCode}`;
+  const profileUrl = resolveSafeEmailActionUrl('/dashboard?page=my-profile');
 
   const text = [
-    `Assalamu Alaikum ${options.memberName},`,
+    `As-Salamu Alaikum ${options.memberName},`,
     '',
-    `Administrator ${options.adminName} has updated your official Member Account ID in ${safeFundName}.`,
+    `Admin ${options.adminName} updated your Member ID in ${safeFundName}:`,
+    `- Previous: ${options.previousMemberCode}`,
+    `- New: ${options.newMemberCode}`,
     '',
-    `- Previous Member Account ID: ${options.previousMemberCode}`,
-    `- New Member Account ID: ${options.newMemberCode}`,
-    '',
-    `Please use ${options.newMemberCode} for future cooperative portal verification, account records, and correspondence.`,
-    '',
-    `Cooperative Fund: ${safeFundName}`,
+    `Use ${options.newMemberCode} going forward.`,
+    `View Profile: ${profileUrl}`,
   ].join('\n');
 
   const html = `
   <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-    <div style="background:linear-gradient(135deg,#059669,#065f46);padding:20px 24px;color:#ffffff;">
+    <div style="background:linear-gradient(135deg,#059669,#065f46);padding:18px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(safeFundName)}</div>
-      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Member Account ID Updated</h2>
+      <h2 style="margin:6px 0 0;font-size:17px;font-weight:700;">Member ID Updated</h2>
     </div>
-    <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">Assalamu Alaikum ${escapeHtml(options.memberName)},</p>
-      <p style="margin:0 0 16px;text-align:justify;">
-        Administrator <strong>${escapeHtml(options.adminName)}</strong> has updated your official Member Account ID for <strong>${escapeHtml(safeFundName)}</strong>.
-      </p>
-      <table style="width:100%;border-collapse:separate;border-spacing:0 10px;margin-bottom:14px;">
+    <div style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 10px;font-weight:600;color:#0f172a;">As-Salamu Alaikum ${escapeHtml(options.memberName)},</p>
+      <p style="margin:0 0 14px;">Admin <strong>${escapeHtml(options.adminName)}</strong> updated your Member ID:</p>
+      <table style="width:100%;border-collapse:separate;border-spacing:0 8px;">
         <tr>
-          <td style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 16px;">
-            <div style="font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:0.05em;">Previous Member ID</div>
+          <td style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 16px;">
+            <div style="font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:0.05em;">Previous ID</div>
             <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:16px;font-weight:600;color:#475569;margin-top:4px;text-decoration:line-through;">${escapeHtml(options.previousMemberCode)}</div>
           </td>
         </tr>
         <tr>
           <td style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 16px;">
-            <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.05em;">New Official Member ID</div>
+            <div style="font-size:11px;color:#166534;text-transform:uppercase;letter-spacing:0.05em;">New Member ID</div>
             <div style="font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;color:#064e3b;margin-top:4px;letter-spacing:0.04em;">${escapeHtml(options.newMemberCode)}</div>
           </td>
         </tr>
       </table>
-      <p style="margin:0;font-size:13px;color:#475569;text-align:justify;">
-        Please use your updated Member Account ID (<strong>${escapeHtml(options.newMemberCode)}</strong>) for future account verification, receipts, and cooperative records.
-      </p>
+      ${renderEmailCtaHtml(profileUrl, 'Open My Profile', '#059669')}
     </div>
   </div>`;
 

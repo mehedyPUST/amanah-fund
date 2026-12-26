@@ -58,7 +58,10 @@ function sanitizeBroadcastBody(
     return `${normalizedTitle} — cooperative dividend payouts recorded across ${itemCount} participating members.`;
   }
   const rawBody = primary.body || '';
-  return rawBody.replace(/^Assalamu Alaikum\s+[^,]+,\s*/i, 'Assalamu Alaikum, ');
+  return rawBody.replace(
+    /^\s*(?:as[\s-]?salamu|assalamu|salamu)\s+alaikum\s+[^,]+,\s*/i,
+    'As-Salamu Alaikum, '
+  );
 }
 
 export function groupNotificationsForView(

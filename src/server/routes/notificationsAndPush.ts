@@ -117,7 +117,7 @@ apiRouter.post(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Monthly Savings Reminder (${billingMonth}): ${targetAmountForMonth} ${draft.fundConfig.currency}`,
-              body: `Assalamu Alaikum ${member.name}, your monthly cooperative savings of ${targetAmountForMonth} ${draft.fundConfig.currency} for ${billingMonth} is due. Please transfer via Bank or MFS and submit your TrxID in the Savings tab for Accounts Committee verification.`,
+              body: `As-Salamu Alaikum ${member.name}, your ${billingMonth} savings (${targetAmountForMonth} ${draft.fundConfig.currency}) is due. Transfer via Bank/MFS and submit your TrxID in Monthly Savings.`,
               relatedId: billingMonth,
             });
             createdCount += 1;
@@ -137,7 +137,7 @@ apiRouter.post(
                 recipientName: borrower.name,
                 recipientUserId: borrower.id,
                 subject: `Upcoming Loan Repayment Reminder: ${loan.applicationId || loan.id} Installment #${nextScheduled.installmentNumber}`,
-                body: `Assalamu Alaikum ${borrower.name}, installment #${nextScheduled.installmentNumber} (${nextScheduled.amount} ${draft.fundConfig.currency}) for Qard Hasan loan ${loan.applicationId || loan.id} is scheduled for ${nextScheduled.dueDate}. Verified repayments restore the central fund balance.`,
+                body: `As-Salamu Alaikum ${borrower.name}, installment #${nextScheduled.installmentNumber} (${nextScheduled.amount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} is due ${nextScheduled.dueDate}.`,
                 relatedId: `${loan.id}#${nextScheduled.installmentNumber}`,
               });
               createdCount += 1;
