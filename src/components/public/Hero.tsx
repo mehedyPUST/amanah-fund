@@ -162,15 +162,6 @@ export function Hero({
                 </button>
               )}
 
-              {!user && (
-                <Link
-                  href="/login"
-                  className="min-h-[36px] py-1 text-sm font-medium text-emerald-900 hover:text-emerald-700 dark:text-[#d4e0e7] dark:hover:text-[#71f6a8] classic:text-[#5c2c16] classic:hover:text-[#e04800] hover:underline underline-offset-4 transition-colors inline-flex items-center whitespace-nowrap shrink-0"
-                >
-                  {tNav('signIn')}
-                </Link>
-              )}
-
               <Link
                 href="/about"
                 className="min-h-[36px] py-1 text-sm font-medium text-slate-700 hover:text-emerald-700 dark:text-[#afc2ce] dark:hover:text-[#71f6a8] classic:text-[#5c534e] classic:hover:text-[#e04800] hover:underline underline-offset-4 transition-colors inline-flex items-center whitespace-nowrap shrink-0"
