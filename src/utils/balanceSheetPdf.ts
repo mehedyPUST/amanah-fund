@@ -85,12 +85,12 @@ export function exportBalanceSheetPdf({
   fundName,
   preparedBy,
 }: BalanceSheetPdfOptions): void {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-  const pageWidth = doc.internal.pageSize.getWidth(); // 841.89 pt
-  const pageHeight = doc.internal.pageSize.getHeight(); // 595.28 pt
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
+  const pageWidth = doc.internal.pageSize.getWidth(); // 1008 pt (14 in)
+  const pageHeight = doc.internal.pageSize.getHeight(); // 612 pt (8.5 in)
   const marginX = 28;
-  const contentWidth = pageWidth - marginX * 2; // ~785.89 pt
-  const footerReserve = 34;
+  const contentWidth = pageWidth - marginX * 2; // 952 pt
+  const footerReserve = 30;
 
   const ccy = sheet.currency || 'BDT';
   const fullMonth = formatFullMonthLabel(sheet.month);
@@ -119,24 +119,24 @@ export function exportBalanceSheetPdf({
     ) / 100;
 
   // Privacy-safe columns: Member ID only (no name, no phone number, no email)
-  // Widths sum strictly to contentWidth (~785.89 pt)
+  // Widths sum strictly to contentWidth (952 pt on Legal landscape)
   const fixedCols = [
-    // Member (2 cols = 80 pt)
-    { key: 'sn', label: 'S.N', width: 24, align: 'right' as const },
-    { key: 'id', label: 'Member ID', width: 56, align: 'left' as const },
-    // Prev cumulative (4 cols = 248 pt)
-    { key: 'pSavings', label: 'Savings', width: 58, align: 'right' as const },
-    { key: 'pDue', label: 'Due Qard', width: 54, align: 'right' as const },
-    { key: 'pNet', label: 'Net Amanah', width: 58, align: 'right' as const },
-    { key: 'pComment', label: 'Comment', width: 78, align: 'left' as const },
-    // This month transactions (3 cols = 168 pt)
-    { key: 'cSavings', label: 'Savings', width: 56, align: 'right' as const },
-    { key: 'cInst', label: 'Qard Inst.', width: 56, align: 'right' as const },
-    { key: 'cNewQard', label: 'New Qard', width: 56, align: 'right' as const },
-    // Closing summary (4 cols = 289.89 pt)
-    { key: 'nSavings', label: 'Savings', width: 60, align: 'right' as const },
-    { key: 'nDue', label: 'Due Qard', width: 56, align: 'right' as const },
-    { key: 'nNet', label: 'Net Amanah', width: 62, align: 'right' as const },
+    // Member (2 cols = 94 pt)
+    { key: 'sn', label: 'S.N', width: 28, align: 'right' as const },
+    { key: 'id', label: 'Member ID', width: 66, align: 'left' as const },
+    // Prev cumulative (4 cols = 296 pt)
+    { key: 'pSavings', label: 'Savings', width: 68, align: 'right' as const },
+    { key: 'pDue', label: 'Due Qard', width: 66, align: 'right' as const },
+    { key: 'pNet', label: 'Net Amanah', width: 70, align: 'right' as const },
+    { key: 'pComment', label: 'Comment', width: 92, align: 'left' as const },
+    // This month transactions (3 cols = 204 pt)
+    { key: 'cSavings', label: 'Savings', width: 68, align: 'right' as const },
+    { key: 'cInst', label: 'Qard Inst.', width: 68, align: 'right' as const },
+    { key: 'cNewQard', label: 'New Qard', width: 68, align: 'right' as const },
+    // Closing summary (4 cols = 358 pt)
+    { key: 'nSavings', label: 'Savings', width: 72, align: 'right' as const },
+    { key: 'nDue', label: 'Due Qard', width: 68, align: 'right' as const },
+    { key: 'nNet', label: 'Net Amanah', width: 74, align: 'right' as const },
   ];
   const usedWidth = fixedCols.reduce((sum, c) => sum + c.width, 0);
   const colDefs = [
@@ -174,11 +174,11 @@ export function exportBalanceSheetPdf({
     }
   };
 
-  let y = 24;
+  let y = 20;
 
   // Institutional Balance Sheet Masthead
   doc.setFillColor(15, 23, 42);
-  doc.roundedRect(marginX, y, contentWidth, 50, 4, 4, 'F');
+  doc.roundedRect(marginX, y, contentWidth, 46, 4, 4, 'F');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
@@ -209,10 +209,10 @@ export function exportBalanceSheetPdf({
     : `Generated: ${generatedAt}`;
   doc.text(preparerText, pageWidth - marginX - 12, y + 36, { align: 'right' });
 
-  y += 58;
+  y += 53;
 
   // Current Month All Variables Summary Strip (4 Columns)
-  const kpiHeight = 46;
+  const kpiHeight = 42;
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(203, 213, 225);
   doc.setLineWidth(0.65);
@@ -268,7 +268,7 @@ export function exportBalanceSheetPdf({
     doc.text(truncateText(item.sub, 46), kx + 9, y + 38.5);
   });
 
-  y += kpiHeight + 9;
+  y += kpiHeight + 7;
 
   if (isFiltered) {
     doc.setFont('helvetica', 'italic');
@@ -364,7 +364,15 @@ export function exportBalanceSheetPdf({
     }
   };
 
-  const rowH = 18;
+  const totH = 20;
+  const sigReserve = 50;
+  const availableForRows = pageHeight - footerReserve - y - totH - sigReserve - 8;
+  const rowH =
+    rows.length > 0 && rows.length <= 34
+      ? Math.max(11.5, Math.min(18, Math.floor((availableForRows / rows.length) * 10) / 10))
+      : 16;
+  const bodyFontSize = rowH < 13.5 ? 6.6 : rowH < 15.5 ? 7 : 7.6;
+  const bodyCommentFontSize = rowH < 13.5 ? 6.1 : rowH < 15.5 ? 6.4 : 6.9;
 
   if (rows.length === 0) {
     ensureRowSpace(26);
@@ -407,14 +415,17 @@ export function exportBalanceSheetPdf({
         doc.line(colX[i], y, colX[i], y + rowH);
       }
 
-      const baseLine = y + 11.8;
+      const baseLine = y + rowH * 0.68;
 
       // Member ID only (no name, phone, or email)
-      drawCellText(String(idx + 1), 0, baseLine, { color: [100, 116, 139], fontSize: 7.2 });
+      drawCellText(String(idx + 1), 0, baseLine, {
+        color: [100, 116, 139],
+        fontSize: Math.max(6.2, bodyFontSize - 0.3),
+      });
       drawCellText(row.memberCode, 1, baseLine, {
         bold: true,
         color: [15, 23, 42],
-        fontSize: 7.5,
+        fontSize: bodyFontSize,
       });
 
       // Prev cumulative
@@ -431,17 +442,20 @@ export function exportBalanceSheetPdf({
               : '-';
 
       drawCellText(fmtAmount(row.previousSummary.contributionAmount, ccy), 2, baseLine, {
+        fontSize: bodyFontSize,
         color: row.previousSummary.contributionAmount > 0 ? [30, 41, 59] : [148, 163, 184],
       });
       drawCellText(fmtAmount(row.previousSummary.dueHasanaAmount, ccy), 3, baseLine, {
+        fontSize: bodyFontSize,
         color: row.previousSummary.dueHasanaAmount > 0 ? [180, 83, 9] : [148, 163, 184],
       });
       drawCellText(fmtAmount(prevNet, ccy, false), 4, baseLine, {
         bold: prevNet !== 0,
+        fontSize: bodyFontSize,
         color: prevNet < 0 ? [190, 18, 60] : prevNet > 0 ? [15, 23, 42] : [148, 163, 184],
       });
-      drawCellText(truncateText(prevComment, 18), 5, baseLine, {
-        fontSize: 6.7,
+      drawCellText(truncateText(prevComment, 22), 5, baseLine, {
+        fontSize: bodyCommentFontSize,
         color:
           row.previousSummary.dueHasanaAmount > 0
             ? prevNet < 0
@@ -468,12 +482,14 @@ export function exportBalanceSheetPdf({
         baseLine,
         {
           bold: row.thisMonth.contributionAmount > 0,
+          fontSize: bodyFontSize,
           color: statusColor,
         }
       );
 
       drawCellText(fmtAmount(row.thisMonth.repaidAmount, ccy), 7, baseLine, {
         bold: row.thisMonth.repaidAmount > 0,
+        fontSize: bodyFontSize,
         color: row.thisMonth.repaidAmount > 0 ? [5, 150, 105] : [148, 163, 184],
       });
 
@@ -484,6 +500,7 @@ export function exportBalanceSheetPdf({
         8,
         baseLine,
         {
+          fontSize: bodyFontSize,
           color: row.thisMonth.qardHasanAmount > 0 ? [180, 83, 9] : [148, 163, 184],
         }
       );
@@ -506,20 +523,23 @@ export function exportBalanceSheetPdf({
 
       drawCellText(fmtAmount(row.thisMonthSummary.contributionAmount, ccy, false), 9, baseLine, {
         bold: true,
+        fontSize: bodyFontSize,
         color: [15, 23, 42],
       });
       drawCellText(fmtAmount(row.thisMonthSummary.dueHasanaAmount, ccy), 10, baseLine, {
         bold: row.thisMonthSummary.dueHasanaAmount > 0,
+        fontSize: bodyFontSize,
         color: row.thisMonthSummary.dueHasanaAmount > 0 ? [180, 83, 9] : [148, 163, 184],
       });
       drawCellText(fmtAmount(closeNet, ccy, false), 11, baseLine, {
         bold: true,
+        fontSize: bodyFontSize,
         color: closeNet < 0 ? [190, 18, 60] : [12, 74, 110],
       });
-      drawCellText(truncateText(closeComment, 24), 12, baseLine, {
+      drawCellText(truncateText(closeComment, 30), 12, baseLine, {
         bold: true,
         color: statusColor,
-        fontSize: 6.7,
+        fontSize: bodyCommentFontSize,
       });
 
       y += rowH;
@@ -527,8 +547,7 @@ export function exportBalanceSheetPdf({
   }
 
   // Cooperative Totals Row
-  ensureRowSpace(24);
-  const totH = 22;
+  ensureRowSpace(totH);
   doc.setFillColor(238, 243, 248);
   doc.rect(marginX, y, contentWidth, totH, 'F');
   doc.setDrawColor(15, 23, 42);
@@ -608,10 +627,10 @@ export function exportBalanceSheetPdf({
     fontSize: 6.7,
   });
 
-  y += totH + 14;
+  y += totH + 8;
 
   // Official Sign-off Block
-  ensureRowSpace(54);
+  ensureRowSpace(sigReserve);
   const sigBoxW = (contentWidth - 36) / 3;
   const signatories = [
     {
