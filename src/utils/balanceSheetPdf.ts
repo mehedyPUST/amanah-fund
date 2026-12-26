@@ -39,7 +39,7 @@ function formatShortMonthLabel(ym: string): string {
   }).format(date);
 }
 
-function fmtAmount(amount: number, currency: FundConfig['currency'], showZeroAsDash = true): string {
+function fmtAmount(amount: number, _currency: FundConfig['currency'], showZeroAsDash = true): string {
   const rounded = round2(amount || 0);
   if (showZeroAsDash && rounded === 0) return '-';
   const formatted = new Intl.NumberFormat('en-US', {
@@ -47,17 +47,17 @@ function fmtAmount(amount: number, currency: FundConfig['currency'], showZeroAsD
     maximumFractionDigits: 2,
   }).format(Math.abs(rounded));
   const sign = rounded < 0 ? '-' : '';
-  return `${sign}${currency} ${formatted}`;
+  return `${sign}${formatted}`;
 }
 
-function fmtSigned(amount: number, currency: FundConfig['currency']): string {
+function fmtSigned(amount: number, _currency: FundConfig['currency']): string {
   const rounded = round2(amount || 0);
-  if (rounded === 0) return `${currency} 0`;
+  if (rounded === 0) return '0';
   const formatted = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(Math.abs(rounded));
-  return `${rounded > 0 ? '+' : '-'}${currency} ${formatted}`;
+  return `${rounded > 0 ? '+' : '-'}${formatted}`;
 }
 
 function fmtStatusLabel(row: MonthlySheetMemberRow): string {
@@ -121,26 +121,27 @@ export function exportBalanceSheetPdf({
   // Privacy-safe columns: Member ID only (no name, no phone number, no email)
   // Widths sum strictly to contentWidth (~785.89 pt)
   const fixedCols = [
-    // Member (2 cols = 88 pt)
-    { key: 'sn', label: 'S.N', width: 26, align: 'right' as const },
-    { key: 'id', label: 'Member ID', width: 62, align: 'left' as const },
-    // Prev cumulative (3 cols = 198 pt)
-    { key: 'pContrib', label: 'Contribution', width: 68, align: 'right' as const },
-    { key: 'pQard', label: 'Qard Hasan', width: 66, align: 'right' as const },
-    { key: 'pDue', label: 'Qard Due', width: 64, align: 'right' as const },
-    // Current month activity & refund (3 cols = 198 pt)
-    { key: 'cContrib', label: 'Contribution', width: 68, align: 'right' as const },
-    { key: 'cQard', label: 'Qard Drawn', width: 64, align: 'right' as const },
-    { key: 'cRefund', label: 'Refund Qard', width: 66, align: 'right' as const },
-    // Closing summary (4 cols)
-    { key: 'nContrib', label: 'Contribution', width: 68, align: 'right' as const },
-    { key: 'nQard', label: 'Qard Hasan', width: 64, align: 'right' as const },
-    { key: 'nDue', label: 'Qard Due', width: 62, align: 'right' as const },
+    // Member (2 cols = 80 pt)
+    { key: 'sn', label: 'S.N', width: 24, align: 'right' as const },
+    { key: 'id', label: 'Member ID', width: 56, align: 'left' as const },
+    // Prev cumulative (4 cols = 248 pt)
+    { key: 'pSavings', label: 'Savings', width: 58, align: 'right' as const },
+    { key: 'pDue', label: 'Due Qard', width: 54, align: 'right' as const },
+    { key: 'pNet', label: 'Net Amanah', width: 58, align: 'right' as const },
+    { key: 'pComment', label: 'Comment', width: 78, align: 'left' as const },
+    // This month transactions (3 cols = 168 pt)
+    { key: 'cSavings', label: 'Savings', width: 56, align: 'right' as const },
+    { key: 'cInst', label: 'Qard Inst.', width: 56, align: 'right' as const },
+    { key: 'cNewQard', label: 'New Qard', width: 56, align: 'right' as const },
+    // Closing summary (4 cols = 289.89 pt)
+    { key: 'nSavings', label: 'Savings', width: 60, align: 'right' as const },
+    { key: 'nDue', label: 'Due Qard', width: 56, align: 'right' as const },
+    { key: 'nNet', label: 'Net Amanah', width: 62, align: 'right' as const },
   ];
   const usedWidth = fixedCols.reduce((sum, c) => sum + c.width, 0);
   const colDefs = [
     ...fixedCols,
-    { key: 'status', label: 'Status', width: contentWidth - usedWidth, align: 'left' as const },
+    { key: 'nComment', label: 'Comment', width: contentWidth - usedWidth, align: 'left' as const },
   ];
 
   const colX: number[] = [];
@@ -188,7 +189,7 @@ export function exportBalanceSheetPdf({
   doc.setFontSize(8.2);
   doc.setTextColor(148, 163, 184);
   doc.text(
-    `Period: ${fullMonth} (${sheet.month})  |  Opening from ${prevShort}  |  Closing rolls to ${nextShort}`,
+    `Period: ${fullMonth} (${sheet.month})  |  Opening from ${prevShort}  |  Closing rolls to ${nextShort}  |  All amounts in ${ccy}`,
     marginX + 12,
     y + 36
   );
@@ -286,45 +287,46 @@ export function exportBalanceSheetPdf({
     const subH = 16;
 
     const idGroupW = colDefs[0].width + colDefs[1].width;
-    const prevGroupW = colDefs[2].width + colDefs[3].width + colDefs[4].width;
-    const currGroupW = colDefs[5].width + colDefs[6].width + colDefs[7].width;
+    const prevGroupW = colDefs[2].width + colDefs[3].width + colDefs[4].width + colDefs[5].width;
+    const currGroupW = colDefs[6].width + colDefs[7].width + colDefs[8].width;
     const closeGroupW =
-      colDefs[8].width +
       colDefs[9].width +
       colDefs[10].width +
-      colDefs[11].width;
+      colDefs[11].width +
+      colDefs[12].width;
 
     doc.setFillColor(241, 245, 249);
     doc.rect(colX[0], startY, idGroupW, groupH, 'F');
-    doc.setFillColor(241, 245, 249);
+    doc.setFillColor(238, 242, 255);
     doc.rect(colX[2], startY, prevGroupW, groupH, 'F');
     doc.setFillColor(236, 253, 245);
-    doc.rect(colX[5], startY, currGroupW, groupH, 'F');
-    doc.setFillColor(241, 245, 249);
-    doc.rect(colX[8], startY, closeGroupW, groupH, 'F');
+    doc.rect(colX[6], startY, currGroupW, groupH, 'F');
+    doc.setFillColor(240, 249, 255);
+    doc.rect(colX[9], startY, closeGroupW, groupH, 'F');
 
     doc.setDrawColor(203, 213, 225);
     doc.setLineWidth(0.6);
     doc.rect(marginX, startY, contentWidth, groupH + subH);
 
     doc.line(colX[2], startY, colX[2], startY + groupH + subH);
-    doc.line(colX[5], startY, colX[5], startY + groupH + subH);
-    doc.line(colX[8], startY, colX[8], startY + groupH + subH);
+    doc.line(colX[6], startY, colX[6], startY + groupH + subH);
+    doc.line(colX[9], startY, colX[9], startY + groupH + subH);
     doc.line(marginX, startY + groupH, marginX + contentWidth, startY + groupH);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.1);
     doc.setTextColor(51, 65, 85);
     doc.text('Member', colX[0] + idGroupW / 2, startY + 10.5, { align: 'center' });
+    doc.setTextColor(55, 48, 163);
     doc.text(`Prev. Cumulative (${prevShort})`, colX[2] + prevGroupW / 2, startY + 10.5, {
       align: 'center',
     });
     doc.setTextColor(4, 120, 87);
-    doc.text(`Current Month & Refund (${currShort})`, colX[5] + currGroupW / 2, startY + 10.5, {
+    doc.text(`This Month (${currShort})`, colX[6] + currGroupW / 2, startY + 10.5, {
       align: 'center',
     });
-    doc.setTextColor(15, 23, 42);
-    doc.text(`Closing Summary (Rolls to ${nextShort})`, colX[8] + closeGroupW / 2, startY + 10.5, {
+    doc.setTextColor(12, 74, 110);
+    doc.text(`Closing (${currShort} -> ${nextShort})`, colX[9] + closeGroupW / 2, startY + 10.5, {
       align: 'center',
     });
 
@@ -339,7 +341,7 @@ export function exportBalanceSheetPdf({
     colDefs.forEach((col, i) => {
       drawCellText(col.label, i, startY + groupH + 11, {
         bold: true,
-        fontSize: 6.9,
+        fontSize: 6.7,
         color: i === 7 ? [4, 120, 87] : [71, 85, 105],
       });
     });
@@ -416,17 +418,39 @@ export function exportBalanceSheetPdf({
       });
 
       // Prev cumulative
+      const prevNet = round2(row.previousSummary.contributionAmount - row.previousSummary.dueHasanaAmount);
+      const prevComment =
+        row.previousSummary.dueHasanaAmount > 0
+          ? prevNet < 0
+            ? 'Due > Savings'
+            : 'Qard due'
+          : row.previousSummary.contributionAmount > 0 && row.previousSummary.qardHasanAmount > 0
+            ? 'Qard cleared'
+            : row.previousSummary.contributionAmount > 0
+              ? 'Clear'
+              : '-';
+
       drawCellText(fmtAmount(row.previousSummary.contributionAmount, ccy), 2, baseLine, {
         color: row.previousSummary.contributionAmount > 0 ? [30, 41, 59] : [148, 163, 184],
       });
-      drawCellText(fmtAmount(row.previousSummary.qardHasanAmount, ccy), 3, baseLine, {
-        color: row.previousSummary.qardHasanAmount > 0 ? [30, 41, 59] : [148, 163, 184],
-      });
-      drawCellText(fmtAmount(row.previousSummary.dueHasanaAmount, ccy), 4, baseLine, {
+      drawCellText(fmtAmount(row.previousSummary.dueHasanaAmount, ccy), 3, baseLine, {
         color: row.previousSummary.dueHasanaAmount > 0 ? [180, 83, 9] : [148, 163, 184],
       });
+      drawCellText(fmtAmount(prevNet, ccy, false), 4, baseLine, {
+        bold: prevNet !== 0,
+        color: prevNet < 0 ? [190, 18, 60] : prevNet > 0 ? [15, 23, 42] : [148, 163, 184],
+      });
+      drawCellText(truncateText(prevComment, 18), 5, baseLine, {
+        fontSize: 6.7,
+        color:
+          row.previousSummary.dueHasanaAmount > 0
+            ? prevNet < 0
+              ? [190, 18, 60]
+              : [180, 83, 9]
+            : [100, 116, 139],
+      });
 
-      // Current month activity & refund
+      // This month transactions
       const statusColor: [number, number, number] =
         row.contributionStatus === 'paid'
           ? [5, 150, 105]
@@ -440,22 +464,11 @@ export function exportBalanceSheetPdf({
           : row.contributionPendingAmount > 0
             ? fmtAmount(row.contributionPendingAmount, ccy)
             : '-',
-        5,
+        6,
         baseLine,
         {
           bold: row.thisMonth.contributionAmount > 0,
           color: statusColor,
-        }
-      );
-
-      drawCellText(
-        row.thisMonth.qardHasanAmount > 0
-          ? `+${fmtAmount(row.thisMonth.qardHasanAmount, ccy, false)}`
-          : '-',
-        6,
-        baseLine,
-        {
-          color: row.thisMonth.qardHasanAmount > 0 ? [180, 83, 9] : [148, 163, 184],
         }
       );
 
@@ -464,22 +477,49 @@ export function exportBalanceSheetPdf({
         color: row.thisMonth.repaidAmount > 0 ? [5, 150, 105] : [148, 163, 184],
       });
 
+      drawCellText(
+        row.thisMonth.qardHasanAmount > 0
+          ? `+${fmtAmount(row.thisMonth.qardHasanAmount, ccy, false)}`
+          : '-',
+        8,
+        baseLine,
+        {
+          color: row.thisMonth.qardHasanAmount > 0 ? [180, 83, 9] : [148, 163, 184],
+        }
+      );
+
       // Closing summary
-      drawCellText(fmtAmount(row.thisMonthSummary.contributionAmount, ccy, false), 8, baseLine, {
+      const closeNet =
+        typeof row.netAmanahBalance === 'number'
+          ? row.netAmanahBalance
+          : round2(row.thisMonthSummary.contributionAmount - row.thisMonthSummary.dueHasanaAmount);
+      const hasInstDue =
+        (row.installmentDueThisMonth || 0) > 0 || (row.overallQardDueMonths || 0) > 0;
+      const baseStatus = fmtStatusLabel(row);
+      const closeComment = hasInstDue
+        ? `${baseStatus} · Inst. due`
+        : row.thisMonthSummary.dueHasanaAmount > 0
+          ? `${baseStatus} · Qard due`
+          : row.previousSummary.dueHasanaAmount > 0 && row.thisMonthSummary.dueHasanaAmount <= 0
+            ? `${baseStatus} · Cleared`
+            : baseStatus;
+
+      drawCellText(fmtAmount(row.thisMonthSummary.contributionAmount, ccy, false), 9, baseLine, {
         bold: true,
         color: [15, 23, 42],
-      });
-      drawCellText(fmtAmount(row.thisMonthSummary.qardHasanAmount, ccy), 9, baseLine, {
-        color: row.thisMonthSummary.qardHasanAmount > 0 ? [30, 41, 59] : [148, 163, 184],
       });
       drawCellText(fmtAmount(row.thisMonthSummary.dueHasanaAmount, ccy), 10, baseLine, {
         bold: row.thisMonthSummary.dueHasanaAmount > 0,
         color: row.thisMonthSummary.dueHasanaAmount > 0 ? [180, 83, 9] : [148, 163, 184],
       });
-      drawCellText(fmtStatusLabel(row), 11, baseLine, {
+      drawCellText(fmtAmount(closeNet, ccy, false), 11, baseLine, {
+        bold: true,
+        color: closeNet < 0 ? [190, 18, 60] : [12, 74, 110],
+      });
+      drawCellText(truncateText(closeComment, 24), 12, baseLine, {
         bold: true,
         color: statusColor,
-        fontSize: 7,
+        fontSize: 6.7,
       });
 
       y += rowH;
@@ -509,19 +549,36 @@ export function exportBalanceSheetPdf({
   doc.setTextColor(15, 23, 42);
   doc.text(`Total (${sheet.rows.length})`, marginX + 6, totY);
 
+  const prevNetTotal = round2(
+    sheet.previousMonthSummary.contributionAmount - sheet.previousMonthSummary.dueHasanaAmount
+  );
+  const closeNetTotal = round2(
+    sheet.thisMonthSummary.contributionAmount - sheet.thisMonthSummary.dueHasanaAmount
+  );
+  const prevDueCount = sheet.rows.filter((r) => r.previousSummary.dueHasanaAmount > 0).length;
+
   drawCellText(fmtAmount(sheet.previousMonthSummary.contributionAmount, ccy, false), 2, totY, {
     bold: true,
     color: [15, 23, 42],
   });
-  drawCellText(fmtAmount(sheet.previousMonthSummary.qardHasanAmount, ccy), 3, totY, {
-    bold: true,
-    color: [15, 23, 42],
-  });
-  drawCellText(fmtAmount(sheet.previousMonthSummary.dueHasanaAmount, ccy), 4, totY, {
+  drawCellText(fmtAmount(sheet.previousMonthSummary.dueHasanaAmount, ccy), 3, totY, {
     bold: true,
     color: [180, 83, 9],
   });
-  drawCellText(`+${fmtAmount(sheet.thisMonthOnly.contributionAmount, ccy, false)}`, 5, totY, {
+  drawCellText(fmtAmount(prevNetTotal, ccy, false), 4, totY, {
+    bold: true,
+    color: prevNetTotal < 0 ? [190, 18, 60] : [15, 23, 42],
+  });
+  drawCellText(prevDueCount > 0 ? `${prevDueCount} w/ due` : 'All clear', 5, totY, {
+    bold: true,
+    color: [71, 85, 105],
+    fontSize: 6.7,
+  });
+  drawCellText(`+${fmtAmount(sheet.thisMonthOnly.contributionAmount, ccy, false)}`, 6, totY, {
+    bold: true,
+    color: [5, 150, 105],
+  });
+  drawCellText(fmtAmount(sheet.thisMonthRepaidAmount, ccy, false), 7, totY, {
     bold: true,
     color: [5, 150, 105],
   });
@@ -529,19 +586,11 @@ export function exportBalanceSheetPdf({
     sheet.thisMonthOnly.qardHasanAmount > 0
       ? `+${fmtAmount(sheet.thisMonthOnly.qardHasanAmount, ccy, false)}`
       : '-',
-    6,
+    8,
     totY,
     { bold: true, color: [180, 83, 9] }
   );
-  drawCellText(fmtAmount(sheet.thisMonthRepaidAmount, ccy, false), 7, totY, {
-    bold: true,
-    color: [5, 150, 105],
-  });
-  drawCellText(fmtAmount(sheet.thisMonthSummary.contributionAmount, ccy, false), 8, totY, {
-    bold: true,
-    color: [15, 23, 42],
-  });
-  drawCellText(fmtAmount(sheet.thisMonthSummary.qardHasanAmount, ccy), 9, totY, {
+  drawCellText(fmtAmount(sheet.thisMonthSummary.contributionAmount, ccy, false), 9, totY, {
     bold: true,
     color: [15, 23, 42],
   });
@@ -549,10 +598,14 @@ export function exportBalanceSheetPdf({
     bold: true,
     color: [180, 83, 9],
   });
-  drawCellText(`${collectionPct}%`, 11, totY, {
+  drawCellText(fmtAmount(closeNetTotal, ccy, false), 11, totY, {
+    bold: true,
+    color: closeNetTotal < 0 ? [190, 18, 60] : [12, 74, 110],
+  });
+  drawCellText(`${paidCount}/${totalMembers} (${collectionPct}%)`, 12, totY, {
     bold: true,
     color: [5, 150, 105],
-    fontSize: 7.2,
+    fontSize: 6.7,
   });
 
   y += totH + 14;
@@ -604,7 +657,7 @@ export function exportBalanceSheetPdf({
     doc.setFontSize(7.1);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `${fundName}  ·  Official Balance Sheet (${fullMonth})  ·  Rollover balances verified`,
+      `${fundName}  ·  Official Balance Sheet (${fullMonth})  ·  Amounts in ${ccy}  ·  Rollover balances verified`,
       marginX,
       pageHeight - 13
     );

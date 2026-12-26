@@ -36,7 +36,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import { queryKeys } from '../../lib/queryKeys.ts';
 import type {
@@ -79,21 +79,22 @@ type SortField =
   | 'name'
   | 'memberCode'
   | 'prevContrib'
-  | 'prevQard'
   | 'prevDue'
+  | 'prevNet'
+  | 'prevComment'
   | 'currContrib'
+  | 'currInst'
   | 'currQard'
-  | 'currRefund'
   | 'closingContrib'
-  | 'closingQard'
   | 'closingDue'
+  | 'closingNet'
   | 'status';
 type SortDirection = 'asc' | 'desc';
 
 interface SelectedCell {
   tab: WorkbookTab;
   row: number; // 0-based index in data rows; -1 for totals row; -2 for filtered subtotal
-  col: number; // 0-based column index (A=0, B=1, ...)
+  col: number; // 0-based column index (A=0, B=1, ..., M=12)
 }
 
 interface VariableSummaryRow {
@@ -121,6 +122,7 @@ const SHEET_COL_LETTERS = [
   'J',
   'K',
   'L',
+  'M',
 ] as const;
 
 const SUMMARY_COL_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
@@ -138,22 +140,22 @@ function shiftMonthKey(ym: string, deltaMonths: number): string {
   return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-function formatMonthLong(ym: string): string {
+function formatMonthLong(ym: string, localeTag = 'en-US'): string {
   const match = ym.match(/^(\d{4})-(\d{2})$/);
   if (!match) return ym;
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1));
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(localeTag, {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
   }).format(date);
 }
 
-function formatMonthShort(ym: string): string {
+function formatMonthShort(ym: string, localeTag = 'en-US'): string {
   const match = ym.match(/^(\d{4})-(\d{2})$/);
   if (!match) return ym;
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1));
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(localeTag, {
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',
@@ -239,6 +241,8 @@ export function BalanceSheetView({
 }: BalanceSheetViewProps) {
   const t = useTranslations('MonthlySheet');
   const tCommon = useTranslations('Common');
+  const locale = useLocale();
+  const dateLocale = locale === 'bn' ? 'bn-BD' : 'en-US';
   const queryClient = useQueryClient();
 
   const canManageGoogleSheet = Boolean(
@@ -259,7 +263,9 @@ export function BalanceSheetView({
     return window.innerWidth < 768 ? 'cards' : 'sheet';
   });
   const [mobileCardSearch, setMobileCardSearch] = useState('');
-  const [mobileCardFilter, setMobileCardFilter] = useState<'all' | 'paid' | 'due' | 'qard'>('all');
+  const [mobileCardFilter, setMobileCardFilter] = useState<'all' | 'paid' | 'due' | 'qard' | 'neg-net'>('all');
+  const [showPrevGroup, setShowPrevGroup] = useState(true);
+  const [showTxnGroup, setShowTxnGroup] = useState(true);
   const [sortField, setSortField] = useState<SortField>('serialNo');
   const [sortDir, setSortDir] = useState<SortDirection>('asc');
   const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null);
@@ -581,10 +587,10 @@ export function BalanceSheetView({
   const prevMonthKey = sheet?.previousMonth || shiftMonthKey(selectedMonth, -1);
   const nextMonthKey = sheet?.nextMonth || shiftMonthKey(selectedMonth, 1);
 
-  const fullMonthLabel = useMemo(() => formatMonthLong(selectedMonth), [selectedMonth]);
-  const shortMonthLabel = useMemo(() => formatMonthShort(selectedMonth), [selectedMonth]);
-  const prevMonthLabel = useMemo(() => formatMonthShort(prevMonthKey), [prevMonthKey]);
-  const nextMonthLabel = useMemo(() => formatMonthShort(nextMonthKey), [nextMonthKey]);
+  const fullMonthLabel = useMemo(() => formatMonthLong(selectedMonth, dateLocale), [selectedMonth, dateLocale]);
+  const shortMonthLabel = useMemo(() => formatMonthShort(selectedMonth, dateLocale), [selectedMonth, dateLocale]);
+  const prevMonthLabel = useMemo(() => formatMonthShort(prevMonthKey, dateLocale), [prevMonthKey, dateLocale]);
+  const nextMonthLabel = useMemo(() => formatMonthShort(nextMonthKey, dateLocale), [nextMonthKey, dateLocale]);
 
   const monthOptions = useMemo(() => {
     const set = new Set<string>(sheet?.availableMonths || []);
@@ -605,6 +611,9 @@ export function BalanceSheetView({
     let pendingContributionTotal = 0;
     let installmentDueTotal = 0;
 
+    let prevDueCount = 0;
+    let negNetCount = 0;
+
     for (const r of rows) {
       if (r.contributionStatus === 'paid') {
         paid += 1;
@@ -612,6 +621,16 @@ export function BalanceSheetView({
         unpaid += 1;
         if (r.contributionStatus === 'partial') partial += 1;
         else if (r.contributionStatus === 'pending') pending += 1;
+      }
+      if (r.previousSummary.dueHasanaAmount > 0) {
+        prevDueCount += 1;
+      }
+      const closingNet =
+        typeof r.netAmanahBalance === 'number'
+          ? r.netAmanahBalance
+          : round2(r.thisMonthSummary.contributionAmount - r.thisMonthSummary.dueHasanaAmount);
+      if (closingNet < 0) {
+        negNetCount += 1;
       }
       if (r.hasQardHasan || r.thisMonthSummary.qardHasanAmount > 0 || r.thisMonth.repaidAmount > 0) {
         qardHasan += 1;
@@ -628,10 +647,124 @@ export function BalanceSheetView({
       due: unpaid,
       strictlyUnpaid: Math.max(0, unpaid - partial - pending),
       qardHasan,
+      prevDueCount,
+      negNetCount,
       pendingContributionTotal: round2(pendingContributionTotal),
       installmentDueTotal: round2(installmentDueTotal),
     };
   }, [rows]);
+
+  const getPrevNetAmanah = useCallback(
+    (row: MonthlySheetMemberRow) =>
+      round2(row.previousSummary.contributionAmount - row.previousSummary.dueHasanaAmount),
+    []
+  );
+
+  const getClosingNetAmanah = useCallback(
+    (row: MonthlySheetMemberRow) =>
+      typeof row.netAmanahBalance === 'number'
+        ? row.netAmanahBalance
+        : round2(row.thisMonthSummary.contributionAmount - row.thisMonthSummary.dueHasanaAmount),
+    []
+  );
+
+  const getPrevCommentMeta = useCallback(
+    (row: MonthlySheetMemberRow): { label: string; tone: 'muted' | 'amber' | 'rose' | 'emerald' } => {
+      const prevNet = getPrevNetAmanah(row);
+      if (row.previousSummary.dueHasanaAmount > 0) {
+        return prevNet < 0
+          ? { label: t('commentPrevDueOverSavings'), tone: 'rose' }
+          : { label: t('commentPrevDueActive'), tone: 'amber' };
+      }
+      if (row.previousSummary.contributionAmount > 0 && row.previousSummary.qardHasanAmount > 0) {
+        return { label: t('commentPrevQardCleared'), tone: 'emerald' };
+      }
+      if (row.previousSummary.contributionAmount > 0) {
+        return { label: t('commentPrevClear'), tone: 'muted' };
+      }
+      return { label: t('commentPrevNone'), tone: 'muted' };
+    },
+    [getPrevNetAmanah, t]
+  );
+
+  const getClosingCommentMeta = useCallback(
+    (row: MonthlySheetMemberRow): { label: string; tone: 'emerald' | 'amber' | 'rose' } => {
+      const baseStatus =
+        row.contributionStatus === 'paid'
+          ? t('statusPaid')
+          : row.contributionStatus === 'partial'
+            ? t('statusPartial')
+            : row.contributionStatus === 'pending'
+              ? t('statusPending')
+              : t('statusDue');
+      const tone: 'emerald' | 'amber' | 'rose' =
+        row.contributionStatus === 'paid'
+          ? 'emerald'
+          : row.contributionStatus === 'partial' || row.contributionStatus === 'pending'
+            ? 'amber'
+            : 'rose';
+      const hasInstDue =
+        (row.installmentDueThisMonth || 0) > 0 || (row.overallQardDueMonths || 0) > 0;
+      if (hasInstDue) {
+        return {
+          label: t('commentWithInstDue', { status: baseStatus }),
+          tone: tone === 'rose' ? 'rose' : 'amber',
+        };
+      }
+      if (row.thisMonthSummary.dueHasanaAmount > 0) {
+        return { label: t('commentWithQardDue', { status: baseStatus }), tone };
+      }
+      if (row.previousSummary.dueHasanaAmount > 0 && row.thisMonthSummary.dueHasanaAmount <= 0) {
+        return { label: t('commentWithQardCleared', { status: baseStatus }), tone: 'emerald' };
+      }
+      return { label: baseStatus, tone };
+    },
+    [t]
+  );
+
+  const prevNetTotal = useMemo(
+    () =>
+      sheet
+        ? round2(
+            sheet.previousMonthSummary.contributionAmount -
+              sheet.previousMonthSummary.dueHasanaAmount
+          )
+        : 0,
+    [sheet]
+  );
+
+  const closingNetTotal = useMemo(
+    () =>
+      sheet
+        ? round2(
+            sheet.thisMonthSummary.contributionAmount - sheet.thisMonthSummary.dueHasanaAmount
+          )
+        : 0,
+    [sheet]
+  );
+
+  const closingNetDelta = useMemo(
+    () => round2(closingNetTotal - prevNetTotal),
+    [closingNetTotal, prevNetTotal]
+  );
+
+  const isSheetReconciled = useMemo(() => {
+    if (!sheet) return true;
+    const expectedSavings = round2(
+      sheet.previousMonthSummary.contributionAmount + sheet.thisMonthOnly.contributionAmount
+    );
+    const savingsOk = Math.abs(expectedSavings - sheet.thisMonthSummary.contributionAmount) < 0.02;
+    const expectedDue = Math.max(
+      0,
+      round2(
+        sheet.previousMonthSummary.dueHasanaAmount +
+          sheet.thisMonthOnly.qardHasanAmount -
+          sheet.thisMonthRepaidAmount
+      )
+    );
+    const dueOk = Math.abs(expectedDue - sheet.thisMonthSummary.dueHasanaAmount) < 0.02;
+    return savingsOk && dueOk;
+  }, [sheet]);
 
   const projectStartYm = useMemo(() => resolveProjectStartMonth(config), [config]);
   const monthlyTarget =
@@ -700,29 +833,32 @@ export function BalanceSheetView({
         case 'prevContrib':
           cmp = a.previousSummary.contributionAmount - b.previousSummary.contributionAmount;
           break;
-        case 'prevQard':
-          cmp = a.previousSummary.qardHasanAmount - b.previousSummary.qardHasanAmount;
-          break;
         case 'prevDue':
           cmp = a.previousSummary.dueHasanaAmount - b.previousSummary.dueHasanaAmount;
+          break;
+        case 'prevNet':
+          cmp = getPrevNetAmanah(a) - getPrevNetAmanah(b);
+          break;
+        case 'prevComment':
+          cmp = getPrevCommentMeta(a).label.localeCompare(getPrevCommentMeta(b).label);
           break;
         case 'currContrib':
           cmp = a.thisMonth.contributionAmount - b.thisMonth.contributionAmount;
           break;
+        case 'currInst':
+          cmp = a.thisMonth.repaidAmount - b.thisMonth.repaidAmount;
+          break;
         case 'currQard':
           cmp = a.thisMonth.qardHasanAmount - b.thisMonth.qardHasanAmount;
-          break;
-        case 'currRefund':
-          cmp = a.thisMonth.repaidAmount - b.thisMonth.repaidAmount;
           break;
         case 'closingContrib':
           cmp = a.thisMonthSummary.contributionAmount - b.thisMonthSummary.contributionAmount;
           break;
-        case 'closingQard':
-          cmp = a.thisMonthSummary.qardHasanAmount - b.thisMonthSummary.qardHasanAmount;
-          break;
         case 'closingDue':
           cmp = a.thisMonthSummary.dueHasanaAmount - b.thisMonthSummary.dueHasanaAmount;
+          break;
+        case 'closingNet':
+          cmp = getClosingNetAmanah(a) - getClosingNetAmanah(b);
           break;
         case 'status':
           cmp = statusSortRank(a.contributionStatus) - statusSortRank(b.contributionStatus);
@@ -735,13 +871,19 @@ export function BalanceSheetView({
       return sortDir === 'asc' ? cmp : -cmp;
     });
     return sorted;
-  }, [rows, sortField, sortDir]);
+  }, [rows, sortField, sortDir, getPrevNetAmanah, getClosingNetAmanah, getPrevCommentMeta]);
+
+  const hasActiveFilter = useMemo(
+    () => Boolean(mobileCardSearch.trim()) || mobileCardFilter !== 'all',
+    [mobileCardSearch, mobileCardFilter]
+  );
 
   const mobileCardRows = useMemo(() => {
     const q = mobileCardSearch.trim().toLowerCase();
     return filteredRows.filter((row) => {
       if (mobileCardFilter === 'paid' && row.contributionStatus !== 'paid') return false;
       if (mobileCardFilter === 'due' && row.contributionStatus === 'paid') return false;
+      if (mobileCardFilter === 'neg-net' && getClosingNetAmanah(row) >= 0) return false;
       if (
         mobileCardFilter === 'qard' &&
         !row.hasQardHasan &&
@@ -760,18 +902,23 @@ export function BalanceSheetView({
       }
       return true;
     });
-  }, [filteredRows, mobileCardFilter, mobileCardSearch]);
+  }, [filteredRows, mobileCardFilter, mobileCardSearch, getClosingNetAmanah]);
+
+  const filteredNetSubtotal = useMemo(
+    () => round2(mobileCardRows.reduce((sum, r) => sum + getClosingNetAmanah(r), 0)),
+    [mobileCardRows, getClosingNetAmanah]
+  );
 
   const inspectedMemberIndex = useMemo(() => {
     if (!inspectedMemberId) return -1;
-    return filteredRows.findIndex((r) => r.userId === inspectedMemberId);
-  }, [filteredRows, inspectedMemberId]);
+    return mobileCardRows.findIndex((r) => r.userId === inspectedMemberId);
+  }, [mobileCardRows, inspectedMemberId]);
 
   const inspectedMemberRow = useMemo(() => {
     if (!inspectedMemberId) return null;
-    if (inspectedMemberIndex >= 0) return filteredRows[inspectedMemberIndex] ?? null;
+    if (inspectedMemberIndex >= 0) return mobileCardRows[inspectedMemberIndex] ?? null;
     return rows.find((r) => r.userId === inspectedMemberId) ?? null;
-  }, [filteredRows, inspectedMemberId, inspectedMemberIndex, rows]);
+  }, [mobileCardRows, inspectedMemberId, inspectedMemberIndex, rows]);
 
   const allVariablesRows = useMemo<VariableSummaryRow[]>(() => {
     if (!sheet) return [];
@@ -798,11 +945,11 @@ export function BalanceSheetView({
         id: 'active-members',
         group: 'Membership & Targets',
         variable: 'Active Contributing Members',
-        basis: `=COUNTA('Balance Sheet'!A1:A${lastRowNum})`,
+        basis: `=COUNTA('Balance Sheet'!B1:B${lastRowNum})`,
         prevValue: '—',
         currValue: `${rows.length} members`,
         closingValue: `${rows.length} active`,
-        formula: `=COUNTA('Balance Sheet'!A1:A${lastRowNum}) → ${rows.length} active contributing members`,
+        formula: `=COUNTA('Balance Sheet'!B1:B${lastRowNum}) → ${rows.length} active contributing members`,
       },
       {
         id: 'monthly-target',
@@ -853,11 +1000,11 @@ export function BalanceSheetView({
         id: 'curr-contrib',
         group: 'Savings Ledger',
         variable: `Current Month Approved Savings (${shortMonthLabel})`,
-        basis: `=SUM('Balance Sheet'!F1:F${lastRowNum})`,
+        basis: `=SUM('Balance Sheet'!G1:G${lastRowNum})`,
         prevValue: '—',
         currValue: `+${fmt(sheet.thisMonthOnly.contributionAmount)}`,
         closingValue: fmt(sheet.thisMonthOnly.contributionAmount),
-        formula: `=SUM('Balance Sheet'!F1:F${lastRowNum}) → ${fmt(sheet.thisMonthOnly.contributionAmount)} verified in ${shortMonthLabel}`,
+        formula: `=SUM('Balance Sheet'!G1:G${lastRowNum}) → ${fmt(sheet.thisMonthOnly.contributionAmount)} verified in ${shortMonthLabel}`,
         highlight: 'emerald',
       },
       {
@@ -886,7 +1033,7 @@ export function BalanceSheetView({
         id: 'prev-cumul-qard',
         group: 'Qard Hasan & Refunds',
         variable: 'Previous Month Cumulative Qard Hasan Issued',
-        basis: `=SUM('Balance Sheet'!D1:D${lastRowNum}) (< ${activeMonth})`,
+        basis: `=SUM(Disbursed Qard Hasan before ${activeMonth})`,
         prevValue: fmt(sheet.previousMonthSummary.qardHasanAmount),
         currValue: '—',
         closingValue: fmt(sheet.previousMonthSummary.qardHasanAmount),
@@ -896,7 +1043,7 @@ export function BalanceSheetView({
         id: 'prev-qard-due',
         group: 'Qard Hasan & Refunds',
         variable: 'Previous Month Opening Qard Hasan Due',
-        basis: `=SUM('Balance Sheet'!E1:E${lastRowNum})`,
+        basis: `=SUM('Balance Sheet'!D1:D${lastRowNum})`,
         prevValue: fmt(sheet.previousMonthSummary.dueHasanaAmount),
         currValue: '—',
         closingValue: fmt(sheet.previousMonthSummary.dueHasanaAmount),
@@ -906,26 +1053,26 @@ export function BalanceSheetView({
         id: 'curr-qard-drawn',
         group: 'Qard Hasan & Refunds',
         variable: `Current Month New Qard Hasan Drawn (${shortMonthLabel})`,
-        basis: `=SUM('Balance Sheet'!G1:G${lastRowNum})`,
+        basis: `=SUM('Balance Sheet'!I1:I${lastRowNum})`,
         prevValue: '—',
         currValue:
           sheet.thisMonthOnly.qardHasanAmount > 0
             ? `+${fmt(sheet.thisMonthOnly.qardHasanAmount)}`
             : fmt(0),
         closingValue: fmt(sheet.thisMonthOnly.qardHasanAmount),
-        formula: `=SUM('Balance Sheet'!G1:G${lastRowNum}) → ${fmt(sheet.thisMonthOnly.qardHasanAmount)} disbursed in ${shortMonthLabel}`,
+        formula: `=SUM('Balance Sheet'!I1:I${lastRowNum}) → ${fmt(sheet.thisMonthOnly.qardHasanAmount)} disbursed in ${shortMonthLabel}`,
         highlight: sheet.thisMonthOnly.qardHasanAmount > 0 ? 'amber' : 'neutral',
       },
       {
         id: 'curr-refund-qard',
         group: 'Qard Hasan & Refunds',
-        variable: `Current Month Refund Qard Hasan (${shortMonthLabel})`,
+        variable: `Current Month Qard Installment (${shortMonthLabel})`,
         basis: `=SUM('Balance Sheet'!H1:H${lastRowNum})`,
         prevValue: '—',
         currValue:
           sheet.thisMonthRepaidAmount > 0 ? `+${fmt(sheet.thisMonthRepaidAmount)}` : fmt(0),
         closingValue: fmt(sheet.thisMonthRepaidAmount),
-        formula: `=SUM('Balance Sheet'!H1:H${lastRowNum}) → ${fmt(sheet.thisMonthRepaidAmount)} Qard Hasan refunded in ${shortMonthLabel}`,
+        formula: `=SUM('Balance Sheet'!H1:H${lastRowNum}) → ${fmt(sheet.thisMonthRepaidAmount)} Qard installment repaid in ${shortMonthLabel}`,
         highlight: 'emerald',
       },
       {
@@ -990,7 +1137,7 @@ export function BalanceSheetView({
         prevValue: '—',
         currValue: cashFlowMetrics.outflow > 0 ? `−${fmt(cashFlowMetrics.outflow)}` : fmt(0),
         closingValue: fmt(cashFlowMetrics.outflow),
-        formula: `=SUM('Balance Sheet'!G1:G${lastRowNum}) → ${fmt(cashFlowMetrics.outflow)}`,
+        formula: `=SUM('Balance Sheet'!I1:I${lastRowNum}) → ${fmt(cashFlowMetrics.outflow)}`,
       },
       {
         id: 'curr-net-cashflow',
@@ -1138,7 +1285,7 @@ export function BalanceSheetView({
     if (!selectedCell || selectedCell.tab !== activeTab) {
       return {
         ref: '—',
-        formula: 'Click any cell to inspect its formula and breakdown.',
+        formula: t('fxHintDefault'),
         copyValue: '',
       };
     }
@@ -1178,138 +1325,145 @@ export function BalanceSheetView({
       const ref = `${colLetter}${totalRowNum}`;
       const totValues: Record<number, { value: string; formula: string }> = {
         0: {
-          value: `Cooperative Totals (${rows.length} Active Members)`,
-          formula: `="Cooperative Period Totals (${rows.length} Active Members)"`,
+          value: t('csvActiveMembers', { count: rows.length }),
+          formula: `="${t('csvActiveMembers', { count: rows.length })}"`,
         },
         1: {
-          value: `${rows.length} Members`,
-          formula: `=COUNTA(B1:B${rows.length})  →  ${rows.length} Active Members`,
+          value: `${rows.length}`,
+          formula: `=COUNTA(B1:B${rows.length})  →  ${rows.length}`,
         },
         2: {
           value: fmt(sheet.previousMonthSummary.contributionAmount),
           formula: `=SUM(C1:C${rows.length})  →  ${fmt(sheet.previousMonthSummary.contributionAmount)}`,
         },
         3: {
-          value: fmt(sheet.previousMonthSummary.qardHasanAmount),
-          formula: `=SUM(D1:D${rows.length})  →  ${fmt(sheet.previousMonthSummary.qardHasanAmount)}`,
+          value: fmt(sheet.previousMonthSummary.dueHasanaAmount),
+          formula: `=SUM(D1:D${rows.length})  →  ${fmt(sheet.previousMonthSummary.dueHasanaAmount)}`,
         },
         4: {
-          value: fmt(sheet.previousMonthSummary.dueHasanaAmount),
-          formula: `=SUM(E1:E${rows.length})  →  ${fmt(sheet.previousMonthSummary.dueHasanaAmount)}`,
+          value: fmt(prevNetTotal),
+          formula: `=C${totalRowNum}-D${totalRowNum}  →  ${fmt(prevNetTotal)}`,
         },
         5: {
-          value: fmt(sheet.thisMonthOnly.contributionAmount),
-          formula: `=SUM(F1:F${rows.length})  →  ${fmt(sheet.thisMonthOnly.contributionAmount)} (${collectionRatePct}% of target)`,
+          value:
+            filterCounts.prevDueCount > 0
+              ? t('commentTotalsWithDue', { count: filterCounts.prevDueCount })
+              : t('commentTotalsAllClear'),
+          formula: `=COUNTIF(D1:D${rows.length}, ">0")  →  ${filterCounts.prevDueCount}`,
         },
         6: {
-          value: fmt(sheet.thisMonthOnly.qardHasanAmount),
-          formula: `=SUM(G1:G${rows.length})  →  ${fmt(sheet.thisMonthOnly.qardHasanAmount)}`,
+          value: fmt(sheet.thisMonthOnly.contributionAmount),
+          formula: `=SUM(G1:G${rows.length})  →  ${fmt(sheet.thisMonthOnly.contributionAmount)} (${collectionRatePct}%)`,
         },
         7: {
           value: fmt(sheet.thisMonthRepaidAmount),
-          formula: `=SUM(H1:H${rows.length})  →  ${fmt(sheet.thisMonthRepaidAmount)} total Qard Hasan refunded in ${shortMonthLabel}`,
+          formula: `=SUM(H1:H${rows.length})  →  ${fmt(sheet.thisMonthRepaidAmount)}`,
         },
         8: {
-          value: fmt(sheet.thisMonthSummary.contributionAmount),
-          formula: `=C${totalRowNum}+F${totalRowNum}  →  ${fmt(sheet.thisMonthSummary.contributionAmount)}`,
+          value: fmt(sheet.thisMonthOnly.qardHasanAmount),
+          formula: `=SUM(I1:I${rows.length})  →  ${fmt(sheet.thisMonthOnly.qardHasanAmount)}`,
         },
         9: {
-          value: fmt(sheet.thisMonthSummary.qardHasanAmount),
-          formula: `=D${totalRowNum}+G${totalRowNum}  →  ${fmt(sheet.thisMonthSummary.qardHasanAmount)}`,
+          value: fmt(sheet.thisMonthSummary.contributionAmount),
+          formula: `=C${totalRowNum}+G${totalRowNum}  →  ${fmt(sheet.thisMonthSummary.contributionAmount)}`,
         },
         10: {
           value: fmt(sheet.thisMonthSummary.dueHasanaAmount),
-          formula: `=E${totalRowNum}+G${totalRowNum}-H${totalRowNum}  →  ${fmt(sheet.thisMonthSummary.dueHasanaAmount)}`,
+          formula: `=D${totalRowNum}+I${totalRowNum}-H${totalRowNum}  →  ${fmt(sheet.thisMonthSummary.dueHasanaAmount)}`,
         },
         11: {
-          value: `${filterCounts.paid}/${rows.length} Paid`,
-          formula: `="${filterCounts.paid} of ${rows.length} Paid (${collectionRatePct}%)"`,
+          value: fmt(closingNetTotal),
+          formula: `=J${totalRowNum}-K${totalRowNum}  →  ${fmt(closingNetTotal)}`,
+        },
+        12: {
+          value: `${filterCounts.paid}/${rows.length} (${collectionRatePct}%)`,
+          formula: `="${filterCounts.paid}/${rows.length} (${collectionRatePct}%)"`,
         },
       };
       const entry = totValues[safeCol] || totValues[0];
       return { ref, formula: entry.formula, copyValue: entry.value };
     }
 
-    const rowIndex = Math.max(0, Math.min(filteredRows.length - 1, selectedCell.row));
-    const row = filteredRows[rowIndex];
+    const rowIndex = Math.max(0, Math.min(mobileCardRows.length - 1, selectedCell.row));
+    const row = mobileCardRows[rowIndex];
     const sheetRowNum = rowIndex + 1;
     const ref = `${colLetter}${sheetRowNum}`;
 
     if (!row) {
       return {
         ref: 'A1',
-        formula: 'Select any cell in the Balance Sheet to inspect its formula and breakdown.',
+        formula: t('fxHintDefault'),
         copyValue: '',
       };
     }
 
-    const statusLabel =
-      row.contributionStatus === 'paid'
-        ? t('statusPaid')
-        : row.contributionStatus === 'partial'
-          ? t('statusPartial')
-          : row.contributionStatus === 'pending'
-            ? t('statusPending')
-            : t('statusDue');
+    const prevNet = getPrevNetAmanah(row);
+    const closeNet = getClosingNetAmanah(row);
+    const prevComment = getPrevCommentMeta(row).label;
+    const closeComment = getClosingCommentMeta(row).label;
 
     const map: Record<number, { value: string; formula: string }> = {
       0: showMemberNameCol
         ? {
             value: row.name,
-            formula: `="${row.name}"  // S.N ${sheetRowNum} · ${row.memberCode} · Double-click for details`,
+            formula: `="${row.name}"  // ${t('sheetColSn')} ${sheetRowNum} · ${row.memberCode}`,
           }
         : {
             value: row.memberCode,
-            formula: `="${row.memberCode}"  // S.N ${sheetRowNum} · Member Avatar · Double-click for details`,
+            formula: `="${row.memberCode}"  // ${t('sheetColSn')} ${sheetRowNum}`,
           },
       1: {
         value: row.memberCode,
         formula: showMemberNameCol
-          ? `="${row.memberCode}"  // Member ID for ${row.name}`
-          : `="${row.memberCode}"  // Member ID · Double-click for details`,
+          ? `="${row.memberCode}"  // ${row.name}`
+          : `="${row.memberCode}"`,
       },
       2: {
         value: fmt(row.previousSummary.contributionAmount),
-        formula: `=SUMIFS(Contributions, Member="${row.memberCode}", Month<"${activeMonth}")  →  ${fmt(row.previousSummary.contributionAmount)}`,
+        formula: `=SUMIFS(Savings, Member="${row.memberCode}", Month<"${activeMonth}")  →  ${fmt(row.previousSummary.contributionAmount)}`,
       },
       3: {
-        value: fmt(row.previousSummary.qardHasanAmount),
-        formula: `=SUMIFS(QardDisbursed, Member="${row.memberCode}", Month<"${activeMonth}")  →  ${fmt(row.previousSummary.qardHasanAmount)}`,
-      },
-      4: {
         value: fmt(row.previousSummary.dueHasanaAmount),
         formula: `=OPENING_QARD_DUE("${row.memberCode}", "${prevMonthKey}")  →  ${fmt(row.previousSummary.dueHasanaAmount)}`,
       },
+      4: {
+        value: fmt(prevNet),
+        formula: `=C${sheetRowNum}-D${sheetRowNum}  // ${fmt(row.previousSummary.contributionAmount)} − ${fmt(row.previousSummary.dueHasanaAmount)} = ${fmt(prevNet)}`,
+      },
       5: {
+        value: prevComment,
+        formula: `="${prevComment}"  // ${t('prevQardShort')}: ${fmt(row.previousSummary.qardHasanAmount)}`,
+      },
+      6: {
         value: fmt(row.thisMonth.contributionAmount),
         formula:
           row.contributionPendingAmount > 0
-            ? `=SUMIFS(Contributions, Month="${activeMonth}", Status="approved")  →  ${fmt(row.thisMonth.contributionAmount)} (+${fmt(row.contributionPendingAmount)} awaiting review)`
-            : `=SUMIFS(Contributions, Month="${activeMonth}", Status="approved")  →  ${fmt(row.thisMonth.contributionAmount)} (Target: ${fmt(row.contributionTarget)})`,
-      },
-      6: {
-        value: fmt(row.thisMonth.qardHasanAmount),
-        formula: `=SUMIFS(QardDisbursed, Member="${row.memberCode}", Month="${activeMonth}")  →  ${fmt(row.thisMonth.qardHasanAmount)}`,
+            ? `=SUMIFS(Savings, Month="${activeMonth}", Status="approved")  →  ${fmt(row.thisMonth.contributionAmount)} (+${fmt(row.contributionPendingAmount)} ${t('pendingLabel')})`
+            : `=SUMIFS(Savings, Month="${activeMonth}", Status="approved")  →  ${fmt(row.thisMonth.contributionAmount)} (${t('targetShort')}: ${fmt(row.contributionTarget)})`,
       },
       7: {
         value: fmt(row.thisMonth.repaidAmount),
-        formula: `=SUMIFS(QardRefunds, Member="${row.memberCode}", Month="${activeMonth}")  →  ${fmt(row.thisMonth.repaidAmount)} refunded in ${shortMonthLabel}`,
+        formula: `=SUMIFS(QardInst, Member="${row.memberCode}", Month="${activeMonth}")  →  ${fmt(row.thisMonth.repaidAmount)}`,
       },
       8: {
-        value: fmt(row.thisMonthSummary.contributionAmount),
-        formula: `=C${sheetRowNum}+F${sheetRowNum}  // ${fmt(row.previousSummary.contributionAmount)} + ${fmt(row.thisMonth.contributionAmount)} = ${fmt(row.thisMonthSummary.contributionAmount)}`,
+        value: fmt(row.thisMonth.qardHasanAmount),
+        formula: `=SUMIFS(NewQard, Member="${row.memberCode}", Month="${activeMonth}")  →  ${fmt(row.thisMonth.qardHasanAmount)}`,
       },
       9: {
-        value: fmt(row.thisMonthSummary.qardHasanAmount),
-        formula: `=D${sheetRowNum}+G${sheetRowNum}  // ${fmt(row.previousSummary.qardHasanAmount)} + ${fmt(row.thisMonth.qardHasanAmount)} = ${fmt(row.thisMonthSummary.qardHasanAmount)}`,
+        value: fmt(row.thisMonthSummary.contributionAmount),
+        formula: `=C${sheetRowNum}+G${sheetRowNum}  // ${fmt(row.previousSummary.contributionAmount)} + ${fmt(row.thisMonth.contributionAmount)} = ${fmt(row.thisMonthSummary.contributionAmount)}`,
       },
       10: {
         value: fmt(row.thisMonthSummary.dueHasanaAmount),
-        formula: `=E${sheetRowNum}+G${sheetRowNum}-H${sheetRowNum}  // ${fmt(row.previousSummary.dueHasanaAmount)} + ${fmt(row.thisMonth.qardHasanAmount)} − ${fmt(row.thisMonth.repaidAmount)} = ${fmt(row.thisMonthSummary.dueHasanaAmount)}`,
+        formula: `=D${sheetRowNum}+I${sheetRowNum}-H${sheetRowNum}  // ${fmt(row.previousSummary.dueHasanaAmount)} + ${fmt(row.thisMonth.qardHasanAmount)} − ${fmt(row.thisMonth.repaidAmount)} = ${fmt(row.thisMonthSummary.dueHasanaAmount)}`,
       },
       11: {
-        value: statusLabel,
-        formula: `=IF(F${sheetRowNum}>=${row.contributionTarget},"Paid",IF(F${sheetRowNum}>0,"Partial",IF(Pending>0,"Pending","Due")))  →  ${statusLabel}`,
+        value: fmt(closeNet),
+        formula: `=J${sheetRowNum}-K${sheetRowNum}  // ${fmt(row.thisMonthSummary.contributionAmount)} − ${fmt(row.thisMonthSummary.dueHasanaAmount)} = ${fmt(closeNet)}`,
+      },
+      12: {
+        value: closeComment,
+        formula: `="${closeComment}"  // ${t('sheetColSavings')}: ${fmt(row.thisMonth.contributionAmount)} / ${fmt(row.contributionTarget)}`,
       },
     };
 
@@ -1319,16 +1473,22 @@ export function BalanceSheetView({
     activeTab,
     visibleVariablesRows,
     selectedCell,
-    filteredRows,
+    mobileCardRows,
     sheet,
     ccy,
     rows.length,
     collectionRatePct,
-    shortMonthLabel,
     filterCounts.paid,
+    filterCounts.prevDueCount,
+    prevNetTotal,
+    closingNetTotal,
     activeMonth,
     prevMonthKey,
     showMemberNameCol,
+    getPrevNetAmanah,
+    getClosingNetAmanah,
+    getPrevCommentMeta,
+    getClosingCommentMeta,
     t,
   ]);
 
@@ -1358,7 +1518,7 @@ export function BalanceSheetView({
         (selectedCell.col === 0 || selectedCell.col === 1) &&
         selectedCell.row >= 0
       ) {
-        const targetRow = filteredRows[selectedCell.row];
+        const targetRow = mobileCardRows[selectedCell.row];
         if (targetRow) {
           e.preventDefault();
           setInspectedMemberId(targetRow.userId);
@@ -1390,7 +1550,7 @@ export function BalanceSheetView({
           return { tab: 'variables-summary', row: nextRow, col: nextCol };
         }
 
-        const maxDataIdx = filteredRows.length - 1;
+        const maxDataIdx = mobileCardRows.length - 1;
         const maxCol = SHEET_COL_LETTERS.length - 1;
         let nextRow = prev.row;
         let nextCol = prev.col;
@@ -1411,7 +1571,7 @@ export function BalanceSheetView({
         return { tab: 'balance-sheet', row: nextRow, col: nextCol };
       });
     },
-    [activeTab, visibleVariablesRows.length, filteredRows, inspectedMemberId, isFullScreen, selectedCell]
+    [activeTab, visibleVariablesRows.length, mobileCardRows, inspectedMemberId, isFullScreen, selectedCell]
   );
 
   const showToast = useCallback((message: string) => {
@@ -1436,21 +1596,24 @@ export function BalanceSheetView({
 
   const handleExportCsv = useCallback(() => {
     if (!sheet) return;
+    const prevGrp = t('csvGroupPrev');
+    const currGrp = t('csvGroupCurr');
+    const closeGrp = t('csvGroupClosing');
     const headers = [
-      'S.N',
-      'Member Name',
-      'Member ID',
-      `Prev. Months Cumul. Savings (${prevMonthLabel})`,
-      `Prev. Month Cumul. Qard Hasan (${prevMonthLabel})`,
-      `Prev. Cumul. Qard Due (${prevMonthLabel})`,
-      `Current Month Savings (${shortMonthLabel})`,
-      `Current Month Pending Savings (${shortMonthLabel})`,
-      `Current Month Qard Drawn (${shortMonthLabel})`,
-      `Current Month Refund Qard Hasan (${shortMonthLabel})`,
-      `Closing Cumul. Savings (${nextMonthLabel} Open)`,
-      `Closing Cumul. Qard Hasan`,
-      `Closing Qard Due`,
-      'Status',
+      t('sheetColSn'),
+      t('colMemberName'),
+      t('colMemberId'),
+      `${prevGrp} (${prevMonthLabel}) — ${t('sheetColSavings')}`,
+      `${prevGrp} (${prevMonthLabel}) — ${t('sheetColDueQard')}`,
+      `${prevGrp} (${prevMonthLabel}) — ${t('sheetColNetAmanah')}`,
+      `${prevGrp} (${prevMonthLabel}) — ${t('sheetColComment')}`,
+      `${currGrp} (${shortMonthLabel}) — ${t('sheetColSavings')}`,
+      `${currGrp} (${shortMonthLabel}) — ${t('sheetColQardInst')}`,
+      `${currGrp} (${shortMonthLabel}) — ${t('sheetColNewQard')}`,
+      `${closeGrp} (${shortMonthLabel}) — ${t('sheetColSavings')}`,
+      `${closeGrp} (${shortMonthLabel}) — ${t('sheetColDueQard')}`,
+      `${closeGrp} (${shortMonthLabel}) — ${t('sheetColNetAmanah')}`,
+      `${closeGrp} (${shortMonthLabel}) — ${t('sheetColComment')}`,
     ];
 
     const dataRows = filteredRows.map((row, idx) => [
@@ -1458,44 +1621,46 @@ export function BalanceSheetView({
       row.name,
       row.memberCode,
       row.previousSummary.contributionAmount,
-      row.previousSummary.qardHasanAmount,
       row.previousSummary.dueHasanaAmount,
+      getPrevNetAmanah(row),
+      getPrevCommentMeta(row).label,
       row.thisMonth.contributionAmount,
-      row.contributionPendingAmount,
-      row.thisMonth.qardHasanAmount,
       row.thisMonth.repaidAmount,
+      row.thisMonth.qardHasanAmount,
       row.thisMonthSummary.contributionAmount,
-      row.thisMonthSummary.qardHasanAmount,
       row.thisMonthSummary.dueHasanaAmount,
-      row.contributionStatus.toUpperCase(),
+      getClosingNetAmanah(row),
+      getClosingCommentMeta(row).label,
     ]);
 
     const totalsRow = [
-      'TOTAL',
-      `Cooperative Totals (${rows.length} Active Members)`,
+      t('totalLabel'),
+      t('csvActiveMembers', { count: rows.length }),
       '',
       sheet.previousMonthSummary.contributionAmount,
-      sheet.previousMonthSummary.qardHasanAmount,
       sheet.previousMonthSummary.dueHasanaAmount,
+      prevNetTotal,
+      filterCounts.prevDueCount > 0
+        ? t('commentTotalsWithDue', { count: filterCounts.prevDueCount })
+        : t('commentTotalsAllClear'),
       sheet.thisMonthOnly.contributionAmount,
-      filterCounts.pendingContributionTotal,
-      sheet.thisMonthOnly.qardHasanAmount,
       sheet.thisMonthRepaidAmount,
+      sheet.thisMonthOnly.qardHasanAmount,
       sheet.thisMonthSummary.contributionAmount,
-      sheet.thisMonthSummary.qardHasanAmount,
       sheet.thisMonthSummary.dueHasanaAmount,
-      `${filterCounts.paid}/${rows.length} PAID (${collectionRatePct}%)`,
+      closingNetTotal,
+      `${filterCounts.paid}/${rows.length} (${collectionRatePct}%)`,
     ];
 
     const summaryHeader = [
       '',
-      'CURRENT MONTH ALL VARIABLES SUMMARY',
-      'Group',
-      'Variable',
-      'Formula / Basis',
-      `Previous (${prevMonthLabel})`,
-      `Current (${shortMonthLabel})`,
-      'Closing / Value',
+      t('tabVariablesSummary'),
+      t('summaryColGroup'),
+      t('summaryColVariable'),
+      t('summaryColFormula'),
+      t('summaryColPrev', { month: prevMonthLabel }),
+      t('summaryColCurr', { month: shortMonthLabel }),
+      t('summaryColClosing'),
     ];
     const summaryCsvRows = allVariablesRows.map((item, idx) => [
       idx + 1,
@@ -1539,9 +1704,14 @@ export function BalanceSheetView({
     rows.length,
     prevMonthLabel,
     shortMonthLabel,
-    nextMonthLabel,
     filterCounts,
     collectionRatePct,
+    prevNetTotal,
+    closingNetTotal,
+    getPrevNetAmanah,
+    getClosingNetAmanah,
+    getPrevCommentMeta,
+    getClosingCommentMeta,
     allVariablesRows,
     showToast,
     t,
@@ -1564,39 +1734,6 @@ export function BalanceSheetView({
     );
   };
 
-  const renderStatusIndicator = (status: MonthlySheetMemberRow['contributionStatus']) => {
-    switch (status) {
-      case 'paid':
-        return (
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-            <CheckCircle2 className="w-3 h-3 shrink-0" />
-            <span>{t('statusPaid')}</span>
-          </span>
-        );
-      case 'partial':
-        return (
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
-            <Clock className="w-3 h-3 shrink-0" />
-            <span>{t('statusPartial')}</span>
-          </span>
-        );
-      case 'pending':
-        return (
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
-            <Clock className="w-3 h-3 shrink-0" />
-            <span>{t('statusPending')}</span>
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/25">
-            <AlertCircle className="w-3 h-3 shrink-0" />
-            <span>{t('statusDue')}</span>
-          </span>
-        );
-    }
-  };
-
   const isCellActive = (tab: WorkbookTab, row: number, col: number) =>
     Boolean(selectedCell && selectedCell.tab === tab && selectedCell.row === row && selectedCell.col === col);
 
@@ -1611,13 +1748,13 @@ export function BalanceSheetView({
 
   const kpiSummaryStrip = sheet ? (
     <section
-      aria-label="Current month balance sheet summary"
+      aria-label={t('title')}
       className="balance-sheet-printable grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3"
     >
       <div className="amanah-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
           <span className="text-xs sm:text-[13px] font-semibold text-sky-800 dark:text-sky-200 truncate">
-            Prev. Opening Savings
+            {t('kpiPrevOpening')}
           </span>
           <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 inline-flex items-center justify-center shrink-0">
             <Landmark className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
@@ -1627,15 +1764,17 @@ export function BalanceSheetView({
           {formatMoney(sheet.previousMonthSummary.contributionAmount, ccy)}
         </div>
         <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
-          Prev. Qard: {formatMoney(sheet.previousMonthSummary.qardHasanAmount, ccy)} · Due:{' '}
-          {formatMoney(sheet.previousMonthSummary.dueHasanaAmount, ccy)}
+          {t('kpiPrevSub', {
+            due: formatMoney(sheet.previousMonthSummary.dueHasanaAmount, ccy),
+            net: formatMoney(prevNetTotal, ccy),
+          })}
         </div>
       </div>
 
       <div className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
           <span className="text-xs sm:text-[13px] font-semibold text-emerald-800 dark:text-emerald-200 truncate">
-            {shortMonthLabel} Collection
+            {t('kpiCollectionLabel', { month: shortMonthLabel })}
           </span>
           <span className="inline-flex items-center gap-0.5 sm:gap-1 font-mono tabular-nums text-xs font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
             <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
@@ -1656,7 +1795,11 @@ export function BalanceSheetView({
             />
           </div>
           <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
-            {filterCounts.paid}/{rows.length} paid · Target {formatMoney(expectedCollection, ccy)}
+            {t('kpiPaidOfTarget', {
+              paid: filterCounts.paid,
+              total: rows.length,
+              target: formatMoney(expectedCollection, ccy),
+            })}
           </div>
         </div>
       </div>
@@ -1664,7 +1807,7 @@ export function BalanceSheetView({
       <div className="amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
           <span className="text-xs sm:text-[13px] font-semibold text-amber-800 dark:text-amber-200 truncate">
-            {shortMonthLabel} Qard Refund
+            {t('kpiQardInstLabel', { month: shortMonthLabel })}
           </span>
           <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 inline-flex items-center justify-center shrink-0">
             <Repeat className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
@@ -1676,38 +1819,48 @@ export function BalanceSheetView({
             : formatMoney(0, ccy)}
         </div>
         <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
-          Drawn: {formatMoney(sheet.thisMonthOnly.qardHasanAmount, ccy)} · Due:{' '}
-          <span className="text-amber-700 dark:text-amber-300 font-bold">
-            {formatMoney(sheet.thisMonthSummary.dueHasanaAmount, ccy)}
-          </span>
+          {t('kpiQardInstSub', {
+            drawn: formatMoney(sheet.thisMonthOnly.qardHasanAmount, ccy),
+            due: formatMoney(sheet.thisMonthSummary.dueHasanaAmount, ccy),
+          })}
         </div>
       </div>
 
       <div className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
           <span className="text-xs sm:text-[13px] font-semibold text-teal-800 dark:text-teal-200 truncate">
-            Closing Fund &amp; Flow
+            {t('kpiClosingLabel')}
           </span>
           <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-teal-500/15 text-teal-700 dark:text-teal-300 inline-flex items-center justify-center shrink-0">
             <Wallet className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
           </span>
         </div>
-        <div className="font-mono tabular-nums text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 truncate">
-          {formatMoney(sheet.thisMonthSummary.contributionAmount, ccy)}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 min-w-0">
+          <div className="font-mono tabular-nums text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
+            {formatMoney(closingNetTotal, ccy)}
+          </div>
+          {closingNetDelta !== 0 && (
+            <span
+              title={t('sheetDeltaLabel', {
+                value: `${closingNetDelta > 0 ? '+' : '−'}${formatMoney(Math.abs(closingNetDelta), ccy)}`,
+              })}
+              className={`font-mono tabular-nums text-[11px] sm:text-xs font-semibold shrink-0 whitespace-nowrap ${
+                closingNetDelta > 0
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-rose-700 dark:text-rose-400'
+              }`}
+            >
+              {closingNetDelta > 0 ? '▲' : '▼'}{' '}
+              {closingNetDelta > 0 ? '+' : '−'}
+              {formatMoney(Math.abs(closingNetDelta), ccy)}
+            </span>
+          )}
         </div>
         <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
-          Net:{' '}
-          <span
-            className={
-              cashFlowMetrics.netCashFlow >= 0
-                ? 'text-emerald-700 dark:text-emerald-300 font-bold'
-                : 'text-rose-700 dark:text-rose-400 font-bold'
-            }
-          >
-            {cashFlowMetrics.netCashFlow >= 0 ? '+' : '−'}
-            {formatMoney(Math.abs(cashFlowMetrics.netCashFlow), ccy)}
-          </span>{' '}
-          · Liquid {formatMoney(netLiquidFund, ccy)}
+          {t('kpiClosingSub', {
+            savings: formatMoney(sheet.thisMonthSummary.contributionAmount, ccy),
+            liquid: formatMoney(netLiquidFund, ccy),
+          })}
         </div>
       </div>
     </section>
@@ -1751,7 +1904,7 @@ export function BalanceSheetView({
                   }`}
                 >
                   <Columns3 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Freeze A–B</span>
+                  <span>{t('freezeAB')}</span>
                 </button>
 
                 {/* Cards / Sheet / Summary — available on mobile and desktop */}
@@ -1810,7 +1963,7 @@ export function BalanceSheetView({
             ) : (
               <span className="md:hidden text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 px-1">
                 <Sigma className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                <span>All Variables Summary</span>
+                <span>{t('tabVariablesSummary')}</span>
               </span>
             )}
           </div>
@@ -1834,7 +1987,7 @@ export function BalanceSheetView({
             <button
               type="button"
               onClick={toggleFullScreen}
-              aria-label={isFullScreen ? 'Exit full screen' : 'Full screen'}
+              aria-label={isFullScreen ? t('exitFullScreen') : t('fullScreen')}
               aria-pressed={isFullScreen}
               className={`h-8 w-8 rounded-xl inline-flex items-center justify-center transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                 isFullScreen
@@ -1871,7 +2024,7 @@ export function BalanceSheetView({
               >
                 {monthOptions.map((ym) => (
                   <option key={ym} value={ym} className="bg-white dark:bg-slate-900">
-                    {formatMonthLong(ym)}
+                    {formatMonthLong(ym, dateLocale)}
                   </option>
                 ))}
               </select>
@@ -1916,9 +2069,9 @@ export function BalanceSheetView({
               >
                 <Sheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">
-                  {config?.googleSheetId ? 'Google Sheet' : 'Connect Sheet'}
+                  {config?.googleSheetId ? t('googleSheetConnected') : t('googleSheetConnect')}
                 </span>
-                <span className="sm:hidden">Sheet</span>
+                <span className="sm:hidden">{t('googleSheetShort')}</span>
                 {config?.googleSheetId && (
                   <span
                     className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"
@@ -1977,7 +2130,7 @@ export function BalanceSheetView({
               <button
                 type="button"
                 onClick={toggleFullScreen}
-                aria-label={isFullScreen ? 'Exit full screen (f)' : 'Full screen (f)'}
+                aria-label={isFullScreen ? t('exitFullScreen') : t('fullScreen')}
                 aria-pressed={isFullScreen}
                 className={`h-8 w-8 rounded-xl inline-flex items-center justify-center transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                   isFullScreen
@@ -2008,7 +2161,7 @@ export function BalanceSheetView({
                   aria-hidden="true"
                   className="absolute -top-1 right-3 w-2 h-2 rotate-45 bg-slate-900 dark:bg-slate-100"
                 />
-                {isFullScreen ? 'Exit full screen (f)' : 'Full screen (f)'}
+                {isFullScreen ? t('exitFullScreen') : t('fullScreen')}
               </div>
             </div>
           </div>
@@ -2042,34 +2195,34 @@ export function BalanceSheetView({
           {activeTab === 'balance-sheet' &&
             selectedCell?.tab === 'balance-sheet' &&
             selectedCell.row >= 0 &&
-            filteredRows[selectedCell.row] && (
+            mobileCardRows[selectedCell.row] && (
               <button
                 type="button"
                 onClick={() => {
-                  const row = filteredRows[selectedCell.row];
+                  const row = mobileCardRows[selectedCell.row];
                   if (row) setInspectedMemberId(row.userId);
                 }}
                 className="md:hidden h-6 px-2 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>Details</span>
+                <span>{t('detailsBtn')}</span>
               </button>
             )}
           <button
             type="button"
             onClick={() => void handleCopyActiveCell()}
             disabled={!activeCellInfo.copyValue}
-            title="Copy selected cell value"
+            title={t('copyBtn')}
             className="h-6 px-2 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-800 disabled:opacity-40 inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {copiedCell ? (
               <>
                 <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                <span className="text-emerald-700 dark:text-emerald-400">Copied</span>
+                <span className="text-emerald-700 dark:text-emerald-400">{t('copiedBtn')}</span>
               </>
             ) : (
               <>
                 <Copy className="w-3 h-3" aria-hidden="true" />
-                <span className="hidden sm:inline">Copy</span>
+                <span className="hidden sm:inline">{t('copyBtn')}</span>
               </>
             )}
           </button>
@@ -2115,7 +2268,7 @@ export function BalanceSheetView({
             onClick={() => void sheetQuery.refetch()}
             className="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/40 cursor-pointer whitespace-nowrap shrink-0"
           >
-            Retry
+            {t('retryBtn')}
           </button>
         </div>
       )}
@@ -2247,7 +2400,15 @@ export function BalanceSheetView({
                             id: 'qard',
                             label: t('filterQardHasan', { count: filterCounts.qardHasan }),
                           },
-                        ] as const
+                          ...(filterCounts.negNetCount > 0
+                            ? [
+                                {
+                                  id: 'neg-net' as const,
+                                  label: `${t('sheetFilterNegNet')} (${filterCounts.negNetCount})`,
+                                },
+                              ]
+                            : []),
+                        ] as Array<{ id: 'all' | 'paid' | 'due' | 'qard' | 'neg-net'; label: string }>
                       ).map((item) => (
                         <button
                           key={item.id}
@@ -2618,44 +2779,188 @@ export function BalanceSheetView({
               </div>
             )}
 
-            {/* Abbreviation Legend Line at Top of Sheet (hidden in Cards mode) */}
+            {/* Interactive Sheet Filter, Search, Column Focus & Guide Strip (hidden in Cards mode) */}
             <div
-              className={`shrink-0 border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/50 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 items-center justify-between gap-2 ${
+              className={`shrink-0 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-3 py-2 text-xs text-slate-600 dark:text-slate-400 flex-col gap-1.5 print-hidden ${
                 mobileViewMode === 'cards' ? 'hidden' : 'flex'
               }`}
             >
-              <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
-                <span className="font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
-                  Abbr:
-                </span>
-                {[
-                  ['S.N', 'Serial No.'],
-                  ['Prev. Cumul.', 'Previous Cumulative'],
-                  ['Savings', 'Monthly Savings'],
-                  ['Qard', 'Qard Hasan'],
-                  ['Q. Due', 'Qard Due'],
-                  ['Drawn', 'Qard Drawn'],
-                  ['Refund', 'Refund Qard'],
-                ].map(([abbr, full], idx) => (
-                  <span key={abbr} className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                    {idx > 0 && (
-                      <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 mr-1.5">
-                        ·
-                      </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Left: Search + Quick Filters */}
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+                  <div className="relative w-full sm:w-[196px] shrink-0">
+                    <Search
+                      className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="text"
+                      value={mobileCardSearch}
+                      onChange={(e) => {
+                        setMobileCardSearch(e.target.value);
+                        setSelectedCell(null);
+                      }}
+                      placeholder={t('sheetSearchPlaceholder')}
+                      className="w-full h-7 pl-7 pr-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    />
+                    {mobileCardSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setMobileCardSearch('')}
+                        aria-label={t('sheetClearFilters')}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" aria-hidden="true" />
+                      </button>
                     )}
-                    <strong className="font-semibold text-slate-800 dark:text-slate-200">
-                      {abbr}
-                    </strong>
-                    <span className="text-slate-400 dark:text-slate-600">=</span>
-                    <span>{full}</span>
-                  </span>
-                ))}
+                  </div>
+
+                  <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar max-w-full sm:border-l sm:border-slate-200 sm:dark:border-slate-700 sm:pl-2">
+                    {(
+                      [
+                        { id: 'all', label: t('sheetFilterAll'), count: filterCounts.all },
+                        { id: 'paid', label: t('statusPaid'), count: filterCounts.paid },
+                        { id: 'due', label: t('statusDue'), count: filterCounts.due },
+                        { id: 'qard', label: t('sheetFilterQard'), count: filterCounts.qardHasan },
+                        ...(filterCounts.negNetCount > 0
+                          ? [{ id: 'neg-net' as const, label: t('sheetFilterNegNet'), count: filterCounts.negNetCount }]
+                          : []),
+                      ] as Array<{ id: 'all' | 'paid' | 'due' | 'qard' | 'neg-net'; label: string; count: number }>
+                    ).map((item) => {
+                      const active = mobileCardFilter === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setMobileCardFilter(item.id);
+                            setSelectedCell(null);
+                          }}
+                          className={`h-7 px-2 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                            active
+                              ? 'bg-emerald-700 dark:bg-emerald-600 text-white font-semibold'
+                              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <span>{item.label}</span>
+                          <span
+                            className={`font-mono tabular-nums text-[11px] ${
+                              active ? 'text-emerald-100' : 'text-slate-400 dark:text-slate-500'
+                            }`}
+                          >
+                            {item.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {hasActiveFilter && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileCardSearch('');
+                        setMobileCardFilter('all');
+                        setSelectedCell(null);
+                      }}
+                      className="h-7 px-2 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {t('sheetClearFilters')}
+                    </button>
+                  )}
+                </div>
+
+                {/* Right: Column Group Focus Toggles + Reconciled Check */}
+                <div className="flex items-center gap-2 shrink-0 ml-auto">
+                  {isSheetReconciled && (
+                    <span
+                      title={t('sheetLegendNet')}
+                      className="hidden xl:inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 whitespace-nowrap"
+                    >
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('sheetBalancedCheck')}</span>
+                    </span>
+                  )}
+
+                  <div
+                    role="group"
+                    aria-label="Toggle column groups"
+                    className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={showPrevGroup}
+                      onClick={() => setShowPrevGroup((v) => !v)}
+                      className={`h-7 px-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        showPrevGroup
+                          ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 font-semibold'
+                          : 'text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                      }`}
+                    >
+                      {t('sheetColsTogglePrev')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={showTxnGroup}
+                      onClick={() => setShowTxnGroup((v) => !v)}
+                      className={`h-7 px-2 text-xs font-medium border-l border-slate-200 dark:border-slate-700 transition-colors cursor-pointer whitespace-nowrap ${
+                        showTxnGroup
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 font-semibold'
+                          : 'text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                      }`}
+                    >
+                      {t('sheetColsToggleTxn')}
+                    </button>
+                  </div>
+                </div>
               </div>
-              {!isFullScreen && !isMobileDevice && (
-                <span className="hidden lg:inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 shrink-0">
-                  Member names visible in full screen
-                </span>
-              )}
+
+              {/* Compact Legend / Active Filter Summary Row */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                    {t('sheetLegendLabel')}
+                  </span>
+                  {[t('sheetLegendNet'), t('sheetLegendInst'), t('sheetLegendNewQard')].map(
+                    (item, idx) => (
+                      <span key={item} className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                        {idx > 0 && (
+                          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 mr-1">
+                            ·
+                          </span>
+                        )}
+                        <span>{item}</span>
+                      </span>
+                    )
+                  )}
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  {hasActiveFilter && (
+                    <span className="font-mono tabular-nums text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                      {t('sheetShowingCount', { shown: mobileCardRows.length, total: rows.length })}
+                      {' · '}
+                      <span className="font-sans text-slate-500 dark:text-slate-400">
+                        {t('sheetFilteredNetLabel')}{' '}
+                      </span>
+                      <strong
+                        className={
+                          filteredNetSubtotal < 0
+                            ? 'text-rose-700 dark:text-rose-400'
+                            : 'text-sky-800 dark:text-sky-300'
+                        }
+                      >
+                        {formatMoney(filteredNetSubtotal, ccy)}
+                      </strong>
+                    </span>
+                  )}
+                  {!isFullScreen && !isMobileDevice && !hasActiveFilter && (
+                    <span className="hidden lg:inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                      {t('sheetLegendFullScreenNames')}
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
 
             {/* Authentic Interactive Spreadsheet Grid */}
@@ -2668,33 +2973,40 @@ export function BalanceSheetView({
               } overflow-auto ${isFullScreen ? 'flex-1 min-h-0' : 'max-h-[68vh]'} focus:outline-none`}
             >
               <table className="w-full border-collapse text-xs select-none">
-                <thead className="sticky top-0 z-30">
-                  {/* Spreadsheet Column Letters Row (A .. L) */}
+                <thead className="sticky top-0 z-40">
+                  {/* Spreadsheet Column Letters Row (A .. M) */}
                   <tr className="bg-[#f8f9fa] dark:bg-slate-900 text-xs font-mono text-slate-500 dark:text-slate-400">
                     <th
                       scope="col"
                       aria-label="Serial number column"
-                      className="w-[40px] min-w-[40px] h-6 border-r border-b border-slate-200 dark:border-slate-700 bg-[#eef1f5] dark:bg-slate-800/90 sticky left-0 z-40"
+                      className="w-[40px] min-w-[40px] h-6 border-r border-b border-slate-200 dark:border-slate-700 bg-[#eef1f5] dark:bg-slate-800 sticky left-0 z-50"
                     />
                     {SHEET_COL_LETTERS.map((letter, colIdx) => {
+                      if (!showPrevGroup && colIdx >= 2 && colIdx <= 5) return null;
+                      if (!showTxnGroup && colIdx >= 6 && colIdx <= 8) return null;
                       const colActive =
                         Boolean(selectedCell && selectedCell.tab === 'balance-sheet' && selectedCell.col === colIdx);
+                      const isGroupEndBorder = colIdx === 1 || colIdx === 5 || colIdx === 8;
                       const stickyClass =
                         freezeIdentityCols && colIdx === 0
-                          ? 'md:sticky md:left-[40px] md:z-40'
+                          ? 'md:sticky md:left-[40px] md:z-50'
                           : freezeIdentityCols && colIdx === 1
                             ? `md:sticky ${
                                 showMemberNameCol ? 'md:left-[214px]' : 'md:left-[84px]'
-                              } md:z-40 md:border-r-2 md:border-r-slate-300 dark:md:border-r-slate-600 md:shadow-[4px_0_10px_-4px_rgba(15,23,42,0.08)] dark:md:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]`
+                              } md:z-50 md:shadow-[4px_0_10px_-4px_rgba(15,23,42,0.08)] dark:md:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]`
                             : '';
                       return (
                         <th
                           key={letter}
                           scope="col"
                           colSpan={colIdx === 0 ? (showMemberNameCol ? 2 : 1) : 1}
-                          className={`h-6 px-2 text-center font-semibold border-r border-b border-slate-200 dark:border-slate-700 ${stickyClass} ${
+                          className={`h-6 px-2 text-center font-semibold ${
+                            isGroupEndBorder
+                              ? 'border-r-2 border-r-slate-300 dark:border-r-slate-600'
+                              : 'border-r border-slate-200 dark:border-slate-700'
+                          } border-b border-b-slate-200 dark:border-b-slate-700 ${stickyClass} ${
                             colActive
-                              ? 'bg-emerald-100 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200'
+                              ? 'bg-[#d1fae5] dark:bg-[#064e3b] text-emerald-800 dark:text-emerald-200'
                               : 'bg-[#f8f9fa] dark:bg-slate-900'
                           }`}
                         >
@@ -2708,77 +3020,80 @@ export function BalanceSheetView({
                   <tr className="text-xs font-semibold tracking-tight">
                     <th
                       scope="col"
-                      className="w-[40px] min-w-[40px] h-7 border-r border-b border-slate-200 dark:border-slate-700 bg-[#eef1f5] dark:bg-slate-800/90 sticky left-0 z-40"
+                      className="w-[40px] min-w-[40px] h-7 border-r border-b border-slate-200 dark:border-slate-700 bg-[#eef1f5] dark:bg-slate-800 sticky left-0 z-50"
                     />
                     <th
                       scope="colgroup"
                       colSpan={showMemberNameCol ? 3 : 2}
-                      className={`h-7 px-2 text-left border-r border-b border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 ${
+                      className={`h-7 px-2 text-left border-r-2 border-r-slate-300 dark:border-r-slate-600 border-b border-b-slate-200 dark:border-b-slate-700 bg-[#f1f5f9] dark:bg-slate-900 text-slate-700 dark:text-slate-200 ${
                         freezeIdentityCols
-                          ? 'md:sticky md:left-[40px] md:z-40 md:border-r-2 md:border-r-slate-300 dark:md:border-r-slate-600 md:shadow-[4px_0_10px_-4px_rgba(15,23,42,0.08)] dark:md:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]'
+                          ? 'md:sticky md:left-[40px] md:z-50 md:shadow-[4px_0_10px_-4px_rgba(15,23,42,0.08)] dark:md:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]'
                           : ''
                       }`}
                     >
-                      Member
+                      {t('sheetGroupMember')}
                     </th>
-                    <th
-                      scope="colgroup"
-                      colSpan={3}
-                      title={`Previous Months Cumulative (${prevMonthLabel})`}
-                      className="h-7 px-2 text-center border-r border-b border-slate-200 dark:border-slate-700 bg-indigo-50/85 dark:bg-indigo-950/45 text-indigo-800 dark:text-indigo-200 whitespace-nowrap"
-                    >
-                      Prev. Cumul. ({prevMonthLabel})
-                    </th>
-                    <th
-                      scope="colgroup"
-                      colSpan={3}
-                      title={`Current Month Activity & Refund (${shortMonthLabel})`}
-                      className="h-7 px-2 text-center border-r border-b border-slate-200 dark:border-slate-700 bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 whitespace-nowrap"
-                    >
-                      Current ({shortMonthLabel})
-                    </th>
+                    {showPrevGroup && (
+                      <th
+                        scope="colgroup"
+                        colSpan={4}
+                        title={t('sheetGroupPrevTitle', { month: shortMonthLabel })}
+                        className="h-7 px-2 text-center border-r-2 border-r-slate-300 dark:border-r-slate-600 border-b border-b-slate-200 dark:border-b-slate-700 bg-[#eef2ff] dark:bg-[#1e1b4b] text-indigo-800 dark:text-indigo-200 whitespace-nowrap"
+                      >
+                        {t('sheetGroupPrev', { month: prevMonthLabel })}
+                      </th>
+                    )}
+                    {showTxnGroup && (
+                      <th
+                        scope="colgroup"
+                        colSpan={3}
+                        title={t('sheetGroupThisMonthTitle', { month: shortMonthLabel })}
+                        className="h-7 px-2 text-center border-r-2 border-r-slate-300 dark:border-r-slate-600 border-b border-b-slate-200 dark:border-b-slate-700 bg-[#d1fae5] dark:bg-[#064e3b] text-emerald-900 dark:text-emerald-200 whitespace-nowrap"
+                      >
+                        {t('sheetGroupThisMonth', { month: shortMonthLabel })}
+                      </th>
+                    )}
                     <th
                       scope="colgroup"
                       colSpan={4}
-                      title={`Closing Summary (Rolls to ${nextMonthLabel})`}
-                      className="h-7 px-2 text-center border-r border-b border-slate-200 dark:border-slate-700 bg-sky-50/90 dark:bg-sky-950/45 text-sky-900 dark:text-sky-200 whitespace-nowrap"
+                      title={t('sheetGroupClosingTitle', { month: nextMonthLabel })}
+                      className="h-7 px-2 text-center border-r border-b border-slate-200 dark:border-slate-700 bg-[#e0f2fe] dark:bg-[#0c2d48] text-sky-900 dark:text-sky-200 whitespace-nowrap"
                     >
-                      Closing (→ {nextMonthLabel})
+                      {t('sheetGroupClosing', { month: shortMonthLabel })}
                     </th>
                   </tr>
 
-                  {/* Column Titles Row (S.N + Sortable A..L with distinct column header colors) */}
+                  {/* Column Titles Row (S.N + Sortable A..M) */}
                   <tr className="text-xs font-semibold">
                     <th
                       scope="col"
-                      className="w-[40px] min-w-[40px] px-1 py-2 text-center font-mono text-xs font-semibold text-slate-700 dark:text-slate-200 border-r border-b-2 border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 sticky left-0 z-40"
+                      className="w-[40px] min-w-[40px] px-1 py-2 text-center font-mono text-xs font-semibold text-slate-700 dark:text-slate-200 border-r border-b-2 border-slate-300 dark:border-slate-700 bg-[#e2e8f0] dark:bg-slate-800 sticky left-0 z-50"
                     >
                       <button
                         type="button"
                         onClick={() => handleToggleSort('serialNo')}
-                        title="Serial Number — Click to sort"
+                        title={t('sheetColSn')}
                         className="w-full inline-flex items-center justify-center font-mono font-semibold hover:text-emerald-700 dark:hover:text-emerald-400 cursor-pointer"
                       >
-                        S.N
+                        {t('sheetColSn')}
                       </button>
                     </th>
 
-                    {/* A: Photo + Name (Desktop Full Screen) or Photo only (Regular & Mobile Landscape) */}
+                    {/* A: Photo + Name (Desktop Full Screen) or Photo only */}
                     {showMemberNameCol ? (
                       <th
                         scope="col"
                         colSpan={2}
-                        className={`min-w-[174px] w-[174px] px-2 py-2 text-left border-r border-b-2 border-sky-300/80 dark:border-sky-800 bg-sky-100 dark:bg-sky-950 text-sky-950 dark:text-sky-100 ${
-                          freezeIdentityCols ? 'md:sticky md:left-[40px] md:z-40' : ''
+                        className={`min-w-[174px] w-[174px] px-2 py-2 text-left border-r border-b-2 border-slate-300 dark:border-slate-700 bg-[#f1f5f9] dark:bg-slate-900 text-slate-800 dark:text-slate-100 ${
+                          freezeIdentityCols ? 'md:sticky md:left-[40px] md:z-50' : ''
                         }`}
                       >
                         <button
                           type="button"
                           onClick={() => handleToggleSort('name')}
-                          title="Member Name"
-                          className="w-full inline-flex items-center justify-between gap-1 text-left font-semibold hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer"
+                          className="w-full inline-flex items-center justify-between gap-1 text-left font-semibold hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer"
                         >
-                          <span>Name</span>
+                          <span>{t('sheetColName')}</span>
                           {renderSortIcon('name')}
                         </button>
                       </th>
@@ -2786,12 +3101,11 @@ export function BalanceSheetView({
                       <th
                         scope="col"
                         colSpan={1}
-                        title="Member Avatar"
-                        className={`min-w-[44px] w-[44px] px-1 py-2 text-center border-r border-b-2 border-sky-300/80 dark:border-sky-800 bg-sky-100 dark:bg-sky-950 text-sky-900 dark:text-sky-200 ${
-                          freezeIdentityCols ? 'md:sticky md:left-[40px] md:z-40' : ''
+                        className={`min-w-[44px] w-[44px] px-1 py-2 text-center border-r border-b-2 border-slate-300 dark:border-slate-700 bg-[#f1f5f9] dark:bg-slate-900 text-slate-700 dark:text-slate-200 ${
+                          freezeIdentityCols ? 'md:sticky md:left-[40px] md:z-50' : ''
                         }`}
                       >
-                        Pic
+                        {t('sheetColPic')}
                       </th>
                     )}
 
@@ -2800,181 +3114,188 @@ export function BalanceSheetView({
                       scope="col"
                       className={`${
                         showMemberNameCol ? 'min-w-[82px] w-[82px]' : 'min-w-[92px] w-[92px]'
-                      } px-2 py-2 text-left border-r border-b-2 border-indigo-300/80 dark:border-indigo-800 bg-indigo-100 dark:bg-indigo-950 text-indigo-950 dark:text-indigo-100 ${
+                      } px-2 py-2 text-left border-r-2 border-r-slate-300 dark:border-r-slate-600 border-b-2 border-b-slate-300 dark:border-b-slate-700 bg-[#f1f5f9] dark:bg-slate-900 text-slate-800 dark:text-slate-100 ${
                         freezeIdentityCols
                           ? `md:sticky ${
                               showMemberNameCol ? 'md:left-[214px]' : 'md:left-[84px]'
-                            } md:z-40 md:border-r-2 md:border-r-slate-300 dark:md:border-r-slate-600 md:shadow-[4px_0_10px_-4px_rgba(15,23,42,0.08)] dark:md:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]`
+                            } md:z-50 md:shadow-[4px_0_10px_-4px_rgba(15,23,42,0.08)] dark:md:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]`
                           : ''
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => handleToggleSort('memberCode')}
-                        title="Member ID"
-                        className="w-full inline-flex items-center justify-between gap-1 text-left font-semibold hover:text-indigo-700 dark:hover:text-indigo-300 cursor-pointer"
+                        className="w-full inline-flex items-center justify-between gap-1 text-left font-semibold hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer"
                       >
-                        <span>ID</span>
+                        <span>{t('sheetColId')}</span>
                         {renderSortIcon('memberCode')}
                       </button>
                     </th>
 
-                    {/* C: Previous Cumulative — Contribution */}
-                    <th
-                      scope="col"
-                      className="min-w-[78px] px-2 py-2 text-right border-r border-b-2 border-blue-300/80 dark:border-blue-800 bg-blue-100/85 dark:bg-blue-950/75 text-blue-950 dark:text-blue-100 whitespace-nowrap"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSort('prevContrib')}
-                        title="Previous Months Cumulative Savings"
-                        className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer"
-                      >
-                        <span>Savings</span>
-                        {renderSortIcon('prevContrib')}
-                      </button>
-                    </th>
+                    {/* C–F: Prev. Cumulative */}
+                    {showPrevGroup && (
+                      <>
+                        <th
+                          scope="col"
+                          className="min-w-[84px] px-2 py-2 text-right border-r border-b-2 border-indigo-200 dark:border-indigo-900 bg-[#eef2ff] dark:bg-[#19173e] text-indigo-950 dark:text-indigo-100 whitespace-nowrap"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSort('prevContrib')}
+                            className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-indigo-700 dark:hover:text-indigo-300 cursor-pointer"
+                          >
+                            <span>{t('sheetColSavings')}</span>
+                            {renderSortIcon('prevContrib')}
+                          </button>
+                        </th>
 
-                    {/* D: Previous Cumulative — Qard Hasan */}
-                    <th
-                      scope="col"
-                      className="min-w-[72px] px-2 py-2 text-right border-r border-b-2 border-violet-300/80 dark:border-violet-800 bg-violet-100/85 dark:bg-violet-950/75 text-violet-950 dark:text-violet-100 whitespace-nowrap"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSort('prevQard')}
-                        title="Previous Months Cumulative Qard Hasan Issued"
-                        className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-violet-700 dark:hover:text-violet-300 cursor-pointer"
-                      >
-                        <span>Qard</span>
-                        {renderSortIcon('prevQard')}
-                      </button>
-                    </th>
+                        <th
+                          scope="col"
+                          className="min-w-[82px] px-2 py-2 text-right border-r border-b-2 border-indigo-200 dark:border-indigo-900 bg-[#eef2ff] dark:bg-[#19173e] text-indigo-950 dark:text-indigo-100 whitespace-nowrap"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSort('prevDue')}
+                            className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-amber-700 dark:hover:text-amber-300 cursor-pointer"
+                          >
+                            <span>{t('sheetColDueQard')}</span>
+                            {renderSortIcon('prevDue')}
+                          </button>
+                        </th>
 
-                    {/* E: Previous Cumulative — Qard Due */}
-                    <th
-                      scope="col"
-                      className="min-w-[72px] px-2 py-2 text-right border-r border-b-2 border-amber-300/80 dark:border-amber-800 bg-amber-100/85 dark:bg-amber-950/75 text-amber-950 dark:text-amber-100 whitespace-nowrap"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSort('prevDue')}
-                        title="Previous Months Opening Qard Hasan Due"
-                        className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-amber-700 dark:hover:text-amber-300 cursor-pointer"
-                      >
-                        <span>Q. Due</span>
-                        {renderSortIcon('prevDue')}
-                      </button>
-                    </th>
+                        <th
+                          scope="col"
+                          className="min-w-[92px] px-2 py-2 text-right border-r border-b-2 border-indigo-200 dark:border-indigo-900 bg-[#e0e7ff] dark:bg-[#232056] text-indigo-950 dark:text-indigo-100 whitespace-nowrap"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSort('prevNet')}
+                            className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-indigo-700 dark:hover:text-indigo-300 cursor-pointer"
+                          >
+                            <span>{t('sheetColNetAmanah')}</span>
+                            {renderSortIcon('prevNet')}
+                          </button>
+                        </th>
 
-                    {/* F: Current Month — Contribution */}
-                    <th
-                      scope="col"
-                      className="min-w-[78px] px-2 py-2 text-right border-r border-b-2 border-emerald-300/80 dark:border-emerald-800 bg-emerald-100/90 dark:bg-emerald-950/75 text-emerald-950 dark:text-emerald-100 whitespace-nowrap"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSort('currContrib')}
-                        title="Current Month Savings"
-                        className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer"
-                      >
-                        <span>Savings</span>
-                        {renderSortIcon('currContrib')}
-                      </button>
-                    </th>
+                        <th
+                          scope="col"
+                          className="min-w-[96px] px-2 py-2 text-left border-r-2 border-r-slate-300 dark:border-r-slate-600 border-b-2 border-b-indigo-300 dark:border-b-indigo-800 bg-[#eef2ff] dark:bg-[#19173e] text-indigo-950 dark:text-indigo-100 whitespace-nowrap"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSort('prevComment')}
+                            className="w-full inline-flex items-center justify-between gap-1 text-left font-semibold hover:text-indigo-700 dark:hover:text-indigo-300 cursor-pointer"
+                          >
+                            <span>{t('sheetColComment')}</span>
+                            {renderSortIcon('prevComment')}
+                          </button>
+                        </th>
+                      </>
+                    )}
 
-                    {/* G: Current Month — Qard Drawn */}
-                    <th
-                      scope="col"
-                      className="min-w-[72px] px-2 py-2 text-right border-r border-b-2 border-rose-300/80 dark:border-rose-800 bg-rose-100/85 dark:bg-rose-950/75 text-rose-950 dark:text-rose-100 whitespace-nowrap"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSort('currQard')}
-                        title="Current Month Qard Hasan Drawn"
-                        className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
-                      >
-                        <span>Drawn</span>
-                        {renderSortIcon('currQard')}
-                      </button>
-                    </th>
+                    {/* G–I: This Month */}
+                    {showTxnGroup && (
+                      <>
+                        <th
+                          scope="col"
+                          className="min-w-[86px] px-2 py-2 text-right border-r border-b-2 border-emerald-200 dark:border-emerald-900 bg-[#ecfdf5] dark:bg-[#062d22] text-emerald-950 dark:text-emerald-100 whitespace-nowrap"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSort('currContrib')}
+                            className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer"
+                          >
+                            <span>{t('sheetColSavings')}</span>
+                            {renderSortIcon('currContrib')}
+                          </button>
+                        </th>
 
-                    {/* H: Current Month — Refund Qard */}
-                    <th
-                      scope="col"
-                      className="min-w-[72px] px-2 py-2 text-right border-r border-b-2 border-teal-300/80 dark:border-teal-800 bg-teal-100/90 dark:bg-teal-950/80 text-teal-950 dark:text-teal-100 whitespace-nowrap"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSort('currRefund')}
-                        title="Current Month Refund Qard Hasan"
-                        className="w-full inline-flex items-center justify-end gap-1 text-right font-bold hover:text-teal-700 dark:hover:text-teal-300 cursor-pointer"
-                      >
-                        <span>Refund</span>
-                        {renderSortIcon('currRefund')}
-                      </button>
-                    </th>
+                        <th
+                          scope="col"
+                          className="min-w-[88px] px-2 py-2 text-right border-r border-b-2 border-emerald-200 dark:border-emerald-900 bg-[#d1fae5] dark:bg-[#073b2c] text-emerald-950 dark:text-emerald-100 whitespace-nowrap"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSort('currInst')}
+                            className="w-full inline-flex items-center justify-end gap-1 text-right font-bold hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer"
+                          >
+                            <span>{t('sheetColQardInst')}</span>
+                            {renderSortIcon('currInst')}
+                          </button>
+                        </th>
 
-                    {/* I: Closing Summary — Contribution */}
+                        <th
+                          scope="col"
+                          className="min-w-[86px] px-2 py-2 text-right border-r-2 border-r-slate-300 dark:border-r-slate-600 border-b-2 border-b-emerald-300 dark:border-b-emerald-800 bg-[#ecfdf5] dark:bg-[#062d22] text-emerald-950 dark:text-emerald-100 whitespace-nowrap"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSort('currQard')}
+                            className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-amber-700 dark:hover:text-amber-300 cursor-pointer"
+                          >
+                            <span>{t('sheetColNewQard')}</span>
+                            {renderSortIcon('currQard')}
+                          </button>
+                        </th>
+                      </>
+                    )}
+
+                    {/* J: Closing — Savings */}
                     <th
                       scope="col"
-                      className="min-w-[78px] px-2 py-2 text-right border-r border-b-2 border-cyan-300/80 dark:border-cyan-800 bg-cyan-100/85 dark:bg-cyan-950/75 text-cyan-950 dark:text-cyan-100 whitespace-nowrap"
+                      className="min-w-[86px] px-2 py-2 text-right border-r border-b-2 border-sky-200 dark:border-sky-900 bg-[#f0f9ff] dark:bg-[#092338] text-sky-950 dark:text-sky-100 whitespace-nowrap"
                     >
                       <button
                         type="button"
                         onClick={() => handleToggleSort('closingContrib')}
-                        title="Closing Cumulative Savings"
-                        className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-cyan-700 dark:hover:text-cyan-300 cursor-pointer"
+                        className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer"
                       >
-                        <span>Savings</span>
+                        <span>{t('sheetColSavings')}</span>
                         {renderSortIcon('closingContrib')}
                       </button>
                     </th>
 
-                    {/* J: Closing Summary — Qard Hasan */}
+                    {/* K: Closing — Due Qard */}
                     <th
                       scope="col"
-                      className="min-w-[72px] px-2 py-2 text-right border-r border-b-2 border-purple-300/80 dark:border-purple-800 bg-purple-100/85 dark:bg-purple-950/75 text-purple-950 dark:text-purple-100 whitespace-nowrap"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSort('closingQard')}
-                        title="Closing Cumulative Qard Hasan"
-                        className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-purple-700 dark:hover:text-purple-300 cursor-pointer"
-                      >
-                        <span>Qard</span>
-                        {renderSortIcon('closingQard')}
-                      </button>
-                    </th>
-
-                    {/* K: Closing Summary — Qard Due */}
-                    <th
-                      scope="col"
-                      className="min-w-[72px] px-2 py-2 text-right border-r border-b-2 border-orange-300/80 dark:border-orange-800 bg-orange-100/85 dark:bg-orange-950/75 text-orange-950 dark:text-orange-100 whitespace-nowrap"
+                      className="min-w-[84px] px-2 py-2 text-right border-r border-b-2 border-sky-200 dark:border-sky-900 bg-[#f0f9ff] dark:bg-[#092338] text-sky-950 dark:text-sky-100 whitespace-nowrap"
                     >
                       <button
                         type="button"
                         onClick={() => handleToggleSort('closingDue')}
-                        title="Closing Outstanding Qard Hasan Due"
-                        className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-orange-700 dark:hover:text-orange-300 cursor-pointer"
+                        className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-amber-700 dark:hover:text-amber-300 cursor-pointer"
                       >
-                        <span>Q. Due</span>
+                        <span>{t('sheetColDueQard')}</span>
                         {renderSortIcon('closingDue')}
                       </button>
                     </th>
 
-                    {/* L: Closing Summary — Status */}
+                    {/* L: Closing — Net Amanah */}
                     <th
                       scope="col"
-                      className="min-w-[76px] px-2 py-2 text-left border-r border-b-2 border-lime-300/80 dark:border-lime-800 bg-lime-100/85 dark:bg-lime-950/70 text-lime-950 dark:text-lime-100 whitespace-nowrap"
+                      className="min-w-[94px] px-2 py-2 text-right border-r border-b-2 border-sky-200 dark:border-sky-900 bg-[#e0f2fe] dark:bg-[#0c314f] text-sky-950 dark:text-sky-100 whitespace-nowrap"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSort('closingNet')}
+                        className="w-full inline-flex items-center justify-end gap-1 text-right font-bold hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer"
+                      >
+                        <span>{t('sheetColNetAmanah')}</span>
+                        {renderSortIcon('closingNet')}
+                      </button>
+                    </th>
+
+                    {/* M: Closing — Comment */}
+                    <th
+                      scope="col"
+                      className="min-w-[126px] px-2 py-2 text-left border-r border-b-2 border-sky-300 dark:border-sky-800 bg-[#f0f9ff] dark:bg-[#092338] text-sky-950 dark:text-sky-100 whitespace-nowrap"
                     >
                       <button
                         type="button"
                         onClick={() => handleToggleSort('status')}
-                        title="Current Month Payment Status"
-                        className="w-full inline-flex items-center justify-between gap-1 text-left font-semibold hover:text-lime-700 dark:hover:text-lime-300 cursor-pointer"
+                        className="w-full inline-flex items-center justify-between gap-1 text-left font-semibold hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer"
                       >
-                        <span>Status</span>
+                        <span>{t('sheetColComment')}</span>
                         {renderSortIcon('status')}
                       </button>
                     </th>
@@ -2982,20 +3303,39 @@ export function BalanceSheetView({
                 </thead>
 
                 <tbody>
-                  {filteredRows.length === 0 ? (
+                  {mobileCardRows.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={showMemberNameCol ? 14 : 13}
+                        colSpan={
+                          (showMemberNameCol ? 4 : 3) +
+                          (showPrevGroup ? 4 : 0) +
+                          (showTxnGroup ? 3 : 0) +
+                          4
+                        }
                         className="py-12 px-4 text-center text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-950"
                       >
                         <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                          {t('emptyTitle')}
+                          {hasActiveFilter ? t('sheetFilteredEmptyTitle') : t('emptyTitle')}
                         </p>
-                        <p className="text-xs mt-1">{t('emptyDesc')}</p>
+                        <p className="text-xs mt-1">
+                          {hasActiveFilter ? t('sheetFilteredEmptyDesc') : t('emptyDesc')}
+                        </p>
+                        {hasActiveFilter && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileCardSearch('');
+                              setMobileCardFilter('all');
+                            }}
+                            className="mt-3 h-8 px-3 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 cursor-pointer"
+                          >
+                            {t('sheetClearFilters')}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ) : (
-                    filteredRows.map((row, idx) => {
+                    mobileCardRows.map((row, idx) => {
                       const rowActive =
                         Boolean(selectedCell && selectedCell.tab === 'balance-sheet' && selectedCell.row === idx);
                       const isRowMarked = markedRowUserId === row.userId;
@@ -3053,10 +3393,10 @@ export function BalanceSheetView({
                               isRowMarked
                                 ? 'bg-emerald-700 dark:bg-emerald-600 text-white font-bold'
                                 : rowActive
-                                  ? 'bg-emerald-100 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200 font-bold'
+                                  ? 'bg-[#d1fae5] dark:bg-[#064e3b] text-emerald-900 dark:text-emerald-200 font-bold'
                                   : idx % 2 === 1
-                                    ? 'bg-[#e8f1fb] dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-800 dark:hover:text-emerald-300'
-                                    : 'bg-[#f8f9fa] dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-800 dark:hover:text-emerald-300'
+                                    ? 'bg-[#e8f1fb] dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-[#ecfdf5] dark:hover:bg-[#0a291f] hover:text-emerald-800 dark:hover:text-emerald-300'
+                                    : 'bg-[#f8f9fa] dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-[#ecfdf5] dark:hover:bg-[#0a291f] hover:text-emerald-800 dark:hover:text-emerald-300'
                             }`}
                           >
                             {idx + 1}
@@ -3080,9 +3420,9 @@ export function BalanceSheetView({
                                 : `w-[44px] min-w-[44px] px-2 text-center border-r border-slate-200 dark:border-slate-800 cursor-pointer ${cellRingClass(
                                     isCellActive('balance-sheet', idx, 0)
                                   )}`
-                            } ${cellPadY} border-b border-slate-200 dark:border-slate-800 whitespace-nowrap hover:z-40 focus-within:z-40 ${
+                            } ${cellPadY} border-b border-slate-200 dark:border-slate-800 whitespace-nowrap hover:z-30 focus-within:z-30 ${
                               freezeIdentityCols
-                                ? `md:sticky md:left-[40px] md:z-20 md:hover:z-40 md:focus-within:z-40 ${stickyBg}`
+                                ? `md:sticky md:left-[40px] md:z-20 md:hover:z-30 md:focus-within:z-30 ${stickyBg}`
                                 : ''
                             }`}
                           >
@@ -3170,11 +3510,11 @@ export function BalanceSheetView({
                               selectSheetCell('balance-sheet', idx, 1);
                               setInspectedMemberId(row.userId);
                             }}
-                            className={`relative group/memberid px-2 ${cellPadY} font-mono tabular-nums font-medium text-slate-700 dark:text-slate-300 border-r border-b border-slate-200 dark:border-slate-800 cursor-pointer whitespace-nowrap hover:z-40 focus-within:z-40 ${
+                            className={`relative group/memberid px-2 ${cellPadY} font-mono tabular-nums font-medium text-slate-700 dark:text-slate-300 border-r-2 border-r-slate-300 dark:border-r-slate-600 border-b border-b-slate-200 dark:border-b-slate-800 cursor-pointer whitespace-nowrap hover:z-30 focus-within:z-30 ${
                               freezeIdentityCols
                                 ? `md:sticky ${
                                     showMemberNameCol ? 'md:left-[214px]' : 'md:left-[84px]'
-                                  } md:z-20 md:hover:z-40 md:focus-within:z-40 ${stickyBg} md:border-r-2 md:border-r-slate-300 dark:md:border-r-slate-600 md:shadow-[4px_0_10px_-4px_rgba(15,23,42,0.08)] dark:md:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]`
+                                  } md:z-20 md:hover:z-30 md:focus-within:z-30 ${stickyBg} md:shadow-[4px_0_10px_-4px_rgba(15,23,42,0.08)] dark:md:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]`
                                 : ''
                             } ${cellRingClass(isCellActive('balance-sheet', idx, 1))}`}
                           >
@@ -3198,132 +3538,147 @@ export function BalanceSheetView({
                             </div>
                           </td>
 
-                          {/* C: Prev. Months Cumul. Contribution */}
-                          <td
-                            data-sheet-cell={`balance-sheet:${idx}:2`}
-                            onClick={() => selectSheetCell('balance-sheet', idx, 2)}
-                            className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
-                              row.previousSummary.contributionAmount > 0
-                                ? 'text-slate-800 dark:text-slate-200'
-                                : 'text-slate-400 dark:text-slate-600'
-                            } ${cellRingClass(isCellActive('balance-sheet', idx, 2))}`}
-                          >
-                            {row.previousSummary.contributionAmount > 0
-                              ? formatMoney(row.previousSummary.contributionAmount, ccy)
-                              : '—'}
-                          </td>
+                          {/* C–F: Prev. Cumulative */}
+                          {showPrevGroup && (
+                            <>
+                              <td
+                                data-sheet-cell={`balance-sheet:${idx}:2`}
+                                onClick={() => selectSheetCell('balance-sheet', idx, 2)}
+                                className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
+                                  row.previousSummary.contributionAmount > 0
+                                    ? 'text-slate-800 dark:text-slate-200'
+                                    : 'text-slate-400 dark:text-slate-600'
+                                } ${cellRingClass(isCellActive('balance-sheet', idx, 2))}`}
+                              >
+                                {row.previousSummary.contributionAmount > 0
+                                  ? formatMoney(row.previousSummary.contributionAmount, ccy)
+                                  : '—'}
+                              </td>
 
-                          {/* D: Prev. Month Cumul. Qard Hasan */}
-                          <td
-                            data-sheet-cell={`balance-sheet:${idx}:3`}
-                            onClick={() => selectSheetCell('balance-sheet', idx, 3)}
-                            className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
-                              row.previousSummary.qardHasanAmount > 0
-                                ? 'text-slate-800 dark:text-slate-200'
-                                : 'text-slate-400 dark:text-slate-600'
-                            } ${cellRingClass(isCellActive('balance-sheet', idx, 3))}`}
-                          >
-                            {row.previousSummary.qardHasanAmount > 0
-                              ? formatMoney(row.previousSummary.qardHasanAmount, ccy)
-                              : '—'}
-                          </td>
+                              <td
+                                data-sheet-cell={`balance-sheet:${idx}:3`}
+                                onClick={() => selectSheetCell('balance-sheet', idx, 3)}
+                                className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
+                                  row.previousSummary.dueHasanaAmount > 0
+                                    ? 'font-medium text-amber-700 dark:text-amber-400'
+                                    : 'text-slate-400 dark:text-slate-600'
+                                } ${cellRingClass(isCellActive('balance-sheet', idx, 3))}`}
+                              >
+                                {row.previousSummary.dueHasanaAmount > 0
+                                  ? formatMoney(row.previousSummary.dueHasanaAmount, ccy)
+                                  : '—'}
+                              </td>
 
-                          {/* E: Prev. Cumul. Qard Due */}
-                          <td
-                            data-sheet-cell={`balance-sheet:${idx}:4`}
-                            onClick={() => selectSheetCell('balance-sheet', idx, 4)}
-                            className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
-                              row.previousSummary.dueHasanaAmount > 0
-                                ? 'text-amber-700 dark:text-amber-400'
-                                : 'text-slate-400 dark:text-slate-600'
-                            } ${cellRingClass(isCellActive('balance-sheet', idx, 4))}`}
-                          >
-                            {row.previousSummary.dueHasanaAmount > 0
-                              ? formatMoney(row.previousSummary.dueHasanaAmount, ccy)
-                              : '—'}
-                          </td>
+                              {(() => {
+                                const prevNet = getPrevNetAmanah(row);
+                                const prevComment = getPrevCommentMeta(row);
+                                const prevCommentColor =
+                                  prevComment.tone === 'rose'
+                                    ? 'text-rose-700 dark:text-rose-400 font-medium'
+                                    : prevComment.tone === 'amber'
+                                      ? 'text-amber-700 dark:text-amber-400 font-medium'
+                                      : prevComment.tone === 'emerald'
+                                        ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                                        : 'text-slate-500 dark:text-slate-400';
+                                return (
+                                  <>
+                                    <td
+                                      data-sheet-cell={`balance-sheet:${idx}:4`}
+                                      onClick={() => selectSheetCell('balance-sheet', idx, 4)}
+                                      className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
+                                        prevNet < 0
+                                          ? `${isRowMarked ? '' : 'bg-rose-50/55 dark:bg-rose-950/25'} font-semibold text-rose-700 dark:text-rose-400`
+                                          : prevNet > 0
+                                            ? 'font-semibold text-slate-900 dark:text-slate-100'
+                                            : 'text-slate-400 dark:text-slate-600'
+                                      } ${cellRingClass(isCellActive('balance-sheet', idx, 4))}`}
+                                    >
+                                      {prevNet !== 0 ? formatMoney(prevNet, ccy) : '—'}
+                                    </td>
 
-                          {/* F: Current Month Contribution */}
-                          <td
-                            data-sheet-cell={`balance-sheet:${idx}:5`}
-                            onClick={() => selectSheetCell('balance-sheet', idx, 5)}
-                            className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${cellRingClass(
-                              isCellActive('balance-sheet', idx, 5)
-                            )}`}
-                          >
-                            {row.thisMonth.contributionAmount > 0 ? (
-                              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                {formatMoney(row.thisMonth.contributionAmount, ccy)}
-                              </span>
-                            ) : row.contributionPendingAmount > 0 ? (
-                              <span className="text-amber-700 dark:text-amber-400">
-                                {formatMoney(row.contributionPendingAmount, ccy)}{' '}
-                                <span className="text-xs">(pend.)</span>
-                              </span>
-                            ) : (
-                              <span className="text-slate-400 dark:text-slate-600">—</span>
-                            )}
-                          </td>
+                                    <td
+                                      data-sheet-cell={`balance-sheet:${idx}:5`}
+                                      onClick={() => selectSheetCell('balance-sheet', idx, 5)}
+                                      className={`px-2 ${cellPadY} text-left text-xs border-r-2 border-r-slate-300 dark:border-r-slate-600 border-b border-b-slate-200 dark:border-b-slate-800 cursor-cell whitespace-nowrap ${prevCommentColor} ${cellRingClass(
+                                        isCellActive('balance-sheet', idx, 5)
+                                      )}`}
+                                    >
+                                      {prevComment.label}
+                                    </td>
+                                  </>
+                                );
+                              })()}
+                            </>
+                          )}
 
-                          {/* G: Current Month Qard Drawn */}
-                          <td
-                            data-sheet-cell={`balance-sheet:${idx}:6`}
-                            onClick={() => selectSheetCell('balance-sheet', idx, 6)}
-                            className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
-                              row.thisMonth.qardHasanAmount > 0
-                                ? 'font-semibold text-amber-700 dark:text-amber-400'
-                                : 'text-slate-400 dark:text-slate-600'
-                            } ${cellRingClass(isCellActive('balance-sheet', idx, 6))}`}
-                          >
-                            {row.thisMonth.qardHasanAmount > 0
-                              ? `+${formatMoney(row.thisMonth.qardHasanAmount, ccy)}`
-                              : '—'}
-                          </td>
+                          {/* G–I: This Month */}
+                          {showTxnGroup && (
+                            <>
+                              <td
+                                data-sheet-cell={`balance-sheet:${idx}:6`}
+                                onClick={() => selectSheetCell('balance-sheet', idx, 6)}
+                                className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${cellRingClass(
+                                  isCellActive('balance-sheet', idx, 6)
+                                )}`}
+                              >
+                                {row.thisMonth.contributionAmount > 0 ? (
+                                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                    {formatMoney(row.thisMonth.contributionAmount, ccy)}
+                                  </span>
+                                ) : row.contributionPendingAmount > 0 ? (
+                                  <span className="text-amber-700 dark:text-amber-400">
+                                    {formatMoney(row.contributionPendingAmount, ccy)}{' '}
+                                    <span className="text-xs font-sans">{t('sheetPendingShort')}</span>
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400 dark:text-slate-600">—</span>
+                                )}
+                              </td>
 
-                          {/* H: Current Month Refund Qard Hasan */}
-                          <td
-                            data-sheet-cell={`balance-sheet:${idx}:7`}
-                            onClick={() => selectSheetCell('balance-sheet', idx, 7)}
-                            className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
-                              isRowMarked ? '' : 'bg-emerald-50/25 dark:bg-emerald-950/15'
-                            } ${
-                              row.thisMonth.repaidAmount > 0
-                                ? 'font-bold text-emerald-700 dark:text-emerald-400'
-                                : 'text-slate-400 dark:text-slate-600'
-                            } ${cellRingClass(isCellActive('balance-sheet', idx, 7))}`}
-                          >
-                            {row.thisMonth.repaidAmount > 0
-                              ? formatMoney(row.thisMonth.repaidAmount, ccy)
-                              : '—'}
-                          </td>
+                              <td
+                                data-sheet-cell={`balance-sheet:${idx}:7`}
+                                onClick={() => selectSheetCell('balance-sheet', idx, 7)}
+                                className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
+                                  isRowMarked ? '' : 'bg-emerald-50/25 dark:bg-emerald-950/15'
+                                } ${
+                                  row.thisMonth.repaidAmount > 0
+                                    ? 'font-bold text-emerald-700 dark:text-emerald-400'
+                                    : 'text-slate-400 dark:text-slate-600'
+                                } ${cellRingClass(isCellActive('balance-sheet', idx, 7))}`}
+                              >
+                                {row.thisMonth.repaidAmount > 0
+                                  ? formatMoney(row.thisMonth.repaidAmount, ccy)
+                                  : '—'}
+                              </td>
 
-                          {/* I: Closing Cumul. Contribution */}
+                              <td
+                                data-sheet-cell={`balance-sheet:${idx}:8`}
+                                onClick={() => selectSheetCell('balance-sheet', idx, 8)}
+                                className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r-2 border-r-slate-300 dark:border-r-slate-600 border-b border-b-slate-200 dark:border-b-slate-800 cursor-cell whitespace-nowrap ${
+                                  row.thisMonth.qardHasanAmount > 0
+                                    ? 'font-semibold text-amber-700 dark:text-amber-400'
+                                    : 'text-slate-400 dark:text-slate-600'
+                                } ${cellRingClass(isCellActive('balance-sheet', idx, 8))}`}
+                              >
+                                {row.thisMonth.qardHasanAmount > 0
+                                  ? `+${formatMoney(row.thisMonth.qardHasanAmount, ccy)}`
+                                  : '—'}
+                              </td>
+                            </>
+                          )}
+
+                          {/* J: Closing — Savings */}
                           <td
-                            data-sheet-cell={`balance-sheet:${idx}:8`}
-                            onClick={() => selectSheetCell('balance-sheet', idx, 8)}
+                            data-sheet-cell={`balance-sheet:${idx}:9`}
+                            onClick={() => selectSheetCell('balance-sheet', idx, 9)}
                             className={`px-2 ${cellPadY} text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${cellRingClass(
-                              isCellActive('balance-sheet', idx, 8)
+                              isCellActive('balance-sheet', idx, 9)
                             )}`}
                           >
                             {formatMoney(row.thisMonthSummary.contributionAmount, ccy)}
                           </td>
 
-                          {/* J: Closing Cumul. Qard Hasan */}
-                          <td
-                            data-sheet-cell={`balance-sheet:${idx}:9`}
-                            onClick={() => selectSheetCell('balance-sheet', idx, 9)}
-                            className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
-                              row.thisMonthSummary.qardHasanAmount > 0
-                                ? 'font-medium text-slate-800 dark:text-slate-200'
-                                : 'text-slate-400 dark:text-slate-600'
-                            } ${cellRingClass(isCellActive('balance-sheet', idx, 9))}`}
-                          >
-                            {row.thisMonthSummary.qardHasanAmount > 0
-                              ? formatMoney(row.thisMonthSummary.qardHasanAmount, ccy)
-                              : '—'}
-                          </td>
-
-                          {/* K: Closing Qard Due */}
+                          {/* K: Closing — Due Qard */}
                           <td
                             data-sheet-cell={`balance-sheet:${idx}:10`}
                             onClick={() => selectSheetCell('balance-sheet', idx, 10)}
@@ -3338,16 +3693,48 @@ export function BalanceSheetView({
                               : '—'}
                           </td>
 
-                          {/* L: Status */}
-                          <td
-                            data-sheet-cell={`balance-sheet:${idx}:11`}
-                            onClick={() => selectSheetCell('balance-sheet', idx, 11)}
-                            className={`px-2 ${cellPadY} border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${cellRingClass(
-                              isCellActive('balance-sheet', idx, 11)
-                            )}`}
-                          >
-                            {renderStatusIndicator(row.contributionStatus)}
-                          </td>
+                          {/* L: Closing — Net Amanah & M: Closing — Comment */}
+                          {(() => {
+                            const closeNet = getClosingNetAmanah(row);
+                            const closeComment = getClosingCommentMeta(row);
+                            const closeCommentColor =
+                              closeComment.tone === 'emerald'
+                                ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                                : closeComment.tone === 'amber'
+                                  ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                                  : 'text-rose-700 dark:text-rose-400 font-semibold';
+                            return (
+                              <>
+                                <td
+                                  data-sheet-cell={`balance-sheet:${idx}:11`}
+                                  onClick={() => selectSheetCell('balance-sheet', idx, 11)}
+                                  className={`px-2 ${cellPadY} text-right font-mono tabular-nums font-bold border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
+                                    isRowMarked
+                                      ? ''
+                                      : closeNet < 0
+                                        ? 'bg-rose-50/60 dark:bg-rose-950/30'
+                                        : 'bg-sky-50/25 dark:bg-sky-950/15'
+                                  } ${
+                                    closeNet < 0
+                                      ? 'text-rose-700 dark:text-rose-400'
+                                      : 'text-sky-900 dark:text-sky-200'
+                                  } ${cellRingClass(isCellActive('balance-sheet', idx, 11))}`}
+                                >
+                                  {formatMoney(closeNet, ccy)}
+                                </td>
+
+                                <td
+                                  data-sheet-cell={`balance-sheet:${idx}:12`}
+                                  onClick={() => selectSheetCell('balance-sheet', idx, 12)}
+                                  className={`px-2 ${cellPadY} text-left text-xs border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${closeCommentColor} ${cellRingClass(
+                                    isCellActive('balance-sheet', idx, 12)
+                                  )}`}
+                                >
+                                  {closeComment.label}
+                                </td>
+                              </>
+                            );
+                          })()}
                         </tr>
                       );
                     })
@@ -3355,12 +3742,12 @@ export function BalanceSheetView({
                 </tbody>
 
                 {/* Pinned Cooperative Totals Footer */}
-                <tfoot className="sticky bottom-0 z-30 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_12px_-4px_rgba(0,0,0,0.4)]">
+                <tfoot className="sticky bottom-0 z-40 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_12px_-4px_rgba(0,0,0,0.4)]">
                   {/* Cooperative Totals Row */}
                   <tr className="bg-[#eef3f8] dark:bg-slate-900 font-bold text-slate-900 dark:text-slate-50">
                     <td
                       onClick={() => selectSheetCell('balance-sheet', -1, 0)}
-                      className="w-[40px] min-w-[40px] py-2.5 text-center font-mono text-xs border-r border-t-2 border-slate-400/80 dark:border-slate-600 bg-emerald-700 text-white sticky left-0 z-40 cursor-pointer"
+                      className="w-[40px] min-w-[40px] py-2.5 text-center font-mono text-xs border-r border-t-2 border-slate-400 dark:border-slate-600 bg-emerald-700 text-white sticky left-0 z-50 cursor-pointer"
                     >
                       Σ
                     </td>
@@ -3368,87 +3755,103 @@ export function BalanceSheetView({
                       colSpan={showMemberNameCol ? 3 : 2}
                       data-sheet-cell="balance-sheet:-1:0"
                       onClick={() => selectSheetCell('balance-sheet', -1, 0)}
-                      className={`px-2 py-2.5 border-r border-t-2 border-slate-400/80 dark:border-slate-600 bg-[#eef3f8] dark:bg-slate-900 cursor-cell whitespace-nowrap ${
+                      className={`px-2 py-2.5 border-r-2 border-r-slate-300 dark:border-r-slate-600 border-t-2 border-t-slate-400 dark:border-t-slate-600 bg-[#eef3f8] dark:bg-slate-900 cursor-cell whitespace-nowrap ${
                         freezeIdentityCols
-                          ? 'md:sticky md:left-[40px] md:z-40 md:border-r-2 md:border-r-slate-300 dark:md:border-r-slate-600 md:shadow-[4px_0_10px_-4px_rgba(15,23,42,0.08)] dark:md:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]'
+                          ? 'md:sticky md:left-[40px] md:z-50 md:shadow-[4px_0_10px_-4px_rgba(15,23,42,0.08)] dark:md:shadow-[4px_0_10px_-4px_rgba(0,0,0,0.45)]'
                           : ''
                       } ${cellRingClass(isCellActive('balance-sheet', -1, 0))}`}
                     >
-                      Totals ({rows.length})
+                      {hasActiveFilter
+                        ? t('sheetTotalsAll', { count: rows.length })
+                        : t('totalsLabel', { count: rows.length })}
                     </td>
-                    <td
-                      data-sheet-cell="balance-sheet:-1:2"
-                      onClick={() => selectSheetCell('balance-sheet', -1, 2)}
-                      className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
-                        isCellActive('balance-sheet', -1, 2)
-                      )}`}
-                    >
-                      {formatMoney(sheet.previousMonthSummary.contributionAmount, ccy)}
-                    </td>
-                    <td
-                      data-sheet-cell="balance-sheet:-1:3"
-                      onClick={() => selectSheetCell('balance-sheet', -1, 3)}
-                      className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
-                        isCellActive('balance-sheet', -1, 3)
-                      )}`}
-                    >
-                      {formatMoney(sheet.previousMonthSummary.qardHasanAmount, ccy)}
-                    </td>
-                    <td
-                      data-sheet-cell="balance-sheet:-1:4"
-                      onClick={() => selectSheetCell('balance-sheet', -1, 4)}
-                      className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 text-amber-800 dark:text-amber-300 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
-                        isCellActive('balance-sheet', -1, 4)
-                      )}`}
-                    >
-                      {formatMoney(sheet.previousMonthSummary.dueHasanaAmount, ccy)}
-                    </td>
-                    <td
-                      data-sheet-cell="balance-sheet:-1:5"
-                      onClick={() => selectSheetCell('balance-sheet', -1, 5)}
-                      className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
-                        isCellActive('balance-sheet', -1, 5)
-                      )}`}
-                    >
-                      +{formatMoney(sheet.thisMonthOnly.contributionAmount, ccy)}
-                    </td>
-                    <td
-                      data-sheet-cell="balance-sheet:-1:6"
-                      onClick={() => selectSheetCell('balance-sheet', -1, 6)}
-                      className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 text-amber-800 dark:text-amber-300 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
-                        isCellActive('balance-sheet', -1, 6)
-                      )}`}
-                    >
-                      {sheet.thisMonthOnly.qardHasanAmount > 0
-                        ? `+${formatMoney(sheet.thisMonthOnly.qardHasanAmount, ccy)}`
-                        : '—'}
-                    </td>
-                    <td
-                      data-sheet-cell="balance-sheet:-1:7"
-                      onClick={() => selectSheetCell('balance-sheet', -1, 7)}
-                      className={`px-2 py-2.5 text-right font-mono tabular-nums text-emerald-800 dark:text-emerald-300 bg-[#e2f5ec] dark:bg-[#0a291f] border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
-                        isCellActive('balance-sheet', -1, 7)
-                      )}`}
-                    >
-                      {formatMoney(sheet.thisMonthRepaidAmount, ccy)}
-                    </td>
-                    <td
-                      data-sheet-cell="balance-sheet:-1:8"
-                      onClick={() => selectSheetCell('balance-sheet', -1, 8)}
-                      className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 text-emerald-900 dark:text-emerald-200 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
-                        isCellActive('balance-sheet', -1, 8)
-                      )}`}
-                    >
-                      {formatMoney(sheet.thisMonthSummary.contributionAmount, ccy)}
-                    </td>
+                    {showPrevGroup && (
+                      <>
+                        <td
+                          data-sheet-cell="balance-sheet:-1:2"
+                          onClick={() => selectSheetCell('balance-sheet', -1, 2)}
+                          className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
+                            isCellActive('balance-sheet', -1, 2)
+                          )}`}
+                        >
+                          {formatMoney(sheet.previousMonthSummary.contributionAmount, ccy)}
+                        </td>
+                        <td
+                          data-sheet-cell="balance-sheet:-1:3"
+                          onClick={() => selectSheetCell('balance-sheet', -1, 3)}
+                          className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 text-amber-800 dark:text-amber-300 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
+                            isCellActive('balance-sheet', -1, 3)
+                          )}`}
+                        >
+                          {formatMoney(sheet.previousMonthSummary.dueHasanaAmount, ccy)}
+                        </td>
+                        <td
+                          data-sheet-cell="balance-sheet:-1:4"
+                          onClick={() => selectSheetCell('balance-sheet', -1, 4)}
+                          className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 ${
+                            prevNetTotal < 0
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : 'text-slate-900 dark:text-slate-100'
+                          } border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
+                            isCellActive('balance-sheet', -1, 4)
+                          )}`}
+                        >
+                          {formatMoney(prevNetTotal, ccy)}
+                        </td>
+                        <td
+                          data-sheet-cell="balance-sheet:-1:5"
+                          onClick={() => selectSheetCell('balance-sheet', -1, 5)}
+                          className={`px-2 py-2.5 text-left text-xs font-medium bg-[#eef3f8] dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-r-2 border-r-slate-300 dark:border-r-slate-600 border-t-2 border-t-slate-400/80 dark:border-t-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
+                            isCellActive('balance-sheet', -1, 5)
+                          )}`}
+                        >
+                          {filterCounts.prevDueCount > 0
+                            ? t('commentTotalsWithDue', { count: filterCounts.prevDueCount })
+                            : t('commentTotalsAllClear')}
+                        </td>
+                      </>
+                    )}
+                    {showTxnGroup && (
+                      <>
+                        <td
+                          data-sheet-cell="balance-sheet:-1:6"
+                          onClick={() => selectSheetCell('balance-sheet', -1, 6)}
+                          className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
+                            isCellActive('balance-sheet', -1, 6)
+                          )}`}
+                        >
+                          +{formatMoney(sheet.thisMonthOnly.contributionAmount, ccy)}
+                        </td>
+                        <td
+                          data-sheet-cell="balance-sheet:-1:7"
+                          onClick={() => selectSheetCell('balance-sheet', -1, 7)}
+                          className={`px-2 py-2.5 text-right font-mono tabular-nums text-emerald-800 dark:text-emerald-300 bg-[#e2f5ec] dark:bg-[#0a291f] border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
+                            isCellActive('balance-sheet', -1, 7)
+                          )}`}
+                        >
+                          {formatMoney(sheet.thisMonthRepaidAmount, ccy)}
+                        </td>
+                        <td
+                          data-sheet-cell="balance-sheet:-1:8"
+                          onClick={() => selectSheetCell('balance-sheet', -1, 8)}
+                          className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 text-amber-800 dark:text-amber-300 border-r-2 border-r-slate-300 dark:border-r-slate-600 border-t-2 border-t-slate-400/80 dark:border-t-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
+                            isCellActive('balance-sheet', -1, 8)
+                          )}`}
+                        >
+                          {sheet.thisMonthOnly.qardHasanAmount > 0
+                            ? `+${formatMoney(sheet.thisMonthOnly.qardHasanAmount, ccy)}`
+                            : '—'}
+                        </td>
+                      </>
+                    )}
                     <td
                       data-sheet-cell="balance-sheet:-1:9"
                       onClick={() => selectSheetCell('balance-sheet', -1, 9)}
-                      className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
+                      className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#eef3f8] dark:bg-slate-900 text-emerald-900 dark:text-emerald-200 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
                         isCellActive('balance-sheet', -1, 9)
                       )}`}
                     >
-                      {formatMoney(sheet.thisMonthSummary.qardHasanAmount, ccy)}
+                      {formatMoney(sheet.thisMonthSummary.contributionAmount, ccy)}
                     </td>
                     <td
                       data-sheet-cell="balance-sheet:-1:10"
@@ -3462,8 +3865,21 @@ export function BalanceSheetView({
                     <td
                       data-sheet-cell="balance-sheet:-1:11"
                       onClick={() => selectSheetCell('balance-sheet', -1, 11)}
-                      className={`px-2 py-2.5 font-mono tabular-nums text-xs bg-[#eef3f8] dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
+                      className={`px-2 py-2.5 text-right font-mono tabular-nums bg-[#e5f3fb] dark:bg-[#082233] ${
+                        closingNetTotal < 0
+                          ? 'text-rose-700 dark:text-rose-400'
+                          : 'text-sky-900 dark:text-sky-200'
+                      } border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
                         isCellActive('balance-sheet', -1, 11)
+                      )}`}
+                    >
+                      {formatMoney(closingNetTotal, ccy)}
+                    </td>
+                    <td
+                      data-sheet-cell="balance-sheet:-1:12"
+                      onClick={() => selectSheetCell('balance-sheet', -1, 12)}
+                      className={`px-2 py-2.5 font-mono tabular-nums text-xs bg-[#eef3f8] dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border-r border-t-2 border-slate-400/80 dark:border-slate-600 cursor-cell whitespace-nowrap ${cellRingClass(
+                        isCellActive('balance-sheet', -1, 12)
                       )}`}
                     >
                       {filterCounts.paid}/{rows.length} ({collectionRatePct}%)
@@ -3484,9 +3900,9 @@ export function BalanceSheetView({
             className={`overflow-auto ${isFullScreen ? 'flex-1 min-h-0' : 'max-h-[68vh]'} focus:outline-none`}
           >
             <table className="w-full border-collapse text-xs select-none">
-              <thead className="sticky top-0 z-30">
+              <thead className="sticky top-0 z-40">
                 <tr className="bg-[#f8f9fa] dark:bg-slate-900 text-xs font-mono text-slate-500 dark:text-slate-400">
-                  <th className="w-[40px] min-w-[40px] h-6 border-r border-b border-slate-200 dark:border-slate-700 bg-[#eef1f5] dark:bg-slate-800/90 sticky left-0 z-40" />
+                  <th className="w-[40px] min-w-[40px] h-6 border-r border-b border-slate-200 dark:border-slate-700 bg-[#eef1f5] dark:bg-slate-800 sticky left-0 z-50" />
                   {SUMMARY_COL_LETTERS.map((letter, colIdx) => {
                     const colActive =
                       Boolean(selectedCell && selectedCell.tab === 'variables-summary' && selectedCell.col === colIdx);
@@ -3495,7 +3911,7 @@ export function BalanceSheetView({
                         key={letter}
                         className={`h-6 px-2 text-center font-semibold border-r border-b border-slate-200 dark:border-slate-700 ${
                           colActive
-                            ? 'bg-emerald-100 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200'
+                            ? 'bg-[#d1fae5] dark:bg-[#064e3b] text-emerald-800 dark:text-emerald-200'
                             : 'bg-[#f8f9fa] dark:bg-slate-900'
                         }`}
                       >
@@ -3505,26 +3921,26 @@ export function BalanceSheetView({
                   })}
                 </tr>
                 <tr className="text-xs font-semibold">
-                  <th className="w-[40px] min-w-[40px] py-2 text-center font-mono text-xs font-semibold text-slate-700 dark:text-slate-200 border-r border-b-2 border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 sticky left-0 z-40">
+                  <th className="w-[40px] min-w-[40px] py-2 text-center font-mono text-xs font-semibold text-slate-700 dark:text-slate-200 border-r border-b-2 border-slate-300 dark:border-slate-700 bg-[#e2e8f0] dark:bg-slate-800 sticky left-0 z-50">
                     1
                   </th>
-                  <th className="min-w-[130px] px-2.5 py-2 text-left border-r border-b-2 border-indigo-300/80 dark:border-indigo-800 bg-indigo-100/85 dark:bg-indigo-950/75 text-indigo-950 dark:text-indigo-100 whitespace-nowrap">
-                    Group
+                  <th className="min-w-[130px] px-2.5 py-2 text-left border-r border-b-2 border-indigo-300 dark:border-indigo-800 bg-[#e0e7ff] dark:bg-[#1e1b4b] text-indigo-950 dark:text-indigo-100 whitespace-nowrap">
+                    {t('summaryColGroup')}
                   </th>
-                  <th className="min-w-[200px] px-2.5 py-2 text-left border-r border-b-2 border-sky-300/80 dark:border-sky-800 bg-sky-100/85 dark:bg-sky-950/75 text-sky-950 dark:text-sky-100 whitespace-nowrap">
-                    Variable
+                  <th className="min-w-[200px] px-2.5 py-2 text-left border-r border-b-2 border-sky-300 dark:border-sky-800 bg-[#e0f2fe] dark:bg-[#0c2d48] text-sky-950 dark:text-sky-100 whitespace-nowrap">
+                    {t('summaryColVariable')}
                   </th>
-                  <th className="min-w-[180px] px-2.5 py-2 text-left border-r border-b-2 border-violet-300/80 dark:border-violet-800 bg-violet-100/85 dark:bg-violet-950/75 text-violet-950 dark:text-violet-100 whitespace-nowrap">
-                    Formula / Basis
+                  <th className="min-w-[180px] px-2.5 py-2 text-left border-r border-b-2 border-violet-300 dark:border-violet-800 bg-[#ede9fe] dark:bg-[#2e1065] text-violet-950 dark:text-violet-100 whitespace-nowrap">
+                    {t('summaryColFormula')}
                   </th>
-                  <th className="min-w-[110px] px-2.5 py-2 text-right border-r border-b-2 border-amber-300/80 dark:border-amber-800 bg-amber-100/85 dark:bg-amber-950/75 text-amber-950 dark:text-amber-100 whitespace-nowrap">
-                    Prev. ({prevMonthLabel})
+                  <th className="min-w-[110px] px-2.5 py-2 text-right border-r border-b-2 border-amber-300 dark:border-amber-800 bg-[#fef3c7] dark:bg-[#451a03] text-amber-950 dark:text-amber-100 whitespace-nowrap">
+                    {t('summaryColPrev', { month: prevMonthLabel })}
                   </th>
-                  <th className="min-w-[120px] px-2.5 py-2 text-right border-r border-b-2 border-emerald-300/80 dark:border-emerald-800 bg-emerald-100/90 dark:bg-emerald-950/75 text-emerald-950 dark:text-emerald-100 whitespace-nowrap">
-                    Curr. ({shortMonthLabel})
+                  <th className="min-w-[120px] px-2.5 py-2 text-right border-r border-b-2 border-emerald-300 dark:border-emerald-800 bg-[#d1fae5] dark:bg-[#064e3b] text-emerald-950 dark:text-emerald-100 whitespace-nowrap">
+                    {t('summaryColCurr', { month: shortMonthLabel })}
                   </th>
-                  <th className="min-w-[120px] px-2.5 py-2 text-right border-r border-b-2 border-cyan-300/80 dark:border-cyan-800 bg-cyan-100/85 dark:bg-cyan-950/75 text-cyan-950 dark:text-cyan-100 whitespace-nowrap">
-                    Closing
+                  <th className="min-w-[120px] px-2.5 py-2 text-right border-r border-b-2 border-cyan-300 dark:border-cyan-800 bg-[#cffafe] dark:bg-[#083344] text-cyan-950 dark:text-cyan-100 whitespace-nowrap">
+                    {t('summaryColClosing')}
                   </th>
                 </tr>
               </thead>
@@ -3536,10 +3952,10 @@ export function BalanceSheetView({
                       className="py-12 px-4 text-center text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-950"
                     >
                       <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                        No matching variables found
+                        {t('summaryNoMatch')}
                       </p>
                       <p className="text-xs mt-1">
-                        No variables available for this period.
+                        {t('summaryNoMatchDesc')}
                       </p>
                     </td>
                   </tr>
@@ -3680,7 +4096,7 @@ export function BalanceSheetView({
                 />
               )}
               <Table2 className="w-3.5 h-3.5 relative z-10" aria-hidden="true" />
-              <span className="relative z-10">Balance Sheet ({shortMonthLabel})</span>
+              <span className="relative z-10">{t('tabBalanceSheet', { month: shortMonthLabel })}</span>
             </button>
 
             <button
@@ -3707,14 +4123,14 @@ export function BalanceSheetView({
                 />
               )}
               <Sigma className="w-3.5 h-3.5 relative z-10" aria-hidden="true" />
-              <span className="relative z-10">All Variables Summary</span>
+              <span className="relative z-10">{t('tabVariablesSummary')}</span>
             </button>
           </div>
 
           {sheet && (
             <div className="flex flex-wrap items-center justify-between sm:justify-end gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 px-0.5 sm:px-1">
               <span>
-                Rows:{' '}
+                {t('rowsLabel')}{' '}
                 <strong className="text-slate-900 dark:text-slate-100">
                   {activeTab === 'balance-sheet'
                     ? rows.length
@@ -3725,7 +4141,7 @@ export function BalanceSheetView({
                 ·
               </span>
               <span className="hidden sm:inline">
-                Refund Qard:{' '}
+                {t('refundQardLabel')}{' '}
                 <strong className="text-emerald-700 dark:text-emerald-400">
                   {formatMoney(sheet.thisMonthRepaidAmount, ccy)}
                 </strong>
@@ -3734,7 +4150,7 @@ export function BalanceSheetView({
                 ·
               </span>
               <span className="hidden md:inline">
-                All-Time Fund:{' '}
+                {t('allTimeFundLabel')}{' '}
                 <strong className="text-slate-900 dark:text-slate-100">
                   {formatMoney(sheet.fundSummary.fundHeight, ccy)}
                 </strong>
@@ -3747,7 +4163,7 @@ export function BalanceSheetView({
                 onClick={() => setSelectedMonth(nextMonthKey)}
                 className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline font-sans font-semibold cursor-pointer whitespace-nowrap shrink-0"
               >
-                <span>Open {nextMonthLabel}</span>
+                <span>{t('openNextMonthShort', { month: nextMonthLabel })}</span>
                 <ArrowRight className="w-3 h-3" aria-hidden="true" />
               </button>
             </div>
@@ -3787,7 +4203,7 @@ export function BalanceSheetView({
       <BalanceSheetMemberModal
         row={inspectedMemberRow}
         rowIndex={inspectedMemberIndex}
-        totalRows={filteredRows.length}
+        totalRows={mobileCardRows.length}
         currency={ccy}
         fullMonthLabel={fullMonthLabel}
         shortMonthLabel={shortMonthLabel}
@@ -3795,7 +4211,7 @@ export function BalanceSheetView({
         nextMonthLabel={nextMonthLabel}
         onClose={() => setInspectedMemberId(null)}
         onNavigateRow={(nextIdx) => {
-          const nextRow = filteredRows[nextIdx];
+          const nextRow = mobileCardRows[nextIdx];
           if (nextRow) {
             setInspectedMemberId(nextRow.userId);
             setSelectedCell({ tab: 'balance-sheet', row: nextIdx, col: 0 });
