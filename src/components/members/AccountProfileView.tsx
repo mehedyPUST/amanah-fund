@@ -108,6 +108,8 @@ import {
   isValidIdentityImageFile,
   type AccountProfileViewProps,
 } from './account-profile/helpers.tsx';
+import { PasswordChangeSection } from './account-profile/PasswordChangeSection.tsx';
+import { MobileDevicePinSection } from './account-profile/MobileDevicePinSection.tsx';
 export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps) {
   const t = useTranslations('Profile');
   const tSignUp = useTranslations('Auth.signUpPage');
@@ -4183,293 +4185,43 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       </div>
 
       {/* Instant Password Change (No Approval Needed) */}
-      <section className={expandableCardClass(expandedTopics.password)}>
-        <button
-          type="button"
-          onClick={() => toggleTopic('password')}
-          aria-expanded={expandedTopics.password}
-          className={expandableHeaderBtnClass(expandedTopics.password)}
-        >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/55 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <Lock className="w-4.5 h-4.5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                {t('passwordEyebrow')}
-              </div>
-              <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white mt-0.5">
-                {t('passwordHeading')}
-              </h3>
-            </div>
-          </div>
-          <span className="w-8 h-8 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/80 flex items-center justify-center shrink-0">
-            <ChevronDown
-              aria-hidden="true"
-              className={`w-4 h-4 transition-transform duration-200 ${
-                expandedTopics.password
-                  ? 'rotate-180 text-amber-600 dark:text-amber-400'
-                  : 'text-slate-400 dark:text-slate-500'
-              }`}
-            />
-          </span>
-        </button>
-
-        <AnimatePresence initial={false}>
-          {expandedTopics.password && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
-              <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-5 border-t border-slate-200/80 dark:border-slate-800">
-                <form onSubmit={handlePasswordChange} className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                      <label htmlFor="current-password" className={fieldLabelClass}>
-                        {t('labelCurrentPassword')}
-                      </label>
-                      <input
-                        id="current-password"
-                        type="password"
-                        required
-                        value={currentPassword}
-                        onChange={(e) => setCurrentPassword(e.target.value)}
-                        placeholder={t('placeholderCurrentPassword')}
-                        className={fieldInputNormal}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="new-password" className={fieldLabelClass}>
-                        {t('labelNewPassword')}
-                      </label>
-                      <input
-                        id="new-password"
-                        type="password"
-                        required
-                        minLength={8}
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder={t('placeholderNewPassword')}
-                        className={fieldInputNormal}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="confirm-password" className={fieldLabelClass}>
-                        {t('labelConfirmPassword')}
-                      </label>
-                      <input
-                        id="confirm-password"
-                        type="password"
-                        required
-                        minLength={8}
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder={t('placeholderConfirmPassword')}
-                        className={fieldInputNormal}
-                      />
-                    </div>
-                  </div>
-                  <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
-                    <button
-                      type="submit"
-                      disabled={passwordBusy}
-                      className="w-full sm:w-auto justify-center min-h-[42px] px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium shadow-xs active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center"
-                    >
-                      {passwordBusy ? t('updatingPassword') : t('updatePasswordNow')}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </section>
+      <PasswordChangeSection
+        expanded={expandedTopics.password}
+        onToggle={() => toggleTopic('password')}
+        cardClassName={expandableCardClass(expandedTopics.password)}
+        headerButtonClassName={expandableHeaderBtnClass(expandedTopics.password)}
+        fieldLabelClassName={fieldLabelClass}
+        fieldInputClassName={fieldInputNormal}
+        currentPassword={currentPassword}
+        newPassword={newPassword}
+        confirmPassword={confirmPassword}
+        passwordBusy={passwordBusy}
+        onCurrentPasswordChange={setCurrentPassword}
+        onNewPasswordChange={setNewPassword}
+        onConfirmPasswordChange={setConfirmPassword}
+        onSubmit={handlePasswordChange}
+      />
 
       {/* Mobile Device Registration & 4-Digit PIN Login */}
-      {(() => {
-        const devices = profile.registeredDevices || [];
-        const thisDeviceEntry = localDeviceId
-          ? devices.find((d) => d.deviceId === localDeviceId) || null
-          : null;
-        return (
-          <section className={expandableCardClass(expandedTopics.mobilePin)}>
-            <button
-              type="button"
-              onClick={() => toggleTopic('mobilePin')}
-              aria-expanded={expandedTopics.mobilePin}
-              className={expandableHeaderBtnClass(expandedTopics.mobilePin)}
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200/80 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <Smartphone className="w-4.5 h-4.5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                    {t('mobileEyebrow')}
-                  </div>
-                  <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white mt-0.5">
-                    {t('mobileHeading')}
-                  </h3>
-                </div>
-              </div>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span
-                  className={`text-xs font-mono tabular-nums font-semibold ${
-                    thisDeviceEntry
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-slate-500 dark:text-slate-400'
-                  }`}
-                >
-                  {thisDeviceEntry
-                    ? t('thisDeviceActiveBadge')
-                    : t('registeredCountBadge', { count: devices.length })}
-                </span>
-                <span className="w-8 h-8 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/80 flex items-center justify-center">
-                  <ChevronDown
-                    aria-hidden="true"
-                    className={`w-4 h-4 transition-transform duration-200 ${
-                      expandedTopics.mobilePin
-                        ? 'rotate-180 text-emerald-600 dark:text-emerald-400'
-                        : 'text-slate-400 dark:text-slate-500'
-                    }`}
-                  />
-                </span>
-              </div>
-            </button>
-
-            <AnimatePresence initial={false}>
-              {expandedTopics.mobilePin && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="overflow-hidden"
-                >
-                  <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-5 border-t border-slate-200/80 dark:border-slate-800 space-y-5">
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      {t('mobileSubheading')}
-                    </p>
-
-                    <form onSubmit={handleRegisterMobileDevice} className="space-y-4">
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div>
-                          <label htmlFor="mobile-device-label" className={fieldLabelClass}>
-                            {t('labelDeviceLabel')}
-                          </label>
-                          <input
-                            id="mobile-device-label"
-                            type="text"
-                            maxLength={60}
-                            value={deviceNameInput}
-                            onChange={(e) => setDeviceNameInput(e.target.value)}
-                            placeholder={t('placeholderDeviceLabel')}
-                            className={fieldInputNormal}
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="mobile-device-pin" className={fieldLabelClass}>
-                            {thisDeviceEntry ? t('labelNewPin') : t('labelPin')}
-                          </label>
-                          <input
-                            id="mobile-device-pin"
-                            type="password"
-                            inputMode="numeric"
-                            pattern="\d{4}"
-                            maxLength={4}
-                            required
-                            value={devicePin}
-                            onChange={(e) => setDevicePin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                            placeholder="••••"
-                            className={`${fieldInputNormal} font-mono tracking-widest tabular-nums`}
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="mobile-device-pin-confirm" className={fieldLabelClass}>
-                            {t('labelConfirmPin')}
-                          </label>
-                          <input
-                            id="mobile-device-pin-confirm"
-                            type="password"
-                            inputMode="numeric"
-                            pattern="\d{4}"
-                            maxLength={4}
-                            required
-                            value={devicePinConfirm}
-                            onChange={(e) =>
-                              setDevicePinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))
-                            }
-                            placeholder="••••"
-                            className={`${fieldInputNormal} font-mono tracking-widest tabular-nums`}
-                          />
-                        </div>
-                      </div>
-                      <div className="flex justify-end pt-1">
-                        <button
-                          type="submit"
-                          disabled={devicePinBusy}
-                          className="w-full sm:w-auto justify-center min-h-[42px] px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium shadow-xs active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center"
-                        >
-                          {devicePinBusy
-                            ? t('savingPin')
-                            : thisDeviceEntry
-                              ? t('confirmUpdatePinBtn')
-                              : t('confirmRegisterDeviceBtn')}
-                        </button>
-                      </div>
-                    </form>
-
-                    {devices.length > 0 && (
-                      <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5 text-xs">
-                        {devices.map((dev) => {
-                          const isCurrent = dev.deviceId === localDeviceId;
-                          return (
-                            <div
-                              key={dev.deviceId}
-                              className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/45 px-4 py-3 flex items-center justify-between gap-3"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0">
-                                  <Smartphone className="w-4 h-4" aria-hidden="true" />
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="font-medium text-slate-900 dark:text-white flex items-center gap-2">
-                                    <span className="truncate">{dev.deviceName}</span>
-                                    {isCurrent && (
-                                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
-                                        {t('thisDeviceTag')}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-0.5">
-                                    {t('lastUsed', { date: formatDateTime(dev.lastUsedAt) })}
-                                  </div>
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={devicePinBusy}
-                                onClick={() => handleRevokeMobileDevice(dev.deviceId, dev.deviceName)}
-                                className="min-h-[36px] px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>{tCommon('remove')}</span>
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </section>
-        );
-      })()}
+      <MobileDevicePinSection
+        expanded={expandedTopics.mobilePin}
+        onToggle={() => toggleTopic('mobilePin')}
+        cardClassName={expandableCardClass(expandedTopics.mobilePin)}
+        headerButtonClassName={expandableHeaderBtnClass(expandedTopics.mobilePin)}
+        fieldLabelClassName={fieldLabelClass}
+        fieldInputClassName={fieldInputNormal}
+        devices={profile.registeredDevices || []}
+        localDeviceId={localDeviceId}
+        deviceNameInput={deviceNameInput}
+        devicePin={devicePin}
+        devicePinConfirm={devicePinConfirm}
+        devicePinBusy={devicePinBusy}
+        onDeviceNameChange={setDeviceNameInput}
+        onDevicePinChange={setDevicePin}
+        onDevicePinConfirmChange={setDevicePinConfirm}
+        onRegisterSubmit={handleRegisterMobileDevice}
+        onRevokeDevice={handleRevokeMobileDevice}
+      />
 
       {/* Step-Up Two-Factor Authentication & Alert Preferences */}
       <div className="grid grid-cols-1 gap-6">

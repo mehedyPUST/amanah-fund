@@ -161,6 +161,9 @@ import {
   type NavItemConfig,
   type SectionAccentTone,
 } from './dashboard-shell/navConfig.ts';
+import { DesktopSidebarNavigation } from './dashboard-shell/DesktopSidebarNavigation.tsx';
+import { MobileNavigationDrawer } from './dashboard-shell/MobileNavigationDrawer.tsx';
+import { MobileFooterNavigation } from './dashboard-shell/MobileFooterNavigation.tsx';
 
 export function DashboardShell() {
   const router = useRouter();
@@ -2545,283 +2548,38 @@ export function DashboardShell() {
       </header>
 
       {/* GRID 3 */}
-      <div className="group/sidebar relative hidden lg:flex lg:col-start-1 lg:row-start-2 min-h-0 h-full z-30">
-        <aside
-          id="dashboard-desktop-sidebar"
-          className="w-full h-full flex flex-col min-h-0 overflow-hidden bg-white/98 dark:bg-[#001E2B]/96 classic:bg-white rounded-3xl border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)]"
-        >
-          <nav
-            className="flex-1 min-h-0 px-2.5 py-3.5 overflow-y-auto overflow-x-hidden scrollbar-subtle"
-            aria-label={tNav('primaryNav')}
-          >
-            {renderDashboardNavItems(false)}
-          </nav>
-
-          <div className="border-t border-slate-200/75 dark:border-[#163948] p-2.5 space-y-2">
-            <button
-              type="button"
-              onClick={() => navigateToPage('my-profile', false)}
-              title={sidebarCollapsed ? `${user.name} · ${user.memberCode}` : undefined}
-              aria-label={sidebarCollapsed ? user.name : undefined}
-              className={`w-full text-left min-w-0 rounded-xl border px-[10px] py-2 flex items-center gap-2.5 overflow-hidden transition-[background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
-                sidebarCollapsed
-                  ? 'border-transparent bg-transparent hover:bg-slate-100/80 dark:hover:bg-[#082B39]'
-                  : 'border-slate-200/75 dark:border-[#163948] bg-slate-50/80 dark:bg-[#00151F]/65 hover:bg-slate-100/80 dark:hover:bg-[#082B39]'
-              }`}
-            >
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 dark:from-emerald-500 dark:to-emerald-700 classic:from-[#F85606] classic:to-[#C43C00] text-white text-xs font-bold flex items-center justify-center shadow-2xs shrink-0">
-                {(user.name || 'AM')
-                  .split(/\s+/)
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .map((p) => p[0]?.toUpperCase() || '')
-                  .join('')}
-              </span>
-              <div
-                aria-hidden={sidebarCollapsed || undefined}
-                className={`min-w-0 flex-1 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  sidebarCollapsed
-                    ? 'opacity-0 -translate-x-2 pointer-events-none'
-                    : 'opacity-100 translate-x-0 delay-75'
-                }`}
-              >
-                <div className="flex items-center gap-1 min-w-0">
-                  <span className="text-[13px] font-semibold text-slate-900 dark:text-white truncate whitespace-nowrap">
-                    {user.name}
-                  </span>
-                  {user.status === 'active' && (
-                    <BadgeCheck
-                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
-                      aria-label={tCommon('verified')}
-                    />
-                  )}
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 truncate whitespace-nowrap">
-                  {grantedRoles.map((role) => translateRoleLabel(role, locale)).join(' · ')} ·{' '}
-                  <span className="font-mono">{user.memberCode}</span>
-                </div>
-              </div>
-            </button>
-
-            {sidebarCollapsed ? (
-              <div className="flex justify-center">
-                <ThemeSwitcher variant="icon" />
-              </div>
-            ) : (
-              <ThemeSwitcher variant="labeled" fullWidth showDots />
-            )}
-
-            <button
-              type="button"
-              onClick={() => void handleSignOut()}
-              disabled={signingOut}
-              title={sidebarCollapsed ? tNav('signOut') : undefined}
-              aria-label={sidebarCollapsed ? tNav('signOut') : undefined}
-              className="w-full h-9 px-3 rounded-xl border border-red-200/90 dark:border-red-900/70 bg-red-50/75 dark:bg-red-950/30 text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-600 hover:text-white hover:border-red-600 dark:hover:bg-red-600 dark:hover:text-white disabled:opacity-60 transition-colors duration-200 flex items-center justify-start gap-2.5 overflow-hidden cursor-pointer whitespace-nowrap"
-            >
-              <span className="w-7 h-7 flex items-center justify-center shrink-0">
-                <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </span>
-              <span
-                aria-hidden={sidebarCollapsed || undefined}
-                className={`truncate transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  sidebarCollapsed
-                    ? 'opacity-0 -translate-x-2 pointer-events-none'
-                    : 'opacity-100 translate-x-0 delay-75'
-                }`}
-              >
-                {signingOut ? tNav('signingOut') : tNav('signOut')}
-              </span>
-            </button>
-          </div>
-        </aside>
-
-        {/* Sidebar Scrollbar-Edge Seam Guide & Collapse/Expand Handle */}
-        <div className="group/seam absolute -right-3.5 inset-y-4 w-7 z-30 flex items-center justify-center pointer-events-none">
-          <div
-            aria-hidden="true"
-            className="w-[1.5px] h-20 rounded-full bg-gradient-to-b from-transparent via-emerald-500/45 to-transparent dark:via-emerald-400/40 opacity-0 group-hover/seam:opacity-100 transition-opacity duration-200"
-          />
-          <button
-            type="button"
-            onClick={toggleSidebarCollapsed}
-            aria-expanded={!sidebarCollapsed}
-            aria-controls="dashboard-desktop-sidebar"
-            aria-label={
-              sidebarCollapsed
-                ? locale === 'bn'
-                  ? 'সাইডবার প্রসারিত করুন'
-                  : 'Expand sidebar'
-                : locale === 'bn'
-                  ? 'সাইডবার সংকুচিত করুন (শুধু আইকন)'
-                  : 'Collapse sidebar (icons only)'
-            }
-            className="peer pointer-events-none group-hover/sidebar:pointer-events-auto focus-visible:pointer-events-auto opacity-0 scale-90 group-hover/sidebar:opacity-100 group-hover/sidebar:scale-100 focus-visible:opacity-100 focus-visible:scale-100 absolute top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-slate-200/95 dark:border-[#1c4657] bg-white dark:bg-[#02232D] ring-1 ring-inset ring-white/80 dark:ring-white/5 text-slate-500 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300 hover:border-emerald-400/75 dark:hover:border-emerald-400/50 hover:bg-emerald-50/95 dark:hover:bg-[#03323e] hover:scale-105 active:scale-95 transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center justify-center cursor-pointer shadow-[0_2px_8px_-2px_rgba(15,23,42,0.14),0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.65)] hover:shadow-[0_4px_14px_-3px_rgba(5,150,105,0.28)]"
-          >
-            <ChevronLeft
-              strokeWidth={2.1}
-              className={`w-3.5 h-3.5 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                sidebarCollapsed ? 'rotate-180' : 'rotate-0'
-              }`}
-              aria-hidden="true"
-            />
-          </button>
-          <span
-            role="tooltip"
-            className="pointer-events-none invisible opacity-0 peer-hover:visible peer-hover:opacity-100 -translate-x-1.5 peer-hover:translate-x-0 absolute left-full ml-1.5 top-1/2 -translate-y-1/2 z-50 px-2.5 py-1 rounded-lg bg-slate-900/95 dark:bg-[#041f2a]/95 backdrop-blur-md text-white text-xs font-medium tracking-tight whitespace-nowrap shadow-lg shadow-slate-950/25 border border-slate-700/80 dark:border-[#1b4658] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]"
-          >
-            {sidebarCollapsed
-              ? locale === 'bn'
-                ? 'সাইডবার প্রসারিত করুন'
-                : 'Expand sidebar'
-              : locale === 'bn'
-                ? 'সাইডবার সংকুচিত করুন'
-                : 'Collapse sidebar'}
-          </span>
-        </div>
-      </div>
+      <DesktopSidebarNavigation
+        user={user}
+        grantedRoles={grantedRoles}
+        locale={locale}
+        sidebarCollapsed={sidebarCollapsed}
+        signingOut={signingOut}
+        navItems={renderDashboardNavItems(false)}
+        onNavigate={(section, closeMobile) => navigateToPage(section, closeMobile)}
+        onSignOut={() => void handleSignOut()}
+        onToggleCollapse={toggleSidebarCollapsed}
+      />
 
       {/* Mobile Floating Navigation Drawer (matches homepage glassmorphic emerald menu card) */}
-      {portalMounted &&
-        createPortal(
-          <AnimatePresence>
-            {mobileNavOpen && (
-              <motion.div
-                key="dashboard-mobile-drawer-backdrop"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="fixed inset-0 z-[55] lg:hidden bg-slate-950/28 dark:bg-slate-950/55 backdrop-blur-sm"
-                onClick={closeMobileDrawer}
-                aria-hidden="true"
-              />
-            )}
-            {mobileNavOpen && (
-              <motion.aside
-                key="dashboard-mobile-drawer"
-                initial={{ x: 'calc(-100% - 1.5rem)', opacity: 0.92 }}
-                animate={{ x: 0, opacity: 1 }}
-                exit={{ x: 'calc(-100% - 1.5rem)', opacity: 0.92 }}
-                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                aria-label={tCommon('dashboardMenuAria')}
-                className="fixed top-[max(0.75rem,env(safe-area-inset-top))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] w-[min(84vw,320px)] max-w-[calc(100vw-1.5rem)] z-[60] lg:hidden rounded-3xl overflow-hidden bg-white/96 dark:bg-[#001E2B]/96 classic:bg-white backdrop-blur-xl border border-slate-200/90 dark:border-[#163948] classic:border-[#e5e7eb] px-3.5 py-3 flex flex-col gap-2 shadow-[0_18px_48px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_22px_54px_-12px_rgba(0,0,0,0.78)]"
-              >
-              {/* Compact User Profile Header + Close Button */}
-              <div className="flex items-center gap-2 pb-2.5 pt-1 border-b border-slate-200/80 dark:border-[#163948] shrink-0">
-              <button
-                type="button"
-                onClick={() => navigateToPage('my-profile', true)}
-                className="flex-1 text-left flex items-center gap-2.5 px-1 min-w-0 hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer"
-              >
-                {(() => {
-                  const drawerPhotoUrl = user.registrationDetails?.photoUrl || user.photoUrl;
-                  const showPhoto = Boolean(
-                    drawerPhotoUrl && failedDrawerPhotoUrl !== drawerPhotoUrl
-                  );
-                  return showPhoto ? (
-                    <img
-                      src={drawerPhotoUrl}
-                      alt={user.name}
-                      referrerPolicy="no-referrer"
-                      onError={() => setFailedDrawerPhotoUrl(drawerPhotoUrl || null)}
-                      className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-500/30 shrink-0"
-                    />
-                  ) : (
-                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-600 to-emerald-800 dark:from-emerald-500 dark:to-emerald-700 classic:from-[#F85606] classic:to-[#C43C00] text-white text-xs font-semibold flex items-center justify-center shrink-0">
-                      {(user.name || 'AM')
-                        .split(/\s+/)
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((p) => p[0]?.toUpperCase() || '')
-                        .join('')}
-                    </span>
-                  );
-                })()}
-                <div className="min-w-0 flex-1">
-                  <div className="text-[14px] font-semibold text-slate-900 dark:text-white truncate leading-snug">
-                    {user.name}
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1 min-w-0 text-xs text-slate-600 dark:text-slate-400">
-                    <span className="truncate">
-                      {grantedRoles.map((role) => translateRoleLabel(role, locale)).join(' · ')}
-                    </span>
-                    {user.status === 'active' ? (
-                      <BadgeCheck
-                        className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
-                        aria-label={tCommon('verified')}
-                      />
-                    ) : (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-amber-600 dark:text-amber-400 font-medium shrink-0">
-                          {tCommon('pending')}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <ChevronRight
-                  className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0"
-                  aria-hidden="true"
-                />
-              </button>
-              <button
-                type="button"
-                onClick={closeMobileDrawer}
-                aria-label={tCommon('closeDialog')}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-600 dark:text-[#9FB3C0] hover:bg-slate-100 dark:hover:bg-[#082B39] active:scale-[0.94] transition-all cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-              </div>
-
-              <nav
-                className="flex-1 min-h-0 py-0.5 pr-1 -mr-1 overflow-y-auto overscroll-contain scrollbar-subtle"
-                aria-label={tNav('primaryNav')}
-              >
-                {renderMobileDrawerNav()}
-              </nav>
-
-              <div className="pt-1.5 border-t border-slate-200/80 dark:border-[#163948] flex flex-col gap-1.5 shrink-0">
-                <Link
-                  href="/?browse=1"
-                  onClick={() => {
-                    triggerHaptic('nav');
-                    drawerHistoryPushedRef.current = false;
-                    setMobileBrowseMode(true);
-                    setMobileNavOpen(false);
-                  }}
-                  className="w-full min-h-[40px] py-2 px-2.5 rounded-xl border border-slate-200 dark:border-[#1c4b5e] bg-white/80 dark:bg-[#02232D] text-[13.5px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#082B39] transition-colors flex items-center justify-start gap-2 whitespace-nowrap"
-                >
-                  <Home className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{tNav('home')}</span>
-                </Link>
-                <PwaUpdateButton
-                  fullWidth
-                  align="start"
-                  popoverPlacement="top"
-                  popoverAlign="left"
-                />
-                <button
-                  type="button"
-                  onClick={() => void handleSignOut()}
-                  disabled={signingOut}
-                  className="w-full min-h-[40px] py-2 px-2.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white disabled:opacity-60 transition-colors text-[13.5px] font-medium flex items-center justify-start gap-2 cursor-pointer whitespace-nowrap"
-                >
-                  <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{signingOut ? tNav('signingOut') : tNav('signOut')}</span>
-                </button>
-                <div className="pt-2 mt-0.5 border-t border-slate-200/75 dark:border-[#163948] grid grid-cols-2 gap-2">
-                  <LanguageSwitcher variant="compact" fullWidth showDots className="h-9" />
-                  <ThemeSwitcher variant="labeled" fullWidth showDots className="h-9" />
-                </div>
-              </div>
-            </motion.aside>
-            )}
-          </AnimatePresence>,
-          document.body
-        )}
+      <MobileNavigationDrawer
+        portalMounted={portalMounted}
+        open={mobileNavOpen}
+        user={user}
+        grantedRoles={grantedRoles}
+        locale={locale}
+        signingOut={signingOut}
+        failedPhotoUrl={failedDrawerPhotoUrl}
+        onPhotoError={setFailedDrawerPhotoUrl}
+        navItems={renderMobileDrawerNav()}
+        onNavigate={(section, closeMobile) => navigateToPage(section, closeMobile)}
+        onClose={closeMobileDrawer}
+        onBrowseHome={() => {
+          drawerHistoryPushedRef.current = false;
+          setMobileBrowseMode(true);
+          setMobileNavOpen(false);
+        }}
+        onSignOut={() => void handleSignOut()}
+      />
 
       {/* GRID 4: Multi-Page Dashboard Content */}
       <main
@@ -3522,187 +3280,16 @@ export function DashboardShell() {
       </main>
 
       {/* Sticky Mobile Footer Navigation Bar */}
-      <nav
-        aria-label={tNav('primaryNav')}
-        className="lg:hidden shrink-0 z-30 bg-white/98 dark:bg-[#001E2B]/98 border-t border-slate-200/85 dark:border-[#163948] shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_-10px_28px_-12px_rgba(0,10,15,0.65)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
-      >
-        <div className="grid grid-cols-4 h-[64px] items-stretch px-1.5">
-          {(isAdminOnly
-            ? [
-                {
-                  id: 'overview',
-                  label: tNav('mobileTabs.home'),
-                  ariaLabel: tNav('overview'),
-                  Icon: HomeTabIcon,
-                  target: 'fund-overview' as DashboardSectionId,
-                  active: activeSection === 'fund-overview',
-                  badge: 0,
-                  priorityBlink: false,
-                },
-                {
-                  id: 'member-registry',
-                  label: tNav('mobileTabs.users'),
-                  ariaLabel: tNav('userManagement'),
-                  Icon: MemberRegistryIcon,
-                  target: 'member-registry' as DashboardSectionId,
-                  active: !accessDeniedState && activeSection === 'member-registry',
-                  badge: pendingBadgeCount('member-registry'),
-                  priorityBlink: false,
-                },
-                {
-                  id: 'site-settings',
-                  label: tNav('mobileTabs.settings'),
-                  ariaLabel: tNav('siteSettings'),
-                  Icon: SiteSettingsIcon,
-                  target: 'site-settings' as DashboardSectionId,
-                  active: !accessDeniedState && activeSection === 'site-settings',
-                  badge: pendingBadgeCount('site-settings'),
-                  priorityBlink: false,
-                },
-                {
-                  id: 'notifications',
-                  label: tNav('mobileTabs.alerts'),
-                  ariaLabel: tNav('notifications'),
-                  Icon: NotificationBellIcon,
-                  target: 'notifications' as DashboardSectionId,
-                  active: activeSection === 'notifications',
-                  badge: pendingBadgeCount('notifications'),
-                  priorityBlink:
-                    pendingBadgeCount('notifications') > 0 && hasUnreadPriorityNotification,
-                },
-              ]
-            : [
-                {
-                  id: 'overview',
-                  label: tNav('mobileTabs.home'),
-                  ariaLabel: tNav('overview'),
-                  Icon: HomeTabIcon,
-                  target: 'fund-overview' as DashboardSectionId,
-                  active: activeSection === 'fund-overview',
-                  badge: 0,
-                  priorityBlink: false,
-                },
-                {
-                  id: 'my-amanah',
-                  label: tNav('mobileTabs.amanah'),
-                  ariaLabel: tNav('myAmanah'),
-                  Icon: MyAmanahIcon,
-                  target: 'my-amanah' as DashboardSectionId,
-                  active: !accessDeniedState && activeSection === 'my-amanah',
-                  badge: pendingBadgeCount('my-amanah'),
-                  priorityBlink: false,
-                },
-                {
-                  id: 'meetings',
-                  label: tNav('mobileTabs.meetings'),
-                  ariaLabel: tNav('meetings'),
-                  Icon: MeetingsIcon,
-                  target: 'meetings' as DashboardSectionId,
-                  active: !accessDeniedState && activeSection === 'meetings',
-                  badge: pendingBadgeCount('meetings'),
-                  priorityBlink: false,
-                },
-                {
-                  id: 'notifications',
-                  label: tNav('mobileTabs.alerts'),
-                  ariaLabel: tNav('notifications'),
-                  Icon: NotificationBellIcon,
-                  target: 'notifications' as DashboardSectionId,
-                  active: activeSection === 'notifications',
-                  badge: pendingBadgeCount('notifications'),
-                  priorityBlink:
-                    pendingBadgeCount('notifications') > 0 && hasUnreadPriorityNotification,
-                },
-              ]
-          ).map((tab) => {
-            const Icon = tab.Icon;
-            const isTapActive = mobileTabTap?.id === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onPointerDown={() => triggerMobileTabTap(tab.id)}
-                onClick={(e) => {
-                  if (e.detail === 0) {
-                    triggerMobileTabTap(tab.id);
-                  }
-                  navigateToPage(tab.target, false);
-                }}
-                aria-label={tab.badge > 0 ? `${tab.ariaLabel} (${tab.badge})` : tab.ariaLabel}
-                aria-current={tab.active ? 'page' : undefined}
-                className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
-                  tab.active
-                    ? 'text-emerald-700 dark:text-[#00ED64] [--amanah-icon-accent:#059669] dark:[--amanah-icon-accent:#13AA52]'
-                    : 'text-slate-500 dark:text-[#9FB3C0] hover:text-slate-700 dark:hover:text-[#E3FCF7] [--amanah-icon-accent:currentColor]'
-                }`}
-              >
-                <AnimatePresence>
-                  {isTapActive && mobileTabTap && (
-                    <motion.span
-                      key={mobileTabTap.seq}
-                      aria-hidden="true"
-                      initial={{ opacity: 0.65, scale: 0.35 }}
-                      animate={{ opacity: 0, scale: 1.45 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-                      className="pointer-events-none absolute inset-0 m-auto w-22 h-22 rounded-full bg-[radial-gradient(circle,rgba(5,150,105,0.28)_0%,rgba(5,150,105,0.1)_48%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(0,237,100,0.2)_0%,rgba(19,170,82,0.06)_48%,transparent_72%)]"
-                    />
-                  )}
-                </AnimatePresence>
-                {tab.active && (
-                  <motion.span
-                    layoutId="mobile-footer-active-line"
-                    transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-4 right-4 sm:left-6 sm:right-6 h-[2.5px] rounded-b-full bg-emerald-600 dark:bg-[#00ED64] shadow-[0_1px_6px_rgba(5,150,105,0.35)] dark:shadow-none"
-                  />
-                )}
-                <span className="relative z-10 h-full max-w-full inline-flex flex-col items-center justify-center gap-1 pt-1.5 pb-1.5">
-                  <span className="relative inline-flex items-center justify-center w-7 h-7 transition-transform duration-150">
-                    <Icon
-                      strokeWidth={tab.active ? 2 : 1.7}
-                      className={`w-[22px] h-[22px] transition-transform duration-150 ${
-                        tab.active ? 'scale-[1.05]' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                    {tab.badge > 0 && (
-                      <span className="absolute -top-0.5 -right-1.5 flex items-center justify-center">
-                        {tab.id === 'notifications' && (
-                          <span
-                            aria-hidden="true"
-                            className={`absolute inset-0 rounded-full pointer-events-none ${
-                              tab.priorityBlink
-                                ? 'bg-red-500 amanah-blink-ring-urgent'
-                                : 'bg-amber-500 amanah-blink-ring'
-                            }`}
-                          />
-                        )}
-                        <span
-                          className={`relative min-w-[17px] h-[17px] px-1 rounded-full font-mono text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-[#001E2B] shadow-xs ${
-                            tab.priorityBlink
-                              ? 'bg-red-600 dark:bg-red-500 text-white'
-                              : 'bg-amber-600 dark:bg-amber-500 text-white dark:text-slate-950'
-                          }`}
-                        >
-                          {tab.badge > 99 ? '99+' : tab.badge}
-                        </span>
-                      </span>
-                    )}
-                  </span>
-                  <span
-                    className={`max-w-full truncate text-[11.5px] sm:text-xs leading-tight tracking-tight whitespace-nowrap ${
-                      tab.active ? 'font-semibold' : 'font-medium'
-                    }`}
-                  >
-                    {tab.label}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      <MobileFooterNavigation
+        isAdminOnly={isAdminOnly}
+        activeSection={activeSection}
+        hasAccessDeniedState={Boolean(accessDeniedState)}
+        hasUnreadPriorityNotification={hasUnreadPriorityNotification}
+        mobileTabTap={mobileTabTap}
+        getPendingBadgeCount={pendingBadgeCount}
+        onTriggerTabTap={triggerMobileTabTap}
+        onNavigate={(section, closeMobile) => navigateToPage(section, closeMobile)}
+      />
 
       {hasMemberRole && (
         <ActionModal

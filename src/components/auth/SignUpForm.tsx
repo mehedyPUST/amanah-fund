@@ -113,6 +113,8 @@ import {
   isValidIdentityImageFile,
   type NomineeDraft,
 } from './sign-up/nomineeDraftHelpers.ts';
+import { ResidentialAddressesSection } from './sign-up/ResidentialAddressesSection.tsx';
+import { MembershipAgreementSection } from './sign-up/MembershipAgreementSection.tsx';
 export function SignUpForm() {
   const router = useRouter();
   const locale = useLocale() as AppLocale;
@@ -4028,96 +4030,24 @@ export function SignUpForm() {
             </section>
 
             {/* Section 3: Teletalk-Style Residential Addresses */}
-            <section
-              id="signup-section-3"
-              className={`scroll-mt-24 rounded-2xl border border-t-4 border-t-amber-600 dark:border-t-amber-500 bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl shadow-sm overflow-hidden transition-colors ${
-                stepAttempted[3] && !section3Ready
-                  ? 'border-rose-300 dark:border-rose-800 ring-1 ring-rose-300/70 dark:ring-rose-800/60'
-                  : 'border-slate-200/90 dark:border-slate-800/90'
-              }`}
-            >
-              <div className="px-4 sm:px-8 py-4 sm:py-5 border-b border-amber-200/70 dark:border-amber-900/50 bg-amber-50/65 dark:bg-amber-950/25 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-amber-600/15 dark:bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-700 dark:text-amber-300 shrink-0">
-                    <MapPin className="w-5 h-5" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-                      {t('sec3')}
-                    </h2>
-                    <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-0.5">
-                      {t('sec3Sub')}
-                    </p>
-                  </div>
-                </div>
-                <div className="shrink-0">
-                  {section3Ready ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-900/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
-                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t('stepCompleted')}</span>
-                    </span>
-                  ) : stepAttempted[3] ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-xs font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap">
-                      <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t('partIssuesBadge', { count: step3Validation.issues.length })}</span>
-                    </span>
-                  ) : (
-                    <span className="text-xs font-mono font-bold text-amber-700/75 dark:text-amber-400/80 tabular-nums">
-                      03 / 05
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="p-4 sm:p-8">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
-                <div className="space-y-1.5">
-                  <BangladeshAddressFields
-                    title={t('presentAddress')}
-                    idPrefix="present-addr"
-                    value={presentAddressDetails}
-                    onChange={setPresentAddressDetails}
-                  />
-                  {getActiveStepFieldError(3, 'presentAddress') && (
-                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
-                      {getActiveStepFieldError(3, 'presentAddress')}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <BangladeshAddressFields
-                    title={t('permanentAddress')}
-                    idPrefix="permanent-addr"
-                    value={effectivePermanentAddressDetails}
-                    onChange={setPermanentAddressDetails}
-                    disabled={sameAsPresent}
-                    headerRight={
-                      <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={sameAsPresent}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setSameAsPresent(checked);
-                            if (checked) {
-                              setPermanentAddressDetails({ ...presentAddressDetails });
-                            }
-                          }}
-                          className="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-emerald-600 focus:ring-emerald-600"
-                        />
-                        <span>{t('sameAsPresent')}</span>
-                      </label>
-                    }
-                  />
-                  {getActiveStepFieldError(3, 'permanentAddress') && (
-                    <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
-                      {getActiveStepFieldError(3, 'permanentAddress')}
-                    </p>
-                  )}
-                </div>
-              </div>
-              </div>
-            </section>
+            <ResidentialAddressesSection
+              section3Ready={section3Ready}
+              stepAttempted={Boolean(stepAttempted[3])}
+              issueCount={step3Validation.issues.length}
+              presentAddressDetails={presentAddressDetails}
+              effectivePermanentAddressDetails={effectivePermanentAddressDetails}
+              sameAsPresent={sameAsPresent}
+              onPresentAddressChange={setPresentAddressDetails}
+              onPermanentAddressChange={setPermanentAddressDetails}
+              onSameAsPresentChange={(checked) => {
+                setSameAsPresent(checked);
+                if (checked) {
+                  setPermanentAddressDetails({ ...presentAddressDetails });
+                }
+              }}
+              presentAddressError={getActiveStepFieldError(3, 'presentAddress')}
+              permanentAddressError={getActiveStepFieldError(3, 'permanentAddress')}
+            />
 
             {/* Section 4: Identity Documents, Photo & Signature */}
             <section
@@ -5278,111 +5208,19 @@ export function SignUpForm() {
               </div>
             </section>
 
-            {/* Existing Member Reference (immediately before Agreement) */}
-            <section
-              id="signup-section-reference"
-              className={`scroll-mt-24 rounded-2xl border bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl shadow-sm p-4 sm:p-7 space-y-4 transition-colors ${
-                stepAttempted[2] && referenceFieldIssue
-                  ? 'border-rose-400 dark:border-rose-700 ring-1 ring-rose-300/70 dark:ring-rose-800/60'
-                  : 'border-slate-200/90 dark:border-slate-800/90'
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-sky-600/12 dark:bg-sky-500/20 border border-sky-500/25 flex items-center justify-center text-sky-700 dark:text-sky-300 shrink-0">
-                  <Users className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="space-y-0.5 min-w-0">
-                  <label
-                    htmlFor="signup-reference-member"
-                    className="block text-base font-bold text-slate-900 dark:text-white leading-snug"
-                  >
-                    {t('referenceLabel')}{' '}
-                    {isBootstrapSetup ? (
-                      <span className="text-sm text-slate-500 dark:text-slate-400 font-normal">
-                        {t('optional')}
-                      </span>
-                    ) : (
-                      <span className="text-red-500">*</span>
-                    )}
-                  </label>
-                  <p className="text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {t('referenceSectionSub')}
-                  </p>
-                </div>
-              </div>
-              <div>
-                <input
-                  id="signup-reference-member"
-                  type="text"
-                  required={!isBootstrapSetup}
-                  list="coop-existing-members"
-                  value={referenceMemberName}
-                  onChange={(e) => setReferenceMemberName(e.target.value)}
-                  placeholder={isBootstrapSetup ? t('bootstrapReferencePh') : t('referencePh')}
-                  className={`w-full px-3.5 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 ${
-                    containsBanglaScript(referenceMemberName) || getActiveStepFieldError(2, 'referenceMemberName')
-                      ? 'border-rose-400 dark:border-rose-700 focus:ring-rose-500/30 focus:border-rose-500'
-                      : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-600/30 focus:border-emerald-600'
-                  }`}
-                />
-                {containsBanglaScript(referenceMemberName) ? (
-                  <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                    {t('errEnglishOnlyHint')}
-                  </p>
-                ) : getActiveStepFieldError(2, 'referenceMemberName') ? (
-                  <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                    {getActiveStepFieldError(2, 'referenceMemberName')}
-                  </p>
-                ) : null}
-                <datalist id="coop-existing-members">
-                  {referenceOptions.map((m) => (
-                    <option key={m.memberCode} value={m.name}>
-                      {m.name} ({m.memberCode})
-                    </option>
-                  ))}
-                </datalist>
-              </div>
-            </section>
-
-            {/* Official Digital Membership Agreement Declaration (Required) */}
-            <div
-              id="signup-section-agreement"
-              className={`scroll-mt-24 p-4 sm:p-7 rounded-2xl border-2 bg-emerald-50/70 dark:bg-emerald-950/30 shadow-sm space-y-3.5 ${
-                getActiveStepFieldError(5, 'agreedDigitalAgreement')
-                  ? 'border-rose-400 dark:border-rose-700'
-                  : 'border-emerald-400/80 dark:border-emerald-700/80'
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-600/15 dark:bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
-                  <FileText className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-base font-bold text-emerald-950 dark:text-emerald-100">
-                    {t('digitalAgreementTitle')}
-                  </h3>
-                  <p className="text-[13px] text-emerald-900/90 dark:text-emerald-300/90 leading-relaxed">
-                    {t('digitalAgreementDesc')}
-                  </p>
-                </div>
-              </div>
-              <label className="flex items-start gap-2.5 pt-3 border-t border-emerald-200/80 dark:border-emerald-900/60 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={agreedDigitalAgreement}
-                  onChange={(e) => setAgreedDigitalAgreement(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-emerald-500 text-emerald-600 focus:ring-emerald-600/30 shrink-0 cursor-pointer"
-                />
-                <span className="text-[13px] font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
-                  {t('digitalAgreementCheckbox')} <span className="text-red-500">*</span>
-                </span>
-              </label>
-              {getActiveStepFieldError(5, 'agreedDigitalAgreement') && (
-                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
-                  {getActiveStepFieldError(5, 'agreedDigitalAgreement')}
-                </p>
-              )}
-            </div>
+            {/* Existing Member Reference & Official Digital Membership Agreement */}
+            <MembershipAgreementSection
+              isBootstrapSetup={isBootstrapSetup}
+              step2Attempted={Boolean(stepAttempted[2])}
+              hasReferenceIssue={Boolean(referenceFieldIssue)}
+              referenceMemberName={referenceMemberName}
+              onReferenceMemberNameChange={setReferenceMemberName}
+              referenceMemberError={getActiveStepFieldError(2, 'referenceMemberName')}
+              referenceOptions={referenceOptions}
+              agreedDigitalAgreement={agreedDigitalAgreement}
+              onAgreedDigitalAgreementChange={setAgreedDigitalAgreement}
+              agreedDigitalAgreementError={getActiveStepFieldError(5, 'agreedDigitalAgreement')}
+            />
 
             {/* Bottom Continuous Form Submission Bar */}
             <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white/96 dark:bg-slate-900/94 backdrop-blur-xl p-4 sm:px-8 sm:py-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
