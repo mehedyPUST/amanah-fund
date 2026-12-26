@@ -601,7 +601,7 @@ apiRouter.post(
         }
         const safeUrlBasename = path.basename(rawAgendaPdfUrl.split('?')[0]);
         const safeDisplayName = path
-          .basename(stripCrlf(rawAgendaPdfName || safeUrlBasename || 'meeting-agenda.pdf', 180))
+          .basename(stripCrlf(rawAgendaPdfName || safeUrlBasename || 'Meeting-Agenda.pdf', 180))
           .replace(/[<>:"/\\|?*]/g, '_')
           .trim();
         if (!/\.pdf$/i.test(safeUrlBasename) && !/\.pdf$/i.test(safeDisplayName)) {
@@ -611,7 +611,7 @@ apiRouter.post(
           return;
         }
         agendaPdfUrl = rawAgendaPdfUrl;
-        agendaPdfName = safeDisplayName || 'meeting-agenda.pdf';
+        agendaPdfName = safeDisplayName || 'Meeting-Agenda.pdf';
         if (rawAgendaPdfFileId) {
           agendaPdfFileId = rawAgendaPdfFileId;
         }
@@ -1264,7 +1264,7 @@ apiRouter.patch(
         }
         const safeUrlBasename = path.basename(rawAgendaPdfUrl.split('?')[0]);
         const safeDisplayName = path
-          .basename(stripCrlf(rawAgendaPdfName || safeUrlBasename || 'meeting-agenda.pdf', 180))
+          .basename(stripCrlf(rawAgendaPdfName || safeUrlBasename || 'Meeting-Agenda.pdf', 180))
           .replace(/[<>:"/\\|?*]/g, '_')
           .trim();
         if (!/\.pdf$/i.test(safeUrlBasename) && !/\.pdf$/i.test(safeDisplayName)) {
@@ -1272,7 +1272,7 @@ apiRouter.patch(
           return;
         }
         nextAgendaPdfUrl = rawAgendaPdfUrl;
-        nextAgendaPdfName = safeDisplayName || 'meeting-agenda.pdf';
+        nextAgendaPdfName = safeDisplayName || 'Meeting-Agenda.pdf';
         if (rawAgendaPdfFileId) nextAgendaPdfFileId = rawAgendaPdfFileId;
       }
 

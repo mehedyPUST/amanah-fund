@@ -640,7 +640,7 @@ export function CommunityMeetingsPanel({
         throw new Error('Upload succeeded without returning a file URL.');
       }
       setAgendaPdfUrl(uploaded.url);
-      setAgendaPdfName(file.name || uploaded.filename || 'meeting-agenda.pdf');
+      setAgendaPdfName(file.name || uploaded.filename || 'Meeting-Agenda.pdf');
       setAgendaPdfFileId(uploaded.fileId || '');
       setAgendaPdfProvider(uploaded.provider || '');
       toast.success(
@@ -803,7 +803,7 @@ export function CommunityMeetingsPanel({
             : agendaPdfUrl
               ? {
                   agendaPdfUrl,
-                  agendaPdfName: agendaPdfName || 'meeting-agenda.pdf',
+                  agendaPdfName: agendaPdfName || 'Meeting-Agenda.pdf',
                   ...(agendaPdfFileId ? { agendaPdfFileId } : {}),
                 }
               : {}),
@@ -837,7 +837,7 @@ export function CommunityMeetingsPanel({
         ...(agendaPdfUrl
           ? {
               agendaPdfUrl,
-              agendaPdfName: agendaPdfName || 'meeting-agenda.pdf',
+              agendaPdfName: agendaPdfName || 'Meeting-Agenda.pdf',
               ...(agendaPdfFileId ? { agendaPdfFileId } : {}),
             }
           : {}),
@@ -2816,7 +2816,7 @@ export function CommunityMeetingsPanel({
                               />
                               <div className="min-w-0">
                                 <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 truncate">
-                                  {agendaPdfName || 'meeting-agenda.pdf'}
+                                  {agendaPdfName || 'Meeting-Agenda.pdf'}
                                 </p>
                                 <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
                                   {agendaPdfProvider === 'imagekit'

@@ -13,7 +13,7 @@ describe('semantic download filenames and header safety', () => {
     expect(sanitizeFileSegment('../../../etc/passwd')).toBe('etc-passwd');
   });
 
-  it('builds consistent semantic download names', () => {
+  it('builds consistent semantic download names with Title Case for PDFs', () => {
     expect(
       buildSemanticDownloadFileName({
         category: 'Qard Hasan Dossier',
@@ -21,7 +21,15 @@ describe('semantic download filenames and header safety', () => {
         dateStamp: '2026-12-14',
         ext: '.PDF',
       })
-    ).toBe('amanah-qard-hasan-dossier-ln-2026-004-2026-12-14.pdf');
+    ).toBe('Amanah-Qard-Hasan-Dossier-LN-2026-004-2026-12-14.pdf');
+    expect(
+      buildSemanticDownloadFileName({
+        category: 'statement-of-account',
+        scope: 'coop-all',
+        dateStamp: '2026-12-14',
+        ext: 'pdf',
+      })
+    ).toBe('Amanah-Statement-of-Account-Coop-All-2026-12-14.pdf');
   });
 
   it('strips CRLF, quotes, and path separators from Content-Disposition headers', () => {

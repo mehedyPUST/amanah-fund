@@ -150,7 +150,7 @@ export function CharterExportsTab({
                 />
                 <div className="space-y-0.5 min-w-0">
                   <div className="text-xs font-bold text-slate-900 dark:text-white truncate font-mono">
-                    {config.constitutionPdfName || 'cooperative-constitution.pdf'}
+                    {config.constitutionPdfName || 'Cooperative-Constitution.pdf'}
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {config.constitutionUploadedAt
@@ -194,7 +194,7 @@ export function CharterExportsTab({
                 </a>
                 <a
                   href={toSafeHref(config.constitutionPdfUrl)}
-                  download={config.constitutionPdfName || 'cooperative-constitution.pdf'}
+                  download={config.constitutionPdfName || 'Cooperative-Constitution.pdf'}
                   className="min-h-[40px] sm:min-h-[36px] justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 whitespace-nowrap transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />

@@ -1025,7 +1025,7 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     expect(summary.clearedMembersCount).toBe(1); // u-2 cleared; u-1 is admin-only and u-3 has not paid
 
     const { buffer, filename } = generateMonthlyFundSummaryPdfBuffer(state, monthKey);
-    expect(filename).toBe(`amanah-monthly-summary-${monthKey}.pdf`);
+    expect(filename).toBe(`Amanah-Monthly-Summary-${monthKey}.pdf`);
     expect(Buffer.isBuffer(buffer)).toBe(true);
     expect(buffer.length).toBeGreaterThan(1000);
     expect(buffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');

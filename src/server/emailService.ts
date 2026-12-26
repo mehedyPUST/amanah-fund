@@ -13,6 +13,7 @@ import {
   interpolateEmailTemplate,
   resolveEmailTemplate,
 } from '../utils/emailTemplates.ts';
+import { buildSemanticDownloadFileName } from '../utils/fileNames.ts';
 import { stripCrlf, toSafeHref } from '../utils/safeUrl.ts';
 import { buildAbsoluteUrl } from '../utils/siteUrl.ts';
 
@@ -958,7 +959,11 @@ export async function sendMonthlyPdfSummaryEmail(options: {
     return { totalRecipients: 0, sentCount: 0, failedCount: 0, errors: [] };
   }
 
-  const filename = `amanah-monthly-summary-${options.monthKey}.pdf`;
+  const filename = buildSemanticDownloadFileName({
+    category: 'monthly-summary',
+    dateStamp: options.monthKey,
+    ext: 'pdf',
+  });
 
   let sentCount = 0;
   let failedCount = 0;

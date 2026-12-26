@@ -35,7 +35,7 @@ interface CharterSection {
 
 const DEFAULT_CONSTITUTION_PDF_URL = '/documents/amanah-cooperative-constitution.pdf';
 const DEFAULT_CONSTITUTION_PDF_NAME =
-  'amanah-cooperative-constitution.pdf';
+  'Amanah-Cooperative-Constitution.pdf';
 
 const CHARTER_SECTIONS_EN: CharterSection[] = [
   {

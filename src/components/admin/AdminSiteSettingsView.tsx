@@ -975,7 +975,7 @@ export function AdminSiteSettingsView({
       details: [
         {
           label: t('detailCurrentFile'),
-          value: config.constitutionPdfName || 'cooperative-constitution.pdf',
+          value: config.constitutionPdfName || 'Cooperative-Constitution.pdf',
         },
       ],
       confirmLabel: t('confirmRemoveConstitutionBtn'),

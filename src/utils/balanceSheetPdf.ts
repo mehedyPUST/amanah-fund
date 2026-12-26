@@ -176,38 +176,44 @@ export function exportBalanceSheetPdf({
 
   let y = 20;
 
-  // Institutional Balance Sheet Masthead
-  doc.setFillColor(15, 23, 42);
-  doc.roundedRect(marginX, y, contentWidth, 46, 4, 4, 'F');
+  // Institutional Balance Sheet Masthead (light, toner-friendly emerald theme)
+  doc.setFillColor(236, 253, 245);
+  doc.setDrawColor(167, 243, 208);
+  doc.setLineWidth(0.75);
+  doc.roundedRect(marginX, y, contentWidth, 46, 4, 4, 'FD');
+
+  // Subtle emerald left accent bar matching site brand identity
+  doc.setFillColor(4, 120, 87);
+  doc.roundedRect(marginX, y, 4, 46, 2, 2, 'F');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
-  doc.setTextColor(255, 255, 255);
-  doc.text(`${truncateText(fundName, 58)} — Balance Sheet`, marginX + 12, y + 20);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`${truncateText(fundName, 58)} — Balance Sheet`, marginX + 14, y + 19.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.2);
-  doc.setTextColor(148, 163, 184);
+  doc.setTextColor(71, 85, 105);
   doc.text(
     `Period: ${fullMonth} (${sheet.month})  |  Opening from ${prevShort}  |  Closing rolls to ${nextShort}  |  All amounts in ${ccy}`,
-    marginX + 12,
-    y + 36
+    marginX + 14,
+    y + 34.5
   );
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.2);
-  doc.setTextColor(110, 231, 183);
-  doc.text('COOPERATIVE BALANCE SHEET LEDGER', pageWidth - marginX - 12, y + 20, {
+  doc.setTextColor(4, 120, 87);
+  doc.text('COOPERATIVE BALANCE SHEET LEDGER', pageWidth - marginX - 12, y + 19.5, {
     align: 'right',
   });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
-  doc.setTextColor(203, 213, 225);
+  doc.setTextColor(71, 85, 105);
   const preparerText = preparedBy
     ? `Prepared by: ${preparedBy.memberCode}  |  ${generatedAt}`
     : `Generated: ${generatedAt}`;
-  doc.text(preparerText, pageWidth - marginX - 12, y + 36, { align: 'right' });
+  doc.text(preparerText, pageWidth - marginX - 12, y + 34.5, { align: 'right' });
 
   y += 53;
 
