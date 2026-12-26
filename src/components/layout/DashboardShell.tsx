@@ -163,6 +163,8 @@ import {
 } from './dashboard-shell/navConfig.ts';
 import { DesktopSidebarNavigation } from './dashboard-shell/DesktopSidebarNavigation.tsx';
 import { MobileNavigationDrawer } from './dashboard-shell/MobileNavigationDrawer.tsx';
+import { DashboardHeaderBar } from './dashboard-shell/DashboardHeaderBar.tsx';
+import { DashboardTopAlerts } from './dashboard-shell/DashboardTopAlerts.tsx';
 import { MobileFooterNavigation } from './dashboard-shell/MobileFooterNavigation.tsx';
 
 export function DashboardShell() {
@@ -2416,136 +2418,44 @@ export function DashboardShell() {
       </div>
 
       {/* GRID 2 */}
-      <header className="lg:col-start-2 lg:row-start-1 h-[calc(54px+env(safe-area-inset-top))] sm:h-[calc(56px+env(safe-area-inset-top))] lg:h-[60px] pt-[env(safe-area-inset-top)] lg:pt-0 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] lg:px-5 shrink-0 bg-white/98 dark:bg-[#001E2B]/96 classic:bg-white lg:rounded-2xl border-b lg:border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_-12px_rgba(0,10,15,0.62)] flex items-center justify-between gap-2 sm:gap-4 z-[45] lg:z-30 min-w-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={() => (mobileNavOpen ? closeMobileDrawer() : openMobileDrawer())}
-            aria-label={mobileNavOpen ? tCommon('closeNavigationMenu') : tCommon('openNavigationMenu')}
-            aria-expanded={mobileNavOpen}
-            className="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200/85 dark:border-[#1c4b5e] bg-white/90 dark:bg-[#02232D] text-slate-700 dark:text-slate-200 hover:bg-emerald-50/70 dark:hover:bg-[#082B39] active:scale-95 flex items-center justify-center transition-all cursor-pointer shrink-0 shadow-2xs"
-          >
-            {mobileNavOpen ? (
-              <X className="w-[18px] h-[18px]" aria-hidden="true" />
-            ) : (
-              <Menu className="w-[18px] h-[18px]" aria-hidden="true" />
-            )}
-          </button>
-          <div className="flex flex-col lg:flex-row lg:items-baseline lg:gap-2 min-w-0">
-            <span className="text-slate-500 dark:text-slate-400 hidden lg:inline text-sm">
-              {tCommon('brandName')}
-            </span>
-            <span className="text-slate-300 dark:text-slate-700 hidden lg:inline text-sm">/</span>
-            <div className="relative overflow-hidden min-w-0">
-              <AnimatePresence mode="wait" initial={false} custom={navDirection}>
-                <motion.h1
-                  key={
-                    accessDeniedState
-                      ? `access-denied:${accessDeniedState.targetSection}`
-                      : activeSection === 'committee-desk' && activeDeskSlug
-                        ? `committee-desk:${activeDeskSlug}`
-                        : activeSection
-                  }
-                  custom={navDirection}
-                  variants={DASHBOARD_HEADER_TITLE_VARIANTS}
-                  initial="enter"
-                  animate="center"
-                  exit="exit"
-                  className="font-display font-bold text-slate-900 dark:text-white truncate text-base sm:text-[17px] lg:text-lg tracking-tight leading-snug"
-                >
-                  {accessDeniedState
-                    ? tDash('accessDenied.title')
-                    : activeSection === 'committee-desk' && activeDeskSlug
-                      ? getCommitteeDeskSlugLabel(activeDeskSlug, locale)
-                      : getDashboardSectionLabel(
-                          activeSection,
-                          roleAccess.baseRole,
-                          locale,
-                          activeSessionRole
-                        )}
-                </motion.h1>
-              </AnimatePresence>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <NavbarTodayDate className="hidden lg:inline-flex" />
-
-          <Link
-            href="/"
-            onClick={() => {
-              if (isMobileViewport()) setMobileBrowseMode(true);
-            }}
-            title={tNav('publicWebsite')}
-            className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200/85 dark:border-[#1c4b5e] bg-white/85 dark:bg-[#02232D] text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-[#082B39] hover:text-slate-900 dark:hover:text-white shadow-2xs transition-colors whitespace-nowrap shrink-0"
-          >
-            <Home className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{tNav('home')}</span>
-          </Link>
-
-          <LanguageSwitcher
-            variant="segmented"
-            layoutId="dash-header-lang-pill"
-            className="hidden xl:inline-flex"
-          />
-          <LanguageSwitcher variant="compact" className="hidden lg:inline-flex xl:hidden" />
-
-          <div className="hidden lg:block">
-            <HeaderNotificationBell
-              user={user}
-              overview={overview}
-              contributions={contributions}
-              loans={loans}
-              notifications={notifications}
-              notificationsLoading={notificationsLoading}
-              onNavigate={(section) => navigateToPage(section, false)}
-              onOpenManagerDeskTab={openManagerDeskTab}
-              onOpenContributionMonth={(month) => {
-                setPreselectedBillingMonth(month);
-                navigateToPage('monthly-contribution', false, true, true);
-              }}
-              onOpenMonthlyRateSettings={() => {
-                setSettingsTabRequest({
-                  tab: 'policy',
-                  focus: 'monthly-contribution',
-                  key: Date.now(),
-                });
-                navigateToPage('site-settings', false);
-              }}
-              onMarkRead={handleDismissLoanDecisionAlert}
-              onOpenChange={(open) => {
-                setNotificationModalOpen(open);
-                if (open && mobileNavOpen) closeMobileDrawer();
-              }}
-            />
-          </div>
-
-          <PwaUpdateButton compact className="hidden lg:inline-flex" />
-
-          <ThemeSwitcher
-            variant="icon"
-            className="sm:w-10 sm:h-10 lg:w-9 lg:h-9"
-          />
-
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('selection');
-              void handleRefreshWithAutoSync();
-            }}
-            disabled={dataLoading}
-            title={tCommon('refreshDashboardTitle')}
-            aria-label={tCommon('refreshDashboard')}
-            className="hidden lg:flex w-9 h-9 rounded-xl border border-slate-200/85 dark:border-[#1c4b5e] bg-white/85 dark:bg-[#02232D] text-slate-600 dark:text-slate-300 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 hover:border-emerald-300 dark:hover:border-emerald-800 hover:text-emerald-700 dark:hover:text-emerald-300 active:scale-95 shadow-2xs transition-all items-center justify-center cursor-pointer shrink-0 disabled:opacity-70"
-          >
-            <RefreshCw
-              className={`w-4 h-4 shrink-0 ${dataLoading ? 'animate-spin text-emerald-600 dark:text-emerald-400' : ''}`}
-              aria-hidden="true"
-            />
-          </button>
-        </div>
-      </header>
+      <DashboardHeaderBar
+        user={user}
+        locale={locale}
+        roleAccess={roleAccess}
+        activeSessionRole={activeSessionRole}
+        activeSection={activeSection}
+        activeDeskSlug={activeDeskSlug}
+        accessDeniedTargetSection={accessDeniedState ? accessDeniedState.targetSection : null}
+        navDirection={navDirection}
+        mobileNavOpen={mobileNavOpen}
+        dataLoading={dataLoading}
+        overview={overview}
+        contributions={contributions}
+        loans={loans}
+        notifications={notifications}
+        notificationsLoading={notificationsLoading}
+        onToggleMobileDrawer={() => (mobileNavOpen ? closeMobileDrawer() : openMobileDrawer())}
+        onCloseMobileDrawer={closeMobileDrawer}
+        onNavigate={navigateToPage}
+        onOpenManagerDeskTab={openManagerDeskTab}
+        onOpenContributionMonth={(month) => {
+          setPreselectedBillingMonth(month);
+          navigateToPage('monthly-contribution', false, true, true);
+        }}
+        onOpenMonthlyRateSettings={() => {
+          setSettingsTabRequest({
+            tab: 'policy',
+            focus: 'monthly-contribution',
+            key: Date.now(),
+          });
+          navigateToPage('site-settings', false);
+        }}
+        onDismissLoanDecisionAlert={handleDismissLoanDecisionAlert}
+        onNotificationModalOpenChange={setNotificationModalOpen}
+        onRefresh={() => {
+          void handleRefreshWithAutoSync();
+        }}
+      />
 
       {/* GRID 3 */}
       <DesktopSidebarNavigation
@@ -2593,226 +2503,28 @@ export function DashboardShell() {
           <PullToRefreshIndicator {...pullToRefresh} />
           <div className="w-full space-y-3 sm:space-y-4 overflow-x-clip">
           {/* Top Alerts: Loan Decisions & Live Pending Ballots */}
-          {(() => {
-            const loanDecisionAlerts = notifications.filter(
-              (n) =>
-                !n.readByRecipient &&
-                (n.type === 'loan_approved_confirmation' ||
-                  n.type === 'loan_rejected_notice' ||
-                  n.type === 'loan_shura_declined' ||
-                  n.type === 'loan_shura_all_signed' ||
-                  n.type === 'loan_accounts_handover' ||
-                  n.type === 'loan_disbursed_active') &&
-                (n.recipientUserId === user.id ||
-                  n.recipientEmail.toLowerCase() === user.email.toLowerCase())
-            );
-            if (loanDecisionAlerts.length === 0) return null;
-
-            return (
-              <div className="space-y-3" aria-live="polite">
-                {loanDecisionAlerts.map((alert) => {
-                  const isApproved =
-                    alert.type === 'loan_approved_confirmation' ||
-                    alert.type === 'loan_shura_all_signed' ||
-                    alert.type === 'loan_accounts_handover' ||
-                    alert.type === 'loan_disbursed_active';
-                  return (
-                    <motion.section
-                      key={alert.id}
-                      role="alert"
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.18 }}
-                      className={`rounded-xl border backdrop-blur-md p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs transition-colors duration-200 ${isApproved
-                        ? 'bg-emerald-50/75 dark:bg-emerald-950/40 border-emerald-200/80 dark:border-emerald-900/60'
-                        : 'bg-red-50/75 dark:bg-red-950/40 border-red-200/80 dark:border-red-900/60'
-                        }`}
-                    >
-                      <div className="flex items-start gap-3 min-w-0">
-                        <div
-                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${isApproved
-                            ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400'
-                            : 'bg-red-600/15 text-red-700 dark:text-red-400'
-                            }`}
-                        >
-                          {isApproved ? (
-                            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                          ) : (
-                            <XCircle className="w-4 h-4" aria-hidden="true" />
-                          )}
-                        </div>
-                        <div className="space-y-1 min-w-0">
-                          <div
-                            className={`flex flex-wrap items-center gap-2 text-xs font-semibold ${isApproved
-                              ? 'text-emerald-900 dark:text-emerald-200'
-                              : 'text-red-900 dark:text-red-200'
-                              }`}
-                          >
-                            <span>
-                              {alert.type === 'loan_shura_all_signed'
-                                ? tDash('alerts.loanShuraAllSigned')
-                                : alert.type === 'loan_accounts_handover'
-                                  ? tDash('alerts.loanAccountsHandover')
-                                  : alert.type === 'loan_disbursed_active'
-                                    ? tDash('alerts.loanDisbursedActive')
-                                    : alert.type === 'loan_shura_declined'
-                                      ? tDash('alerts.loanShuraDeclined')
-                                      : isApproved
-                                        ? tDash('alerts.loanApproved')
-                                        : tDash('alerts.loanDeclined')}
-                            </span>
-                            <span aria-hidden="true" className="opacity-50">
-                              ·
-                            </span>
-                            <span className="font-mono font-normal">
-                              {formatDateTime(alert.createdAt)}
-                            </span>
-                          </div>
-                          <p
-                            className={`text-xs font-medium ${isApproved
-                              ? 'text-emerald-900 dark:text-emerald-100'
-                              : 'text-red-900 dark:text-red-100'
-                              }`}
-                          >
-                            {alert.subject}
-                          </p>
-                          <p
-                            className={`text-xs leading-relaxed ${isApproved
-                              ? 'text-emerald-800 dark:text-emerald-300'
-                              : 'text-red-800 dark:text-red-300'
-                              }`}
-                          >
-                            {alert.body}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {canAccessDashboardSection('qard-hasan', roleAccess) && (
-                          <button
-                            type="button"
-                            onClick={() => void handleOpenLoanFromDecisionAlert(alert.id)}
-                            className={`px-3.5 py-2 rounded-lg text-white text-xs font-medium transition-all duration-200 hover:shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${isApproved
-                              ? 'bg-emerald-600 hover:bg-emerald-700'
-                              : 'bg-red-600 hover:bg-red-700'
-                              }`}
-                          >
-                            <span>{tDash('alerts.openQardHasan')}</span>
-                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => navigateToPage('notifications', false)}
-                          className="px-3 py-2 rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white/80 dark:bg-[#02232D] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-[#082B39] transition-colors whitespace-nowrap cursor-pointer"
-                        >
-                          {tNav('notifications')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDismissLoanDecisionAlert(alert.id)}
-                          aria-label={tDash('alerts.markReadDismiss')}
-                          title={tDash('alerts.markReadDismiss')}
-                          className="p-2 rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white/80 dark:bg-[#02232D] text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-[#082B39] transition-colors cursor-pointer"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </motion.section>
-                  );
-                })}
-              </div>
-            );
-          })()}
-
-          {(() => {
-            if (!isShuraMember) return null;
-            const unvotedLoanProposals = loans.filter(
-              (l) =>
-                l.status === 'pending_vote' &&
-                !l.voteResultRevealed &&
-                !l.votes.some((v) => v.isSelf || v.voterId === user.id) &&
-                !dismissedLoanAlertIds.includes(l.id)
-            );
-            if (activeSection === 'voting' || unvotedLoanProposals.length === 0) {
-              return null;
+          <DashboardTopAlerts
+            user={user}
+            roleAccess={roleAccess}
+            activeSection={activeSection}
+            isShuraMember={isShuraMember}
+            currency={overview?.config.currency || 'BDT'}
+            notifications={notifications}
+            loans={loans}
+            dismissedLoanAlertIds={dismissedLoanAlertIds}
+            liveLoanPulseId={liveLoanPulseId}
+            onOpenLoanFromDecisionAlert={(alertId) => {
+              void handleOpenLoanFromDecisionAlert(alertId);
+            }}
+            onDismissLoanDecisionAlert={(alertId) => {
+              void handleDismissLoanDecisionAlert(alertId);
+            }}
+            onNavigate={navigateToPage}
+            onClearLiveLoanPulse={() => setLiveLoanPulseId(null)}
+            onDismissVoteAlerts={(loanIds) =>
+              setDismissedLoanAlertIds((prev) => [...prev, ...loanIds])
             }
-            const featuredLoan =
-              unvotedLoanProposals.find((l) => l.id === liveLoanPulseId) || unvotedLoanProposals[0];
-            const totalBallotsCast = featuredLoan.totalVotesCast ?? featuredLoan.votes.length;
-            const ccy = overview?.config.currency || 'BDT';
-
-            return (
-              <motion.section
-                role="status"
-                aria-live="polite"
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18 }}
-                className="bg-amber-50/75 dark:bg-amber-950/40 backdrop-blur-md border border-amber-200/80 dark:border-amber-900/60 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs transition-colors duration-200"
-              >
-                <div className="flex items-start gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-lg bg-amber-600/15 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <Vote className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
-                      <span>
-                        {unvotedLoanProposals.length === 1
-                          ? tDash('alerts.singleProposalOpen')
-                          : tDash('alerts.multiProposalsOpen', { count: unvotedLoanProposals.length })}
-                      </span>
-                      <span aria-hidden="true" className="text-amber-400 dark:text-amber-700">
-                        ·
-                      </span>
-                      <span className="font-mono tabular-nums">
-                        {tDash('alerts.pollOngoing', { count: totalBallotsCast })}
-                      </span>
-                    </div>
-                    <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                      <strong className="font-semibold">{featuredLoan.borrowerName}</strong> (
-                      <span className="font-mono">{featuredLoan.id}</span>) ·{' '}
-                      <strong className="font-mono tabular-nums">
-                        {formatMoney(featuredLoan.amount, ccy)}
-                      </strong>{' '}
-                      / {featuredLoan.installmentMonths} {tCommon('monthsShort')} — &ldquo;{featuredLoan.purpose}&rdquo;
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigateToPage('voting', false);
-                      setLiveLoanPulseId(null);
-                    }}
-                    className="group px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium shadow-xs hover:shadow-sm transition-all duration-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-                  >
-                    <span>{tDash('alerts.openVoting')}</span>
-                    <ArrowRight
-                      className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDismissedLoanAlertIds((prev) => [
-                        ...prev,
-                        ...unvotedLoanProposals.map((l) => l.id),
-                      ])
-                    }
-                    aria-label={tDash('alerts.dismissVoteAlert')}
-                    title={tDash('alerts.dismissVoteAlert')}
-                    className="p-2 rounded-lg border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 transition-colors cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </motion.section>
-            );
-          })()}
+          />
 
           <AnimatePresence mode="wait" initial={false} custom={navDirection}>
             <motion.div
