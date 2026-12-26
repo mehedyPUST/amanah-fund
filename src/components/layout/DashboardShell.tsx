@@ -2645,11 +2645,11 @@ export function DashboardShell() {
               <Menu className="w-[18px] h-[18px]" aria-hidden="true" />
             )}
           </button>
-          <div className="flex flex-col lg:flex-row lg:items-center lg:gap-2 min-w-0">
+          <div className="flex flex-col lg:flex-row lg:items-baseline lg:gap-2 min-w-0">
             <span className="text-slate-500 dark:text-slate-400 hidden lg:inline text-sm">
               {tCommon('brandName')}
             </span>
-            <span className="text-slate-300 dark:text-slate-700 hidden lg:inline">/</span>
+            <span className="text-slate-300 dark:text-slate-700 hidden lg:inline text-sm">/</span>
             <div className="relative overflow-hidden min-w-0">
               <AnimatePresence mode="wait" initial={false} custom={navDirection}>
                 <motion.h1
@@ -2665,7 +2665,7 @@ export function DashboardShell() {
                   initial="enter"
                   animate="center"
                   exit="exit"
-                  className="font-display font-bold lg:font-semibold text-slate-900 dark:text-white truncate text-[15px] sm:text-base lg:text-sm tracking-tight"
+                  className="font-display font-bold text-slate-900 dark:text-white truncate text-base sm:text-[17px] lg:text-lg tracking-tight leading-snug"
                 >
                   {accessDeniedState
                     ? tDash('accessDenied.title')
