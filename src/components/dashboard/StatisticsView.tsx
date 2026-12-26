@@ -108,16 +108,14 @@ export function StatisticsView({
               </>
             ) : (
               <>
-                <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-[#00ED64]">
-                  <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{t('eyebrow')}</span>
-                </div>
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                    {t('heading')}
-                  </h2>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-[#00ED64]">
+                    <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{t('eyebrow')}</span>
+                  </div>
                   {overview && (
                     <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      ·{' '}
                       {overview.phase === 'halal_investment'
                         ? t('phaseInvestment')
                         : t('phaseQard')}{' '}

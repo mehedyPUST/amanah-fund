@@ -1786,15 +1786,6 @@ export function NotificationsView({
       {/* Clean Single-Row Utility Header (title lives in top navbar on mobile) */}
       <header className="flex items-center justify-between gap-2.5 px-0.5">
         <div className="min-w-0 flex items-center gap-x-2.5 gap-y-0.5 flex-wrap">
-          <h2 className="hidden sm:inline font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
-            {t('heading')}
-          </h2>
-          <span
-            aria-hidden="true"
-            className="hidden sm:inline text-slate-300 dark:text-slate-700"
-          >
-            ·
-          </span>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
             <span
               className={

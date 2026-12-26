@@ -304,9 +304,6 @@ export function HalalProjectsView({
                 {t('maturityDatePrefix', { date: formatShortDate(overview?.config.maturityDate) })}
               </span>
             </div>
-            <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
-              {t('heading')}
-            </h2>
             <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
               {overview?.config.halalInvestmentThesis}
             </p>

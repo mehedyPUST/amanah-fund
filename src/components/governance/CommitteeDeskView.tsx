@@ -2590,21 +2590,16 @@ export function CommitteeDeskView({
       {/* Header: Desktop full row; Mobile skips redundant title (already in navbar) */}
       <header className="space-y-1.5 sm:space-y-3">
         <div className="hidden sm:flex items-center justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/70 flex items-center justify-center shrink-0 mt-0.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/70 flex items-center justify-center shrink-0">
               <ClipboardCheck
-                className="w-5 h-5 text-emerald-700 dark:text-emerald-400"
+                className="w-4 h-4 text-emerald-700 dark:text-emerald-400"
                 aria-hidden="true"
               />
             </div>
-            <div className="min-w-0">
-              <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug truncate">
-                {deskTitle}
-              </h2>
-              <p className="text-[13px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5 truncate">
-                {deskSubtitle}
-              </p>
-            </div>
+            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-snug truncate min-w-0">
+              {deskSubtitle}
+            </p>
           </div>
 
           <div className="shrink-0 text-right">

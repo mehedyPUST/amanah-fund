@@ -237,14 +237,8 @@ export function CoopRegisterView({
           </span>
           <div className="space-y-0.5 min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-              <h2 className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">
-                {tReg('title')}
-              </h2>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600 hidden sm:inline">
-                ·
-              </span>
               <span
-                className={`text-[11.5px] font-semibold hidden sm:inline ${
+                className={`text-[11.5px] font-semibold ${
                   isLoansTab
                     ? 'text-sky-700 dark:text-sky-400'
                     : 'text-emerald-700 dark:text-[#00ED64]'

@@ -491,9 +491,6 @@ export function ActiveMembersView({
               <UsersRound className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t('eyebrow')}</span>
             </div>
-            <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
-              {t('heading')}
-            </h2>
             <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
               {activeTerm
                 ? t('subtitleWithTerm', {

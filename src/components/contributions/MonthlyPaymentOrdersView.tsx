@@ -439,19 +439,14 @@ export function MonthlyPaymentOrdersView({
       ) : (
         <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4 sm:p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0 space-y-1">
+            <div className="min-w-0">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-[#113142] text-slate-700 dark:text-sky-300 border border-slate-200/70 dark:border-[#244A5C]">
-                  <ClipboardList className="h-4.5 w-4.5" />
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-[#113142] text-slate-700 dark:text-sky-300 border border-slate-200/70 dark:border-[#244A5C]">
+                  <ClipboardList className="h-4 w-4" />
                 </div>
-                <div className="min-w-0">
-                  <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 truncate">
-                    {t('title')}
-                  </h1>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                    {t('subtitle')}
-                  </p>
-                </div>
+                <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300">
+                  {t('subtitle')}
+                </p>
               </div>
             </div>
 

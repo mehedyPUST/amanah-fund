@@ -449,9 +449,6 @@ export function TransactionHistoryView({
             <History className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{t('generalTreasuryLedger')}</span>
           </div>
-          <h2 className="hidden sm:block text-sm font-semibold text-slate-900 dark:text-white truncate mt-0.5">
-            {t('ledgerHeading')}
-          </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto shrink-0">

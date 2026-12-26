@@ -819,9 +819,6 @@ export function VotingView({
                 </>
               )}
             </div>
-            <h2 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white text-balance">
-              {t('mainHeading')}
-            </h2>
             <p className="text-[13px] text-slate-600 dark:text-slate-300/90 max-w-2xl leading-relaxed">
               {t('mainSubtitle')}
             </p>

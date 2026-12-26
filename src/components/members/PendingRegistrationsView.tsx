@@ -370,14 +370,13 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-medium text-amber-700 dark:text-amber-400">
               <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t('eyebrow')}</span>
-            </div>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              {t('heading')}{' '}
-              <span className="font-mono tabular-nums text-amber-700 dark:text-amber-400">
-                ({registrations.length})
+              <span>
+                {t('eyebrow')}{' '}
+                <span className="font-mono tabular-nums font-semibold">
+                  ({registrations.length})
+                </span>
               </span>
-            </h2>
+            </div>
             <p className="text-xs text-slate-600 dark:text-slate-400">
               {t('subtitle')}
             </p>
