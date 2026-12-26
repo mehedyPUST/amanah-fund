@@ -3043,7 +3043,7 @@ export function DashboardShell() {
       {/* GRID 4: Multi-Page Dashboard Content */}
       <main
         data-surface="app"
-        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-[#eaf0f6]/96 lg:dark:bg-[#001E2B]/96 classic:lg:bg-[#eff0f5] lg:rounded-2xl lg:border lg:border-slate-300/80 lg:dark:border-[#163948] classic:lg:border-[#e5e7eb] lg:shadow-[0_8px_26px_-14px_rgba(15,23,42,0.09)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
+        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-[#eaf0f6]/68 lg:dark:bg-[#001E2B]/62 classic:lg:bg-[#eff0f5]/68 lg:rounded-2xl lg:border lg:border-slate-300/80 lg:dark:border-[#163948] classic:lg:border-[#e5e7eb] lg:shadow-[0_8px_26px_-14px_rgba(15,23,42,0.09)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
       >
         <div
           ref={mainScrollRef}

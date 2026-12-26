@@ -319,31 +319,23 @@ html.classic {
   }
 }
 
-.amanah-ambient-canvas {
+html {
   background-color: #ebf3f0;
-  background-image:
-    radial-gradient(1100px 640px at 8% -4%, rgba(16, 185, 129, 0.14), transparent 56%),
-    radial-gradient(920px 540px at 94% 4%, rgba(5, 150, 105, 0.09), transparent 54%),
-    radial-gradient(840px 520px at 50% 98%, rgba(110, 231, 183, 0.12), transparent 58%),
-    linear-gradient(180deg, #f3faf7 0%, #ebf4f0 48%, #e2f1eb 100%);
 }
 
-html.classic .amanah-ambient-canvas {
+html.classic {
   background-color: #eff0f5;
-  background-image:
-    radial-gradient(1080px 580px at 8% -6%, rgba(248, 86, 6, 0.085), transparent 55%),
-    radial-gradient(900px 520px at 92% 4%, rgba(255, 138, 43, 0.07), transparent 54%),
-    radial-gradient(760px 440px at 50% 100%, rgba(248, 86, 6, 0.04), transparent 58%),
-    linear-gradient(180deg, #f5f5f5 0%, #eff0f5 52%, #eaecf2 100%);
 }
 
-html.dark .amanah-ambient-canvas {
+html.dark {
   background-color: #001118;
-  background-image:
-    radial-gradient(1080px 640px at 8% -6%, rgba(0, 237, 100, 0.09), transparent 56%),
-    radial-gradient(900px 560px at 92% 6%, rgba(0, 104, 74, 0.16), transparent 54%),
-    radial-gradient(760px 440px at 50% 96%, rgba(19, 170, 82, 0.06), transparent 58%),
-    linear-gradient(180deg, #001118 0%, #001e2b 54%, #00151f 100%);
+}
+
+.amanah-ambient-canvas,
+html.classic .amanah-ambient-canvas,
+html.dark .amanah-ambient-canvas {
+  background-color: transparent;
+  background-image: none;
 }
 
 /* Crisp elevated pearl-white neutral card + 6 distinct semantic surfaces in light mode + MongoDB Forest Slate dark mode */
@@ -1509,7 +1501,8 @@ html.dark .scrollbar-subtle::-webkit-scrollbar-thumb:active {
   aside,
   nav,
   footer,
-  .print-hidden {
+  .print-hidden,
+  .amanah-app-backdrop {
     display: none !important;
   }
 

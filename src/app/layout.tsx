@@ -3,6 +3,7 @@ import { Anek_Bangla, Baloo_Da_2, Manrope } from 'next/font/google';
 import { cookies } from 'next/headers';
 import { getLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { AmanahAmbientBackdrop } from '../components/layout/AmanahAmbientBackdrop.tsx';
 import { AppProviders } from '../components/layout/AppProviders.tsx';
 import { normalizeLocale } from '../i18n/config.ts';
 import { getServerSessionUser } from '../server/serverSideData.ts';
@@ -140,6 +141,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         suppressHydrationWarning
         className="amanah-ambient-canvas text-slate-900 dark:text-slate-100 antialiased selection:bg-emerald-600 selection:text-white"
       >
+        <AmanahAmbientBackdrop />
         <AppProviders
           initialLocale={locale}
           initialUser={initialUser}
