@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { CalendarDays, ShieldCheck, TrendingUp, Users } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { FundConfig } from '../../types/cooperative.ts';
@@ -394,7 +394,6 @@ export function AmanahDynamicBanner({
 }: AmanahDynamicBannerProps) {
   const locale = useLocale();
   const tBanner = useTranslations('Public.hero.banner');
-  const [logoFailed, setLogoFailed] = useState(false);
 
   const computed = useMemo(() => {
     const startYear = parseYear(projectStartDate) ?? 2027;
@@ -442,30 +441,16 @@ export function AmanahDynamicBanner({
       <GeometricPatternBackground />
 
       <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 items-center p-5 sm:p-7 lg:px-9 lg:py-7">
-        {/* Left Column: Symmetrical Center-Aligned Brand Mark, 3-Line Headline, Supporting Line & Actions */}
+        {/* Left Column: Symmetrical Center-Aligned Brand Title, 3-Line Headline, Supporting Line & Actions */}
         <div className="flex flex-col items-center justify-center text-center gap-4 min-w-0">
           <div className="flex flex-col items-center gap-4">
-            {/* Minimal Brand Lockup */}
-            <div className="flex items-center justify-center gap-3 min-w-0">
-              <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#047857] dark:bg-gradient-to-br dark:from-[#065f46] dark:to-[#042f2e] dark:ring-1 dark:ring-[#13aa52]/35 classic:bg-[#f85606] shadow-sm shadow-emerald-900/15 classic:shadow-[#f85606]/25 flex items-center justify-center shrink-0 overflow-hidden transition-colors duration-300">
-                {!logoFailed ? (
-                  <img
-                    src="/brand-logo-white.png"
-                    alt={tBanner('brandAlt')}
-                    onError={() => setLogoFailed(true)}
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
-                  <span className="font-bold text-base text-white">أ</span>
-                )}
-              </span>
-              <div className="min-w-0 text-left">
-                <div className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white classic:text-[#212121] leading-tight">
-                  {tBanner('brandName')}
-                </div>
-                <div className="text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-[#71f6a8] classic:text-[#c43c00] leading-snug">
-                  {tBanner('brandSubtitle')}
-                </div>
+            {/* Minimal Brand Title */}
+            <div className="min-w-0 text-center">
+              <div className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white classic:text-[#212121] leading-tight">
+                {tBanner('brandName')}
+              </div>
+              <div className="text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-[#71f6a8] classic:text-[#c43c00] leading-snug">
+                {tBanner('brandSubtitle')}
               </div>
             </div>
 
